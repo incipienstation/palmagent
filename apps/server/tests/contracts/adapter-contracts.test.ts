@@ -311,6 +311,7 @@ test("Claude runner owns prompt, event normalization, questions, steer, and stop
     ["question", 5],
   ]);
 
+  assert.equal(handle.approve("approve", undefined, "stale-request"), false);
   assert.equal(handle.approve("approve"), true);
   assert.deepEqual(writtenJson(backend.proc).at(-1), {
     type: "control_response",

@@ -151,7 +151,7 @@ export const claudeSdkRunner: AgentRunner = {
         void ready.then(query => query.interrupt()).catch(() => abort.abort());
         return true;
       },
-      approve: decision => permissions.approve(decision),
+      approve: (decision, _scope, requestId) => permissions.approve(decision, requestId),
       answer: answer => permissions.answer(answer),
       cancel() {
         stopping = true;

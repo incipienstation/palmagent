@@ -237,10 +237,10 @@ export class ClaudeSocketRunner implements AgentRunner {
         scheduleClose();
         return true;
       },
-      // Resolve the oldest pending provider request. The service only clears its
+      // Older execution commands omit the request ID and resolve the oldest request. The service only clears its
       // durable pending state after this write is accepted by the child process.
-      approve: (decision: string): boolean => {
-        const pending = pendingApprovals.values().next().value as PermissionRequest | undefined;
+      approve: (decision, _scope, requestId) => {
+        const pending = requestId === undefined ? pendingApprovals.values().next().value : pendingApprovals.get(requestId);
         if (!pending || !proc.stdinWritable()) return false;
         const approved = decision === "approve";
         const written = writeLine({
