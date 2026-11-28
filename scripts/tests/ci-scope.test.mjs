@@ -181,3 +181,63 @@ test('only synchronized version fields and release notes qualify for preparation
   writeFileSync(join(cwd, 'package.json'), '{invalid');
   assert.deepEqual(classifyPullRequest(cwd, base, commit()), all);
 });
+
+test('web dependency PRs skip native checks only when other consumers keep their resolved inputs', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'palmagent-web-dependencies-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test.invalid', ...args],
+    { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+  const dep = version => ({ specifier: version, version });
+  const manifest = { dependencies: { ui: '1.0.0' } };
+  const lock = {
+    lockfileVersion: '9.0',
+    settings: { autoInstallPeers: true },
+    importers: {
+      '.': {},
+      'apps/server': { optionalDependencies: { alias: { specifier: 'npm:api@1.0.0', version: 'api@1.0.0(peer@1.0.0)' } } },
+      'apps/web': { dependencies: { ui: dep('1.0.0') } },
+    },
+    packages: { 'api@1.0.0': {}, 'peer@1.0.0': {}, 'ui@1.0.0': {}, 'shared@1.0.0': {} },
+    snapshots: {
+      'api@1.0.0(peer@1.0.0)': { dependencies: { peer: '1.0.0' }, optionalDependencies: { shared: '1.0.0' } },
+      'peer@1.0.0': {}, 'shared@1.0.0': {}, 'ui@1.0.0': { dependencies: { shared: '1.0.0' } },
+    },
+  };
+  function commit(pkg, graph) {
+    writeFileSync(join(cwd, 'apps/web/package.json'), JSON.stringify(pkg));
+    writeFileSync(join(cwd, 'pnpm-lock.yaml'), JSON.stringify(graph));
+    git('add', '.');
+    git('commit', '--allow-empty', '-m', 'fixture');
+    return git('rev-parse', 'HEAD');
+  }
+  git('init', '-b', 'base');
+  mkdirSync(join(cwd, 'apps/web'), { recursive: true });
+  const base = commit(manifest, lock);
+  manifest.dependencies.ui = '2.0.0';
+  lock.importers['apps/web'].dependencies.ui = dep('2.0.0');
+  delete lock.packages['ui@1.0.0'];
+  delete lock.snapshots['ui@1.0.0'];
+  lock.packages['ui@2.0.0'] = {};
+  lock.snapshots['ui@2.0.0'] = { dependencies: { shared: '1.0.0' } };
+  const webOnly = { ...none, types: true, tooling: true, web: true };
+  const webUpdate = commit(manifest, lock);
+  assert.deepEqual(classifyPullRequest(cwd, base, webUpdate), webOnly);
+  for (const mutate of [
+    graph => { graph.packages['shared@1.0.0'].resolution = { integrity: 'changed' }; },
+    graph => { graph.snapshots['api@1.0.0(peer@1.0.0)'].optionalDependencies = {}; },
+    graph => { graph.importers['apps/server'].dependencies = { web: dep('link:../web') }; },
+    graph => { graph.settings.autoInstallPeers = false; },
+    graph => { delete graph.snapshots['shared@1.0.0']; },
+    graph => { graph.lockfileVersion = '10.0'; },
+  ]) {
+    const graph = structuredClone(lock);
+    mutate(graph);
+    assert.deepEqual(classifyPullRequest(cwd, base, commit(manifest, graph)), all);
+  }
+  assert.deepEqual(classifyPullRequest(cwd, base, commit({ ...manifest, scripts: { build: 'custom' } }, lock)), all);
+  const transitiveOnly = structuredClone(lock);
+  transitiveOnly.packages['ui@2.0.0'].resolution = { integrity: 'changed' };
+  assert.deepEqual(classifyPullRequest(cwd, webUpdate, commit(manifest, transitiveOnly)), webOnly);
+  writeFileSync(join(cwd, 'package.json'), '{}');
+  assert.deepEqual(classifyPullRequest(cwd, base, commit(manifest, lock)), all);
+});

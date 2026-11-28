@@ -51,6 +51,16 @@ transfer, queueing, and both cache hits and misses. The earlier
 [per-runner cache experiment](https://github.com/incipienstation/palmagent/pull/303)
 did not measure this overlapping producer/consumer arrangement.
 
+## Web dependency changes
+
+A PR confined to the web app and documentation can use the web checks when its
+dependency changes affect only the web workspace. CI compares the web manifest
+and the resolved pnpm dependency graphs at the merge base and PR head. It keeps
+the PWA build, browser and service-worker tests, typechecks, and tooling checks.
+Changes to other workspace inputs, shared resolutions, lockfile settings, or web
+package scripts select the full gate. CI also selects the full gate when it
+cannot verify the lockfile format or dependency graph.
+
 ## Public documentation checks
 
 Extended local verification and pull request CI scan repository Markdown for product-comparison

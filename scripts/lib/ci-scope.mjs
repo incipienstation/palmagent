@@ -1,5 +1,6 @@
 import { DISTRIBUTION } from './product.mjs';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { versionPolicy } from './release-version.mjs';
 
@@ -69,6 +70,19 @@ export function changedPaths(cwd, base, head) {
 // complete committed diff; branch names and the latest commit are not evidence.
 export function classifyPullRequest(cwd, base, head) {
   const paths = changedPaths(cwd, base, head);
+  const isWebDependency = (path) => path === 'apps/web/package.json' || path === 'pnpm-lock.yaml';
+  if (paths.some(isWebDependency) && paths.every(path => isWebDependency(path) || isStatic(path)
+    || (path.startsWith('apps/web/') && !/(?:^|\/)(?:package\.json|pnpm-lock\.yaml)$/.test(path)))) {
+    try {
+      const ancestor = execFileSync('git', ['merge-base', base, head], { cwd, encoding: 'utf8' }).trim();
+      const script = fileURLToPath(new URL('./web-dependency-scope.py', import.meta.url));
+      // Hosted Ubuntu's system Python includes PyYAML; missing support takes the full gate.
+      execFileSync('/usr/bin/python3', ['-I', script, ancestor, head], { cwd, stdio: 'pipe', timeout: 10_000 });
+      return { types: true, tooling: true, server: false, web: true, package: false };
+    } catch {
+      return full();
+    }
+  }
   const manifests = DISTRIBUTION.versionedManifests;
   if (!paths.includes('package.json') || paths.some((path) => path !== 'CHANGELOG.md' && !manifests.includes(path))) {
     return classifyChanges(paths);
