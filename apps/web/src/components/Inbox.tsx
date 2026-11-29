@@ -230,7 +230,8 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
         </h2>
         {actions && <div className="flex shrink-0 items-center gap-1 pr-2">{actions}</div>}
       </div>
-      <CollapsibleContent className="divide-y divide-border/60 border-t">
+      <CollapsibleContent className={cn("divide-y divide-border/60 border-t",
+        compact && "[&>[data-swipe-row]]:[content-visibility:auto] [&>[data-swipe-row]]:[contain-intrinsic-block-size:auto_2.75rem]")}>
         {tasks.map(task => <TaskRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
       </CollapsibleContent>
     </section>

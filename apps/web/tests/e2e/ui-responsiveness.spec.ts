@@ -94,6 +94,13 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   await expect(firstHeader).not.toBeInViewport();
   await expect.poll(async () => (await secondHeader.boundingBox())!.y).toBeCloseTo(pinnedTop, 0);
   await groups.last().getByRole("button", { name: /^New task in/ }).click({ trial: true });
+  const lastActions = groups.last().getByRole("button", { name: /^Actions for / }).last();
+  await lastActions.focus();
+  await expect(lastActions).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(lastActions).toBeFocused();
   await pane.evaluate(el => { el.scrollTop = 600; });
   await page.getByRole("radio", { name: "Status", exact: true }).click();
   await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBe(0);
