@@ -9,6 +9,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | Record | Status |
 | --- | --- |
 | [0001. Record consequential design choices in the repository](0001-record-consequential-design-choices.md) | Proposed |
+| [0002. Select a provider account at Task start](0002-select-a-provider-account-at-task-start.md) | Proposed |
 
 ## Recording a choice
 
