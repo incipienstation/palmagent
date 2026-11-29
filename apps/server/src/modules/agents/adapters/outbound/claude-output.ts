@@ -6,6 +6,7 @@ import type { RawEvent, StartArgs } from "../../domain/execution.js";
 /** The retained host and legacy runner socket present the same Task history. */
 export function claudeOutput(args: StartArgs, { acpUsage = false } = {}) {
   let latest: { model: string; usedTokens: number } | undefined;
+  let previousCost = 0;
   let messageId: string | undefined;
   let manualBoundary = false;
   const compacting = args.operation === "compact";
@@ -19,6 +20,7 @@ export function claudeOutput(args: StartArgs, { acpUsage = false } = {}) {
           if (ev.compact_metadata?.trigger === "manual") manualBoundary = true;
         }
         emit({ taskId, sessionId, kind: "status", payload: { subtype: ev.subtype,
+          ...(ev.subtype === "task_notification" ? { taskId: ev.task_id, status: ev.status, summary: ev.summary } : {}),
           ...(ev.subtype === "init" ? { model: ev.model, cwd: ev.cwd, tools: ev.tools?.length } : {}) } });
         break;
       case "rate_limit_event":
@@ -67,6 +69,9 @@ export function claudeOutput(args: StartArgs, { acpUsage = false } = {}) {
           emit({ taskId, sessionId, kind: "status", payload: contextUsageStatus(usedTokens, window?.contextWindow ?? null) });
           latest = undefined;
         }
+        // Claude reports process-cumulative spend. Task history sums its result rows.
+        const cost = ev.total_cost_usd == null ? undefined : Math.max(0, ev.total_cost_usd - previousCost);
+        previousCost = ev.total_cost_usd ?? previousCost;
         const result = "result" in ev ? ev.result : undefined;
         const compactFailed = compacting && (!manualBoundary || ev.is_error || ev.subtype !== "success");
         if (compactFailed) emit({ taskId, sessionId, kind: "error", payload: {
@@ -74,7 +79,7 @@ export function claudeOutput(args: StartArgs, { acpUsage = false } = {}) {
             ev.is_error && result ? result : "Claude did not confirm compaction.",
         } });
         emit({ taskId, sessionId, kind: "result", payload: { subtype: ev.subtype, is_error: compactFailed || ev.is_error,
-          result, num_turns: ev.num_turns, duration_ms: ev.duration_ms, total_cost_usd: ev.total_cost_usd } });
+          result, num_turns: ev.num_turns, duration_ms: ev.duration_ms, total_cost_usd: cost } });
         break;
       }
     }

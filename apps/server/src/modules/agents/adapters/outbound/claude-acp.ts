@@ -8,6 +8,7 @@ import type { AgentRunner } from "../../application/ports/outbound/provider-proc
 import type { StartArgs, Emit } from "../../domain/execution.js";
 import type { RunHandle } from "../../domain/run-handle.js";
 import { claudeSkillPrompt } from "./claude-messages.js";
+import { ClaudeBackgroundWork } from "./claude-background.js";
 import { claudeOutput } from "./claude-output.js";
 import { ClaudeAcpInput } from "./claude-acp-input.js";
 
@@ -29,7 +30,7 @@ function matchesEcho(prompt: ContentBlock[], echoed: Extract<SDKMessage, { type:
   });
 }
 
-/** The retained execution host owns the bridge for a whole turn. The API
+/** The retained execution host owns the bridge through background replies. The API
  * reconnects to that host's journal, never to a second Claude process. */
 export function claudeAcpRunner(bridge: AcpBridge, executable: string): AgentRunner {
   return { agent: "claude", start: (args, emit) => startClaudeAcp(bridge, executable, args, emit) };
@@ -40,6 +41,7 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
     CLAUDE_AGENT_ACP_PROTOCOL: "v1", ...(args.providerHome ? { CLAUDE_CONFIG_DIR: args.providerHome } : {}) });
   let sessionId = args.resumeId, stopped = false, running = false, supportsSteer = false;
   const taskId = args.taskId;
+  const background = new ClaudeBackgroundWork();
   const project = claudeOutput(args, { acpUsage: true });
   const input = new ClaudeAcpInput(event => emit({ ...event, taskId, sessionId }));
   let finished = false;
@@ -97,14 +99,13 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
       }
       // Use the provider's metadata extension for the same message phases,
       // tool ids and accounting as existing Claude transcripts.
-      if (message.type === "result") lastResult = message;
-      else if (message.type === "stream_event" && message.event?.type === "content_block_delta") return;
-      else {
-        if (message.type === "stream_event" && message.event?.type === "message_start") messageId = message.event.message.id;
-        project(message, sessionId, emit);
-      }
+      if (message.type === "stream_event" && message.event?.type === "content_block_delta") return;
+      if (message.type === "stream_event" && message.event?.type === "message_start") messageId = message.event.message.id;
+      if (message.type === "result") sawResult = true;
+      project(message, sessionId, emit);
+      if (background.observe(message)) emit({ taskId, sessionId, kind: "status", payload: { subtype: "turn_started" } });
     });
-  let lastResult: Extract<SDKMessage, { type: "result" }> | undefined;
+  let sawResult = false;
   const connection = app.connect(peer.stream);
   peer.onError(error => connection.close(error));
   const rpc = connection.agent;
@@ -130,13 +131,22 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
       emit({ taskId, sessionId, kind: "status", payload: { subtype: "init" } });
       running = true;
       const result = await rpc.request("session/prompt", { sessionId, prompt });
-      if (first && result.stopReason === "end_turn") confirm(first);
-      if (lastResult) project(lastResult, sessionId, emit);
-      else emit({ taskId, sessionId, kind: "result", payload: { subtype: result.stopReason, is_error: result.stopReason !== "end_turn" } });
+      if (first && result.stopReason === "end_turn") {
+        confirm(first);
+        first = undefined;
+      }
+      if (!sawResult) emit({ taskId, sessionId, kind: "result", payload: { subtype: result.stopReason, is_error: result.stopReason !== "end_turn" } });
+      if (!stopped && result.stopReason === "end_turn") {
+        const drained = new Promise<void>(resolve => background.whenDone(resolve));
+        await Promise.race([drained, connection.closed.then(() => {
+          if (!stopped) throw new Error("Claude disconnected during background work.");
+        })]);
+      }
     } catch (error) {
       code = stopped ? 0 : 1;
       if (!stopped) emit({ taskId, sessionId, kind: "error", payload: { message: String(error) } });
     } finally {
+      background.cancelWait();
       running = false;
       pending?.resolve("unknown");
       finished = true;
