@@ -27,7 +27,7 @@ function schemas() {
     })) };
   }
   for (const [file, mask] of Object.entries(responseContracts)) result[file] = schemaFor(mask);
-  for (const file of ['CommandExecutionRequestApprovalResponse', 'FileChangeRequestApprovalResponse', 'ToolRequestUserInputResponse']) result[file] = schemaFor({ answers: true });
+  for (const file of ['CommandExecutionRequestApprovalResponse', 'FileChangeRequestApprovalResponse', 'PermissionsRequestApprovalResponse', 'ToolRequestUserInputResponse']) result[file] = schemaFor({ answers: true });
   return result;
 }
 const cliStub = `#!/usr/bin/env node
