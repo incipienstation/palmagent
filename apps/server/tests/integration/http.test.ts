@@ -1,4 +1,5 @@
 import { TURN_CONTROL_HEADER, TURN_CONTROL_VERSION } from "@palmagent/shared/http";
+import { sessionCommand } from "../../src/composition/cli-commands.js";
 import { staticFiles } from "../../src/platform/http/static.js";
 import type { TaskTranscriptReader } from "../../src/modules/tasks/application/ports/outbound/transcript.js";
 import type { TaskActivityReader } from "../../src/modules/tasks/application/ports/outbound/activity.js";
@@ -14,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { sharedCodexServer } from "../support/codex-shared-server.js";
 import { createServer, request } from "node:http";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -975,8 +976,23 @@ test("task previews require a session and serve bounded text, raster images or i
 test("provider image and HTML previews stay scoped to the registered session", async t => {
   const f = fixture(t), cwd = join(f.dir, "task"), home = join(f.dir, "provider");
   const sessionId = "11111111-1111-4111-8111-111111111111", otherId = "22222222-2222-4222-8222-222222222222";
-  const generated = join(home, "generated_images", sessionId), other = join(home, "generated_images", otherId);
-  for (const directory of [cwd, generated, other]) mkdirSync(directory, { recursive: true });
+  for (const directory of [cwd, home]) mkdirSync(directory);
+  const originalEnv = process.env;
+  process.env = { ...originalEnv, CODEX_HOME: home, CLAUDE_CONFIG_DIR: home, CODEX_THREAD_ID: sessionId };
+  delete process.env.CLAUDE_SESSION_ID;
+  t.after(() => { process.env = originalEnv; });
+  const printed = t.mock.method(console, "log", () => {});
+  async function outputDir(...args: string[]): Promise<string> {
+    await sessionCommand(["output-dir", "--cwd", cwd, ...args]);
+    return printed.mock.calls.at(-1)!.arguments[0];
+  }
+  const generated = await outputDir();
+  assert.equal(generated, join(home, "generated_images", sessionId));
+  assert.equal(existsSync(generated), false);
+  assert.equal(await outputDir("--ensure"), generated);
+  await assert.rejects(outputDir("--session-id", otherId, "--ensure"), /current native session/);
+  const other = join(home, "generated_images", otherId);
+  mkdirSync(other);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64");
   for (const path of [join(generated, "comparison #1.png"), join(other, "other.png"), join(home, "private.png"), join(cwd, "local.png")]) writeFileSync(path, png);
   writeFileSync(join(generated, "pretend.png"), "<svg onload='alert(1)'></svg>");
@@ -994,8 +1010,24 @@ test("provider image and HTML previews stay scoped to the registered session", a
   const headers = { cookie: `${f.settings.cookieName}=image-session` };
   const url = (path: string, id = "imported") => `/api/tasks/${id}/image?${new URLSearchParams({ path })}`;
   const project = join(home, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
-  const toolResults = join(project, sessionId, "tool-results");
-  mkdirSync(toolResults, { recursive: true });
+  process.env.CLAUDE_SESSION_ID = sessionId;
+  await assert.rejects(outputDir("--ensure"), /Both sessions.*--agent/);
+  delete process.env.CODEX_THREAD_ID;
+  await assert.rejects(outputDir("--ensure"), /--cwd/);
+  assert.equal(existsSync(project), false);
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(project, sessionId + ".jsonl"), "");
+  const redirected = join(f.dir, "redirected");
+  mkdirSync(redirected);
+  symlinkSync(redirected, join(project, sessionId));
+  await assert.rejects(outputDir("--ensure"));
+  assert.equal(existsSync(join(redirected, "tool-results")), false);
+  rmSync(join(project, sessionId));
+  const toolResults = await outputDir("--ensure");
+  assert.equal(toolResults, join(project, sessionId, "tool-results"));
+  delete process.env.CLAUDE_SESSION_ID;
+  await assert.rejects(outputDir(), /--agent and --session-id/);
+  assert.equal(await outputDir("--agent", "claude", "--session-id", sessionId), toolResults);
   writeFileSync(join(toolResults, "result.png"), png);
   assert.equal((await f.app.request(url(join(toolResults, "result.png"), "claude"), { headers })).status, 200);
 
@@ -1033,6 +1065,7 @@ test("provider image and HTML previews stay scoped to the registered session", a
   assert.equal((await f.app.request(url("local.png"), { headers })).status, 200);
   // Even the expected session directory cannot be redirected to another directory.
   rmSync(generated, { recursive: true }); symlinkSync(other, generated);
+  await assert.rejects(outputDir("--agent", "codex", "--session-id", sessionId, "--ensure"));
   assert.equal((await f.app.request(url(join(generated, "other.png")), { headers })).status, 404);
   assert.equal((await f.app.request(url("local.png"), { headers })).status, 200);
 });
@@ -1056,7 +1089,7 @@ test("a session delivers a temporary image through the CLI and keeps its origina
   assert.equal((await f.app.request(preview("producer"), { headers })).status, 404);
   const cli = fileURLToPath(new URL("../../src/bootstrap/cli.ts", import.meta.url));
   const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", cli, "session", "attach-image",
-    "--agent", "codex", "--file", file, "--cwd", cwd], { env: { ...process.env, PALMAGENT_CLI_FORWARDED: "1", CODEX_THREAD_ID: "producer", CODEX_HOME: home } });
+    "--file", file, "--cwd", cwd], { env: { ...process.env, PALMAGENT_CLI_FORWARDED: "1", CLAUDE_SESSION_ID: undefined, CODEX_THREAD_ID: "producer", CODEX_HOME: home } });
   const staged = /!\[Delivered image\]\(sandbox:(\/[^)]+)\)/.exec(stdout)?.[1];
   assert.ok(staged, stdout);
   const url = (task: string) => `/api/tasks/${task}/image?${new URLSearchParams({ path: staged })}`;

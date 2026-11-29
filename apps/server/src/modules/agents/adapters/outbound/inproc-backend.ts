@@ -9,7 +9,7 @@ import type { AgentKind } from "@palmagent/shared";
 import { codexAcpRunner } from "./codex-acp.js";
 import { claudeAcpRunner } from "./claude-acp.js";
 import { findAgentExecutable } from "./agent-installations.js";
-import { normalizePermission } from "@palmagent/shared";
+import { CLI_DEFAULT_PERMISSION, normalizePermission } from "@palmagent/shared";
 import { claudeSdkRunner } from "./claude-sdk.js";
 import { startWithInputFiles } from "./input-files.js";
 import type { RunHandle } from "../../domain/run-handle.js";
@@ -37,7 +37,8 @@ export class InProcessBackend implements RunnerBackend, ProcessBackend {
       const source = packaged ? undefined : findAgentExecutable(bridgeName);
       const bridge = packaged ? { command: process.execPath, argv: [bundled] } : source ? { command: source, argv: [] } : undefined;
       const executable = findAgentExecutable(agent);
-      const useAcp = supported && !args.operation && !args.reattach;
+      // Both bridges select a concrete mode. The native integrations can inherit the CLI configuration.
+      const useAcp = args.permission !== CLI_DEFAULT_PERMISSION && supported && !args.operation && !args.reattach;
       let handle: RunHandle;
       if (useAcp && bridge && executable) {
         const runner = claude ? claudeAcpRunner(bridge, executable) : codexAcpRunner(bridge, executable);

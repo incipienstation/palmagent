@@ -342,11 +342,11 @@ test("the dispatch CLI detects its native parent and queues a transfer through t
   await service.init();
   const socket = await startSessionControl(stateDir, service);
   f.defer(() => closeControl(socket));
-  const args = ["--import", "tsx", fileURLToPath(new URL("../../src/bootstrap/cli.ts", import.meta.url)), "session", "dispatch", "--agent", "codex", "--cwd", f.cwd, "--data-dir", stateDir];
+  const args = ["--import", "tsx", fileURLToPath(new URL("../../src/bootstrap/cli.ts", import.meta.url)), "session", "dispatch", "--cwd", f.cwd, "--data-dir", stateDir];
   // argv0 identifies a synthetic native writer. Its child uses the public CLI,
   // with session identity inherited exactly as in a Codex tool shell.
   const program = `const { spawn } = require('node:child_process'); const child = spawn(process.execPath, ${JSON.stringify(args)}, { stdio: 'inherit' }); child.on('exit', code => { if (code) process.exit(code); }); setInterval(() => {}, 1000);`;
-  const writer = spawn(process.execPath, ["-e", program], { argv0: "codex", env: { ...process.env, CODEX_THREAD_ID: id, CODEX_HOME: f.home }, stdio: ["ignore", "pipe", "pipe"] });
+  const writer = spawn(process.execPath, ["-e", program], { argv0: "codex", env: { ...process.env, CLAUDE_SESSION_ID: undefined, CODEX_THREAD_ID: id, CODEX_HOME: f.home }, stdio: ["ignore", "pipe", "pipe"] });
   f.defer(() => stopWriter(writer));
   let output = "";
   await new Promise<void>((resolve, reject) => {

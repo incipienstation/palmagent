@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk/core";
-import { normalizePermission, type InputAttachment } from "@palmagent/shared";
+import { CLI_DEFAULT_PERMISSION, normalizePermission, type InputAttachment } from "@palmagent/shared";
 import { expandHome } from "../../../../platform/filesystem/paths.js";
 import type { AgentRunner } from "../../application/ports/outbound/provider-process.js";
 import type { RunHandle } from "../../domain/run-handle.js";
@@ -46,7 +46,7 @@ export const claudeSdkRunner: AgentRunner = {
           abortController: abort, canUseTool: permissions.request, includePartialMessages: true,
           systemPrompt: { type: "preset", preset: "claude_code" }, settingSources: ["user", "project", "local"],
           // Forward the installed CLI's permission vocabulary (including manual) verbatim.
-          extraArgs: { "permission-mode": mode, ...(args.effort ? { effort: args.effort } : {}),
+          extraArgs: { ...(mode === CLI_DEFAULT_PERMISSION ? {} : { "permission-mode": mode }), ...(args.effort ? { effort: args.effort } : {}),
             ...(args.interactive && !compacting ? { "replay-user-messages": null } : {}) },
           allowDangerouslySkipPermissions: mode === "bypassPermissions",
           stderr: text => emit({ taskId, sessionId, kind: "status", payload: { subtype: "stderr", text } }),

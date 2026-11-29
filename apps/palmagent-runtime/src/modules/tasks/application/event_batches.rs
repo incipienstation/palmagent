@@ -53,7 +53,7 @@ impl ProviderLine {
         status: &str,
         interrupted: bool,
         session: Option<&str>,
-        question: Option<&str>,
+        (question, approval): (Option<&str>, Option<&str>),
         now: i64,
     ) -> Vec<super::lifecycle::Action> {
         use super::lifecycle::Action;
@@ -92,6 +92,16 @@ impl ProviderLine {
             {
                 changes.push(Action::PendingInput { body: None, now });
                 Some(if status == "awaiting_input" {
+                    "running"
+                } else {
+                    status
+                })
+            }
+            ("status", Some("approval_resolved"))
+                if self.request_id.is_some() && self.request_id.as_deref() == approval =>
+            {
+                changes.push(Action::PendingApproval { body: None, now });
+                Some(if status == "awaiting_approval" {
                     "running"
                 } else {
                     status

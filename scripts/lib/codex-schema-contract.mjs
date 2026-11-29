@@ -108,7 +108,7 @@ export function readProtocolContract(directory) {
     const root = read(name);
     contracts[name] = { direction: 'in', schema: projectSchema(root, mask, root, [], 'in') };
   }
-  for (const name of ['CommandExecutionRequestApprovalResponse', 'FileChangeRequestApprovalResponse', 'ToolRequestUserInputResponse']) {
+  for (const name of ['CommandExecutionRequestApprovalResponse', 'FileChangeRequestApprovalResponse', 'PermissionsRequestApprovalResponse', 'ToolRequestUserInputResponse']) {
     const root = read(name);
     contracts[name] = { direction: 'out', schema: projectSchema(root) };
   }

@@ -21,10 +21,11 @@ const session = fields('cwd', 'approvalPolicy', 'sandbox', 'model', 'config');
 
 export const protocolContracts = [
   ['ClientRequest', 'out', {
-    initialize: { clientInfo: fields('name', 'version'), capabilities: {} },
-    'thread/start': session,
+    initialize: { clientInfo: fields('name', 'version'), capabilities: fields('experimentalApi') },
+    'thread/start': { ...session, ephemeral: true },
     'thread/read': fields('threadId', 'includeTurns'),
-    'thread/resume': { ...session, threadId: true },
+    'thread/resume': { ...session, ...fields('threadId', 'permissions', 'approvalsReviewer') },
+    'thread/unsubscribe': fields('threadId'),
     'thread/compact/start': fields('threadId'),
     'turn/start': { ...fields('threadId', 'clientUserMessageId', 'model', 'effort'), input },
     'turn/steer': { ...fields('threadId', 'clientUserMessageId', 'expectedTurnId'), input },
@@ -52,8 +53,9 @@ export const protocolContracts = [
     'serverRequest/resolved': fields('threadId', 'requestId'),
   }],
   ['ServerRequest', 'in', {
-    'item/commandExecution/requestApproval': {},
-    'item/fileChange/requestApproval': {},
+    'item/commandExecution/requestApproval': fields('threadId', 'command', 'reason'),
+    'item/fileChange/requestApproval': fields('threadId', 'reason'),
+    'item/permissions/requestApproval': fields('threadId', 'permissions', 'reason'),
     'item/tool/requestUserInput': { threadId: true, questions: {
       $items: fields('id', 'question', 'header', 'options'),
     } },
@@ -64,6 +66,8 @@ export const responseContracts = {
   'v2/ModelListResponse': { data: { $items: fields('model', 'isDefault', 'defaultReasoningEffort') }, nextCursor: true },
   'v2/ThreadCompactStartResponse': {},
   'v2/ThreadReadResponse': { thread: { ...thread, preview: true } },
-  'v2/ThreadStartResponse': { thread }, 'v2/ThreadResumeResponse': { thread },
+  'v2/ThreadStartResponse': { thread, activePermissionProfile: fields('id'), sandbox: fields('type'),
+    ...fields('approvalPolicy', 'approvalsReviewer') },
+  'v2/ThreadResumeResponse': { thread },
   'v2/TurnStartResponse': { turn: { id: true } },
 };

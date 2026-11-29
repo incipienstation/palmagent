@@ -37,9 +37,7 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
   const [savedModel, saveModel] = useUpdateState(`task:${taskId}:model`, task?.model ?? DEFAULT_OPTION);
   const [savedEffort, setEffort] = useUpdateState(`task:${taskId}:effort`, task?.effort ?? DEFAULT_OPTION);
   const { model, effort, setModel } = modelSelection(catalog, savedModel, savedEffort, saveModel, setEffort, task);
-  // Permission has no DEFAULT_OPTION (always a concrete value); clamp the task's
-  // stored value to a valid option for its agent (a legacy value shows the agent
-  // default in the picker). A change applies to the next turn, like model/effort.
+  // Permission selections, including CLI defaults, persist across turns.
   const [permission, setPermission] = useUpdateState<string>(`task:${taskId}:permission`, "");
   useEffect(() => {
     if (!task) return;

@@ -35,7 +35,7 @@ export function ApprovalRequest({ payload, full, expanded, onToggle, decision }:
     <TraceCollapsible open={expanded ?? localOpen} onOpenChange={onToggle ?? setLocalOpen}>
       <TraceCollapsibleTrigger className="min-h-11">
         <TraceLine><TraceIcon><Icon /></TraceIcon>
-          <TraceTitle className="whitespace-normal wrap-anywhere">{decision === "approve" ? "Allowed once" : decision === "deny" ? "Denied" : "Permission requested"} · {requestedAction(payload)}</TraceTitle>
+          <TraceTitle className="whitespace-normal wrap-anywhere">{decision === "approve" ? (payload.tool === "permissions" ? "Allowed for this turn" : "Allowed once") : decision === "deny" ? "Denied" : "Permission requested"} · {requestedAction(payload)}</TraceTitle>
         </TraceLine>
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent><RequestDetails full={full} /></TraceCollapsibleContent>
@@ -64,7 +64,7 @@ export function ApprovalCard({ busy, action, request, onDecision }: ApprovalCont
     </ItemContent>
     <ItemActions className="gap-1">
       <Button size="sm" variant="outline" className="relative h-8 rounded-xl px-2 after:absolute after:-inset-y-1.5 after:inset-x-0" disabled={busy} onClick={() => onDecision("deny")}>Deny</Button>
-      <Button size="sm" className="relative h-8 rounded-xl px-2 after:absolute after:-inset-y-1.5 after:inset-x-0" disabled={busy} onClick={() => onDecision("approve")}>Allow once</Button>
+      <Button size="sm" className="relative h-8 rounded-xl px-2 after:absolute after:-inset-y-1.5 after:inset-x-0" disabled={busy} onClick={() => onDecision("approve")}>{request?.tool === "permissions" ? "Allow for this turn" : "Allow once"}</Button>
     </ItemActions>
     {expanded && <div className="col-span-full min-w-0"><RequestDetails full={JSON.stringify(request, null, 2)} /></div>}
     {sending && <div role="status" className="col-span-full flex items-center gap-2 text-xs text-muted-foreground"><Spinner />{action === "approve" ? "Approving…" : "Denying…"}</div>}

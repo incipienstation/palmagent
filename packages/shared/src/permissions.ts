@@ -9,7 +9,7 @@ import type { AgentKind } from "./events.js";
 // is an opaque string (see `Permission` in task.ts) — exactly like `model`.
 
 export interface PermissionOption {
-  value: string; // wire value — also the CLI-native token the adapter maps
+  value: string; // persisted selection
   label: string; // short label for the picker
   description: string; // plain-language effect shown beside the value
   danger?: boolean; // no-guardrails tier — the UI flags it
@@ -23,10 +23,17 @@ export const PERMISSION_CLI_FLAG: Record<AgentKind, string> = {
   codex: "--sandbox",
 };
 
+// Distinct from the historical Claude "default" value, which means "auto".
+export const CLI_DEFAULT_PERMISSION = "cli-default";
+const cliDefault: PermissionOption = {
+  value: CLI_DEFAULT_PERMISSION, label: "Default", description: "Use the permission settings from your local CLI configuration",
+};
+
 export const PERMISSIONS: Record<AgentKind, PermissionOption[]> = {
   // Claude `--permission-mode` values, verbatim from the supported CLI lane:
   // acceptEdits | auto | bypassPermissions | manual | dontAsk | plan.
   claude: [
+    cliDefault,
     { value: "plan", label: "Plan", description: "Explore only — proposes changes, makes none" },
     { value: "auto", label: "Auto", description: "Claude decides which low-risk actions can run automatically" },
     { value: "acceptEdits", label: "Accept edits", description: "Auto-applies edits in the workspace; other tools still gated" },
@@ -37,6 +44,7 @@ export const PERMISSIONS: Record<AgentKind, PermissionOption[]> = {
   // Codex `exec --sandbox` values, verbatim. Palmagent pins approval_policy to
   // "never" because exec has no approval channel; sandbox is the permission axis.
   codex: [
+    cliDefault,
     { value: "read-only", label: "Read-only", description: "Inspect files without workspace writes" },
     { value: "workspace-write", label: "Workspace", description: "Edit files inside the workspace sandbox" },
     { value: "danger-full-access", label: "Full access", description: "Disable the filesystem sandbox", danger: true },
