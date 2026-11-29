@@ -4,69 +4,18 @@ import { ComposerAction, ComposerInput, ComposerSurface } from "./ComposerPrimit
 import { useVoiceInput } from "../use-voice-input";
 import { Alert } from "./ui/alert";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Loader2, Mic, Square } from "lucide-react";
+import { ChevronDown, Loader2, Mic, Square } from "lucide-react";
 import { SkillChips, SkillMenu, SkillTrigger, useSkillPicker } from "./SkillPicker";
 import { Popover, PopoverAnchor } from "./ui/popover";
 import type { SkillContext, SkillSelection } from "@palmagent/shared";
-import type { AgentKind } from "@palmagent/shared";
 import { DEFAULT_OPTION } from "../api";
-import { effortChoices, modelChoices, type AgentCatalog } from "../model-catalog";
+import { effortChoices, modelChoices } from "../model-catalog";
 import { useUpdateState } from "../update-state";
 import { AttachmentMenu, AttachmentTray, type useImageAttachments } from "./Attachments";
 import { Button } from "./ui/button";
-import { Field, FieldGroup, FieldLabel } from "./ui/field";
 import { InputGroupAddon } from "./ui/input-group";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
-import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
-import { PermissionPicker, permissionLabel } from "./PermissionPicker";
-
-export interface ComposerSettings {
-  catalog: AgentCatalog;
-  agent: AgentKind;
-  onAgentChange?: (agent: AgentKind) => void;
-  model: string;
-  onModelChange: (value: string) => void;
-  effort: string;
-  onEffortChange: (value: string) => void;
-  permission: string;
-  onPermissionChange: (value: string) => void;
-  children?: ReactNode;
-}
-
-function Configuration({ settings: s }: { settings: ComposerSettings }) {
-  const catalog = s.catalog;
-  const models = modelChoices(catalog, s.model);
-  return <FieldGroup className="gap-6">
-    {s.onAgentChange && <Field>
-      <FieldLabel>Agent</FieldLabel>
-      <ToggleGroup type="single" aria-label="Agent" value={s.agent} onValueChange={(v) => v && s.onAgentChange?.(v as AgentKind)}>
-        {(["claude", "codex"] as const).map((agent) => <ToggleGroupItem key={agent} value={agent}>{agent}</ToggleGroupItem>)}
-      </ToggleGroup>
-    </Field>}
-    <Field>
-      <FieldLabel>Model</FieldLabel>
-      <ToggleGroup type="single" orientation="vertical" aria-label="Model" value={s.model}
-        onValueChange={(v) => v && s.onModelChange(v)} className="flex-col rounded-3xl">
-        {models.map((m) => <ToggleGroupItem key={m.value} value={m.value}
-          variant="list">
-          <span className="min-w-0 break-words">{m.value === DEFAULT_OPTION ? "Default" : m.label}
-          </span>
-          {s.model === m.value && <Check className="size-5 shrink-0" aria-hidden="true" />}
-        </ToggleGroupItem>)}
-      </ToggleGroup>
-    </Field>
-    <Field orientation="horizontal">
-      <FieldLabel htmlFor="composer-effort">Effort</FieldLabel>
-      <Select value={s.effort} onValueChange={(v) => v && s.onEffortChange(v)}>
-        <SelectTrigger id="composer-effort" className="w-auto min-w-32 rounded-full"><SelectValue /></SelectTrigger>
-        <SelectContent><SelectGroup>{effortChoices(catalog, s.model, s.effort).map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}</SelectGroup></SelectContent>
-      </Select>
-    </Field>
-    <PermissionPicker agent={s.agent} value={s.permission} onChange={s.onPermissionChange} />
-    {s.children}
-  </FieldGroup>;
-}
+import { AgentSettings, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
 
 export function Composer({ id, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
   attachments, settings, description, controls, header, settingsReadOnly, skillContext, skills, onSkillsChange, commandActive, voiceScope = id }: {
@@ -84,7 +33,7 @@ export function Composer({ id, value, onChange, placeholder, label, action, onSe
   disabled?: boolean;
   sendDisabled?: boolean;
   attachments: ReturnType<typeof useImageAttachments>;
-  settings: ComposerSettings;
+  settings: AgentSettingsProps;
   description: string;
   controls?: ReactNode;
   header?: ReactNode;
@@ -182,7 +131,7 @@ export function Composer({ id, value, onChange, placeholder, label, action, onSe
             {!settingsReadOnly && <ChevronDown data-icon="inline-end" />}
           </Button>
         </SheetTrigger></span>}
-        <SheetContent className="bottom-[var(--keyboard-inset,0px)]"
+        <SheetContent showClose={false} className="bottom-[var(--keyboard-inset,0px)] max-w-lg"
           onCloseAutoFocus={(event) => {
             // Dismissal finishes after the closing animation. Do not steal
             // focus if the user has already returned to their draft.
@@ -193,7 +142,7 @@ export function Composer({ id, value, onChange, placeholder, label, action, onSe
             <SheetDescription>{description}</SheetDescription>
           </SheetHeader>
           <SheetBody data-slot="settings-scroll" data-vaul-no-drag>
-            <Configuration settings={settings} />
+            <AgentSettings {...settings} />
           </SheetBody>
           <SheetFooter>
             <Button type="button" onClick={() => setConfigure(false)}>Done</Button>

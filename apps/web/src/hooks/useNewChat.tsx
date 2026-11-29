@@ -21,7 +21,7 @@ import { useDispatchOperations } from "./remote-operations";
 import { useImageAttachments } from "../components/Attachments";
 import { Composer } from "../components/Composer";
 import { useSkillDraft } from "../components/SkillPicker";
-import { selectablePermission } from "../components/PermissionPicker";
+import { selectablePermission } from "../components/AgentSettings";
 import { RepoPicker } from "../components/RepoPicker";
 import type { DeliveryControls } from "../components/MessageDelivery";
 import { Button } from "../components/ui/button";

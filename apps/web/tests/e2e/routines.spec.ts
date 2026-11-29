@@ -54,8 +54,8 @@ test("stale routine preferences cannot submit a retired model or unsupported eff
   await page.getByRole("button", { name: "New routine" }).click();
   const form = page.locator("form");
   await form.getByRole("radio", { name: "codex", exact: true }).click();
-  await expect(form.getByRole("combobox", { name: "Model", exact: true })).toHaveText("default");
-  await expect(form.getByRole("combobox", { name: "Effort", exact: true })).toHaveText("default");
+  await expect(form.getByRole("combobox", { name: "Model", exact: true })).toHaveText("Default");
+  await expect(form.getByRole("combobox", { name: "Effort", exact: true })).toHaveText("Default");
   await form.locator("textarea").fill("Use current defaults");
   const request = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/routines");
   await form.getByRole("button", { name: "Create routine", exact: true }).click();
