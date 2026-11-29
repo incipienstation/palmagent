@@ -20,7 +20,7 @@ export function ActivityTrace({ activity, running: executing, waiting, sourceLog
   const [localCount, setLocalCount] = useUpdateState(`trace:${taskId}:${activity.disclosureKey ?? activity.key}:count`, 50);
   const steps = activity.details ? query.data?.pages.flatMap(page => page.steps) ?? [] : (activity.operations ?? []).slice(0, localCount);
   const running = executing && (activity.summary?.running ?? steps.find(step => step.state === "running")?.title);
-  const label = activityLabel(activity, "compact");
+  const label = activityLabel(activity);
   return <Trace data-activity className="mb-3">
     <TraceCollapsible open={open} onOpenChange={next => onToggle(activity, next)}>
       <TraceCollapsibleTrigger aria-label={running ? `${label} · Running: ${running}` : executing && waiting ? label + " · Working" : label} title={label}>

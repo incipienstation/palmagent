@@ -122,7 +122,7 @@ export function projectConversation(log: LogItem[], live: boolean): TranscriptRo
     }
     display.push(item);
   }
-  const rows = presentTranscript(display, "compact", live);
+  const rows = presentTranscript(display, live);
   for (const row of rows) {
     if (row.type === "message" && decisions.has(row.key)) row.approvalDecision = decisions.get(row.key);
   }
