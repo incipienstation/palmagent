@@ -169,7 +169,7 @@ const TaskRow = memo(function TaskRow({ task, showSpace, compact, groupedByStatu
           </>}
         </button>
         <div className={cn("absolute right-1", compact ? "top-1/2 -translate-y-1/2" : "top-2")}>
-          <SessionActionsMenu task={task} label={`Actions for ${taskTitle(task)}`} triggerRef={menuTrigger} restoreFocus={!prsOpen && !confirmArchive} lifecycle={
+          <SessionActionsMenu deferMount task={task} label={`Actions for ${taskTitle(task)}`} triggerRef={menuTrigger} restoreFocus={!prsOpen && !confirmArchive} lifecycle={
             <DropdownMenuItem disabled={!canArchive} onSelect={requestArchive}><Archive />Archive</DropdownMenuItem>
           }>
             {compact && !!prs?.length && (singlePr
@@ -230,8 +230,7 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
         </h2>
         {actions && <div className="flex shrink-0 items-center gap-1 pr-2">{actions}</div>}
       </div>
-      <CollapsibleContent className={cn("divide-y divide-border/60 border-t",
-        compact && "[&>[data-swipe-row]]:[content-visibility:auto] [&>[data-swipe-row]]:[contain-intrinsic-block-size:auto_2.75rem]")}>
+      <CollapsibleContent className="divide-y divide-border/60 border-t">
         {tasks.map(task => <TaskRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
       </CollapsibleContent>
     </section>

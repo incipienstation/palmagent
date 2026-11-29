@@ -97,8 +97,8 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   const lastActions = groups.last().getByRole("button", { name: /^Actions for / }).last();
   await lastActions.focus();
   await expect(lastActions).toBeInViewport();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Pin", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(lastActions).toBeFocused();
   await pane.evaluate(el => { el.scrollTop = 600; });
