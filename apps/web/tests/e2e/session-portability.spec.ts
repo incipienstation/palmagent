@@ -207,11 +207,12 @@ for (const running of [false, true]) test(`shared sessions can select next-turn 
     await page.getByRole("radio", { name: "Queue", exact: true }).click();
   }
   await page.getByRole("button", { name: "Configure task settings" }).click();
-  await page.getByRole("radio", { name: "fixture-model-g", exact: true }).click();
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await page.getByRole("option", { name: "fixture-model-g", exact: true }).click();
   await page.getByRole("combobox", { name: "Effort", exact: true }).click();
   await page.getByRole("option", { name: "low", exact: true }).click();
-  await expect(page.getByText("Managed by the connected Codex session.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("radiogroup", { name: "Permission" })).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByText("Managed in Codex", { exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Permission" })).toHaveCount(0);
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(input).toHaveValue("Keep my draft while choosing settings");
   await expect(page.getByRole("button", { name: "Configure task settings" })).toContainText("fixture-model-g");
