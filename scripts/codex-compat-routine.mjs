@@ -139,7 +139,7 @@ async function inspectCli(cli, work, freshContract = false, scratchRoot = stateR
   const home = privateDir(mkdtempSync(join(scratchRoot, 'offline-')));
   const env = providerEnvironment(home, cli.bin);
   const schemas = privateDir(join(home, 'schema'));
-  await run(cli.executable, ['app-server', 'generate-json-schema', '--out', schemas], { env, directory: home, timeout: 60_000 });
+  await run(cli.executable, ['app-server', 'generate-json-schema', '--experimental', '--out', schemas], { env, directory: home, timeout: 60_000 });
   const contracts = freshContract ? JSON.parse(await run(process.execPath, ['--input-type=module', '-e',
     'import { readProtocolContract } from "./scripts/lib/codex-schema-contract.mjs"; process.stdout.write(JSON.stringify(readProtocolContract(process.argv[1])));',
     schemas], { directory: work, env, label: 'Read repaired protocol specification', timeout: 30_000 })) : readProtocolContract(schemas);

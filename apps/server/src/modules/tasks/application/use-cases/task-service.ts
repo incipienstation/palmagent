@@ -1299,6 +1299,13 @@ export class TaskService implements PrStatusSink {
     if (event.kind === "status") {
       const p = event.payload as { subtype?: string; messageId?: string; requestId?: string };
       if (p.subtype === "message_delivered" && p.messageId) this.messages.delivered(task.taskId, p.messageId);
+      if (p.subtype === "approval_resolved" && p.requestId && task.pendingApproval?.requestId === p.requestId) {
+        const status = task.status === "awaiting_approval" ? "running" : task.status;
+        this.commitTask(task, { pendingApproval: undefined, status, updatedAt: now }, () => {
+          this.metadata.setTaskPendingApproval(task.taskId, undefined, now);
+          this.metadata.setTaskStatus(task.taskId, status, task.interrupted, now);
+        });
+      }
       if ((p.subtype === "answer" || p.subtype === "input_resolved") && p.requestId) this.resolveInput(task, p.requestId);
     }
 

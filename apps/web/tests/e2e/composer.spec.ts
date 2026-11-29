@@ -211,13 +211,14 @@ test("follow-up settings submit only changed overrides and allow resetting to de
   await page.route("**/api/tasks/t-idle-rich/messages", (r) => r.fulfill({ json: { revision: 1, paused: false, runId: null, messages: [] } }));
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("Continue");
   await page.getByRole("button", { name: "Configure task settings" }).click();
-  await page.getByRole("radio", { name: /Default/ }).click();
+  await page.getByRole("radiogroup", { name: "Model", exact: true }).getByRole("radio", { name: /Default/ }).click();
+  await page.getByRole("radiogroup", { name: "Permission", exact: true }).getByRole("radio", { name: /^Default/ }).click();
   await page.getByRole("combobox", { name: "Effort", exact: true }).click();
   await page.getByRole("option", { name: "high", exact: true }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   const request = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/messages"));
   await page.getByRole("button", { name: "Send now", exact: true }).click();
-  expect((await request).postDataJSON()).toMatchObject({ mode: "send", text: "Continue", settings: { model: "" } });
+  expect((await request).postDataJSON()).toMatchObject({ mode: "send", text: "Continue", settings: { model: "", permission: "cli-default" } });
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeEmpty();
 });
 

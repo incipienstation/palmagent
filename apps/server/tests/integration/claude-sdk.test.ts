@@ -28,8 +28,8 @@ test("Claude SDK Stop withdraws a replacement before the interrupted result", { 
   });
   process.env.PATH = directory + ":" + saved.PATH;
   process.env.PROBE_CONTROL = directory;
-  const waitFor = async (suffix: string) => {
-    const path = join(directory, "first." + suffix);
+  const waitFor = async (suffix: string, key = "first") => {
+    const path = join(directory, key + "." + suffix);
     while (!existsSync(path)) await delay(10, undefined, { signal: t.signal });
     return path;
   };
@@ -47,4 +47,13 @@ test("Claude SDK Stop withdraws a replacement before the interrupted result", { 
   writeFileSync(join(directory, "first.release"), "");
   await handle.done;
   assert.equal(existsSync(join(directory, "withdrawn.ready")), false);
+
+  const inherited = backend.agentRunner("claude").start({
+    cwd: directory, taskId: "defaults", providerHome: config, permission: "cli-default", interactive: true,
+    messageId: randomUUID(), prompt: JSON.stringify({ key: "defaults", mode: "auto" }),
+  }, () => {});
+  const defaults = JSON.parse(readFileSync(await waitFor("ready", "defaults"), "utf8"));
+  assert.equal(defaults.configDir, config);
+  assert(!defaults.argv.includes("--permission-mode"));
+  await inherited.done;
 });

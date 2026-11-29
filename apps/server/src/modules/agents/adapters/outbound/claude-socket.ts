@@ -3,7 +3,7 @@ import { buildClaudeUserMessage, claudeSkillPrompt, claudeAnswer } from "./claud
 import { resolve } from "node:path";
 import { expandHome } from "../../../../platform/filesystem/paths.js";
 import type { AnswerRequest, AskQuestion, InputAttachment, PermissionRequest } from "@palmagent/shared";
-import { normalizePermission } from "@palmagent/shared";
+import { CLI_DEFAULT_PERMISSION, normalizePermission } from "@palmagent/shared";
 import type { AgentRunner, ProcHandle, ProcessBackend } from "../../application/ports/outbound/provider-process.js";
 import type { Emit, RawEvent, StartArgs } from "../../domain/execution.js";
 import type { RunHandle } from "../../domain/run-handle.js";
@@ -28,7 +28,7 @@ export function buildClaudeArgv({ permission, model, effort, resumeId }: ClaudeL
     "--verbose",
     "--include-partial-messages",
     ...(mode === "bypassPermissions" ? ["--allow-dangerously-skip-permissions"] : []),
-    "--permission-mode", mode,
+    ...(mode === CLI_DEFAULT_PERMISSION ? [] : ["--permission-mode", mode]),
     "--permission-prompt-tool", "stdio",
   ];
   if (model) argv.push("--model", model);
