@@ -5,13 +5,21 @@ description: Preview a generated image, screenshot, or self-contained HTML file 
 
 # Preview a file in the current task
 
-Generate conversation-only previews directly in the current session output directory. Create
-the directory if needed and use a distinct filename for each revision.
+From the original Task working directory, use the installed CLI's session output directory:
 
-- Codex uses `${CODEX_HOME:-$HOME/.codex}/generated_images/$CODEX_THREAD_ID/`.
-- Claude Code uses `<project-directory>/<session-id>/tool-results/`. Use the project directory
-  containing the current session's JSONL transcript under `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/`
-  and the current `${CLAUDE_SESSION_ID}`.
+```bash
+palmagent session output-dir --ensure
+```
+
+Generate the preview directly in the printed absolute directory. Use a distinct filename for each
+revision. Pass `--cwd` with the original directory if the shell has moved. Preserve the provider
+home. If the CLI needs the current identity, pass `--agent` and the exact native session ID.
+In Claude Code use `--agent claude --session-id "${CLAUDE_SESSION_ID}"` when the skill supplies
+the ID but the tool shell does not export it.
+
+For older CLIs, check `palmagent session --help`. If it lacks `output-dir`, use the
+[older session CLI instructions](../.shared/legacy-session-cli.md). If a supported command
+reports an identity or directory error, resolve it before writing.
 
 Link raster images with Markdown image syntax and an absolute path. For a self-contained HTML
 preview, emit the following marker as a standalone paragraph, substituting the absolute path
@@ -26,16 +34,13 @@ as a JSON string. Verify the preview while the source is available.
 For an image that needs to survive source cleanup, or an image available only in a temporary
 directory outside the session output directory, submit it from the producing session on the
 Palmagent host. Use the installed CLI from the [CLI bootstrap guidance](../.shared/bootstrap.md).
-Check that `palmagent session --help` lists `attach-image` when using an older installation.
 
 ```bash
-palmagent session attach-image --agent codex --file "<generated-image-path>"
+palmagent session attach-image --file "<generated-image-path>"
 ```
 
-For Claude Code use `--agent claude --session-id "${CLAUDE_SESSION_ID}"`. Codex
-reads `CODEX_THREAD_ID`. Run from the task's original working directory or pass
-`--cwd` with that directory. Preserve the session's provider home. Leave the command output visible to the task and
-include the printed Markdown image link in the final response.
+Use the same session identity and working directory as for the preview. Leave the command
+output visible to the task and include the printed Markdown image link in the final response.
 Use that link when a filename is reused for revised images. The first delivered
 version also resolves through its original absolute or sandbox-prefixed path.
 

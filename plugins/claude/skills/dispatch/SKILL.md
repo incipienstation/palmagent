@@ -25,23 +25,24 @@ the identified session. Do not end or kill the current CLI automatically.
    with native session identification. For future sessions, installations whose
    `palmagent terminal create --help` lists `--agent claude` can start Claude from
    **Terminal actions → Start Claude Code**.
-3. Identify the current provider, exact native session ID, and original working
-   directory. Codex exposes `CODEX_THREAD_ID`; Claude skill expansion supplies
-   `${CLAUDE_SESSION_ID}`. Pass the ID explicitly when available. Never choose the
-   newest transcript or another session by its title. If identity is unavailable,
-   ask for the native session ID rather than guessing or scanning conversation text.
-4. Run the applicable command, preserving the session's provider-home environment:
+3. From the original session working directory, preserving the provider home, run:
 
    ```bash
-   palmagent session dispatch --agent codex --session-id "$CODEX_THREAD_ID" --cwd "<session-directory>"
-   palmagent session dispatch --agent claude --session-id "${CLAUDE_SESSION_ID}" --cwd "<session-directory>"
+   palmagent session dispatch
    ```
+
+   Pass `--cwd` if the shell has moved. When both providers expose IDs, pass `--agent` for the
+   current provider. When the tool shell lacks the current session ID, pass the agent and exact
+   ID explicitly (in Claude Code, `--agent claude --session-id "${CLAUDE_SESSION_ID}"`).
+   Ask for the native ID if unavailable. Never infer it from the newest transcript or a title.
+   For an older CLI whose `session --help` lacks `output-dir`, use the
+   [older session CLI instructions](../.shared/legacy-session-cli.md).
 
    The CLI detects the native parent process through shell wrappers. Use `--wait-pid`
    only when the exact active native CLI PID is known. For a non-default instance,
    pass `--data-dir "<instance-state-directory>"` using its known installation binding.
    Local and service provider homes must match; do not copy credentials to fix a mismatch.
-5. Report the returned task ID and connection result. When the command reports
+4. Report the returned task ID and connection result. When the command reports
    `Session connected`, follow-up is available in Palmagent without closing the terminal.
    Both clients share the existing session; Send now reaches its active turn.
    Closing either client does not transfer ownership. Do not tell the user to exit a connected CLI.
