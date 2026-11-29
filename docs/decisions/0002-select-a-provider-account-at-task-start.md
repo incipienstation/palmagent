@@ -1,7 +1,7 @@
 # 0002. Select a provider account at Task start
 
 - Date: 2026-11-29
-- Status: Proposed
+- Status: Accepted
 
 ## Question and constraints
 
@@ -13,11 +13,12 @@ that receives a later turn also changes where conversation context may be sent.
 
 ## Options and rationale
 
-We propose choosing the account before the first turn, showing that choice in the new Task form,
-and letting the operator override it there. One candidate default is the account configured for the
-Space, provided it is eligible for automatic selection. Keep the selected profile for later turns,
-including after a restart or a usage-limit interruption. This makes it possible to answer which
-account will receive the next message before the operator sends it.
+Choose the provider account before the first turn and keep it for the lifetime of the Task.
+Every later turn uses that account, including after a restart, resume, or usage-limit interruption.
+This keeps the destination of the conversation predictable.
+
+How the initial account is chosen remains open. One option is to show an eligible Space default in
+the new Task form and let the operator change it before sending the first message.
 
 Manual selection for every new Task also makes the destination clear, at the cost of a repeated
 choice for operators who consistently use the same account in a Space. Ranking eligible accounts
@@ -36,7 +37,7 @@ wrap-up allowance. Public suspension reports do not establish what caused any pa
 
 ## Consequences
 
-Under the proposal, a Task that reaches its account limit can pause and show the reset time when
+When a Task reaches its account limit, it can pause and show the reset time when
 available. Resuming it uses the same profile. An operator who wants to use another account can
 choose it for a new Task. Define the default scope and the behavior when no eligible default is
 available before implementing automatic selection.
@@ -47,5 +48,6 @@ turn. Record any resulting implementation and verification separately.
 
 ## References
 
+- [Maintainer confirmation of account pinning](https://github.com/incipienstation/palmagent/pull/800#pullrequestreview-6101177013).
 - Product discussion and alternatives are summarized in [issue #786](https://github.com/incipienstation/palmagent/issues/786).
 - Current session handoff is described in the [user guide](../USER-GUIDE.md). See also the [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/), [Claude Code multi-account authentication](https://code.claude.com/docs/en/authentication#log-in-with-multiple-accounts), and [Claude Code wrap-up allowance terms](https://support.claude.com/en/articles/17040437-claude-code-wrap-up-allowance).
