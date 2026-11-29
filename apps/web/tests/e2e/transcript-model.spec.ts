@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { projectConversation } from "@palmagent/shared";
 import { presentTranscript, activityLabel, runInterrupted, type Activity } from "../../src/transcript";
 import type { LogItem } from "../../src/hooks/useTaskStream";
 
@@ -173,4 +174,17 @@ for (const phase of ["partial", undefined] as const) test(`answers separate work
   expect(rows.filter(row => row.type === "message").map(row => row.key)).toEqual([3, 7]);
   expect(presentTranscript(JSON.parse(JSON.stringify(log)), "compact", false)).toEqual(rows);
   expect(presentTranscript(log, "verbose", false).map(row => row.key)).toEqual(log.map(item => item.key));
+});
+
+test("approval decisions match their request even when another request is newer", () => {
+  const first = { requestId: "first", tool: "bash" };
+  const second = { requestId: "second", tool: "read" };
+  const log = [event(1, "approval_request", first), event(2, "approval_request", second),
+    event(3, "status", { subtype: "approval", decision: "deny", request: first })];
+  expect(projectConversation(log, false)).toMatchObject([
+    { type: "message", key: 1, approvalDecision: "deny" }, { type: "message", key: 2 },
+  ]);
+  expect(projectConversation(log.slice(2), false)).toMatchObject([
+    { type: "message", key: 3, approvalDecision: "deny", item: { event: { payload: first } } },
+  ]);
 });

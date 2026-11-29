@@ -343,13 +343,13 @@ test("Stop stays pending after acceptance until the live run actually stops", as
 
 for (const decision of ["approve"]) test(`${decision} waits for confirmation and restores controls on failure`, async ({ page }) => {
   const delayed = gate(); let calls = 0;
-  await page.route("**/api/tasks/t-await/approve", async route => { calls++; await delayed.wait; await route.fulfill({ status: 503, json: { error: "Approval unavailable" } }); });
+  await page.route("**/api/tasks/t-await/approve", async route => { calls++; expect(route.request().postDataJSON().requestId).toBe("approval-1"); await delayed.wait; await route.fulfill({ status: 503, json: { error: "Approval unavailable" } }); });
   await page.goto("/#/task/t-await");
-  await page.getByRole("button", { name: decision === "approve" ? "Approve" : "Deny", exact: true }).click();
+  await page.getByRole("button", { name: decision === "approve" ? "Allow once" : "Deny", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: decision === "approve" ? "Approving…" : "Denying…" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Allow once", exact: true })).toBeDisabled();
   expect(calls).toBe(1); delayed.release();
-  await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Allow once", exact: true })).toBeEnabled();
   await expect(page.getByTestId("toast")).toContainText("Approval unavailable");
 });
 

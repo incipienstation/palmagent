@@ -673,7 +673,8 @@ export class TaskService implements PrStatusSink {
   private async approveShared(task: TaskState, decision: string): Promise<TaskState> {
     const pending = task.pendingApproval;
     if (!pending || !await this.sharedConnections.get(task.taskId)?.approve(pending.requestId, decision)) throw conflict("Approval delivery could not be confirmed. The request has been kept.");
-    this.metadata.insertApproval(task.taskId, null, JSON.stringify(pending), decision, Date.now());
+    this.commitTask(task, {}, () => this.metadata.insertApproval(task.taskId, null, JSON.stringify(pending), decision, Date.now()),
+      { subtype: "approval", decision, request: pending });
     await this.refreshShared(task);
     return task;
   }
@@ -1076,9 +1077,12 @@ export class TaskService implements PrStatusSink {
     return { injected: false, queued: false };
   }
 
-  approve(id: string, decision: string, scope?: string): TaskState | Promise<TaskState> {
+  approve(id: string, decision: string, scope?: string, requestId?: string | null): TaskState | Promise<TaskState> {
     const task = this.getTask(id);
     this.assertSessionOwnership(task);
+    if (requestId !== undefined && (task.status !== "awaiting_approval" || (task.pendingApproval?.requestId ?? null) !== requestId)) {
+      throw conflict("This approval request is no longer pending.");
+    }
     if (task.sessionControl?.owner === "shared") return this.approveShared(task, decision);
     const pending = task.pendingApproval;
     const handle = this.supervisor.get(id);
@@ -1086,7 +1090,7 @@ export class TaskService implements PrStatusSink {
     // delivered to the live adapter before the task can resume. Keep the old
     // event-only approval path usable for historical tasks that predate that
     // request payload.
-    if (pending && !handle?.approve(decision, scope)) {
+    if (pending && !handle?.approve(decision, scope, pending.requestId)) {
       throw conflict("Approval delivery could not be confirmed. The request has been kept; check the conversation before trying again.");
     }
     const now = Date.now();
@@ -1095,7 +1099,7 @@ export class TaskService implements PrStatusSink {
       this.metadata.insertApproval(id, null, pending ? JSON.stringify({ request: pending, scope }) : scope ? JSON.stringify({ scope }) : null, decision, now);
       if (pending) this.metadata.setTaskPendingApproval(id, undefined, now);
       this.metadata.setTaskStatus(id, status, task.interrupted, now);
-    }, { subtype: "approval", decision, scope });
+    }, { subtype: "approval", decision, scope, request: pending });
     return task;
   }
 

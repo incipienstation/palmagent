@@ -75,10 +75,10 @@ export class ClaudeAcpInput {
     });
   }
 
-  approve(decision: string) {
-    const first = this.approvals.values().next().value;
-    first?.(decision);
-    return !!first;
+  approve(decision: string, requestId?: string) {
+    const pending = requestId === undefined ? this.approvals.values().next().value : this.approvals.get(requestId);
+    pending?.(decision);
+    return !!pending;
   }
 
   answer(answer: AnswerRequest) {
