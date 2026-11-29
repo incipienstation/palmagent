@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { TERMINAL_POLICY } from "@palmagent/shared/terminals";
 import * as headless from "@xterm/headless";
 import * as serialize from "@xterm/addon-serialize";
@@ -26,7 +27,10 @@ export class TerminalHost {
     this.screen = new Terminal({ cols: record.cols, rows: record.rows, scrollback: TERMINAL_POLICY.scrollback, allowProposedApi: true });
     this.screen.loadAddon(this.serializer);
     const profile = shell.resolve(record.agent);
-    if (record.agent === "claude") profile.env.PALMAGENT_TERMINAL_ID = record.id;
+    if (record.agent === "claude") {
+      profile.env.PALMAGENT_TERMINAL_ID = record.id;
+      profile.env.DISPATCHER_DATA_DIR = dirname(record.directory);
+    }
     this.process = driver.spawn(profile, record.initialCwd, record.cols, record.rows);
     // Only the authoritative emulator answers terminal queries. Viewers never send replies.
     this.screen.onData(data => this.process.write(data));
