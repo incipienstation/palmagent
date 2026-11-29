@@ -24,6 +24,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     case "session/prompt":
       record({ method, pid: process.pid });
       prompt = id;
+      send({ method: "session/update", params: { sessionId, update: { sessionUpdate: "usage_update", used: 3000, size: 12000 } } });
       send({ id: "permission", method: "session/request_permission", params: { sessionId,
         toolCall: { toolCallId: "tool", title: "Edit", rawInput: { file: "example.txt" } },
         options: [{ optionId: "always", name: "Always allow", kind: "allow_always" },

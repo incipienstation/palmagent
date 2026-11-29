@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { startAcpProcess, type AcpBridge } from "./acp-process.js";
 import { client, type ContentBlock, type NewSessionRequest } from "@agentclientprotocol/sdk";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk/core";
-import { normalizePermission, sampledAgentInput, type InputAttachment } from "@palmagent/shared";
+import { contextUsageStatus, normalizePermission, sampledAgentInput, type InputAttachment } from "@palmagent/shared";
 import { z } from "zod";
 import type { AgentRunner } from "../../application/ports/outbound/provider-process.js";
 import type { StartArgs, Emit } from "../../domain/execution.js";
@@ -40,7 +40,7 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
     CLAUDE_AGENT_ACP_PROTOCOL: "v1", ...(args.providerHome ? { CLAUDE_CONFIG_DIR: args.providerHome } : {}) });
   let sessionId = args.resumeId, stopped = false, running = false, supportsSteer = false;
   const taskId = args.taskId;
-  const project = claudeOutput(args);
+  const project = claudeOutput(args, { acpUsage: true });
   const input = new ClaudeAcpInput(event => emit({ ...event, taskId, sessionId }));
   let finished = false;
   let cancelTimeout: NodeJS.Timeout | undefined;
@@ -54,6 +54,7 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
   let uncertainDelivery = false;
   const prompt = content(claudeSkillPrompt(args.prompt, args.skills), args.images);
   const seenEchoes = new Set<string>();
+  let awaitingCompactReading = false;
   let messageId: string | undefined;
   const app = client({ name: "palmagent" })
     .onNotification("session/update", ({ params }) => {
@@ -61,7 +62,14 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
         emit({ taskId: args.taskId, sessionId, kind: "status", payload: { subtype: "provider_title", providerTitle: params.update.title } });
       }
       const update = params.update;
-      if (running && params.sessionId === sessionId && update.sessionUpdate === "agent_message_chunk" && update.content.type === "text") {
+      if (!running || params.sessionId !== sessionId) return;
+      // The bridge also sends used: 0 when compaction has no retained token count.
+      if (update.sessionUpdate === "usage_update") {
+        if (awaitingCompactReading && update.used === 0) return;
+        awaitingCompactReading = false;
+        emit({ taskId, sessionId, kind: "status", payload: contextUsageStatus(update.used, update.size) });
+      }
+      if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "text") {
         emit({ taskId, sessionId, kind: "assistant_text", payload: { text: update.content.text, messageId: messageId ?? update.messageId ?? undefined } });
       }
     })
@@ -72,6 +80,9 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
     .onNotification("_claude/sdkMessage", sdkFrame, ({ params }) => {
       if (!running || params.sessionId !== sessionId) return;
       const message = params.message as SDKMessage;
+      if (message.type === "system" && message.subtype === "compact_boundary") {
+        awaitingCompactReading = message.compact_metadata?.post_tokens == null;
+      }
       if (message.type === "user" && message.uuid && !message.parent_tool_use_id &&
           "isReplay" in message && message.isReplay && !seenEchoes.has(message.uuid)) {
         seenEchoes.add(message.uuid);

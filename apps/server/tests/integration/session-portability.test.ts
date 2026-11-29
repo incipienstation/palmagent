@@ -427,6 +427,21 @@ test("Claude transcript import retains PR creation failures as well as successfu
 });
 
 
+test("native Claude preview retains reported context and invalidates it at compaction", t => {
+  const f = setup(t, "claude");
+  appendFileSync(f.transcript, [
+    { type: "assistant", message: { role: "assistant", model: "fixture", usage: { input_tokens: 15, output_tokens: 10 } } },
+    { type: "assistant", context_usage: { total_tokens: 30, raw_max_tokens: 200 } },
+    { type: "system", subtype: "compact_boundary" },
+  ].map(line).join(""));
+  const synced = synchronizeSession(f.task, { preview: true });
+  assert.deepEqual(synced.events.map(event => event.payload), [
+    { subtype: "context_usage", usedTokens: 25, windowTokens: null },
+    { subtype: "context_usage", usedTokens: 30, windowTokens: 200 },
+    { subtype: "compact_boundary" },
+  ]);
+});
+
 test("native Codex preview imports context usage and compaction boundaries without duplicating them", t => {
   const f = setup(t);
   appendFileSync(f.transcript, line({ type: "event_msg", payload: { type: "token_count", info: {
