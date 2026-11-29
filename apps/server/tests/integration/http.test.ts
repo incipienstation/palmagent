@@ -972,7 +972,7 @@ test("task previews require a session and serve bounded text, raster images or i
 });
 
 
-test("dispatched Codex images stay scoped to the registered session and preserve image safety checks", async t => {
+test("provider image and HTML previews stay scoped to the registered session", async t => {
   const f = fixture(t), cwd = join(f.dir, "task"), home = join(f.dir, "provider");
   const sessionId = "11111111-1111-4111-8111-111111111111", otherId = "22222222-2222-4222-8222-222222222222";
   const generated = join(home, "generated_images", sessionId), other = join(home, "generated_images", otherId);
@@ -993,6 +993,29 @@ test("dispatched Codex images stay scoped to the registered session and preserve
   f.db.createSession("image-session", Date.now(), Date.now() + 60_000);
   const headers = { cookie: `${f.settings.cookieName}=image-session` };
   const url = (path: string, id = "imported") => `/api/tasks/${id}/image?${new URLSearchParams({ path })}`;
+  const project = join(home, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
+  const toolResults = join(project, sessionId, "tool-results");
+  mkdirSync(toolResults, { recursive: true });
+  writeFileSync(join(toolResults, "result.png"), png);
+  assert.equal((await f.app.request(url(join(toolResults, "result.png"), "claude"), { headers })).status, 200);
+
+  const visualization = (id: string, path: string) => `/api/tasks/${id}/visualization?${new URLSearchParams({ path })}`;
+  for (const [id, directory] of [["imported", generated], ["claude", toolResults]]) {
+    const path = join(directory, "design #1.html");
+    const html = `<p>${id}</p>`;
+    writeFileSync(path, html);
+    const response = await f.app.request(visualization(id, path), { headers });
+    assert.equal(await response.text(), html);
+    assert.match(response.headers.get("content-security-policy") ?? "", /sandbox allow-scripts/);
+    const wrongProvider = id === "claude" ? "imported" : "claude";
+    assert.equal((await f.app.request(visualization(wrongProvider, path), { headers })).status, 404);
+    assert.equal((await f.app.request(visualization("ordinary", path), { headers })).status, 404);
+  }
+  const neighbor = join(project, otherId, "tool-results");
+  mkdirSync(neighbor, { recursive: true });
+  writeFileSync(join(neighbor, "draft.html"), "<p>Another session</p>");
+  symlinkSync(neighbor, join(toolResults, "linked"));
+  assert.equal((await f.app.request(visualization("claude", join(toolResults, "linked", "draft.html")), { headers })).status, 404);
   const path = join(generated, "comparison #1.png");
   assert.equal((await f.app.request(url(path))).status, 401);
   const image = await f.app.request(url(path), { headers });

@@ -283,9 +283,11 @@ transcript. Raw resume commands can still open an independent writer; use the co
 session's terminal command to join its server.
 
 Codex environment updates are retained as execution records and hidden from conversation
-messages. Dispatched Codex sessions can display local raster images from their own generated-image
-directory as well as the task directory. Image previews and original-image links require sign-in;
-other sessions' generated images and unrelated provider files remain inaccessible.
+messages. A task with a registered provider session can preview raster images and
+self-contained HTML directly from its session output directory. Codex uses
+`generated_images/<thread-id>/` under its provider home. Claude Code uses
+`<session-id>/tool-results/` beside its project transcript. These previews read the
+original file when opened and require sign-in. Workspace previews also remain available.
 
 Agents can use the **deliver-image** skill to return a PNG, JPEG, GIF, or WebP
 from a temporary directory (up to 4.5 MiB). Delivery stores a copy with the task.
