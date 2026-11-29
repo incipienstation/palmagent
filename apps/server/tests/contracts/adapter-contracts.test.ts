@@ -910,6 +910,25 @@ test("headless Codex receives sampled frames as image files and cleans them afte
   assert(paths.every(path => !existsSync(path)));
 });
 
+test("Claude SDK context pairs the last main response with its own model window", async () => {
+  const backend = new FakeBackend(), events: RawEvent[] = [];
+  const handle = new ClaudeSocketRunner().start(startArgs({ interactive: true }), event => events.push(event), backend);
+  const assistant = (model: string, input: number, parent: string | null = null) => backend.proc.emit({
+    type: "assistant", parent_tool_use_id: parent, message: { model, content: [], usage: {
+      input_tokens: input, cache_read_input_tokens: 20, cache_creation_input_tokens: 30, output_tokens: 4,
+    } },
+  });
+  assistant("fixture", 200);
+  assistant("fixture", 10);
+  assistant("worker", 1234, "child-tool");
+  assistant("<synthetic>", 0);
+  backend.proc.emit({ type: "result", subtype: "success", usage: { input_tokens: 90000 },
+    modelUsage: { worker: { contextWindow: 8000 }, "fixture[1m]": { contextWindow: 1000000 } } });
+  assert.deepEqual(events.find(event => eventSubtype(event) === "context_usage")?.payload,
+    { subtype: "context_usage", usedTokens: 64, windowTokens: 1000000 });
+  backend.proc.exit(0); await handle.done;
+});
+
 test("Claude compacts the resumed session only after a manual boundary and successful result", async () => {
   const args = startArgs({ operation: "compact", interactive: true, resumeId: "session", providerHome: "/fixture/profile" });
   for (const outcome of ["completed", "too-short", "provider-error", "replay"] as const) {

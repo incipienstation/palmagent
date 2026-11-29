@@ -93,7 +93,7 @@ export class ConversationHistory {
     let item: ConversationItem = { ...row, endSeq: endOf(row), revision };
     if (row.type === "activity") {
       const activity = { ...row, endSeq: endOf(row), revision, items: [], operations: undefined,
-        summary: { label: activityLabel(row, "compact"), count: row.operations?.length ?? row.items.length,
+        summary: { label: activityLabel(row), count: row.operations?.length ?? row.items.length,
           running: row.operations?.find(step => step.state === "running")?.title,
           failed: row.operations?.filter(step => step.state === "error").length }, details: true };
       if (Buffer.byteLength(JSON.stringify(activity)) > CONVERSATION_ITEM_BYTES && row.preview) {

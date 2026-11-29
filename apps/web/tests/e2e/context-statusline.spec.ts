@@ -13,9 +13,10 @@ async function setup(page: Page, patch: Partial<TaskState> = {}) {
   const requests: unknown[] = [];
   await page.route(`**/api/tasks/${task.taskId}`, route => route.fulfill({ json: { task } }));
   await page.route(`**/api/tasks/${task.taskId}/account-limits`, route => route.fulfill({ json: {
-    agent: task.agent, state: "ready", checkedAt: Date.now(), buckets: [{ id: "codex", name: "Codex",
+    agent: task.agent, state: "ready", checkedAt: Date.now(), ...(task.agent === "claude" ? { modelLimits: [],
+      sevenDay: { usedPercent: 8, resetsAt: Date.now() + 86400000 } } : { buckets: [{ id: "codex", name: "Codex",
       primary: { usedPercent: 22, windowMinutes: 300, resetsAt: Date.now() + 3600000 },
-      secondary: { usedPercent: 8, windowMinutes: 10080, resetsAt: Date.now() + 86400000 } }], modelLimits: [],
+      secondary: { usedPercent: 8, windowMinutes: 10080, resetsAt: Date.now() + 86400000 } }] }),
   } }));
   await page.route(`**/api/tasks/${task.taskId}/compact`, route => {
     const request = route.request().postDataJSON(); requests.push(request);
@@ -32,8 +33,8 @@ async function setup(page: Page, patch: Partial<TaskState> = {}) {
   return { task, snapshot, requests, line: page.getByRole("region", { name: "Session usage" }) };
 }
 
-test("live context updates, reconnect snapshots and reload do not need usage events in the visible history", async ({ page }) => {
-  const f = await setup(page);
+test("Claude live context updates, reconnect snapshots and reload do not need usage events in the visible history", async ({ page }) => {
+  const f = await setup(page, { agent: "claude" });
   await expect(f.line.getByText("58% left", { exact: true })).toBeVisible();
   f.task.contextUsage = { usedTokens: 160000, windowTokens: 200000, updatedAt: Date.now() };
   await f.snapshot();

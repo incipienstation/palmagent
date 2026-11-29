@@ -1,7 +1,6 @@
 import { TURN_RESULT_MISSING } from "./events.js";
 import type { AgentEvent, AgentEventKind, AgentKind, AssistantPhase, AssistantTextPayload } from "./events.js";
 import type { TraceOperation } from "./conversation-trace.js";
-export type OutputMode = "compact" | "verbose";
 export type LogItem =
   | { key: number; endSeq?: number; kind: "assistant_text"; agent: AgentKind; text: string; messageId?: string; phase?: AssistantTextPayload["phase"] }
   | { key: number; endSeq?: number; kind: Exclude<AgentEventKind, "assistant_text">; event: AgentEvent; detailsDeferred?: boolean };
@@ -82,9 +81,7 @@ export function runInterrupted(failure: RunFailure): boolean {
 // provider phase markers can arrive after text deltas. Placement follows the
 // first explicit classification, including metadata arriving after text. Until
 // a phase is known, retain the prose in the conversation rather than guessing.
-export function presentTranscript(log: LogItem[], mode: OutputMode, live: boolean): TranscriptRow[] {
-  if (mode === "verbose") return log.filter((item) => item.kind !== "status" || payload(item).subtype !== "context_compacted")
-    .map((item) => ({ type: "message", key: item.key, item }));
+export function presentTranscript(log: LogItem[], live: boolean): TranscriptRow[] {
   const rows: TranscriptRow[] = [];
   let turn: LogItem[] = [];
   let failure: RunFailure | undefined;
@@ -206,7 +203,7 @@ export function presentTranscript(log: LogItem[], mode: OutputMode, live: boolea
   return rows;
 }
 
-export function activityLabel(group: Activity, mode: OutputMode): string {
+export function activityLabel(group: Activity): string {
   // Older persisted summaries include a failure tally. Keep failures on individual steps.
   if (group.summary) return group.summary.label.replace(/ · \d+ failed$/, "");
   if (group.operations) {
@@ -214,17 +211,11 @@ export function activityLabel(group: Activity, mode: OutputMode): string {
     const count = tools ? `${tools} ${tools === 1 ? "tool" : "tools"}` : `${group.operations.length} ${group.operations.length === 1 ? "step" : "steps"}`;
     return `Activity · ${count}`;
   }
-  const tools = new Map<string | number, string>();
+  const tools = new Set<string | number>();
   for (const item of group.items) {
     const p = payload(item);
-    if (item.kind === "tool_call") tools.set(typeof p.id === "string" ? p.id : item.key, String(p.name ?? "tool"));
+    if (item.kind === "tool_call") tools.add(typeof p.id === "string" ? p.id : item.key);
   }
-  const names = [...tools.values()];
-  const category = names.length && names.every((name) => /^(bash|Bash|command_execution)$/.test(name)) ? "Commands"
-    : names.length && names.every((name) => /^(read|Read|Glob|Grep)$/.test(name)) ? "File checks"
-    : names.length && names.every((name) => /^(write|Write|Edit|file_change)$/.test(name)) ? "File changes"
-    : "Activity";
-  const label = mode === "compact" ? "Activity" : category;
   const count = tools.size ? `${tools.size} ${tools.size === 1 ? "tool" : "tools"}` : `${group.items.length} ${group.items.length === 1 ? "event" : "events"}`;
-  return `${label} · ${count}`;
+  return `Activity · ${count}`;
 }
