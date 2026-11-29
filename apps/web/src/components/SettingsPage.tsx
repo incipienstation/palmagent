@@ -7,12 +7,11 @@ import { FieldContent, FieldDescription, FieldLabel } from "@/components/ui/fiel
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Pending, Spinner } from "@/components/ui/spinner";
+import { Pending } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useSignOut } from "../auth/useSignOut";
 import { useBackLayer } from "../hooks/useBackLayer";
-import type { ConnState } from "../hooks/useInbox";
 import { useTelemetrySettings } from "../hooks/useTelemetrySettings";
 import { useArcadeMode } from "../ArcadeModeProvider";
 import { useSendShortcut } from "../SendShortcutProvider";
@@ -33,8 +32,7 @@ const titles = {
 } as const;
 type Section = keyof typeof titles;
 
-export function SettingsPage({ conn, open, onOpenChange, onCloseAutoFocus }: {
-  conn?: ConnState;
+export function SettingsPage({ open, onOpenChange, onCloseAutoFocus }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus: (event: Event) => void;
@@ -61,7 +59,7 @@ export function SettingsPage({ conn, open, onOpenChange, onCloseAutoFocus }: {
         <IconButton aria-label={home ? "Close settings" : "Back to settings"} onClick={() => home ? onOpenChange(false) : setSection("general")}><ArrowLeft /></IconButton>
         <DialogTitle ref={title} tabIndex={-1} className="py-4 text-center text-lg font-semibold outline-none">{titles[section]}</DialogTitle>
       </header>
-      <SettingsPanels section={section} conn={conn} link={(key, Icon, value) =>
+      <SettingsPanels section={section} link={(key, Icon, value) =>
         <Button ref={node => { links.current[key] = node; }} variant="ghost" size="navigation" aria-label={titles[key]}
           onClick={() => setSection(key)} className="gap-3 px-0 font-normal">
           <Icon className="size-5" /><span className="min-w-0 flex-1 text-left">{titles[key]}</span>
@@ -77,8 +75,8 @@ function Pane({ active, children }: { active: boolean; children: ReactNode }) {
     contentClassName="mx-auto w-full max-w-xl px-4 pt-1 pb-[calc(1.5rem+var(--safe-bottom))]">{children}</ScrollArea>;
 }
 
-function SettingsPanels({ section, link, conn }: {
-  section: Section; conn?: ConnState; link: (section: Section, icon: LucideIcon, value?: string) => ReactNode;
+function SettingsPanels({ section, link }: {
+  section: Section; link: (section: Section, icon: LucideIcon, value?: string) => ReactNode;
 }) {
   const { theme, setTheme } = useTheme();
   const { shortcut, setShortcut } = useSendShortcut();
@@ -145,7 +143,6 @@ function SettingsPanels({ section, link, conn }: {
             </AlertDialogContent>
           </AlertDialog>
         </SettingsCard>
-        {conn && <div className="text-center"><ConnLabel conn={conn} /></div>}
       </SettingsPanel>
     </Pane>
     <Pane active={section === "spaces"}><RepoSettings /></Pane>
@@ -166,12 +163,4 @@ function PreferenceSelect<T extends string>({ label, icon: Icon, value, options,
     </SelectTrigger>
     <SelectContent><SelectGroup>{Object.keys(options).map(key => <SelectItem key={key} value={key}>{options[key as T]}</SelectItem>)}</SelectGroup></SelectContent>
   </Select>;
-}
-
-function ConnLabel({ conn }: { conn: ConnState }) {
-  const label = conn === "open" ? "Live" : conn === "connecting" ? "Connecting…" : "Reconnecting…";
-  return <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-    {conn === "connecting" ? <Spinner className="size-3" /> : <span aria-hidden="true" className={cn("size-1.5 rounded-full", conn === "open" ? "bg-live" : conn === "reconnecting" ? "motion-safe:animate-pulse bg-amber" : "bg-faint")} />}
-    {label}
-  </span>;
 }
