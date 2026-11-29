@@ -57,8 +57,9 @@ send prompts, answer Claude’s permission requests, or interrupt with Ctrl+C.
 The PC can stay connected and watch. To take input back on the PC, detach with
 Ctrl+] and attach again. **Terminal details** shows the attach command.
 Claude runs with the installation owner’s login environment and must be available
-as `claude` there. An existing standalone CLI still uses the session dispatch
-handoff. Starting a Claude terminal creates a new conversation.
+as `claude` there. From the managed Claude session, run `palmagent session dispatch`
+to find the terminal title, ID and Task or Space to open on another device.
+An existing standalone CLI still uses the session dispatch handoff. Starting a Claude terminal creates a new conversation.
 
 ## Installation and scope
 

@@ -17,20 +17,15 @@ the identified session. Do not end or kill the current CLI automatically.
    ranges; shared-server capabilities are negotiated by dispatch itself.
    This skill needs an existing instance; do not install, update, or reconfigure one
    merely to make dispatch available.
-2. If the current Claude Code shell exposes `PALMAGENT_TERMINAL_ID`, look up that
-   exact ID with `palmagent terminal list` for the bound installation. When it is
-   running, direct the user to **Terminals** and its listed title in the matching
-   Space or Task. **Type here** controls the same Claude run. Report the terminal
-   ID and stop here for live continuation. If the ID cannot be verified, continue
-   with native session identification. For future sessions, installations whose
-   `palmagent terminal create --help` lists `--agent claude` can start Claude from
-   **Terminal actions → Start Claude Code**.
-3. From the original session working directory, preserving the provider home, run:
+2. Run dispatch from the original session working directory with its provider home.
+   If `session --help` lacks `PALMAGENT_TERMINAL_ID`, first follow the
+   [older session CLI instructions](../.shared/legacy-session-cli.md) for managed terminals.
 
    ```bash
    palmagent session dispatch
    ```
 
+   Current CLIs recognize a managed Claude terminal before requiring its native session ID.
    Pass `--cwd` if the shell has moved. When both providers expose IDs, pass `--agent` for the
    current provider. When the tool shell lacks the current session ID, pass the agent and exact
    ID explicitly (in Claude Code, `--agent claude --session-id "${CLAUDE_SESSION_ID}"`).
@@ -42,7 +37,8 @@ the identified session. Do not end or kill the current CLI automatically.
    only when the exact active native CLI PID is known. For a non-default instance,
    pass `--data-dir "<instance-state-directory>"` using its known installation binding.
    Local and service provider homes must match; do not copy credentials to fix a mismatch.
-4. Report the returned task ID and connection result. When the command reports
+3. If dispatch returns a terminal, report its title, ID and Task or Space. **Type here**
+   continues the same Claude run. Otherwise report the returned task ID and connection result. When the command reports
    `Session connected`, follow-up is available in Palmagent without closing the terminal.
    Both clients share the existing session; Send now reaches its active turn.
    Closing either client does not transfer ownership. Do not tell the user to exit a connected CLI.

@@ -10,3 +10,8 @@ For a file preview, create the current session's output directory if needed:
 - Codex uses `${CODEX_HOME:-$HOME/.codex}/generated_images/$CODEX_THREAD_ID/`.
 - Claude Code uses `<project-directory>/${CLAUDE_SESSION_ID}/tool-results/`. Use the project
   containing the exact session's transcript under `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/`.
+
+For dispatch on a CLI whose session help lacks `PALMAGENT_TERMINAL_ID`, check that variable
+in a managed Claude shell first. Match its exact ID to a running entry in `palmagent terminal list`
+for the bound installation. Direct the user to that terminal's title and Task or Space. If no
+running entry matches, continue with native session dispatch.

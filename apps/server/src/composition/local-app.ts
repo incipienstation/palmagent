@@ -21,6 +21,7 @@ export function createSessionApp(service: Pick<TaskService, "dispatchSession">, 
   const terminalService = () => { if (!terminals) throw new ApplicationError("service_unavailable", "Terminals unavailable"); return terminals; };
   const id = params(z.object({ id: TerminalId }));
   app.get("/terminals", c => c.json({ terminals: terminalService().list(), capabilities: terminalService().capabilities() }))
+    .get("/terminals/:id/continuation", id, async c => c.json({ terminal: await terminals?.continuation(c.req.valid("param").id) ?? null }))
     .post("/terminals", jsonBody(CreateTerminal), async c => c.json({ terminal: await terminalService().create(c.req.valid("json")) }, 201))
     .patch("/terminals/:id", id, jsonBody(RenameTerminal), c => c.json({ terminal: terminalService().rename(c.req.valid("param").id, c.req.valid("json").title) }))
     .post("/terminals/:id/terminate", id, async c => c.json({ terminal: await terminalService().terminate(c.req.valid("param").id) }));

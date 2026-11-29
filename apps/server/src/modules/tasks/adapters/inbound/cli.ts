@@ -3,7 +3,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import type { AgentKind, DispatchSessionRequest } from "@palmagent/shared";
-import { localSessionRequest } from "./session-control.js";
+import { TerminalId } from "@palmagent/shared/terminals";
+import { localSessionRequest, localTerminalDestination } from "./session-control.js";
 
 export function findAgentParent(agent: AgentKind, initial = process.ppid): number {
   let pid = initial;
@@ -22,6 +23,7 @@ const sessionHelp = `Usage:
   palmagent session output-dir [--ensure]
 
 Each command accepts [--agent claude|codex] [--session-id ID] [--cwd PATH].
+Dispatch recognizes PALMAGENT_TERMINAL_ID in a managed Claude terminal.
 The current agent is inferred when exactly one provider exposes its session ID.
 
 Use the session's original working directory. output-dir prints its absolute preview directory.
@@ -65,21 +67,32 @@ export async function sessionCommand(argv: string[], environment: {
   if (command !== "dispatch" && (values["wait-pid"] !== undefined || values["data-dir"] !== undefined)) throw new Error(sessionHelp);
   if (command !== "attach-image" && values.file !== undefined) throw new Error(sessionHelp);
   if (command !== "output-dir" && values.ensure !== undefined) throw new Error(sessionHelp);
-  const session = resolveSession(values.agent, values["session-id"], values.cwd, command !== "dispatch");
-  if (command === "output-dir") {
-    console.log(await environment.sessionOutputDirectory(session, values.ensure === true));
-    return;
-  }
-  if (command === "attach-image") {
-    if (!values.file) throw new Error(sessionHelp);
-    const path = resolve(values.file);
-    const staged = environment.stageImageFile(session, path);
-    console.log(`![Delivered image](sandbox:${staged.path})`);
+  if (command !== "dispatch") {
+    const session = resolveSession(values.agent, values["session-id"], values.cwd, true);
+    if (command === "output-dir") {
+      console.log(await environment.sessionOutputDirectory(session, values.ensure === true));
+    } else {
+      if (!values.file) throw new Error(sessionHelp);
+      const staged = environment.stageImageFile(session, resolve(values.file));
+      console.log(`![Delivered image](sandbox:${staged.path})`);
+    }
     return;
   }
   const dataDir = resolveDataDir(values["data-dir"]);
   const socketDir = !values["data-dir"] && process.env.PALMAGENT_SESSION_SOCKET_DIR
     ? resolve(process.env.PALMAGENT_SESSION_SOCKET_DIR) : dirname(loadConfig({ dataDir }).dbPath);
+  const terminalId = TerminalId.safeParse(process.env.PALMAGENT_TERMINAL_ID);
+  const currentClaude = values.agent === "claude" || (values.agent === undefined && !process.env.CODEX_THREAD_ID);
+  if (terminalId.success && currentClaude && values["wait-pid"] === undefined &&
+      (values["session-id"] === undefined || values["session-id"] === process.env.CLAUDE_SESSION_ID)) {
+    const { terminal } = await localTerminalDestination(socketDir, terminalId.data);
+    if (terminal) {
+      const target = terminal.taskId ? `Task ${terminal.taskId}` : `Space ${terminal.repoId}`;
+      console.log(`Open Terminals in ${target} and select ${JSON.stringify(terminal.title)} (${terminal.id}). Choose Type here to continue the same Claude session.`);
+      return;
+    }
+  }
+  const session = resolveSession(values.agent, values["session-id"], values.cwd, false);
   const result = await localSessionRequest(socketDir, { ...session, waitPid: values["wait-pid"] ? Number(values["wait-pid"]) : findAgentParent(session.agent) });
   if (result.task.sessionControl?.owner === "shared" && result.task.sessionControl.connection === "connected") {
     console.log(`Session connected as ${result.task.taskId}. Continue in Palmagent or this terminal; both use the same Codex session. You can leave the CLI open.`);

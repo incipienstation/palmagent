@@ -39,6 +39,13 @@ export class TerminalService implements TerminalUseCases {
     return record;
   }
   getPublic(id: string) { return publicTerminal(this.get(id)); }
+  async continuation(id: string) {
+    const record = this.store.get(id);
+    if (record?.agent !== "claude" || record.state !== "running" || record.diagnostic) return null;
+    const alive = await this.supervisor.alive(record).catch(() => false);
+    if (!alive) return null;
+    return { id: record.id, title: record.title, repoId: record.repoId, taskId: record.taskId };
+  }
   async create(input: CreateTerminalRequest) {
     if (!this.capabilities().available) throw new ApplicationError("service_unavailable", this.capabilities().reason ?? "Terminals are unavailable on this platform");
     if (this.targets.updating()) throw new ApplicationError("conflict", "Installation maintenance is in progress");
