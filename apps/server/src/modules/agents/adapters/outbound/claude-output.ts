@@ -1,8 +1,11 @@
+import { contextUsageStatus } from "@palmagent/shared";
+import { claudeMessageTokens } from "../../../../platform/process/claude-context.js";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk/core";
 import type { RawEvent, StartArgs } from "../../domain/execution.js";
 
 /** The retained host and legacy runner socket present the same Task history. */
-export function claudeOutput(args: StartArgs) {
+export function claudeOutput(args: StartArgs, { acpUsage = false } = {}) {
+  let latest: { model: string; usedTokens: number } | undefined;
   let messageId: string | undefined;
   let manualBoundary = false;
   const compacting = args.operation === "compact";
@@ -11,7 +14,10 @@ export function claudeOutput(args: StartArgs) {
     if (compacting && ev.type !== "system" && ev.type !== "result") return;
     switch (ev.type) {
       case "system":
-        if (ev.subtype === "compact_boundary" && ev.compact_metadata?.trigger === "manual") manualBoundary = true;
+        if (ev.subtype === "compact_boundary") {
+          latest = undefined;
+          if (ev.compact_metadata?.trigger === "manual") manualBoundary = true;
+        }
         emit({ taskId, sessionId, kind: "status", payload: { subtype: ev.subtype,
           ...(ev.subtype === "init" ? { model: ev.model, cwd: ev.cwd, tools: ev.tools?.length } : {}) } });
         break;
@@ -33,6 +39,15 @@ export function claudeOutput(args: StartArgs) {
         break;
       }
       case "assistant":
+        if (!acpUsage && !ev.parent_tool_use_id) {
+          if (ev.context_usage) {
+            latest = undefined;
+            emit({ taskId, sessionId, kind: "status", payload: contextUsageStatus(ev.context_usage.total_tokens, ev.context_usage.raw_max_tokens) });
+          } else if (ev.message?.model && ev.message.model !== "<synthetic>") {
+            const usedTokens = claudeMessageTokens(ev.message.usage);
+            latest = usedTokens === undefined ? undefined : { model: ev.message.model, usedTokens };
+          }
+        }
         for (const block of ev.message?.content ?? []) {
           if (block.type === "tool_use") emit({ taskId, sessionId, kind: "tool_call",
             payload: { id: block.id, name: block.name, input: block.input } });
@@ -46,6 +61,12 @@ export function claudeOutput(args: StartArgs) {
         }
         break;
       case "result": {
+        if (latest) {
+          const { model, usedTokens } = latest;
+          const window = ev.modelUsage?.[model] ?? ev.modelUsage?.[`${model}[1m]`];
+          emit({ taskId, sessionId, kind: "status", payload: contextUsageStatus(usedTokens, window?.contextWindow ?? null) });
+          latest = undefined;
+        }
         const result = "result" in ev ? ev.result : undefined;
         const compactFailed = compacting && (!manualBoundary || ev.is_error || ev.subtype !== "success");
         if (compactFailed) emit({ taskId, sessionId, kind: "error", payload: {

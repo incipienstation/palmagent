@@ -124,7 +124,7 @@ Focused screens retain Back; the task title opens session details.
    remain in the task menu. Tap the header title for session configuration, pull requests,
    and shell handoff;
    the task status and local-control notices remain visible in the conversation.
-4. **Session usage** — Codex session footers show remaining context as a circular
+4. **Session usage** — Session footers for Claude and Codex show remaining context as a circular
    gauge and percentage beside account allowances. **Usage details** shows the
    latest reported used/total tokens, its timestamp, and **Compact context**.
    Context readings survive reloads and local-session previews independently of

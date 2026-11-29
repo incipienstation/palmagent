@@ -6,6 +6,10 @@ export interface ContextUsage {
   stale?: boolean;
 }
 
+export function contextUsageStatus(usedTokens: number, windowTokens: number | null) {
+  return { subtype: "context_usage" as const, usedTokens, windowTokens };
+}
+
 export function contextRemaining(usage: ContextUsage | undefined): number | null {
   if (!usage || usage.stale || !Number.isSafeInteger(usage.usedTokens) || usage.usedTokens < 0 ||
       !Number.isSafeInteger(usage.windowTokens) || usage.windowTokens! <= 0) return null;
