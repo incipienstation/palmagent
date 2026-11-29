@@ -535,7 +535,10 @@ test("Claude ACP approval survives API restart and a follow-up resumes the same 
   const route = "tasks/" + task.taskId;
   const waiting = await c.waitTask(task.taskId, task => !!task.pendingApproval);
   await c.restart();
-  assert.deepEqual((await c.task(task.taskId)).pendingApproval, waiting.pendingApproval);
+  const resumed = await c.task(task.taskId);
+  assert.deepEqual(resumed.pendingApproval, waiting.pendingApproval);
+  assert.equal(resumed.contextUsage?.usedTokens, 3000);
+  assert.equal(resumed.contextUsage?.windowTokens, 12000);
   await c.api(route + "/approve", { decision: "approve" });
   const question = (await c.waitTask(task.taskId, task => !!task.pendingInput)).pendingInput;
   await c.api(route + "/answer", { requestId: question.requestId,

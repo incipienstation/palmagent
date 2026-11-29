@@ -1,4 +1,4 @@
-import type { AccountLimits, CodexLimitBucket, LimitWindow } from "@palmagent/shared";
+import type { AccountLimits, LimitWindow } from "@palmagent/shared";
 import { cn } from "../lib/utils";
 
 export function duration(ms: number): string {
@@ -9,7 +9,7 @@ export function duration(ms: number): string {
   return `${Math.floor(hours / 24)}d${hours % 24 ? ` ${hours % 24}h` : ""}`;
 }
 
-export function windowName(minutes: number | null, fallback: string): string {
+function windowName(minutes: number | null, fallback: string): string {
   if (minutes === null || minutes <= 0) return fallback;
   if (minutes === 10080) return "Weekly";
   if (minutes % 1440 === 0) return `${minutes / 1440}d`;
@@ -38,11 +38,38 @@ function WindowLine({ name, limit, now, stale }: { name: string; limit: LimitWin
   </div>;
 }
 
-function CodexWindows({ bucket, now, stale }: { bucket: CodexLimitBucket; now: number; stale: boolean }) {
-  return <>
-    {bucket.primary && <WindowLine name={windowName(bucket.primary.windowMinutes, "Primary")} limit={bucket.primary} now={now} stale={stale} />}
-    {bucket.secondary && <WindowLine name={windowName(bucket.secondary.windowMinutes, "Secondary")} limit={bucket.secondary} now={now} stale={stale} />}
-  </>;
+type NamedWindow = { name: string; limit: LimitWindow };
+
+interface LimitGroup {
+  name?: string;
+  windows: NamedWindow[];
+  modelWindows?: NamedWindow[];
+  supplement?: string;
+}
+
+export function accountLimitGroups(report: AccountLimits | null): LimitGroup[] {
+  if (report?.state !== "ready") return [];
+  if (report.agent === "claude") {
+    const windows: NamedWindow[] = [];
+    if (report.fiveHour) windows.push({ name: "5h", limit: report.fiveHour });
+    if (report.sevenDay) windows.push({ name: "Weekly", limit: report.sevenDay });
+    const extra = report.extraUsage;
+    return [{
+      windows,
+      modelWindows: report.modelLimits.map(({ name, window }) => ({ name: `${name} · Weekly`, limit: window })),
+      supplement: extra ? `Extra usage enabled${extra.usedPercent === null ? "" : ` · ${extra.usedPercent}% used`}` : undefined,
+    }];
+  }
+  return report.buckets.map(({ name, primary, secondary, credits }) => {
+    const windows: NamedWindow[] = [];
+    if (primary) windows.push({ name: windowName(primary.windowMinutes, "Primary"), limit: primary });
+    if (secondary) windows.push({ name: windowName(secondary.windowMinutes, "Secondary"), limit: secondary });
+    let supplement: string | undefined;
+    if (credits) {
+      supplement = credits.unlimited ? "Unlimited credits" : credits.balance !== null ? `Credits: ${credits.balance}` : "Credits available";
+    }
+    return { name: report.buckets.length > 1 || name !== "Codex" ? name : undefined, windows, supplement };
+  });
 }
 
 export function AccountLimitDetails({ report, now }: { report: AccountLimits; now: number }) {
@@ -52,15 +79,11 @@ export function AccountLimitDetails({ report, now }: { report: AccountLimits; no
   </p>;
   return <div className="flex flex-col gap-4">
     {stale && <p className="text-sm text-muted-foreground">These limits are outdated. Reconnect to get a fresh report.</p>}
-    {report.agent === "claude" ? <>
-      {report.fiveHour && <WindowLine name="5h" limit={report.fiveHour} now={now} stale={stale} />}
-      {report.sevenDay && <WindowLine name="Weekly" limit={report.sevenDay} now={now} stale={stale} />}
-      {report.modelLimits.map(({ name, window }) => <WindowLine key={name} name={`${name} · Weekly`} limit={window} now={now} stale={stale} />)}
-      {report.extraUsage && <p className="text-sm">Extra usage enabled{report.extraUsage.usedPercent !== null ? ` · ${report.extraUsage.usedPercent}% used` : ""}</p>}
-    </> : report.buckets.map((bucket) => <div key={bucket.id} className="flex min-w-0 flex-col gap-2">
-      {(report.buckets.length > 1 || bucket.name !== "Codex") && <h3 className="text-sm font-medium break-words">{bucket.name}</h3>}
-      <CodexWindows bucket={bucket} now={now} stale={stale} />
-      {bucket.credits && <p className="text-xs">{bucket.credits.unlimited ? "Unlimited credits" : bucket.credits.balance !== null ? `Credits: ${bucket.credits.balance}` : "Credits available"}</p>}
+    {accountLimitGroups(report).map((group, index) => <div key={index} className="flex min-w-0 flex-col gap-2">
+      {group.name && <h3 className="text-sm font-medium break-words">{group.name}</h3>}
+      {[...group.windows, ...(group.modelWindows ?? [])].map(({ name, limit }, i) =>
+        <WindowLine key={i} name={name} limit={limit} now={now} stale={stale} />)}
+      {group.supplement && <p className="text-xs">{group.supplement}</p>}
     </div>)}
   </div>;
 }
