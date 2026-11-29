@@ -39,9 +39,8 @@ pnpm server:contracts:live -- --agent codex --matrix
 ```
 
 The matrix exercises native `exec` and the selected interactive task runner.
-To repeat the native App Server checks in the table, set
-`PALMAGENT_CODEX_TRANSPORT=native` for the matrix command. See the
-[user guide](USER-GUIDE.md#agents-and-usage) for default transport selection.
+The [user guide](USER-GUIDE.md#agents-and-usage) describes how Palmagent selects
+the interactive runner.
 Without `--matrix`, the live command remains a single-turn transport smoke.
 The matrix checks actual normalized events, uses temporary working directories,
 and consumes account usage. CLI-managed session records remain in the selected

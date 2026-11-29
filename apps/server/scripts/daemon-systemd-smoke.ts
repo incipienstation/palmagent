@@ -68,8 +68,6 @@ try {
     limits: { memoryHigh: 1024 ** 3, memoryMax: 2 * 1024 ** 3, tasks: 256, webTasks: 256, cpuPercent: 100, nofile: 65536 },
     environment: { HOME: join(root, "home"), USER: userInfo().username, LOGNAME: userInfo().username,
       PATH: `${join(root, "bin")}:${dirname(process.execPath)}:/usr/bin:/bin`, NODE_ENV: "development", AUTH_DISABLED: "1", HOST: "localhost", PORT: String(port),
-      // This daemon recovery probe drives the native CLI fixture and its request IDs.
-      PALMAGENT_CLAUDE_TRANSPORT: "native", PALMAGENT_CODEX_TRANSPORT: "native",
       PROBE_CONTROL: join(root, "control"), PALMAGENT_HOME: join(root, "home/preferences"),
       DISPATCH_CONCURRENCY: "2", PALMAGENT_EXECUTION_CONCURRENCY: "2", DISPATCHER_DATA_DIR: dataDir,
       DISPATCHER_DB: join(dataDir, "dispatcher.db"), REPO_ROOTS: join(root, "repo"), EXECUTION_RELEASE: release, EXECUTION_NODE: node, STATIC_DIR: join(release, "web") },
@@ -112,7 +110,9 @@ try {
   const repo = (await api("repos", { path: join(root, "repo"), defaultBaseRef: "main" })).repo;
   const running: Array<{ taskId: string; key: string; pid: number; session: string }> = [];
   for (const agent of ["claude", "codex"]) {
-    const { task } = await api("tasks", { repoId: repo.id, agent, isolate: true, prompt: JSON.stringify({ key: agent, mode: agent === "claude" ? "answered-hold" : "hold" }) });
+    // These modes exercise the native CLI processes whose recovery is under test.
+    const permission = agent === "claude" ? "dontAsk" : "workspace-write-net";
+    const { task } = await api("tasks", { repoId: repo.id, agent, permission, isolate: true, prompt: JSON.stringify({ key: agent, mode: agent === "claude" ? "answered-hold" : "hold" }) });
     const ready = join(root, "control", agent + ".ready");
     await until(() => existsSync(ready), `${agent} provider starts`);
     running.push({ taskId: task.taskId, key: agent, ...JSON.parse(readFileSync(ready, "utf8")) });
