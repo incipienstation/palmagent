@@ -135,7 +135,11 @@ test("composer controls stay reachable with a keyboard and long drafts", async (
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Configure task settings" }).tap();
   await onScreen(page.getByRole("button", { name: "Done", exact: true }));
-  await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
+  // IntersectionObserver rounds a fractional sheet edge even when the entire sheet fits.
+  await expect.poll(() => page.getByRole("dialog").evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
+  })).toBe(true);
   await page.getByRole("button", { name: "Done", exact: true }).tap();
   await prompt.fill("Keep this draft\n".repeat(20));
   await prompt.blur();
