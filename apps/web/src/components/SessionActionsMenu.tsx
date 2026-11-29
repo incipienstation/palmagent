@@ -14,12 +14,13 @@ import { mutateTask, useTaskMutations, getRenameDraft, clearRenameDraft } from "
 
 // Both list and detail use the same editor; optional children are the detail's
 // existing lifecycle actions. Keep the menu and dialog as sibling overlays.
-export function SessionActionsMenu({ task, children, lifecycle, label = "Task actions", renameDisabled = false, triggerRef, notification, restoreFocus = true }: {
+export function SessionActionsMenu({ task, children, lifecycle, label = "Task actions", renameDisabled = false, triggerRef, notification, deferMount = false, restoreFocus = true }: {
   task: TaskState;
   children?: ReactNode;
   lifecycle?: ReactNode;
   label?: string;
   notification?: string;
+  deferMount?: boolean;
   restoreFocus?: boolean;
   /** Keep read-only menu items available while a task action is pending. */
   renameDisabled?: boolean;
@@ -31,20 +32,50 @@ export function SessionActionsMenu({ task, children, lifecycle, label = "Task ac
   const openingEditor = useRef(false);
   const shouldRestoreFocus = useRef(restoreFocus);
   shouldRestoreFocus.current = restoreFocus;
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menu, setMenu] = useState<"dormant" | "closed" | "open">(deferMount ? "dormant" : "closed");
+  const firstKeyboardOpen = useRef(false);
   const [initialTitle, setInitialTitle] = useUpdateState<string | null>(`rename:${task.taskId}:open`, null);
+  function openFirstMenu(keyboard: boolean) {
+    firstKeyboardOpen.current = keyboard;
+    setMenu("open");
+  }
+  const triggerProps = {
+    ref: (node: HTMLButtonElement | null) => { trigger.current = node; if (triggerRef) triggerRef.current = node; },
+    className: "relative", "aria-label": label, "aria-describedby": notification ? notificationId : undefined,
+  };
+  const icon = <><MoreVertical />{notification && <>
+    <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
+    <span id={notificationId} className="sr-only">{notification}</span>
+  </>}</>;
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <DropdownMenuTrigger asChild>
-          <IconButton ref={node => { trigger.current = node; if (triggerRef) triggerRef.current = node; }} className="relative" aria-label={label} aria-describedby={notification ? notificationId : undefined}>
-            <MoreVertical />
-            {notification && <><span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" /><span id={notificationId} className="sr-only">{notification}</span></>}
-          </IconButton>
-        </DropdownMenuTrigger>
+      {menu === "dormant" ? <IconButton {...triggerProps} aria-haspopup="menu" aria-expanded={false}
+        onPointerDown={event => {
+          if (event.button === 0 && !event.ctrlKey) {
+            event.preventDefault();
+            openFirstMenu(false);
+          }
+        }}
+        onClick={event => { if (event.detail === 0) openFirstMenu(true); }}
+        onKeyDown={event => {
+          if (["ArrowDown", "Enter", " "].includes(event.key)) {
+            event.preventDefault();
+            openFirstMenu(true);
+          }
+        }}>{icon}</IconButton> :
+      <DropdownMenu open={menu === "open"} onOpenChange={open => setMenu(open ? "open" : "closed")}>
+        <DropdownMenuTrigger asChild><IconButton {...triggerProps}>{icon}</IconButton></DropdownMenuTrigger>
         {/* Remove the closed menu immediately so its exit animation cannot
             restore focus after the editor has already been closed and reopened. */}
-        {menuOpen && <DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
+        {menu === "open" && <DropdownMenuContent align="end" onFocusCapture={event => {
+          // The newly mounted menu did not observe the key that opened it.
+          if (firstKeyboardOpen.current) {
+            firstKeyboardOpen.current = false;
+            if (event.target === event.currentTarget) {
+              event.currentTarget.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus({ preventScroll: true });
+            }
+          }
+        }} onCloseAutoFocus={(event) => {
           if (openingEditor.current || !shouldRestoreFocus.current) {
             event.preventDefault();
             openingEditor.current = false;
@@ -74,7 +105,7 @@ export function SessionActionsMenu({ task, children, lifecycle, label = "Task ac
             <DropdownMenuGroup>{lifecycle}</DropdownMenuGroup>
           </>}
         </DropdownMenuContent>}
-      </DropdownMenu>
+      </DropdownMenu>}
       {initialTitle !== null && <RenameSessionDialog
         taskId={task.taskId}
         initialTitle={initialTitle}
