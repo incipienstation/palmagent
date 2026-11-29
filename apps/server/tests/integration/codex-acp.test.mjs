@@ -69,6 +69,7 @@ child.on("exit", code => process.exit(code ?? 1));
     rmSync(root, { recursive: true, force: true });
   });
   writeFileSync(join(home, "config.toml"), `model_provider = "fixture"
+model_context_window = 200000
 [model_providers.fixture]
 name = "fixture"
 base_url = "http://localhost:${model.address().port}/v1"
@@ -93,6 +94,9 @@ stream_max_retries = 0
   assert(events.some(e => e.kind === "assistant_text" && e.payload.text === "fixture reply"));
   assert(events.some(e => e.payload?.phase === "final"));
   assert(events.some(e => e.kind === "result" && !e.payload.is_error && e.payload.usage?.input_tokens === 12));
+  const context = events.findLast(e => e.payload?.subtype === "usage")?.payload.usage;
+  assert.equal(context?.last.totalTokens, 16);
+  assert.ok(context.modelContextWindow > 0);
   const sessionId = events.find(e => e.payload?.subtype === "thread_started").sessionId;
   assert(events.some(e => e.payload?.providerTitle === "Provider session title" && e.sessionId === sessionId));
   assert.equal((await readSessionTitles("codex", home, [{ sessionId, cwd: repo }])).get(sessionId)?.title, "Provider session title");
