@@ -18,7 +18,7 @@ export const ExecutionCommandSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("send"), skills: SelectedSkillsSchema, text: z.string(), images: z.array(InputAttachmentSchema).optional(), messageId: z.string() }),
   z.object({ kind: z.literal("steer"), text: z.string(), images: z.array(InputAttachmentSchema).optional() }),
   z.object({ kind: z.literal("answer"), answer: AnswerSchema }),
-  z.object({ kind: z.literal("approve"), decision: z.string(), scope: z.string().optional() }),
+  z.object({ kind: z.literal("approve"), decision: z.string(), scope: z.string().optional(), requestId: z.string().optional() }),
   z.object({ kind: z.literal("interrupt") }),
   z.object({ kind: z.literal("cancel") }),
 ]);

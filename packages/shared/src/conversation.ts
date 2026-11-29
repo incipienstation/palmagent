@@ -70,7 +70,7 @@ export function userMessage(item: LogItem): boolean {
 export type Activity = { type: "activity"; key: number; items: LogItem[]; live: boolean; preview?: string; previewContent?: ConversationContentRef;
   disclosureKey?: number; operations?: TraceOperation[]; summary?: { label: string; count: number; running?: string; failed?: number }; details?: boolean };
 export type RunFailure = { type: "failure"; key: number; items: LogItem[]; previous: boolean; completed?: boolean };
-export type TranscriptRow = Activity | RunFailure | { type: "message"; key: number; item: LogItem };
+export type TranscriptRow = Activity | RunFailure | { type: "message"; key: number; item: LogItem; approvalDecision?: "approve" | "deny" };
 
 export function runInterrupted(failure: RunFailure): boolean {
   return !failure.completed && failure.items.some((item) => item.kind === "result" ||

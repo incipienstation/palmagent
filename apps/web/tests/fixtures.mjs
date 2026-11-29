@@ -416,7 +416,7 @@ export const events = {
   "t-await": [
     { kind: "status", payload: { subtype: "init", model: "fixture-model-a", text: "session started" } },
     { kind: "assistant_text", payload: { text: "This migration drops the legacy events table. That is destructive and irreversible — requesting approval before proceeding." } },
-    { kind: "approval_request", payload: { tool: "bash", command: "psql -c 'DROP TABLE legacy_events;'", reason: "destructive schema change" } },
+    { kind: "approval_request", payload: { requestId: "approval-1", tool: "bash", input: { command: "psql -c 'DROP TABLE legacy_events;'" }, reason: "destructive schema change" } },
   ],
   "t-failed": [
     { kind: "status", payload: { subtype: "init", text: "session started" } },
