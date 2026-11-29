@@ -2,6 +2,7 @@ import { ChevronDown, ShieldCheck, Terminal, X } from "lucide-react";
 import { useState } from "react";
 import type { PermissionRequest } from "@palmagent/shared";
 import type { TaskActionKind } from "../task-activity";
+import { ScrollArea } from "./ui/scroll-area";
 import { Button } from "./ui/button";
 import { Item, ItemMedia, ItemContent, ItemTitle, ItemDescription, ItemActions } from "./ui/item";
 import { Trace, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent, TraceLine, TraceTitle, TraceIcon } from "./ui/trace";
@@ -43,7 +44,9 @@ export function ApprovalRequest({ payload, full, expanded, onToggle, decision }:
 }
 
 function RequestDetails({ full }: { full: string }) {
-  return <pre tabIndex={0} aria-label="Request details" className="max-h-48 overflow-auto rounded-lg bg-muted p-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{full}</pre>;
+  return <ScrollArea className="max-h-48 rounded-lg bg-muted" viewportProps={{ tabIndex: 0, "aria-label": "Request details", className: "overscroll-auto" }}>
+    <pre className="p-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{full}</pre>
+  </ScrollArea>;
 }
 
 export function ApprovalCard({ busy, action, request, onDecision }: ApprovalControls) {

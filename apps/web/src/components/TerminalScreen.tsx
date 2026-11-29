@@ -112,7 +112,12 @@ export function TerminalScreen({ id, initialCwd, readOnly, onEnableInput }: { id
           const [r, g, b] = canvas.getImageData(0, 0, 1, 1).data;
           return "#" + [r, g, b].map(v => v.toString(16).padStart(2, "0")).join("");
         };
-        term.options.theme = { background: color(style.backgroundColor), foreground: color(style.color), cursor: color(style.color) };
+        term.options.theme = {
+          background: color(style.backgroundColor), foreground: color(style.color), cursor: color(style.color),
+          scrollbarSliderBackground: color(style.getPropertyValue("--scrollbar-thumb")),
+          scrollbarSliderHoverBackground: color(style.getPropertyValue("--muted-foreground")),
+          scrollbarSliderActiveBackground: color(style.color),
+        };
       };
       theme(); themeObserver = new MutationObserver(theme); themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
       // The host answers terminal queries, including when detached. Browser rendering
