@@ -48,7 +48,7 @@ async function settings(page: Page) {
 
 test.describe("browser navigation", () => {
 
-  test("Back unwinds settings subpage, sheet, then page; Forward restores the page", async ({ page }) => {
+  test("Back unwinds the settings detail, overview, then task; Forward restores the page", async ({ page }) => {
     await openTask(page);
     await settings(page);
     await page.getByRole("button", { name: "Updates", exact: true }).click();

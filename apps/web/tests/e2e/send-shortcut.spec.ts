@@ -4,7 +4,7 @@ test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: fa
 
 async function settings(page: Page) {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  return page.getByRole("radiogroup", { name: "Send message with" });
+  return page.getByRole("combobox", { name: "Send message with" });
 }
 
 for (const route of ["new", "task/t-idle-rich"] as const) {
@@ -44,11 +44,10 @@ for (const route of ["new", "task/t-idle-rich"] as const) {
     const input = page.getByRole("textbox", { name: label, exact: true });
     await input.fill("Keep this draft");
     const options = await settings(page);
-    await expect(options.getByRole("radio", { name: "Cmd/Ctrl + Enter", exact: true })).toBeChecked();
-    const enter = options.getByRole("radio", { name: "Enter", exact: true });
-    await enter.click();
-    await enter.click();
-    await expect(enter).toBeChecked();
+    await expect(options).toContainText("Cmd/Ctrl + Enter");
+    await options.click();
+    await page.getByRole("option", { name: "Enter", exact: true }).click();
+    await expect(options).toContainText("Enter");
     await page.getByRole("button", { name: "Close settings" }).click();
     await input.press("Shift+Enter");
     await expect(input).toHaveValue("Keep this draft\n");
@@ -68,8 +67,10 @@ for (const route of ["new", "task/t-idle-rich"] as const) {
     if (route === "new") await page.getByRole("button", { name: "Edit message", exact: true }).click();
     await expect(input).toBeEnabled();
     const restored = await settings(page);
-    await expect(restored.getByRole("radio", { name: "Enter", exact: true })).toBeChecked();
-    await restored.getByRole("radio", { name: "Cmd/Ctrl + Enter", exact: true }).click();
+    await expect(restored).toHaveText(/Enter$/);
+    await restored.click();
+    await expect(page.getByRole("option", { name: "Enter", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("option", { name: "Cmd/Ctrl + Enter", exact: true }).click();
     await page.getByRole("button", { name: "Close settings" }).click();
     // Failed optimistic sends restore the value, not the previous caret position.
     await input.press("End");

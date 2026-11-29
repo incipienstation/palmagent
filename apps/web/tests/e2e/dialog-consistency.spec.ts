@@ -9,7 +9,7 @@ async function settled(dialog: Locator) {
   });
 }
 
-test("Settings stays centered, preserves scroll across resizing, and restores nested confirmation focus", async ({ page }) => {
+test("Settings fills the viewport, preserves scroll across resizing, and restores nested confirmation focus", async ({ page }) => {
   // Keep this viewport short enough to exercise scroll restoration with compact settings.
   await page.setViewportSize({ width: 1280, height: 568 });
   await page.goto("/?__theme=light");
@@ -18,15 +18,7 @@ test("Settings stays centered, preserves scroll across resizing, and restores ne
   const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
   await settled(dialog);
   const bounds = (await dialog.boundingBox())!;
-  expect(bounds.x).toBeCloseTo((1280 - bounds.width) / 2, 0);
-  expect(bounds.y).toBeCloseTo((568 - bounds.height) / 2, 0);
-  await expect(dialog.locator('[data-slot="drawer-handle"]')).toBeHidden();
-  // Dragging a desktop title must not move or dismiss the dialog.
-  const title = dialog.getByRole("heading", { name: "Settings", exact: true });
-  const heading = (await title.boundingBox())!;
-  await page.mouse.move(heading.x + 20, heading.y + 10);
-  await page.mouse.down(); await page.mouse.move(heading.x + 20, heading.y + 200, { steps: 10 }); await page.mouse.up();
-  expect((await dialog.boundingBox())!.y).toBeCloseTo(bounds.y, 0);
+  expect(bounds).toEqual({ x: 0, y: 0, width: 1280, height: 568 });
   const viewport = dialog.locator('[data-slot="settings-scroll"]:visible [data-radix-scroll-area-viewport]');
   await viewport.evaluate(el => { el.scrollTop = 100; });
   const scroll = await viewport.evaluate(el => el.scrollTop);
@@ -34,11 +26,19 @@ test("Settings stays centered, preserves scroll across resizing, and restores ne
   await captureForReview(page, "dialog-settings-desktop.png");
   await page.setViewportSize({ width: 360, height: 568 });
   await settled(dialog);
-  await expect(dialog.locator('[data-slot="drawer-handle"]')).toBeVisible();
+  expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 360, height: 568 });
   expect(await viewport.evaluate(el => el.scrollTop)).toBeCloseTo(scroll, 0);
   await page.setViewportSize({ width: 1280, height: 568 });
   await settled(dialog);
   expect(await viewport.evaluate(el => el.scrollTop)).toBeCloseTo(scroll, 0);
+  const updates = dialog.getByRole("button", { name: "Updates", exact: true });
+  await updates.scrollIntoViewIfNeeded();
+  const beforeDetail = await viewport.evaluate(el => el.scrollTop);
+  await updates.click();
+  await expect(page.getByRole("heading", { name: "Updates", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Back to settings" }).click();
+  await expect(updates).toBeFocused();
+  expect(await viewport.evaluate(el => el.scrollTop)).toBeCloseTo(beforeDetail, 0);
   const signOut = dialog.getByRole("button", { name: "Sign out", exact: true });
   await signOut.click();
   const alert = page.getByRole("alertdialog");

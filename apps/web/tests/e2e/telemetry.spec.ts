@@ -30,6 +30,7 @@ test("disclosure precedes sharing, off persists, and settings can enable it with
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "Open navigation", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Performance metrics", exact: true }).click();
   const control = page.getByRole("switch", { name: "Share performance metrics" });
   await control.scrollIntoViewIfNeeded();
   await expect(control).not.toBeChecked();
