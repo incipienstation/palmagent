@@ -315,17 +315,14 @@ Packaged Palmagent runs new Claude task turns through its bundled
 using ACP v1. It uses the host's installed `claude` executable, the task's selected
 Claude account, and its working directory. The **Default** and **Don't ask** permission modes, manual
 context compaction, and legacy runner sockets use the native Claude integration.
-Set `PALMAGENT_CLAUDE_TRANSPORT=native` on the execution host to use that integration
-for subsequent turns. Source runs select ACP when `claude-agent-acp` is on the host's
-`PATH`.
+Source runs select ACP when `claude-agent-acp` is on the host's `PATH`.
 
 Packaged Palmagent uses its bundled Codex ACP bridge for ordinary Codex task turns.
 It starts the installed `codex` in the selected account and workspace. The task's
 explicit sandbox modes apply with approval set to `never`. **Default** uses the native
 integration to inherit sandbox and approval settings. Shell-connected shared sessions,
 Side Chat, manual compaction, slash commands and older workspace-with-network tasks
-use the native integration. Set `PALMAGENT_CODEX_TRANSPORT=native` on the execution
-host to select it for subsequent turns. Source runs use the workspace's pinned
+use the native integration. Source runs use the workspace's pinned
 `codex-acp` executable when it is on `PATH`.
 
 **Update** runs the native CLI updater after confirmation and verifies the
