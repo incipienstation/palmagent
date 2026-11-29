@@ -1,10 +1,14 @@
 import { createInterface } from "node:readline";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const sessionId = "937ebda2-5489-4f8e-b36b-f89a71fda3c1";
 const record = value => appendFileSync(join(process.env.PROBE_CONTROL, "acp.jsonl"), JSON.stringify(value) + "\n");
 const send = value => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...value }) + "\n");
+const sdk = message => send({ method: "_claude/sdkMessage", params: { sessionId, message } });
+const background = tasks => sdk({ type: "system", subtype: "background_tasks_changed", tasks });
+const chunk = text => send({ method: "session/update", params: { sessionId, update: { sessionUpdate: "agent_message_chunk",
+  content: { type: "text", text } } } });
 let prompt;
 for await (const line of createInterface({ input: process.stdin })) {
   const { id, method, params, result } = JSON.parse(line);
@@ -43,9 +47,22 @@ for await (const line of createInterface({ input: process.stdin })) {
       }
       if (id === "choice") {
         record({ answer: result?.content });
-        send({ method: "session/update", params: { sessionId, update: { sessionUpdate: "agent_message_chunk",
-          content: { type: "text", text: "continued" } } } });
+        background([{ task_id: "shell", run_id: "shell-run", task_type: "local_bash" }]);
+        chunk("started background command");
+        sdk({ type: "result", subtype: "success", num_turns: 1, result: "started background command", total_cost_usd: 0.01 });
         send({ id: prompt, result: { stopReason: "end_turn" } });
+        const timer = setInterval(() => {
+          if (!existsSync(join(process.env.PROBE_CONTROL, "shell.release"))) return;
+          clearInterval(timer);
+          // The live set can empty before the terminal notification or its reply.
+          background([]);
+          sdk({ type: "system", subtype: "task_notification", task_id: "shell", run_id: "shell-run",
+            status: "completed", summary: "Command finished" });
+          sdk({ type: "system", subtype: "session_state_changed", state: "running" });
+          chunk("background result");
+          sdk({ type: "result", subtype: "success", num_turns: 1, result: "background result", total_cost_usd: 0.03,
+            origin: { kind: "task-notification", runId: "shell-run" } });
+        }, 20);
       }
       break;
   }

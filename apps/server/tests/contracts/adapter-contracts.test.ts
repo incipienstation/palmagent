@@ -437,6 +437,8 @@ test("Claude stop still closes stdin when output drains without a result", async
   const handle = new ClaudeSocketRunner().start(
     startArgs({ reattach: true, resumeFromSeq: 0 }), () => {}, backend,
   );
+  backend.proc.emit({ type: "system", subtype: "background_tasks_changed", tasks: [{ task_id: "shell" }] });
+  backend.proc.emit({ type: "result", num_turns: 1 });
   assert.equal(handle.interrupt(), true);
   backend.proc.emit({
     type: "stream_event",
@@ -445,6 +447,32 @@ test("Claude stop still closes stdin when output drains without a result", async
   await delay(1600);
   assert.equal(backend.proc.closeCount, 1);
   backend.proc.exit(0);
+  await handle.done;
+});
+
+test("Claude keeps overlapping background runs until their shared reply and ignores ambient work", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const backend = new FakeBackend();
+  const proc = backend.proc;
+  const handle = new ClaudeSocketRunner().start(startArgs(), () => {}, backend);
+  const snapshot = (ids: string[]) => proc.emit({ type: "system", subtype: "background_tasks_changed",
+    tasks: [...ids.map(id => ({ task_id: id, run_id: id })), { task_id: "watcher", ambient: true }] });
+  const result = (id: string, turns: number) => proc.emit({ type: "result", num_turns: turns,
+    origin: { kind: "task-notification", runId: id } });
+  snapshot(["a", "b"]);
+  proc.emit({ type: "result", num_turns: 1 });
+  t.mock.timers.tick(60_000);
+  assert.equal(proc.closeCount, 0);
+  for (const task_id of ["a", "b"]) proc.emit({ type: "system", subtype: "task_notification", task_id,
+    run_id: task_id, status: "completed" });
+  snapshot([]);
+  result("a", 0);
+  t.mock.timers.tick(60_000);
+  assert.equal(proc.closeCount, 0);
+  result("b", 1);
+  t.mock.timers.tick(60_000);
+  assert.equal(proc.closeCount, 1);
+  proc.exit(0);
   await handle.done;
 });
 
