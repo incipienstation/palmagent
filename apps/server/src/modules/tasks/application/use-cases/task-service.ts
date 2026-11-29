@@ -81,10 +81,15 @@ export class TaskService implements PrStatusSink {
     return this.taskPreviews.readFile(task.worktreePath, requestedPath);
   }
 
+  private previewSession(task: TaskState) {
+    return task.sessionControl && task.sessionId
+      ? { agent: task.agent, home: task.sessionControl.home, sessionId: task.sessionId } : undefined;
+  }
+
   async readTaskVisualization(taskId: string, requestedPath: string) {
     const task = this.getTask(taskId);
     if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "Visualization preview unavailable");
-    return this.taskPreviews.readVisualization(task.worktreePath, requestedPath);
+    return this.taskPreviews.readVisualization(task.worktreePath, requestedPath, this.previewSession(task));
   }
 
   async readTaskImage(taskId: string, requestedPath: string) {
@@ -99,9 +104,7 @@ export class TaskService implements PrStatusSink {
     }
     if (delivered) return this.attachments.read(taskId, delivered);
     if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "Task image reading is unavailable");
-    const nativeSession = task.sessionControl && task.sessionId
-      ? { agent: task.agent, home: task.sessionControl.home, sessionId: task.sessionId } : undefined;
-    return this.taskPreviews.readImage(task.worktreePath, requestedPath, nativeSession);
+    return this.taskPreviews.readImage(task.worktreePath, requestedPath, this.previewSession(task));
   }
 
   conversationSteps(taskId: string, key: number, after?: number) {

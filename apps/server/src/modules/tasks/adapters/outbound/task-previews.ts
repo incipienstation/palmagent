@@ -3,17 +3,17 @@ import { open, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { ApplicationError } from "../../../../kernel/errors.js";
 import { MAX_IMAGE_BYTES, rasterMediaType } from "../../application/attachments/output-images.js";
-import type { TaskPreviewReader } from "../../application/ports/outbound/attachments.js";
+import { claudeProjectDirectory } from "./claude-project-directory.js";
+import type { PreviewSession } from "../../application/ports/outbound/attachments.js";
 
 const inside = (root: string, path: string) => {
   const part = relative(root, path);
   return part !== ".." && !part.startsWith(`..${sep}`) && !isAbsolute(part);
 };
 
-type NativeSession = Parameters<TaskPreviewReader["readImage"]>[2];
 const MAX_VISUALIZATION_BYTES = 5 * 1024 * 1024;
 
-export async function readTaskImage(cwd: string | undefined, path: string, nativeSession?: NativeSession) {
+export async function readTaskImage(cwd: string | undefined, path: string, nativeSession?: PreviewSession) {
   const bytes = await readPreview(cwd, path, "image", nativeSession);
   const mediaType = rasterMediaType(bytes);
   if (!mediaType) throw new ApplicationError("unsupported_media_type", "Preview supports PNG, JPEG, GIF, and WebP images");
@@ -28,27 +28,27 @@ export async function readTaskFile(cwd: string | undefined, path: string) {
   catch { throw unsupported(); }
 }
 
-export function readTaskVisualization(cwd: string | undefined, path: string) {
-  return readPreview(cwd, path, "visualization");
+export function readTaskVisualization(cwd: string | undefined, path: string, nativeSession?: PreviewSession) {
+  return readPreview(cwd, path, "visualization", nativeSession);
 }
 
-async function readPreview(cwd: string | undefined, path: string, kind: "image" | "visualization" | "file", nativeSession?: NativeSession) {
+async function readPreview(cwd: string | undefined, path: string, kind: "image" | "visualization" | "file", nativeSession?: PreviewSession) {
   const limit = { image: MAX_IMAGE_BYTES, visualization: MAX_VISUALIZATION_BYTES, file: 1024 * 1024 }[kind];
   const label = { image: "Image", visualization: "Visualization", file: "File" }[kind];
   const unavailable = () => new ApplicationError("not_found", `${label} unavailable in this task's directories`);
   if (!cwd) throw unavailable();
   try {
-    let root = await realpath(cwd);
-    const file = await realpath(resolve(root, path));
-    if (!inside(root, file) && nativeSession?.agent === "codex"
-      && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(nativeSession.sessionId)) {
+    const file = await realpath(resolve(cwd, path));
+    let root = await realpath(cwd).catch(() => undefined);
+    if (!root || !inside(root, file)) {
+      if (!nativeSession || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(nativeSession.sessionId)) throw unavailable();
       const home = await realpath(nativeSession.home);
-      const generated = resolve(home, "generated_images", nativeSession.sessionId);
+      root = nativeSession.agent === "claude"
+        ? resolve(claudeProjectDirectory(home, cwd), nativeSession.sessionId, "tool-results")
+        : resolve(home, "generated_images", nativeSession.sessionId);
       // A redirected session directory must not grant access to another session or home files.
-      if (await realpath(generated) !== generated) throw unavailable();
-      root = generated;
+      if (!inside(root, file) || await realpath(root) !== root) throw unavailable();
     }
-    if (!inside(root, file)) throw unavailable();
     const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       const stat = await handle.stat();

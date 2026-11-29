@@ -1,11 +1,30 @@
 ---
 name: deliver-image
-description: Deliver a generated image or screenshot in a Palmagent task response. Use when returning a local raster image to the current Palmagent conversation, especially from a temporary artifact directory.
+description: Preview a generated image, screenshot, or self-contained HTML file from the current provider session in a Palmagent conversation. Use attachment delivery when an image needs to survive source cleanup.
 ---
 
-# Deliver an image to the current task
+# Preview a file in the current task
 
-While the source file is available, submit it from the producing session on the
+Generate conversation-only previews directly in the current session output directory. Create
+the directory if needed and use a distinct filename for each revision.
+
+- Codex uses `${CODEX_HOME:-$HOME/.codex}/generated_images/$CODEX_THREAD_ID/`.
+- Claude Code uses `<project-directory>/<session-id>/tool-results/`. Use the project directory
+  containing the current session's JSONL transcript under `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/`
+  and the current `${CLAUDE_SESSION_ID}`.
+
+Link raster images with Markdown image syntax and an absolute path. For a self-contained HTML
+preview, emit the following marker as a standalone paragraph, substituting the absolute path
+as a JSON string. Verify the preview while the source is available.
+
+```text
+visualize{"path":"/absolute/path/to/preview.html"}
+```
+
+## Keep an image with the task
+
+For an image that needs to survive source cleanup, or an image available only in a temporary
+directory outside the session output directory, submit it from the producing session on the
 Palmagent host. Use the installed CLI from the [CLI bootstrap guidance](../.shared/bootstrap.md).
 Check that `palmagent session --help` lists `attach-image` when using an older installation.
 
@@ -21,4 +40,4 @@ Use that link when a filename is reused for revised images. The first delivered
 version also resolves through its original absolute or sandbox-prefixed path.
 
 The task must already exist in this installation. If delivery fails, report the error
-or use a verified workspace preview while its source is available.
+or link an available session preview.
