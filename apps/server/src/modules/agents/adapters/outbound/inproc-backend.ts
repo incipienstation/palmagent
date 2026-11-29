@@ -30,7 +30,6 @@ export class InProcessBackend implements RunnerBackend, ProcessBackend {
     return { agent, start: (args, emit) => {
       const claude = agent === "claude";
       const bridgeName = claude ? "claude-agent-acp" : "codex-acp";
-      const setting = claude ? process.env.PALMAGENT_CLAUDE_TRANSPORT : process.env.PALMAGENT_CODEX_TRANSPORT;
       const supported = claude ? normalizePermission("claude", args.permission) !== "dontAsk"
         : args.permission !== "workspace-write-net" && !args.prompt.trimStart().startsWith("/");
       const bundled = fileURLToPath(new URL(`./${bridgeName}.mjs`, import.meta.url));
@@ -38,7 +37,7 @@ export class InProcessBackend implements RunnerBackend, ProcessBackend {
       const source = packaged ? undefined : findAgentExecutable(bridgeName);
       const bridge = packaged ? { command: process.execPath, argv: [bundled] } : source ? { command: source, argv: [] } : undefined;
       const executable = findAgentExecutable(agent);
-      const useAcp = supported && setting !== "native" && !args.operation && !args.reattach;
+      const useAcp = supported && !args.operation && !args.reattach;
       let handle: RunHandle;
       if (useAcp && bridge && executable) {
         const runner = claude ? claudeAcpRunner(bridge, executable) : codexAcpRunner(bridge, executable);
