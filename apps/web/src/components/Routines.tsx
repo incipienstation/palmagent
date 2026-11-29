@@ -49,16 +49,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ApiError, DEFAULT_OPTION, DEFAULT_PERMISSION } from "../api";
 import { routineRunsQueryOptions } from "../client-queries";
-import { effortChoices, modelChoices, modelSelection, useAgentCatalog } from "../model-catalog";
+import { modelSelection, useAgentCatalog } from "../model-catalog";
 import { useDraft, clearDraft, usePersistedMapEntry } from "../hooks/useDraft";
 import { navigate } from "../router";
 import { AppBar, AppShell } from "./AppShell";
 import { EmptyState } from "./EmptyState";
-import { PermissionPicker, selectablePermission } from "./PermissionPicker";
+import { AgentSettings, selectablePermission } from "./AgentSettings";
 
 // Routines: recurring agent tasks or scripts, with shared cadence and history.
 
-const AGENTS: AgentKind[] = ["claude", "codex"];
 const PRESETS: RoutinePreset[] = ["hourly", "daily", "weekly", "weekdays", "manual", "custom"];
 const PRESET_LABEL: Record<RoutinePreset, string> = {
   hourly: "Hourly", daily: "Daily", weekly: "Weekly", weekdays: "Weekdays", manual: "Manual", custom: "Custom",
@@ -423,61 +422,9 @@ export function RoutinesView() {
                   <ToggleGroupItem value="script">Script</ToggleGroupItem>
                 </ToggleGroup>
               </Field>
-              {kind === "agent" && <>
-              <div className="space-y-1.5">
-                <Label>Agent</Label>
-                {/* Model + effort + permission are remembered per agent, so
-                    switching just changes the agent — each agent's last choices
-                    come back with it (option sets differ, so none leaks across). */}
-                <ToggleGroup
-                  type="single"
-                  value={agent}
-                  onValueChange={(v) => v && setAgent(v as AgentKind)}
-                >
-                  {AGENTS.map((a) => (
-                    <ToggleGroupItem key={a} value={a}>
-                      {a}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </div>
-
-              <PermissionPicker agent={agent} value={permission} onChange={setPermission} />
-
-              <div className="flex gap-2.5">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <Label htmlFor="routine-model">Model</Label>
-                  <Select value={model} onValueChange={(v) => v && setModel(v)}>
-                    <SelectTrigger id="routine-model">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {modelChoices(catalog, model).map((m) => (
-                        <SelectItem key={m.value} value={m.value}>
-                          {m.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <Label htmlFor="routine-effort">Effort</Label>
-                  <Select value={effort} onValueChange={(v) => v && setEffort(v)}>
-                    <SelectTrigger id="routine-effort">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {effortChoices(catalog, model, effort).map((eo) => (
-                        <SelectItem key={eo.value} value={eo.value}>
-                          {eo.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              </>}
+              {kind === "agent" && <AgentSettings agent={agent} onAgentChange={setAgent} catalog={catalog}
+                model={model} onModelChange={setModel} effort={effort} onEffortChange={setEffort}
+                permission={permission} onPermissionChange={setPermission} />}
               <Separator />
 
               <div className="space-y-1.5">

@@ -41,7 +41,7 @@ import { newTaskPath } from "../space-context";
 import { navigate } from "../router";
 import { AppBar, AppShell, ConnPill } from "./AppShell";
 import { Composer } from "./Composer";
-import { permissionLabel } from "./PermissionPicker";
+import { permissionLabel } from "./AgentSettings";
 import { AgentTag, StatusBadge } from "./chips";
 import { PrList } from "./PrChip";
 import { ExecutionRecords } from "./ExecutionRecords";
