@@ -169,7 +169,7 @@ const TaskRow = memo(function TaskRow({ task, showSpace, compact, groupedByStatu
           </>}
         </button>
         <div className={cn("absolute right-1", compact ? "top-1/2 -translate-y-1/2" : "top-2")}>
-          <SessionActionsMenu task={task} label={`Actions for ${taskTitle(task)}`} triggerRef={menuTrigger} restoreFocus={!prsOpen && !confirmArchive} lifecycle={
+          <SessionActionsMenu deferMount task={task} label={`Actions for ${taskTitle(task)}`} triggerRef={menuTrigger} restoreFocus={!prsOpen && !confirmArchive} lifecycle={
             <DropdownMenuItem disabled={!canArchive} onSelect={requestArchive}><Archive />Archive</DropdownMenuItem>
           }>
             {compact && !!prs?.length && (singlePr
