@@ -24,7 +24,7 @@ export async function smokeRetainedView(pkgDir, scratch, parent, inspect) {
   const env = { ...smokeEnv(parent, root, port), PATH: join(root, "bin") + ":" + dirname(node) + ":/usr/bin:/bin",
     PALMAGENT_HOME: join(root, "home/.palmagent"), STATIC_DIR: join(release, "web"),
     EXECUTION_RELEASE: release, EXECUTION_NODE: node, REPO_ROOTS: join(root, "repo"),
-    PALMAGENT_CODEX_TRANSPORT: "native", PROBE_CONTROL: join(root, "control"), DISPATCH_CONCURRENCY: "2", PALMAGENT_EXECUTION_CONCURRENCY: "2" };
+    PROBE_CONTROL: join(root, "control"), DISPATCH_CONCURRENCY: "2", PALMAGENT_EXECUTION_CONCURRENCY: "2" };
   delete env.AUTH_DISABLED;
   Object.assign(env, { AUTH_ENABLED: "1", AUTH_RP_ID: "fixture.example", AUTH_ORIGIN: "https://fixture.example" });
   const session = crypto.randomUUID();
@@ -96,8 +96,10 @@ export async function smokeRetainedView(pkgDir, scratch, parent, inspect) {
     const shell = await (await fetch(base)).text();
     assert(shell.includes('<div id="root"'));
     const repo = (await api("repos", { path: join(root, "repo"), defaultBaseRef: "main" })).repo;
+    // The native CLI fixture runs persisted tasks with the legacy network permission.
+    const permission = "workspace-write-net";
     const prompt = JSON.stringify({ key: "packed-a", mode: "hold" });
-    const { routine } = await api("routines", { repoId: repo.id, agent: "codex", prompt, preset: "manual" });
+    const { routine } = await api("routines", { repoId: repo.id, agent: "codex", permission, prompt, preset: "manual" });
     // Force a lost acknowledgement after real Task creation; the replacement owner must
     // attach the run history to the existing Task without starting a second execution.
     fixtureSql("CREATE TRIGGER hold_dispatch BEFORE UPDATE OF dispatch_json ON routine_runs WHEN OLD.dispatch_json IS NOT NULL BEGIN SELECT RAISE(ABORT,'hold receipt'); END;");
@@ -139,7 +141,7 @@ export async function smokeRetainedView(pkgDir, scratch, parent, inspect) {
     const nextRelease = join(data, "releases/candidate");
     cpSync(pkgDir, nextRelease, { recursive: true });
     symlinkSync(join(scratch, "node_modules"), join(nextRelease, "node_modules"));
-    const active = (await api("tasks", { repoId: repo.id, agent: "codex",
+    const active = (await api("tasks", { repoId: repo.id, agent: "codex", permission,
       prompt: JSON.stringify({ key: "packed-handoff-active", mode: "hold" }) })).task;
     taskId = active.taskId;
     const readyPath = key => join(root, "control", key + ".ready");

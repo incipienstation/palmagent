@@ -49,7 +49,7 @@ execFileSync("/usr/bin/sudo", ["-n", "systemctl", "start", "--no-block", ${JSON.
 `, { mode: 0o700 });
   const units = renderExecutionUnits(cfg, join(pkg, "execution-launcher.js"));
   const template = units.template.replace("Slice=palmagent-executions.slice", `Slice=${sliceName}`) +
-    `Environment=HOME=${join(root, "home")}\nEnvironment=PALMAGENT_CODEX_TRANSPORT=native\nEnvironment=PROBE_CONTROL=${join(root, "control")}\n`;
+    `Environment=HOME=${join(root, "home")}\nEnvironment=PROBE_CONTROL=${join(root, "control")}\n`;
   for (const [i, text] of [template, units.slice].entries()) {
     const file = join(root, i + ".unit"); writeFileSync(file, text);
     command("install", "-m", "0644", file, unitFiles[i]!);
@@ -76,7 +76,9 @@ execFileSync("/usr/bin/sudo", ["-n", "systemctl", "start", "--no-block", ${JSON.
   const repo = (await api("repos", { path: join(root, "repo"), defaultBaseRef: "main" })).repo;
   const running: Array<{ taskId: string; key: string; pid: number; session: string }> = [];
   for (const agent of ["claude", "codex"]) {
-    const { task } = await api("tasks", { repoId: repo.id, agent, isolate: true, prompt: JSON.stringify({ key: agent, mode: agent === "claude" ? "answered-hold" : "hold" }) });
+    // These modes exercise the native CLI processes whose recovery is under test.
+    const permission = agent === "claude" ? "dontAsk" : "workspace-write-net";
+    const { task } = await api("tasks", { repoId: repo.id, agent, permission, isolate: true, prompt: JSON.stringify({ key: agent, mode: agent === "claude" ? "answered-hold" : "hold" }) });
     const ready = join(root, "control", agent + ".ready");
     await until(() => existsSync(ready), `${agent} provider starts`);
     running.push({ taskId: task.taskId, key: agent, ...JSON.parse(readFileSync(ready, "utf8")) });
