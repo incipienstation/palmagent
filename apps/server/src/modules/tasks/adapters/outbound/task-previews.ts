@@ -3,7 +3,7 @@ import { open, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { ApplicationError } from "../../../../kernel/errors.js";
 import { MAX_IMAGE_BYTES, rasterMediaType } from "../../application/attachments/output-images.js";
-import { claudeProjectDirectory } from "./claude-project-directory.js";
+import { sessionOutputPath } from "./session-output-directory.js";
 import type { PreviewSession } from "../../application/ports/outbound/attachments.js";
 
 const inside = (root: string, path: string) => {
@@ -41,11 +41,9 @@ async function readPreview(cwd: string | undefined, path: string, kind: "image" 
     const file = await realpath(resolve(cwd, path));
     let root = await realpath(cwd).catch(() => undefined);
     if (!root || !inside(root, file)) {
-      if (!nativeSession || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(nativeSession.sessionId)) throw unavailable();
+      if (!nativeSession) throw unavailable();
       const home = await realpath(nativeSession.home);
-      root = nativeSession.agent === "claude"
-        ? resolve(claudeProjectDirectory(home, cwd), nativeSession.sessionId, "tool-results")
-        : resolve(home, "generated_images", nativeSession.sessionId);
+      root = sessionOutputPath({ ...nativeSession, home }, cwd);
       // A redirected session directory must not grant access to another session or home files.
       if (!inside(root, file) || await realpath(root) !== root) throw unavailable();
     }
