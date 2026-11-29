@@ -52,7 +52,7 @@ test("drawer closes with Escape and scrim, restores focus, and opens Spaces on a
   await menu.click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByRole("radiogroup", { name: "Appearance", exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Appearance", exact: true })).toBeVisible();
   await assertViewportLocked(page);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);

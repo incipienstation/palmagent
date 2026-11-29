@@ -66,7 +66,10 @@ test("growing work stays folded, preserves reading state and summarizes tool fai
   await expect(group).toHaveAccessibleName("Activity · 21 tools · Working");
   await expect(group.locator("[data-slot=trace-line]")).toHaveAttribute("data-status", "running");
   await emit("question", { questions: [{ question: "Which target?", options: [{ label: "Preview" }] }] });
-  await expect(page.getByText("Which target?", { exact: true })).toBeVisible();
+  const question = page.getByText("Which target?", { exact: true });
+  await expect(question).toBeHidden();
+  await page.getByText("1 question asked", { exact: true }).click();
+  await expect(question).toBeVisible();
   await emit("status", { subtype: "answer", answers: [{ selected: ["Preview"] }] });
   await emit("assistant_text", { text: "The first check passed.", phase: "partial", messageId: "partial-1" });
   await expect(page.getByText("The first check passed.", { exact: true })).toBeVisible();

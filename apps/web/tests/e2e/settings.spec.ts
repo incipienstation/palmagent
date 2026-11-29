@@ -57,9 +57,10 @@ test("mobile settings scroll, preserve preferences, and keep sign-out cancellabl
   const signOut = settings.getByRole("button", { name: "Sign out", exact: true });
   await signOut.scrollIntoViewIfNeeded();
   await expect(signOut).toBeInViewport();
-  const light = page.getByRole("radio", { name: "Light theme" });
-  await light.click();
-  await expect(light).toBeChecked();
+  const appearance = settings.getByRole("combobox", { name: "Appearance" });
+  await appearance.click();
+  await page.getByRole("option", { name: "Light", exact: true }).click();
+  await expect(appearance).toContainText("Light");
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await expect(settings.getByText("Output detail", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("radio", { name: "Verbose output" })).toHaveCount(0);
@@ -72,6 +73,6 @@ test("mobile settings scroll, preserve preferences, and keep sign-out cancellabl
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
   await openSettings(page);
-  await expect(light).toBeChecked();
+  await expect(appearance).toContainText("Light");
   await expect(page.getByRole("radio", { name: "Verbose output" })).toHaveCount(0);
 });

@@ -234,6 +234,6 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
   const answer = (request: AnswerRequest, skip: boolean) => act(skip ? "skipQuestion" : "answer", () => taskOperations.answer({
     ...request, answers: skip ? request.answers.map(a => ({ ...a, selected: [], notes: undefined })) : request.answers,
   }), () => toast({ title: "Answer sent", variant: "success" }));
-  const approve = (decision: "approve" | "deny") => act(decision === "approve" ? "approve" : "deny", () => taskOperations.approve({ decision }));
+  const approve = (decision: "approve" | "deny") => act(decision === "approve" ? "approve" : "deny", () => taskOperations.approve({ decision, requestId: task?.pendingApproval?.requestId ?? null }));
   return { catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills, edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue, queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status, running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel, displayedEffort, setModel, setEffort, permission: shared ? "managed" : permission, setPermission, primaryAction, canCancel, canArchive, startEdit, endEdit, send, queueAction, cancel, resume, answer, approve };
 }

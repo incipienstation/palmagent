@@ -1,54 +1,69 @@
-import { Spinner } from "@/components/ui/spinner";
-import type { TaskActionKind } from "../task-activity";
-import { ScrollArea } from "./ui/scroll-area";
-import { Check, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, ShieldCheck, Terminal, X } from "lucide-react";
+import { useState } from "react";
 import type { PermissionRequest } from "@palmagent/shared";
+import type { TaskActionKind } from "../task-activity";
 import { Button } from "./ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
+import { Item, ItemMedia, ItemContent, ItemTitle, ItemDescription, ItemActions } from "./ui/item";
+import { Trace, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent, TraceLine, TraceTitle, TraceIcon } from "./ui/trace";
+import { Spinner } from "./ui/spinner";
 
-export function ApprovalRequest({ payload, full, expanded, onToggle }: {
-  payload: Record<string, unknown>; full: string; expanded: boolean; onToggle: () => void;
-}) {
-  const tool = typeof payload.tool === "string" ? payload.tool : typeof payload.name === "string" ? payload.name : "Requested action";
-  const reason = typeof payload.reason === "string" ? payload.reason : "The agent requested permission for this action.";
-  const command = typeof payload.command === "string" ? payload.command : Array.isArray(payload.command) ? payload.command.join(" ") : undefined;
-  return <Card className="mb-3 min-w-0 font-sans">
-    <CardHeader className="p-3 pb-2">
-      <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 shrink-0 text-amber" aria-hidden />{tool}</CardTitle>
-      <CardDescription className="break-words [overflow-wrap:anywhere]">{reason}</CardDescription>
-    </CardHeader>
-    <CardContent className="p-3 pt-0">
-      {command && <ScrollArea orientation="horizontal" className="rounded-lg bg-background" contentClassName="w-max min-w-full" viewportProps={{ tabIndex: 0, "aria-label": "Requested command" }}><pre className="p-2 font-mono text-xs">{command}</pre></ScrollArea>}
-      <Button variant="ghost" className="w-full justify-start px-0" aria-expanded={expanded} onClick={onToggle}>Request details</Button>
-      {expanded && <ScrollArea className="max-h-48" viewportProps={{ tabIndex: 0, "aria-label": "Request details" }}><pre className="text-xs break-words whitespace-pre-wrap [overflow-wrap:anywhere]">{full}</pre></ScrollArea>}
-    </CardContent>
-  </Card>;
+export interface ApprovalControls {
+  request?: PermissionRequest;
+  busy: boolean;
+  action?: TaskActionKind;
+  onDecision: (decision: "approve" | "deny") => void;
 }
 
-// Uses the same explicit-review layout as the question card. Decisions remain
-// controlled by the task action lifecycle, including retry after a failed send.
-export function ApprovalCard({ busy, action, request, onDecision }: {
-  busy: boolean; action?: TaskActionKind; request?: PermissionRequest; onDecision: (decision: "approve" | "deny") => void;
+function requestedAction(request: Record<string, unknown>, prompt = false) {
+  const input = request.input && typeof request.input === "object" ? request.input as Record<string, unknown> : request;
+  const command = Array.isArray(input.command) ? input.command.join(" ") : input.command;
+  if (typeof command === "string" && command) {
+    return <>{prompt && "Run "}<code className="text-xs whitespace-pre-wrap">{command}</code>{prompt && "?"}</>;
+  }
+  const detail = [input.file_path, input.path].find(value => typeof value === "string" && value.length);
+  const tool = typeof request.tool === "string" ? request.tool : "Requested action";
+  return <>{tool}{typeof detail === "string" && <> · <code className="whitespace-pre-wrap">{detail}</code></>}</>;
+}
+
+export function ApprovalRequest({ payload, full, expanded, onToggle, decision }: {
+  payload: Record<string, unknown>; full: string; expanded?: boolean; onToggle?: () => void; decision?: "approve" | "deny";
 }) {
-  const input = request?.input && typeof request.input === "object" ? request.input as Record<string, unknown> : undefined;
-  const detail = typeof input?.command === "string" ? input.command
-    : typeof input?.file_path === "string" ? input.file_path
-      : typeof input?.path === "string" ? input.path
-        : undefined;
-  return <Card data-approval-card aria-busy={busy}>
-    <CardHeader className="p-3 pb-2">
-      <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-amber" aria-hidden />Permission needed{request?.tool ? ` · ${request.tool}` : ""}</CardTitle>
-      <CardDescription>{request?.reason ?? "Review the requested action before allowing it."}</CardDescription>
-    </CardHeader>
-    <CardContent className="px-3 pb-3">
-      {detail && <ScrollArea className="mb-3 max-h-32 rounded-lg bg-background" viewportProps={{ tabIndex: 0, "aria-label": "Permission details" }}><pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap [overflow-wrap:anywhere]">{detail}</pre></ScrollArea>}
-      <p role="status" className="text-xs text-muted-foreground">{action === "approve" ? "Approving…" : action === "deny" ? "Denying…" : "The agent is waiting for your decision."}</p>
-    </CardContent>
-    <CardFooter className="p-3 pt-0">
-      <Button variant="secondary" className="flex-1" disabled={busy} onClick={() => onDecision("deny")}>{action === "deny" ? <Spinner /> : <X data-icon="inline-start" />}Deny</Button>
-      <Button className="flex-1" disabled={busy} onClick={() => onDecision("approve")}>
-        {action === "approve" ? <Spinner /> : <Check data-icon="inline-start" />}Approve
-      </Button>
-    </CardFooter>
-  </Card>;
+  const [localOpen, setLocalOpen] = useState(false);
+  const Icon = decision === "deny" ? X : ShieldCheck;
+  return <Trace className="mb-3 font-sans">
+    <TraceCollapsible open={expanded ?? localOpen} onOpenChange={onToggle ?? setLocalOpen}>
+      <TraceCollapsibleTrigger className="min-h-11">
+        <TraceLine><TraceIcon><Icon /></TraceIcon>
+          <TraceTitle className="whitespace-normal wrap-anywhere">{decision === "approve" ? "Allowed once" : decision === "deny" ? "Denied" : "Permission requested"} · {requestedAction(payload)}</TraceTitle>
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent><RequestDetails full={full} /></TraceCollapsibleContent>
+    </TraceCollapsible>
+  </Trace>;
+}
+
+function RequestDetails({ full }: { full: string }) {
+  return <pre tabIndex={0} aria-label="Request details" className="max-h-48 overflow-auto rounded-lg bg-muted p-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{full}</pre>;
+}
+
+export function ApprovalCard({ busy, action, request, onDecision }: ApprovalControls) {
+  const [expanded, setExpanded] = useState(false);
+  const sending = action === "approve" || action === "deny";
+  return <Item variant="outline" size="sm" data-approval-card aria-label="Permission needed" aria-busy={busy} tabIndex={-1}
+    className="mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2 rounded-xl px-2.5 py-2 font-sans">
+    <ItemMedia variant="icon"><Terminal aria-hidden /></ItemMedia>
+    <ItemContent className="min-w-0">
+      <ItemTitle className="block line-clamp-none w-full wrap-anywhere">
+        {request ? <button type="button" aria-label="Request details" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+          className="min-h-8 w-full rounded text-left focus-visible:ring-2">{requestedAction({ ...request }, true)} <ChevronDown aria-hidden className="inline size-3" /></button> : "Permission needed"}
+      </ItemTitle>
+      {request?.reason && <ItemDescription className="line-clamp-none wrap-anywhere">{request.reason}</ItemDescription>}
+    </ItemContent>
+    <ItemActions className="gap-1">
+      <Button size="sm" variant="outline" className="relative h-8 rounded-xl px-2 after:absolute after:-inset-y-1.5 after:inset-x-0" disabled={busy} onClick={() => onDecision("deny")}>Deny</Button>
+      <Button size="sm" className="relative h-8 rounded-xl px-2 after:absolute after:-inset-y-1.5 after:inset-x-0" disabled={busy} onClick={() => onDecision("approve")}>Allow once</Button>
+    </ItemActions>
+    {expanded && <div className="col-span-full min-w-0"><RequestDetails full={JSON.stringify(request, null, 2)} /></div>}
+    {sending && <div role="status" className="col-span-full flex items-center gap-2 text-xs text-muted-foreground"><Spinner />{action === "approve" ? "Approving…" : "Denying…"}</div>}
+  </Item>;
 }

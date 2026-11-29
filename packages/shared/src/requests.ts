@@ -37,7 +37,7 @@ export const PinTaskSchema = z.object({ pinned: z.boolean() });
 export const MoveTaskPinSchema = z.object({ targetId: required, placement: z.enum(["before", "after"]) });
 export const RenameTaskSchema = z.object({ title: text.trim().min(1, "Enter a session name.").max(200, "Use 200 characters or fewer.").regex(/^[^\r\n]*$/, "Use a single line for the session name.") });
 export const SteerSchema = z.object({ text, images, ...settings });
-export const ApproveSchema = z.object({ decision: z.enum(["approve", "deny"]), scope: text.optional() });
+export const ApproveSchema = z.object({ decision: z.enum(["approve", "deny"]), scope: text.optional(), requestId: z.string().nullable().optional() });
 export const QuestionAnswerSchema = z.object({ questionId: required.optional(), question: text, selected: z.array(text), notes: text.optional() });
 export const AnswerSchema = z.object({ requestId: required, answers: z.array(QuestionAnswerSchema), response: text.optional() });
 // Omitted preset means custom cron; friendly presets compile in the service.

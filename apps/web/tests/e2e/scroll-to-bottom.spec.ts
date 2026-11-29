@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { tasks } from "../fixtures.mjs";
 import { installScopedStream, open, send, event, viewport, expectBottom } from "./_session-stream";
 
 test.use({ serviceWorkers: "block" });
@@ -98,4 +99,19 @@ test("upward input interrupts the short return animation", async ({ page }) => {
   await expect.poll(() => viewport(page).evaluate(el => el.scrollTop)).toBe(top);
   await button(page).click();
   await expectBottom(page);
+});
+
+test("a pending approval can be reached without moving the reader when it arrives", async ({ page }) => {
+  await longConversation(page);
+  await readAbove(page, 900);
+  const top = await viewport(page).evaluate(el => el.scrollTop);
+  const task = tasks.find(task => task.taskId === "t-idle-rich")!;
+  const request = { requestId: "pending", tool: "bash", input: { command: "pwd" } };
+  await send(page, task.taskId, { type: "tasks", tasks: [{ ...task, status: "awaiting_approval", pendingApproval: request }] });
+  const jump = page.getByRole("button", { name: "View approval request" });
+  await expect(jump).toBeVisible();
+  expect(await viewport(page).evaluate(el => el.scrollTop)).toBe(top);
+  await jump.click();
+  await expect(page.getByRole("button", { name: "Allow once" })).toBeInViewport();
+  await expect(jump).toBeHidden();
 });

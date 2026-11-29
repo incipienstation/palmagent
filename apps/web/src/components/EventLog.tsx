@@ -36,7 +36,7 @@ import { transcriptActivity } from "../transcript-activity";
 import { ConversationLoading } from "./ConversationLoading";
 import { ActivityTrace } from "./ActivityTrace";
 import { projectConversation } from "@palmagent/shared";
-import { ApprovalRequest } from "./ApprovalCard";
+import { ApprovalCard, ApprovalRequest, type ApprovalControls } from "./ApprovalCard";
 import { payload } from "../transcript";
 import type { TaskHistoryControls } from "../task-history-state";
 import { useHistoryPrefetch } from "../hooks/useHistoryPrefetch";
@@ -82,11 +82,8 @@ const KIND_ICON: Partial<Record<AgentEventKind, ComponentType<LucideProps>>> = {
 // QuestionCard, rendered separately while the task is awaiting_input).
 function QuestionRecord({ questions }: { questions: AskQuestion[] }) {
   return (
-    <div className="mb-3 rounded-lg border border-question-border bg-question-bg px-3 py-2.5 font-sans">
-      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-question-fg uppercase">
-        <CircleHelp className="size-3" aria-hidden />
-        Question
-      </div>
+    <details className="mb-3 font-sans">
+      <summary className="cursor-pointer py-2 text-sm text-muted-foreground">{questions.length === 1 ? "1 question asked" : `${questions.length} questions asked`}</summary>
       {questions.map((q, i) => (
         <div key={i} className={i > 0 ? "mt-2" : ""}>
           <div className="text-[13.5px] font-semibold text-strong">{q.question}</div>
@@ -95,7 +92,7 @@ function QuestionRecord({ questions }: { questions: AskQuestion[] }) {
           </div>
         </div>
       ))}
-    </div>
+    </details>
   );
 }
 
@@ -159,8 +156,9 @@ function MachineryLine({
 type TranscriptRow = { key: string; seq: number; content?: ConversationContentRef; revision?: number } & (
   | { type: "prompt"; text: string }
   | { type: "delivery"; delivery: PendingMessage }
+  | { type: "approval"; controls: ApprovalControls }
   | { type: "working" }
-  | { type: "message"; item: LogItem; delivery?: PendingMessage }
+  | { type: "message"; item: LogItem; approvalDecision?: "approve" | "deny"; delivery?: PendingMessage }
   | { type: "activity"; activity: Activity; open: boolean; waiting?: boolean; detailsLoading?: boolean; detailsError?: boolean; retryDetails?: () => unknown }
   | { type: "failure"; failure: RunFailure; open: boolean }
 );
@@ -174,6 +172,9 @@ function ConversationRecord({ taskId, row, onImageLoad }: { taskId: string; row:
   if (row.content) return <ConversationContent taskId={taskId} content={row.content}
     preview={row.type === "message" && row.item.kind === "assistant_text" && row.item.text ? <p className="whitespace-pre-wrap">{row.item.text}</p> : undefined}
     render={loaded => <ConversationRecord taskId={taskId} row={loaded} onImageLoad={onImageLoad} />} />;
+  if (row.type === "message" && row.item.kind === "approval_request" && row.approvalDecision) {
+    return <ApprovalRequest payload={payload(row.item)} full={JSON.stringify(payload(row.item), null, 2)} decision={row.approvalDecision} />;
+  }
   if (row.type === "message") return <EventRow item={row.item} live={false} expanded raw toggle={() => {}} onImageLoad={onImageLoad} />;
   return <>{row.items.map(item => <EventRow key={item.key} item={item} live={false} expanded raw toggle={() => {}} onImageLoad={onImageLoad} />)}</>;
 }
@@ -207,7 +208,7 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
     if (sub === "answer") {
       const rows = Array.isArray(p.answers) ? (p.answers as QuestionAnswer[]) : [];
       const summary = rows
-        .map((a) => (a.selected?.length ? a.selected.join(", ") : a.notes || "(skipped)"))
+        .map((a) => ([...(a.selected ?? []), a.notes].filter(Boolean).join(", ") || "(skipped)"))
         .join(" · ");
       const resp = typeof p.response === "string" ? p.response.trim() : "";
       return (
@@ -363,6 +364,16 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   const initialized = useRef(!!saved.current);
   const [positioned, setPositioned] = useState(false);
   const [showJump, setShowJump] = useState(false);
+  const approvalIndex = rows.findIndex(row => row.type === "approval");
+  const [approvalNode, setApprovalNode] = useState<HTMLDivElement | null>(null);
+  const [approvalVisible, setApprovalVisible] = useState(false);
+  useEffect(() => {
+    setApprovalVisible(false);
+    if (!approvalNode) return;
+    const observer = new IntersectionObserver(([entry]) => setApprovalVisible(entry.isIntersecting), { root: viewport.current });
+    observer.observe(approvalNode);
+    return () => observer.disconnect();
+  }, [approvalNode]);
   const [scrolling, setScrolling] = useState(false);
   const scrollIdleTimer = useRef<number | undefined>(undefined);
   const markScrollActivity = useCallback(() => {
@@ -605,7 +616,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     context={{ ...context, onScrollPosition }}
     itemContent={(_index, row) => <div className="flow-root px-4" data-row-key={row.key}
       data-message-key={row.type === "message" ? row.item.key : row.type === "failure" ? row.failure.key : undefined}>
-      {row.type === "working" ? <div className="mb-3 py-2"><WorkingLabel /></div> : row.type === "prompt" ? <UserBubble text={row.text} /> : row.type === "failure" ?
+      {row.type === "approval" ? <div ref={setApprovalNode}><ApprovalCard {...row.controls} /></div> : row.type === "working" ? <div className="mb-3 py-2"><WorkingLabel /></div> : row.type === "prompt" ? <UserBubble text={row.text} /> : row.type === "failure" ?
         <RunFailureSummary failure={row.failure} open={row.open} toggle={() => toggleRow(row.failure.key)}>
           <div className="font-mono text-xs">
             {taskId ? <ConversationRecord taskId={taskId} row={row.failure} onImageLoad={followBottom} />
@@ -620,6 +631,9 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
           }}
           render={item => taskId ? <ConversationRecord taskId={taskId} row={item} onImageLoad={followBottom} />
             : item.type === "message" ? <EventRow item={item.item} live={false} expanded raw toggle={() => {}} onImageLoad={followBottom} /> : null} />
+        : row.type === "message" && row.item.kind === "approval_request" && row.approvalDecision ?
+          <ApprovalRequest payload={payload(row.item)} full={JSON.stringify(payload(row.item), null, 2)} decision={row.approvalDecision}
+            expanded={toggled.has(row.seq)} onToggle={() => toggleRow(row.seq)} />
         : row.type === "message" && row.content && taskId ? <ConversationRecord taskId={taskId} row={{ type: "message", key: row.seq, item: row.item, content: row.content }} onImageLoad={followBottom} /> : <div role={row.delivery ? "status" : undefined} aria-label={row.delivery ? "Pending message" : undefined}>
           <EventRow item={row.type === "delivery" ? row.delivery : row.item} live={row.type === "message" && row.item.key === liveKey}
             expanded={row.type === "message" && toggled.has(row.item.key)} toggle={toggleRow} onImageLoad={followBottom} />
@@ -627,7 +641,11 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
         </div>}
     </div>}
   />
-    {positioned && <Tooltip>
+    {positioned && approvalIndex >= 0 && !approvalVisible && <Button variant="floating" className="absolute bottom-3 left-1/2 -translate-x-1/2"
+      onClick={() => virtuoso.current?.scrollIntoView({ index: approvalIndex, align: "center", done: () => viewport.current?.querySelector<HTMLElement>("[data-approval-card]")?.focus({ preventScroll: true }) })}>
+      View approval request
+    </Button>}
+    {positioned && (approvalIndex < 0 || approvalVisible) && <Tooltip>
       <TooltipTrigger asChild>
         <MessageScrollerButton ref={jumpButton} type="button" variant="floating" size="icon"
           aria-label="Scroll to bottom" hidden={!showJump}
@@ -643,8 +661,8 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   </>;
 }
 
-export function EventLog({ log, transcript, live, blocked = false, prompt, taskId, delivery, empty, history }: {
-  log: LogItem[]; transcript?: ConversationItem[]; live: boolean; blocked?: boolean; prompt?: string; taskId?: string; delivery?: DeliveryControls; empty?: ReactNode;
+export function EventLog({ log, transcript, approval, live, blocked = false, prompt, taskId, delivery, empty, history }: {
+  log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; live: boolean; blocked?: boolean; prompt?: string; taskId?: string; delivery?: DeliveryControls; empty?: ReactNode;
 } & HistoryControls) {
   // Expansion state survives virtual row unmounting. Activity tracks member keys
   // because a late phase marker can change a group's leading key.
@@ -722,12 +740,21 @@ export function EventLog({ log, transcript, live, blocked = false, prompt, taskI
       for (const row of rows) if (row.type === "activity" && row.activity.live) row.activity = { ...row.activity, live: false };
       for (const message of pending) rows.push({ key: `delivery-${message.id}`, seq: seq + 1, type: "delivery", delivery: message });
     }
+    if (approval) {
+      const requestId = approval.request?.requestId;
+      const index = rows.map(row => row.type === "message" && row.item.kind === "approval_request" && !row.approvalDecision &&
+        requestId !== undefined && payload(row.item).requestId === requestId).lastIndexOf(true);
+      const row = rows[index];
+      const active = { key: row?.key ?? "pending-approval", seq: row?.seq ?? seq + 1, type: "approval" as const, controls: approval };
+      if (index >= 0) rows[index] = active;
+      else rows.push(active);
+    }
     const traceIsWorking = rows.some(row => row.type === "activity" && row.activity.live);
     if (activity === "working" && !traceIsWorking) {
       rows.push({ key: "working", seq: seq + 2, type: "working" });
     }
     return rows;
-  }, [log, transcript, live, blocked, prompt, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
+  }, [log, transcript, approval, live, blocked, prompt, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
   const rows = transcriptRows;
   // Initial loading, connection waits, and errors replace only an empty
   // transcript. Keep optimistic messages; a synthetic Working row is not data.
