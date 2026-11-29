@@ -61,7 +61,7 @@ test("a visualize marker renders in the conversation and opens an interactive vi
 
 test("chat file links open at the referenced line and return focus to the conversation", async ({ page }) => {
   const reference = "[Inspect source](<src/sample%20file.ts:142>)";
-  const contents = Array.from({ length: 200 }, (_, i) => i === 141 ? "<b>Selected source</b>" : String(i + 1)).join("\n");
+  const contents = Array.from({ length: 200 }, (_, i) => i === 141 ? "<b>Selected source</b>" : `const row${i} = "${"x".repeat(45)}";`).join("\r\n") + "\r\n";
   await page.route("**/api/tasks/t-idle-rich/file?*", route => {
     const path = new URL(route.request().url()).searchParams.get("path");
     return path === "src/sample file.ts" ? route.fulfill({ json: { text: contents } }) : route.fulfill({ status: 404, json: { error: "File unavailable in this task directory" } });
@@ -71,9 +71,15 @@ test("chat file links open at the referenced line and return focus to the conver
   await trigger.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "src/sample file.ts:142" });
-  const selected = dialog.locator("mark");
+  const viewport = dialog.getByLabel("File contents");
+  await expect(viewport.locator(".token.keyword").first()).toHaveText("const");
+  await expect.poll(() => viewport.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  const selected = dialog.getByRole("mark");
   await expect(selected).toHaveText("<b>Selected source</b>");
   await expect(selected).toBeInViewport({ ratio: 1 });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await dialog.getByRole("button", { name: "Copy code" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(contents);
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await page.getByRole("button", { name: "Missing file" }).click();

@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Highlight, Prism, type PrismTheme } from "prism-react-renderer";
 
 const theme: PrismTheme = {
@@ -13,13 +13,17 @@ const theme: PrismTheme = {
 };
 const aliases: Record<string, string> = { js: "javascript", ts: "typescript", sh: "bash", shell: "bash", py: "python", yml: "yaml", html: "markup" };
 
-export default function CodeHighlight({ source, language }: { source: string; language: string }) {
+export default function CodeHighlight({ source, language, renderLine }: {
+  source: string;
+  language: string;
+  renderLine?: (content: ReactNode, index: number) => ReactNode;
+}) {
   const name = aliases[language.toLowerCase()] ?? language.toLowerCase();
-  if (!Object.hasOwn(Prism.languages, name)) return <>{source}</>;
+  if (!Object.hasOwn(Prism.languages, name)) return <>{renderLine ? source.split("\n").map(renderLine) : source}</>;
   return <Highlight code={source} language={name} theme={theme}>
-    {({ tokens, getTokenProps }) => tokens.map((line, index) => <Fragment key={index}>
-      {index > 0 && "\n"}
-      {line.map((token, key) => token.empty ? null : <span key={key} {...getTokenProps({ token })} />)}
-    </Fragment>)}
+    {({ tokens, getTokenProps }) => tokens.map((line, index) => {
+      const content = line.filter(token => !token.empty).map((token, key) => <span key={key} {...getTokenProps({ token })} />);
+      return renderLine ? renderLine(content.length ? content : "", index) : <Fragment key={index}>{index > 0 && "\n"}{content}</Fragment>;
+    })}
   </Highlight>;
 }

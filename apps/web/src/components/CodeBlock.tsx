@@ -1,23 +1,21 @@
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { CodeBlock as CodeBlockRoot, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton,
+  CodeBlockHeader, CodeBlockLine, CodeBlockTitle } from "./ui/code-block";
 import { ScrollArea } from "./ui/scroll-area";
-import { memo, useEffect, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
-import { Button } from "./ui/button";
 
-// Code-frame pattern: https://www.rareui.com/components/codeblock
-// Keep the frame stable while the optional syntax renderer loads or streams.
-export const CodeBlock = memo(function CodeBlock({ source, language, filename }: {
-  source: string; language?: string; filename?: string;
-}) {
+// Bound the numbered DOM for newline-heavy files up to the preview size limit.
+const maxNumberedLines = 2000;
+
+type CodeBlockProps = {
+  source: string;
+  language?: string;
+  filename?: string;
+  filePreview?: { line?: number };
+};
+
+export const CodeBlock = memo(function CodeBlock({ source, language, filename, filePreview }: CodeBlockProps) {
   const [Renderer, setRenderer] = useState<typeof import("./CodeHighlight").default>();
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState(false);
-  const reset = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const mounted = useRef(true);
   const highlight = !!language && source.length <= 20_000;
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; clearTimeout(reset.current); };
-  }, []);
   useEffect(() => {
     if (!highlight) return;
     let active = true;
@@ -26,32 +24,50 @@ export const CodeBlock = memo(function CodeBlock({ source, language, filename }:
     }).catch(() => { /* Plain code remains readable when the chunk is unavailable. */ });
     return () => { active = false; };
   }, [highlight]);
-  useEffect(() => { setCopied(false); setCopyError(false); clearTimeout(reset.current); }, [source]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(source);
-      if (!mounted.current) return;
-      setCopied(true); setCopyError(false);
-      clearTimeout(reset.current);
-      reset.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      if (mounted.current) { setCopied(false); setCopyError(true); }
-    }
+
+  const isFile = !!filePreview;
+  const lines = useMemo(() => {
+    if (!isFile) return;
+    const rows = source.split(/\r\n|\r|\n/);
+    if (rows.at(-1) === "") rows.pop();
+    return rows;
+  }, [isFile, source]);
+  const numbered = !!lines && lines.length <= maxNumberedLines;
+  const cited = filePreview?.line;
+  const scrollToLine = useCallback((element: HTMLElement | null) => {
+    element?.scrollIntoView({ block: "center", inline: "nearest" });
+  }, []);
+  const mark = (content: ReactNode) => <mark ref={scrollToLine} aria-description={`Line ${cited}`}
+    className="bg-primary/20 text-foreground">{content || " "}</mark>;
+  function fileLine(content: ReactNode, index: number) {
+    const selected = index + 1 === cited;
+    return <CodeBlockLine key={index} variant={selected ? "highlighted" : "default"}>
+      {selected ? mark(content) : content}
+    </CodeBlockLine>;
   }
-  return <figure data-code-block className="my-3 min-w-0 overflow-hidden rounded-xl border border-border bg-muted">
-    <figcaption className="flex min-h-11 items-center gap-2 border-b border-border px-3 font-sans text-xs text-muted-foreground">
-      <span className="min-w-0 flex-1 truncate font-mono" title={filename}>{filename || language || "Code"}</span>
+
+  let content: ReactNode = source;
+  if (numbered && lines) {
+    content = highlight && Renderer
+      ? <Renderer source={lines.join("\n")} language={language!} renderLine={fileLine} />
+      : lines.map(fileLine);
+  } else if (lines && cited && cited <= lines.length) {
+    content = <>{cited > 1 && lines.slice(0, cited - 1).join("\n") + "\n"}
+      {mark(lines[cited - 1])}{cited < lines.length && "\n" + lines.slice(cited).join("\n")}{/[\r\n]$/.test(source) && "\n"}</>;
+  } else if (!isFile && highlight && Renderer) {
+    content = <Renderer source={source} language={language!} />;
+  }
+
+  return <CodeBlockRoot data-code-block size="sm" className={isFile ? "min-h-0" : "my-3"}>
+    <CodeBlockHeader>
+      <CodeBlockTitle title={filename}>{filename || language || "Code"}</CodeBlockTitle>
       {filename && language && <span>{language}</span>}
-      <Button type="button" variant="ghost" size="icon-lg" aria-label={copied ? "Code copied" : "Copy code"} onClick={() => void copy()}>
-        {copied ? <Check /> : <Copy />}
-      </Button>
-      <span role="status" className="sr-only">{copied ? "Copied to clipboard" : ""}</span>
-    </figcaption>
-    <ScrollArea orientation="horizontal" contentClassName="w-max min-w-full" viewportProps={{ tabIndex: 0, "aria-label": "Code" }}>
-      <pre className="m-0 p-3 font-mono text-[12.5px] leading-[20px] text-strong [overflow-wrap:normal]">
-        <code>{highlight && Renderer ? <Renderer source={source} language={language!} /> : source}</code>
-      </pre>
+      <CodeBlockActions><CodeBlockCopyButton value={source} /></CodeBlockActions>
+    </CodeBlockHeader>
+    {lines && cited && cited > lines.length && <p role="status" className="px-3">Line {cited} is past the end of this file ({lines.length} lines).</p>}
+    <ScrollArea orientation={isFile ? "both" : "horizontal"} contentClassName="w-max min-w-full"
+      viewportProps={{ tabIndex: 0, "aria-label": isFile ? "File contents" : "Code" }}>
+      <CodeBlockContent tabIndex={-1} className="overflow-visible [overflow-wrap:normal]" lineNumbers={numbered}>{content}</CodeBlockContent>
     </ScrollArea>
-    {copyError && <p role="status" className="px-3 pb-3 font-sans text-xs text-muted-foreground">Couldn’t copy. Select the code to copy it manually.</p>}
-  </figure>;
+  </CodeBlockRoot>;
 });
