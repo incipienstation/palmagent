@@ -356,7 +356,7 @@ test("the projection preserves transcript semantics, recovery, imports and trans
   f.add(events);
   const log: LogItem[] = [];
   events.forEach((e, i) => appendHistoryEvent(log, e, i + 1));
-  const expected = presentTranscript(log, "compact", true);
+  const expected = presentTranscript(log, true);
   const actual = f.tasks.conversationPage("task").transcript!;
   assert.deepEqual(actual.map(row => [row.key, row.type]), expected.map(row => [row.key, row.type]));
   assert.deepEqual(actual.filter(row => row.type === "failure").map(row => row.previous), expected.filter(row => row.type === "failure").map(row => row.previous));
