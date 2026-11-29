@@ -2,6 +2,7 @@ import { Questionnaire } from "@shadcn/react/questionnaire";
 import { useMemo } from "react";
 import { Check, Ellipsis } from "lucide-react";
 import type { AskQuestion, QuestionAnswer } from "@palmagent/shared";
+import { ScrollArea } from "./ui/scroll-area";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Textarea } from "./ui/textarea";
@@ -55,7 +56,7 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-    <div className="min-h-0 overflow-y-auto overscroll-contain px-1 pb-1">
+    <ScrollArea contentClassName="ps-1 pe-2.5 pb-1" viewportProps={{ "aria-label": "Question and answers", tabIndex: 0 }}>
       {questions.map((q, i) => <Questionnaire.Item key={i} name={String(i)} multiple={q.multiSelect} className="min-w-0 outline-none">
         <Questionnaire.Title className="text-base leading-snug font-medium text-foreground">{q.question}</Questionnaire.Title>
         <Questionnaire.Description className="mt-2 text-sm text-muted-foreground">
@@ -92,7 +93,7 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
             }} />
         </Questionnaire.Choices>
       </Questionnaire.Item>)}
-    </div>
+    </ScrollArea>
     <div className="flex min-h-11 shrink-0 items-center gap-2 [&_button]:relative [&_button]:h-8 [&_button]:rounded-xl [&_button]:after:absolute [&_button]:after:-inset-y-1.5 [&_button]:after:inset-x-0">
       <Questionnaire.Previous render={<Button variant="outline" />} aria-label="Previous question" disabled={busy} />
       <div className="flex-1" />

@@ -70,6 +70,14 @@ test.describe("awaiting input (AskUserQuestion)", () => {
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "Written answer or additional context" })).toBeVisible();
     await expect(page.locator("[data-question-card] [data-shortcut]")).toHaveCount(0);
+    await page.setViewportSize({ width: 360, height: 520 });
+    const body = page.getByLabel("Question and answers", { exact: true });
+    await body.focus();
+    await body.press("End");
+    await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(page.getByRole("textbox", { name: "Written answer or additional context" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("progressbar")).toBeInViewport({ ratio: 1 });
+    await assertViewportLocked(page);
     const skip = page.getByRole("button", { name: "Skip", exact: true });
     await expect(skip).toBeInViewport();
     await skip.click();
