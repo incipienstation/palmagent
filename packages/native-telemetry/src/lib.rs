@@ -392,7 +392,7 @@ mod consent_tests {
     fn resource_sampling_epochs_and_capacity_are_bounded() {
         let f = Fixture::new();
         f.choice(true, REV);
-        let mut t = Telemetry::new(f.path()).with_stream_limit(128);
+        let mut t = Telemetry::new(f.path()).with_stream_limit(3);
         refresh(&mut t);
         t.sampled = Instant::now() - Duration::from_secs(16);
         refresh(&mut t);
@@ -406,8 +406,7 @@ mod consent_tests {
                 .values()
                 .any(|p| p.name == "palmagent.process.memory.usage")
         );
-        let operations = t.operations.as_array().unwrap().clone();
-        // Use known static names and every concurrency bucket; no free-form dimensions enter observations.
+        // The two process metrics leave room for just the first operation stream.
         for operation in [
             "routine.read",
             "routine.create",
@@ -419,15 +418,21 @@ mod consent_tests {
             "routine.poll",
             "routine.storage.write",
         ] {
-            assert!(operations.contains(&json!(operation)));
-            for active in [0, 1, 2, 5, 9, 17] {
-                for success in [true, false] {
-                    let m = t.begin(operation, active);
-                    t.finish(m, success);
-                }
-            }
+            let measurement = t
+                .begin(operation, 1)
+                .expect("allowlisted routine operation");
+            t.finish(Some(measurement), true);
         }
-        assert!(t.points.len() <= 128);
+        let repeat = t.begin("routine.read", 1);
+        t.finish(repeat, true);
+        let snapshot = t.snapshot();
+        let points = snapshot["points"].as_array().unwrap();
+        assert_eq!(points.len(), 3);
+        let reads = points
+            .iter()
+            .find(|p| p["attributes"]["operation"] == "routine.read")
+            .unwrap();
+        assert_eq!(reads["count"], 2);
         let pending = t.begin("routine.run", 1);
         let epoch = t.epoch;
         t.started = millis() - 600_001;

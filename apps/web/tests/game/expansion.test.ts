@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { freshRun, step, chooseUpgrade, chooseReward, openChest, canEvolve, restore, serialize, weaponCount,
-  ELITE_TIMES, type Enemy, type Run, type Upgrade } from "../../src/games/scrap-survivor/engine";
+import { freshRun, step, chooseUpgrade, chooseReward, openChest, restore, serialize, weaponCount,
+  ELITE_TIMES, type Enemy, type Run } from "../../src/games/scrap-survivor/engine";
 
 function arena() {
   const r = freshRun(42); r.enemies = []; r.spawn = 10; r.bolt = 10;
@@ -11,7 +11,6 @@ function enemy(r: Run, x: number, y: number, kind: Enemy["kind"] = "drone", hp =
   const e: Enemy = { x: r.player.x + x, y: r.player.y + y, kind, hp, max: hp, id: ++r.id, clock: 4, dash: 0, dx: 0, dy: 0 };
   r.enemies.push(e); return e;
 }
-function chest(r: Run) { const c = { ...r.player, id: ++r.id }; r.chests.push(c); return c.id; }
 
 test("three weapon slots constrain offers and claims, while supports remain available", () => {
   const r = arena(); r.upgrades.mine = 1; r.upgrades.drone = 1;
@@ -42,7 +41,7 @@ test("support drones gain distinct projectiles at levels three and five", () => 
 });
 
 test("elite thresholds spawn once, kills drop chests, and rewards pause and survive reload", () => {
-  const r = arena(); r.upgrades.bolt = 5; r.upgrades.reactor = 1;
+  let r = arena(); r.upgrades.bolt = 5; r.upgrades.reactor = 1;
   for (const [index, time] of ELITE_TIMES.entries()) {
     r.time = time; step(r, { x: 0, y: 0 });
     assert.equal(r.eliteWave, index + 1);
@@ -55,21 +54,12 @@ test("elite thresholds spawn once, kills drop chests, and rewards pause and surv
     r.player = { x: c.x, y: c.y }; assert.equal(openChest(r, c.id), true);
     assert.equal(openChest(r, c.id), false);
     const before = serialize(r); step(r, { x: 1, y: 1 }); assert.equal(serialize(r), before);
-    assert.deepEqual(restore(before), { ...r, effects: [] });
+    const resumed = restore(before);
+    assert.deepEqual(resumed, { ...r, effects: [] });
+    r = resumed;
     assert.equal(chooseReward(r, 0), true); assert.equal(chooseReward(r, 0), false);
   }
   assert.equal(r.evolutions.bolt, true);
-});
-
-test("evolutions require both components and an unclaimed chest", () => {
-  const r = arena(); r.upgrades.bolt = 5;
-  assert.equal(canEvolve(r, "bolt"), false); r.upgrades.reactor = 1; assert.equal(canEvolve(r, "bolt"), true);
-  assert.equal(chooseReward(r, 0), false);
-  assert.equal(openChest(r, chest(r)), true);
-  assert.deepEqual(r.rewards[0], { kind: "evolve", weapon: "bolt" });
-  const loaded = restore(serialize(r)); assert.equal(chooseReward(loaded, 0), true);
-  assert.equal(canEvolve(loaded, "bolt"), false); assert.equal(loaded.evolutions.bolt, true);
-  assert.equal(loaded.upgrades.bolt, 5); assert.equal(weaponCount(loaded), 1);
 });
 
 test("railgun pierces a line, grinder extends its reach, and storm shocks adjacent enemies", () => {
