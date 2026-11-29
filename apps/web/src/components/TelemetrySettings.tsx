@@ -42,8 +42,7 @@ export function TelemetryDisclosure() {
   </Dialog>;
 }
 
-export function TelemetrySettings() {
-  const { status, busy, error, request } = useTelemetrySettings();
+export function TelemetrySettings({ status, busy, error, request }: ReturnType<typeof useTelemetrySettings>) {
   const id = useId();
   return <SettingsCard>
     <SettingsField>

@@ -16,7 +16,7 @@ import { newTaskPath, spaceActivities, spacePath } from "../space-context";
 import { ScrollArea } from "./ui/scroll-area";
 import { Button } from "./ui/button";
 import { NavigationDrawer, NavigationDrawerDescription, NavigationDrawerTitle } from "./NavigationDrawer";
-import { SettingsSheet } from "./SettingsSheet";
+import { SettingsPage } from "./SettingsPage";
 import { useArcadeMode } from "../ArcadeModeProvider";
 import { SurvivorSheet } from "../games/SurvivorSheet";
 import { onGameDelivery, warmSurvivor, type GameDelivery } from "../games/play-events";
@@ -220,7 +220,7 @@ export function AppNavigation({ tasks, conn, loading, children }: {
           <Button variant="ghost" size="icon-lg" className="ml-auto rounded-full" aria-label="Settings" onClick={() => showAfterClose(() => setSettingsOpen(true))}><Settings /></Button>
         </div>
     </NavigationDrawer>}
-    <SettingsSheet conn={conn} open={settingsOpen} onOpenChange={setSettingsOpen}
+    <SettingsPage conn={conn} open={settingsOpen} onOpenChange={setSettingsOpen}
       onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }} />
     {arcadeMode && <SurvivorSheet open={gameOpen} onOpenChange={setGameOpen}
       tasks={tasks} delivery={delivery} taskId={gameTaskId} conn={conn}

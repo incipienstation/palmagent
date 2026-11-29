@@ -1,3 +1,4 @@
+import { Fingerprint, Link, LogIn, LogOut } from "lucide-react";
 import { Pending, Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
@@ -6,13 +7,13 @@ import { useSecurityOperations } from "../hooks/remote-operations";
 import { authErrorMessage } from "../auth/AuthScreen";
 import { useUpdateBlocker } from "../update-state";
 import { Button } from "@/components/ui/button";
-import { FieldContent, FieldLabel } from "@/components/ui/field";
+import { FieldContent } from "@/components/ui/field";
 import { Separator } from "@/components/ui/separator";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { SettingsCard, SettingsField, SettingsPanel } from "./SettingsLayout";
+import { SettingsCard, SettingsField, SettingsGroup, SettingsPanel } from "./SettingsLayout";
 
 type Passkey = Awaited<ReturnType<ReturnType<typeof useSecurityOperations>["passkeys"]>>[number];
 type Confirmation = { action: "revoke-sessions" } | { action: "remove-passkey"; passkey: Passkey };
@@ -76,36 +77,48 @@ export function SecuritySettings() {
   }
   if (!enabled) return <p className="text-sm text-muted-foreground">Enable sign-in to manage passkeys and devices.</p>;
   return <SettingsPanel aria-label="Security settings">
-    {github && <SettingsCard><SettingsField orientation="vertical"><FieldLabel>GitHub login</FieldLabel>
-      <p className="text-sm text-muted-foreground">Enabled. Manage login methods on the installation host.</p>
-    </SettingsField></SettingsCard>}
+    {github && <SettingsGroup label="Sign-in methods">
+      <SettingsCard><SettingsField>
+        <LogIn className="size-5 shrink-0" /><span className="flex-1">GitHub login</span>
+        <span className="text-sm text-muted-foreground">Enabled</span>
+      </SettingsField></SettingsCard>
+      <p className="px-3 text-sm text-muted-foreground">Manage login methods on the installation host.</p>
+    </SettingsGroup>}
     {github && passkeys?.length === 0 ? <p className="text-sm text-muted-foreground">To sign out all devices, run <code>palmagent auth logout-all</code> on the installation host.</p> : <>
-    <p className="text-sm text-muted-foreground">Verify your passkey to change access. Sign-in requires your device PIN or biometrics.</p>
-    <SettingsCard>
-      <SettingsField orientation="vertical">
-        <FieldLabel>Passkeys</FieldLabel>
-        {!passkeys && !error && <p role="status"><Pending>Loading passkeys…</Pending></p>}
-        {passkeys?.map(passkey => <div key={passkey.credentialId} className="flex items-center justify-between gap-3">
-          <FieldContent>
-            <span className="text-sm">{passkey.label || "Passkey"}</span>
-            <span className="text-xs text-muted-foreground">Added {new Date(passkey.createdAt).toLocaleDateString()}</span>
-          </FieldContent>
-          <Button variant="outline" size="sm" disabled={busy || passkeys.length < 2}
-            aria-label={`Remove ${passkey.label || "passkey"}`} onClick={() => { setError(undefined); setConfirmation({ action: "remove-passkey", passkey }); }}>Remove</Button>
-        </div>)}
-        {passkeys?.length === 1 && <p className="text-xs text-muted-foreground">Add another passkey before removing your last one.</p>}
-      </SettingsField>
-      <Separator />
-      <SettingsField orientation="vertical">
-        <Button variant="outline" disabled={busy} onClick={() => void run(createLink)}>Create enrollment link</Button>
-        {link && <>
-          <p className="text-xs text-muted-foreground">This link grants account access once, for 15 minutes. Share it only with your own device.</p>
-          <a className="break-all text-sm underline" href={link.url}>{link.url}</a>
-          <Button variant="outline" size="sm" onClick={() => void navigator.clipboard.writeText(link.url).then(() => setCopied(true), () => setError("Couldn't copy the link. Select and copy it instead."))}>{copied ? "Copied" : "Copy link"}</Button>
-        </>}
-      </SettingsField>
-    </SettingsCard>
-    <Button variant="destructive" disabled={busy} onClick={() => { setError(undefined); setConfirmation({ action: "revoke-sessions" }); }}>Sign out all devices</Button></>}
+      <SettingsGroup label="Passkeys">
+        <SettingsCard>
+          {!passkeys && !error && <p role="status" className="py-3"><Pending>Loading passkeys…</Pending></p>}
+          {passkeys?.map(passkey => <div key={passkey.credentialId}>
+            <SettingsField>
+              <Fingerprint className="size-5 shrink-0" />
+              <FieldContent>
+                <span className="break-words">{passkey.label || "Passkey"}</span>
+                <span className="text-xs text-muted-foreground">Added {new Date(passkey.createdAt).toLocaleDateString()}</span>
+              </FieldContent>
+              <Button variant="outline" size="sm" disabled={busy || passkeys.length < 2}
+                aria-label={`Remove ${passkey.label || "passkey"}`} onClick={() => { setError(undefined); setConfirmation({ action: "remove-passkey", passkey }); }}>Remove</Button>
+            </SettingsField>
+            <Separator />
+          </div>)}
+          <Button variant="ghost" size="navigation" className="px-0 font-normal" disabled={busy} onClick={() => void run(createLink)}>
+            <Link className="size-5" />Create enrollment link
+          </Button>
+          {link && <div className="flex flex-col gap-2 pb-3">
+            <p className="text-xs text-muted-foreground">This link grants account access once, for 15 minutes. Share it only with your own device.</p>
+            <a className="break-all text-sm underline" href={link.url}>{link.url}</a>
+            <Button variant="outline" size="sm" onClick={() => void navigator.clipboard.writeText(link.url).then(() => setCopied(true), () => setError("Couldn't copy the link. Select and copy it instead."))}>{copied ? "Copied" : "Copy link"}</Button>
+          </div>}
+        </SettingsCard>
+        {passkeys?.length === 1 && <p className="px-3 text-xs text-muted-foreground">Add another passkey before removing your last one.</p>}
+        <p className="px-3 text-sm text-muted-foreground">Verify your passkey to change access. Sign-in requires your device PIN or biometrics.</p>
+      </SettingsGroup>
+      <SettingsGroup label="Devices"><SettingsCard>
+        <Button variant="ghost" size="navigation" className="h-auto min-h-12 px-0 font-normal text-destructive" disabled={busy}
+          onClick={() => { setError(undefined); setConfirmation({ action: "revoke-sessions" }); }}><LogOut className="size-5" />Sign out all devices</Button>
+      </SettingsCard>
+      <p className="px-3 text-sm text-muted-foreground">Ends all sessions, including this one. Running tasks continue.</p>
+      </SettingsGroup>
+    </>}
     {busy && !confirmation && <p role="status" className="text-sm"><Pending>Waiting for passkey verification…</Pending></p>}
     {error && !confirmation && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <AlertDialog open={!!confirmation} onOpenChange={open => { if (!open && !busy) setConfirmation(undefined); }}>
