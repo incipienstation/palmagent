@@ -1,4 +1,4 @@
-import { TURN_RESULT_MISSING, codexSandbox, sampledAgentInput } from "@palmagent/shared";
+import { CLI_DEFAULT_PERMISSION, TURN_RESULT_MISSING, codexSandbox, sampledAgentInput } from "@palmagent/shared";
 import { startCodexInteractive } from "./codex-interactive.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,8 +65,7 @@ export function buildCodexArgv(
   const common = [
     "--json",
     "--skip-git-repo-check",
-    "-c", "approval_policy=never",
-    ...sandboxArgs,
+    ...(permission === CLI_DEFAULT_PERMISSION ? [] : ["-c", "approval_policy=never", ...sandboxArgs]),
     ...netArgs,
     ...modelArgs,
     ...imageArgv,
@@ -80,7 +79,7 @@ export class CodexRunner implements AgentRunner {
   readonly agent = "codex" as const;
 
   start(args: StartArgs, emit: Emit, backend: ProcessBackend): RunHandle {
-    if (args.interactive || args.operation === "compact") return startCodexInteractive(args, emit, backend);
+    if (args.interactive || args.permission === CLI_DEFAULT_PERMISSION || args.operation === "compact") return startCodexInteractive(args, emit, backend);
     const { taskId, cwd, prompt, images, resumeId, permission, model, effort, reattach } = args;
     let sessionId: string | undefined = resumeId;
 

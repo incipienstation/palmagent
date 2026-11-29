@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { AGENT_HOOK_STOPPED, PERMISSIONS, type AnswerRequest, type QuestionRequest } from "@palmagent/shared";
+import { AGENT_HOOK_STOPPED, CLI_DEFAULT_PERMISSION, PERMISSIONS, type AnswerRequest, type QuestionRequest } from "@palmagent/shared";
 import { buildClaudeArgv, ClaudeSocketRunner } from "../../src/modules/agents/adapters/outbound/claude-socket.js";
 import { buildCodexArgv, CodexRunner } from "../../src/modules/agents/adapters/outbound/codex.js";
 import { InProcessBackend } from "../../src/modules/agents/adapters/outbound/inproc-backend.js";
@@ -159,12 +159,13 @@ test("Claude launch contract covers resume settings and safe permission fallback
 });
 
 test("permission catalog values reach each adapter's native launch flag", () => {
-  const claudeValues = PERMISSIONS.claude.map(({ value }) => value);
+  const claudeValues = PERMISSIONS.claude.map(({ value }) => value).filter(value => value !== CLI_DEFAULT_PERMISSION);
+  assert(!buildClaudeArgv({ permission: CLI_DEFAULT_PERMISSION }).includes("--permission-mode"));
   assert.deepEqual(
     claudeValues.map((permission) => buildClaudeArgv({ permission })[buildClaudeArgv({ permission }).indexOf("--permission-mode") + 1]),
     claudeValues,
   );
-  const codexValues = PERMISSIONS.codex.map(({ value }) => value);
+  const codexValues = PERMISSIONS.codex.map(({ value }) => value).filter(value => value !== CLI_DEFAULT_PERMISSION);
   assert.deepEqual(
     codexValues.map((permission) => {
       const argv = buildCodexArgv({ prompt: "catalog", permission });
@@ -712,6 +713,22 @@ test("Codex and Claude PR creation evidence follows their normalized call/result
     backend.proc.exit(0);
     await handle.done;
   }
+});
+
+test("Codex CLI defaults use the profile and route approval decisions to the requesting tool", async () => {
+  const backend = new FakeBackend(), events: RawEvent[] = [];
+  const handle = new CodexRunner().start(startArgs({ permission: CLI_DEFAULT_PERMISSION }), e => events.push(e), backend);
+  assert.deepEqual(backend.specs[0].argv, ["app-server", "--listen", "stdio://"]);
+  backend.proc.emit({ id: "initialize", result: {} });
+  const { params } = writtenJson(backend.proc).at(-1);
+  assert(!("sandbox" in params) && !("approvalPolicy" in params));
+  backend.proc.emit({ id: 42, method: "item/commandExecution/requestApproval", params: { command: "pwd" } });
+  assert.equal(events.at(-1)?.kind, "approval_request");
+  assert.equal(handle.approve("approve", undefined, "41"), false);
+  assert.equal(handle.approve("approve", undefined, "42"), true);
+  assert.deepEqual(writtenJson(backend.proc).at(-1), { jsonrpc: "2.0", id: 42, result: { decision: "accept" } });
+  assert.equal(handle.approve("approve", undefined, "42"), false);
+  backend.proc.exit(0); await handle.done;
 });
 
 test("Codex interactive adapter acknowledges Send, uses the active turn, and reconstructs replay without resending", async () => {

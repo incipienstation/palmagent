@@ -80,16 +80,25 @@ impl EventRepository for SqliteEvents<'_> {
         }
         if let Some(line) = &batch.provider {
             let event = &events[0];
-            let (status, interrupted, session, question) = db.query_row(
-                "SELECT status,interrupted,session_id,json_extract(pending_input,'$.requestId') FROM tasks WHERE id=?",
-                [id], |row| Ok((row.get::<_,String>(0)?,row.get::<_,bool>(1)?,row.get::<_,Option<String>>(2)?,row.get::<_,Option<String>>(3)?)))?;
+            let (status, interrupted, session, question, approval) = db.query_row(
+                "SELECT status, interrupted, session_id, json_extract(pending_input, '$.requestId'),
+                        json_extract(pending_approval, '$.requestId') FROM tasks WHERE id=?",
+                [id],
+                |row| Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, bool>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                )),
+            )?;
             let changes = line
                 .changes(
                     event,
                     &status,
                     interrupted,
                     session.as_deref(),
-                    question.as_deref(),
+                    (question.as_deref(), approval.as_deref()),
                     now,
                 )
                 .into_iter()
