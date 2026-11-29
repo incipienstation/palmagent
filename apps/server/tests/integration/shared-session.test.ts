@@ -136,7 +136,10 @@ test("dispatch joins the live writer; browser input, questions and stop use that
   await f.service.answer(id, { requestId: "question-1", answers: [{ questionId: "choice", question: "Choose", selected: ["yes"] }] });
   assert.equal(f.task.pendingInput, undefined);
   f.snapshot.approval = { requestId: "approval-1", tool: "bash" };
-  await f.refresh(); await f.service.approve(id, "deny");
+  await f.refresh();
+  assert.throws(() => f.service.approve(id, "approve", undefined, "older-request"), /no longer pending/);
+  assert.deepEqual(f.decisions, []);
+  await f.service.approve(id, "deny", undefined, "approval-1");
   assert.deepEqual(f.decisions, ["deny"]);
   await f.service.stop(id);
   assert.equal(f.interruptCount, 1); assert.equal(f.writer.exitCode, null);

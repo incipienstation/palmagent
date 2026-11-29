@@ -66,7 +66,7 @@ export interface TaskUseCases {
   createTask(req: CreateTaskRequest): TaskState;
   followup(id: string, prompt: string, rawImages?: unknown, model?: string, effort?: string, permission?: string): TaskState;
   steer(id: string, text: string, rawImages?: unknown, model?: string, effort?: string, permission?: string): SteerResponse;
-  approve(id: string, decision: string, scope?: string): TaskState | Promise<TaskState>;
+  approve(id: string, decision: string, scope?: string, requestId?: string | null): TaskState | Promise<TaskState>;
   answer(id: string, req: AnswerRequest): Promise<TaskState>;
   stop(id: string, expectedRunId?: string | null): TaskState | Promise<TaskState>;
   cancel(id: string): TaskState | Promise<TaskState>;

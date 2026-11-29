@@ -164,7 +164,7 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
     });
   }
   return { done, interrupt: stop, cancel: stop,
-    approve: decision => !stopped && input.approve(decision), answer: answer => !stopped && input.answer(answer),
+    approve: (decision, _scope, requestId) => !stopped && input.approve(decision, requestId), answer: answer => !stopped && input.answer(answer),
     send: (text, images, id, skills) => args.interactive ? send(claudeSkillPrompt(text, skills), images, id) : Promise.resolve("rejected"),
     steer(text, images) {
       if (!running || stopped || !supportsSteer || uncertainDelivery || pending || first) return false;

@@ -1,4 +1,4 @@
-import type { AgentKind } from "./events.js";
+import type { AgentKind, PermissionRequest } from "./events.js";
 import { failed, payload, presentTranscript, traceImage, type Activity, type LogItem, type TranscriptRow } from "./conversation.js";
 
 export type TraceState = "running" | "completed" | "error" | "interrupted" | "unknown";
@@ -101,8 +101,32 @@ export function attachTraceOperations(rows: TranscriptRow[], log: LogItem[], liv
 }
 
 export function projectConversation(log: LogItem[], live: boolean): TranscriptRow[] {
-  const rows = presentTranscript(log, "compact", live);
-  attachTraceOperations(rows, log, live);
+  // Keep the permission decision on its own request, independent of tool execution.
+  const requests = new Map<string, number>();
+  const decisions = new Map<number, "approve" | "deny">();
+  const display: LogItem[] = [];
+  for (const item of log) {
+    const p = payload(item);
+    if (item.kind === "approval_request" && typeof p.requestId === "string") requests.set(p.requestId, item.key);
+    if (item.kind === "status" && p.subtype === "approval" && (p.decision === "approve" || p.decision === "deny")) {
+      const request = p.request as Partial<PermissionRequest> | undefined;
+      if (typeof request?.requestId === "string" && typeof request.tool === "string") {
+        const key = requests.get(request.requestId);
+        decisions.set(key ?? item.key, p.decision);
+        requests.delete(request.requestId);
+        if (key === undefined) display.push({ ...item, kind: "approval_request", event: {
+          ...item.event, kind: "approval_request", payload: { ...request, requestId: request.requestId, tool: request.tool },
+        } });
+        continue;
+      }
+    }
+    display.push(item);
+  }
+  const rows = presentTranscript(display, "compact", live);
+  for (const row of rows) {
+    if (row.type === "message" && decisions.has(row.key)) row.approvalDecision = decisions.get(row.key);
+  }
+  attachTraceOperations(rows, display, live);
   return rows.filter(row => row.type !== "activity" || !!row.operations?.length);
 }
 

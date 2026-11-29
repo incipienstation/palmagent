@@ -16,7 +16,7 @@ export async function drainExecutionCommands(store: ExecutionStore, persistence:
         case "send": result = await handle.send?.(body.text, body.images, body.messageId, body.skills) ?? "rejected"; break;
         case "steer": accepted = handle.steer(body.text, body.images); break;
         case "answer": accepted = await handle.answer(body.answer); break;
-        case "approve": accepted = handle.approve(body.decision, body.scope); break;
+        case "approve": accepted = handle.approve(body.decision, body.scope, body.requestId); break;
         case "interrupt": accepted = handle.interrupt(); if (!accepted) { handle.cancel(); accepted = true; } break;
         case "cancel": handle.cancel(); accepted = true; break;
       }

@@ -31,9 +31,9 @@ export class ClaudeSdkPermissions {
     });
   };
 
-  approve(decision: string) {
-    for (const request of this.pending.values()) {
-      if (request.questions) continue;
+  approve(decision: string, requestId?: string) {
+    for (const [id, request] of this.pending) {
+      if (request.questions || (requestId !== undefined && requestId !== id)) continue;
       request.resolve(decision === "approve" ? { behavior: "allow", updatedInput: request.input } :
         { behavior: "deny", message: "Denied by the user." });
       return true;

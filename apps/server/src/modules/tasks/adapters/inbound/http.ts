@@ -192,7 +192,7 @@ export function taskRoutes({ service, admission }: Pick<HttpDependencies, "servi
     })
     .post("/:id/approve", params(IdParamsSchema), jsonBody(ApproveSchema), async (c) => {
       const input = c.req.valid("json");
-      return c.json({ task: await service.approve(c.req.valid("param").id, input.decision, input.scope) }, 200);
+      return c.json({ task: await service.approve(c.req.valid("param").id, input.decision, input.scope, input.requestId) }, 200);
     })
     .post("/:id/answer", params(IdParamsSchema), jsonBody(AnswerSchema), async (c) => c.json({ task: await service.answer(c.req.valid("param").id, c.req.valid("json")) }, 200))
     .post("/:id/stop", params(IdParamsSchema), jsonBody(StopTaskSchema), async c => {

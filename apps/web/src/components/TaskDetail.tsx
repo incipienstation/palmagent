@@ -47,7 +47,6 @@ import { PrList } from "./PrChip";
 import { ExecutionRecords } from "./ExecutionRecords";
 import { EventLog } from "./EventLog";
 import { QuestionCard } from "./QuestionCard";
-import { ApprovalCard } from "./ApprovalCard";
 import { SessionHandoff } from "./SessionHandoff";
 import { Alert } from "./ui/alert";
 import { SessionActionsMenu } from "./SessionActionsMenu";
@@ -189,12 +188,12 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
 
         <EventLog taskId={existingId} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+          approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
           empty={creating ? <p className="text-center font-sans text-lg text-muted-foreground">What should we work on?</p> : undefined}
           prompt={showingFirstMessage ? undefined : task?.prompt}
           delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} />
 
-        {/* Composer + conditional answer/approval zones — plane-2 sticky footer,
-            keyboard-safe (interactive-widget=resizes-content). */}
+        {/* Keep question navigation and the composer above the keyboard. */}
         <div ref={toastObstacle} className="relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md">
           <MessageRetryStatus scope={creating ? "dispatch" : taskId} />
           {activity.label && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
@@ -213,10 +212,6 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
               busy={busy} action={activity.kind}
               onSubmit={(answers, skip) => answer({ requestId: task.pendingInput!.requestId, answers }, !!skip)}
             />
-          )}
-
-          {awaiting && (
-            <ApprovalCard request={task?.pendingApproval} busy={busy} action={activity.kind} onDecision={decision => void approve(decision)} />
           )}
 
           {displayedQueue && <QueuePanel queue={displayedQueue} pending={activity.preview} disabled={busy || localOwner || !!edit} resumeDisabled={resumeDisabled}

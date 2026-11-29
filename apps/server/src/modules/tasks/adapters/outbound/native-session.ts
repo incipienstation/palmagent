@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import type { AgentEvent, AgentKind, SessionControl, TaskState } from "@palmagent/shared";
 import { extractOutputImages } from "../../application/attachments/output-images.js";
+import { claudeProjectDirectory } from "./claude-project-directory.js";
 import { scanTranscript } from "./native-transcript.js";
 
 export const nativeHome = (agent: AgentKind) => resolve(agent === "claude"
@@ -32,7 +33,7 @@ export function locateSession(agent: AgentKind, sessionId: string, cwd: string, 
   if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{7,127}$/.test(sessionId)) throw new Error("Invalid native session id");
   const root = realpathSync(home);
   const candidates: string[] = [];
-  if (agent === "claude") candidates.push(join(root, "projects", resolve(cwd).replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`));
+  if (agent === "claude") candidates.push(join(claudeProjectDirectory(root, cwd), `${sessionId}.jsonl`));
   else {
     let visited = 0;
     const walk = (path: string, depth: number) => {
