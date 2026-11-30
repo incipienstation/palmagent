@@ -37,9 +37,13 @@ owning guide and link to any trade-off it already explains.
 
 What choice needs review? What must it preserve?
 
+## Decision
+
+What do we propose or accept? If the choice is still open, what remains to be decided?
+
 ## Options and rationale
 
-Which options were considered? Which do we propose or accept, and why?
+Which alternatives did we consider, and which constraints or trade-offs shaped our choice?
 
 ## Consequences
 
