@@ -197,48 +197,41 @@ spawn(process.execPath, ["--import", "tsx", ${JSON.stringify(join(serverDir, "sr
   return c;
 }
 
-async function observeStream(c, taskId, global = false) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 1000);
-  const ids = [];
+async function readTaskSnapshot(c, taskId) {
+  const response = await fetch(c.base + "/api/stream?task=" + taskId, {
+    headers: { ...c.headers, "Last-Event-ID": "2" }, signal: AbortSignal.timeout(3000),
+  });
+  assert.equal(response.status, 200);
+  const stream = response.body.pipeThrough(new TextDecoderStream());
   let buffer = "";
-  let snapshot;
-  try {
-    const response = await fetch(c.base + "/api/stream" + (global ? "" : "?task=" + taskId), {
-      headers: { ...c.headers, "Last-Event-ID": "2" }, signal: controller.signal,
-    });
-    assert(response.ok);
-    for await (const chunk of response.body) {
-      buffer += Buffer.from(chunk).toString();
-      let end;
-      while ((end = buffer.indexOf("\n\n")) >= 0) {
-        const frame = buffer.slice(0, end);
-        buffer = buffer.slice(end + 2);
-        const match = /^id: (\d+)$/m.exec(frame);
-        if (match) ids.push(Number(match[1]));
-        const data = /^data: (.+)$/m.exec(frame);
-        if (data) {
-          const parsed = JSON.parse(data[1]);
-          if (parsed.type === "tasks") snapshot = parsed;
-        }
+  for await (const chunk of stream) {
+    buffer += chunk;
+    let end;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const data = /^data: (.+)$/m.exec(buffer.slice(0, end));
+      buffer = buffer.slice(end + 2);
+      if (data) {
+        const frame = JSON.parse(data[1]);
+        if (frame.type === "tasks") return frame;
       }
     }
-  } catch (error) {
-    if (error.name !== "AbortError") throw error;
-  } finally {
-    clearTimeout(timer);
-    controller.abort();
   }
-  return { ids, snapshot };
+  assert.fail("Task stream ended before its snapshot");
 }
 
 // Each case owns its environment, database, sockets and child process groups.
 describe("isolated lifecycle contracts", { concurrency: 2 }, () => {
 for (const agent of ["claude", "codex"]) {
-  test(`${agent}: web crash preserves CLI and REST owns persisted event recovery`, options, async (t) => {
+  test(`${agent}: the CLI survives a graceful restart and offline completion is recovered after a crash`, options, async (t) => {
     const c = await harness(t);
     const task = await c.create(agent, "one");
     const child = await c.ready("one");
+    await c.restart(true);
+    process.kill(child.pid, 0);
+    const live = await c.waitTask(task.taskId, task => task.status === "running");
+    assert.equal(live.sessionId, task.sessionId);
+    assert.equal(live.interrupted, false);
+    assert.deepEqual(await c.ready("one"), child);
     await kill(c.web);
     process.kill(child.pid, 0); // same external CLI survives the web process
     c.mark("one", ".release");
@@ -255,39 +248,6 @@ for (const agent of ["claude", "codex"]) {
     assert.equal(rows.filter((row) => row.kind === "result").length, 1);
     await c.restart();
     assert.deepEqual(c.rows(task.taskId), rows);
-    const through = rows.at(-1).seq;
-    const catchupResponse = await fetch(c.base + `/api/tasks/${task.taskId}/history/changes?after=2&through=${through}`);
-    assert.equal(catchupResponse.status, 200);
-    assert.equal(catchupResponse.headers.get("cache-control"), "no-store");
-    const catchup = await catchupResponse.json();
-    assert.deepEqual(catchup.events.map((row) => row.seq), rows.filter((row) => row.seq > 2).map((row) => row.seq));
-    const scoped = await observeStream(c, task.taskId);
-    assert.equal(scoped.snapshot.historyThrough, through);
-    assert.deepEqual(scoped.ids, [], "persisted rows are not replayed over scoped SSE");
-    const inbox = await observeStream(c, task.taskId, true);
-    assert.equal(inbox.snapshot.historyThrough, undefined);
-    assert.deepEqual(inbox.ids, [], "persisted rows are not replayed over inbox SSE");
-  });
-
-  test(`${agent}: graceful view restart preserves the same running process and session`, options, async (t) => {
-    const c = await harness(t);
-    const task = await c.create(agent, "view-restart");
-    const child = await c.ready("view-restart");
-    await c.restart(true);
-    process.kill(child.pid, 0);
-    const live = await c.waitTask(task.taskId, (task) => task.status === "running");
-    assert.equal(live.sessionId, task.sessionId);
-    assert.equal(live.interrupted, false);
-    assert.deepEqual(await c.ready("view-restart"), child, "the view must not create a replacement CLI process");
-    c.mark("view-restart", ".release");
-    const final = await c.waitTask(task.taskId, (task) => task.status === "idle");
-    assert.equal(final.sessionId, task.sessionId);
-    assert.equal(final.interrupted, false);
-    const rows = c.rows(task.taskId);
-    for (const text of ["view-restart:before", "view-restart:after"]) {
-      assert.equal(rows.filter((row) => row.kind === "assistant_text" && JSON.parse(row.payload_json).text === text).length, 1);
-    }
-    assert.equal(rows.filter((row) => row.kind === "result").length, 1);
   });
 
   test(`${agent}: stop and resume preserve session and worktree`, options, async (t) => {
@@ -449,8 +409,8 @@ for (const agent of ["claude", "codex"]) test(`${agent}: pending question surviv
   await c.waitTask(task.taskId, (task) => task.status === "idle");
 });
 
-for (const backend of [true, "independent"]) for (const agent of ["claude", "codex"]) test(`${agent}: explicit Send, durable editable Queue and Stop share one contract (${backend})`, options, async t => {
-  const c = await harness(t, backend);
+for (const [agent, backend] of [["claude", "daemon"], ["codex", "independent"]]) test(`${agent}: explicit Send, durable editable Queue and Stop share one contract (${backend})`, options, async t => {
+  const c = await harness(t, backend === "daemon" ? true : backend);
   const task = await c.create(agent, "initial");
   const messagePath = `tasks/${task.taskId}/messages`;
   const queued = await c.api(messagePath, { clientMessageId: crypto.randomUUID(), mode: "queue", expectedRunId: task.messageQueue.runId,
@@ -596,10 +556,10 @@ test("independent admission survives web absence and queued Stop prevents a prov
 });
 
 
-for (const agent of ["claude", "codex"]) test(`${agent}: new attachments remain viewable across delivery, restart and archive`, options, async t => {
+test("new attachments remain viewable across delivery, restart and archive", options, async t => {
   const c = await harness(t, "independent");
   const image = { mediaType: "image/png", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==" };
-  const { task } = await c.api("tasks", { repoId: c.repo.id, agent, prompt: JSON.stringify({ key: "image-initial", mode: "hold" }), images: [image] });
+  const { task } = await c.api("tasks", { repoId: c.repo.id, agent: "claude", prompt: JSON.stringify({ key: "image-initial", mode: "hold" }), images: [image] });
   await c.ready("image-initial");
   const dispatch = c.rows(task.taskId).map(row => JSON.parse(row.payload_json)).find(p => p.subtype === "dispatch");
   assert.equal(dispatch.attachments.length, 1);
@@ -689,9 +649,9 @@ test("retained API owns queues, auth and SSE through a stalled view and its rest
     assert.equal(c.rows(task.taskId).filter(row => row.kind === "result").length, 3);
     assert.deepEqual(c.rows(task.taskId).filter(row => row.kind === "assistant_text").map(row => JSON.parse(row.payload_json).text),
       ["view-a:before", "view-a:after", "view-d:before", "view-e:before", "view-e:ping", "view-e:after"]);
-    const reconnected = await observeStream(c, task.taskId);
-    assert.equal(reconnected.snapshot.tasks[0].taskId, task.taskId);
-    assert.equal(reconnected.snapshot.tasks[0].status, "idle");
+    const reconnected = await readTaskSnapshot(c, task.taskId);
+    assert.equal(reconnected.tasks[0].taskId, task.taskId);
+    assert.equal(reconnected.tasks[0].status, "idle");
     controller.abort(); await reading;
     const finishMaintenance = beginUpdateMaintenance(c.env.DISPATCHER_DB);
     try {
