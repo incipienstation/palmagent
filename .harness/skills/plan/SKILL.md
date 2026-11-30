@@ -9,7 +9,7 @@ Identify the affected contracts, proportionate verification, and delivery bounda
 request stops before implementation; authorized implementation continues to [start](../start/SKILL.md).
 
 When a plan depends on a lasting design trade-off, check the [decision index](../../../docs/decisions/README.md)
-and link the relevant record. If the choice is open, use the template there to propose it for review.
+and link the relevant record. If a lasting choice needs a new or revised record, use [adr](../adr/SKILL.md).
 
 ## Repository boundaries
 
