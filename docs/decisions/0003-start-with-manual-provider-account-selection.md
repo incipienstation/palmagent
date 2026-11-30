@@ -1,7 +1,7 @@
 # 0003. Start with manual provider account selection
 
 - Date: 2026-11-30
-- Status: Proposed
+- Status: Accepted
 
 ## Question and constraints
 
@@ -12,7 +12,7 @@ installations that use a single provider profile.
 
 ## Options and rationale
 
-We propose a list of accounts in Settings, grouped by provider. Each entry has a stable identity,
+List accounts in Settings, grouped by provider. Each entry has a stable identity,
 an editable display name and a reference to a provider login profile. Two accounts can share a
 provider and have different profiles. Renaming an entry preserves its identity. The provider's
 login flow handles credentials.
@@ -42,5 +42,6 @@ then be designed against that use case.
 
 ## References
 
+- [Maintainer acceptance of manual account selection](https://github.com/incipienstation/palmagent/pull/800#pullrequestreview-6117887289)
 - [Account management and routing discussion](https://github.com/incipienstation/palmagent/issues/786)
 - [Accepted decision on account pinning](0002-select-a-provider-account-at-task-start.md)

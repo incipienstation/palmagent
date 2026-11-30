@@ -17,8 +17,8 @@ Choose the provider account before the first turn and keep it for the lifetime o
 Every later turn uses that account, including after a restart, resume, or usage-limit interruption.
 This keeps the destination of the conversation predictable.
 
-How the initial account is chosen is under review in [ADR 0003](0003-start-with-manual-provider-account-selection.md). One option is to show an eligible Space default in
-the new Task form and let the operator change it before sending the first message.
+[ADR 0003](0003-start-with-manual-provider-account-selection.md) records the first version's
+manual selection rules, including how an operator can set a Space default.
 
 Manual selection for every new Task also makes the destination clear, at the cost of a repeated
 choice for operators who consistently use the same account in a Space. Ranking eligible accounts
