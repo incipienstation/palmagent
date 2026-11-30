@@ -82,6 +82,10 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   const pane = inboxViewport(page);
   const groups = page.getByTestId("inbox-content").getByRole("region");
   await expect(groups).toHaveCount(2);
+  // The first sticky header shares the top edge with the scrollbar thumb.
+  await pane.hover();
+  const thumb = pane.locator("..").locator('[data-slot="scroll-area-thumb"]');
+  await thumb.click({ position: { x: 3, y: 4 }, trial: true });
   const paneTop = (await pane.boundingBox())!.y;
   const firstHeader = groups.first().getByRole("heading");
   const secondHeader = groups.last().getByRole("heading");
