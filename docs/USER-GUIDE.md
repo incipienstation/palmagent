@@ -330,7 +330,8 @@ on the host, run `agy` as the Palmagent installation owner, and sign in. In a ne
 Task or agent routine, choose **antigravity** in the agent picker. The model picker
 lists the variants available through `agy models`. Palmagent uses `agy acp` for
 responses, tool activity, permission requests and follow-up turns in the same
-conversation. Messages sent during a response wait in the Task queue. Use the
+conversation. Select **Bypass** under **Permission** to have Antigravity approve all tool
+permission requests while this option is selected. Messages sent during a response wait in the Task queue. Use the
 current packaged execution host or the in-process development server. Update the CLI
 on the host with `agy update`.
 

@@ -1812,16 +1812,21 @@ test("Antigravity Tasks route approvals to the waiting ACP turn and resume their
     }
   };
   const path = "/api/tasks/" + task.taskId;
-  for (const decision of ["approve", "deny"]) {
-    if (decision === "deny") assert.equal((await post(path + "/followup", { prompt: "Continue" })).status, 202);
+  const answerPermission = async (decision: "approve" | "deny") => {
     await wait("awaiting_approval");
     const { requestId } = f.service.getTask(task.taskId).pendingApproval!;
     assert.equal((await post(path + "/approve", { requestId, decision })).status, 200);
     await wait("idle");
-  }
+  };
+  await answerPermission("approve");
+  assert.equal((await post(path + "/followup", { prompt: "Run without prompting", permission: "dangerously-skip-permissions" })).status, 202);
+  await wait("idle");
+  assert.equal((await post(path + "/followup", { prompt: "Ask again", permission: "cli-default" })).status, 202);
+  await answerPermission("deny");
   const records = readFileSync(join(f.dir, "acp.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
   assert.deepEqual(records.filter(row => row.method?.startsWith("session/")).map(row => row.method),
-    ["session/new", "session/prompt", "session/resume", "session/prompt"]);
+    ["session/new", "session/prompt", "session/resume", "session/prompt", "session/resume", "session/prompt"]);
+  assert(!records.some(row => row.mode === "dangerously-skip-permissions"), "Bypass is a process flag");
   assert.equal(records.find(row => row.method === "session/resume").sessionId, f.service.getTask(task.taskId).sessionId);
   assert.deepEqual(records.filter(row => row.pid && !row.method).map(row => row.decision), ["once", "deny"]);
 });
