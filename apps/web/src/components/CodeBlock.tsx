@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { CodeBlock as CodeBlockRoot, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton,
+import { CodeBlock as CodeBlockRoot, CodeBlockContent, CodeBlockCopyButton,
   CodeBlockHeader, CodeBlockLine, CodeBlockTitle } from "./ui/code-block";
 import { ScrollArea } from "./ui/scroll-area";
 
@@ -59,15 +59,15 @@ export const CodeBlock = memo(function CodeBlock({ source, language, filename, f
   }
 
   return <CodeBlockRoot data-code-block size="sm" className={isFile ? "min-h-0" : "my-3"}>
-    <CodeBlockHeader>
-      <CodeBlockTitle title={filename}>{filename || language || "Code"}</CodeBlockTitle>
-      {filename && language && <span>{language}</span>}
-      <CodeBlockActions><CodeBlockCopyButton value={source} /></CodeBlockActions>
-    </CodeBlockHeader>
-    {lines && cited && cited > lines.length && <p role="status" className="px-3">Line {cited} is past the end of this file ({lines.length} lines).</p>}
-    <ScrollArea orientation={isFile ? "both" : "horizontal"} contentClassName="w-max min-w-full"
+    {filename && <CodeBlockHeader className="min-h-8">
+      <CodeBlockTitle title={filename}>{filename}</CodeBlockTitle>
+      {language && <span>{language}</span>}
+    </CodeBlockHeader>}
+    {lines && cited && cited > lines.length && <p role="status" className="ps-3 pe-12">Line {cited} is past the end of this file ({lines.length} lines).</p>}
+    <ScrollArea orientation={isFile ? "both" : "horizontal"} className={filename ? undefined : "me-11"} contentClassName="w-max min-w-full"
       viewportProps={{ tabIndex: 0, "aria-label": isFile ? "File contents" : "Code" }}>
-      <CodeBlockContent tabIndex={-1} className="overflow-visible [overflow-wrap:normal]" lineNumbers={numbered}>{content}</CodeBlockContent>
+      <CodeBlockContent tabIndex={-1} className="overflow-visible text-sm leading-normal [overflow-wrap:normal]" lineNumbers={numbered}>{content}</CodeBlockContent>
     </ScrollArea>
+    <CodeBlockCopyButton value={source} />
   </CodeBlockRoot>;
 });
