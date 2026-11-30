@@ -66,7 +66,7 @@ function CodeBlockTitle({ className, ...props }: React.ComponentProps<"div">) {
 
 function CodeBlockActions({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="code-block-actions"
-    className={cn("-my-1 ms-auto -me-1.5 flex shrink-0 items-center gap-1", className)} {...props} />
+    className={cn("-mt-1 ms-auto -me-1.5 flex shrink-0 items-center gap-1 *:data-[slot=button]:text-muted-foreground *:data-[slot=button]:hover:bg-foreground/5", className)} {...props} />
 }
 
 function CodeBlockContent({
