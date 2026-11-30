@@ -65,12 +65,25 @@ test("growing work stays folded, preserves reading state and summarizes tool fai
   await expect(page.getByText("Tool failed — expand for details")).toHaveCount(0);
   await expect(group).toHaveAccessibleName("Activity · 21 tools · Working");
   await expect(group.locator("[data-slot=trace-line]")).toHaveAttribute("data-status", "running");
-  await emit("question", { questions: [{ question: "Which target?", options: [{ label: "Preview" }] }] });
+  await emit("question", { requestId: "target", questions: [
+    { id: "target", question: "Which target?", options: [{ label: "Preview" }] },
+    { id: "timing", question: "When?", options: [{ label: "Tomorrow" }] },
+  ] });
   const question = page.getByText("Which target?", { exact: true });
   await expect(question).toBeHidden();
-  await page.getByText("1 question asked", { exact: true }).click();
+  const asked = page.getByRole("button", { name: "Asked 2 questions" });
+  await asked.click();
   await expect(question).toBeVisible();
-  await emit("status", { subtype: "answer", answers: [{ selected: ["Preview"] }] });
+  await emit("tool_call", { id: "target-check", name: "bash", command: "check target" });
+  await emit("status", { subtype: "answer", requestId: "target", answers: [
+    { questionId: "timing", question: "When?", selected: [] },
+    { questionId: "target", question: "Which target?", selected: ["Preview"], notes: "Use the new build." },
+  ] });
+  await expect(asked).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("definition")).toHaveText(["Preview\nUse the new build.", "(skipped)"]);
+  await asked.click();
+  await expect(question).toBeHidden();
+  await expect(page.getByText("Use the new build.", { exact: false })).toBeHidden();
   await emit("assistant_text", { text: "The first check passed.", phase: "partial", messageId: "partial-1" });
   await expect(page.getByText("The first check passed.", { exact: true })).toBeVisible();
   await emit("assistant_text", { text: "Finished checking.", phase: "final", messageId: "final-1" });
