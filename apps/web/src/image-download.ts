@@ -1,3 +1,5 @@
+import { downloadBlob } from "./download-blob";
+
 function imageFilename(src: string, type: string): string {
   const extension = ({ "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg", "image/avif": "avif" } as Record<string, string>)[type] || "img";
   if (!src.startsWith("data:")) {
@@ -27,14 +29,5 @@ export async function downloadImage(src: string, signal: AbortSignal): Promise<v
   }
   signal.throwIfAborted();
   if (!blob.size || !blob.type.startsWith("image/")) throw new Error("Image download failed");
-  const filename = imageFilename(src, blob.type);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  // Give the browser time to consume the URL before releasing its backing bytes.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  downloadBlob(blob, imageFilename(src, blob.type));
 }

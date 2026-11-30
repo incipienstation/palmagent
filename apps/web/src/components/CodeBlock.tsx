@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { CodeBlock as CodeBlockRoot, CodeBlockContent, CodeBlockCopyButton,
-  CodeBlockHeader, CodeBlockLine, CodeBlockTitle } from "./ui/code-block";
+import { CodeBlock as CodeBlockRoot, CodeBlockContent, CodeBlockLine } from "./ui/code-block";
 import { ScrollArea } from "./ui/scroll-area";
+import { CodeBlockToolbar } from "./CodeBlockToolbar";
 
 // Bound the numbered DOM for newline-heavy files up to the preview size limit.
 const maxNumberedLines = 2000;
@@ -10,10 +10,11 @@ type CodeBlockProps = {
   source: string;
   language?: string;
   filename?: string;
-  filePreview?: { line?: number };
+  filePreview?: { line?: number; close: ReactNode };
 };
 
 export const CodeBlock = memo(function CodeBlock({ source, language, filename, filePreview }: CodeBlockProps) {
+  const [wrap, setWrap] = useState(false);
   const [Renderer, setRenderer] = useState<typeof import("./CodeHighlight").default>();
   const highlight = !!language && source.length <= 20_000;
   useEffect(() => {
@@ -58,17 +59,15 @@ export const CodeBlock = memo(function CodeBlock({ source, language, filename, f
     content = <Renderer source={source} language={language!} />;
   }
 
-  return <CodeBlockRoot data-code-block size="sm" className={isFile ? "min-h-0" : "my-3"}>
-    {filename && <CodeBlockHeader className="min-h-8">
-      <CodeBlockTitle title={filename}>{filename}</CodeBlockTitle>
-      {language && <span>{language}</span>}
-    </CodeBlockHeader>}
-    {lines && cited && cited > lines.length && <p role="status" className="px-3">Line {cited} is past the end of this file ({lines.length} lines).</p>}
-    <ScrollArea orientation={isFile ? "both" : "horizontal"}
-      contentClassName={isFile || filename ? "w-max min-w-full" : "w-max min-w-full pe-11"}
-      viewportProps={{ tabIndex: 0, "aria-label": isFile ? "File contents" : "Code" }}>
-      <CodeBlockContent tabIndex={-1} className="overflow-visible text-sm leading-normal [overflow-wrap:normal]" lineNumbers={numbered}>{content}</CodeBlockContent>
+  return <CodeBlockRoot data-code-block className={isFile ? "min-h-0" : "my-3"}>
+    <CodeBlockToolbar source={source} filename={filename} language={language} wrap={wrap} onWrap={() => setWrap(!wrap)}>
+      {filePreview?.close}
+    </CodeBlockToolbar>
+    {lines && cited && cited > lines.length && <p role="status" className="px-4">Line {cited} is past the end of this file ({lines.length} lines).</p>}
+    <ScrollArea orientation={isFile ? "both" : "horizontal"} contentClassName={wrap ? "w-full" : "w-max min-w-full"}
+      viewportProps={{ tabIndex: 0, "aria-label": isFile ? "File contents" : "Code",
+        className: wrap ? "[&>div]:w-full [&>div]:table-fixed" : undefined }}>
+      <CodeBlockContent tabIndex={-1} wrap={wrap} lineNumbers={numbered} className="overflow-visible">{content}</CodeBlockContent>
     </ScrollArea>
-    {!isFile && <CodeBlockCopyButton value={source} className="absolute end-0 top-0 [&_svg]:bg-muted" />}
   </CodeBlockRoot>;
 });

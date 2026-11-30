@@ -35,6 +35,7 @@ for (const mode of ["static"]) {
 }
 test("unfinished code streams without losing text or the copy control", async ({ page }) => {
   const id = await reply(page, "```ts\nconst answer =", true);
+  await expect(page.locator("[data-slot=code-block-title]")).toHaveText("ts");
   await expect(page.locator("[data-code-block] pre")).toContainText("const answer =");
   await send(page, id, { type: "event", event: { taskId: id, agent: "claude", ts: 2, kind: "assistant_text",
     payload: { text: " 42;\n```", messageId: "code-reply" } } }, 2);
@@ -47,6 +48,7 @@ test("unknown, unlabelled and large code remain readable; clipboard failure is r
   await reply(page, '```unknown\n' + source + '```\n\n```\nplain\n```\n\n```js\n' + 'x'.repeat(21_000) + '\n```');
   const frames = page.locator("[data-code-block]");
   await expect(frames).toHaveCount(3);
+  await expect(frames.nth(1).locator("[data-slot=code-block-title]")).toHaveText("Code");
   await expect(frames.first().locator("pre")).toHaveText(source);
   await expect(frames.nth(1).locator("pre")).toHaveText("plain\n");
   await expect(frames.last().locator(".token")).toHaveCount(0);
