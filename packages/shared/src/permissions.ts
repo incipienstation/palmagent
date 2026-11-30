@@ -19,6 +19,7 @@ export interface PermissionOption {
 // separate from adapter implementation so the UI can show provider vocabulary
 // without duplicating it in each form.
 export const PERMISSION_CLI_FLAG: Record<AgentKind, string> = {
+  antigravity: "--mode",
   claude: "--permission-mode",
   codex: "--sandbox",
 };
@@ -32,6 +33,11 @@ const cliDefault: PermissionOption = {
 export const PERMISSIONS: Record<AgentKind, PermissionOption[]> = {
   // Claude `--permission-mode` values, verbatim from the supported CLI lane:
   // acceptEdits | auto | bypassPermissions | manual | dontAsk | plan.
+  antigravity: [
+    cliDefault,
+    { value: "accept-edits", label: "Accept edits", description: "Allow edits in the workspace without prompting" },
+    { value: "plan", label: "Plan", description: "Plan the task before executing changes" },
+  ],
   claude: [
     cliDefault,
     { value: "plan", label: "Plan", description: "Explore only — proposes changes, makes none" },
@@ -55,6 +61,7 @@ export const PERMISSIONS: Record<AgentKind, PermissionOption[]> = {
 // fallback when a request omits permission. The conservative defaults remain
 // acceptEdits / workspace-write and must name values present above.
 export const DEFAULT_PERMISSION: Record<AgentKind, string> = {
+  antigravity: CLI_DEFAULT_PERMISSION,
   claude: "acceptEdits",
   codex: "workspace-write",
 };
@@ -64,6 +71,7 @@ export function defaultPermission(agent: AgentKind): string {
 }
 
 const LEGACY_PERMISSION: Record<AgentKind, Record<string, string>> = {
+  antigravity: {},
   claude: { default: "auto", readonly: "plan", "auto-edit": "acceptEdits", full: "bypassPermissions" },
   codex: { readonly: "read-only", "auto-edit": "workspace-write", full: "danger-full-access", "workspace-write-net": "workspace-write" },
 };

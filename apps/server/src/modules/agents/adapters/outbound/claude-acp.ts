@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { startAcpProcess, type AcpBridge } from "./acp-process.js";
+import { acpPromptContent, startAcpProcess, type AcpBridge } from "./acp-process.js";
 import { client, type ContentBlock, type NewSessionRequest } from "@agentclientprotocol/sdk";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk/core";
-import { contextUsageStatus, normalizePermission, sampledAgentInput, type InputAttachment } from "@palmagent/shared";
+import { contextUsageStatus, normalizePermission, type InputAttachment } from "@palmagent/shared";
 import { z } from "zod";
 import type { AgentRunner } from "../../application/ports/outbound/provider-process.js";
 import type { StartArgs, Emit } from "../../domain/execution.js";
@@ -10,16 +10,10 @@ import type { RunHandle } from "../../domain/run-handle.js";
 import { claudeSkillPrompt } from "./claude-messages.js";
 import { ClaudeBackgroundWork } from "./claude-background.js";
 import { claudeOutput } from "./claude-output.js";
-import { ClaudeAcpInput } from "./claude-acp-input.js";
+import { AcpInput } from "./acp-input.js";
 
 type Receipt = "delivered" | "rejected" | "unknown";
 const sdkFrame = z.object({ sessionId: z.string(), message: z.looseObject({ type: z.string() }) });
-function content(text: string, images?: InputAttachment[]): ContentBlock[] {
-  const input = sampledAgentInput(text, images);
-  return [{ type: "text", text: input.text }, ...input.images.map(image =>
-    ({ type: "image" as const, data: image.data, mimeType: image.mediaType }))];
-}
-
 function matchesEcho(prompt: ContentBlock[], echoed: Extract<SDKMessage, { type: "user" }>["message"]["content"]) {
   if (typeof echoed === "string") return prompt.length === 1 && prompt[0].type === "text" && prompt[0].text === echoed;
   return echoed.length === prompt.length && echoed.every((block, i) => {
@@ -43,7 +37,7 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
   const taskId = args.taskId;
   const background = new ClaudeBackgroundWork();
   const project = claudeOutput(args, { acpUsage: true });
-  const input = new ClaudeAcpInput(event => emit({ ...event, taskId, sessionId }));
+  const input = new AcpInput(event => emit({ ...event, taskId, sessionId }));
   let finished = false;
   let cancelTimeout: NodeJS.Timeout | undefined;
   let pending: { blocks: ContentBlock[]; id: string; resolve: (r: Receipt) => void } | undefined;
@@ -54,7 +48,7 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
   // confirms delivery, not the bridge acknowledging that it queued a steer.
   let first = args.messageId;
   let uncertainDelivery = false;
-  const prompt = content(claudeSkillPrompt(args.prompt, args.skills), args.images);
+  const prompt = acpPromptContent(claudeSkillPrompt(args.prompt, args.skills), args.images);
   const seenEchoes = new Set<string>();
   let awaitingCompactReading = false;
   let messageId: string | undefined;
@@ -167,7 +161,7 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
   }
   function send(text: string, images: InputAttachment[] | undefined, id: string): Promise<Receipt> {
     if (!running || !sessionId || stopped || !supportsSteer || uncertainDelivery || pending || first) return Promise.resolve("rejected");
-    const blocks = content(text, images);
+    const blocks = acpPromptContent(text, images);
     const target = sessionId;
     return new Promise(resolve => {
       const timer = setTimeout(() => finish("unknown"), 15_000);

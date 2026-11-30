@@ -1,3 +1,4 @@
+import { AGENT_KINDS } from "./events.js";
 import { TASK_STATUSES } from "./task.js";
 import { ROUTINE_POLICY } from "./routine-policy.js";
 import { IMAGE_MEDIA_TYPES, FileMetadataSchema, ImageDimensionSchema, INPUT_VIDEO_POLICY } from "./attachments.js";
@@ -8,7 +9,7 @@ export { RepoRootsSchema, RepoSettingsChangeSchema } from "./settings.js";
 
 // Runtime input contracts. Unknown fields are discarded; optional settings keep
 // omission distinct from an empty string (which resets a task's override).
-const agent = z.enum(["claude", "codex"]);
+const agent = z.enum(AGENT_KINDS);
 const text = z.string();
 const required = text.min(1);
 export const ModelCatalogQuerySchema = z.object({ agent: agent.optional(), taskId: required.optional() });

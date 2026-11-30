@@ -12,7 +12,7 @@ const form = z.object({ requestedSchema: z.object({ properties: z.record(z.strin
   questionField.extend({ type: z.literal("array"), items: z.object({ anyOf: choices }) }),
 ])) }) });
 
-export class ClaudeAcpInput {
+export class AcpInput {
   private approvals = new Map<string, (decision: string) => void>();
   private questions = new Map<string, (answer: AnswerRequest) => void>();
 

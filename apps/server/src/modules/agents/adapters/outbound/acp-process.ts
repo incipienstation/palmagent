@@ -1,6 +1,13 @@
 import { spawn } from "node:child_process";
 import { Readable, Writable } from "node:stream";
-import { ndJsonStream } from "@agentclientprotocol/sdk";
+import { sampledAgentInput, type InputAttachment } from "@palmagent/shared";
+import { ndJsonStream, type ContentBlock } from "@agentclientprotocol/sdk";
+
+export function acpPromptContent(text: string, images?: InputAttachment[]): ContentBlock[] {
+  const input = sampledAgentInput(text, images);
+  return [{ type: "text", text: input.text }, ...input.images.map(image =>
+    ({ type: "image" as const, data: image.data, mimeType: image.mediaType }))];
+}
 
 export interface AcpBridge { command: string; argv: string[] }
 

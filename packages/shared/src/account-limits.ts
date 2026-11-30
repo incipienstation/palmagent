@@ -31,4 +31,5 @@ export interface CodexAccountLimits extends LimitReport {
   buckets: CodexLimitBucket[];
 }
 
-export type AccountLimits = ClaudeAccountLimits | CodexAccountLimits;
+export type AccountLimits = ClaudeAccountLimits | CodexAccountLimits
+  | { agent: "antigravity"; state: "unavailable"; checkedAt: number };

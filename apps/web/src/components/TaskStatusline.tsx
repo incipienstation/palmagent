@@ -1,3 +1,4 @@
+import { AGENT_NAMES } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { useId, useRef, useState, type RefObject } from "react";
 import { ChevronDown, Minimize2 } from "lucide-react";
@@ -42,7 +43,7 @@ export function TaskStatusline({ task, compactionLabel, compactReason, onCompact
   const remaining = compactionLabel ? null : contextRemaining(usage);
   const contextValue = remaining === null ? "—" : `${Number(remaining.toFixed(1))}%`;
   const contextLabel = remaining === null ? contextValue : `${contextValue} left`;
-  const accountTitle = `${task.agent === "claude" ? "Claude" : "Codex"} account limits`;
+  const accountTitle = `${AGENT_NAMES[task.agent]} account limits`;
   const accountLabel = !report ? failed ? "Limits unavailable" : <Pending>Checking limits…</Pending>
     : report.state !== "ready" ? report.state === "error" ? "Limits unavailable" : "Limits not reported"
     : accountTitle;
