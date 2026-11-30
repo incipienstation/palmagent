@@ -165,7 +165,8 @@ export function PullToRefresh({
 
   return (
     <ScrollAreaPrimitive.Root className={cn("relative overflow-hidden", className)}>
-      <ScrollAreaPrimitive.Viewport ref={scrollRef} style={{ overflowAnchor: "none" }} className="h-full w-full overscroll-contain">
+      {/* Keep sticky list headers below the sibling scrollbar. */}
+      <ScrollAreaPrimitive.Viewport ref={scrollRef} style={{ overflowAnchor: "none" }} className="isolate h-full w-full overscroll-contain">
         <div ref={contentRef}>
           {/* Spinner sits one row above the content (negative margin) so it's
               hidden until a pull translates the content down into view. */}
