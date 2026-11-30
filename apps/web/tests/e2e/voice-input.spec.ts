@@ -203,8 +203,8 @@ test("settings disappear during dictation and return after it ends", async ({ pa
   await page.goto("/#/new/space/repo-app");
   await page.getByRole("textbox", { name: "Prompt", exact: true }).focus();
   const configure = page.getByRole("button", { name: "Configure task settings" });
-  await configure.click(); await page.getByRole("radio", { name: "codex", exact: true }).click();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: /^Choose account,/ }).click();
+  await page.getByRole("radio", { name: "Codex", exact: true }).click();
   await page.getByRole("textbox", { name: "Prompt", exact: true }).fill("Keep my draft");
   await page.getByRole("button", { name: "Start voice input" }).click();
   await expect(page.getByText("Recording…", { exact: true })).toBeAttached();
@@ -214,8 +214,8 @@ test("settings disappear during dictation and return after it ends", async ({ pa
   await expect(configure).toBeVisible();
   await page.evaluate(() => (window as any).voiceTest.emit("late", "Do not append"));
   await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toHaveValue("Keep my draft");
-  await configure.click(); await page.getByRole("radio", { name: "claude", exact: true }).click();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: /^Choose account,/ }).click();
+  await page.getByRole("radio", { name: "Claude", exact: true }).click();
   await expect(page.getByRole("button", { name: "Start voice input" })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toHaveValue("Keep my draft");
 });

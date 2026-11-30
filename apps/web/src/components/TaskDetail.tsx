@@ -150,6 +150,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           <SheetBody className="flex flex-col gap-4 text-sm [overflow-wrap:anywhere]">
             {task && <div className="flex flex-wrap items-center gap-2"><AgentTag agent={task.agent} /><StatusBadge status={task.status} interrupted={task.interrupted} sessionControl={task.sessionControl} /><ConnPill conn={conn} /></div>}
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+              {task?.sessionControl?.accountName && <><dt>Account</dt><dd>{task.sessionControl.accountName}</dd></>}
               {task?.worktreePath && <><dt>Directory</dt><dd>{task.worktreePath}</dd></>}
               {task?.branch && <><dt>Branch</dt><dd>{task.branch}</dd></>}
               {task?.model && <><dt>Model</dt><dd>{task.model}</dd></>}

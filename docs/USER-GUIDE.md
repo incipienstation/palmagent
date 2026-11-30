@@ -67,6 +67,20 @@ composer settings. Choose **Permission → Default** to use the local CLI permis
 for the selected account and working directory. On an existing task, the selection
 applies when you send the next message while idle.
 
+The account next to the Space receives the first message and every later turn in that task.
+Open it to choose Codex, Claude, or Antigravity, then an account. A single available account is
+selected for you. With several accounts, choose one or explicitly set a default for that tool
+in **Settings → Space settings**. An unavailable default requires another choice. **Session details**
+shows the account used at task creation.
+
+In **Settings → Coding accounts**, give each existing login profile a distinct name. For another
+Codex or Claude login, sign in with the native CLI using a separate profile directory on the
+dispatcher host, then add that directory in Settings. Use `CODEX_HOME` for Codex and
+`CLAUDE_CONFIG_DIR` for Claude. The local account uses the installation's usual login.
+Antigravity uses the host login. Disabling an account removes it from new choices. Existing
+tasks continue with their saved directory; keep its login available for those conversations.
+Scheduled agent routines continue to use the installation's local account.
+
 Drafts are saved separately for each Space. Changing the target carries your text
 and attachments; if that Space has a draft, choose which to keep. Skills stay saved
 with their original Space, with a reminder to select Skills for the new target.

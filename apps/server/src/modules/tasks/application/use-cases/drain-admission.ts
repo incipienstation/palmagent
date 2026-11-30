@@ -12,7 +12,7 @@ export async function drainAdmission(inbox: AdmissionInbox, service: TaskUseCase
     try {
       if (command.kind === "create") {
         const input = command.input;
-        const skills = await service.resolveSkills({ repoId: input.repoId, agent: input.agent }, input.skills);
+        const skills = await service.resolveSkills({ repoId: input.repoId, agent: input.agent, accountId: input.accountId }, input.skills);
         if (stopped()) return;
         inbox.assertOwner();
         service.createTask({ ...input, skills });

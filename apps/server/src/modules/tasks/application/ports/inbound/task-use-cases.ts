@@ -5,7 +5,9 @@ import type { DispatchSessionRequest, SessionHandoffResponse, AgentKind, AgentUs
 
 /** Operations accepted by the tasks module. */
 export interface TaskUseCases {
-  providerHome(agent: AgentKind): string;
+  listAccounts(): import("@palmagent/shared").TaskAccounts;
+  changeAccount(change: import("@palmagent/shared").TaskAccountChange): void;
+  providerHome(agent: AgentKind, accountId?: string): string;
   providerAccountLimits(agent: AgentKind): Promise<AccountLimits>;
   cleanupTerminalWorktree(id: string): void;
   accountLimits(taskId: string): Promise<AccountLimits>;

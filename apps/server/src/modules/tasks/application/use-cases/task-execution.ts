@@ -124,7 +124,7 @@ export class TaskExecution {
         taskId: task.taskId, executionId: state.executionId === state.runId ? state.executionId : undefined, cwd: task.worktreePath!, messageId: state.initialMessageId,
         interactive: state.protocol === "interactive",
         operation: state.compaction?.status === "running" ? "compact" : undefined,
-        prompt: "", resumeId: task.sessionId, permission: task.permission, model: task.model, effort: task.effort,
+        prompt: "", resumeId: task.sessionId, providerHome: task.sessionControl?.home, permission: task.permission, model: task.model, effort: task.effort,
         reattach: true, resumeFromSeq: turn.baseline,
         pendingInput: task.pendingInput, pendingApproval: task.pendingApproval,
       }, (event, rawSeq) => this.onEvent(turn, event, rawSeq));

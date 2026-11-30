@@ -1,3 +1,5 @@
+import { installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
+import type { AccountProfiles } from "../ports/outbound/task-accounts.js";
 import type { RetainedTurns, TaskMetadata, TaskAction } from "../ports/outbound/retained-turns.js";
 import type { TaskTranscriptReader } from "../ports/outbound/transcript.js";
 import type { TaskActivityReader } from "../ports/outbound/activity.js";
@@ -42,7 +44,19 @@ export class TaskService implements PrStatusSink {
 
   private readonly deliveryReceipts = new ImageDeliveryReceipts();
 
-  providerHome(agent: AgentKind): string { return this.nativeSession.home(agent); }
+  accountProfiles?: AccountProfiles;
+  listAccounts() { return this.accountProfiles?.list() ?? installationAccounts(); }
+  changeAccount(change: TaskAccountChange) {
+    if (!this.accountProfiles) throw new ApplicationError("service_unavailable", "Account settings are unavailable.");
+    if (change.action === "default") this.getRepo(change.repoId);
+    this.accountProfiles.change(change);
+  }
+  providerHome(agent: AgentKind, accountId?: string): string {
+    if (!accountId) return this.nativeSession.home(agent);
+    const account = taskAccount(this.listAccounts(), agent, undefined, accountId);
+    if (!account) throw badRequest("Choose an available account.");
+    return this.accountProfiles?.directory(account.id) ?? this.nativeSession.home(agent);
+  }
 
   providerAccountLimits(agent: AgentKind) {
     if (!this.accountLimitReader) throw new ApplicationError("service_unavailable", "Account limits are unavailable");
@@ -238,7 +252,7 @@ export class TaskService implements PrStatusSink {
       return { agent: task.agent, cwd: task.worktreePath, home: task.sessionControl?.home ?? this.nativeSession.home(task.agent) };
     }
     if (!context.repoId || !context.agent) throw badRequest("Select a repository and agent.");
-    return { agent: context.agent, cwd: this.getRepo(context.repoId).path, home: this.nativeSession.home(context.agent) };
+    return { agent: context.agent, cwd: this.getRepo(context.repoId).path, home: this.providerHome(context.agent, context.accountId) };
   }
   async availableSkills(context: SkillContext) {
     const env = this.skillEnvironment(context);
@@ -941,6 +955,8 @@ export class TaskService implements PrStatusSink {
       throw badRequest("Creation request ID is already in use.");
     }
     if (!existing) return undefined;
+    const boundId = existing.sessionControl?.accountId ?? "local-" + existing.agent;
+    if (req.accountId && req.accountId !== boundId) throw badRequest("Creation request ID is already in use.");
     if (!this.cache.has(id)) this.cache.set(id, existing);
     return this.getTask(id);
   }
@@ -956,6 +972,9 @@ export class TaskService implements PrStatusSink {
     const repo = this.spaces.findRepo(req.repoId);
     if (!repo) throw badRequest(`no such repo: ${req.repoId}`);
 
+    const account = taskAccount(this.listAccounts(), req.agent, repo.id, req.accountId);
+    if (!account) throw badRequest("Choose an available account for this task.");
+    const home = this.accountProfiles?.directory(account.id) ?? this.nativeSession.home(req.agent);
     const taskId = requestedId ?? this.ids.next("t");
     const now = Date.now();
     // Worktree isolation is opt-in (req.isolate): a git task that asks for it
@@ -967,7 +986,7 @@ export class TaskService implements PrStatusSink {
       req.isolate && repo.vcs !== "none" ? this.worktrees.create(repo, taskId, Boolean(requestedId)) : undefined;
     const skills = req.skills?.map(skill => {
       const path = wt && skill.path?.startsWith(repo.path + "/") ? wt.path + skill.path.slice(repo.path.length) : skill.path;
-      return { ...skill, path, id: this.ids.digest(JSON.stringify([req.agent, this.nativeSession.home(req.agent), skill.name, path])) };
+      return { ...skill, path, id: this.ids.digest(JSON.stringify([req.agent, home, skill.name, path])) };
     });
     const task: TaskState = {
       taskId,
@@ -978,7 +997,7 @@ export class TaskService implements PrStatusSink {
       skills,
       status: "queued",
       interrupted: false,
-      sessionControl: { owner: "palmagent", home: this.nativeSession.home(req.agent), transcript: "", cursor: 0, prefixHash: this.nativeSession.emptyTranscriptHash },
+      sessionControl: { owner: "palmagent", home, accountId: account.id, accountName: account.name, transcript: "", cursor: 0, prefixHash: this.nativeSession.emptyTranscriptHash },
       branch: wt?.branch,
       worktreePath: wt?.path ?? repo.path,
       permission: req.permission ?? defaultPermission(req.agent),

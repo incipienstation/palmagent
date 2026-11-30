@@ -38,6 +38,7 @@ import { RoutineService } from "../../src/modules/routines/application/use-cases
 import { NodeIdentifierGenerator } from "../../src/platform/process/id-generator.js";
 import { LocalRoutineScriptRunner } from "../../src/modules/routines/adapters/outbound/local-script-runner.js";
 import { TaskService } from "../../src/modules/tasks/application/use-cases/task-service.js";
+import { LocalAccountProfiles } from "../../src/modules/tasks/adapters/outbound/account-profiles.js";
 import { LocalNativeSessionAdapter } from "../../src/modules/tasks/adapters/outbound/native-session-adapter.js";
 import { LocalRepositoryPaths } from "../../src/modules/spaces/adapters/outbound/repository-paths.js";
 import { ProcessSupervisor } from "../../src/modules/agents/adapters/outbound/supervisor.js";
@@ -1258,10 +1259,12 @@ test("pins persist, broadcast, keep stable order and clear on archive without ac
 
 test("creation request IDs reconcile a lost response without another task or turn", async t => {
   let turns = 0;
+  const profiles: Array<string | undefined> = [];
   // Exercise the real admission path with a fake provider boundary.
   const backend: RunnerBackend = {
     listLive: async () => [],
-    agentRunner: agent => ({ agent, start() {
+    agentRunner: agent => ({ agent, start(args) {
+      profiles.push(args.providerHome);
       turns++;
       return { done: new Promise<void>(() => {}), steer: () => false, interrupt: () => false,
         approve: () => false, answer: () => false, cancel() {} };
@@ -1269,12 +1272,25 @@ test("creation request IDs reconcile a lost response without another task or tur
   };
   const f = fixture(t, false, {}, backend);
   f.db.insertRepo({ id: "creation-repo", name: "Example", path: f.dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
-  const input = { repoId: "creation-repo", agent: "codex", prompt: "First message", clientRequestId: "65ae4e67-cea2-4b86-a7ed-f4b2b654c620" };
+  const directory = mkdtempSync(join(f.dir, "login-"));
+  f.service.accountProfiles = new LocalAccountProfiles(f.dir);
+  f.service.changeAccount({ action: "add", agent: "codex", name: "Work", directory });
+  const work = f.service.listAccounts().accounts.find(a => a.name === "Work")!;
+  const input = { repoId: "creation-repo", accountId: work.id, agent: "codex", prompt: "First message", clientRequestId: "65ae4e67-cea2-4b86-a7ed-f4b2b654c620" };
   const post = (body: unknown) => f.app.request("/api/tasks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await post({ ...input, accountId: undefined })).status, 400);
+  assert.equal((await post({ ...input, agent: "claude" })).status, 400);
+  f.service.changeAccount({ action: "default", repoId: input.repoId, agent: "codex", id: work.id });
   const responses = await Promise.all([post(input), post(input)]);
   const first = (await responses[0].json()).task;
   const repeated = (await responses[1].json()).task;
   assert.equal(responses[0].status, 201); assert.equal(responses[1].status, 201);
+  assert.equal(first.sessionControl.home, directory);
+  assert.deepEqual(profiles, [directory]);
+  f.service.changeAccount({ action: "edit", id: work.id, name: "Team", enabled: false });
+  assert.equal((await post({ ...input, clientRequestId: undefined, accountId: undefined })).status, 400);
+  assert.equal((await post({ ...input, accountId: "local-codex" })).status, 400);
+  assert.equal(f.db.getTask(first.taskId)?.sessionControl?.home, directory);
   assert.equal(first.taskId, `t_${input.clientRequestId}`); assert.equal(repeated.taskId, first.taskId);
   assert.equal(turns, 1); assert.equal(f.db.listTasks().length, 1);
   assert.equal((await f.app.request(`/api/tasks/${first.taskId}`)).status, 200);

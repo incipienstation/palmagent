@@ -131,6 +131,7 @@ export class RoutineService implements RoutineUseCases {
       const task = this.tasks.createTask({
         repoId: r.repoId,
         agent: r.agent,
+        accountId: "local-" + r.agent,
         prompt: r.prompt,
         permission: r.permission,
         model: r.model,

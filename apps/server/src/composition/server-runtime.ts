@@ -1,3 +1,4 @@
+import { LocalAccountProfiles } from "../modules/tasks/adapters/outbound/account-profiles.js";
 import { NativeReadHttp } from "../modules/installation/adapters/outbound/native-read-http.js";
 import { NativeTaskTranscript } from "../modules/tasks/adapters/outbound/native-task-transcript.js";
 import { NativeTaskActivity } from "../modules/tasks/adapters/outbound/native-task-activity.js";
@@ -111,6 +112,7 @@ export async function createRuntime(runtimeLease: number) {
         : removeWorktree(),
     }, taskId => github?.onNewPrs(taskId), voice, new SkillDiscovery(), accountLimits, nativeRoutines ? new NativeTaskUsage(config.dataDir) : db, nativeRoutines ? new NativeTaskActivity(config.dataDir) : db, nativeRoutines ? new NativeTaskTranscript(config.dataDir) : undefined, retainedTurns);
     resources.onStop(() => service.beginShutdown());
+    service.accountProfiles = new LocalAccountProfiles(config.dataDir);
     service.sharedSessions = new CodexSharedSessions();
     const sideChats = new CodexSideChats();
     service.sideChats = sideChats;

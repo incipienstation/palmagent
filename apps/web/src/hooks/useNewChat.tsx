@@ -1,3 +1,6 @@
+import { taskAccount } from "@palmagent/shared";
+import { TaskAccountPicker } from "../components/TaskAccountPicker";
+import { useTaskAccounts } from "./useTaskAccounts";
 import { Pending } from "@/components/ui/spinner";
 import { composePrompt, sameAttachments } from "../images";
 import { gameDelivery } from "../games/play-events";
@@ -32,6 +35,11 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from "../components
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Switch } from "../components/ui/switch";
 
+function skillDraftKey(repoId: string, agent: AgentKind, accountId?: string) {
+  const key = `draft:dispatch-skills:${repoId}:${agent}`;
+  return accountId && accountId !== "local-" + agent ? key + ":" + accountId : key;
+}
+
 /** Creation is a phase of the conversation, with a retryable first message. */
 export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => void, initialRepoId?: string) {
   const operations = useDispatchOperations();
@@ -48,18 +56,23 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   const draftRepoId = submission?.request.repoId ?? repoId;
   const promptKey = `draft:dispatch-prompt:${draftRepoId || "unassigned"}`;
   const imagesKey = `images:#/new:${draftRepoId || "unassigned"}`;
-  const [agent, setAgent] = usePersistedString<AgentKind>("pref:dispatch-agent", "claude");
+  const [preferredAgent, setAgent] = usePersistedString<AgentKind>("pref:dispatch-agent", "claude");
+  const agent = submission?.request.agent ?? preferredAgent;
+  const accounts = useTaskAccounts(enabled);
+  const [choice, setChoice] = useDraft(`draft:dispatch-account:${draftRepoId}`);
+  const selectedId = submission?.request.accountId ?? (choice || undefined);
+  const account = accounts.data && taskAccount(accounts.data, agent, repoId, selectedId);
   const [savedPermission, setPermission] = usePersistedMapEntry<Permission>("pref:dispatch-permission", agent, DEFAULT_PERMISSION[agent]);
   const permission = selectablePermission(agent, savedPermission);
   const [savedModel, saveModel] = usePersistedMapEntry<string>("pref:dispatch-model", agent, DEFAULT_OPTION);
   const [savedEffort, setEffort] = usePersistedMapEntry<string>("pref:dispatch-effort", agent, DEFAULT_OPTION);
-  const catalog = useAgentCatalog(agent, undefined, enabled);
+  const catalog = useAgentCatalog(agent, undefined, enabled && !!account, account?.id);
   const { model, effort, setModel } = modelSelection(catalog, savedModel, savedEffort, saveModel, setEffort);
   const [isolate, setIsolate] = usePersistedMapEntry<boolean>("pref:dispatch-isolate", repoId, false);
   const [legacyPrompt, setLegacyPrompt] = useDraft("draft:dispatch-prompt");
   const [legacyImages, setLegacyImages] = useActionState<InputAttachment[]>("images:#/new", []);
   const [prompt, setPrompt] = useDraft(promptKey);
-  const [skills, setSkills] = useSkillDraft(`draft:dispatch-skills:${draftRepoId}:${agent}`);
+  const [skills, setSkills] = useSkillDraft(skillDraftKey(draftRepoId, agent, account?.id));
   const [pickerOpen, setPickerOpen] = useUpdateState("dispatch:picker", false);
   const [error, setError] = useState("");
   const att = useImageAttachments(setError, imagesKey);
@@ -92,7 +105,10 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     const hasDraft = !!prompt.trim() || !!att.images.length || !!skills.length;
     const targetPrompt = peekActionState<string>(`draft:dispatch-prompt:${value}`) ?? readDraft(`draft:dispatch-prompt:${value}`);
     const targetImages = peekActionState<InputAttachment[]>(`images:#/new:${value}`);
-    const targetSkills = peekActionState<string>(`draft:dispatch-skills:${value}:${agent}`) ?? readDraft(`draft:dispatch-skills:${value}:${agent}`);
+    const targetAccountKey = `draft:dispatch-account:${value}`;
+    const targetAccount = peekActionState<string>(targetAccountKey) ?? readDraft(targetAccountKey);
+    const key = skillDraftKey(value, agent, accounts.data && taskAccount(accounts.data, agent, value, targetAccount || undefined)?.id);
+    const targetSkills = peekActionState<string>(key) ?? readDraft(key);
     if (hasDraft && !replace && !saved && (targetPrompt || targetImages?.length || targetSkills)) { setConflictingSpace(value); return; }
     if (hasDraft && !saved) {
       transfer.current = { repoId: value, prompt, images: att.images,
@@ -130,9 +146,9 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     setError("");
     if (!saved && !repos.some(repo => repo.id === repoId)) { setError("Choose a Space first."); return; }
     const { text, imageOnly } = composePrompt(prompt, att.images, !!skills.length);
-    if (!saved && !text) return;
+    if (!saved && (!text || !account)) return;
     const next: Submission = saved ?? { draft: prompt, status: "sending", request: {
-      clientRequestId: crypto.randomUUID(), repoId, agent, prompt: text, imageOnly, permission,
+      clientRequestId: crypto.randomUUID(), repoId, agent, accountId: account?.id, prompt: text, imageOnly, permission,
       ...(skills.length ? { skills } : {}), ...(att.images.length ? { images: att.images } : {}),
       ...(model !== DEFAULT_OPTION ? { model } : {}), ...(effort !== DEFAULT_OPTION ? { effort } : {}),
       ...(isGit && isolate ? { isolate: true } : {}),
@@ -167,6 +183,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
       setPrompt(current => current === next.draft ? "" : current);
       att.setImages(current => sameAttachments(current, next.request.images) ? [] : current);
       setSkills(current => JSON.stringify(current) === JSON.stringify(next.request.skills ?? []) ? [] : current);
+      setChoice("");
       setSubmission(null);
       if (mounted.current) { setAccepted({ ...next, status: "sending", error: undefined }); onCreated?.(created); }
     } catch (cause) {
@@ -193,12 +210,12 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   const composer: ComponentProps<typeof Composer> = {
     id: "dispatch-prompt", label: "Prompt", value: locked ? "" : prompt, onChange: setPrompt,
     placeholder: "Work with Palmagent", action: "Send now", onSend: () => void submit(), busy,
-    sendDisabled: !repos.some(repo => repo.id === repoId),
+    sendDisabled: !account || !repos.some(repo => repo.id === repoId),
     disabled: !!submission && !busy, attachments: locked ? { ...att, images: [] } : att,
-    skills: locked ? [] : skills, onSkillsChange: setSkills, skillContext: repoId ? { repoId, agent } : undefined,
+    skills: locked ? [] : skills, onSkillsChange: setSkills, skillContext: repoId && account ? { repoId, agent, accountId: account.id } : undefined,
     onStop: busy ? () => { setSubmission(current => current ? { ...current, stop: true } : current); void stopTaskTurn("dispatch"); } : undefined, stopping: !!activity.stopping,
-    description: "Saved for this agent.",
-    settings: { agent, catalog, onAgentChange: setAgent, model,
+    description: "Saved for this coding tool.", defaultModelLabel: "Model",
+    settings: { agent, catalog, model,
       onModelChange: setModel,
       effort, onEffortChange: setEffort, permission, onPermissionChange: setPermission,
       children: isGit && <Field orientation="horizontal">
@@ -212,7 +229,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
       if (value === "__add__") { setPickerOpen(true); return; }
       selectSpace(value);
     }}>
-      <SelectTrigger aria-label="Space" className="min-h-11 min-w-0 flex-1 rounded-full">
+      <SelectTrigger aria-label="Space" className="min-h-11 min-w-0 w-auto flex-1 justify-start rounded-full bg-transparent px-2">
         <Folder className="size-4 shrink-0" /><SelectValue placeholder={reposLoading ? <Pending>Loading Spaces</Pending> : "Choose a Space"} />
       </SelectTrigger>
       <SelectContent><SelectGroup>
@@ -220,9 +237,13 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         <SelectItem value="__add__"><Plus className="size-4" />Add Space</SelectItem>
       </SelectGroup></SelectContent>
     </Select>
+    <TaskAccountPicker settings={accounts.data} agent={agent} account={submission?.request.accountId ? accounts.data?.accounts.find(a => a.id === submission.request.accountId) : account} repoId={draftRepoId} selectedId={selectedId} disabled={locked} onChoose={(next, id) => {
+      setAgent(next);
+      setChoice(id ?? "");
+    }} />
     {isGit && isolate && <Badge variant="secondary"><GitBranch className="size-3" />Isolated</Badge>}
   </div>;
-  const notices = <>{(error || reposError) && <Alert variant="destructive">{error || reposError}{reposError && <Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry Spaces</Button>}</Alert>}{spaceNotice && !skills.length && <Alert>{spaceNotice}</Alert>}</>;
+  const notices = <>{accounts.isError && <Alert variant="destructive">Could not load accounts. <Button variant="outline" onClick={() => void accounts.refetch()}>Retry</Button></Alert>}{(error || reposError) && <Alert variant="destructive">{error || reposError}{reposError && <Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry Spaces</Button>}</Alert>}{spaceNotice && !skills.length && <Alert>{spaceNotice}</Alert>}</>;
   const picker = <><RepoPicker open={enabled && pickerOpen} repos={[...registered.values()]} onClose={() => setPickerOpen(false)}
     onRegistered={repo => { setPickerOpen(false); selectSpace(repo.id); }}
     onChanged={() => { void refresh().catch(cause => setError(cause instanceof Error ? cause.message : String(cause))); }} />
