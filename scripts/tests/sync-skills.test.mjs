@@ -23,6 +23,11 @@ function fixture(t) {
 
 test('both installed layouts resolve the same shared reference without adding a skill', (t) => {
   const { root, targets, skill, reference } = fixture(t);
+  const missing = syncSkills(root, { check: true });
+  assert.deepEqual(missing.drift.sort(), targets.flatMap(base => [
+    `${base}/install/SKILL.md`, `${base}/.shared/bootstrap.md`,
+  ]).sort());
+  for (const base of targets) assert.equal(existsSync(join(root, base, '.shared')), false);
   assert.deepEqual(syncSkills(root), { skillCount: 1, sharedCount: 1, drift: [] });
   for (const base of targets) {
     const directory = join(root, base, 'install');
@@ -34,39 +39,38 @@ test('both installed layouts resolve the same shared reference without adding a 
   assert.deepEqual(syncSkills(root, { check: true }).drift, []);
 });
 
-test('check reports missing or changed helpers without writing, and sync repairs them', (t) => {
-  const { root, targets, write } = fixture(t);
-  const missing = syncSkills(root, { check: true });
-  assert.equal(missing.drift.length, 4);
-  assert.equal(existsSync(join(root, targets[0], '.shared')), false);
+test('check reports drift without writing, then sync repairs and removes helpers', (t) => {
+  const { root, targets, write, reference } = fixture(t);
   syncSkills(root);
-  write(`${targets[0]}/.shared/bootstrap.md`, 'outdated policy\n');
-  rmSync(join(root, targets[1], '.shared/bootstrap.md'));
-  assert.deepEqual(syncSkills(root, { check: true }).drift, targets.map((base) => `${base}/.shared/bootstrap.md`));
-  assert.equal(readFileSync(join(root, targets[0], '.shared/bootstrap.md'), 'utf8'), 'outdated policy\n');
+  const helpers = targets.map(base => `${base}/.shared/bootstrap.md`);
+  const obsolete = `${targets[0]}/.shared/obsolete.md`;
+  write(helpers[0], 'outdated policy\n');
+  rmSync(join(root, helpers[1]));
+  write(obsolete, 'retired instructions\n');
+  assert.deepEqual(syncSkills(root, { check: true }).drift.sort(), [...helpers, `${obsolete} (no canonical source)`].sort());
+  assert.equal(readFileSync(join(root, helpers[0]), 'utf8'), 'outdated policy\n');
+  assert.equal(existsSync(join(root, helpers[1])), false);
+  assert.equal(existsSync(join(root, obsolete)), true);
+
   syncSkills(root);
-  assert.deepEqual(syncSkills(root, { check: true }).drift, []);
+  for (const path of helpers) assert.equal(readFileSync(join(root, path), 'utf8'), reference);
+  assert.equal(existsSync(join(root, obsolete)), false);
 });
 
-test('obsolete helpers are removed while platform metadata and stale skill reporting are preserved', (t) => {
+test('removing the last canonical helper cleans both layouts and preserves platform files', (t) => {
   const { root, targets, write } = fixture(t);
-  syncSkills(root);
-  write(`${targets[0]}/.shared/obsolete.md`, 'retired instructions\n');
-  write(`${targets[0]}/old-skill/SKILL.md`, 'Old skill\n');
-  assert.equal(syncSkills(root, { check: true }).drift.length, 2);
-  syncSkills(root);
-  assert.equal(existsSync(join(root, targets[0], '.shared/obsolete.md')), false);
-  assert.equal(readFileSync(join(root, targets[0], 'install/agents/openai.yaml'), 'utf8'), 'platform-specific\n');
-  assert.deepEqual(syncSkills(root, { check: true }).drift, [`${targets[0]}/old-skill/SKILL.md (no canonical source)`]);
-});
-
-test('removing a canonical helper also removes its generated copies', (t) => {
-  const { root, targets } = fixture(t);
   syncSkills(root);
   rmSync(join(root, 'skills/.shared/bootstrap.md'));
-  assert.equal(syncSkills(root, { check: true }).drift.length, 2);
+  const staleSkill = `${targets[0]}/old-skill/SKILL.md`;
+  write(staleSkill, 'Old skill\n');
+  const helpers = targets.map(base => `${base}/.shared/bootstrap.md`);
+  const staleReport = `${staleSkill} (no canonical source)`;
+  const expected = [...helpers.map(path => `${path} (no canonical source)`), staleReport];
+  assert.deepEqual(syncSkills(root, { check: true }).drift.sort(), expected.sort());
   syncSkills(root);
-  for (const base of targets) assert.equal(existsSync(join(root, base, '.shared/bootstrap.md')), false);
+  for (const path of helpers) assert.equal(existsSync(join(root, path)), false);
+  for (const base of targets) assert.equal(readFileSync(join(root, base, 'install/agents/openai.yaml'), 'utf8'), 'platform-specific\n');
+  assert.deepEqual(syncSkills(root, { check: true }).drift, [staleReport]);
 });
 
 test('shared files cannot accidentally become another discoverable skill', (t) => {
