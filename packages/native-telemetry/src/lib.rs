@@ -100,7 +100,7 @@ impl Telemetry {
             return None;
         }
         let value: Value = serde_json::from_slice(&fs::read(&self.preference).ok()?).ok()?;
-        if value["schemaVersion"] != 2 || value["enabled"] != true || value["disclosed"] != true {
+        if value["schemaVersion"] != 3 || value["enabled"] != true || value["disclosed"] != true {
             return None;
         }
         if value.as_object()?.len() != 4 {
@@ -318,7 +318,7 @@ mod consent_tests {
         fn choice(&self, enabled: bool, revision: &str) {
             fs::write(
                 self.path(),
-                json!({"schemaVersion":2,"enabled":enabled,"disclosed":true,"revision":revision})
+                json!({"schemaVersion":3,"enabled":enabled,"disclosed":true,"revision":revision})
                     .to_string(),
             )
             .unwrap();

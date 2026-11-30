@@ -11,7 +11,7 @@ function SharingDetails() {
   return <SettingsHelp title="What is shared?">
     <p className="mt-2">Aggregated operation timings and outcomes, CPU and memory use, event-loop delay, and database retries.
       Metrics include the component, Node or Rust implementation, release, OS, architecture, and a coarse load bucket.
-      They help compare performance as Palmagent changes.</p>
+      App opens are counted separately by device type, OS family, browser family and major version, and viewport width range.</p>
     <p className="mt-2">Aggregate metrics are sent to telemetry.palmagent.dev and retained for up to 180 days.
       No conversations, code, file paths, raw errors, or persistent installation IDs are included.</p>
     <p className="mt-2">Your IP address is processed for connection security and request limits. It is not stored in
@@ -29,7 +29,7 @@ export function TelemetryDisclosure() {
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Help improve Palmagent performance</DialogTitle>
-        <DialogDescription>Performance sharing keeps aggregate metrics for up to 180 days. This version starts sharing only after you continue.
+        <DialogDescription>Share server performance and counts of app opens by device, OS, browser and major version, and viewport width range for up to 180 days.
           You can turn it off now or later in Settings.</DialogDescription>
       </DialogHeader>
       <DialogBody><SharingDetails /></DialogBody>
@@ -49,7 +49,7 @@ export function TelemetrySettings({ status, busy, error, request }: ReturnType<t
       <FieldContent>
         <FieldLabel variant="setting" htmlFor={id}>Share performance metrics</FieldLabel>
         <FieldDescription id={`${id}-description`}>
-          {status?.pendingDisclosure ? "Accept 180-day retention to start sharing." : "Kept for up to 180 days."}
+          {status?.pendingDisclosure ? "Review device and performance sharing to continue." : "Server performance and client device categories, kept for up to 180 days."}
         </FieldDescription>
       </FieldContent>
       {status ? <Switch id={id} checked={status.enabled} disabled={busy || !status.available}

@@ -15,5 +15,5 @@ export function createTelemetry(service: TelemetryService, concurrency: () => nu
   const producer = new TelemetryProducer({ preferencePath, available, concurrency,
     resource: { service, version: build?.version ?? "0.0.0", implementation: "node",
       os: os as "linux" | "darwin" | "windows", arch: arch as "amd64" | "arm64", source: "production" } });
-  return { producer, preferencePath, settings: telemetrySettings(preferencePath, () => producer.refresh(), available) };
+  return { producer, preferencePath, settings: telemetrySettings(preferencePath, () => producer.refresh(), available, device => producer.recordClient(device)) };
 }
