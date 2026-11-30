@@ -28,7 +28,7 @@ impl Metrics {
                 .unwrap()
                 .as_nanos()
         ));
-        std::fs::write(&path, json!({"schemaVersion":2,"enabled":true,"disclosed":true,"revision":"00000000-0000-4000-8000-000000000001"}).to_string()).unwrap();
+        std::fs::write(&path, json!({"schemaVersion":3,"enabled":true,"disclosed":true,"revision":"00000000-0000-4000-8000-000000000001"}).to_string()).unwrap();
         let measurements = Measurements::new(path.clone());
         measurements.tick(0);
         Self { path, measurements }

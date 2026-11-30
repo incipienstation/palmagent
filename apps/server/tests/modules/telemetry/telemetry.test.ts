@@ -20,7 +20,7 @@ function fixture(t: test.TestContext, fetcher?: typeof fetch) {
   const dir = mkdtempSync(join(tmpdir(), "palmagent-metrics-"));
   const path = join(dir, "telemetry.json");
   const producer = new TelemetryProducer({ preferencePath: path, resource, available: true, concurrency: () => 1, fetcher });
-  const settings = telemetrySettings(path, () => producer.refresh(), true);
+  const settings = telemetrySettings(path, () => producer.refresh(), true, device => producer.recordClient(device));
   t.after(() => { producer.close(); rmSync(dir, { recursive: true, force: true }); });
   return { producer, settings, path };
 }
@@ -91,6 +91,40 @@ test("opt-out aborts an in-flight upload; unavailable builds never collect", asy
   const disabled = new TelemetryProducer({ preferencePath: f.path, resource, available: false, concurrency: () => 0 });
   f.settings.change(true); disabled.refresh();
   assert.equal(disabled.active, false); disabled.close();
+});
+test("client opens export bounded category counts only under the current choice", async t => {
+  const sent: string[] = [];
+  const f = fixture(t, async (_url, init) => { sent.push(String(init?.body)); return new Response(null); });
+  const app = telemetryRoutes(f.settings, true); app.onError(handleError);
+  const input = { device: "tablet", os: "ios", browser: "safari", browserMajor: 18, viewport: "640-1023" };
+  const post = (body: object) => app.request("/client", { method: "POST",
+    headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  await post(input);
+  f.settings.change(true);
+  assert.equal((await post({ ...input, model: "private" })).status, 400);
+  assert.equal((await post({ ...input, os: "private" })).status, 400);
+  assert.equal((await post(input)).status, 204);
+  await post({ ...input, device: "phone" });
+  f.producer.flush(); await f.producer.send();
+  const metrics = JSON.parse(sent[0]).resourceMetrics[0].scopeMetrics[0].metrics;
+  const counts = new Map<string,string>();
+  for (const metric of metrics) {
+    assert.equal(metric.name, "palmagent.client.opens");
+    assert.equal(metric.sum.isMonotonic, true);
+    const [point] = metric.sum.dataPoints;
+    const [attribute] = point.attributes;
+    assert.equal(point.attributes.length, 1);
+    assert.equal(attribute.key, "category");
+    counts.set(attribute.value.stringValue, point.asInt);
+  }
+  assert.deepEqual(counts, new Map(Object.entries({
+    "device.tablet": "1", "device.phone": "1", "os.ios": "2", "browser.safari": "2", "browserVersion.safari.18": "2", "viewport.640-1023": "2",
+  })));
+  await post(input); f.producer.flush();
+  await post(input); f.settings.change(false);
+  await post(input); f.settings.change(true);
+  f.producer.flush(); await f.producer.send();
+  assert.equal(sent.length, 1);
 });
 test("daemon deltas handle restart, reset, duplicate snapshots, and reject arbitrary attributes", () => {
   const reader = new NativeMetricReader(), now = Date.now();
@@ -188,26 +222,29 @@ test("settings require enabled auth, validate inputs, persist choice, and retain
   assert.equal((await app.request("/", request({ enabled: true, extra: "private" }))).status, 400);
   assert.equal((await app.request("/", request({ enabled: true }))).status, 400);
   assert.equal((await app.request("/", request({ enabled: true, retentionDays: 7 }))).status, 400);
-  assert.equal((await app.request("/", request({ enabled: true, retentionDays: 180 }))).status, 200);
+  assert.equal((await app.request("/", request({ enabled: true, retentionDays: 180 }))).status, 400);
+  assert.equal((await app.request("/", request({ enabled: true, retentionDays: 180, clientDevices: true }))).status, 200);
   assert.equal((await app.request("/", request({ enabled: false }))).status, 200);
   assert.equal(JSON.parse(readFileSync(f.path, "utf8")).enabled, false);
   assert.deepEqual(await (await app.request("/")).json(), { enabled: false, pendingDisclosure: false, available: true });
 });
 
-test("legacy opt-out survives; legacy opt-in waits for the longer policy and new uploads use v2", async t => {
+test("earlier opt-outs survive and earlier opt-ins wait for device disclosure before uploading", async t => {
   const urls: string[] = [];
   const f = fixture(t, (async url => { urls.push(String(url)); return new Response(null); }) as typeof fetch);
   const legacy = { schemaVersion: 1, enabled: false, disclosed: true, revision: "00000000-0000-4000-8000-000000000001" };
-  writeFileSync(f.path, JSON.stringify(legacy));
-  assert.deepEqual(f.settings.status(), { available: true, enabled: false, pendingDisclosure: false });
-  f.producer.refresh(); assert.equal(f.producer.active, false);
-  writeFileSync(f.path, JSON.stringify({ ...legacy, enabled: true }));
-  assert.equal(f.settings.status().pendingDisclosure, true);
-  f.producer.refresh(); assert.equal(f.producer.active, false);
+  for (const schemaVersion of [1, 2]) {
+    writeFileSync(f.path, JSON.stringify({ ...legacy, schemaVersion }));
+    assert.deepEqual(f.settings.status(), { available: true, enabled: false, pendingDisclosure: false });
+    f.producer.refresh(); assert.equal(f.producer.active, false);
+    writeFileSync(f.path, JSON.stringify({ ...legacy, schemaVersion, enabled: true }));
+    assert.equal(f.settings.status().pendingDisclosure, true);
+    f.producer.refresh(); assert.equal(f.producer.active, false);
+  }
   f.producer.operation("storage.write", .1, "success", 1); f.producer.flush(); await f.producer.send();
   assert.deepEqual(urls, []);
   f.settings.change(true);
-  assert.equal(JSON.parse(readFileSync(f.path, "utf8")).schemaVersion, 2);
+  assert.equal(JSON.parse(readFileSync(f.path, "utf8")).schemaVersion, 3);
   f.producer.operation("storage.write", .1, "success", 1); f.producer.flush(); await f.producer.send();
   assert.deepEqual(urls, ["https://telemetry.palmagent.dev/v2/metrics"]);
 });

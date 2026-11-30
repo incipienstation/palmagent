@@ -14,8 +14,8 @@ batches and aborts the current web uploader. Requests already received cannot be
 Retained processes from releases that include this contract observe the same preference.
 Older releases that predate instrumentation do not collect these metrics.
 
-Development, unauthenticated web runs, and dirty/unidentified builds do not upload. The browser only manages preferences;
-backend processes perform collection and HTTPS export. A local benchmark never uploads its report.
+Development, unauthenticated web runs, and dirty/unidentified builds do not upload. The browser sends one categorized app-open report to its signed-in installation after sharing is enabled.
+Backend processes aggregate observations in memory and upload them over HTTPS. A local benchmark never uploads its report.
 
 ## Collected fields and retention
 
@@ -29,17 +29,44 @@ Only these resource dimensions are sent:
 No prompts, conversation contents, code, file paths, repository/task/session IDs, command lines,
 raw errors, hostnames, source commits, or persistent installation identifiers are included in
 metrics. The public collector retains aggregate metrics for up to 180 days. Capacity limits
-can shorten the available history. Version 2 of the preference records acceptance of
-this policy and sends to `/v2/metrics`; enabling through the API requires
-`retentionDays: 180`. A cached client cannot accept it with the old request format.
-
-An existing opt-out remains off. An existing seven-day opt-in requires the new notice
-before this version collects or uploads. Older retained processes can keep using the
-seven-day policy until a new choice is saved; saving either choice makes those older
-producers stop. Native metrics resume when the daemon supports the new preference.
+can shorten the available history. Preference version 3 records acceptance of client-device
+reporting and the 180-day retention policy. Enabling via the API requires both
+`retentionDays: 180` and `clientDevices: true`. Earlier opt-outs stay off. Earlier opt-ins
+require the updated disclosure before this release starts collecting. A retained process
+can continue using its previously accepted policy until a new choice is saved. Native
+metrics resume when the retained owner supports the new preference. Uploads continue to
+use `/v2/metrics`.
 The legacy `/v1/metrics` endpoint and its separate store retain their seven-day limit;
 previously collected data is never copied to the longer-lived store.
 Received aggregates cannot be attributed to an installation for retrospective deletion.
+
+### Client device categories
+
+Each freshly loaded signed-in app reports once after the installation enables sharing.
+Reloads and new tabs count as new opens. Navigating inside the app, returning to the foreground,
+and resizing the window do not produce additional observations. These counts measure usage
+by page opens. A person who reloads frequently contributes more observations.
+
+The browser derives five categories locally from its reported browser identity, touch support,
+and viewport width. Device type is phone, tablet, desktop, or other. OS and browser are families. Browser versions include only the family and reported major version
+(for example, Chrome 131). Missing or unsupported majors are grouped as unknown.
+Viewport width is grouped in CSS pixels (under 640, 640–1023, or 1024 and above).
+Categories are approximate, especially with desktop mode or a modified browser identity.
+The server receives only the categories. The raw User-Agent string, model, detailed browser version, exact
+dimensions, and persistent device identifiers are excluded from the report.
+
+The installation increments a separate `palmagent.client.opens` counter for each category.
+For example, a phone open contributes once to `device.phone` and once to its OS category.
+Filter to one category prefix when calculating shares. The independent counts do not retain
+combinations of device characteristics or attach them to server timings. The resource OS and
+architecture continue to describe the emitting server. Install the receiver allowlist for
+this counter before rolling out the producer. In Grafana, choose a dimension with **clientCategory**
+to see its counts in **Client app opens by category**. The daily device-type distribution
+can be queried with:
+
+```promql
+sum by (category) (increase(palmagent_client_opens_total{telemetry_source="production",category=~"device[.].+"}[1d]))
+```
 
 ### Connection metadata
 

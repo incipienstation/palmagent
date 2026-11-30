@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { TELEMETRY_ENDPOINT, concurrencyBucket, type TelemetryPoint, type TelemetryResource } from "@palmagent/shared/telemetry";
+import { TELEMETRY_ENDPOINT, concurrencyBucket, type ClientDevice, type ClientOpenPoint, type TelemetryPoint, type TelemetryResource } from "@palmagent/shared/telemetry";
 import type { MeasurementOutcome, PerformanceMeasurements } from "../../../../kernel/performance.js";
 import { MetricAggregate } from "../../domain/aggregate.js";
 import { readTelemetryChoice } from "./preference.js";
@@ -13,6 +13,7 @@ export type ProducerOptions = {
 /** Best-effort, bounded diagnostics. No disk queue and no network awaited by application work. */
 export class TelemetryProducer implements PerformanceMeasurements {
   private readonly aggregate = new MetricAggregate();
+  private readonly clientOpens = new Map<string, number>();
   private queue: Batch[] = [];
   private revision: string | undefined;
   private started = Date.now();
@@ -40,7 +41,7 @@ export class TelemetryProducer implements PerformanceMeasurements {
     const revision = this.options.available && choice?.enabled ? choice.revision : undefined;
     if (revision === this.revision) return;
     this.revision = revision;
-    this.aggregate.clear(); this.queue = []; this.request?.abort();
+    this.aggregate.clear(); this.clientOpens.clear(); this.queue = []; this.request?.abort();
     this.started = Date.now(); this.cpu = process.cpuUsage(); this.sampled = performance.now();
     clearTimeout(this.loopTimer); this.loopTimer = undefined;
     if (this.active) this.watchLoop();
@@ -68,6 +69,17 @@ export class TelemetryProducer implements PerformanceMeasurements {
   operation(operation: string, seconds: number, outcome: MeasurementOutcome, concurrency: number): void {
     if (this.active) this.aggregate.observe("palmagent.operation.duration", seconds, { operation, outcome, concurrency: concurrencyBucket(concurrency) });
   }
+  recordClient(device: ClientDevice): void {
+    this.refresh();
+    if (!this.active) return;
+    const categories = [`device.${device.device}`, `os.${device.os}`, `browser.${device.browser}`, `viewport.${device.viewport}`,
+      `browserVersion.${device.browser}.${device.browser === "other" ? "unknown" : device.browserMajor}`];
+    for (const category of categories) {
+      // Reserve room for every fixed category even when many browser versions are reported.
+      if (category.startsWith("browserVersion.") && this.clientOpens.size >= 64 && !this.clientOpens.has(category)) continue;
+      this.clientOpens.set(category, Math.min(100000, (this.clientOpens.get(category) ?? 0) + 1));
+    }
+  }
   busyRetries(count: number, concurrency: number): void {
     if (this.active && count > 0 && Number.isSafeInteger(count)) this.aggregate.observe("palmagent.storage.busy_retries", count, { concurrency: concurrencyBucket(concurrency) });
   }
@@ -94,9 +106,16 @@ export class TelemetryProducer implements PerformanceMeasurements {
     this.refresh();
     const end = Date.now(), start = this.started;
     const points = this.aggregate.drain(); this.started = end;
-    if (this.active && end >= start && end - start <= 600_000) this.enqueue(this.options.resource, points, start, end);
+    if (this.active && end >= start && end - start <= 600_000) {
+      this.enqueue(this.options.resource, points, start, end);
+      const opens: ClientOpenPoint[] = Array.from(this.clientOpens, ([category, sum]) => ({
+        name: "palmagent.client.opens", attributes: { category }, sum,
+      }));
+      this.enqueue(this.options.resource, opens, start, end);
+    }
+    this.clientOpens.clear();
   }
-  enqueue(resource: TelemetryResource, points: TelemetryPoint[], start: number, end: number): void {
+  enqueue(resource: TelemetryResource, points: (TelemetryPoint | ClientOpenPoint)[], start: number, end: number): void {
     if (!this.active) return;
     for (let i = 0; i < points.length && this.queue.length < 8; i += 32) {
       const body = JSON.stringify(metricPayload(resource, points.slice(i, i + 32), start, end));
@@ -131,6 +150,6 @@ export class TelemetryProducer implements PerformanceMeasurements {
   }
   close(): void {
     this.closed = true; clearInterval(this.timer); clearTimeout(this.loopTimer);
-    this.revision = undefined; this.aggregate.clear(); this.queue = []; this.request?.abort();
+    this.revision = undefined; this.aggregate.clear(); this.clientOpens.clear(); this.queue = []; this.request?.abort();
   }
 }

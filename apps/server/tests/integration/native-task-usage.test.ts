@@ -28,7 +28,7 @@ test("native private and public Task reads preserve auth, accounting, pagination
   copyFileSync(process.execPath, node);
   const telemetryPath = join(root, "telemetry.json");
   const revision = "00000000-0000-4000-8000-000000000001";
-  writeFileSync(telemetryPath, JSON.stringify({ schemaVersion: 2, enabled: true, disclosed: true, revision }));
+  writeFileSync(telemetryPath, JSON.stringify({ schemaVersion: 3, enabled: true, disclosed: true, revision }));
   const collected: TelemetryPoint[] = [];
   const collectMetrics = async () => {
     const { value } = await applicationRequest(root, "/telemetry");
@@ -483,7 +483,7 @@ test("native private and public Task reads preserve auth, accounting, pagination
   }
   assert(collected.some(p => p.attributes.operation === "http.read.usage" && p.attributes.outcome === "unavailable"), "auth storage failures must remain distinct from invalid sessions");
   assert(collected.some(p => p.attributes.operation === "http.read.transcript" && p.attributes.outcome === "unavailable"));
-  writeFileSync(telemetryPath, JSON.stringify({ schemaVersion: 2, enabled: false, disclosed: true, revision }));
+  writeFileSync(telemetryPath, JSON.stringify({ schemaVersion: 3, enabled: false, disclosed: true, revision }));
   assert.equal((await publicRead("/api/usage")).status, 200);
   assert.equal(((await applicationRequest(root, "/telemetry")).value as { telemetry: unknown }).telemetry, null, "opt-out must immediately close the export gate");
 
