@@ -25,7 +25,8 @@ export function installationAccounts(): TaskAccounts {
 
 /** A configured but unavailable default always needs an explicit replacement. */
 export function taskAccount(settings: TaskAccounts, agent: AgentKind, repoId?: string, selected?: string) {
-  const accounts = settings.accounts.filter(account => account.agent === agent && account.enabled && account.available);
+  const accounts = settings.accounts.filter(account => account.agent === agent && account.enabled);
   const id = selected ?? (repoId && settings.defaults[repoId]?.[agent]);
-  return id ? accounts.find(account => account.id === id) : accounts.length === 1 ? accounts[0] : undefined;
+  const account = id ? accounts.find(candidate => candidate.id === id) : accounts.length === 1 ? accounts[0] : undefined;
+  return account?.available ? account : undefined;
 }

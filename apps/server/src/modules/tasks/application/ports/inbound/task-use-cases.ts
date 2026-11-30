@@ -65,6 +65,7 @@ export interface TaskUseCases {
   tasksWithPrs(): { taskId: string; prs: PrRef[]; }[];
   applyPrStatuses(taskId: string, patches: Map<string, Partial<PrRef>>): void;
   usage(): AgentUsage[] | Promise<AgentUsage[]>;
+  createdTask(req: CreateTaskRequest): TaskState | undefined;
   createTask(req: CreateTaskRequest): TaskState;
   followup(id: string, prompt: string, rawImages?: unknown, model?: string, effort?: string, permission?: string): TaskState;
   steer(id: string, text: string, rawImages?: unknown, model?: string, effort?: string, permission?: string): SteerResponse;

@@ -1259,14 +1259,20 @@ test("pins persist, broadcast, keep stable order and clear on archive without ac
 
 test("creation request IDs reconcile a lost response without another task or turn", async t => {
   let turns = 0;
+  let finishTurn!: () => void;
   const profiles: Array<string | undefined> = [];
   // Exercise the real admission path with a fake provider boundary.
   const backend: RunnerBackend = {
     listLive: async () => [],
-    agentRunner: agent => ({ agent, start(args) {
+    agentRunner: agent => ({ agent, start(args, emit) {
       profiles.push(args.providerHome);
       turns++;
-      return { done: new Promise<void>(() => {}), steer: () => false, interrupt: () => false,
+      return { done: new Promise<void>(resolve => {
+        finishTurn = () => {
+          emit({ taskId: args.taskId, sessionId: "test-session", kind: "result", payload: { is_error: false } });
+          resolve();
+        };
+      }), steer: () => false, interrupt: () => false,
         approve: () => false, answer: () => false, cancel() {} };
     } }),
   };
@@ -1302,8 +1308,12 @@ test("creation request IDs reconcile a lost response without another task or tur
   assert.equal((await post({ ...input, clientRequestId: "../invalid" })).status, 400);
   assert.equal(turns, 1);
   // Reconciliation uses durable task storage, not only the live service cache.
+  finishTurn();
+  await new Promise<void>(resolve => setImmediate(resolve));
   (f.service as unknown as { cache: Map<string, unknown> }).cache.clear();
   assert.equal((await post(input)).status, 201); assert.equal(turns, 1);
+  f.service.followup(first.taskId, "Continue");
+  assert.deepEqual(profiles, [directory, directory]);
 });
 
 test("Space base branch updates validate refs, persist, and affect only subsequent isolated worktrees", async t => {

@@ -19,6 +19,8 @@ export function taskRoutes({ service, admission }: Pick<HttpDependencies, "servi
       const input = c.req.valid("json");
       const receipt = admitDuringUpdate(c, admission, { kind: "create", input });
       if (receipt) return receipt;
+      const existing = service.createdTask(input);
+      if (existing) return c.json({ task: existing }, 201);
       const skills = await service.resolveSkills({ repoId: input.repoId, agent: input.agent, accountId: input.accountId }, input.skills);
       return c.json({ task: service.createTask({ ...input, skills }) }, 201);
     })

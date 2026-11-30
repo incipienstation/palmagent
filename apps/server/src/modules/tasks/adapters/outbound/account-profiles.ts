@@ -1,15 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { installationAccounts, type AgentKind, type TaskAccounts, type TaskAccountChange } from "@palmagent/shared";
+import { z } from "zod";
+import { AGENT_KINDS, installationAccounts, type TaskAccounts, type TaskAccountChange } from "@palmagent/shared";
 import { ApplicationError } from "../../../../kernel/errors.js";
 import { expandHome } from "../../../../platform/filesystem/paths.js";
 import { writePrivateFileAtomic } from "../../../../platform/filesystem/private-files.js";
 import type { AccountProfiles } from "../../application/ports/outbound/task-accounts.js";
 import { nativeHome } from "./native-session.js";
 
-interface Profile { id: string; agent: AgentKind; name: string; directory?: string; enabled: boolean }
-interface Saved { profiles: Profile[]; defaults: TaskAccounts["defaults"] }
+const profileSchema = z.object({
+  id: z.string().min(1), agent: z.enum(AGENT_KINDS), name: z.string().min(1),
+  directory: z.string().optional(), enabled: z.boolean(),
+}).refine(p => p.id === "local-" + p.agent ? p.directory === undefined : !!p.directory && isAbsolute(p.directory));
+const savedSchema = z.object({
+  profiles: z.array(profileSchema),
+  defaults: z.record(z.string(), z.partialRecord(z.enum(AGENT_KINDS), z.string().min(1))),
+});
+type Saved = z.infer<typeof savedSchema>;
 const invalid = (message: string) => new ApplicationError("bad_request", message);
 function readable(path: string) {
   try { return statSync(path).isDirectory(); } catch { return false; }
@@ -21,12 +29,12 @@ export class LocalAccountProfiles implements AccountProfiles {
   constructor(dataDir: string) { this.path = join(dataDir, "task-accounts.json"); }
   private read(): Saved {
     let saved: Saved = { profiles: [], defaults: {} };
-    try { saved = JSON.parse(readFileSync(this.path, "utf8")); }
+    try { saved = savedSchema.parse(JSON.parse(readFileSync(this.path, "utf8"))); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new ApplicationError("service_unavailable", "Cannot read account settings.");
     }
     for (const account of installationAccounts().accounts) {
-      if (!saved.profiles.some(profile => profile.id === account.id)) saved.profiles.push(account);
+      if (!saved.profiles.some(profile => profile.id === account.id)) saved.profiles.push({ id: account.id, agent: account.agent, name: account.name, enabled: true });
     }
     return saved;
   }
