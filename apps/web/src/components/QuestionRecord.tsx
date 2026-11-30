@@ -1,0 +1,44 @@
+import { useState } from "react";
+import { CircleHelp } from "lucide-react";
+import type { AskQuestion, QuestionAnswer } from "@palmagent/shared";
+import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle } from "./ui/trace";
+
+export function QuestionRecord({ questions = [], submission, expanded, onToggle }: {
+  questions?: AskQuestion[];
+  submission?: Record<string, unknown>;
+  expanded?: boolean;
+  onToggle?: () => void;
+}) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const answers: QuestionAnswer[] = Array.isArray(submission?.answers) ? submission.answers.slice() : [];
+  const response = typeof submission?.response === "string" ? submission.response.trim() : "";
+  const entries = questions.map(question => {
+    // Text-only histories can contain identical prompts. Consume each answer once.
+    const index = answers.findIndex(answer => answer.questionId && question.id
+      ? answer.questionId === question.id : answer.question === question.question);
+    const match = index >= 0 ? index : answers.findIndex(answer => !answer.questionId && !answer.question);
+    const answer = match >= 0 ? answers.splice(match, 1)[0] : undefined;
+    return { prompt: question.question, answer, options: question.options };
+  });
+  for (const answer of answers) entries.push({ prompt: answer.question, answer, options: [] });
+  const title = entries.length ? `Asked ${entries.length} ${entries.length === 1 ? "question" : "questions"}` : "Question request";
+  return <Trace className="mb-3">
+    <TraceCollapsible open={expanded ?? localOpen} onOpenChange={onToggle ?? setLocalOpen}>
+      <TraceCollapsibleTrigger className="min-h-11">
+        <TraceLine><TraceIcon><CircleHelp /></TraceIcon><TraceTitle>{title}</TraceTitle></TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent>
+        <dl className="flex flex-col gap-2 text-sm whitespace-pre-wrap wrap-anywhere">
+          {entries.map(({ prompt, answer, options }, index) => <div key={index}>
+            <dt>{prompt || `Question ${index + 1}`}</dt>
+            <dd className="text-foreground">{submission
+              ? [...(answer?.selected ?? []), answer?.notes].filter(Boolean).join("\n") || (response ? undefined : "(skipped)")
+              : options.map(option => option.label).join(" · ")}</dd>
+          </div>)}
+        </dl>
+        {response && <p className="text-sm whitespace-pre-wrap wrap-anywhere text-foreground">{response}</p>}
+        {!entries.length && submission && !response && <p className="text-sm">(skipped)</p>}
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  </Trace>;
+}
