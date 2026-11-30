@@ -3,7 +3,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { once } from 'node:events';
+import { on, once } from 'node:events';
 import test from 'node:test';
 import { checkoutBusy, finishTask } from '../finish-task.mjs';
 
@@ -112,22 +112,15 @@ for (const reason of ['dirty', 'wrong-branch', 'diverged', 'process']) {
 
 test('rejects primary, wrong PR, and invocation inside the target before mutation', t => {
   const f = fixture(t);
-  assert.throws(() => finishTask({ ...f.options, worktree: f.primary }), /registered manual/);
-  assert.throws(() => finishTask({ ...f.options, cwd: f.worktree }), /outside/);
+  for (const apply of [false, true]) {
+    assert.throws(() => finishTask({ ...f.options, worktree: f.primary, apply }), /registered manual/);
+    assert.throws(() => finishTask({ ...f.options, cwd: f.worktree, apply }), /outside/);
+  }
   for (const patch of [{ state: 'OPEN' }, { baseRefName: 'main' }, { headRefName: 'feature/other' }, { isCrossRepository: true }]) {
     assert.throws(() => finishTask({ ...f.options, pr: { ...f.options.pr, ...patch }, apply: true }), /PR must/);
   }
   assert.equal(f.git(f.primary, 'rev-parse', 'HEAD'), f.base);
   assert(existsSync(f.worktree));
-});
-
-test('detects a real process holding a task checkout', { skip: process.platform !== 'linux' }, async t => {
-  const f = fixture(t);
-  const child = spawn(process.execPath, ['-e', 'console.log("ready"); setInterval(() => {}, 1000)'], { cwd: f.worktree, stdio: ['ignore', 'pipe', 'ignore'] });
-  t.after(() => child.kill());
-  await once(child.stdout, 'data');
-  assert.match(checkoutBusy(f.worktree), /process \d+ uses checkout/);
-  child.kill(); await once(child, 'close');
 });
 
 for (const mode of ['Codex tool host', 'reviewed passive PID']) {
@@ -162,17 +155,19 @@ for (const mode of ['Codex tool host', 'reviewed passive PID']) {
 }
 
 test('reviewed passive PID retains repository argument references through relative paths and symlinks', { skip: process.platform !== 'linux' }, async t => {
-  const f = fixture(t);
-  const external = mkdtempSync(join(tmpdir(), 'palmagent-external-'));
-  t.after(() => rmSync(external, { recursive: true, force: true }));
-  const alias = join(external, 'source=alias');
-  symlinkSync(join(f.primary, '.gitignore'), alias);
-  for (const argument of ['.gitignore', `--input=${alias}`]) {
+  const root = mkdtempSync(join(tmpdir(), 'palmagent-arguments-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const checkout = join(root, 'checkout');
+  mkdirSync(checkout);
+  writeFileSync(join(checkout, 'source.txt'), 'source');
+  const alias = join(root, 'source=alias');
+  symlinkSync(join(checkout, 'source.txt'), alias);
+  for (const argument of ['source.txt', `--input=${alias}`]) {
     const child = spawn(process.execPath, ['-e', 'console.log("ready"); setInterval(() => {}, 1000)', '--', argument],
-      { cwd: f.primary, stdio: ['ignore', 'pipe', 'ignore'] });
+      { cwd: checkout, stdio: ['ignore', 'pipe', 'ignore'] });
     t.after(() => child.kill());
     await once(child.stdout, 'data');
-    assert.match(checkoutBusy(f.primary, { primary: true, passivePrimaryPids: [child.pid] }), /arguments/);
+    assert.match(checkoutBusy(checkout, { primary: true, passivePrimaryPids: [child.pid] }), /arguments/);
     child.kill(); await once(child, 'close');
   }
 });
@@ -189,22 +184,30 @@ test('an unrelated process title containing a whole command line is not a reposi
   child.kill(); await once(child, 'close');
 });
 
-test('detects a process holding a worktree file from another cwd', { skip: process.platform !== 'linux' }, async t => {
+test('active task cwd and open files retain the task while develop advances', { skip: process.platform !== 'linux' }, async t => {
   const f = fixture(t);
   const child = spawn(process.execPath, ['-e', `
-    process.stdin.once('data', path => {
-      require('node:fs').openSync(path.toString(), 'r');
-      console.log('ready');
-      setInterval(() => {}, 1000);
+    process.on('message', () => {
+      require('node:fs').openSync('task.txt', 'r');
+      process.chdir(require('node:os').tmpdir());
+      process.send('holding file');
     });
-  `], { cwd: f.primary, stdio: ['pipe', 'pipe', 'ignore'] });
-  t.after(() => child.kill());
-  // Send the filename through stdin so only the open descriptor identifies the worktree.
-  child.stdin.end(join(f.worktree, 'task.txt'));
-  await once(child.stdout, 'data');
-  assert.match(checkoutBusy(f.worktree), /process \d+ uses checkout/);
-  const reports = finishTask({ ...f.options, apply: true, busy: checkoutBusy });
+    process.send('ready');
+  `], { cwd: f.worktree, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+  const messages = on(child, 'message', { close: ['close'] });
+  const closed = once(child, 'close');
+  t.after(async () => { child.kill(); await closed; });
+  assert.equal((await messages.next()).value?.[0], 'ready');
+
+  const apply = () => finishTask({ ...f.options, apply: true, busy: checkoutBusy });
+  apply();
+  assert(existsSync(f.worktree));
+  assert.equal(f.git(f.primary, 'rev-parse', 'HEAD'), f.merge);
+
+  // After chdir the open descriptor is the only reference to the task checkout.
+  child.send('leave checkout');
+  assert.equal((await messages.next()).value?.[0], 'holding file');
+  const reports = apply();
   assert(reports.some(line => line.startsWith('RETAIN .harness/worktrees/task:')));
   assert(existsSync(f.worktree));
-  child.kill(); await once(child, 'close');
 });
