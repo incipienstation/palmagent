@@ -117,7 +117,7 @@ class ExecutionHandle implements RunHandle {
     return this.deliveredCommand({ kind: "send", text, images, messageId, skills }, messageId);
   };
   steer = (text: string, images?: StartArgs["images"]) => this.record.args.agent === "claude" && this.command({ kind: "steer", text, images }) !== "rejected";
-  interrupt = () => this.record.args.agent === "claude" && this.command({ kind: "interrupt" }) !== "rejected";
+  interrupt = () => this.record.args.agent !== "codex" && this.command({ kind: "interrupt" }) !== "rejected";
   approve = (decision: string, scope?: string, requestId?: string) => this.command({ kind: "approve", decision, scope, requestId }) !== "rejected";
   answer: RunHandle["answer"] = async (answer) =>
     await this.deliveredCommand({ kind: "answer", answer }, `answer:${answer.requestId}:${randomUUID()}`) === "delivered";

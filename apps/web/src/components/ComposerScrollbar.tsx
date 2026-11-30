@@ -38,7 +38,7 @@ export function ComposerScrollbar({ textarea, value }: { textarea: RefObject<HTM
   return <div ref={track} role="scrollbar" aria-label="Scroll message" aria-controls={textarea.current?.id}
     aria-orientation="vertical" aria-valuemin={0} aria-valuemax={Math.round(metrics.max)} aria-valuenow={Math.round(metrics.top)}
     hidden={!metrics.max || !travel} tabIndex={0}
-    className="composer-scrollbar absolute inset-y-2 right-0 w-2.5 touch-none select-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    className="absolute inset-y-2 right-0 w-(--scrollbar-size) touch-none select-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring forced-colors:focus-visible:outline-1"
     onPointerDown={event => {
       if (event.button !== 0 || !textarea.current) return;
       event.preventDefault();
@@ -66,7 +66,7 @@ export function ComposerScrollbar({ textarea, value }: { textarea: RefObject<HTM
         el.scrollTop = positions[event.key]!;
       }
     }}>
-    <div aria-hidden="true" className="composer-scrollbar-thumb absolute inset-x-px rounded-full bg-border"
+    <div aria-hidden="true" className="scrollbar-thumb absolute inset-e-px inset-s-0.5"
       style={{ height: metrics.thumb, transform: `translateY(${offset}px)` }} />
   </div>;
 }

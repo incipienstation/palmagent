@@ -1,4 +1,4 @@
-import { TURN_RESULT_MISSING, codexSandbox, sampledAgentInput } from "@palmagent/shared";
+import { CLI_DEFAULT_PERMISSION, TURN_RESULT_MISSING, codexSandbox, sampledAgentInput } from "@palmagent/shared";
 import type { AgentEventKind, AgentEventPayloads } from "@palmagent/shared";
 import type { InputAttachment, QuestionRequest } from "@palmagent/shared";
 import type { Emit, RawEvent, StartArgs } from "../../domain/execution.js";
@@ -34,12 +34,14 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
   const pending = new Map<string, { resolve: (s: "delivered" | "rejected" | "unknown") => void; timer: ReturnType<typeof setTimeout> }>();
   const questions = new Map<string, QuestionRequest>();
   if (reattach && args.pendingInput) questions.set(args.pendingInput.requestId, args.pendingInput);
+  let approval = reattach ? args.pendingApproval : undefined;
   const permission = args.permission;
+  const inherited = permission === CLI_DEFAULT_PERMISSION;
   const { mode: sandbox, network } = codexSandbox(permission);
   const proc = reattach ? backend.attach(taskId, 0) : backend.start({
     turnId: taskId, command: "codex", cwd: args.cwd,
-    argv: ["app-server", "--listen", "stdio://", "-c", 'approval_policy="never"',
-      "-c", `sandbox_mode=${JSON.stringify(sandbox)}`,
+    argv: ["app-server", "--listen", "stdio://",
+      ...(inherited ? [] : ["-c", 'approval_policy="never"', "-c", `sandbox_mode=${JSON.stringify(sandbox)}`]),
       ...(network ? ["-c", "sandbox_workspace_write.network_access=true"] : [])],
     ...(args.providerHome ? { env: { CODEX_HOME: args.providerHome } } : {}),
   });
@@ -49,6 +51,13 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
   }
   const write = (v: unknown) => proc.writeStdin(JSON.stringify(v) + "\n");
   const rpc = (id: string, method: string, params: unknown) => write({ jsonrpc: "2.0", id, method, params });
+  const openThread = (permissions: Record<string, unknown>) => {
+    rpc("session", args.resumeId ? "thread/resume" : "thread/start", {
+      ...(args.resumeId ? { threadId: args.resumeId } : {}), cwd: args.cwd, ...permissions,
+      ...(args.model ? { model: args.model } : {}),
+      ...(args.effort ? { config: { model_reasoning_effort: args.effort } } : {}),
+    });
+  };
   const event = <K extends AgentEventKind>(kind: K, payload: AgentEventPayloads[K], seq?: number) => emit({ taskId, sessionId, kind, payload } as RawEvent, seq);
   const delivery = (messageId: string, seq?: number) => {
     event("status", { subtype: "message_delivered", messageId }, seq);
@@ -74,11 +83,23 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
         completed = true; proc.closeStdin();
       } else if (ev.id === "initialize" && !reattach) {
         write({ jsonrpc: "2.0", method: "initialized", params: {} });
-        rpc("session", args.resumeId ? "thread/resume" : "thread/start", {
-          ...(args.resumeId ? { threadId: args.resumeId } : {}), cwd: args.cwd,
-          approvalPolicy: "never", sandbox, ...(args.model ? { model: args.model } : {}),
-          ...(args.effort ? { config: { model_reasoning_effort: args.effort } } : {}),
-        });
+        if (inherited && args.resumeId) {
+          // Resume restores the last turn's permissions. Ask this CLI to resolve its
+          // current account, workspace trust and permission profile without running a turn.
+          rpc("defaults", "thread/start", { cwd: args.cwd, ephemeral: true });
+        } else openThread(inherited ? {} : { approvalPolicy: "never", sandbox });
+      } else if (ev.id === "defaults" && !reattach) {
+        const defaults = ev.result;
+        rpc("unsubscribe-defaults", "thread/unsubscribe", { threadId: defaults.thread.id });
+        const profile = defaults.activePermissionProfile?.id;
+        const modes: Record<string, string> = { readOnly: "read-only", workspaceWrite: "workspace-write", dangerFullAccess: "danger-full-access" };
+        const mode = modes[defaults.sandbox?.type];
+        if ((!profile && !mode) || !defaults.approvalPolicy) {
+          event("error", { message: "Codex could not resolve the local permission settings for this conversation." }, seq);
+          completed = true; proc.closeStdin(); return;
+        }
+        openThread({ ...(profile ? { permissions: profile } : { sandbox: mode }),
+          approvalPolicy: defaults.approvalPolicy, approvalsReviewer: defaults.approvalsReviewer });
       } else if (ev.id === "session") {
         sessionId = ev.result.thread.id;
         event("status", { subtype: "thread_started", providerTitle: ev.result.thread.name }, seq);
@@ -92,7 +113,8 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
       }
       return;
     }
-    if (p.threadId && sessionId && p.threadId !== sessionId) return;
+    const sourceThread = p.threadId ?? p.thread?.id;
+    if (sourceThread && sessionId && sourceThread !== sessionId) return;
     switch (ev.method) {
       case "thread/started":
         sessionId = p.thread.id; event("status", { subtype: "thread_started", providerTitle: p.thread.name }, seq); break;
@@ -144,12 +166,27 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
       case "error": event("error", { message: p.error?.message ?? p.message }, seq); break;
       case "item/commandExecution/requestApproval":
       case "item/fileChange/requestApproval":
-        write({ jsonrpc: "2.0", id: ev.id, result: { decision: "decline" } }); break;
+      case "item/permissions/requestApproval": {
+        if (typeof ev.id !== "string" && typeof ev.id !== "number") break;
+        if (reattach && seq <= (args.resumeFromSeq ?? 0)) break;
+        const grant = ev.method === "item/permissions/requestApproval";
+        if (!inherited || approval || questions.size || completed) {
+          write({ jsonrpc: "2.0", id: ev.id, result: grant ? { permissions: {} } : { decision: "decline" } });
+          break;
+        }
+        approval = { requestId: JSON.stringify(ev.id), tool: grant ? "permissions" :
+          ev.method === "item/fileChange/requestApproval" ? "file_change" : "bash", input: p, reason: p.reason };
+        event("approval_request", approval, seq);
+        break;
+      }
       case "item/tool/requestUserInput": {
         if (typeof ev.id !== "string" && typeof ev.id !== "number") break;
         // Encode the RPC id without losing whether it was numeric or a string.
         const requestId = JSON.stringify(ev.id);
         if (reattach && seq <= (args.resumeFromSeq ?? 0)) break;
+        if (approval) {
+          write({ jsonrpc: "2.0", id: ev.id, result: { answers: {} } }); break;
+        }
         if (!Array.isArray(p.questions)) break;
         const question: QuestionRequest = { requestId, questions: p.questions.map((q: any) => ({
           id: q.id, question: q.question, header: q.header, options: q.options ?? [],
@@ -161,7 +198,10 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
       case "serverRequest/resolved": {
         const requestId = JSON.stringify(p.requestId);
         questions.delete(requestId);
-        event("status", { subtype: "input_resolved", requestId }, seq);
+        if (approval?.requestId === requestId) {
+          approval = undefined;
+          event("status", { subtype: "approval_resolved", requestId }, seq);
+        } else event("status", { subtype: "input_resolved", requestId }, seq);
         break;
       }
     }
@@ -174,7 +214,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
     if (!completed) event("error", { code: TURN_RESULT_MISSING, message: "Codex exited before a terminal turn result." });
     event("status", { subtype: "process_exit", code }); resolve();
   }));
-  if (!reattach) rpc("initialize", "initialize", { clientInfo: { name: "palmagent", version: "1.0.0" }, capabilities: {} });
+  if (!reattach) rpc("initialize", "initialize", { clientInfo: { name: "palmagent", version: "1.0.0" }, capabilities: inherited && args.resumeId ? { experimentalApi: true } : {} });
   return {
     send: (text, images, messageId, skills) => {
       if (compacting) return Promise.resolve("rejected");
@@ -189,7 +229,17 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
     },
     steer: () => false,
     interrupt: () => !!turnId && !completed && rpc(`stop:${turnId}`, "turn/interrupt", { threadId: sessionId, turnId }),
-    approve: () => false,
+    approve: (decision, _scope, requestId) => {
+      if (!approval || requestId !== approval.requestId || completed || !proc.stdinWritable()) return false;
+      const allowed = decision === "approve";
+      const input = approval.input as { permissions?: unknown };
+      const result = approval.tool === "permissions"
+        ? { permissions: allowed ? input.permissions : {}, scope: "turn" }
+        : { decision: allowed ? "accept" : "decline" };
+      if (!write({ jsonrpc: "2.0", id: JSON.parse(requestId), result })) return false;
+      approval = undefined;
+      return true;
+    },
     answer: (req) => {
       const question = questions.get(req.requestId);
       if (!question || completed || !proc.stdinWritable()) return false;

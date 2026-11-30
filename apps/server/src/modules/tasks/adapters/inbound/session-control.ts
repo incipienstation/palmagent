@@ -2,22 +2,36 @@ import { request } from "node:http";
 import { lstatSync } from "node:fs";
 import { sessionSocket } from "../../../../platform/ipc/session-socket.js";
 export { sessionSocket } from "../../../../platform/ipc/session-socket.js";
+import type { TerminalSession } from "@palmagent/shared/terminals";
 import type { DispatchSessionRequest } from "@palmagent/shared";
 
-export function localSessionRequest(dataDir: string, body: DispatchSessionRequest): Promise<{ task: { taskId: string; sessionControl?: { owner: string; connection?: string; error?: string } } }> {
+type DispatchResult = { task: { taskId: string; sessionControl?: { owner: string; connection?: string; error?: string } } };
+type TerminalDestination = Pick<TerminalSession, "id" | "title" | "taskId" | "repoId">;
+
+export function localSessionRequest(directory: string, body: DispatchSessionRequest) {
+  return controlRequest<DispatchResult>(directory, "/dispatch", body);
+}
+
+export function localTerminalDestination(directory: string, id: string) {
+  return controlRequest<{ terminal: TerminalDestination | null }>(directory, `/terminals/${id}/continuation`, undefined, { terminal: null });
+}
+
+function controlRequest<T>(dataDir: string, path: string, body?: DispatchSessionRequest, onNotFound?: T): Promise<T> {
   return new Promise((resolve, reject) => {
     const stat = lstatSync(sessionSocket(dataDir));
     if (!stat.isSocket() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0) throw new Error("Session control socket must be private and owned by this account");
-    const req = request({ socketPath: sessionSocket(dataDir), path: "/dispatch", method: "POST", headers: { "content-type": "application/json" }, timeout: 10_000 }, (res) => {
+    const req = request({ socketPath: sessionSocket(dataDir), path, method: body ? "POST" : "GET", headers: { "content-type": "application/json" }, timeout: 10_000 }, (res) => {
       let text = "";
       res.on("data", (chunk) => { text += chunk; if (text.length > 1_000_000) req.destroy(new Error("Control response too large")); });
+      res.on("error", reject);
       res.on("end", () => {
+        if (res.statusCode === 404 && onNotFound !== undefined) { resolve(onNotFound); return; }
         try { const value = JSON.parse(text); if (res.statusCode !== 200) reject(new Error(value.error ?? "Session dispatch failed")); else resolve(value); }
         catch (error) { reject(error); }
       });
     });
     req.on("timeout", () => req.destroy(new Error("Local session control timed out")));
     req.on("error", reject);
-    req.end(JSON.stringify(body));
+    req.end(body && JSON.stringify(body));
   });
 }

@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk/core";
-import { normalizePermission, type InputAttachment } from "@palmagent/shared";
+import { CLI_DEFAULT_PERMISSION, normalizePermission, type InputAttachment } from "@palmagent/shared";
 import { expandHome } from "../../../../platform/filesystem/paths.js";
 import type { AgentRunner } from "../../application/ports/outbound/provider-process.js";
 import type { RunHandle } from "../../domain/run-handle.js";
 import { buildClaudeUserMessage, claudeSkillPrompt } from "./claude-messages.js";
 import { ClaudeSdkPermissions } from "./claude-sdk-permissions.js";
+import { ClaudeBackgroundWork } from "./claude-background.js";
 import { claudeOutput } from "./claude-output.js";
 import { findAgentExecutable } from "./agent-installations.js";
 
@@ -29,6 +30,7 @@ export const claudeSdkRunner: AgentRunner = {
     let sessionId = args.resumeId;
     const abort = new AbortController();
     const input = new PassThrough({ objectMode: true });
+    const background = new ClaudeBackgroundWork();
     const project = claudeOutput(args);
     const permissions = new ClaudeSdkPermissions(event => emit({ ...event, taskId, sessionId }));
 
@@ -46,7 +48,7 @@ export const claudeSdkRunner: AgentRunner = {
           abortController: abort, canUseTool: permissions.request, includePartialMessages: true,
           systemPrompt: { type: "preset", preset: "claude_code" }, settingSources: ["user", "project", "local"],
           // Forward the installed CLI's permission vocabulary (including manual) verbatim.
-          extraArgs: { "permission-mode": mode, ...(args.effort ? { effort: args.effort } : {}),
+          extraArgs: { ...(mode === CLI_DEFAULT_PERMISSION ? {} : { "permission-mode": mode }), ...(args.effort ? { effort: args.effort } : {}),
             ...(args.interactive && !compacting ? { "replay-user-messages": null } : {}) },
           allowDangerouslySkipPermissions: mode === "bypassPermissions",
           stderr: text => emit({ taskId, sessionId, kind: "status", payload: { subtype: "stderr", text } }),
@@ -76,7 +78,7 @@ export const claudeSdkRunner: AgentRunner = {
     }
     function closeAfterResult() {
       clearTimeout(closeTimer);
-      closeTimer = setTimeout(() => input.end(), 1500);
+      closeTimer = setTimeout(() => background.whenDone(() => input.end()), 1500);
       closeTimer.unref();
     }
     // Either the interrupted turn's result or the SDK interrupt receipt can arrive
@@ -89,6 +91,7 @@ export const claudeSdkRunner: AgentRunner = {
     }
     function replaceTurn(text: string, images: InputAttachment[] | undefined, id: string, resolve: (r: Receipt) => void) {
       if (compacting || stopping || closed || input.writableEnded || delivery) return false;
+      background.cancelWait();
       clearTimeout(closeTimer);
       const timer = setTimeout(() => { settle("unknown"); if (idle) closeAfterResult(); }, 15_000);
       timer.unref();
@@ -114,17 +117,24 @@ export const claudeSdkRunner: AgentRunner = {
             if (message.uuid === delivery?.id) settle("delivered");
           }
           project(message, sessionId, emit);
+          if (!compacting && !stopping && background.observe(message)) {
+            idle = false;
+            clearTimeout(closeTimer);
+            emit({ taskId, sessionId, kind: "status", payload: { subtype: "turn_started" } });
+          }
           if (message.type === "result") {
             idle = true;
-            if (compacting) input.end();
+            if (compacting || stopping) input.end();
             else if (delivery && !delivery.sent) dispatchFollowup();
             else closeAfterResult();
           }
         }
+        if (!stopping && background.pending) throw new Error("Claude disconnected during background work.");
       } catch (error) {
         code = 1;
         if (!abort.signal.aborted) emit({ taskId, sessionId, kind: "error", payload: { message: String(error) } });
       } finally {
+        background.cancelWait();
         closed = true;
         clearTimeout(closeTimer);
         settle("unknown");
@@ -143,6 +153,7 @@ export const claudeSdkRunner: AgentRunner = {
       steer: (text, images) => replaceTurn(text, images, randomUUID(), () => {}),
       interrupt() {
         if (closed || stopping) return false;
+        background.cancelWait();
         stopping = true;
         settle(delivery?.sent ? "unknown" : "rejected");
         clearTimeout(closeTimer);
@@ -154,6 +165,7 @@ export const claudeSdkRunner: AgentRunner = {
       approve: (decision, _scope, requestId) => permissions.approve(decision, requestId),
       answer: answer => permissions.answer(answer),
       cancel() {
+        background.cancelWait();
         stopping = true;
         settle(delivery?.sent ? "unknown" : "rejected");
         abort.abort();

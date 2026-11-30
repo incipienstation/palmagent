@@ -40,6 +40,8 @@
   --input: #d5d5d5;
   --ring: var(--brand-primary);
   --radius: 0.625rem;
+  --scrollbar-size: 0.625rem;
+  --scrollbar-thumb: color-mix(in srgb, var(--muted-foreground) 80%, var(--background));
 
   /* app-accent palette */
   --color-strong: #171717;
@@ -252,7 +254,26 @@
   height: var(--app-height, 100dvh);
 }
 
+/* Panels use ScrollArea. Native editing controls and constrained dialogs keep
+   their own scroll owner and share the same palette. */
+@utility native-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+@utility scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: var(--scrollbar-thumb);
+  @media (forced-colors: active) {
+    background-color: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
 @layer base {
+  textarea {
+    @apply native-scrollbar;
+  }
   * {
     @apply border-border outline-ring/50;
   }
@@ -299,10 +320,6 @@
 }
 .composer-input::-webkit-scrollbar {
   display: none;
-}
-@media (forced-colors: active) {
-  .composer-scrollbar-thumb { background: CanvasText; forced-color-adjust: none; }
-  .composer-scrollbar:focus-visible { outline: 1px solid Highlight; }
 }
 
 .composer-input::placeholder {

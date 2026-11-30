@@ -7,7 +7,7 @@ import { recoverTaskExecutions } from "./recover-tasks.js";
 import { TaskExecution } from "./task-execution.js";
 import { turnFailed, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskUseCases } from "../ports/inbound/task-use-cases.js";
-import { AGENT_HOOK_STOPPED, isClosedTaskStatus, compactUnavailableReason, type CompactTaskRequest } from "@palmagent/shared";
+import { AGENT_KINDS, AGENT_HOOK_STOPPED, isClosedTaskStatus, compactUnavailableReason, type CompactTaskRequest } from "@palmagent/shared";
 import { sanitizeImages } from "../attachments/image-input.js";
 import type { SkillContext, SkillSelection, VoiceClientTimings } from "@palmagent/shared";
 import { MessageController } from "./message-controller.js";
@@ -547,7 +547,7 @@ export class TaskService implements PrStatusSink {
     const ticket = Symbol();
     const groups = new Map<string, { agent: AgentKind; home: string; tasks: TaskState[] }>();
     for (const task of tasks) {
-      if (!task.sessionId || !task.worktreePath || task.title) continue;
+      if (task.agent === "antigravity" || !task.sessionId || !task.worktreePath || task.title) continue;
       const home = task.sessionControl?.home ?? this.nativeSession.home(task.agent);
       const key = JSON.stringify([task.agent, home]);
       const group = groups.get(key) ?? { agent: task.agent, home, tasks: [] };
@@ -586,6 +586,7 @@ export class TaskService implements PrStatusSink {
 
   handoff(id: string): SessionHandoffResponse {
     const task = this.getTask(id);
+    if (task.agent === "antigravity") throw conflict("Shell handoff is unavailable for Antigravity tasks.");
     if (this.retainedTurns) {
       if (this.nativeAction(task, "handoff") === "resumeCommand") return {task, command: this.nativeSession.resumeCommand(task)};
     } else {
@@ -949,7 +950,7 @@ export class TaskService implements PrStatusSink {
     if (existing) return existing;
     const requestedId = req.clientRequestId ? `t_${req.clientRequestId}` : undefined;
     this.assertTaskAdmission();
-    if (req?.agent !== "claude" && req?.agent !== "codex") throw badRequest("agent must be 'claude' or 'codex'");
+    if (!AGENT_KINDS.includes(req?.agent)) throw badRequest("Unknown task agent");
     if (!req.prompt) throw badRequest("prompt is required");
     const images = sanitizeImages(req.images);
     const repo = this.spaces.findRepo(req.repoId);
@@ -1299,6 +1300,13 @@ export class TaskService implements PrStatusSink {
     if (event.kind === "status") {
       const p = event.payload as { subtype?: string; messageId?: string; requestId?: string };
       if (p.subtype === "message_delivered" && p.messageId) this.messages.delivered(task.taskId, p.messageId);
+      if (p.subtype === "approval_resolved" && p.requestId && task.pendingApproval?.requestId === p.requestId) {
+        const status = task.status === "awaiting_approval" ? "running" : task.status;
+        this.commitTask(task, { pendingApproval: undefined, status, updatedAt: now }, () => {
+          this.metadata.setTaskPendingApproval(task.taskId, undefined, now);
+          this.metadata.setTaskStatus(task.taskId, status, task.interrupted, now);
+        });
+      }
       if ((p.subtype === "answer" || p.subtype === "input_resolved") && p.requestId) this.resolveInput(task, p.requestId);
     }
 

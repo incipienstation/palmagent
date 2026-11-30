@@ -9,7 +9,7 @@ import type { AgentKind } from "./events.js";
 // is an opaque string (see `Permission` in task.ts) — exactly like `model`.
 
 export interface PermissionOption {
-  value: string; // wire value — also the CLI-native token the adapter maps
+  value: string; // persisted selection
   label: string; // short label for the picker
   description: string; // plain-language effect shown beside the value
   danger?: boolean; // no-guardrails tier — the UI flags it
@@ -19,14 +19,27 @@ export interface PermissionOption {
 // separate from adapter implementation so the UI can show provider vocabulary
 // without duplicating it in each form.
 export const PERMISSION_CLI_FLAG: Record<AgentKind, string> = {
+  antigravity: "--mode",
   claude: "--permission-mode",
   codex: "--sandbox",
 };
 
+// Distinct from the historical Claude "default" value, which means "auto".
+export const CLI_DEFAULT_PERMISSION = "cli-default";
+const cliDefault: PermissionOption = {
+  value: CLI_DEFAULT_PERMISSION, label: "Default", description: "Use the permission settings from your local CLI configuration",
+};
+
 export const PERMISSIONS: Record<AgentKind, PermissionOption[]> = {
-  // Claude `--permission-mode` values, verbatim from the supported CLI lane:
-  // acceptEdits | auto | bypassPermissions | manual | dontAsk | plan.
+  antigravity: [
+    cliDefault,
+    { value: "accept-edits", label: "Accept edits", description: "Allow edits in the workspace without prompting" },
+    { value: "plan", label: "Plan", description: "Plan the task before executing changes" },
+    { value: "dangerously-skip-permissions", label: "Bypass", description: "Automatically approve all tool permission requests", danger: true },
+  ],
+  // Claude `--permission-mode` values, verbatim from the supported CLI lane.
   claude: [
+    cliDefault,
     { value: "plan", label: "Plan", description: "Explore only — proposes changes, makes none" },
     { value: "auto", label: "Auto", description: "Claude decides which low-risk actions can run automatically" },
     { value: "acceptEdits", label: "Accept edits", description: "Auto-applies edits in the workspace; other tools still gated" },
@@ -37,6 +50,7 @@ export const PERMISSIONS: Record<AgentKind, PermissionOption[]> = {
   // Codex `exec --sandbox` values, verbatim. Palmagent pins approval_policy to
   // "never" because exec has no approval channel; sandbox is the permission axis.
   codex: [
+    cliDefault,
     { value: "read-only", label: "Read-only", description: "Inspect files without workspace writes" },
     { value: "workspace-write", label: "Workspace", description: "Edit files inside the workspace sandbox" },
     { value: "danger-full-access", label: "Full access", description: "Disable the filesystem sandbox", danger: true },
@@ -47,6 +61,7 @@ export const PERMISSIONS: Record<AgentKind, PermissionOption[]> = {
 // fallback when a request omits permission. The conservative defaults remain
 // acceptEdits / workspace-write and must name values present above.
 export const DEFAULT_PERMISSION: Record<AgentKind, string> = {
+  antigravity: CLI_DEFAULT_PERMISSION,
   claude: "acceptEdits",
   codex: "workspace-write",
 };
@@ -56,6 +71,7 @@ export function defaultPermission(agent: AgentKind): string {
 }
 
 const LEGACY_PERMISSION: Record<AgentKind, Record<string, string>> = {
+  antigravity: {},
   claude: { default: "auto", readonly: "plan", "auto-edit": "acceptEdits", full: "bypassPermissions" },
   codex: { readonly: "read-only", "auto-edit": "workspace-write", full: "danger-full-access", "workspace-write-net": "workspace-write" },
 };

@@ -1,6 +1,7 @@
 import { Pending } from "@/components/ui/spinner";
 import { Pause, Play, Wrench, Shield, Crosshair, Clock3, ArrowRight } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { ScrollArea } from "../../components/ui/scroll-area";
 import { Alert } from "../../components/ui/alert";
 import { BOSS_TIME, ELITE_TIMES, EVOLUTIONS, EVOLUTION_KEYS, UPGRADE_KEYS, UPGRADES, WEAPON_SLOTS, isWeapon, weaponCount, upgradeGain, evolutionHint, type Upgrade, type EvolvingWeapon, SECTORS, ROBOTS, RELAY_SECONDS } from "./engine";
 import { EquipmentArt, RobotArt } from "./art";
@@ -41,27 +42,26 @@ export function SurvivorGame({ onExit, ...options }: GameSessionOptions & { onEx
       <div className="survivor-board relative mx-3 my-2 min-h-0 flex-1 overflow-hidden rounded-xl">
         <div ref={host} data-testid="survivor-arena" data-vaul-no-drag role="img" aria-label="Survival arena. Drag in the lower control area or use arrow keys. Weapons fire automatically." className="absolute inset-0 touch-none" />
         <MovementJoystick disabled={stopped} onMove={movePointer} />
-        {(!ready || reason || restart || inspecting || hud.hangar || hud.choices.length > 0 || hud.rewards.length > 0 || hud.hull <= 0 || hud.won) && <div className="survivor-overlay absolute inset-0 flex overflow-y-auto p-3" data-vaul-no-drag>
-          <div className="my-auto flex w-full flex-col gap-3 text-center">
-            {error ? <><div className="survivor-panel-art"><RobotArt /></div><strong>The game could not load.</strong><Button onClick={retry}>Retry game</Button></> : !ready ? <><div className="survivor-panel-art"><RobotArt /></div><p role="status"><Pending>Loading the scrapyard…</Pending></p></>
-              : restart ? <><div className="survivor-panel-art"><RobotArt /></div><p className="survivor-eyebrow">NEW RUN</p><strong>End this expedition?</strong><p className="survivor-caption">Recover {hud.retreatReward.parts} parts and {hud.retreatReward.mastery} mastery. This loadout will end; permanent upgrades stay.</p><Button onClick={retreat}>Return to hangar</Button><Button variant="outline" onClick={() => setRestart(false)}>Keep this run</Button></>
-              : reason ? <><div className="survivor-panel-art"><RobotArt /></div><p className="survivor-eyebrow">EXPEDITION ON HOLD</p><strong>{reason}</strong>{!blockedReason && <Button onClick={resume}><Play data-icon="inline-start" />Continue playing</Button>}<Button variant="outline" onClick={onExit}>Exit game</Button></>
-              : hud.hangar ? <Hangar profile={hud.profile} settled={hud.settled} report={hud.report} onResume={() => hangar(false)} onRetreat={() => setRestart(true)} onLaunch={launch} onPurchase={purchase} onRobot={pickRobot} onSector={pickSector} onStarter={pickStarter} />
-              : inspecting ? <section aria-label="Loadout details" className="flex flex-col gap-3 text-left"><h2 className="text-center font-bold">Your loadout · {weaponCount(hud)}/{WEAPON_SLOTS} weapons</h2>
-                {UPGRADE_KEYS.filter(k => hud.upgrades[k] > 0).map(key => <div key={key} className="flex items-center gap-2"><span className="survivor-item-frame"><EquipmentArt kind={key} evolved={isEvolved(key)} /></span><div className="min-w-0"><strong>{equipmentName(key)} · {isEvolved(key) ? "FINAL" : `Lv ${hud.upgrades[key]}`}</strong><p className="survivor-caption">{isEvolved(key) ? EVOLUTIONS[key as EvolvingWeapon].detail : UPGRADES[key].detail}</p>{!isEvolved(key) && evolutionHint(key, hud) && <p className="survivor-caption">{evolutionHint(key, hud)}</p>}</div></div>)}
-                <Button onClick={() => setInspecting(false)}>Close loadout</Button>
-              </section>
-              : hud.won || hud.hull <= 0 ? <><div className="survivor-panel-art"><RobotArt boss={!hud.won} robot={hud.rig.robot} /></div><p className="survivor-eyebrow">{hud.won ? "MISSION COMPLETE" : "SIGNAL LOST"}</p><strong className="survivor-result-title">{hud.won ? "Warden defeated!" : "Hull depleted"}</strong><p>{hud.kills} enemies cleared · Level {hud.level}</p><div className="survivor-result-loadout">{UPGRADE_KEYS.filter(k => hud.upgrades[k] > 0).map(k => <span key={k} title={`${equipmentName(k)} ${isEvolved(k) ? "final evolution" : `level ${hud.upgrades[k]}`}`}><EquipmentArt kind={k} evolved={isEvolved(k)} /><small>{isEvolved(k) ? "FINAL" : hud.upgrades[k]}</small></span>)}</div><ExpeditionDebrief report={hud.report!} /><Button onClick={() => hangar(true)}>New expedition</Button></>
-              : hud.rewards.length ? <RewardChoices rewards={hud.rewards} onChoose={claim} />
-              : <section aria-label="Choose an upgrade" className="flex flex-col gap-2">
-                <div className="survivor-upgrade-heading"><p className="survivor-eyebrow">LEVEL {hud.level} / UPGRADE READY</p><h2>Build your loadout</h2><p className="survivor-caption">{weaponCount(hud)}/{WEAPON_SLOTS} weapons equipped. Supports use no weapon slots.</p></div>
-                {hud.choices.map(key => <Button variant="outline" key={key} className="survivor-upgrade h-auto min-h-24 justify-start gap-2 whitespace-normal p-2 text-left" onClick={() => choose(key)}>
-                  <span className="survivor-item-frame"><EquipmentArt kind={key} /></span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1"><span className="survivor-item-meta">{hud.upgrades[key] === 0 ? isWeapon(key) ? "NEW WEAPON / USES A SLOT" : "NEW SUPPORT" : `LV ${hud.upgrades[key]} → ${hud.upgrades[key] + 1}`}</span><span>{UPGRADES[key].name}</span><span className="survivor-caption">{upgradeGain(key, hud.upgrades[key])}</span><span className="survivor-caption">{evolutionHint(key, hud)}</span><span className="survivor-level-pips" aria-hidden="true">{Array.from({ length: UPGRADES[key].max }, (_, i) => <i key={i} data-filled={i < hud.upgrades[key]} data-next={i === hud.upgrades[key]} />)}</span></span>
-                </Button>)}
-              </section>}
-          </div>
-        </div>}
+        {(!ready || reason || restart || inspecting || hud.hangar || hud.choices.length > 0 || hud.rewards.length > 0 || hud.hull <= 0 || hud.won) && <ScrollArea className="survivor-overlay inset-0" style={{ position: "absolute" }} data-vaul-no-drag
+          viewportProps={{ className: "grid content-center-safe" }} contentClassName="flex flex-col gap-3 p-3 text-center">
+          {error ? <><div className="survivor-panel-art"><RobotArt /></div><strong>The game could not load.</strong><Button onClick={retry}>Retry game</Button></> : !ready ? <><div className="survivor-panel-art"><RobotArt /></div><p role="status"><Pending>Loading the scrapyard…</Pending></p></>
+            : restart ? <><div className="survivor-panel-art"><RobotArt /></div><p className="survivor-eyebrow">NEW RUN</p><strong>End this expedition?</strong><p className="survivor-caption">Recover {hud.retreatReward.parts} parts and {hud.retreatReward.mastery} mastery. This loadout will end; permanent upgrades stay.</p><Button onClick={retreat}>Return to hangar</Button><Button variant="outline" onClick={() => setRestart(false)}>Keep this run</Button></>
+            : reason ? <><div className="survivor-panel-art"><RobotArt /></div><p className="survivor-eyebrow">EXPEDITION ON HOLD</p><strong>{reason}</strong>{!blockedReason && <Button onClick={resume}><Play data-icon="inline-start" />Continue playing</Button>}<Button variant="outline" onClick={onExit}>Exit game</Button></>
+            : hud.hangar ? <Hangar profile={hud.profile} settled={hud.settled} report={hud.report} onResume={() => hangar(false)} onRetreat={() => setRestart(true)} onLaunch={launch} onPurchase={purchase} onRobot={pickRobot} onSector={pickSector} onStarter={pickStarter} />
+            : inspecting ? <section aria-label="Loadout details" className="flex flex-col gap-3 text-left"><h2 className="text-center font-bold">Your loadout · {weaponCount(hud)}/{WEAPON_SLOTS} weapons</h2>
+              {UPGRADE_KEYS.filter(k => hud.upgrades[k] > 0).map(key => <div key={key} className="flex items-center gap-2"><span className="survivor-item-frame"><EquipmentArt kind={key} evolved={isEvolved(key)} /></span><div className="min-w-0"><strong>{equipmentName(key)} · {isEvolved(key) ? "FINAL" : `Lv ${hud.upgrades[key]}`}</strong><p className="survivor-caption">{isEvolved(key) ? EVOLUTIONS[key as EvolvingWeapon].detail : UPGRADES[key].detail}</p>{!isEvolved(key) && evolutionHint(key, hud) && <p className="survivor-caption">{evolutionHint(key, hud)}</p>}</div></div>)}
+              <Button onClick={() => setInspecting(false)}>Close loadout</Button>
+            </section>
+            : hud.won || hud.hull <= 0 ? <><div className="survivor-panel-art"><RobotArt boss={!hud.won} robot={hud.rig.robot} /></div><p className="survivor-eyebrow">{hud.won ? "MISSION COMPLETE" : "SIGNAL LOST"}</p><strong className="survivor-result-title">{hud.won ? "Warden defeated!" : "Hull depleted"}</strong><p>{hud.kills} enemies cleared · Level {hud.level}</p><div className="survivor-result-loadout">{UPGRADE_KEYS.filter(k => hud.upgrades[k] > 0).map(k => <span key={k} title={`${equipmentName(k)} ${isEvolved(k) ? "final evolution" : `level ${hud.upgrades[k]}`}`}><EquipmentArt kind={k} evolved={isEvolved(k)} /><small>{isEvolved(k) ? "FINAL" : hud.upgrades[k]}</small></span>)}</div><ExpeditionDebrief report={hud.report!} /><Button onClick={() => hangar(true)}>New expedition</Button></>
+            : hud.rewards.length ? <RewardChoices rewards={hud.rewards} onChoose={claim} />
+            : <section aria-label="Choose an upgrade" className="flex flex-col gap-2">
+              <div className="survivor-upgrade-heading"><p className="survivor-eyebrow">LEVEL {hud.level} / UPGRADE READY</p><h2>Build your loadout</h2><p className="survivor-caption">{weaponCount(hud)}/{WEAPON_SLOTS} weapons equipped. Supports use no weapon slots.</p></div>
+              {hud.choices.map(key => <Button variant="outline" key={key} className="survivor-upgrade h-auto min-h-24 justify-start gap-2 whitespace-normal p-2 text-left" onClick={() => choose(key)}>
+                <span className="survivor-item-frame"><EquipmentArt kind={key} /></span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1"><span className="survivor-item-meta">{hud.upgrades[key] === 0 ? isWeapon(key) ? "NEW WEAPON / USES A SLOT" : "NEW SUPPORT" : `LV ${hud.upgrades[key]} → ${hud.upgrades[key] + 1}`}</span><span>{UPGRADES[key].name}</span><span className="survivor-caption">{upgradeGain(key, hud.upgrades[key])}</span><span className="survivor-caption">{evolutionHint(key, hud)}</span><span className="survivor-level-pips" aria-hidden="true">{Array.from({ length: UPGRADES[key].max }, (_, i) => <i key={i} data-filled={i < hud.upgrades[key]} data-next={i === hud.upgrades[key]} />)}</span></span>
+              </Button>)}
+            </section>}
+        </ScrollArea>}
       </div>
       {saveFailed && <Alert variant="warning" className="mx-3 w-auto shrink-0">Progress could not be saved. Keep this tab open.</Alert>}
       {!hud.hangar && <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2" data-vaul-no-drag>

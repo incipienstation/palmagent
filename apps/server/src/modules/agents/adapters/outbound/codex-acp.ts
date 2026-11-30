@@ -22,7 +22,7 @@ function prompt(text: string, images?: InputAttachment[], skills?: SkillSelectio
 const lifecycle = z.discriminatedUnion("method", [
   z.object({ method: z.literal("turn/started"), turnId: z.string() }),
   z.object({ method: z.literal("hook/completed"), turnId: z.string(), run: z.looseObject({ id: z.string(), status: z.literal("stopped") }) }),
-  z.object({ method: z.literal("thread/tokenUsage/updated"), tokenUsage: z.looseObject({ last: z.object({
+  z.object({ method: z.literal("thread/tokenUsage/updated"), tokenUsage: z.looseObject({ last: z.looseObject({
     inputTokens: z.number(), cachedInputTokens: z.number(), outputTokens: z.number() }) }) }),
   z.object({ method: z.enum(["item/started", "item/completed"]), messageId: z.string(), phase: z.string().nullish() }),
 ]);

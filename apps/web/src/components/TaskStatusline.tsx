@@ -1,9 +1,10 @@
+import { AGENT_NAMES } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { useId, useRef, useState, type RefObject } from "react";
 import { ChevronDown, Minimize2 } from "lucide-react";
-import { contextRemaining, type AccountLimits, type LimitWindow, type TaskState } from "@palmagent/shared";
+import { contextRemaining, type LimitWindow, type TaskState } from "@palmagent/shared";
 import { useTaskAccountLimits } from "../hooks/useTaskAccountLimits";
-import { AccountLimitDetails, duration, windowName, windowState } from "./AccountLimits";
+import { AccountLimitDetails, accountLimitGroups, duration, windowState } from "./AccountLimits";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Separator } from "./ui/separator";
@@ -26,16 +27,6 @@ function WindowSummary({ name, limit, now, stale }: { name: string; limit: Limit
   </span>;
 }
 
-function limitWindows(report: AccountLimits | null) {
-  if (!report || report.state !== "ready") return [];
-  const primary = report.agent === "codex" ? report.buckets[0] : undefined;
-  const windows = report.agent === "claude"
-    ? [{ name: "5h", limit: report.fiveHour }, { name: "Weekly", limit: report.sevenDay }]
-    : [{ name: windowName(primary?.primary?.windowMinutes ?? null, "Primary"), limit: primary?.primary },
-      { name: windowName(primary?.secondary?.windowMinutes ?? null, "Secondary"), limit: primary?.secondary }];
-  return windows.filter((entry): entry is { name: string; limit: LimitWindow } => !!entry.limit);
-}
-
 export function TaskStatusline({ task, compactionLabel, compactReason, onCompact, triggerRef }: {
   task: TaskState; compactionLabel?: string; compactReason?: string; onCompact: () => void; triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
@@ -45,28 +36,29 @@ export function TaskStatusline({ task, compactionLabel, compactReason, onCompact
   const [open, setOpen] = useState(false);
   const compactAfterClose = useRef(false);
   const stale = !!report && now - report.checkedAt > 360_000;
-  const available = limitWindows(report);
+  const [primary] = accountLimitGroups(report);
+  const available = primary?.windows ?? [];
   const lowWindows = available.filter(({ limit }) => windowState(limit, now, stale).low && limit.resetsAt !== null);
-  const primary = report?.state === "ready" && report.agent === "codex" ? report.buckets[0] : undefined;
   const usage = task.contextUsage;
   const remaining = compactionLabel ? null : contextRemaining(usage);
   const contextValue = remaining === null ? "—" : `${Number(remaining.toFixed(1))}%`;
   const contextLabel = remaining === null ? contextValue : `${contextValue} left`;
+  const accountTitle = `${AGENT_NAMES[task.agent]} account limits`;
   const accountLabel = !report ? failed ? "Limits unavailable" : <Pending>Checking limits…</Pending>
     : report.state !== "ready" ? report.state === "error" ? "Limits unavailable" : "Limits not reported"
-    : task.agent === "claude" ? "Claude account limits" : "Codex account credits";
+    : accountTitle;
   return <section aria-label="Session usage" className="min-w-0">
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button ref={triggerRef} variant="ghost" className="h-auto min-h-6 w-full justify-start rounded-xl px-1 py-0" aria-label="Usage details" aria-describedby={summaryId}>
           <span id={summaryId} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-xs font-normal text-muted-foreground">
-            {primary && primary.id !== "codex" && <span className="truncate">{primary.name}</span>}
             <span className="flex flex-wrap items-center gap-x-2">
-              {compactionLabel ? <span role="status" className="flex"><Pending>{compactionLabel}</Pending></span> : task.agent === "codex" && <span className="inline-flex items-center gap-1 whitespace-nowrap" aria-label={`Context ${contextLabel}`}>
+              {compactionLabel ? <span role="status" className="flex"><Pending>{compactionLabel}</Pending></span> : <span className="inline-flex items-center gap-1 whitespace-nowrap" aria-label={`Context ${contextLabel}`}>
                 <span>Context</span>
                 {remaining !== null && <AllowanceGauge remaining={remaining} />}
                 <span className={cn("tabular-nums", remaining !== null && "text-foreground")}>{contextValue}{remaining !== null && <span className="sr-only"> left</span>}</span>
               </span>}
+              {primary?.name && <span className="max-w-full truncate">{primary.name}</span>}
               {available.length ? <span className="inline-flex flex-wrap items-center gap-x-2">
                 <span className={stale ? undefined : "sr-only"}>{stale ? "Outdated" : "Remaining"}</span>
                 {available.map(({ name, limit }, index) => <WindowSummary key={index} name={name} limit={limit} now={now} stale={stale} />)}
@@ -88,19 +80,17 @@ export function TaskStatusline({ task, compactionLabel, compactReason, onCompact
         <SheetBody className="flex flex-col gap-4">
           <section aria-label="Session context" className="flex flex-col gap-3 text-sm">
             <h3 className="font-semibold">Session context</h3>
-            {task.agent === "codex" && <>
-              <p>{compactionLabel ? <Pending>{compactionLabel}</Pending> : remaining !== null ? `${Number(remaining.toFixed(1))}% context remaining` : usage?.stale ? "Waiting for an updated context reading." : "Context not reported yet."}</p>
-              {usage && <>
-                <p className="tabular-nums">{usage.stale || compactionLabel ? "Last reading: " : ""}{usage.usedTokens.toLocaleString()} / {usage.windowTokens?.toLocaleString() ?? "unknown"} tokens used</p>
-                <p className="text-muted-foreground">Updated {new Date(usage.updatedAt).toLocaleTimeString()}</p>
-              </>}
+            <p>{compactionLabel ? <Pending>{compactionLabel}</Pending> : remaining !== null ? `${contextValue} context remaining` : usage?.stale ? "Waiting for an updated context reading." : usage ? "Context capacity unknown." : "Context not reported yet."}</p>
+            {usage && <>
+              <p className="tabular-nums">{usage.stale || compactionLabel ? "Last reading: " : ""}{usage.usedTokens.toLocaleString()} / {usage.windowTokens?.toLocaleString() ?? "unknown"} tokens used</p>
+              <p className="text-muted-foreground">Updated {new Date(usage.updatedAt).toLocaleTimeString()}</p>
             </>}
             <Button variant="outline" disabled={!!compactReason} onClick={() => { compactAfterClose.current = true; setOpen(false); }}><Minimize2 data-icon="inline-start" />Compact context</Button>
             {compactReason && <p className="text-muted-foreground">{compactReason}</p>}
           </section>
           <Separator />
           <section aria-label="Account limits" className="flex flex-col gap-3">
-            <h3 className="text-sm font-semibold">{task.agent === "claude" ? "Claude" : "Codex"} account limits</h3>
+            <h3 className="text-sm font-semibold">{accountTitle}</h3>
             {report?.state === "ready" ? <>
               <p className="text-sm text-muted-foreground">Shared across sessions · Checked {new Date(report.checkedAt).toLocaleTimeString()}</p>
               <AccountLimitDetails report={report} now={now} />

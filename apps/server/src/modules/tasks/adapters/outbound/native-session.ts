@@ -1,6 +1,8 @@
 import { expandHome } from "../../../../platform/filesystem/paths.js";
 import { processIdentity } from "../../../../platform/process/identity.js";
 export { processIdentity } from "../../../../platform/process/identity.js";
+import { claudeMessageTokens } from "../../../../platform/process/claude-context.js";
+import { contextUsageStatus } from "@palmagent/shared";
 import type { AgentEventKind, AgentEventPayloads } from "@palmagent/shared";
 import { createHash } from "node:crypto";
 import { readdirSync, realpathSync } from "node:fs";
@@ -11,7 +13,7 @@ import { extractOutputImages } from "../../application/attachments/output-images
 import { claudeProjectDirectory } from "./claude-project-directory.js";
 import { scanTranscript } from "./native-transcript.js";
 
-export const nativeHome = (agent: AgentKind) => resolve(agent === "claude"
+export const nativeHome = (agent: AgentKind) => resolve(agent === "antigravity" ? join(homedir(), ".gemini", "antigravity-cli") : agent === "claude"
   ? (process.env.CLAUDE_CONFIG_DIR ? expandHome(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), ".claude"))
   : process.env.CODEX_HOME ?? join(homedir(), ".codex"));
 export const shellQuote = (text: string) => "'" + text.replaceAll("'", "'\\''") + "'";
@@ -72,6 +74,17 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
       emit("status", { subtype: "usage", usage: { last: { totalTokens: info.last_token_usage?.total_tokens }, modelContextWindow: info.model_context_window } });
     }
     if (task.agent === "codex" && row.type === "compacted") emit("status", { subtype: "context_compaction_started" });
+    if (task.agent === "claude" && !row.isSidechain && !row.parent_tool_use_id) {
+      if (row.type === "system" && row.subtype === "compact_boundary") emit("status", { subtype: "compact_boundary" });
+      if (row.type === "assistant") {
+        if (row.context_usage) {
+          emit("status", contextUsageStatus(row.context_usage.total_tokens, row.context_usage.raw_max_tokens));
+        } else if (row.message?.model && row.message.model !== "<synthetic>") {
+          const used = claudeMessageTokens(row.message.usage);
+          if (used !== undefined) emit("status", contextUsageStatus(used, null));
+        }
+      }
+    }
     // Codex response_item is canonical; event_msg repeats the same prose.
     if (task.agent === "codex" && row.type === "response_item") {
       const item = row.payload;

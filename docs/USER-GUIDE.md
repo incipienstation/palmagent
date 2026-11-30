@@ -63,7 +63,9 @@ Open **New task**, check the **Space** above the composer, and send your first
 message. Starting inside a Space selects it. From the global New task button, the last-used Space
 is shown; without one, choose a Space explicitly. Use the same picker to add a
 Space. Model, effort, permission, and optional Git worktree isolation are in the
-composer settings.
+composer settings. Choose **Permission → Default** to use the local CLI permission settings
+for the selected account and working directory. On an existing task, the selection
+applies when you send the next message while idle.
 
 Drafts are saved separately for each Space. Changing the target carries your text
 and attachments; if that Space has a draft, choose which to keep. Skills stay saved
@@ -304,26 +306,34 @@ reports installed versions outside those ranges.
 
 ## Agents and usage
 
-Open **Agents** to see Codex and Claude Code installed on the Palmagent host. Each
+Open **Agents** to see Codex, Claude Code, and Antigravity installed on the Palmagent host. Each
 agent has the same sections: installed and latest release versions, account
 limits, and activity recorded by Palmagent. Existing Usage bookmarks still work.
 
 Packaged Palmagent runs new Claude task turns through its bundled
 [Claude Agent ACP adapter](https://github.com/agentclientprotocol/claude-agent-acp)
 using ACP v1. It uses the host's installed `claude` executable, the task's selected
-Claude account, and its working directory. The **Don't ask** permission mode, manual
+Claude account, and its working directory. The **Default** and **Don't ask** permission modes, manual
 context compaction, and legacy runner sockets use the native Claude integration.
-Set `PALMAGENT_CLAUDE_TRANSPORT=native` on the execution host to use that integration
-for subsequent turns. Source runs select ACP when `claude-agent-acp` is on the host's
-`PATH`.
+Source runs select ACP when `claude-agent-acp` is on the host's `PATH`.
 
 Packaged Palmagent uses its bundled Codex ACP bridge for ordinary Codex task turns.
 It starts the installed `codex` in the selected account and workspace. The task's
-sandbox applies with approval set to `never`. Shell-connected shared sessions,
+explicit sandbox modes apply with approval set to `never`. **Default** uses the native
+integration to inherit sandbox and approval settings. Shell-connected shared sessions,
 Side Chat, manual compaction, slash commands and older workspace-with-network tasks
-use the native integration. Set `PALMAGENT_CODEX_TRANSPORT=native` on the execution
-host to select it for subsequent turns. Source runs use the workspace's pinned
+use the native integration. Source runs use the workspace's pinned
 `codex-acp` executable when it is on `PATH`.
+
+To use Antigravity, install the [official CLI](https://antigravity.google/docs/cli/tutorial/)
+on the host, run `agy` as the Palmagent installation owner, and sign in. In a new
+Task or agent routine, choose **antigravity** in the agent picker. The model picker
+lists the variants available through `agy models`. Palmagent uses `agy acp` for
+responses, tool activity, permission requests and follow-up turns in the same
+conversation. Select **Bypass** under **Permission** to have Antigravity approve all tool
+permission requests while this option is selected. Messages sent during a response wait in the Task queue. Use the
+current packaged execution host or the in-process development server. Update the CLI
+on the host with `agy update`.
 
 **Update** runs the native CLI updater after confirmation and verifies the
 installed version afterward. It requires Palmagent sign-in and a recognized

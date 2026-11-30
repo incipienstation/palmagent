@@ -7,7 +7,6 @@ import { delimiter, join, resolve, sep } from "node:path";
 import type { AgentInstallation, AgentKind } from "@palmagent/shared";
 import { writePrivateFileAtomic } from "../../../../platform/filesystem/private-files.js";
 
-const agents = ["claude", "codex"] as const;
 const versionPattern = /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/;
 const UpdateRecords = z.object({
   claude: z.object({ state: z.enum(["idle", "running", "succeeded", "failed"]), message: z.string().max(300).optional() }).optional(),
@@ -36,12 +35,13 @@ async function command(file: string, args: string[], env: NodeJS.ProcessEnv, tim
 }
 
 function environment(agent: AgentKind, home: string): NodeJS.ProcessEnv {
+  if (agent === "antigravity") return { ...process.env, NO_COLOR: "1" };
   return { ...process.env, NO_COLOR: "1", DISABLE_AUTOUPDATER: "1", [agent === "claude" ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME"]: home };
 }
 
 export function findAgentExecutable(agent: AgentKind | "claude-agent-acp" | "codex-acp"): string | undefined {
   for (const directory of (process.env.PATH ?? "").split(delimiter).filter(Boolean)) {
-    const candidate = resolve(directory, agent);
+    const candidate = resolve(directory, agent === "antigravity" ? "agy" : agent);
     try { accessSync(candidate, constants.X_OK); return candidate; } catch { /* next PATH entry */ }
   }
   return undefined;
@@ -53,6 +53,7 @@ export async function inspectAgentInstallation(agent: AgentKind, home: string): 
   try {
     const output = await command(file, ["--version"], environment(agent, home), 10_000);
     const version = output.match(/\b\d+\.\d+\.\d+(?:-[\w.-]+)?\b/)?.[0] ?? null;
+    if (agent === "antigravity") return { version, installation: "external", command: file };
     const target = await realpath(file);
     const nativeRoot = agent === "claude" ? join(homedir(), ".local", "share", "claude", "versions") : join(home, "packages", "standalone");
     const native = target.startsWith(`${nativeRoot}${sep}`) && version !== null;
@@ -61,6 +62,14 @@ export async function inspectAgentInstallation(agent: AgentKind, home: string): 
 }
 
 export async function latestAgentRelease(agent: AgentKind): Promise<string> {
+  if (agent === "antigravity") {
+    const arch = process.arch === "x64" ? "amd64" : process.arch === "arm64" ? "arm64" : undefined;
+    if (!arch) throw new Error("Unknown Antigravity platform");
+    const platform = process.platform === "win32" ? "windows" : process.platform;
+    const response = await fetch(`https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/${platform}_${arch}.json`, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error("Release lookup failed");
+    return z.object({ version: z.string().regex(versionPattern) }).parse(await response.json()).version;
+  }
   const url = agent === "codex" ? "https://releases.openai.com/codex/channels/latest"
     : "https://downloads.claude.ai/claude-code-releases/latest";
   const response = await fetch(url, { signal: AbortSignal.timeout(10_000), redirect: "error" });

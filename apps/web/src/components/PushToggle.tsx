@@ -1,6 +1,7 @@
 import { Pending } from "@/components/ui/spinner";
 import { useEffect, useId, useSyncExternalStore } from "react";
 
+import { Bell } from "lucide-react";
 import { FieldContent, FieldLabel } from "@/components/ui/field";
 import { Separator } from "@/components/ui/separator";
 import { SettingsField } from "./SettingsLayout";
@@ -26,6 +27,7 @@ export function PushToggle() {
     <>
       <Separator />
       <SettingsField>
+        <Bell aria-hidden="true" className="size-5 shrink-0" />
         <FieldContent>
           <FieldLabel variant="setting" htmlFor={id}>Push notifications</FieldLabel>
           {description && <p id={descriptionId} role="status" className="text-xs text-muted-foreground">{requestingPermission ? <Pending>{description}</Pending> : description}</p>}

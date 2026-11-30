@@ -41,18 +41,44 @@ test("Codex answers carry question identities and preserve input after delivery 
   await expect(page.getByRole("textbox", { name: "Written answer or additional context" })).toHaveValue("");
 });
 
-test("approval request keeps full details accessible beside explicit decisions", async ({ page }) => {
-  await page.goto("/#/task/t-await");
-  await expect(page.locator("[data-transcript-root] [data-approval-card]")).toHaveCount(1);
-  await expect(page.locator("[data-approval-card] code").filter({ hasText: "DROP TABLE legacy_events" })).toBeVisible();
-  const details = page.getByRole("button", { name: "Request details", exact: true });
-  await details.focus();
+test("long approval requests keep decisions visible and the full command keyboard-accessible", async ({ page }) => {
+  await installScopedStream(page);
+  await open(page, "t-await");
+  const task = tasks.find(task => task.taskId === "t-await")!;
+  const command = `node -e '\n${"console.log(1234567890);\n".repeat(60)}'`;
+  const reason = "Review the requested operation. ".repeat(60);
+  await send(page, task.taskId, { type: "tasks", tasks: [{ ...task,
+    pendingApproval: { requestId: "long-command", tool: "bash", input: { command }, reason },
+  }] });
+
+  const card = page.locator("[data-transcript-root] [data-approval-card]");
+  const toggle = card.getByRole("button", { name: "View full command" });
+  const allow = card.getByRole("button", { name: "Allow once" });
+  const deny = card.getByRole("button", { name: "Deny" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(card).toBeInViewport({ ratio: 1 });
+  const mobileToggle = (await toggle.boundingBox())!;
+  expect((await deny.boundingBox())!.y).toBeGreaterThanOrEqual(mobileToggle.y + mobileToggle.height);
+  await toggle.focus();
   await page.keyboard.press("Enter");
-  await expect(details).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("pre").filter({ hasText: /"reason":\s*"destructive schema change"/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Allow once", exact: true })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Deny", exact: true })).toBeEnabled();
+  const details = card.getByLabel("Request details", { exact: true });
+  await expect(details.locator("pre").first()).toHaveText(command, { useInnerText: true });
+  await details.focus();
+  await details.press("End");
+  await expect.poll(() => details.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await details.getByText("Request data", { exact: true }).click();
+  await expect(details.locator("details pre")).toContainText(reason.trim());
+  await expect(allow).toBeEnabled();
+  await expect(deny).toBeEnabled();
+  await card.getByRole("button", { name: "Hide details" }).click();
   await assertViewportLocked(page);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(card).toBeInViewport({ ratio: 1 });
+  const desktopToggle = (await toggle.boundingBox())!;
+  const desktopDeny = (await deny.boundingBox())!;
+  expect(desktopDeny.x).toBeGreaterThan(desktopToggle.x + desktopToggle.width);
+  expect(desktopDeny.y).toBeLessThan(desktopToggle.y + desktopToggle.height);
 });
 
 // The AskUserQuestion flow: a task paused on a question (awaiting_input) renders
@@ -70,6 +96,14 @@ test.describe("awaiting input (AskUserQuestion)", () => {
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "Written answer or additional context" })).toBeVisible();
     await expect(page.locator("[data-question-card] [data-shortcut]")).toHaveCount(0);
+    await page.setViewportSize({ width: 360, height: 520 });
+    const body = page.getByLabel("Question and answers", { exact: true });
+    await body.focus();
+    await body.press("End");
+    await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(page.getByRole("textbox", { name: "Written answer or additional context" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("progressbar")).toBeInViewport({ ratio: 1 });
+    await assertViewportLocked(page);
     const skip = page.getByRole("button", { name: "Skip", exact: true });
     await expect(skip).toBeInViewport();
     await skip.click();

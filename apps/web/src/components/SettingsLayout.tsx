@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Field, FieldGroup } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
@@ -8,12 +8,12 @@ export function SettingsPanel({ className, ...props }: ComponentProps<"section">
 }
 
 export function SettingsCard({ className, ...props }: ComponentProps<typeof FieldGroup>) {
-  return <FieldGroup className={cn("gap-0 rounded-xl border border-border bg-background/50 px-3", className)} {...props} />;
+  return <FieldGroup className={cn("gap-0 rounded-2xl bg-card px-3", className)} {...props} />;
 }
 
 export function SettingsField({ className, orientation = "horizontal", ...props }: ComponentProps<typeof Field>) {
   return <Field orientation={orientation} className={cn(
-    orientation === "horizontal" ? "min-h-14 justify-between py-3 has-[>[data-slot=field-content]]:items-center" : "gap-2 py-3",
+    orientation === "horizontal" ? "min-h-12 justify-between py-1.5 has-[>[data-slot=field-content]]:items-center" : "gap-2 py-3",
     className,
   )} {...props} />;
 }
@@ -26,4 +26,12 @@ export function SettingsHelp({ title, children }: { title: string; children: Rea
     </summary>
     <div className="flex flex-col gap-2 pb-2 pl-6">{children}</div>
   </details>;
+}
+
+export function SettingsGroup({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  return <section aria-labelledby={id} className="flex flex-col gap-1.5">
+    <h3 id={id} className="px-3 text-sm font-medium text-muted-foreground">{label}</h3>
+    {children}
+  </section>;
 }

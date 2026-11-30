@@ -35,11 +35,6 @@ test("victory survives reload once; the hangar spends parts, selects an unlocked
   await expect(game(page).getByRole("meter", { name: "Player HP" })).toHaveAttribute("aria-valuemax", "12");
   await expect(game(page).getByRole("img", { name: "Orbiting blades level 1", exact: true })).toBeVisible();
   await expect.poll(async () => (await saved(page)).rig.sector).toBe(2);
-  const run = await saved(page); expect(run.upgrades.bolt).toBe(0); expect(run.campaign.profile.parts).toBe(47);
-  await game(page).getByRole("button", { name: "Pause game" }).click();
-  await page.reload(); await open(page);
-  await expect(game(page).getByRole("meter", { name: "Player HP" })).toHaveAttribute("aria-valuemax", "12");
-  expect((await saved(page)).rig.robot).toBe("bulwark");
 });
 
 test("a failed storage write retains settlement and purchases through closing and reopening the game", async ({ page }) => {

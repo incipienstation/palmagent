@@ -1,3 +1,4 @@
+import { AGENT_KINDS } from "./events.js";
 import { SelectedSkillsSchema } from "./skills.js";
 import { z } from "zod";
 import { AnswerSchema, InputAttachmentSchema } from "./requests.js";
@@ -5,7 +6,7 @@ import { AnswerSchema, InputAttachmentSchema } from "./requests.js";
 export const EXECUTION_PROTOCOL = 1;
 export const ExecutionIdSchema = z.string().uuid();
 export const ExecutionStartSchema = z.object({
-  taskId: z.string().min(1), agent: z.enum(["claude", "codex"]),
+  taskId: z.string().min(1), agent: z.enum(AGENT_KINDS),
   cwd: z.string().min(1), prompt: z.string(), resumeId: z.string().optional(),
   providerHome: z.string().optional(), permission: z.string().optional(),
   model: z.string().optional(), effort: z.string().optional(),

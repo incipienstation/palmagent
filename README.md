@@ -1,7 +1,7 @@
 <div align="center">
   <img src="apps/web/public/logo.svg" width="76" height="76" alt="Palmagent" />
   <h1>Palmagent</h1>
-  <p><strong>A mobile-first, self-hosted dispatcher for Claude Code and Codex.</strong></p>
+  <p><strong>A mobile-first, self-hosted dispatcher for Claude Code, Codex, and Antigravity.</strong></p>
   <p>Start coding tasks, follow their progress, and pick up from your phone or desktop.</p>
   <p>
     <a href="https://github.com/incipienstation/palmagent/releases">
@@ -26,7 +26,9 @@ flowchart LR
   client["Your phone or desktop"] --> palmagent["Palmagent<br/>on your host"]
   palmagent --> claude["Claude Code"]
   palmagent --> codex["Codex"]
-  claude --> repos["Your repositories"]
+  palmagent --> agy["Antigravity"]
+  agy --> repos["Your repositories"]
+  claude --> repos
   codex --> repos
   classDef brand fill:#0f766e,stroke:#0f766e,color:#ffffff
   class palmagent brand

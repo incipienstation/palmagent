@@ -8,7 +8,9 @@ import type { ImageAttachment } from "./requests.js";
 export const TURN_RESULT_MISSING = "turn_result_missing";
 export const AGENT_HOOK_STOPPED = "agent_hook_stopped";
 
-export type AgentKind = "claude" | "codex";
+export const AGENT_KINDS = ["claude", "codex", "antigravity"] as const;
+export type AgentKind = typeof AGENT_KINDS[number];
+export const AGENT_NAMES: Record<AgentKind, string> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
 
 // Optional presentation metadata. Missing phase means unclassified prose and
 // must never be treated as disposable progress, including persisted old events.

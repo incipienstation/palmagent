@@ -1,24 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { startAcpProcess, type AcpBridge } from "./acp-process.js";
+import { acpPromptContent, startAcpProcess, type AcpBridge } from "./acp-process.js";
 import { client, type ContentBlock, type NewSessionRequest } from "@agentclientprotocol/sdk";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk/core";
-import { normalizePermission, sampledAgentInput, type InputAttachment } from "@palmagent/shared";
+import { contextUsageStatus, normalizePermission, type InputAttachment } from "@palmagent/shared";
 import { z } from "zod";
 import type { AgentRunner } from "../../application/ports/outbound/provider-process.js";
 import type { StartArgs, Emit } from "../../domain/execution.js";
 import type { RunHandle } from "../../domain/run-handle.js";
 import { claudeSkillPrompt } from "./claude-messages.js";
+import { ClaudeBackgroundWork } from "./claude-background.js";
 import { claudeOutput } from "./claude-output.js";
-import { ClaudeAcpInput } from "./claude-acp-input.js";
+import { AcpInput } from "./acp-input.js";
 
 type Receipt = "delivered" | "rejected" | "unknown";
 const sdkFrame = z.object({ sessionId: z.string(), message: z.looseObject({ type: z.string() }) });
-function content(text: string, images?: InputAttachment[]): ContentBlock[] {
-  const input = sampledAgentInput(text, images);
-  return [{ type: "text", text: input.text }, ...input.images.map(image =>
-    ({ type: "image" as const, data: image.data, mimeType: image.mediaType }))];
-}
-
 function matchesEcho(prompt: ContentBlock[], echoed: Extract<SDKMessage, { type: "user" }>["message"]["content"]) {
   if (typeof echoed === "string") return prompt.length === 1 && prompt[0].type === "text" && prompt[0].text === echoed;
   return echoed.length === prompt.length && echoed.every((block, i) => {
@@ -29,7 +24,7 @@ function matchesEcho(prompt: ContentBlock[], echoed: Extract<SDKMessage, { type:
   });
 }
 
-/** The retained execution host owns the bridge for a whole turn. The API
+/** The retained execution host owns the bridge through background replies. The API
  * reconnects to that host's journal, never to a second Claude process. */
 export function claudeAcpRunner(bridge: AcpBridge, executable: string): AgentRunner {
   return { agent: "claude", start: (args, emit) => startClaudeAcp(bridge, executable, args, emit) };
@@ -40,8 +35,9 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
     CLAUDE_AGENT_ACP_PROTOCOL: "v1", ...(args.providerHome ? { CLAUDE_CONFIG_DIR: args.providerHome } : {}) });
   let sessionId = args.resumeId, stopped = false, running = false, supportsSteer = false;
   const taskId = args.taskId;
-  const project = claudeOutput(args);
-  const input = new ClaudeAcpInput(event => emit({ ...event, taskId, sessionId }));
+  const background = new ClaudeBackgroundWork();
+  const project = claudeOutput(args, { acpUsage: true });
+  const input = new AcpInput(event => emit({ ...event, taskId, sessionId }));
   let finished = false;
   let cancelTimeout: NodeJS.Timeout | undefined;
   let pending: { blocks: ContentBlock[]; id: string; resolve: (r: Receipt) => void } | undefined;
@@ -52,8 +48,9 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
   // confirms delivery, not the bridge acknowledging that it queued a steer.
   let first = args.messageId;
   let uncertainDelivery = false;
-  const prompt = content(claudeSkillPrompt(args.prompt, args.skills), args.images);
+  const prompt = acpPromptContent(claudeSkillPrompt(args.prompt, args.skills), args.images);
   const seenEchoes = new Set<string>();
+  let awaitingCompactReading = false;
   let messageId: string | undefined;
   const app = client({ name: "palmagent" })
     .onNotification("session/update", ({ params }) => {
@@ -61,7 +58,14 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
         emit({ taskId: args.taskId, sessionId, kind: "status", payload: { subtype: "provider_title", providerTitle: params.update.title } });
       }
       const update = params.update;
-      if (running && params.sessionId === sessionId && update.sessionUpdate === "agent_message_chunk" && update.content.type === "text") {
+      if (!running || params.sessionId !== sessionId) return;
+      // The bridge also sends used: 0 when compaction has no retained token count.
+      if (update.sessionUpdate === "usage_update") {
+        if (awaitingCompactReading && update.used === 0) return;
+        awaitingCompactReading = false;
+        emit({ taskId, sessionId, kind: "status", payload: contextUsageStatus(update.used, update.size) });
+      }
+      if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "text") {
         emit({ taskId, sessionId, kind: "assistant_text", payload: { text: update.content.text, messageId: messageId ?? update.messageId ?? undefined } });
       }
     })
@@ -72,6 +76,9 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
     .onNotification("_claude/sdkMessage", sdkFrame, ({ params }) => {
       if (!running || params.sessionId !== sessionId) return;
       const message = params.message as SDKMessage;
+      if (message.type === "system" && message.subtype === "compact_boundary") {
+        awaitingCompactReading = message.compact_metadata?.post_tokens == null;
+      }
       if (message.type === "user" && message.uuid && !message.parent_tool_use_id &&
           "isReplay" in message && message.isReplay && !seenEchoes.has(message.uuid)) {
         seenEchoes.add(message.uuid);
@@ -86,14 +93,13 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
       }
       // Use the provider's metadata extension for the same message phases,
       // tool ids and accounting as existing Claude transcripts.
-      if (message.type === "result") lastResult = message;
-      else if (message.type === "stream_event" && message.event?.type === "content_block_delta") return;
-      else {
-        if (message.type === "stream_event" && message.event?.type === "message_start") messageId = message.event.message.id;
-        project(message, sessionId, emit);
-      }
+      if (message.type === "stream_event" && message.event?.type === "content_block_delta") return;
+      if (message.type === "stream_event" && message.event?.type === "message_start") messageId = message.event.message.id;
+      if (message.type === "result") sawResult = true;
+      project(message, sessionId, emit);
+      if (background.observe(message)) emit({ taskId, sessionId, kind: "status", payload: { subtype: "turn_started" } });
     });
-  let lastResult: Extract<SDKMessage, { type: "result" }> | undefined;
+  let sawResult = false;
   const connection = app.connect(peer.stream);
   peer.onError(error => connection.close(error));
   const rpc = connection.agent;
@@ -119,13 +125,22 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
       emit({ taskId, sessionId, kind: "status", payload: { subtype: "init" } });
       running = true;
       const result = await rpc.request("session/prompt", { sessionId, prompt });
-      if (first && result.stopReason === "end_turn") confirm(first);
-      if (lastResult) project(lastResult, sessionId, emit);
-      else emit({ taskId, sessionId, kind: "result", payload: { subtype: result.stopReason, is_error: result.stopReason !== "end_turn" } });
+      if (first && result.stopReason === "end_turn") {
+        confirm(first);
+        first = undefined;
+      }
+      if (!sawResult) emit({ taskId, sessionId, kind: "result", payload: { subtype: result.stopReason, is_error: result.stopReason !== "end_turn" } });
+      if (!stopped && result.stopReason === "end_turn") {
+        const drained = new Promise<void>(resolve => background.whenDone(resolve));
+        await Promise.race([drained, connection.closed.then(() => {
+          if (!stopped) throw new Error("Claude disconnected during background work.");
+        })]);
+      }
     } catch (error) {
       code = stopped ? 0 : 1;
       if (!stopped) emit({ taskId, sessionId, kind: "error", payload: { message: String(error) } });
     } finally {
+      background.cancelWait();
       running = false;
       pending?.resolve("unknown");
       finished = true;
@@ -146,7 +161,7 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
   }
   function send(text: string, images: InputAttachment[] | undefined, id: string): Promise<Receipt> {
     if (!running || !sessionId || stopped || !supportsSteer || uncertainDelivery || pending || first) return Promise.resolve("rejected");
-    const blocks = content(text, images);
+    const blocks = acpPromptContent(text, images);
     const target = sessionId;
     return new Promise(resolve => {
       const timer = setTimeout(() => finish("unknown"), 15_000);

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { versionPolicy } from '../lib/release-version.mjs';
 import { prepareVersion } from '../release-version.mjs';
 
 function fixture(t, version = '0.1.0-alpha.1') {
@@ -14,6 +15,12 @@ function fixture(t, version = '0.1.0-alpha.1') {
   writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n\n## Unreleased\n\n- Reviewed fix.\n\n## 0.0.1\n\n- Older changes.\n');
   return { root, paths };
 }
+
+test('alpha, beta and release candidates target the next channel on develop', () => {
+  for (const version of ['0.1.0-alpha.1', '0.1.0-beta.2', '0.1.0-rc.3']) {
+    assert.deepEqual(versionPolicy(version), { version, channel: 'next', branch: 'develop' });
+  }
+});
 
 test('proposal is read-only; applying synchronizes versions and moves only Unreleased notes', (t) => {
   const { root, paths } = fixture(t);

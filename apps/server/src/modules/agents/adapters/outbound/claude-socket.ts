@@ -1,9 +1,10 @@
+import { ClaudeBackgroundWork } from "./claude-background.js";
 import { claudeOutput } from "./claude-output.js";
 import { buildClaudeUserMessage, claudeSkillPrompt, claudeAnswer } from "./claude-messages.js";
 import { resolve } from "node:path";
 import { expandHome } from "../../../../platform/filesystem/paths.js";
 import type { AnswerRequest, AskQuestion, InputAttachment, PermissionRequest } from "@palmagent/shared";
-import { normalizePermission } from "@palmagent/shared";
+import { CLI_DEFAULT_PERMISSION, normalizePermission } from "@palmagent/shared";
 import type { AgentRunner, ProcHandle, ProcessBackend } from "../../application/ports/outbound/provider-process.js";
 import type { Emit, RawEvent, StartArgs } from "../../domain/execution.js";
 import type { RunHandle } from "../../domain/run-handle.js";
@@ -28,7 +29,7 @@ export function buildClaudeArgv({ permission, model, effort, resumeId }: ClaudeL
     "--verbose",
     "--include-partial-messages",
     ...(mode === "bypassPermissions" ? ["--allow-dangerously-skip-permissions"] : []),
-    "--permission-mode", mode,
+    ...(mode === CLI_DEFAULT_PERMISSION ? [] : ["--permission-mode", mode]),
     "--permission-prompt-tool", "stdio",
   ];
   if (model) argv.push("--model", model);
@@ -74,6 +75,8 @@ export class ClaudeSocketRunner implements AgentRunner {
       if (!delivery) return;
       clearTimeout(delivery.timer); delivery.resolve(status); delivery = undefined; steerInFlight = false;
     };
+    let stopping = false;
+    const background = new ClaudeBackgroundWork();
     let steerInFlight = false;
     let steerTimer: NodeJS.Timeout | undefined;
     let closeTimer: NodeJS.Timeout | undefined;
@@ -101,7 +104,10 @@ export class ClaudeSocketRunner implements AgentRunner {
       if (closeTimer) clearTimeout(closeTimer);
       restoringClose = restoring;
       closeTimer = setTimeout(() => {
-        if (!steerInFlight && proc.stdinWritable()) proc.closeStdin();
+        if (!steerInFlight && proc.stdinWritable()) {
+          if (stopping) proc.closeStdin();
+          else background.whenDone(() => proc.closeStdin());
+        }
       }, IDLE_CLOSE_MS);
     };
     const cancelClose = () => {
@@ -129,10 +135,16 @@ export class ClaudeSocketRunner implements AgentRunner {
       // in the native session, outside the visible conversation and delivery queue.
       if (compacting && ev.type !== "system" && ev.type !== "result") return;
 
+      if (!compacting && !stopping && background.observe(ev)) {
+        cancelClose();
+        e({ taskId, sessionId, kind: "status", payload: { subtype: "turn_started" } });
+      }
       projectOutput(ev, sessionId, e);
       switch (ev.type) {
         case "user": {
-          if (typeof ev.uuid === "string" && (ev.uuid === args.messageId || ev.uuid === delivery?.id || args.interactive && ev.message?.role === "user" && ev.message?.content?.some((b: any) => b.type === "text"))) {
+          const userEcho = args.interactive && ev.origin?.kind !== "task-notification" && ev.message?.role === "user"
+            && Array.isArray(ev.message.content) && ev.message.content.some((block: { type?: string }) => block.type === "text");
+          if (typeof ev.uuid === "string" && (ev.uuid === args.messageId || ev.uuid === delivery?.id || userEcho)) {
             e({ taskId, kind: "status", sessionId, payload: { subtype: "message_delivered", messageId: ev.uuid } });
             if (delivery?.id === ev.uuid) settleDelivery("delivered");
           }
@@ -145,7 +157,7 @@ export class ClaudeSocketRunner implements AgentRunner {
             sendUser(delivery.text, delivery.images, delivery.id);
           }
           // Turn finished. Let the process go idle unless a steer is mid-injection.
-          if (!steerInFlight) scheduleClose(!!replayed);
+          if (!steerInFlight && !stopping) scheduleClose(!!replayed);
           break;
         }
         case "control_response":
@@ -187,8 +199,13 @@ export class ClaudeSocketRunner implements AgentRunner {
 
     const done = new Promise<void>((resolve) => {
       proc.onExit((code) => {
+        background.cancelWait();
         cancelClose();
         settleDelivery("unknown");
+        if (!stopping && background.pending && code === 0) {
+          emit({ taskId, sessionId, kind: "error", payload: { message: "Claude disconnected during background work." } });
+          code = 1;
+        }
         emit({ taskId, kind: "status", sessionId, payload: { subtype: "process_exit", code } });
         resolve();
       });
@@ -203,7 +220,7 @@ export class ClaudeSocketRunner implements AgentRunner {
     return {
       send: (text, images, id, skills) => {
         if (compacting || !proc.stdinWritable() || delivery || closeTimer || !args.interactive) return Promise.resolve("rejected");
-        steerInFlight = true; cancelClose();
+        steerInFlight = true; background.cancelWait(); cancelClose();
         return new Promise(resolve => {
           const timer = setTimeout(() => { settleDelivery("unknown"); scheduleClose(); }, 15_000); timer.unref();
           delivery = { id, text: claudeSkillPrompt(text, skills), images, sent: false, resolve, timer };
@@ -214,6 +231,7 @@ export class ClaudeSocketRunner implements AgentRunner {
       steer: (text: string, imgs?: InputAttachment[]) => {
         if (compacting || !proc.stdinWritable()) return false;
         steerInFlight = true;
+        background.cancelWait();
         cancelClose();
         writeLine({ type: "control_request", request_id: `int_${++intReq}`, request: { subtype: "interrupt" } });
         // Small gap so the interrupt lands before the new turn's message.
@@ -231,6 +249,8 @@ export class ClaudeSocketRunner implements AgentRunner {
       interrupt: () => {
         if (!proc.stdinWritable()) return false;
         if (steerTimer) clearTimeout(steerTimer);
+        stopping = true;
+        background.cancelWait();
         settleDelivery(delivery?.sent ? "unknown" : "rejected");
         steerInFlight = false;
         writeLine({ type: "control_request", request_id: `int_${++intReq}`, request: { subtype: "interrupt" } });
@@ -268,7 +288,11 @@ export class ClaudeSocketRunner implements AgentRunner {
         pendingQuestions.delete(req.requestId);
         return true;
       },
-      cancel: () => proc.kill("SIGINT"),
+      cancel() {
+        stopping = true;
+        background.cancelWait();
+        proc.kill("SIGINT");
+      },
       done,
     };
   }

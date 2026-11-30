@@ -1,3 +1,4 @@
+import { AGENT_NAMES, AGENT_KINDS } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -20,7 +21,7 @@ import { clientReadKeys } from "../client-query-keys";
 import { AppBar, AppShell } from "./AppShell";
 import { AccountLimitDetails } from "./AccountLimits";
 
-const agentName = (agent: AgentKind) => agent === "claude" ? "Claude Code" : "Codex";
+const agentName = (agent: AgentKind) => agent === "claude" ? "Claude Code" : AGENT_NAMES[agent];
 const errMsg = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
 const tokens = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : String(n);
 const usd = (n: number) => n === 0 ? "$0" : `$${n.toFixed(n < 0.01 ? 4 : 2)}`;
@@ -62,7 +63,8 @@ function Installation({ status, canUpdate, stale }: { status?: AgentInstallation
     </dl>
     {status.compatible === false && <p className="text-xs text-muted-foreground">This version is outside Palmagent’s tested CLI range.</p>}
     {status.releaseState === "error" && <p className="text-xs text-muted-foreground">Couldn’t check the latest release.</p>}
-    {external && <p className="text-xs text-muted-foreground">Managed outside the native installer. Update it with its package manager on the host.</p>}
+    {external && status.agent === "antigravity" && <p className="text-xs text-muted-foreground">Update on the host with <code>agy update</code>.</p>}
+    {external && status.agent !== "antigravity" && <p className="text-xs text-muted-foreground">Managed outside the native installer. Update it with its package manager on the host.</p>}
     {mutation.error && <Alert variant="destructive">{errMsg(mutation.error)}</Alert>}
     {status.update.state === "failed" && <Alert variant="destructive">{status.update.message}</Alert>}
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -139,7 +141,7 @@ export function UsageView() {
         <Button variant="outline" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Retry usage</Button>
       </Alert>}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {(["claude", "codex"] as const).map(agent => <AgentCard key={agent} agent={agent}
+        {AGENT_KINDS.map(agent => <AgentCard key={agent} agent={agent}
           installation={installations.data?.installations.find(item => item.agent === agent)}
           loadingInstallation={installations.isPending} canUpdate={installations.data?.canUpdate ?? false} stale={installations.isError}
           usage={query.data ? query.data.find(item => item.agent === agent) : null} usageUnavailable={Boolean(error)} now={now} />)}

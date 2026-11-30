@@ -11,6 +11,8 @@ import { linuxSupervisor, ptyDriver, unixTransport } from "../../src/modules/ter
 import { TerminalTickets, installTerminalGateway } from "../../src/modules/terminals/adapters/inbound/gateway.js";
 import type { TerminalFrame } from "@palmagent/shared/terminals";
 import type { LocalChannel } from "../../src/modules/terminals/application/ports/outbound/terminal-platform.js";
+import { sessionCommand } from "../../src/composition/cli-commands.js";
+import { startSessionControl } from "../../src/composition/session-control.js";
 import { createServer } from "node:http";
 import { WebSocket } from "ws";
 import { TerminalService } from "../../src/modules/terminals/application/use-cases/terminal-service.js";
@@ -122,6 +124,38 @@ test("terminal REST rejects cross-origin and arbitrary cwd requests, and retries
     assert.equal(stopped, true);
     assert.equal(f.store.get(id)?.state, "exited");
   } finally { f.close(); }
+});
+
+test("session dispatch finds the running managed Claude terminal before requiring a native session ID", async t => {
+  const f = fixture();
+  t.after(() => f.close());
+  let alive = true;
+  const terminals = new TerminalService(f.store, {
+    capabilities: { available: true, persistent: true }, async launch() {}, async terminate() {}, async alive() { return alive; },
+  }, { task() { throw Error(); }, repo() { return undefined; }, cleanup() {}, updating: () => false }, f.directory, process.execPath, terminalFiles);
+  const { id } = f.reserve().record;
+  f.store.update(id, { agent: "claude", state: "running", title: "Release notes" });
+  const server = await startSessionControl(f.directory, {
+    async dispatchSession() { assert.fail("A managed terminal must not create a Task"); }, reconcileLocalSessions() {},
+  }, terminals);
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const original = process.env;
+  process.env = { ...original, DISPATCHER_DATA_DIR: f.directory, PALMAGENT_TERMINAL_ID: id };
+  t.after(() => { process.env = original; });
+  delete process.env.PALMAGENT_SESSION_SOCKET_DIR;
+  delete process.env.CLAUDE_SESSION_ID;
+  delete process.env.CODEX_THREAD_ID;
+  const printed = t.mock.method(console, "log", () => {});
+  await sessionCommand(["dispatch"]);
+  const message = printed.mock.calls[0].arguments[0];
+  assert.match(message, /Task task.*Release notes/);
+  assert.ok(message.includes(id));
+  f.store.update(id, { taskId: undefined });
+  await sessionCommand(["dispatch"]);
+  assert.match(printed.mock.calls[1].arguments[0], /Space repo/);
+  await assert.rejects(sessionCommand(["dispatch", "--agent", "codex"]), /--session-id/);
+  alive = false;
+  await assert.rejects(sessionCommand(["dispatch"]), /No session identity/);
 });
 
 test("large Unicode pastes stay within the input contract", () => {

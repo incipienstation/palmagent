@@ -135,7 +135,11 @@ test("composer controls stay reachable with a keyboard and long drafts", async (
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Configure task settings" }).tap();
   await onScreen(page.getByRole("button", { name: "Done", exact: true }));
-  await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
+  // IntersectionObserver rounds a fractional sheet edge even when the entire sheet fits.
+  await expect.poll(() => page.getByRole("dialog").evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
+  })).toBe(true);
   await page.getByRole("button", { name: "Done", exact: true }).tap();
   await prompt.fill("Keep this draft\n".repeat(20));
   await prompt.blur();
@@ -164,23 +168,19 @@ test("visual viewport keyboard resize keeps the composer visible without reflowi
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--app-height"))).toBe("780px");
 });
 
-test("permission picker mirrors each runtime CLI's native values", async ({ page }) => {
+test("permission selection exposes the scope and keeps high risk visible after closing the menu", async ({ page }) => {
   await page.goto("/#/new/space/repo-app");
   await page.getByLabel("Prompt", { exact: true }).focus();
   await page.getByRole("button", { name: "Configure task settings" }).click();
-
-  for (const value of ["plan", "auto", "acceptEdits", "manual", "dontAsk", "bypassPermissions"]) {
-    await expect(page.getByText(value, { exact: true })).toBeVisible();
-  }
-  await expect(page.getByText("--permission-mode acceptEdits", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("workspace-write-net", { exact: true })).toHaveCount(0);
-
+  const permission = page.getByRole("combobox", { name: "Permission", exact: true });
+  await expect(permission).toHaveText("Accept edits");
   await page.getByRole("radio", { name: "codex", exact: true }).click();
-  for (const value of ["read-only", "workspace-write", "danger-full-access"]) {
-    await expect(page.getByText(value, { exact: true })).toBeVisible();
-  }
-  await expect(page.getByText("--sandbox workspace-write", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("workspace-write-net", { exact: true })).toHaveCount(0);
+  await expect(permission).toHaveText("Workspace");
+  await permission.click();
+  const full = page.getByRole("option", { name: /Full access.*High risk/ });
+  await expect(full).toHaveAccessibleDescription("Disable the filesystem sandbox");
+  await full.click();
+  await expect(permission).toContainText("Full access · High risk");
 });
 
 for (const route of ["new"]) test(`image-only submission and failed-send draft retention: ${route}`, async ({ page }) => {
@@ -211,13 +211,16 @@ test("follow-up settings submit only changed overrides and allow resetting to de
   await page.route("**/api/tasks/t-idle-rich/messages", (r) => r.fulfill({ json: { revision: 1, paused: false, runId: null, messages: [] } }));
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("Continue");
   await page.getByRole("button", { name: "Configure task settings" }).click();
-  await page.getByRole("radio", { name: /Default/ }).click();
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await page.getByRole("option", { name: "Default", exact: true }).click();
+  await page.getByRole("combobox", { name: "Permission", exact: true }).click();
+  await page.getByRole("option", { name: "Default", exact: true }).click();
   await page.getByRole("combobox", { name: "Effort", exact: true }).click();
   await page.getByRole("option", { name: "high", exact: true }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   const request = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/messages"));
   await page.getByRole("button", { name: "Send now", exact: true }).click();
-  expect((await request).postDataJSON()).toMatchObject({ mode: "send", text: "Continue", settings: { model: "" } });
+  expect((await request).postDataJSON()).toMatchObject({ mode: "send", text: "Continue", settings: { model: "", permission: "cli-default" } });
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeEmpty();
 });
 
@@ -227,11 +230,13 @@ test("Codex follow-up sends supported effort overrides and resets after changing
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("Continue with more reasoning");
   await page.getByRole("button", { name: "Configure task settings" }).click();
   const effort = page.getByRole("combobox", { name: "Effort", exact: true });
-  await page.getByRole("radio", { name: "fixture-model-a", exact: true }).click();
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await page.getByRole("option", { name: "fixture-model-a", exact: true }).click();
   await effort.click();
   await page.getByRole("option", { name: "ultra", exact: true }).click();
-  await page.getByRole("radio", { name: "fixture-model-g", exact: true }).click();
-  await expect(effort).toHaveText("default");
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await page.getByRole("option", { name: "fixture-model-g", exact: true }).click();
+  await expect(effort).toHaveText("Default");
   await page.getByRole("button", { name: "Done", exact: true }).click();
   const request = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/messages"));
   await page.getByRole("button", { name: "Send now", exact: true }).click();

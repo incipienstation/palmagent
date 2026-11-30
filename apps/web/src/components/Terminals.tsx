@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "./ui/alert-dialog";
 import { AppBar } from "./AppShell";
 import { TerminalScreen } from "./TerminalScreen";
+import { ScrollArea } from "./ui/scroll-area";
 import { EmptyState } from "./EmptyState";
 import { useUpdateState } from "../update-state";
 
@@ -160,26 +161,24 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
       {capabilities && !capabilities.available && <Alert>{capabilities.reason ?? "Terminals are unavailable on this platform."}</Alert>}
     </div>
     {active?.state === "running" ? <TerminalScreen key={active.id} id={active.id} initialCwd={active.initialCwd} readOnly={readOnly} onEnableInput={() => setReadOnly(false)} />
-      : <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className="my-auto">
-          <EmptyState icon={TerminalIcon}
-            pending={(!loaded && !error) || active?.state === "closing" || (active?.state === "starting" && !active.startError)}
-            action={!loaded && error ? { label: "Retry terminals", onClick: () => retryList.current() } : undefined}
-            title={active ? active.state === "starting" ? active.startError ? "Shell could not start" : "Starting shell…" : active.state === "closing" ? "Closing shell…" : active.state === "lost" ? "Shell stopped unexpectedly" : "Shell exited" + (active.exitCode !== undefined ? " · " + active.exitCode : "") : !loaded ? error ? "Could not load terminals." : "Loading terminals…" : "Open a terminal"}
-            subtitle={stopped ? active?.startError ?? "Open a new terminal to continue." : !active && loaded ? target ? "Terminals keep running when you leave this screen." : "Choose a Space to get started." : undefined}
-          >
-            {showCreate && <>
-              {!target && <Select value={space} onValueChange={changeSpace} disabled={busy || !capabilities?.available}>
-                <SelectTrigger aria-label="Terminal Space"><SelectValue placeholder="Choose a Space" /></SelectTrigger>
-                <SelectContent><SelectGroup>{[...repos.values()].map(repo => <SelectItem key={repo.id} value={repo.id}>{repo.name}</SelectItem>)}</SelectGroup></SelectContent>
-              </Select>}
-              <Button disabled={!canCreate} onClick={() => void create()}>
-                {creating ? <Pending>Opening terminal…</Pending> : <><Plus data-icon="inline-start" />{stopped ? "Open new terminal" : "Open terminal"}</>}
-              </Button>
-            </>}
-          </EmptyState>
-        </div>
-      </div>}
+      : <ScrollArea className="flex-1" viewportProps={{ className: "grid content-center-safe" }}>
+        <EmptyState icon={TerminalIcon}
+          pending={(!loaded && !error) || active?.state === "closing" || (active?.state === "starting" && !active.startError)}
+          action={!loaded && error ? { label: "Retry terminals", onClick: () => retryList.current() } : undefined}
+          title={active ? active.state === "starting" ? active.startError ? "Shell could not start" : "Starting shell…" : active.state === "closing" ? "Closing shell…" : active.state === "lost" ? "Shell stopped unexpectedly" : "Shell exited" + (active.exitCode !== undefined ? " · " + active.exitCode : "") : !loaded ? error ? "Could not load terminals." : "Loading terminals…" : "Open a terminal"}
+          subtitle={stopped ? active?.startError ?? "Open a new terminal to continue." : !active && loaded ? target ? "Terminals keep running when you leave this screen." : "Choose a Space to get started." : undefined}
+        >
+          {showCreate && <>
+            {!target && <Select value={space} onValueChange={changeSpace} disabled={busy || !capabilities?.available}>
+              <SelectTrigger aria-label="Terminal Space"><SelectValue placeholder="Choose a Space" /></SelectTrigger>
+              <SelectContent><SelectGroup>{[...repos.values()].map(repo => <SelectItem key={repo.id} value={repo.id}>{repo.name}</SelectItem>)}</SelectGroup></SelectContent>
+            </Select>}
+            <Button disabled={!canCreate} onClick={() => void create()}>
+              {creating ? <Pending>Opening terminal…</Pending> : <><Plus data-icon="inline-start" />{stopped ? "Open new terminal" : "Open terminal"}</>}
+            </Button>
+          </>}
+        </EmptyState>
+      </ScrollArea>}
     <Dialog open={details} onOpenChange={setDetails}>
       <DialogContent><DialogHeader><DialogTitle>Terminal details</DialogTitle>
         <DialogDescription>Leaving this screen keeps the shell and its commands running.</DialogDescription></DialogHeader>

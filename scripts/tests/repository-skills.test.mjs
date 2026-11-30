@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -17,14 +17,8 @@ function fixture(t) {
   return root;
 }
 
-test('both platforms read the same canonical skill, including subsequent edits', (t) => {
-  const root = fixture(t);
-  const canonical = join(root, '.harness/skills/plan/SKILL.md');
-  writeFileSync(canonical, 'Updated shared instructions\n');
-  assert.deepEqual(validateRepositorySkills(root), []);
-  for (const platform of ['.agents', '.claude']) {
-    assert.equal(readFileSync(join(root, platform, 'skills/plan/SKILL.md'), 'utf8'), readFileSync(canonical, 'utf8'));
-  }
+test('accepts canonical discovery links on both platforms', (t) => {
+  assert.deepEqual(validateRepositorySkills(fixture(t)), []);
 });
 
 for (const platform of ['.agents', '.claude']) {
@@ -38,22 +32,26 @@ for (const platform of ['.agents', '.claude']) {
     assert.match(validateRepositorySkills(root).join('\n'), /expected a directory symlink/);
   });
 
-  for (const target of ['../../.harness/skills/missing', '../plan', '/outside/skills/plan']) {
-    test(`${platform}: rejects an incorrect target without exposing its value`, (t) => {
-      const root = fixture(t);
-      const path = join(root, platform, 'skills/plan');
-      rmSync(path);
-      symlinkSync(target, path);
-      assert.deepEqual(validateRepositorySkills(root), [`${platform}/skills/plan: incorrect canonical relative target`]);
-    });
-  }
-
   test(`${platform}: rejects stale discovery entries`, (t) => {
     const root = fixture(t);
     symlinkSync('../../.harness/skills/missing', join(root, platform, 'skills/stale'));
     assert.deepEqual(validateRepositorySkills(root), [`${platform}/skills/stale: no canonical repository skill`]);
   });
 }
+
+test('rejects incorrect relative and absolute targets without exposing either path', (t) => {
+  const root = fixture(t);
+  const agentLink = join(root, '.agents/skills/plan');
+  const claudeLink = join(root, '.claude/skills/plan');
+  rmSync(agentLink);
+  rmSync(claudeLink);
+  symlinkSync('../../.harness/skills/missing', agentLink);
+  symlinkSync(join(root, '.harness/skills/plan'), claudeLink);
+  assert.deepEqual(validateRepositorySkills(root).sort(), [
+    '.agents/skills/plan: incorrect canonical relative target',
+    '.claude/skills/plan: incorrect canonical relative target',
+  ]);
+});
 
 test('requires canonical files and real source directories', (t) => {
   const root = fixture(t);

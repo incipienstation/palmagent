@@ -22,7 +22,13 @@ test("Codex ACP keeps native sandbox, skills, steering receipts and thread ident
   symlinkSync(bridge, join(bin, "codex-acp"));
   // Observe the actual provider boundary. The real CLI still owns its responses and transcript.
   writeFileSync(join(bin, "codex"), `#!${process.execPath}
-const child = require("node:child_process").spawn(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], {stdio:["pipe","inherit","inherit"]});
+const child = require("node:child_process").spawn(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], {stdio:["pipe","pipe","inherit"]});
+require("node:readline").createInterface({input: child.stdout}).on("line", line => {
+  process.stdout.write(line+"\\n");
+  const {id, result} = JSON.parse(line);
+  if (id === "session" && result?.sandbox) require("node:fs").appendFileSync(${JSON.stringify(log)},
+    JSON.stringify({method:"effectivePermissions", threadId: result.thread.id, sandbox:result.sandbox.type, approval:result.approvalPolicy})+"\\n");
+});
 const lines = require("node:readline").createInterface({input: process.stdin});
 lines.on("line", line => {
   const {method, params} = JSON.parse(line);
@@ -69,6 +75,9 @@ child.on("exit", code => process.exit(code ?? 1));
     rmSync(root, { recursive: true, force: true });
   });
   writeFileSync(join(home, "config.toml"), `model_provider = "fixture"
+model_context_window = 200000
+sandbox_mode = "read-only"
+approval_policy = "on-request"
 [model_providers.fixture]
 name = "fixture"
 base_url = "http://localhost:${model.address().port}/v1"
@@ -93,6 +102,9 @@ stream_max_retries = 0
   assert(events.some(e => e.kind === "assistant_text" && e.payload.text === "fixture reply"));
   assert(events.some(e => e.payload?.phase === "final"));
   assert(events.some(e => e.kind === "result" && !e.payload.is_error && e.payload.usage?.input_tokens === 12));
+  const context = events.findLast(e => e.payload?.subtype === "usage")?.payload.usage;
+  assert.equal(context?.last.totalTokens, 16);
+  assert.ok(context.modelContextWindow > 0);
   const sessionId = events.find(e => e.payload?.subtype === "thread_started").sessionId;
   assert(events.some(e => e.payload?.providerTitle === "Provider session title" && e.sessionId === sessionId));
   assert.equal((await readSessionTitles("codex", home, [{ sessionId, cwd: repo }])).get(sessionId)?.title, "Provider session title");
@@ -104,6 +116,14 @@ stream_max_retries = 0
     [params.threadId, params.approvalPolicy, params.sandboxPolicy.type, params.sandboxPolicy.networkAccess, params.model, params.effort]),
     [[sessionId, "never", "readOnly", false, args.model, "low"], [sessionId, "never", "workspaceWrite", false, args.model, "low"]]);
   assert.deepEqual(requests.find(r => r.method === "turn/steer").params.input.find(block => block.type === "skill"), { type: "skill", ...skill });
+
+  // The previous turn pinned workspace-write. Bare thread/resume restores that override.
+  const inherited = [];
+  await runner.start({ ...args, messageId: randomUUID(), permission: "cli-default", resumeId: sessionId }, e => inherited.push(e)).done;
+  assert(inherited.some(e => e.kind === "result" && !e.payload.is_error && e.sessionId === sessionId), JSON.stringify(inherited));
+  assert(inherited.every(e => !e.sessionId || e.sessionId === sessionId));
+  const effective = readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line)).findLast(r => r.method === "effectivePermissions");
+  assert.deepEqual(effective, { method: "effectivePermissions", threadId: sessionId, sandbox: "readOnly", approval: "on-request" });
 });
 
 test("Codex ACP answers use provider field IDs and cancelled questions cannot accept input", async () => {

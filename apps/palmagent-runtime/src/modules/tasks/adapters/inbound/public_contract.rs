@@ -87,7 +87,7 @@ fn event(raw: &RawValue) -> bool {
         && required(&event, &["taskId"], string)
         && event
             .get("agent")
-            .is_some_and(|v| one_of(v, &["claude", "codex"]))
+            .is_some_and(|v| one_of(v, &["claude", "codex", "antigravity"]))
         && event
             .get("kind")
             .is_some_and(|v| one_of(v, &["tool_call", "tool_result"]))
