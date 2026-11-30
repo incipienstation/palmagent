@@ -1,5 +1,6 @@
+import { CodingAccounts } from "./CodingAccounts";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { Activity, ArrowLeft, ArrowUpCircle, AudioLines, ChevronRight, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
+import { Activity, ArrowLeft, ArrowUpCircle, UsersRound, AudioLines, ChevronRight, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -27,7 +28,7 @@ import { TelemetrySettings } from "./TelemetrySettings";
 import { UpdateSettings } from "./UpdateSettings";
 
 const titles = {
-  general: "Settings", security: "Security", spaces: "Repository search paths",
+  general: "Settings", accounts: "Coding accounts", security: "Security", spaces: "Repository search paths",
   "base-branches": "Space settings", updates: "Updates", metrics: "Performance metrics",
 } as const;
 type Section = keyof typeof titles;
@@ -90,7 +91,7 @@ function SettingsPanels({ section, link }: {
   return <>
     <Pane active={section === "general"}>
       <SettingsPanel aria-label="General settings" className="gap-5">
-        <SettingsGroup label="Account"><SettingsCard>{link("security", ShieldCheck)}</SettingsCard></SettingsGroup>
+        <SettingsGroup label="Account"><SettingsCard>{link("security", ShieldCheck)}<Separator />{link("accounts", UsersRound)}</SettingsCard></SettingsGroup>
         <SettingsGroup label="On this device">
           <SettingsCard>
             <PreferenceSelect label="Appearance" icon={SunMoon} value={theme} options={{ system: "System", light: "Light", dark: "Dark" }} onChange={setTheme} />
@@ -148,6 +149,7 @@ function SettingsPanels({ section, link }: {
     <Pane active={section === "spaces"}><RepoSettings /></Pane>
     <Pane active={section === "base-branches"}><SpaceSettings /></Pane>
     <Pane active={section === "updates"}><UpdateSettings /></Pane>
+    <Pane active={section === "accounts"}>{section === "accounts" && <CodingAccounts />}</Pane>
     <Pane active={section === "security"}>{section === "security" && <SecuritySettings />}</Pane>
     <Pane active={section === "metrics"}><TelemetrySettings {...metrics} /></Pane>
   </>;

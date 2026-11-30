@@ -13,9 +13,9 @@ export const reposQueryOptions = () => queryOptions({
   retry: false,
 });
 
-export const modelCatalogQueryOptions = (agent: AgentKind, taskId?: string) => queryOptions({
-  queryKey: [...clientReadKeys.modelCatalog(), agent, taskId ?? null],
-  queryFn: ({ signal }) => api.modelCatalog(agent, taskId, signal),
+export const modelCatalogQueryOptions = (agent: AgentKind, taskId?: string, accountId?: string) => queryOptions({
+  queryKey: [...clientReadKeys.modelCatalog(), agent, taskId ?? null, ...(accountId ? [accountId] : [])],
+  queryFn: ({ signal }) => api.modelCatalog(agent, taskId, signal, accountId),
   staleTime: FIVE_MINUTES,
   gcTime: FIVE_MINUTES,
   retry: false,

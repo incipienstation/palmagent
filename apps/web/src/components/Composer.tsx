@@ -19,7 +19,7 @@ import { Sheet, SheetBody, SheetContent, SheetFooter, SheetDescription, SheetHea
 import { AgentSettings, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
 
 export function Composer({ id, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
-  attachments, settings, description, controls, header, settingsReadOnly, skillContext: requestedSkillContext, skills, onSkillsChange, commandActive, voiceScope = id }: {
+  attachments, settings, description, defaultModelLabel, controls, header, settingsReadOnly, skillContext: requestedSkillContext, skills, onSkillsChange, commandActive, voiceScope = id }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
@@ -35,6 +35,7 @@ export function Composer({ id, value, onChange, placeholder, label, action, onSe
   sendDisabled?: boolean;
   attachments: ReturnType<typeof useImageAttachments>;
   settings: AgentSettingsProps;
+  defaultModelLabel?: string;
   description: string;
   controls?: ReactNode;
   header?: ReactNode;
@@ -70,7 +71,7 @@ export function Composer({ id, value, onChange, placeholder, label, action, onSe
   const cannotSend = voice.active || disabled || busy || sendDisabled || attachments.preparing || !hasDraft;
   const expanded = hasDraft || focused || voice.active || !!voice.error || picker.open || !!header || configure || menuOpen || attachments.preparing;
   const model = settings.model === DEFAULT_OPTION
-    ? AGENT_NAMES[settings.agent]
+    ? defaultModelLabel ?? AGENT_NAMES[settings.agent]
     : modelChoices(catalog, settings.model).find((m) => m.value === settings.model)?.label ?? settings.model;
   const effort = settings.effort === DEFAULT_OPTION ? "" : effortChoices(catalog, settings.model, settings.effort).find((e) => e.value === settings.effort)?.label ?? settings.effort;
   const permission = permissionLabel(settings.agent, settings.permission);

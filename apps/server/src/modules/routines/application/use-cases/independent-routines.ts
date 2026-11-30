@@ -61,14 +61,15 @@ export class IndependentRoutines implements RoutineUseCases {
   }
   private async send(dispatch: AgentDispatch, includeNext: boolean) {
     if (this.closed || this.tasks.updating) throw new ApplicationError("service_unavailable", "Task admission is paused");
+    const request = { ...dispatch.task, accountId: "local-" + dispatch.task.agent };
     let receipt: { taskId?: string; note?: string };
     try {
-      receipt = { taskId: this.tasks.createTask(dispatch.task).taskId };
+      receipt = { taskId: this.tasks.createTask(request).taskId };
     } catch (error) {
       if (error instanceof ApplicationError && ["service_unavailable", "update_in_progress"].includes(error.code)) throw error;
       // A post-commit failure may leave a real Task. A disconnected Tasks owner
       // cannot confirm absence and its pending receipt is retried on the next tick.
-      const committed = this.tasks.createdTask(dispatch.task);
+      const committed = this.tasks.createdTask(request);
       receipt = committed ? { taskId: committed.taskId } : { note: error instanceof Error ? error.message : String(error) };
     }
     const settled = await this.native.settleDispatch(dispatch.id, receipt, includeNext);

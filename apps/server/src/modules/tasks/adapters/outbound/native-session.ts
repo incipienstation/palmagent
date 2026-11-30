@@ -58,7 +58,8 @@ export function checkpointSession(task: TaskState): SessionControl {
   const home = task.sessionControl?.home ?? nativeHome(task.agent);
   const transcript = locateSession(task.agent, task.sessionId!, task.worktreePath!, home);
   const checkpoint = scanTranscript(transcript, task, undefined, false, () => {});
-  return { owner: "local", home, transcript, ...checkpoint };
+  return { owner: "local", home, transcript, ...checkpoint,
+    accountId: task.sessionControl?.accountId, accountName: task.sessionControl?.accountName };
 }
 
 export function synchronizeSession(task: TaskState, { preview = false } = {}): { control: SessionControl; events: AgentEvent[] } {

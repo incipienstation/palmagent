@@ -1,5 +1,6 @@
 export * from "./events.js";
 export * from "./task.js";
+export * from "./task-accounts.js";
 export * from "./permissions.js";
 export * from "./protocol.js";
 export * from "./history.js";

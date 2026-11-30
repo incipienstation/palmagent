@@ -42,8 +42,8 @@ export function selectableEffort(catalog: AgentCatalog, model: string, effort: s
   return effortChoices(catalog, model).some((option) => option.value === effort) ? effort : "default";
 }
 
-export function useAgentCatalog(agent: AgentKind, taskId?: string, enabled = true): AgentCatalog {
-  const { data } = useQuery({ ...modelCatalogQueryOptions(agent, taskId), enabled });
+export function useAgentCatalog(agent: AgentKind, taskId?: string, enabled = true, accountId?: string): AgentCatalog {
+  const { data } = useQuery({ ...modelCatalogQueryOptions(agent, taskId, accountId), enabled });
   return data?.agent === agent ? runtimeCatalog(data) : DEFAULT_CATALOG;
 }
 
