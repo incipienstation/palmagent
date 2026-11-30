@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { createWebHarness } from './web-harness.mjs';
 
 const require = createRequire(import.meta.url);
@@ -21,11 +22,20 @@ const run = (args, env = process.env) => {
   });
 };
 try {
-  process.exitCode = await run(['--import', require.resolve('tsx'), '--test', 'tests/game/*.test.ts']);
+  const args = process.argv.slice(2);
+  const { values } = parseArgs({
+    args,
+    options: { shard: { type: 'string' } },
+    strict: false,
+    allowPositionals: true,
+  });
+  // Partition the game files alongside Playwright when CI splits the browser suite.
+  const gameShard = values.shard ? [`--test-shard=${values.shard}`] : [];
+  process.exitCode = await run(['--import', require.resolve('tsx'), '--test', ...gameShard, 'tests/game/*.test.ts']);
   if (!interrupted && process.exitCode === 0) {
     harness = await createWebHarness();
     outputDir = join(webDir, 'test-results', harness.runId);
-    if (!interrupted) process.exitCode = await run([require.resolve('@playwright/test/cli'), 'test', ...process.argv.slice(2)], {
+    if (!interrupted) process.exitCode = await run([require.resolve('@playwright/test/cli'), 'test', ...args], {
       ...process.env, E2E_BASE_URL: harness.urls[0], E2E_STATEFUL_URL: harness.urls[1], E2E_OUTPUT_DIR: outputDir,
     });
   }
