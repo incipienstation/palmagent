@@ -559,3 +559,34 @@
   }
   .responsive-drawer[data-side="bottom"]::after { display: none; }
 }
+
+/* Touch frames only translate the list. Once released, the indicator keeps its
+   own space above the scroll viewport until the refresh settles. */
+.list-refresh {
+  --list-pull: 0px;
+  --pull-progress: 0;
+}
+.list-refresh-indicator {
+  opacity: var(--pull-progress);
+  translate: 0 calc(var(--list-pull) / 2 - 50%);
+}
+.list-refresh-arrow { rotate: calc(var(--pull-progress) * 180deg); }
+.list-refresh[data-pulling] .list-refresh-content { translate: 0 var(--list-pull); }
+.list-refresh-space { height: 0; }
+.list-refresh[data-held] .list-refresh-space { height: 3rem; }
+.list-refresh[data-held] .list-refresh-indicator {
+  opacity: 1;
+  translate: 0 calc(1.5rem - 50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .list-refresh:not([data-pulling]) .list-refresh-indicator {
+    transition: opacity 160ms ease-out, translate 160ms ease-out;
+  }
+  .list-refresh:not([data-pulling]) .list-refresh-content,
+  .list-refresh-space { transition: translate 160ms ease-out, height 160ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-refresh[data-pulling] .list-refresh-content { translate: none; }
+  .list-refresh-indicator { translate: 0 .375rem; }
+  .list-refresh-arrow { rotate: none; }
+}

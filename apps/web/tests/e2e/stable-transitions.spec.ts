@@ -80,20 +80,33 @@ test("path validation retains the confirmation area and ignores superseded respo
   await expect(page.getByText("/projects/old", { exact: true })).toHaveCount(0);
 });
 
-test("Spaces refresh failures retain rows and allow another pull without reloading", async ({ page }) => {
+test("Spaces retain rows after a failed pull and support keyboard retry", async ({ page }) => {
   await page.goto("/#/spaces");
   const row = page.getByRole("button", { name: /sample-app/ }).first();
   await expect(row).toBeVisible();
   const node = await row.elementHandle();
   let calls = 0, loads = 0;
   page.on("load", () => loads++);
-  await page.route("**/api/tasks", route => { calls++; return route.fulfill({ status: 503, json: { error: "Try again" } }); });
+  const retry = gate();
+  await page.route("**/api/tasks", async route => {
+    if (++calls === 1) return route.fulfill({ status: 503, json: { error: "Try again" } });
+    await retry.wait;
+    return route.fulfill({ json: { tasks } });
+  });
   const viewport = page.locator("[data-radix-scroll-area-viewport]").filter({ has: row });
   await pull(viewport);
   await expect(page.getByRole("alert")).toContainText("Could not refresh");
   expect(await node!.evaluate(el => el.isConnected)).toBe(true);
-  await pull(viewport);
-  await expect.poll(() => calls).toBe(2);
+  const button = page.getByRole("button", { name: "Refresh Spaces" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Refreshing…" })).toBeVisible();
+  await page.keyboard.press("Space");
+  retry.release();
+  await expect(page.getByRole("status").filter({ hasText: "Refreshed" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(button).toBeFocused();
+  expect(calls).toBe(2);
   expect(loads).toBe(0);
 });
 

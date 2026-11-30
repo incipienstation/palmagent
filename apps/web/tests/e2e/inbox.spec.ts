@@ -36,37 +36,22 @@ test.describe("inbox", () => {
   });
 
   test("pull-to-refresh updates data while retaining the list and search", async ({ page }) => {
-    // Simulate pull-to-refresh: drag down from the top of the scroll pane
-    // past THRESHOLD (64px at DAMP=0.5 → 128px of finger travel).
-    const scrollArea = page.locator('.overscroll-contain:has([data-testid="inbox-content"])');
-    const box = await scrollArea.boundingBox();
-    if (!box) throw new Error("scroll area not found");
-    const x = box.x + box.width / 2;
-    const startY = box.y + 10;
-
     await page.getByRole("searchbox", { name: "Search tasks" }).fill("QA");
     const input = await page.getByRole("searchbox", { name: "Search tasks" }).elementHandle();
     let loads = 0; page.on("load", () => loads++);
+    const touch = await page.context().newCDPSession(page);
+    const box = await page.getByTestId("inbox-content").boundingBox();
+    if (!box) throw new Error("Task list is missing");
+    const x = box.x + box.width / 2, y = box.y + 12;
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const dy of [16, 60, 110, 160]) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + dy }] });
+    }
+    await expect(page.getByRole("status").filter({ hasText: "Release to refresh" })).toHaveCount(1);
     const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === "/api/tasks");
-    await page.evaluate(
-      ([sx, sy, ey]) => {
-        const el = document.querySelector('.overscroll-contain:has([data-testid="inbox-content"])')!;
-        const dispatch = (type: string, cy: number) => {
-          el.dispatchEvent(
-            new TouchEvent(type, {
-              bubbles: true,
-              cancelable: true,
-              touches: [new Touch({ identifier: 1, target: el, clientX: sx, clientY: cy })],
-            }),
-          );
-        };
-        dispatch("touchstart", sy);
-        for (let y = sy; y <= ey; y += 8) dispatch("touchmove", y);
-        dispatch("touchend", ey);
-      },
-      [x, startY, startY + 150] as [number, number, number],
-    );
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await refreshed;
+    await expect(page.getByRole("status").filter({ hasText: "Refreshed" })).toHaveCount(1);
     await expect(page.getByRole("searchbox", { name: "Search tasks" })).toHaveValue("QA");
     expect(await input!.evaluate(el => el.isConnected)).toBe(true);
     expect(loads).toBe(0);
