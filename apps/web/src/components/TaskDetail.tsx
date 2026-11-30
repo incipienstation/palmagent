@@ -158,7 +158,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
               {task?.sessionId && <><dt>Session</dt><dd>{task.sessionId}</dd></>}
             </dl>
             {!!task?.prs?.length && <section aria-label="Pull requests"><h3 className="text-sm font-semibold">Pull requests</h3><PrList prs={task.prs} /></section>}
-            {task?.sessionId && <><Separator /><SessionHandoff task={task} /></>}
+            {task?.sessionId && task.agent !== "antigravity" && <><Separator /><SessionHandoff task={task} /></>}
           </SheetBody>
         </SheetContent>
       </Sheet>

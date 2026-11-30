@@ -4,7 +4,7 @@ import type { AgentInstallation, AgentKind } from "@palmagent/shared";
 import { ApplicationError } from "../../../../kernel/errors.js";
 import type { AgentInstallations } from "../ports/inbound/agent-installations.js";
 import type { AgentInstallationHost, InstalledAgent as Installed } from "../ports/outbound/agent-installation.js";
-const agents = ["claude", "codex"] as const;
+import { AGENT_KINDS } from "@palmagent/shared";
 
 export class AgentInstallationService implements AgentInstallations {
   private observer = new ReadObserver(() => this.list(), () => 60_000,
@@ -19,7 +19,7 @@ export class AgentInstallationService implements AgentInstallations {
   constructor(private home: (agent: AgentKind) => string, private deps: AgentInstallationHost) {
     try {
       const saved = deps.readUpdates();
-      for (const agent of agents) if (saved[agent]) this.updates.set(agent, saved[agent]!.state === "running"
+      for (const agent of AGENT_KINDS) if (saved[agent]) this.updates.set(agent, saved[agent]!.state === "running"
         ? { state: "failed", message: "Palmagent restarted before the update was verified. Check the installed version before retrying." } : saved[agent]!);
     } catch { this.unreadableState = true; }
   }
@@ -36,7 +36,7 @@ export class AgentInstallationService implements AgentInstallations {
   }
 
   async list(): Promise<AgentInstallation[]> {
-    return Promise.all(agents.map(agent => this.get(agent)));
+    return Promise.all(AGENT_KINDS.map(agent => this.get(agent)));
   }
 
   async get(agent: AgentKind): Promise<AgentInstallation> {

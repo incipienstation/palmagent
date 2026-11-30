@@ -13,7 +13,7 @@ import { extractOutputImages } from "../../application/attachments/output-images
 import { claudeProjectDirectory } from "./claude-project-directory.js";
 import { scanTranscript } from "./native-transcript.js";
 
-export const nativeHome = (agent: AgentKind) => resolve(agent === "claude"
+export const nativeHome = (agent: AgentKind) => resolve(agent === "antigravity" ? join(homedir(), ".gemini", "antigravity-cli") : agent === "claude"
   ? (process.env.CLAUDE_CONFIG_DIR ? expandHome(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), ".claude"))
   : process.env.CODEX_HOME ?? join(homedir(), ".codex"));
 export const shellQuote = (text: string) => "'" + text.replaceAll("'", "'\\''") + "'";

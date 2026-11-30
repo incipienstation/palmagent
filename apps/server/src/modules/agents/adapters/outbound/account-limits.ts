@@ -21,6 +21,7 @@ function window(value: unknown, agent: AgentKind): LimitWindow | undefined {
 // Project only quota fields. CLI responses can also contain account IDs,
 // session history, or cost totals; none belong in this endpoint or its logs.
 export function parseAccountLimits(agent: AgentKind, value: unknown, checkedAt: number): AccountLimits {
+  if (agent === "antigravity") return { agent, state: "unavailable", checkedAt };
   const data = record(value);
   if (agent === "claude") {
     if (typeof data.rate_limits_available !== "boolean") throw new Error("Unsupported usage response");
@@ -120,6 +121,7 @@ export class AccountLimitReader {
   constructor(private read = readCliAccountLimits, private now = Date.now) {}
 
   get(agent: AgentKind, home: string): Promise<AccountLimits> {
+    if (agent === "antigravity") return Promise.resolve({ agent, state: "unavailable", checkedAt: this.now() });
     const key = JSON.stringify([agent, home]), now = this.now();
     const cached = this.cache.get(key);
     if (cached && cached.expiresAt > now) return cached.value;

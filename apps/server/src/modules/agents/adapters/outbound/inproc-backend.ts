@@ -6,6 +6,7 @@ import { makeNdjsonSplitter } from "../../../../platform/process/ndjson.js";
 import type { ProcHandle, ProcessBackend, SpawnSpec } from "../../application/ports/outbound/provider-process.js";
 import type { ExecutionRunner, RunnerBackend } from "../../application/ports/inbound/execution.js";
 import type { AgentKind } from "@palmagent/shared";
+import { antigravityRunner } from "./antigravity-acp.js";
 import { codexAcpRunner } from "./codex-acp.js";
 import { claudeAcpRunner } from "./claude-acp.js";
 import { findAgentExecutable } from "./agent-installations.js";
@@ -26,6 +27,7 @@ export class InProcessBackend implements RunnerBackend, ProcessBackend {
   private ownedRuns = new Set<RunHandle>();
 
   agentRunner(agent: AgentKind): ExecutionRunner {
+    if (agent === "antigravity") return { agent, start: (args, emit) => this.own(startWithInputFiles(antigravityRunner, args, emit, this)) };
     const native = bindRunner(agent, this);
     return { agent, start: (args, emit) => {
       const claude = agent === "claude";
@@ -48,11 +50,15 @@ export class InProcessBackend implements RunnerBackend, ProcessBackend {
       } else {
         return native.start(args, emit);
       }
-      this.ownedRuns.add(handle);
-      const release = () => this.ownedRuns.delete(handle);
-      void handle.done.then(release, release);
-      return handle;
+      return this.own(handle);
     } };
+  }
+
+  private own(handle: RunHandle) {
+    this.ownedRuns.add(handle);
+    const release = () => this.ownedRuns.delete(handle);
+    void handle.done.then(release, release);
+    return handle;
   }
 
   async close(): Promise<void> {

@@ -137,7 +137,7 @@ fn input(bytes: &[u8], create: bool) -> Result<Value, Error> {
         let mut value = field_value(raw)?;
         match field {
             "repoId" | "prompt" => text(&value, field, true)?,
-            "agent" => choice(&value, field, &["claude", "codex"])?,
+            "agent" => choice(&value, field, &["claude", "codex", "antigravity"])?,
             "kind" => choice(&value, field, &["agent", "script"])?,
             "preset" => choice(
                 &value,

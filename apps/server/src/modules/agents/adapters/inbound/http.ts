@@ -6,7 +6,9 @@ import { requireSignIn } from "../../../../platform/http/middleware.js";
 import { jsonBody, params } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
 
-const AgentParams = z.object({ agent: z.enum(["claude", "codex"]) });
+import { AGENT_KINDS } from "@palmagent/shared";
+
+const AgentParams = z.object({ agent: z.enum(AGENT_KINDS) });
 const UpdateAgent = z.object({ expectedVersion: z.string().regex(/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/).max(100) }).strict();
 
 export function agentRoutes({ agentInstallations, service, auth, config, shutdown }: Pick<HttpDependencies, "agentInstallations" | "service" | "auth" | "config" | "shutdown">) {

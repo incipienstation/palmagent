@@ -140,7 +140,7 @@ export function validateInstallInput(values: {
 /** Detect a PATH for package-mode installs: prepend the dirs of the tools we found. */
 export function detectExecPath(): string {
   const parts = new Set<string>();
-  for (const tool of ["node", "claude", "codex"]) {
+  for (const tool of ["node", "claude", "codex", "agy"]) {
     try {
       const p = execFileSync("bash", ["-lc", `command -v ${tool}`], {
         encoding: "utf8",

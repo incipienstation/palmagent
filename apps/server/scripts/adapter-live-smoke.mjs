@@ -12,15 +12,15 @@ const forceKillGraceMs = positiveMs(process.env.PALMAGENT_ADAPTER_SMOKE_FORCE_KI
 const agentIndex = process.argv.indexOf("--agent");
 const agent = agentIndex === -1 ? undefined : process.argv[agentIndex + 1];
 
-if (agent !== "claude" && agent !== "codex") {
-  console.error("usage: pnpm --filter @palmagent/server contracts:live -- --agent <claude|codex>");
+if (agent !== "claude" && agent !== "codex" && agent !== "antigravity") {
+  console.error("usage: pnpm --filter @palmagent/server contracts:live -- --agent <claude|codex|antigravity>");
   process.exit(2);
 }
 
 const cwd = mkdtempSync(join(tmpdir(), `palmagent-${agent}-contract-`));
 
 try {
-  if (agent === "claude") {
+  if (agent !== "codex") {
     const { InProcessBackend } = await import("../src/modules/agents/adapters/outbound/inproc-backend.js");
     const backend = new InProcessBackend();
     const events = [];
@@ -28,12 +28,12 @@ try {
       event => events.push(event));
     const deadline = setTimeout(() => handle.cancel(), timeoutMs);
     try { await handle.done; } finally { clearTimeout(deadline); await backend.close(); }
-    assert(events.some(event => event.kind === "status" && event.sessionId), "missing Claude session id");
-    assert(events.some(event => event.kind === "result" && !event.payload.is_error), "missing successful Claude result");
+    assert(events.some(event => event.kind === "status" && event.sessionId), "missing provider session id");
+    assert(events.some(event => event.kind === "result" && !event.payload.is_error), "missing successful provider result");
     assert(events.filter(event => event.kind === "assistant_text").map(event => event.payload.text).join("").includes(marker),
-      "missing expected Claude text delta");
+      "missing expected provider text delta");
     assert(events.some(event => event.kind === "status" && event.payload.subtype === "process_exit" && event.payload.code === 0),
-      "Claude SDK query did not finish cleanly");
+      "provider did not finish cleanly");
   } else {
     const { events, assistantText } = await runCodex(cwd);
     assert(events.some((event) => event.type === "thread.started"), "missing thread.started");

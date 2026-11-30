@@ -8,5 +8,10 @@
     "range": ">=0.154.0 <0.172.1",
     "minimum": "0.154.0",
     "exclusiveMaximum": "0.172.1"
+  },
+  "antigravity": {
+    "range": ">=1.5.20 <1.5.21",
+    "minimum": "1.5.20",
+    "exclusiveMaximum": "1.5.21"
   }
 }

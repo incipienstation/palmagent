@@ -80,6 +80,7 @@ export class SkillDiscovery {
   private cache = new Map<string, { until: number; result: Promise<SkillCatalog> }>();
   constructor(private read = readNativeSkills) {}
   list(env: SkillEnvironment, fresh = false): Promise<SkillCatalog> {
+    if (env.agent === "antigravity") return Promise.resolve({ skills: [] });
     const key = JSON.stringify(env), cached = this.cache.get(key);
     if (!fresh && cached && cached.until > Date.now()) return cached.result;
     if (this.cache.size >= 64) this.cache.delete(this.cache.keys().next().value!);
