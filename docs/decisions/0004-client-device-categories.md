@@ -1,4 +1,4 @@
-# 0002. Count client-device categories independently
+# 0004. Count client-device categories independently
 
 - Date: 2026-11-30
 - Status: Proposed
