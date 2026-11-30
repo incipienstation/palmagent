@@ -61,7 +61,7 @@ function commands(source: string): string[][] | null {
   return result;
 }
 
-export function isPrCreate(command: string, depth = 0): boolean {
+function isPrCreate(command: string, depth = 0): boolean {
   if (depth > 2) return false;
   const parsed = commands(command);
   if (!parsed?.length) return false;
