@@ -80,7 +80,7 @@ test("path validation retains the confirmation area and ignores superseded respo
   await expect(page.getByText("/projects/old", { exact: true })).toHaveCount(0);
 });
 
-test("Spaces retain rows after a failed pull and support keyboard retry", async ({ page }) => {
+test("Spaces retain rows and allow another pull after a refresh failure", async ({ page }) => {
   await page.goto("/#/spaces");
   const row = page.getByRole("button", { name: /sample-app/ }).first();
   await expect(row).toBeVisible();
@@ -97,15 +97,12 @@ test("Spaces retain rows after a failed pull and support keyboard retry", async 
   await pull(viewport);
   await expect(page.getByRole("alert")).toContainText("Could not refresh");
   expect(await node!.evaluate(el => el.isConnected)).toBe(true);
-  const button = page.getByRole("button", { name: "Refresh Spaces" });
-  await button.focus();
-  await page.keyboard.press("Enter");
+  await pull(viewport);
   await expect(page.getByRole("status").filter({ hasText: "Refreshing…" })).toBeVisible();
-  await page.keyboard.press("Space");
+  await pull(viewport);
   retry.release();
   await expect(page.getByRole("status").filter({ hasText: "Refreshed" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(button).toBeFocused();
   expect(calls).toBe(2);
   expect(loads).toBe(0);
 });

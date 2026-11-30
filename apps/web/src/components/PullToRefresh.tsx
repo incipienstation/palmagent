@@ -1,8 +1,7 @@
 import { useUpdateFeedback } from "./UpdateFeedback";
-import { IconButton } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, Check, RefreshCw } from "lucide-react";
+import { ArrowDown, Check } from "lucide-react";
 import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 
 import { ScrollBar } from "@/components/ui/scroll-area";
@@ -16,8 +15,7 @@ const DAMP = 0.5; // resistance: finger travel → visual travel
 
 type RefreshPhase = "idle" | "pending" | "success" | "error";
 
-// The toolbar and the gesture share one request, including synchronous double activation.
-export function useListRefresh(onRefresh: () => Promise<void>) {
+function useListRefresh(onRefresh: () => Promise<void>) {
   const [phase, setPhase] = useState<RefreshPhase>("idle");
   const active = useRef<symbol | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -50,20 +48,13 @@ export function useListRefresh(onRefresh: () => Promise<void>) {
   return { phase, run, busy: phase === "pending" || phase === "success" };
 }
 
-type ListRefresh = ReturnType<typeof useListRefresh>;
-
-export function ListRefreshButton({ refresh, label }: { refresh: ListRefresh; label: string }) {
-  return <IconButton aria-label={label} title={label} aria-disabled={refresh.busy} onClick={refresh.run}>
-    <RefreshCw />
-  </IconButton>;
-}
-
-export function PullToRefresh({ refresh, scrollKey, className, children }: {
-  refresh: ListRefresh;
+export function PullToRefresh({ onRefresh, scrollKey, className, children }: {
+  onRefresh: () => Promise<void>;
   scrollKey?: string;
   className?: string;
   children: ReactNode;
 }) {
+  const refresh = useListRefresh(onRefresh);
   const updating = useUpdateFeedback();
   const scrollRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);

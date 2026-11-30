@@ -12,7 +12,7 @@ import { spaceActivities, spaceActivitySummary, spacePath, spaceQualifier, type 
 
 import { AppBar, AppShell } from "./AppShell";
 import { EmptyState } from "./EmptyState";
-import { ListRefreshButton, PullToRefresh, useListRefresh } from "./PullToRefresh";
+import { PullToRefresh } from "./PullToRefresh";
 import { RepoPicker } from "./RepoPicker";
 import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
@@ -21,7 +21,6 @@ import { Skeleton } from "./ui/skeleton";
 
 export function SpacesView({ tasks, conn, loading, onRefresh }: { tasks: TaskState[]; conn: ConnState; loading: boolean; onRefresh: () => Promise<void> }) {
   const { repos, loading: reposLoading, error, refresh, refreshing } = useRepos();
-  const listRefresh = useListRefresh(async () => { await Promise.all([onRefresh(), refresh()]); });
   const [query, setQuery] = useActionState("spaces:query", "");
   const [adding, setAdding] = useUpdateState("spaces:adding", false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -42,12 +41,11 @@ export function SpacesView({ tasks, conn, loading, onRefresh }: { tasks: TaskSta
   const clear = () => { setQuery(""); searchRef.current?.focus(); };
   return <AppShell>
     <AppBar title="Spaces" conn={conn}>
-      <ListRefreshButton label="Refresh Spaces" refresh={listRefresh} />
       <Button variant="secondary" className="rounded-full" onClick={() => setAdding(true)}><Plus data-icon="inline-start" />Add Space</Button>
     </AppBar>
     <div className="flex min-h-0 flex-1 flex-col">
       <ListSearch inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery} />
-      <PullToRefresh className="min-h-0 flex-1" scrollKey={!pending ? `spaces:${query}` : undefined} refresh={listRefresh}>
+      <PullToRefresh className="min-h-0 flex-1" scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
       <div className="flex flex-col gap-4 px-4 pt-2 pb-4 md:px-6">
         {error && <Alert variant="destructive"><p>{error}</p><Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry</Button></Alert>}
         {pending ? <div aria-label="Loading Spaces" aria-busy="true" className="flex flex-col">
