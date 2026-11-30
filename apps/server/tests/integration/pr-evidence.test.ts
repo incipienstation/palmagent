@@ -7,7 +7,7 @@ import Database from "better-sqlite3";
 import type { AgentEvent, AgentEventKind, AgentEventPayloads, TaskState } from "@palmagent/shared";
 import { makePrRef } from "@palmagent/shared";
 import { Db } from "../../src/composition/database.js";
-import { isPrCreate, PrEvidence } from "../../src/modules/tasks/adapters/outbound/pr-evidence.js";
+import { PrEvidence } from "../../src/modules/tasks/adapters/outbound/pr-evidence.js";
 
 const url = "https://github.com/acme/sample-app/pull/42";
 const other = "https://github.com/acme/sample-app/pull/43";
@@ -16,24 +16,20 @@ const call = (command: string, id = "call") => event("tool_call", { id, name: "b
 const result = (output = url, id = "call", exit_code: number | null = 0) => event("tool_result", { tool_use_id: id, output, exit_code });
 
 for (const command of [
-  "gh pr create --base develop --body-file /tmp/body.md",
-  "cd '/projects/repo with spaces' && git push && gh pr create --title 'Fix gh pr view'",
-  "/usr/bin/zsh -lc 'git push && gh pr create --base develop'",
-  'gh -R acme/sample-app pr create --title "Fix"',
-  "cat > /tmp/body.md <<'EOF'\ngh pr create\nEOF\ngh pr create --body-file /tmp/body.md",
-]) test(`recognizes creation: ${command.split("\n")[0]}`, () => assert.equal(isPrCreate(command), true));
-
-for (const command of [
-  `rg 'gh pr create' tests`, `echo 'gh pr create'`, "cat fixture.ts", "gh pr view 42", "gh pr list",
-  "gh pr create --help", "gh pr create --web", "gh pr create -w", "gh pr create --dry-run", "gh pr create --dry-run=true", `printf '${url}'; false && gh pr create || true`,
-  "gh pr create | cat", "gh pr create &", "gh pr create; cat fixture.ts", "if false; then gh pr create; fi",
+  "gh pr create --help", "gh pr create --web", "gh pr create -w", "gh pr create --dry-run", "gh pr create --dry-run=true",
+  `printf '${url}'; false && gh pr create || true`, "gh pr create | cat", "gh pr create &",
+  "gh pr create; cat fixture.ts", "exit 0; gh pr create",
   "cat <<'EOF'\ngh pr create\nEOF", "sh -c 'echo gh pr create'", "eval 'gh pr create'",
-  "echo $(gh pr create)", "gh pr create > /tmp/result", "gh pr create --title \"$(cat title)\"",
-]) test(`rejects incidental or ambiguous command: ${command.split("\n")[0]}`, () => assert.equal(isPrCreate(command), false));
+  "echo $(gh pr create)", "gh pr create > /tmp/result", 'gh pr create --title "$(cat title)"',
+]) test(`does not attach a PR from: ${command.split("\n")[0]}`, () => {
+  const tracker = new PrEvidence();
+  tracker.accept(call(command));
+  assert.deepEqual(tracker.accept(result()), []);
+});
 
 test("pairs results by ID, requires success and a standalone final URL", () => {
   const tracker = new PrEvidence();
-  for (const e of [event("assistant_text", { text: url }), call(`rg '${url}' .`), result(), result(url, "missing"), call("gh pr view 42"), result()]) {
+  for (const e of [event("assistant_text", { text: url }), call("rg 'gh pr create' tests"), result(), result(url, "missing"), call("gh pr view 42"), result()]) {
     assert.deepEqual(tracker.accept(e), []);
   }
   tracker.accept(call("gh pr create", "create"));
@@ -50,7 +46,8 @@ test("pairs results by ID, requires success and a standalone final URL", () => {
 
 test("Claude tool IDs, error flags and content blocks are respected", () => {
   const tracker = new PrEvidence();
-  const c = event("tool_call", { name: "Bash", input: { command: "gh pr create" }, id: "claude" });
+  const command = "cd '/projects/repo with spaces' && git push && gh -R acme/sample-app pr create --title 'Fix gh pr view'";
+  const c = { ...event("tool_call", { name: "Bash", input: { command }, id: "claude" }), agent: "claude" as const };
   tracker.accept(c);
   assert.deepEqual(tracker.accept({ ...event("tool_result", { tool_use_id: "claude", is_error: true, content: url }), agent: "claude" }), []);
   tracker.accept(c);
@@ -67,9 +64,8 @@ test("anonymous legacy Codex results require adjacent completed creation", () =>
   assert.deepEqual(tracker.accept(event("tool_result", { output: url, exit_code: 0 })), []);
 });
 
-test("pending creation survives serialization but ends at a turn boundary", () => {
+test("a result from the next turn cannot confirm an earlier creation", () => {
   const tracker = new PrEvidence(); tracker.accept(call("gh pr create"));
-  assert.deepEqual(new PrEvidence(tracker.snapshot()).accept(result()), [url]);
   tracker.accept(event("result", {}));
   assert.deepEqual(tracker.accept(result()), []);
 });
@@ -87,7 +83,7 @@ function setup(t: test.TestContext) {
 
 test("DB commits PRs with events, preserves metadata, and recovers an outstanding call after restart", (t) => {
   const f = setup(t);
-  f.db.appendAgentEvents("task", [call("gh pr create")], 3);
+  f.db.appendAgentEvents("task", [call("/usr/bin/zsh -lc 'git push && gh pr create --base develop'")], 3);
   assert.equal(f.db.getTask("task")?.prs, undefined);
   f.db.close();
   const db = new Db(f.path); t.after(() => db.close());
@@ -106,9 +102,12 @@ test("DB rollback cannot persist a PR or pending state without its event", (t) =
   const raw = new Database(f.path);
   raw.exec(`CREATE TRIGGER reject_cursor BEFORE UPDATE OF last_raw_seq ON tasks BEGIN SELECT RAISE(ABORT, 'fixture failure'); END`);
   raw.close();
-  assert.throws(() => f.db.appendAgentEvents("task", [call("gh pr create"), result()], 1), /fixture failure/);
+  const batch = [call("gh pr create"), result(), call("gh pr create", "pending")];
+  assert.throws(() => f.db.appendAgentEvents("task", batch, 1), /fixture failure/);
   assert.equal(f.db.getTask("task")?.prs, undefined);
   assert.equal(f.db.eventCursor("task"), 0);
+  f.db.appendAgentEvents("task", [result(other, "pending")]);
+  assert.equal(f.db.getTask("task")?.prs, undefined);
 });
 
 test("upgrade rebuilds legacy lists, keeps real metadata and full history, and is idempotent", (t) => {
@@ -139,6 +138,7 @@ test("upgrade clears both legacy columns when no creation evidence survives", (t
 
 test("imported sessions use the same projection and do not trust prose", (t) => {
   const f = setup(t); t.after(() => f.db.close());
-  f.db.importSessionEvents(f.task, [event("assistant_text", { text: other }), call("gh pr create"), result()]);
+  const command = "cat > /tmp/body.md <<'EOF'\ngh pr create\nEOF\ngh pr create --body-file /tmp/body.md";
+  f.db.importSessionEvents(f.task, [event("assistant_text", { text: other }), call(command), result()]);
   assert.deepEqual(f.db.getTask("task")?.prs?.map((p) => p.url), [url]);
 });
