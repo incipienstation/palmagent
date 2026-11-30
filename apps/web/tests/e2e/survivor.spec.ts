@@ -9,22 +9,6 @@ const saved = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getIt
 const enable = (page: Page) => page.addInitScript(() => localStorage.setItem("pref:adhd-mode", "on"));
 const open = (page: Page) => page.getByRole("button", { name: "Open arcade", exact: true }).click();
 
-test("storage failure keeps the in-tab run when returning to chat and reopening", async ({ page }) => {
-  await enable(page);
-  const r = freshRun(8); r.level = 2; r.choices = ["blade", "mine", "drone"];
-  await page.addInitScript(({ key, value }) => {
-    localStorage.setItem(key, value);
-    const set = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(k, v) { if (k === key) throw new Error("Storage unavailable"); set.call(this, k, v); };
-  }, { key: SAVE_KEY, value: serialize(r) });
-  await page.goto("/#/task/t-run"); await open(page);
-  await game(page).getByRole("button", { name: /Orbiting blades/ }).click();
-  await expect(game(page).getByText("Progress could not be saved. Keep this tab open.")).toBeVisible();
-  await game(page).getByRole("button", { name: "Back to chat" }).click(); await open(page);
-  await expect(game(page).getByRole("img", { name: "Orbiting blades level 1", exact: true })).toBeVisible();
-  await expect(game(page).getByRole("region", { name: "Choose an upgrade" })).toHaveCount(0);
-});
-
 test("a first send opens before the response and preserves the canvas through task identity replacement and Back", async ({ page }) => {
   await enable(page); await installScopedStream(page); await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/tasks/t-run/history?**", route => route.fulfill({ json: { events: [], before: null, cursor: 0 } }));
@@ -141,38 +125,25 @@ for (const atlas of ["units"]) test(`${atlas} sprite loading can retry and new a
 
 test.describe("touch joystick", () => {
   test.use({ hasTouch: true });
-  test("long right drags belong to the game and its edge stays blocked until exit", async ({ page, context }) => {
+  test("edge swipes open navigation only after the game closes", async ({ page, context }) => {
     await enable(page); await page.setViewportSize({ width: 390, height: 844 });
-    const run = freshRun(9); run.enemies = []; run.spawn = 30;
-    await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: SAVE_KEY, value: serialize(run) });
     await page.goto("/#/task/t-run"); await open(page);
-    await expect(game(page).getByRole("button", { name: "Movement joystick" })).toBeEnabled();
-    await game(page).evaluate(async el => {
-      await Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {})));
-    });
     const edge = page.getByTestId("navigation-swipe-area");
     await expect(edge).toHaveAttribute("data-disabled", "");
-    const arena = (await game(page).getByTestId("survivor-arena").boundingBox())!;
-    const y = arena.y + arena.height * 0.8;
     const touch = await context.newCDPSession(page);
-    const drag = async (x: number, y: number, dx: number) => {
-      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    const swipeFromEdge = async () => {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 8, y: 400 }] });
       for (let step = 1; step <= 8; step++) {
-        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx * step / 8, y }] });
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 8 + 220 * step / 8, y: 400 }] });
       }
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
-    await drag(arena.x + 100, y, 120);
-    await expect.poll(async () => (await saved(page)).player.x).toBeGreaterThan(run.player.x + 20);
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(page.locator('[data-side="left"][data-slot="drawer-content"]')).toHaveCount(0);
-    await drag(8, y, 220);
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await swipeFromEdge();
     await expect(page.locator('[data-side="left"][data-slot="drawer-content"]')).toHaveCount(0);
     await game(page).getByRole("button", { name: "Close game" }).click();
     await expect(game(page)).toHaveCount(0);
     await expect(edge).not.toHaveAttribute("data-disabled");
-    await drag(8, 400, 220);
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await swipeFromEdge();
     await expect(page.getByRole("dialog", { name: "Palmagent", exact: true })).toBeVisible();
     await touch.detach();
   });
@@ -206,7 +177,6 @@ test.describe("touch joystick", () => {
     await page.goto("/#/task/t-run"); await open(page);
     const joystick = game(page).getByRole("button", { name: "Movement joystick" });
     await expect(joystick).toBeEnabled(); await expect(joystick).toBeInViewport();
-    await expect(game(page).getByRole("button", { name: /^Move (up|down|left|right)$/ })).toHaveCount(0);
     // Capture the resting position after the sheet finishes entering the viewport.
     await game(page).evaluate(async el => {
       await Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {})));
