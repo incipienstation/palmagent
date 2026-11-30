@@ -1577,13 +1577,15 @@ test("Trace HTTP queries separate summaries, selected output and execution recor
 
 test("performance sharing is authenticated, rejects cross-origin writes, and applies the saved choice", async t => {
   let enabled = true, writes = 0;
-  const telemetry = { status: () => ({ enabled, pendingDisclosure: writes === 0, available: true }),
+  const telemetry = { recordClient: () => assert.fail("unauthenticated device report"),
+    status: () => ({ enabled, pendingDisclosure: writes === 0, available: true }),
     change: (value: boolean) => { enabled = value; writes++; return telemetry.status(); } };
   const f = fixture(t, true, { telemetry });
   const path = "/api/settings/telemetry";
   const change = { method: "PATCH", body: JSON.stringify({ enabled: false }) };
   assert.equal((await f.app.request(path)).status, 401);
   assert.equal((await f.app.request(path, change)).status, 401);
+  assert.equal((await f.app.request(path + "/client", { method: "POST" })).status, 401);
   f.db.createSession("telemetry-session", Date.now(), Date.now() + 60000);
   const headers = { cookie: `${f.settings.cookieName}=telemetry-session`, "content-type": "application/json" };
   assert.equal((await f.app.request(path, { ...change, headers: { ...headers, origin: "https://other.example" } })).status, 403);

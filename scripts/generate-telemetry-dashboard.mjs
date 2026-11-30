@@ -48,6 +48,10 @@ panel('SQLite busy retries per second', 'ops', [['{{service_version}} {{runtime_
   `sum by (service_version, runtime_implementation) (rate(palmagent_storage_busy_retries_total{${cohort}}[$__rate_interval]))`]],
   'Execution persistence retries only. No series means unavailable or no observed retries, not proof of zero contention.');
 
+panel('Client app opens by category', 'short', [['{{category}}',
+  'sum by (category) (increase(palmagent_client_opens_total{telemetry_source="$source",category=~"${clientCategory:regex}[.].+"}[$__range]))']],
+  'Page opens during the selected time range. Reloads count again. Select one client category at a time.', 'stat');
+
 export const dashboard = {
   uid: 'palmagent-migration', title: 'Palmagent migration performance', schemaVersion: 40, version: 1, editable: false,
   tags: ['palmagent', 'performance'], timezone: 'browser', refresh: '30s', time: { from: 'now-24h', to: 'now' },
@@ -56,6 +60,7 @@ export const dashboard = {
       regex: '/^Palmagent telemetry/', current: { text: 'Palmagent telemetry', value: 'palmagent-prometheus' }, refresh: 1 },
     custom('source', ['production', 'synthetic'], 'production'),
     custom('service', contract.services, 'palmagent.web'),
+    custom('clientCategory', ['device', 'os', 'browser', 'browserVersion', 'viewport'], 'device'),
     custom('operation', contract.operations, 'http.tasks.read'),
     custom('outcome', contract.outcomes, 'success'),
     custom('os', ['linux', 'darwin', 'windows'], 'linux'), custom('arch', ['amd64', 'arm64'], 'amd64'),
