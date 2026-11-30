@@ -143,6 +143,10 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
       change: (enabled: boolean) => write(() => client.settings.telemetry.$patch({ json: enabled
         ? { enabled, retentionDays: 180, clientDevices: true } : { enabled, retentionDays: 180 } })),
     },
+    accounts: {
+      list: (signal?: AbortSignal) => read(() => client.settings.accounts.$get({}, requestOptions(signal)), signal),
+      change: (json: import("@palmagent/shared").TaskAccountChange) => write(() => client.settings.accounts.$patch({ json }), false, false, ["agents", "skills", "modelCatalog"]),
+    },
     repoSettings: {
       get: () => read(() => client.settings.repos.$get()),
       change: (json: RepoSettingsChange) => write(() => client.settings.repos.$patch({ json })),
@@ -166,7 +170,7 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
       change: (json: UpdateSettingsChange) => write(() => client.settings.updates.$patch({ json })),
     },
     listRepos: (signal?: AbortSignal) => read(() => client.repos.$get({}, requestOptions(signal)), signal).then((r) => r.repos),
-    modelCatalog: (agent: AgentKind, taskId?: string, signal?: AbortSignal) => read(() => client["model-catalog"].$get({ query: taskId ? { taskId } : { agent } }, requestOptions(signal)), signal),
+    modelCatalog: (agent: AgentKind, taskId?: string, signal?: AbortSignal, accountId?: string) => read(() => client["model-catalog"].$get({ query: taskId ? { taskId } : { agent, accountId } }, requestOptions(signal)), signal),
     createRepo: (json: CreateRepoRequest) => write(() => client.repos.$post({ json }), false, false, ["repos"]).then((r) => r.repo),
     updateRepo: (id: string, json: UpdateRepoRequest) => write(() => client.repos[":id"].$patch({ param: idParam(id), json }), false, false, ["repos"]).then(r => r.repo),
     deleteRepo: (id: string) => write(() => client.repos[":id"].$delete({ param: idParam(id) }), false, false, ["repos"]).then((r) => r.repo),

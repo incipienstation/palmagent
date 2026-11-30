@@ -32,8 +32,9 @@ test.describe("dispatch form", () => {
 test("Codex choices survive agent switches and reload, while unsupported effort resets", async ({ page }) => {
   await page.goto("/#/new/space/repo-app");
   await page.getByLabel("Prompt").fill("Check model efforts");
+  await page.getByRole("button", { name: /^Choose account,/ }).click();
+  await page.getByRole("radio", { name: "Codex", exact: true }).click();
   await page.getByRole("button", { name: "Configure task settings" }).click();
-  await page.getByRole("radio", { name: "codex", exact: true }).click();
   const model = page.getByRole("combobox", { name: "Model", exact: true });
   const effort = page.getByRole("combobox", { name: "Effort", exact: true });
   // Exercise one supported/unsupported pair instead of copying the entire catalog.
@@ -41,14 +42,20 @@ test("Codex choices survive agent switches and reload, while unsupported effort 
   await page.getByRole("option", { name: "fixture-model-a", exact: true }).click();
   await effort.click();
   await page.getByRole("option", { name: "ultra", exact: true }).click();
-  await page.getByRole("radio", { name: "claude", exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: /^Choose account,/ }).click();
+  await page.getByRole("radio", { name: "Claude", exact: true }).click();
+  await page.getByRole("button", { name: "Configure task settings" }).click();
   await model.click();
   await expect(page.getByRole("option", { name: "fixture-model-a", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await effort.click();
   await expect(page.getByRole("option", { name: "ultra", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("radio", { name: "codex", exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: /^Choose account,/ }).click();
+  await page.getByRole("radio", { name: "Codex", exact: true }).click();
+  await page.getByRole("button", { name: "Configure task settings" }).click();
   await expect(model).toHaveText("fixture-model-a");
   await expect(effort).toHaveText("ultra");
   await model.click();
@@ -88,4 +95,26 @@ for (const model of ["fixture-model-a"]) test(`stale saved Codex selections are 
   const payload = (await request).postDataJSON();
   expect(payload.effort).toBeUndefined();
   expect(payload.model).toBe(model === "fixture-model-a" ? model : undefined);
+});
+
+test("the first message uses an explicit account and switching tools preserves the draft", async ({ page }) => {
+  await page.route("**/api/settings/accounts", route => route.fulfill({ json: {
+    writable: true, defaults: {}, accounts: [
+      { id: "personal", agent: "codex", name: "Personal", enabled: true, available: true },
+      { id: "work", agent: "codex", name: "Work", enabled: true, available: true },
+      { id: "claude-work", agent: "claude", name: "Work", enabled: true, available: true },
+    ],
+  } }));
+  await page.goto("/#/new/space/repo-app");
+  const prompt = page.getByRole("textbox", { name: "Prompt", exact: true });
+  await prompt.fill("Review the change");
+  const picker = page.getByRole("button", { name: /^Choose account,/ });
+  await picker.click();
+  await page.getByRole("radio", { name: "Codex", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Send now" })).toBeDisabled();
+  await page.getByRole("button", { name: "Work", exact: true }).click();
+  await expect(prompt).toHaveValue("Review the change");
+  const request = page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname === "/api/tasks");
+  await page.getByRole("button", { name: "Send now" }).click();
+  expect((await request).postDataJSON()).toMatchObject({ accountId: "work", agent: "codex", prompt: "Review the change" });
 });

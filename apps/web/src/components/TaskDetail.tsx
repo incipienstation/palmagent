@@ -150,6 +150,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           <SheetBody className="flex flex-col gap-4 text-sm [overflow-wrap:anywhere]">
             {task && <div className="flex flex-wrap items-center gap-2"><AgentTag agent={task.agent} /><StatusBadge status={task.status} interrupted={task.interrupted} sessionControl={task.sessionControl} /><ConnPill conn={conn} /></div>}
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+              {task?.sessionControl?.accountName && <><dt>Account</dt><dd>{task.sessionControl.accountName}</dd></>}
               {task?.worktreePath && <><dt>Directory</dt><dd>{task.worktreePath}</dd></>}
               {task?.branch && <><dt>Branch</dt><dd>{task.branch}</dd></>}
               {task?.model && <><dt>Model</dt><dd>{task.model}</dd></>}
@@ -188,6 +189,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
 
         <EventLog taskId={existingId} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+          activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
           empty={creating ? <p className="text-center font-sans text-lg text-muted-foreground">What should we work on?</p> : undefined}
           prompt={showingFirstMessage ? undefined : task?.prompt}

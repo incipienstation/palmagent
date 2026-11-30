@@ -6,7 +6,8 @@ import type { ConversationContentRef, ConversationItem, TranscriptRow as Convers
 import { AttachmentSchema, type Attachment, type PendingMessage, type ImageAttachment, type InputAttachment, SelectedSkillsSchema } from "@palmagent/shared";
 import { readUpdateSnapshot, useUpdateSnapshot, useUpdateState } from "../update-state";
 import { forwardRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type HTMLAttributes, type RefObject, type ReactNode } from "react";
-import type { AgentEventKind, AskQuestion, QuestionAnswer } from "@palmagent/shared";
+import { QuestionRecord } from "./QuestionRecord";
+import type { AgentEventKind } from "@palmagent/shared";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -78,24 +79,6 @@ const KIND_ICON: Partial<Record<AgentEventKind, ComponentType<LucideProps>>> = {
   question: CircleHelp,
 };
 
-// Read-only record of an AskUserQuestion in the transcript (the live answer UI is
-// QuestionCard, rendered separately while the task is awaiting_input).
-function QuestionRecord({ questions }: { questions: AskQuestion[] }) {
-  return (
-    <details className="mb-3 font-sans">
-      <summary className="cursor-pointer py-2 text-sm text-muted-foreground">{questions.length === 1 ? "1 question asked" : `${questions.length} questions asked`}</summary>
-      {questions.map((q, i) => (
-        <div key={i} className={i > 0 ? "mt-2" : ""}>
-          <div className="text-[13.5px] font-semibold text-strong">{q.question}</div>
-          <div className="mt-0.5 text-[12px] text-muted-foreground [overflow-wrap:anywhere]">
-            {q.options.map((o) => o.label).join(" · ")}
-          </div>
-        </div>
-      ))}
-    </details>
-  );
-}
-
 // One machinery line: a rail-bordered mono row with a leading glyph + a faint
 // kind eyebrow + the formatted detail. When there's more behind the one-line
 // summary (`full !== detail`) the whole row becomes a tap target (progressive
@@ -158,7 +141,7 @@ type TranscriptRow = { key: string; seq: number; content?: ConversationContentRe
   | { type: "delivery"; delivery: PendingMessage }
   | { type: "approval"; controls: ApprovalControls }
   | { type: "working" }
-  | { type: "message"; item: LogItem; approvalDecision?: "approve" | "deny"; delivery?: PendingMessage }
+  | { type: "message"; item: LogItem; approvalDecision?: "approve" | "deny"; questionSubmission?: Record<string, unknown>; delivery?: PendingMessage }
   | { type: "activity"; activity: Activity; open: boolean; waiting?: boolean; detailsLoading?: boolean; detailsError?: boolean; retryDetails?: () => unknown }
   | { type: "failure"; failure: RunFailure; open: boolean }
 );
@@ -186,8 +169,8 @@ function visible(item: LogItem): boolean {
   return !!p?.data && ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(p.mediaType ?? "");
 }
 
-const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageLoad, raw = false }: {
-  item: LogItem | PendingMessage; live: boolean; expanded: boolean; toggle: (key: number) => void; onImageLoad: () => void; raw?: boolean;
+const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageLoad, raw = false, questionSubmission }: {
+  item: LogItem | PendingMessage; live: boolean; expanded: boolean; toggle: (key: number) => void; onImageLoad: () => void; raw?: boolean; questionSubmission?: Record<string, unknown>;
 }) {
 
   if (!("kind" in item)) return <UserBubble {...item} onImageLoad={onImageLoad} />;
@@ -204,26 +187,13 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
       return <UserBubble text={text} imageOnly={p.imageOnly === true} meta={meta} skills={selected.success ? selected.data : undefined}
         attachments={attachments.success ? attachments.data : undefined} onImageLoad={onImageLoad} />;
     }
-    // The user's answer to an AskUserQuestion → render as a user bubble.
-    if (sub === "answer") {
-      const rows = Array.isArray(p.answers) ? (p.answers as QuestionAnswer[]) : [];
-      const summary = rows
-        .map((a) => ([...(a.selected ?? []), a.notes].filter(Boolean).join(", ") || "(skipped)"))
-        .join(" · ");
-      const resp = typeof p.response === "string" ? p.response.trim() : "";
-      return (
-        <UserBubble
-          text={[summary, resp].filter(Boolean).join(" — ") || "(skipped)"}
-          meta="answer"
-        />
-      );
-    }
+    if (sub === "answer") return <QuestionRecord submission={p} expanded={raw ? undefined : expanded} onToggle={raw ? undefined : () => toggle(item.key)} />;
   }
 
   // The agent's question itself → a read-only record of what was asked.
   if (item.kind === "question") {
     const qs = item.event.kind === "question" ? item.event.payload?.questions ?? [] : [];
-    return <QuestionRecord questions={qs} />;
+    return <QuestionRecord questions={qs} submission={questionSubmission} expanded={raw ? undefined : expanded} onToggle={raw ? undefined : () => toggle(item.key)} />;
   }
 
   if (item.kind === "approval_request" && !raw) {
@@ -636,6 +606,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
             expanded={toggled.has(row.seq)} onToggle={() => toggleRow(row.seq)} />
         : row.type === "message" && row.content && taskId ? <ConversationRecord taskId={taskId} row={{ type: "message", key: row.seq, item: row.item, content: row.content }} onImageLoad={followBottom} /> : <div role={row.delivery ? "status" : undefined} aria-label={row.delivery ? "Pending message" : undefined}>
           <EventRow item={row.type === "delivery" ? row.delivery : row.item} live={row.type === "message" && row.item.key === liveKey}
+            questionSubmission={row.type === "message" ? row.questionSubmission : undefined}
             expanded={row.type === "message" && toggled.has(row.item.key)} toggle={toggleRow} onImageLoad={followBottom} />
           {row.delivery && delivery && <MessageDelivery {...delivery} message={row.delivery} />}
         </div>}
@@ -661,8 +632,8 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   </>;
 }
 
-export function EventLog({ log, transcript, approval, live, blocked = false, prompt, taskId, delivery, empty, history }: {
-  log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; live: boolean; blocked?: boolean; prompt?: string; taskId?: string; delivery?: DeliveryControls; empty?: ReactNode;
+export function EventLog({ log, transcript, approval, activeQuestionId, live, blocked = false, prompt, taskId, delivery, empty, history }: {
+  log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; activeQuestionId?: string; live: boolean; blocked?: boolean; prompt?: string; taskId?: string; delivery?: DeliveryControls; empty?: ReactNode;
 } & HistoryControls) {
   // Expansion state survives virtual row unmounting. Activity tracks member keys
   // because a late phase marker can change a group's leading key.
@@ -716,6 +687,7 @@ export function EventLog({ log, transcript, approval, live, blocked = false, pro
       loading: history.initial.status !== "ready" && history.initial.status !== "disabled",
     });
     const source = transcript ?? projectConversation(log, live && (activity === "working" || activity === "output"));
+    const questions = new Map<string, Extract<TranscriptRow, { type: "message" }>>();
     for (const sourceRow of source) {
       const row = sourceRow.type === "activity" && transcript
         ? { ...sourceRow, live: sourceRow.live && live && (activity === "working" || activity === "output"), preview: live ? sourceRow.preview : undefined } : sourceRow;
@@ -723,8 +695,20 @@ export function EventLog({ log, transcript, approval, live, blocked = false, pro
         const p = payload(row.item);
         const messageId = row.item.kind === "status" && ["followup", "steer", "dispatch"].includes(String(p.subtype)) && typeof p.messageId === "string" ? p.messageId : undefined;
         if (messageId) seen.add(messageId);
-        if (visible(row.item)) rows.push({ ...row, key: messageId ? `delivery-${messageId}` : `message-${row.key}`, seq: row.key,
-          delivery: messageId ? messages.get(messageId) : undefined });
+        if (row.item.kind === "status" && p.subtype === "answer" && typeof p.requestId === "string" && !("content" in row && row.content)) {
+          const question = questions.get(p.requestId);
+          if (question) {
+            question.questionSubmission = p;
+            questions.delete(p.requestId);
+            continue;
+          }
+        }
+        if (row.item.kind === "question" && activeQuestionId && p.requestId === activeQuestionId) continue;
+        if (!visible(row.item)) continue;
+        const message = { ...row, key: messageId ? `delivery-${messageId}` : `message-${row.key}`, seq: row.key,
+          delivery: messageId ? messages.get(messageId) : undefined };
+        rows.push(message);
+        if (row.item.kind === "question" && typeof p.requestId === "string") questions.set(p.requestId, message);
       } else if (row.type === "failure") {
         const open = toggled.has(row.key);
         rows.push({ key: `failure-${row.key}`, seq: row.key, type: "failure", failure: row, open });
@@ -754,7 +738,7 @@ export function EventLog({ log, transcript, approval, live, blocked = false, pro
       rows.push({ key: "working", seq: seq + 2, type: "working" });
     }
     return rows;
-  }, [log, transcript, approval, live, blocked, prompt, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
+  }, [log, transcript, approval, activeQuestionId, live, blocked, prompt, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
   const rows = transcriptRows;
   // Initial loading, connection waits, and errors replace only an empty
   // transcript. Keep optimistic messages; a synthetic Working row is not data.
