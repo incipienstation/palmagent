@@ -139,7 +139,9 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
     },
     telemetry: {
       get: () => read(() => client.settings.telemetry.$get()),
-      change: (enabled: boolean) => write(() => client.settings.telemetry.$patch({ json: { enabled, retentionDays: 180 } })),
+      reportClient: (json: import("@palmagent/shared/telemetry").ClientDevice) => client.settings.telemetry.client.$post({ json }),
+      change: (enabled: boolean) => write(() => client.settings.telemetry.$patch({ json: enabled
+        ? { enabled, retentionDays: 180, clientDevices: true } : { enabled, retentionDays: 180 } })),
     },
     accounts: {
       list: (signal?: AbortSignal) => read(() => client.settings.accounts.$get({}, requestOptions(signal)), signal),

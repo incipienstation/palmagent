@@ -43,7 +43,7 @@ test("native scripts schedule and persist without web, recover without replay, a
   `, resolveDir: repository, loader: "ts" }, outfile: join(release, "server.js"), bundle: true, platform: "node", format: "esm", target: "node24" });
   writeFileSync(join(release, "routine-host.js"), 'throw new Error("Native releases must not start the Node routine host");');
   const preference = join(root, "telemetry.json");
-  const consent = { schemaVersion: 2, enabled: true, disclosed: true, revision: "00000000-0000-4000-8000-000000000001" };
+  const consent = { schemaVersion: 3, enabled: true, disclosed: true, revision: "00000000-0000-4000-8000-000000000001" };
   writeFileSync(preference, JSON.stringify(consent));
   const snapshot = async () => (await applicationRequest(root, "/telemetry")).value as { telemetry: null | { points: { name: string; count: number; attributes: { operation?: string; outcome?: string } }[] } };
   const config = { protocol: 1, daemon: binary, release, node,

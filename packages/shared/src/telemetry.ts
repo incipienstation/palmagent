@@ -5,17 +5,26 @@ import contract from "./telemetry-contract.json" with { type: "json" };
 export const TELEMETRY = contract;
 export const TELEMETRY_ENDPOINT = "https://telemetry.palmagent.dev/v2/metrics";
 export const TelemetryChoiceSchema = z.object({
-  schemaVersion: z.literal(2), enabled: z.boolean(), disclosed: z.literal(true), revision: z.string().uuid(),
+  schemaVersion: z.literal(3), enabled: z.boolean(), disclosed: z.literal(true), revision: z.string().uuid(),
 }).strict();
 export type TelemetryChoice = z.infer<typeof TelemetryChoiceSchema>;
-// Old cached clients may still turn sharing off, but cannot accept a longer policy.
+// Old cached clients may still turn sharing off, but cannot accept the expanded disclosure.
 export const TelemetryChangeSchema = z.discriminatedUnion("enabled", [
-  z.object({ enabled: z.literal(true), retentionDays: z.literal(180) }).strict(),
+  z.object({ enabled: z.literal(true), retentionDays: z.literal(180), clientDevices: z.literal(true) }).strict(),
   z.object({ enabled: z.literal(false), retentionDays: z.literal(180).optional() }).strict(),
 ]);
 export type TelemetryStatus = {
-  enabled: boolean; pendingDisclosure: boolean; available: boolean;
+  enabled: boolean; pendingDisclosure: boolean; available: boolean; clientDeviceReporting?: true;
 };
+export const ClientDeviceSchema = z.object({
+  device: z.enum(["phone", "tablet", "desktop", "other"]),
+  os: z.enum(["android", "ios", "macos", "windows", "linux", "chromeos", "other"]),
+  browser: z.enum(["chrome", "safari", "edge", "firefox", "samsung", "opera", "other"]),
+  browserMajor: z.union([z.number().int().min(1).max(999), z.literal("unknown")]),
+  viewport: z.enum(["under-640", "640-1023", "1024-plus"]),
+}).strict();
+export type ClientDevice = z.infer<typeof ClientDeviceSchema>;
+export type ClientOpenPoint = { name: "palmagent.client.opens"; attributes: { category: string }; sum: number };
 export type TelemetryAttributes = { concurrency: string; operation?: string; outcome?: string };
 export type TelemetryPoint = {
   name: string; attributes: TelemetryAttributes; count: number; sum: number; buckets: number[];

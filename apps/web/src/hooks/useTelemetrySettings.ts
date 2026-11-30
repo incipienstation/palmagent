@@ -1,8 +1,10 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { TelemetryStatus } from "@palmagent/shared/telemetry";
+import { clientDevice } from "../client-device";
 import { api } from "../api";
 import { cacheSession, onCacheSessionReset } from "../query-lifecycle";
 
+let reportedThisPage = false;
 let snapshot = { status: null as TelemetryStatus | null, busy: false, error: "" };
 const listeners = new Set<() => void>();
 const publish = (patch: Partial<typeof snapshot>) => { snapshot = { ...snapshot, ...patch }; listeners.forEach(fn => fn()); };
@@ -13,7 +15,13 @@ async function request(enabled?: boolean) {
   publish({ busy: true, error: "" });
   try {
     const status = enabled === undefined ? await api.telemetry.get() : await api.telemetry.change(enabled);
-    if (generation === cacheSession()) publish({ status });
+    if (generation === cacheSession()) {
+      publish({ status });
+      if (!reportedThisPage && status.available && status.enabled && status.clientDeviceReporting) {
+        reportedThisPage = true;
+        void api.telemetry.reportClient(clientDevice()).catch(() => {});
+      }
+    }
   } catch {
     if (generation === cacheSession()) {
       publish({ error: "Could not save or load performance sharing. Try again." });

@@ -8,10 +8,15 @@ test.beforeEach(async ({ page }) => {
 test("disclosure precedes sharing, off persists, and settings can enable it with a keyboard", async ({ page }) => {
   let state = { available: true, enabled: true, pendingDisclosure: true };
   const changes: unknown[] = [];
+  const devices: unknown[] = [];
+  await page.route("**/api/settings/telemetry/client", async route => {
+    devices.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
   await page.route("**/api/settings/telemetry", async route => {
     if (route.request().method() === "PATCH") {
       const change = route.request().postDataJSON(); changes.push(change);
-      state = { ...state, ...change, pendingDisclosure: false };
+      state = { ...state, ...change, clientDeviceReporting: change.enabled, pendingDisclosure: false };
     }
     await route.fulfill({ json: state });
   });
@@ -34,10 +39,14 @@ test("disclosure precedes sharing, off persists, and settings can enable it with
   const control = page.getByRole("switch", { name: "Share performance metrics" });
   await control.scrollIntoViewIfNeeded();
   await expect(control).not.toBeChecked();
+  expect(devices).toEqual([]);
   await control.focus(); await page.keyboard.press("Space");
   await expect(control).toBeChecked();
-  expect(changes).toEqual([{ enabled: false, retentionDays: 180 }, { enabled: true, retentionDays: 180 }]);
+  expect(changes).toEqual([{ enabled: false, retentionDays: 180 }, { enabled: true, retentionDays: 180, clientDevices: true }]);
+  await expect.poll(() => devices).toEqual([{ device: "phone", os: "android", browser: "chrome", browserMajor: 131, viewport: "under-640" }]);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await assertViewportLocked(page);
+  expect(devices).toHaveLength(1);
 });
 test("dismissal leaves sharing pending and failed saves retain a usable off action", async ({ page }) => {
   let writes = 0;

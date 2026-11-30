@@ -348,7 +348,7 @@ fn agent_schedule_admits_one_immutable_task_request_across_restart_and_edit() {
 fn telemetry_records_success_and_failed_transaction_without_changing_rollback() {
     let fixture = Fixture::new();
     let preference = fixture.directory.join("telemetry.json");
-    std::fs::write(&preference, json!({"schemaVersion":2,"enabled":true,"disclosed":true,"revision":"00000000-0000-4000-8000-000000000001"}).to_string()).unwrap();
+    std::fs::write(&preference, json!({"schemaVersion":3,"enabled":true,"disclosed":true,"revision":"00000000-0000-4000-8000-000000000001"}).to_string()).unwrap();
     let measurements = palmagent_runtime::platform::telemetry::Measurements::new(preference);
     measurements.tick(0);
     let mut service = Service::new(
