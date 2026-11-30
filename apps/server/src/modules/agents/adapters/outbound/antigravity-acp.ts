@@ -13,7 +13,10 @@ export const antigravityRunner: AgentRunner = {
     let prompting = false, stopped = false, finished = false;
     let messageId = args.messageId;
     let cancelTimer: NodeJS.Timeout | undefined;
-    const peer = startAcpProcess({ command: "agy", argv: ["acp"] }, args.cwd, process.env);
+    const permission = normalizePermission("antigravity", args.permission);
+    const bypass = permission === "dangerously-skip-permissions";
+    const argv = bypass ? ["acp", "--dangerously-skip-permissions"] : ["acp"];
+    const peer = startAcpProcess({ command: "agy", argv }, args.cwd, process.env);
     const status = (payload: unknown) => emit({ taskId, sessionId, kind: "status", payload });
     const delivered = () => {
       if (messageId) status({ subtype: "message_delivered", messageId });
@@ -72,9 +75,8 @@ export const antigravityRunner: AgentRunner = {
         }
         if (!sessionId) throw new Error("Antigravity did not return a conversation ID.");
         status({ subtype: "init" });
-        const mode = normalizePermission("antigravity", args.permission);
-        const modeId = mode === CLI_DEFAULT_PERMISSION ? "default" : mode;
-        if (session.modes?.currentModeId !== modeId && (args.resumeId || mode !== CLI_DEFAULT_PERMISSION)) {
+        const modeId = bypass || permission === CLI_DEFAULT_PERMISSION ? "default" : permission;
+        if (session.modes?.currentModeId !== modeId && (args.resumeId || permission !== CLI_DEFAULT_PERMISSION)) {
           await rpc.request("session/set_mode", { sessionId, modeId }, setup);
         }
         if (args.model) await rpc.request("session/set_model", { sessionId, modelId: args.model }, setup);

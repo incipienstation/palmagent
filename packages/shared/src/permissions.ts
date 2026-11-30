@@ -31,13 +31,13 @@ const cliDefault: PermissionOption = {
 };
 
 export const PERMISSIONS: Record<AgentKind, PermissionOption[]> = {
-  // Claude `--permission-mode` values, verbatim from the supported CLI lane:
-  // acceptEdits | auto | bypassPermissions | manual | dontAsk | plan.
   antigravity: [
     cliDefault,
     { value: "accept-edits", label: "Accept edits", description: "Allow edits in the workspace without prompting" },
     { value: "plan", label: "Plan", description: "Plan the task before executing changes" },
+    { value: "dangerously-skip-permissions", label: "Bypass", description: "Automatically approve all tool permission requests", danger: true },
   ],
+  // Claude `--permission-mode` values, verbatim from the supported CLI lane.
   claude: [
     cliDefault,
     { value: "plan", label: "Plan", description: "Explore only — proposes changes, makes none" },

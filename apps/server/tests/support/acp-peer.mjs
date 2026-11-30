@@ -28,6 +28,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     case "session/prompt":
       record({ method, pid: process.pid });
       prompt = id;
+      if (process.argv.includes("--dangerously-skip-permissions")) {
+        chunk("Tool automatically approved");
+        send({ id, result: { stopReason: "end_turn" } });
+        break;
+      }
       send({ method: "session/update", params: { sessionId, update: { sessionUpdate: "usage_update", used: 3000, size: 12000 } } });
       send({ id: "permission", method: "session/request_permission", params: { sessionId,
         toolCall: { toolCallId: "tool", title: "Edit", rawInput: { file: "example.txt" } },
