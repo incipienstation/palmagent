@@ -13,21 +13,25 @@ export function useTaskRowMotion(tasks: TaskState[], open: boolean) {
   const reduced = useSyncExternalStore(subscribeMotion, () => motionPreference.matches);
   const enabled = open && !reduced;
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const [order, setOrder] = useState(() => tasks.map(task => task.taskId));
+  const [members, setMembers] = useState(() => new Set(order));
   useLayoutEffect(() => {
     if (!container || !enabled) return;
     const controller = autoAnimate(container, { duration, easing: "ease-out", animations: { add: false, remove: false } });
     return () => controller.destroy?.();
-  }, [container, enabled]);
+  }, [container, enabled, members]);
 
-  const [order, setOrder] = useState(() => tasks.map(task => task.taskId));
   let rows = tasks;
   if (order.length !== tasks.length || tasks.some((task, i) => task.taskId !== order[i])) {
-    const byId = new Map(tasks.map(task => [task.taskId, task]));
-    if (enabled && order.length === tasks.length && order.every(id => byId.has(id))) {
+    const sameMembers = members.size === tasks.length && tasks.every(task => members.has(task.taskId));
+    if (enabled && sameMembers) {
+      const byId = new Map(tasks.map(task => [task.taskId, task]));
       rows = order.map(id => byId.get(id)!);
     } else {
       // Changes in group membership, including search results, take effect immediately.
-      setOrder(tasks.map(task => task.taskId));
+      const ids = tasks.map(task => task.taskId);
+      setOrder(ids);
+      if (!sameMembers) setMembers(new Set(ids));
     }
   }
 
