@@ -105,6 +105,32 @@ test("an open task list reveals streamed provider titles and respects reduced mo
   await expect(reduced.locator(".invisible")).toHaveCount(0);
 });
 
+test("a burst of task activity settles on the latest order while row content stays live", async ({ page }) => {
+  await installInbox(page);
+  await page.goto("/");
+  const group = page.getByRole("region", { name: "Working", exact: true });
+  await expect(group).toBeVisible();
+  const running = tasks.find(task => task.status === "running")!;
+  const [first, second, third] = ["First", "Second", "Third"].map((title, i) =>
+    ({ ...running, taskId: title, title, lastActivityAt: 3 - i }));
+  await send(page, { type: "tasks", tasks: [first, second, third] });
+  const rows = group.locator("[data-swipe-surface]");
+  await expect(rows.first()).toContainText("First");
+
+  await page.clock.install({ time: new Date("2030-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2030-01-01T00:01:00Z"));
+  await send(page, { type: "task-changes", tasks: [{ ...third, lastActivityAt: 4 }], removed: [] });
+  await send(page, { type: "task-changes", tasks: [{ ...second, title: "Second updated", lastActivityAt: 5 }], removed: [] });
+  await expect(rows.nth(1)).toContainText("Second updated");
+  await page.clock.runFor(200);
+  await expect(rows).toHaveText([/Second updated/, /Third/, /First/]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await send(page, { type: "task-changes", tasks: [{ ...first, lastActivityAt: 6 }], removed: [] });
+  await expect(rows.first()).toContainText("First");
+  expect(await group.locator("[data-swipe-row]").evaluateAll(items => items.flatMap(item => item.getAnimations()).length)).toBe(0);
+});
+
 test("response requests move between Needs input and Working once as work resumes", async ({ page }) => {
   await installInbox(page);
   await page.goto("/");

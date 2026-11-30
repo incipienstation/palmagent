@@ -1,6 +1,7 @@
 import { TaskTitle } from "./TaskTitle";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
+import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
 import { useToastObstacle } from "../hooks/useToastObstacle";
 import { isActiveTaskStatus, needsTaskAttention, type Repo, type TaskState, type TaskStatus } from "@palmagent/shared";
 import { Archive, Check, ChevronRight, Inbox as InboxIcon, Search, Folder, FolderOpen, GitPullRequest, Pin, Plus } from "lucide-react";
@@ -201,6 +202,7 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
     try { return !preferenceKey || localStorage.getItem(preferenceKey) !== "collapsed"; }
     catch { return true; }
   });
+  const { rows, ref } = useTaskRowMotion(tasks, open);
   function toggle(next: boolean) {
     setOpen(next);
     if (!preferenceKey) return;
@@ -230,8 +232,8 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
         </h2>
         {actions && <div className="flex shrink-0 items-center gap-1 pr-2">{actions}</div>}
       </div>
-      <CollapsibleContent className="divide-y divide-border/60 border-t">
-        {tasks.map(task => <TaskRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
+      <CollapsibleContent ref={ref} className="divide-y divide-border/60 border-t">
+        {rows.map(task => <TaskRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
       </CollapsibleContent>
     </section>
   </Collapsible>;
