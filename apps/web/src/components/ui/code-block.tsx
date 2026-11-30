@@ -66,7 +66,7 @@ function CodeBlockTitle({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function CodeBlockCopyButton({ value }: { value: string }) {
+function CodeBlockCopyButton({ value, className }: { value: string; className?: string }) {
   const [result, setResult] = React.useState<{ value: string; copied: boolean }>()
   const copied = result?.value === value && result.copied
   const failed = result?.value === value && !result.copied
@@ -88,11 +88,11 @@ function CodeBlockCopyButton({ value }: { value: string }) {
 
   return (
     <>
-      <Button type="button" variant="ghost" size="icon-lg" className="absolute end-0 top-0 text-muted-foreground focus-visible:-outline-offset-4 focus-visible:outline-2" onClick={copy}
+      <Button type="button" variant="ghost" size="icon-lg" className={cn("text-muted-foreground focus-visible:-outline-offset-4 focus-visible:outline-2", className)} onClick={copy}
         aria-label={copied ? "Code copied" : "Copy code"}>
         {copied ? <CheckIcon className="size-[15px]" /> : <CopyIcon className="size-[15px]" />}
       </Button>
-      <span role="status" className={failed ? "px-3 pb-2 text-xs" : "sr-only"}>
+      <span role="status" className={failed ? "col-span-full px-3 pb-2 text-xs" : "sr-only"}>
         {failed ? "Couldn’t copy. Select the code to copy it manually." : copied ? "Copied to clipboard" : ""}
       </span>
     </>

@@ -74,11 +74,16 @@ test("chat file links open at the referenced line and return focus to the conver
   const viewport = dialog.getByLabel("File contents");
   await expect(viewport.locator(".token.keyword").first()).toHaveText("const");
   await expect.poll(() => viewport.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  const block = dialog.locator("[data-code-block]");
+  expect(await viewport.evaluate(el => el.clientWidth)).toBe(await block.evaluate(el => el.clientWidth));
+  const copy = dialog.getByRole("button", { name: "Copy code" });
+  const copyBounds = (await copy.boundingBox())!;
+  expect(copyBounds.y + copyBounds.height).toBeLessThanOrEqual((await viewport.boundingBox())!.y);
   const selected = dialog.getByRole("mark");
   await expect(selected).toHaveText("<b>Selected source</b>");
   await expect(selected).toBeInViewport({ ratio: 1 });
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await dialog.getByRole("button", { name: "Copy code" }).click();
+  await copy.click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(contents);
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();

@@ -63,11 +63,12 @@ export const CodeBlock = memo(function CodeBlock({ source, language, filename, f
       <CodeBlockTitle title={filename}>{filename}</CodeBlockTitle>
       {language && <span>{language}</span>}
     </CodeBlockHeader>}
-    {lines && cited && cited > lines.length && <p role="status" className="ps-3 pe-12">Line {cited} is past the end of this file ({lines.length} lines).</p>}
-    <ScrollArea orientation={isFile ? "both" : "horizontal"} className={filename ? undefined : "me-11"} contentClassName="w-max min-w-full"
+    {lines && cited && cited > lines.length && <p role="status" className="px-3">Line {cited} is past the end of this file ({lines.length} lines).</p>}
+    <ScrollArea orientation={isFile ? "both" : "horizontal"}
+      contentClassName={isFile || filename ? "w-max min-w-full" : "w-max min-w-full pe-11"}
       viewportProps={{ tabIndex: 0, "aria-label": isFile ? "File contents" : "Code" }}>
       <CodeBlockContent tabIndex={-1} className="overflow-visible text-sm leading-normal [overflow-wrap:normal]" lineNumbers={numbered}>{content}</CodeBlockContent>
     </ScrollArea>
-    <CodeBlockCopyButton value={source} />
+    {!isFile && <CodeBlockCopyButton value={source} className="absolute end-0 top-0 [&_svg]:bg-muted" />}
   </CodeBlockRoot>;
 });
