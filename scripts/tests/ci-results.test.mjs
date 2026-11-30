@@ -11,33 +11,24 @@ function results(outputs = {}) {
 }
 
 test('metadata and trusted/fork packaging scopes require exactly their selected lanes', () => {
-  for (const trusted of [true, false]) {
-    requireSuccessfulChecks(results(), trusted);
-    const packed = results({ package: 'true' });
-    if (trusted) {
-      assert.throws(() => requireSuccessfulChecks(packed, trusted), /pwa/);
-      packed.pwa.result = 'success';
-      assert.throws(() => requireSuccessfulChecks(packed, trusted), /native/);
+  for (const trusted of [true, false]) requireSuccessfulChecks(results(), trusted);
+
+  const packed = results({ package: 'true' });
+  requireSuccessfulChecks(packed, false);
+
+  const lanes = ['pwa', 'native', 'package', 'standalone'];
+  for (const lane of lanes) packed[lane].result = 'success';
+  for (const trusted of [true, false]) requireSuccessfulChecks(packed, trusted);
+
+  for (const lane of lanes) {
+    for (const result of ['skipped', 'cancelled', 'failure', undefined]) {
+      const invalid = structuredClone(packed);
+      invalid[lane].result = result;
+      assert.throws(() => requireSuccessfulChecks(invalid, true), new RegExp(lane));
     }
-    else requireSuccessfulChecks(packed, trusted);
-    packed.native.result = 'success';
-    if (trusted) assert.throws(() => requireSuccessfulChecks(packed, trusted), /package/);
-    packed.package.result = 'success';
-    if (trusted) {
-      assert.throws(() => requireSuccessfulChecks(packed, trusted), /standalone/);
-      packed.standalone.result = 'success';
-      for (const lane of ['pwa', 'native', 'package', 'standalone']) {
-        for (const result of ['skipped', 'cancelled', 'failure', undefined]) {
-          const invalid = structuredClone(packed);
-          invalid[lane].result = result;
-          assert.throws(() => requireSuccessfulChecks(invalid, trusted), new RegExp(lane));
-        }
-        const missing = structuredClone(packed);
-        delete missing[lane];
-        assert.throws(() => requireSuccessfulChecks(missing, trusted), new RegExp(lane));
-      }
-    }
-    requireSuccessfulChecks(packed, trusted);
+    const missing = structuredClone(packed);
+    delete missing[lane];
+    assert.throws(() => requireSuccessfulChecks(missing, true), new RegExp(lane));
   }
 });
 

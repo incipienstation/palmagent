@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,12 +18,56 @@ test('compatibility promotion selects every required CI lane including browser a
   assert.deepEqual(classifyChanges(metadataFiles), { types:true, tooling:true, server:true, web:true, package:true });
 });
 
-test('every App Server method referenced by the adapter has a schema contract', () => {
-  const source = readFileSync(new URL('../../apps/server/src/modules/agents/adapters/outbound/codex-interactive.ts', import.meta.url), 'utf8');
-  const declared = new Set(protocolContracts.flatMap(([, , methods]) => Object.keys(methods)));
-  const referenced = [...source.matchAll(/"([a-zA-Z]+(?:\/[a-zA-Z]+)+|initialize|initialized)"/g)].map(match => match[1]);
-  assert.ok(referenced.length > 10, 'Adapter method discovery must not become an empty check');
-  for (const method of referenced) assert.ok(declared.has(method), 'Missing consumed method contract: ' + method);
+test('interactive App Server requests, notifications and incoming handlers have schema contracts', () => {
+  const path = fileURLToPath(new URL('../../apps/server/src/modules/agents/adapters/outbound/codex-interactive.ts', import.meta.url));
+  const program = ts.createProgram([path], { noResolve: true, noLib: true, types: [] });
+  const source = program.getSourceFile(path);
+  const checker = program.getTypeChecker();
+  const contracts = Object.fromEntries(protocolContracts.map(([name, , methods]) => [name, methods]));
+  const incoming = { ...contracts.ServerRequest, ...contracts.ServerNotification };
+  const checked = new Set();
+  const calls = [];
+  const forwarded = new Map();
+
+  function check(method, group, declared) {
+    const type = checker.getTypeAtLocation(method);
+    for (const choice of type.isUnion() ? type.types : [type]) {
+      assert.ok(choice.isStringLiteral(), 'Unresolved App Server method: ' + method.getText(source));
+      assert.ok(Object.hasOwn(declared, choice.value), `Missing ${group} contract: ${choice.value}`);
+    }
+    checked.add(group);
+  }
+
+  function visit(node) {
+    if (ts.isCallExpression(node)) calls.push(node);
+    if (ts.isObjectLiteralExpression(node) && node.properties.some(p => p.name?.text === 'jsonrpc')) {
+      const method = node.properties.find(p => p.name?.text === 'method');
+      if (method) {
+        const group = node.properties.some(p => p.name?.text === 'id') ? 'ClientRequest' : 'ClientNotification';
+        const shorthand = ts.isShorthandPropertyAssignment(method);
+        const value = shorthand ? method.name : method.initializer;
+        const symbol = shorthand ? checker.getShorthandAssignmentValueSymbol(method) : checker.getSymbolAtLocation(value);
+        const param = symbol?.valueDeclaration;
+        if (param && ts.isParameter(param)) {
+          // The frame forwards this parameter. Check the method supplied by each caller.
+          forwarded.set(param.parent, { index: param.parent.parameters.indexOf(param), group });
+        } else check(value, group, contracts[group]);
+      }
+    }
+    if (ts.isSwitchStatement(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'method') {
+      for (const clause of node.caseBlock.clauses) {
+        if (ts.isCaseClause(clause)) check(clause.expression, 'incoming', incoming);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(source);
+  for (const call of calls) {
+    const rpc = forwarded.get(checker.getResolvedSignature(call)?.declaration);
+    if (rpc) check(call.arguments[rpc.index], rpc.group, contracts[rpc.group]);
+  }
+  assert.deepEqual(checked, new Set(['ClientRequest', 'ClientNotification', 'incoming']));
 });
 
 test('only explicitly open incoming enums tolerate new values while retaining type constraints', () => {
