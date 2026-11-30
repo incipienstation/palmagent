@@ -15,6 +15,7 @@ export interface ContextCompaction {
 
 /** The same admission explanation is used by the menu and the server. */
 export function compactUnavailableReason(task: TaskState): string | undefined {
+  if (task.agent === "antigravity") return "Manual compaction is unavailable for Antigravity tasks.";
   if (task.sessionControl?.owner === "shared") return "Compact context in the connected Codex client.";
   if (task.sessionControl && task.sessionControl.owner !== "palmagent") return "Continue this session in Palmagent first.";
   if (task.messageQueue?.compaction?.status === "running") return "Compaction in progress.";

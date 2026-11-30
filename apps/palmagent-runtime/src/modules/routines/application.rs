@@ -319,11 +319,13 @@ impl Service {
         match kind.as_str() {
             "script" if input.script.is_none() => return Err(Error::bad("Script is required")),
             "agent"
-                if !matches!(input.agent.as_deref(), Some("codex" | "claude"))
-                    || input
-                        .prompt
-                        .as_ref()
-                        .is_none_or(|prompt| prompt.trim().is_empty()) =>
+                if !matches!(
+                    input.agent.as_deref(),
+                    Some("codex" | "claude" | "antigravity")
+                ) || input
+                    .prompt
+                    .as_ref()
+                    .is_none_or(|prompt| prompt.trim().is_empty()) =>
             {
                 return Err(Error::bad("Agent and prompt are required"));
             }
@@ -339,10 +341,10 @@ impl Service {
         }
         let agent = input.agent.unwrap_or_else(|| "claude".into());
         let permission = input.permission.unwrap_or_else(|| {
-            if agent == "codex" {
-                "workspace-write"
-            } else {
-                "acceptEdits"
+            match agent.as_str() {
+                "codex" => "workspace-write",
+                "antigravity" => "cli-default",
+                _ => "acceptEdits",
             }
             .into()
         });

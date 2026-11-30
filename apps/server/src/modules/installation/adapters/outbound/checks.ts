@@ -73,7 +73,15 @@ function checkAgents(claudeConfigDir?: string): Check[] {
           },
     );
   }
-  if (authenticated === 0) {
+  const agy = which("agy");
+  if (agy) {
+    const version = run(agy, ["--version"], { timeout: 10_000 }).stdout.trim();
+    checks.push({ name: "antigravity compatibility", level: compatibleAgentCli("antigravity", version) ? "ok" : "warn",
+      detail: `${version}; adapter range ${AGENT_CLI_COMPATIBILITY.antigravity.range}` });
+    if (!authenticated) checks.push({ name: "antigravity auth", level: "warn",
+      detail: "Antigravity checks sign-in when opening a Task session", fix: "run agy interactively to sign in" });
+  }
+  if (authenticated === 0 && !agy) {
     checks.push({
       name: "agent provider",
       level: "fail",

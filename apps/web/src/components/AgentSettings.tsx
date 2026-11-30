@@ -1,3 +1,4 @@
+import { AGENT_KINDS } from "@palmagent/shared";
 import { useId, type ReactNode } from "react";
 import { permissionAlias, type AgentKind, type ModelCatalogChoice } from "@palmagent/shared";
 import { DEFAULT_OPTION, DEFAULT_PERMISSION, PERMISSIONS } from "../api";
@@ -65,11 +66,11 @@ export function AgentSettings({ agent, onAgentChange, catalog, model, onModelCha
     {onAgentChange && <Field orientation="horizontal" className={row}>
       <FieldLabel>Agent</FieldLabel>
       <ToggleGroup type="single" aria-label="Agent" value={agent} onValueChange={v => v && onAgentChange(v as AgentKind)}>
-        {(["claude", "codex"] as const).map(a => <ToggleGroupItem key={a} value={a}>{a}</ToggleGroupItem>)}
+        {AGENT_KINDS.map(a => <ToggleGroupItem key={a} value={a}>{a}</ToggleGroupItem>)}
       </ToggleGroup>
     </Field>}
     <SettingSelect label="Model" value={model} choices={modelChoices(catalog, model)} onChange={onModelChange} />
-    <SettingSelect label="Effort" value={effort} choices={effortChoices(catalog, model, effort)} onChange={onEffortChange} />
+    {agent !== "antigravity" && <SettingSelect label="Effort" value={effort} choices={effortChoices(catalog, model, effort)} onChange={onEffortChange} />}
     {permission === "managed"
       ? <Field orientation="horizontal" className={row}><span>Permission</span><span>Managed in Codex</span></Field>
       : <SettingSelect label="Permission" value={selectablePermission(agent, permission)} choices={PERMISSIONS[agent]} onChange={onPermissionChange} />}

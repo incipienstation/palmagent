@@ -1,3 +1,6 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { readNdjsonQuery } from "../../../../platform/process/ndjson-query.js";
 import type { AgentKind, AgentModelCatalog, ModelCatalogEntry, ModelCatalogChoice } from "@palmagent/shared";
@@ -124,6 +127,17 @@ export function readClaudeModelCatalog(home: string, timeoutMs = 15_000): Promis
   });
 }
 
+// The CLI publishes model variants (including thinking level) as selectable IDs.
+function parseAntigravityModelCatalog(output: unknown, fetchedAt: number): AgentModelCatalog {
+  const models: ModelCatalogEntry[] = [];
+  for (const line of typeof output === "string" ? output.split("\n") : []) {
+    const [id, name] = line.split("\t");
+    if (id && name?.trim()) models.push({ value: id.trim(), label: name.trim(), efforts: [DEFAULT_CHOICE] });
+  }
+  if (!models.length) throw new Error("Antigravity model catalog is empty");
+  return { agent: "antigravity", source: "runtime", fetchedAt, models: [{ ...DEFAULT_CHOICE, efforts: [DEFAULT_CHOICE] }, ...models] };
+}
+
 type CacheEntry = {
   catalog: AgentModelCatalog;
   expiresAt: number;
@@ -138,6 +152,7 @@ export class ModelCatalogService implements ModelCatalog {
 
   constructor(
     private read: (agent: AgentKind, home: string) => Promise<unknown> = (agent, home) =>
+      agent === "antigravity" ? promisify(execFile)("agy", ["models"], { cwd: homedir(), timeout: 15_000 }).then(result => result.stdout) :
       agent === "claude" ? readClaudeModelCatalog(home) : readCodexModelCatalog(home),
     private now: () => number = Date.now,
   ) {}
@@ -160,7 +175,7 @@ export class ModelCatalogService implements ModelCatalog {
 
   private async refresh(agent: AgentKind, home: string, entry: CacheEntry): Promise<void> {
     try {
-      const parse = agent === "claude" ? parseClaudeModelCatalog : parseCodexModelCatalog;
+      const parse = agent === "antigravity" ? parseAntigravityModelCatalog : agent === "claude" ? parseClaudeModelCatalog : parseCodexModelCatalog;
       const catalog = parse(await this.read(agent, home), this.now());
       entry.catalog = catalog;
       entry.expiresAt = this.now() + MODEL_CATALOG_TTL_MS;

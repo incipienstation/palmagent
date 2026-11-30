@@ -32,7 +32,8 @@ for await (const line of createInterface({ input: process.stdin })) {
       send({ id: "permission", method: "session/request_permission", params: { sessionId,
         toolCall: { toolCallId: "tool", title: "Edit", rawInput: { file: "example.txt" } },
         options: [{ optionId: "always", name: "Always allow", kind: "allow_always" },
-          { optionId: "once", name: "Allow once", kind: "allow_once" }] } });
+          { optionId: "once", name: "Allow once", kind: "allow_once" },
+          { optionId: "deny", name: "Deny", kind: "reject_once" }] } });
       break;
     case "session/cancel":
       record({ method });
@@ -41,6 +42,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     case undefined:
       if (id === "permission") {
         record({ decision: result?.outcome?.optionId, pid: process.pid });
+        if (process.argv.includes("acp")) {
+          chunk("Permission received");
+          send({ id: prompt, result: { stopReason: "end_turn" } });
+          break;
+        }
         send({ id: "choice", method: "elicitation/create", params: { mode: "form", sessionId, message: "Continue?",
           requestedSchema: { type: "object", properties: { question_0: { type: "string", oneOf: [{ const: "Yes", title: "Yes" }] },
             question_0_custom: { type: "string" } } } } });

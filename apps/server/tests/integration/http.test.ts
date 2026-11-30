@@ -1785,3 +1785,43 @@ test("manual pin moves are atomic, persistent, idempotent and use current pin me
   f.service.archive("c");
   assert.equal((await move("c", input)).status, 409);
 });
+
+test("Antigravity Tasks route approvals to the waiting ACP turn and resume their original session", { timeout: 15_000 }, async t => {
+  const f = fixture(t, false);
+  const peer = new URL("../support/acp-peer.mjs", import.meta.url);
+  writeFileSync(join(f.dir, "agy"), `#!${process.execPath}\nimport(${JSON.stringify(peer.href)});\n`, { mode: 0o700 });
+  const previous = { PATH: process.env.PATH, PROBE_CONTROL: process.env.PROBE_CONTROL };
+  process.env.PATH = f.dir + ":" + previous.PATH;
+  process.env.PROBE_CONTROL = f.dir;
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  const repo = await f.service.createRepo({ path: f.dir });
+  const post = (path: string, body: unknown) => f.app.request(path, { method: "POST",
+    headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const created = await post("/api/tasks", { repoId: repo.id, agent: "antigravity", prompt: "Start" });
+  assert.equal(created.status, 201);
+  const { task } = await created.json();
+  const wait = async (status: string) => {
+    while (f.service.getTask(task.taskId).status !== status) {
+      t.signal.throwIfAborted();
+      assert.notEqual(f.service.getTask(task.taskId).status, "failed");
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+  };
+  const path = "/api/tasks/" + task.taskId;
+  for (const decision of ["approve", "deny"]) {
+    if (decision === "deny") assert.equal((await post(path + "/followup", { prompt: "Continue" })).status, 202);
+    await wait("awaiting_approval");
+    const { requestId } = f.service.getTask(task.taskId).pendingApproval!;
+    assert.equal((await post(path + "/approve", { requestId, decision })).status, 200);
+    await wait("idle");
+  }
+  const records = readFileSync(join(f.dir, "acp.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+  assert.deepEqual(records.filter(row => row.method?.startsWith("session/")).map(row => row.method),
+    ["session/new", "session/prompt", "session/resume", "session/prompt"]);
+  assert.equal(records.find(row => row.method === "session/resume").sessionId, f.service.getTask(task.taskId).sessionId);
+  assert.deepEqual(records.filter(row => row.pid && !row.method).map(row => row.decision), ["once", "deny"]);
+});

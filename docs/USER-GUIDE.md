@@ -306,7 +306,7 @@ reports installed versions outside those ranges.
 
 ## Agents and usage
 
-Open **Agents** to see Codex and Claude Code installed on the Palmagent host. Each
+Open **Agents** to see Codex, Claude Code, and Antigravity installed on the Palmagent host. Each
 agent has the same sections: installed and latest release versions, account
 limits, and activity recorded by Palmagent. Existing Usage bookmarks still work.
 
@@ -324,6 +324,15 @@ integration to inherit sandbox and approval settings. Shell-connected shared ses
 Side Chat, manual compaction, slash commands and older workspace-with-network tasks
 use the native integration. Source runs use the workspace's pinned
 `codex-acp` executable when it is on `PATH`.
+
+To use Antigravity, install the [official CLI](https://antigravity.google/docs/cli/tutorial/)
+on the host, run `agy` as the Palmagent installation owner, and sign in. In a new
+Task or agent routine, choose **antigravity** in the agent picker. The model picker
+lists the variants available through `agy models`. Palmagent uses `agy acp` for
+responses, tool activity, permission requests and follow-up turns in the same
+conversation. Messages sent during a response wait in the Task queue. Use the
+current packaged execution host or the in-process development server. Update the CLI
+on the host with `agy update`.
 
 **Update** runs the native CLI updater after confirmation and verifies the
 installed version afterward. It requires Palmagent sign-in and a recognized

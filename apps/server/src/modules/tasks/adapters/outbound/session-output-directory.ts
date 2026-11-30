@@ -6,6 +6,7 @@ import { claudeProjectDirectory } from "./claude-project-directory.js";
 
 /** The caller supplies the resolved provider home on both the CLI and preview paths. */
 export function sessionOutputPath(session: PreviewSession, cwd: string): string {
+  if (session.agent === "antigravity") throw new Error("Session file previews are unavailable for Antigravity.");
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(session.sessionId)) {
     throw new Error("A preview requires a native session UUID");
   }

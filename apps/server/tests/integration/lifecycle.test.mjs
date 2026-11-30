@@ -527,7 +527,7 @@ for (const agent of ["claude", "codex"]) test(`${agent}: independent host surviv
 
 test("Claude ACP retains approval and background replies across API restart, then resumes the session", options, async t => {
   const c = await harness(t, "independent");
-  const peer = join(serverDir, "tests/support/claude-acp-peer.mjs");
+  const peer = join(serverDir, "tests/support/acp-peer.mjs");
   writeFileSync(join(c.dir, "bin", "claude-agent-acp"),
     `#!/bin/sh\nexec ${shellQuote(process.execPath)} ${shellQuote(peer)}\n`, { mode: 0o700 });
   const { task } = await c.api("tasks", { repoId: c.repo.id, agent: "claude", permission: "manual",
