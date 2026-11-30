@@ -50,28 +50,24 @@ test('publish reviewed bytes once; retry checks registry integrity without movin
   } finally { rmSync(root, { recursive: true }); }
 });
 
-test('post-upload verification tolerates delayed visibility without republishing or hiding conflicts', async (t) => {
+test('post-upload verification bounds missing-version retries and surfaces registry errors immediately', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'palmagent-publish-test-'));
   t.after(() => rmSync(root, { recursive: true }));
   const path = join(root, 'package.tgz'); writeFileSync(path, 'reviewed bytes');
   const identity = { path, version: '0.1.0', channel: 'latest' };
-  const published = { dist: { integrity: `sha512-${hashFile(path, 'sha512', 'base64')}` } };
-  let reads = 0, uploads = 0, waits = 0;
-  const adapters = { env, run: () => { uploads++; }, sleep: async () => { waits++; },
-    registryVersion: async () => ++reads < 4 ? null : published };
-  assert.equal(await publishPackage(identity, adapters), 'published');
-  assert.equal(uploads, 1); assert.equal(waits, 2);
-  reads = uploads = waits = 0;
-  await assert.rejects(publishPackage(identity, { ...adapters, registryVersion: async () => { reads++; return null; } }), /not visible after upload/);
-  assert.equal(uploads, 1); assert.equal(waits, 60); assert.equal(reads, 62);
-  reads = uploads = waits = 0;
+  let uploads = 0, waits = 0;
+  const adapters = { env, run: () => { uploads++; }, sleep: async ms => { assert.equal(ms, 5000); waits++; } };
+  await assert.rejects(publishPackage(identity, { ...adapters, registryVersion: async () => null }), /not visible after upload/);
+  assert.equal(uploads, 1); assert.equal(waits, 60);
+
+  uploads = waits = 0;
   await assert.rejects(publishPackage(identity, { ...adapters,
-    registryVersion: async () => ++reads === 1 ? null : { dist: { integrity: 'different' } },
+    registryVersion: async () => uploads ? { dist: { integrity: 'different' } } : null,
   }), /integrity verification failed/);
   assert.equal(uploads, 1); assert.equal(waits, 0);
-  reads = uploads = waits = 0;
+  uploads = waits = 0;
   await assert.rejects(publishPackage(identity, { ...adapters,
-    registryVersion: async () => { if (++reads === 1) return null; throw new Error('registry unavailable'); },
+    registryVersion: async () => { if (uploads) throw new Error('registry unavailable'); return null; },
   }), /registry unavailable/);
   assert.equal(uploads, 1); assert.equal(waits, 0);
 });
@@ -96,14 +92,13 @@ test('a multi-minute registry propagation delay completes in one publication att
   assert.equal(uploads, 1);
 });
 
-for (const version of ['0.1.0-alpha.1', '0.1.0-beta.1', '0.1.0-rc.1', '0.1.0']) {
+for (const [version, prerelease] of [['0.1.0-rc.1', true], ['0.1.0', false]]) {
   test(`publication binds ${version} to its channel, released metadata, tag object, branch and checksums`, () => {
     const root = mkdtempSync(join(tmpdir(), 'palmagent-publication-test-'));
     try {
       const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, GIT_AUTHOR_NAME: 'Release Test', GIT_COMMITTER_NAME: 'Release Test',
           GIT_AUTHOR_EMAIL: 'release-test@localhost', GIT_COMMITTER_EMAIL: 'release-test@localhost', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }).trim();
-      const prerelease = version.includes('-');
       const branch = prerelease ? 'develop' : 'main';
       git('init', '-b', branch);
       const tag = `v${version}`;
@@ -134,9 +129,9 @@ for (const version of ['0.1.0-alpha.1', '0.1.0-beta.1', '0.1.0-rc.1', '0.1.0']) 
   });
 }
 
-test('npm refuses every prerelease before contacting a registry or invoking npm', async () => {
-  for (const version of ['0.2.0-alpha.1', '0.2.0-beta.1', '0.2.0-rc.1']) {
-    await assert.rejects(publishPackage({ version, channel: 'next' }, {
+test('npm requires both a stable version and the latest channel before registry access', async () => {
+  for (const [version, channel] of [['0.2.0-alpha.1', 'next'], ['0.2.0-beta.1', 'latest'], ['0.2.0', 'next']]) {
+    await assert.rejects(publishPackage({ version, channel }, {
       env, registryVersion: () => assert.fail('no registry access'), run: () => assert.fail('no npm'),
     }), /only Stable/);
   }

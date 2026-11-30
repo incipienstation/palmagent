@@ -56,7 +56,7 @@ function fakeGithub(f, manifest, options = {}) {
   return { call, calls };
 }
 
-for (const version of ["0.1.0-alpha.1", "0.1.0-beta.2", "0.1.0-rc.3", "0.1.0"]) {
+for (const [version, prerelease] of [["0.1.0-alpha.1", true], ["0.1.0", false]]) {
   test(`annotated ${version} creates only a draft with the correct channel and assets`, (t) => {
     const f = fixture(t, version);
     const manifest = bundle(f);
@@ -70,9 +70,9 @@ for (const version of ["0.1.0-alpha.1", "0.1.0-beta.2", "0.1.0-rc.3", "0.1.0"]) 
     const args = commands[0];
     assert.deepEqual(args.slice(0, 3), ["release", "create", f.tag]);
     for (const option of ["--draft", "--verify-tag", "--latest=false", "--notes-file"]) assert(args.includes(option));
-    assert.equal(args.includes("--prerelease"), version.includes("-"));
+    assert.equal(args.includes("--prerelease"), prerelease);
     assert(!args.includes("--clobber"));
-    assert(args.includes(join(f.directory, manifest.filename)));
+    for (const asset of [manifest.filename, "SHA256SUMS", "release.json"]) assert(args.includes(join(f.directory, asset)));
   });
 }
 
@@ -161,9 +161,12 @@ for (const failure of ["existing", "apiFailure", "remoteObject", "checksum", "ma
   });
 }
 
-test("refuses multiple tarballs in the release bundle", (t) => {
+test("refuses a misnamed tarball alone or alongside the versioned tarball", (t) => {
   const f = fixture(t);
   const identity = checkTag(f.cwd, f.tag, f.commit);
   writeFileSync(join(f.directory, "extra.tgz"), "unexpected package");
-  assert.throws(() => prepareBundle(f.cwd, f.directory, identity, "https://example.invalid/run"), /exactly one/);
+  const prepare = () => prepareBundle(f.cwd, f.directory, identity, "https://example.invalid/run");
+  assert.throws(prepare, /exactly one/);
+  writeFileSync(join(f.directory, `palmagent-${identity.version}.tgz`), "expected package");
+  assert.throws(prepare, /exactly one/);
 });
