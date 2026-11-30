@@ -30,7 +30,7 @@ import { useActionState } from "../action-state";
 import { Alert } from "./ui/alert";
 import { EmptyState } from "./EmptyState";
 import { PrChip, PrSheet } from "./PrChip";
-import { PullToRefresh } from "./PullToRefresh";
+import { ListRefreshButton, PullToRefresh, useListRefresh } from "./PullToRefresh";
 import { SessionActionsMenu } from "./SessionActionsMenu";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { SwipeToArchive } from "./SwipeToArchive";
@@ -306,6 +306,7 @@ export const InboxView = memo(function InboxView({
   // don't have yet (registered since the last fetch), refetch once — `tried`
   // bounds it to a single attempt per id so a deleted repo can't loop.
   const { repos, refresh, loading: reposLoading, error: reposError, loaded: reposLoaded } = useRepos();
+  const listRefresh = useListRefresh(async () => { await Promise.all([onRefresh(), refresh()]); });
   const tried = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (reposLoading) return;
@@ -392,6 +393,7 @@ export const InboxView = memo(function InboxView({
       <AppShell wide>
         <AppBar title={repoId ? selectedName : "Tasks"} back={!!repoId} onBack={() => goBackTo("/spaces")}
           conn={mobileHome ? undefined : conn}>
+          <ListRefreshButton label="Refresh tasks" refresh={listRefresh} />
           {!loading && <TaskFilters {...filters} />}
           {space ? <SpaceDetails key={space.id} repo={space} /> : <IconButton aria-label="Open Spaces" onClick={() => navigate("/spaces")}><Folder /></IconButton>}
         </AppBar>
@@ -406,7 +408,7 @@ export const InboxView = memo(function InboxView({
           } />
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <PullToRefresh scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined} className={cn("min-h-0 min-w-0 flex-1 [&_[data-radix-scroll-area-viewport]]:scroll-pt-14",
-          mobileHome && "[&_[data-radix-scroll-area-viewport]]:scroll-pb-16")} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
+          mobileHome && "[&_[data-radix-scroll-area-viewport]]:scroll-pb-16")} refresh={listRefresh}>
           <div data-testid="inbox-content" className={mobileHome ? "pb-16" : "pb-4"}>
             {reposError && <Alert variant="destructive" className="mx-4 mt-3 w-auto">{reposError}<Button variant="outline" onClick={() => void refresh().catch(() => {})}>Retry</Button></Alert>}
             {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={() => navigate("/spaces")}>Open Spaces</Button></Alert>}
