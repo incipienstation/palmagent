@@ -16,6 +16,7 @@ import { AGENT_CLI_COMPATIBILITY } from "@palmagent/shared";
 import { handleError } from "../platform/http/errors.js";
 import { authRoutes } from "../modules/auth/adapters/inbound/http.js";
 import { agentRoutes } from "../modules/agents/adapters/inbound/http.js";
+import { taskAccountRoutes } from "../modules/tasks/adapters/inbound/account-http.js";
 import { taskRoutes } from "../modules/tasks/adapters/inbound/http.js";
 import { repoRoutes } from "../modules/spaces/adapters/inbound/http.js";
 import { routineRoutes } from "../modules/routines/adapters/inbound/http.js";
@@ -57,7 +58,7 @@ export function createApp(deps: HttpDependencies, view?: import("hono").Middlewa
       const task = input.taskId ? service.getTask(input.taskId) : undefined;
       const agent = task?.agent ?? input.agent ?? "codex";
       c.header("Cache-Control", "no-store");
-      return c.json(await deps.modelCatalog.get(agent, task?.sessionControl?.home ?? service.providerHome(agent)), 200);
+      return c.json(await deps.modelCatalog.get(agent, task?.sessionControl?.home ?? service.providerHome(agent, input.accountId)), 200);
     })
     .get("/api/usage", async (c) => c.json({ usage: await service.usage() }, 200))
     .get("/api/stream", query(StreamQuerySchema), (c) => sessionStream(c, deps, c.req.valid("query")))
@@ -68,6 +69,7 @@ export function createApp(deps: HttpDependencies, view?: import("hono").Middlewa
     .route("/api/voice", voiceRoutes(deps))
     .route("/api/terminals", terminalRoutes(deps))
     .route("/api/tasks", taskRoutes(deps))
+    .route("/api/settings/accounts", taskAccountRoutes(deps))
     .route("/api", repoRoutes({ service, discovery: new SpaceDiscoveryService(localSpaceDiscovery, deps.settings, deps.spaceCatalog) }))
     .route("/api/routines", routineRoutes(deps))
     .route("/api/push", pushRoutes(deps))

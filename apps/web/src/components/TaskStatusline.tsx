@@ -1,7 +1,7 @@
 import { AGENT_NAMES } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { useId, useRef, useState, type RefObject } from "react";
-import { ChevronDown, Minimize2 } from "lucide-react";
+import { ChevronDown, LockKeyhole, Minimize2 } from "lucide-react";
 import { contextRemaining, type LimitWindow, type TaskState } from "@palmagent/shared";
 import { useTaskAccountLimits } from "../hooks/useTaskAccountLimits";
 import { AccountLimitDetails, accountLimitGroups, duration, windowState } from "./AccountLimits";
@@ -53,6 +53,9 @@ export function TaskStatusline({ task, compactionLabel, compactReason, onCompact
         <Button ref={triggerRef} variant="ghost" className="h-auto min-h-6 w-full justify-start rounded-xl px-1 py-0" aria-label="Usage details" aria-describedby={summaryId}>
           <span id={summaryId} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-xs font-normal text-muted-foreground">
             <span className="flex flex-wrap items-center gap-x-2">
+              {task.sessionControl?.accountName && <span className="inline-flex max-w-full items-center gap-1" title="Account fixed for this task">
+                <LockKeyhole className="size-3 shrink-0" /><span className="truncate">{AGENT_NAMES[task.agent]} · {task.sessionControl.accountName}</span>
+              </span>}
               {compactionLabel ? <span role="status" className="flex"><Pending>{compactionLabel}</Pending></span> : <span className="inline-flex items-center gap-1 whitespace-nowrap" aria-label={`Context ${contextLabel}`}>
                 <span>Context</span>
                 {remaining !== null && <AllowanceGauge remaining={remaining} />}

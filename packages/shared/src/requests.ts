@@ -12,7 +12,7 @@ export { RepoRootsSchema, RepoSettingsChangeSchema } from "./settings.js";
 const agent = z.enum(AGENT_KINDS);
 const text = z.string();
 const required = text.min(1);
-export const ModelCatalogQuerySchema = z.object({ agent: agent.optional(), taskId: required.optional() });
+export const ModelCatalogQuerySchema = z.object({ agent: agent.optional(), taskId: required.optional(), accountId: required.optional() });
 const settings = { permission: text.optional(), model: text.optional(), effort: text.optional() };
 const imageDimension = ImageDimensionSchema;
 export const ImageAttachmentSchema = z.object({ mediaType: text, data: text,
@@ -29,7 +29,7 @@ const images = z.array(InputAttachmentSchema).optional(); // decoded limits rema
 export const CreateRepoSchema = z.object({ path: required, name: text.optional(), defaultBaseRef: text.optional() });
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
 export const CreateTaskSchema = z.object({
-  repoId: required, agent, prompt: text, imageOnly: z.literal(true).optional(), skills: SelectedSkillsSchema, ...settings, title: text.optional(), images,
+  repoId: required, agent, accountId: required.optional(), prompt: text, imageOnly: z.literal(true).optional(), skills: SelectedSkillsSchema, ...settings, title: text.optional(), images,
   clientRequestId: z.string().uuid().optional(), // stable across creation retries
   isolate: z.boolean().optional(), // false/omitted runs in place; ignored for plain folders
 });

@@ -156,6 +156,8 @@ export interface TaskState {
 // boundary, committed atomically with imported events. Returning sessions can be
 // viewed read-only while their local writer runs. Ownership survives restart.
 export interface SessionControl {
+  accountId?: string;
+  accountName?: string;
   owner: "palmagent" | "local" | "returning" | "shared";
   home: string;
   transcript: string;
