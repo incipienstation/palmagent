@@ -71,16 +71,6 @@ test('runtime, image and Vite environment inputs invalidate without exposing val
   assert.notEqual(f.key(), dotenv);
 });
 
-test('exact restored output stays reusable without putting its receipt in the PWA', t => {
-  const f = fixture(t);
-  f.build();
-  recordBuild(f.cwd, f.key());
-  verifyArtifact(f.cwd);
-  assert.equal(acceptRestore(f.cwd, f.key(), 'true'), 'hit');
-  assert(existsSync(join(f.cwd, 'apps/web/dist/index.html')));
-  assert(!existsSync(join(f.cwd, 'apps/web/dist/ci-web-cache.json')));
-});
-
 test('missing, partial and failed restores discard stale output before rebuilding', t => {
   const f = fixture(t);
   for (const hit of [undefined, '', 'false']) {
@@ -93,6 +83,7 @@ test('missing, partial and failed restores discard stale output before rebuildin
 
 test('wrong keys, corrupt receipts, changed, extra, missing and linked files fall back to a fresh build', t => {
   const f = fixture(t);
+  const key = f.key();
   const mutate = [
     () => recordBuild(f.cwd, `pr-pwa-v2-${'f'.repeat(64)}`),
     () => f.write('build/ci-web-cache.json', '{broken'),
@@ -103,14 +94,15 @@ test('wrong keys, corrupt receipts, changed, extra, missing and linked files fal
     () => { rmSync(join(f.cwd, 'apps/web/dist/index.html')); symlinkSync('../src/main.ts', join(f.cwd, 'apps/web/dist/index.html')); },
   ];
   for (const change of mutate) {
-    f.build(); recordBuild(f.cwd, f.key()); change();
-    assert.throws(() => verifyArtifact(f.cwd, f.key()));
-    assert.equal(acceptRestore(f.cwd, f.key(), 'true'), 'invalid');
+    f.build(); recordBuild(f.cwd, key); change();
+    assert.throws(() => verifyArtifact(f.cwd, key));
+    assert.equal(acceptRestore(f.cwd, key, 'true'), 'invalid');
     assert(!existsSync(join(f.cwd, 'apps/web/dist')));
+    assert(!existsSync(join(f.cwd, 'build/ci-web-cache.json')));
     assert(existsSync(join(f.cwd, 'apps/web/src/main.ts')));
-    f.build(); recordBuild(f.cwd, f.key());
-    assert.equal(acceptRestore(f.cwd, f.key(), 'true'), 'hit');
   }
+  f.build(); recordBuild(f.cwd, key);
+  assert.equal(acceptRestore(f.cwd, key, 'true'), 'hit');
 });
 
 test('the build command records fresh output, reports duration, and does not hide build failures', t => {
@@ -130,6 +122,8 @@ test('the build command records fresh output, reports duration, and does not hid
     GITHUB_OUTPUT: join(f.cwd, 'build/output') };
   execFileSync(process.execPath, [cli, 'build'], { cwd: f.cwd, env, stdio: 'pipe' });
   assert.equal(acceptRestore(f.cwd, f.key(), 'true'), 'hit');
+  assert.equal(readFileSync(join(f.cwd, 'apps/web/dist/index.html'), 'utf8'), '<html>built</html>');
+  assert(!existsSync(join(f.cwd, 'apps/web/dist/ci-web-cache.json')));
   assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /seconds=\d+\.\d/);
   assert.throws(() => execFileSync(process.execPath, [cli, 'build'], {
     cwd: f.cwd, env: { ...env, FAIL_BUILD: '1' }, stdio: 'pipe',
@@ -147,6 +141,7 @@ test('shared output rejects a different source tree without requiring the consum
   const f = fixture(t);
   f.build(); recordBuild(f.cwd, f.key());
   f.inputs.env.ImageVersion = 'different-consumer';
+  assert.throws(() => verifyArtifact(f.cwd, f.key()), /key mismatch/);
   verifyArtifact(f.cwd);
   f.write('apps/web/src/main.ts', 'export const name = "changed";');
   f.git('add', '.'); f.git('commit', '-m', 'change source');
