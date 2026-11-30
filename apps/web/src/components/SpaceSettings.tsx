@@ -1,3 +1,4 @@
+import { SpaceAccounts } from "./CodingAccounts";
 import { Pending } from "@/components/ui/spinner";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Repo } from "@palmagent/shared";
@@ -61,18 +62,19 @@ export function BaseBranchForm({ repo }: { repo: Repo }) {
 
 export function SpaceSettings() {
   const { repos, loading, error, refresh, refreshing } = useRepos();
-  const gitRepos = [...repos.values()].filter(repo => repo.vcs !== "none");
+  const spaces = [...repos.values()];
   return <SettingsPanel aria-label="Space base branches">
     {loading && <Skeleton className="h-24 w-full" aria-label="Loading spaces" />}
     {error && <><Alert variant="destructive">{error}</Alert><Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry</Button></>}
-    {!loading && !error && gitRepos.length === 0 && <p className="text-sm text-muted-foreground">No Git spaces registered. Plain folders do not have a base branch.</p>}
-    {gitRepos.map(repo => <SettingsCard key={repo.id}>
+    {!loading && !error && spaces.length === 0 && <p className="text-sm text-muted-foreground">No Spaces registered.</p>}
+    {spaces.map(repo => <SettingsCard key={repo.id}>
       <div className="flex min-h-14 min-w-0 flex-col justify-center gap-1 py-2">
         <h3 className="text-sm font-medium">{repo.name}</h3>
         <p className="break-all text-xs text-muted-foreground">{repo.path}</p>
       </div>
       <Separator />
-      <BaseBranchForm repo={repo} />
+      {repo.vcs !== "none" && <BaseBranchForm repo={repo} />}
+      <SpaceAccounts repoId={repo.id} />
     </SettingsCard>)}
     <SettingsHelp title="Space details">
       <p>Base branches apply to new isolated tasks and routines.</p>

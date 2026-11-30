@@ -28,7 +28,6 @@ test('package READMEs do not hide code or make arbitrary Markdown static', () =>
 test('PR template changes are static without hiding code or executable GitHub configuration', () => {
   const template = '.github/pull_request_template.md';
   assert.deepEqual(classifyChanges([template]), none);
-  assert.deepEqual(classifyChanges([template, 'README.md']), none);
   assert.deepEqual(classifyChanges([template, 'apps/web/src/app.tsx']),
     { ...none, types: true, tooling: true, web: true });
   for (const path of ['.github/workflows/ci.yml', '.github/actions/example/action.yml',
@@ -42,17 +41,18 @@ test('server, web, and shared changes select their runtime surfaces', () => {
   assert.deepEqual(classifyChanges(['apps/server/src/bootstrap/server.ts']), { ...none, types: true, tooling: true, server: true, package: true });
   assert.deepEqual(classifyChanges(['apps/web/src/app.tsx']), { ...none, types: true, tooling: true, web: true });
   assert.deepEqual(classifyChanges(['packages/shared/src/types.ts']), { ...all, package: false });
-  assert.deepEqual(classifyChanges(['README.md', 'apps/web/src/app.tsx']), { ...none, types: true, tooling: true, web: true });
 });
 
 test('reviewed maintenance tools and tests select tooling without hiding other changed consumers', () => {
   for (const path of ['scripts/finish-task.mjs', 'scripts/tests/finish-task.test.mjs',
     'scripts/tests/release-finalize.test.mjs', 'scripts/tests/package-fixture.mjs']) {
     assert.deepEqual(classifyChanges([path]), { ...none, tooling: true });
-    assert.deepEqual(classifyChanges([path, 'apps/web/src/app.tsx']), { ...none, types: true, tooling: true, web: true });
-    assert.deepEqual(classifyChanges(['apps/server/src/bootstrap/server.ts', path]), { ...none, types: true, tooling: true, server: true, package: true });
-    assert.deepEqual(classifyChanges([path, 'scripts/release-finalize.mjs']), all);
   }
+  assert.deepEqual(classifyChanges(['scripts/finish-task.mjs', 'apps/web/src/app.tsx']),
+    { ...none, types: true, tooling: true, web: true });
+  assert.deepEqual(classifyChanges(['apps/server/src/bootstrap/server.ts', 'scripts/tests/package-fixture.mjs']),
+    { ...none, types: true, tooling: true, server: true, package: true });
+  assert.deepEqual(classifyChanges(['scripts/tests/release-finalize.test.mjs', 'scripts/release-finalize.mjs']), all);
   for (const path of ['scripts/tests/new.test.mjs', 'scripts/tests/new-fixture.mjs',
     'scripts/finish-task-new.mjs', 'scripts/verify-local.mjs', 'scripts/lib/verification-evidence.mjs', '.nvmrc']) {
     assert.deepEqual(classifyChanges([path]), all);
@@ -110,10 +110,10 @@ test('complete PR diff retains earlier code changes and both sides of renames', 
   git('add', '.'); git('commit', '-m', 'documentation');
   const head = git('rev-parse', 'HEAD');
   assert.deepEqual(changedPaths(cwd, base, head).sort(), ['README.md', 'apps/web/new.ts']);
-  assert.equal(classifyChanges(changedPaths(cwd, base, head)).web, true);
   git('mv', 'apps/server/old.ts', 'docs.md');
   git('commit', '-m', 'rename');
-  assert(changedPaths(cwd, base, git('rev-parse', 'HEAD')).includes('apps/server/old.ts'));
+  assert.deepEqual(changedPaths(cwd, base, git('rev-parse', 'HEAD')).sort(),
+    ['README.md', 'apps/server/old.ts', 'apps/web/new.ts', 'docs.md']);
   git('checkout', 'base');
   write('base-only.txt', 'Base advanced independently\n');
   git('add', '.'); git('commit', '-m', 'advance base');

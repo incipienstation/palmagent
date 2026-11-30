@@ -174,7 +174,11 @@ test("permission selection exposes the scope and keeps high risk visible after c
   await page.getByRole("button", { name: "Configure task settings" }).click();
   const permission = page.getByRole("combobox", { name: "Permission", exact: true });
   await expect(permission).toHaveText("Accept edits");
-  await page.getByRole("radio", { name: "codex", exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: /^Choose account,/ }).click();
+  await page.getByRole("radio", { name: "Codex", exact: true }).click();
+  await page.getByLabel("Prompt", { exact: true }).focus();
+  await page.getByRole("button", { name: "Configure task settings" }).click();
   await expect(permission).toHaveText("Workspace");
   await permission.click();
   const full = page.getByRole("option", { name: /Full access.*High risk/ });
