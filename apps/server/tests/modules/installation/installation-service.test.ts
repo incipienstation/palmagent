@@ -95,7 +95,7 @@ function fixture() {
       activateInstalled: () => remember("installed:activate"),
       readPlugins: () => [], discoverPlugins: () => [], participatingPlugins: () => [],
       resolvePlan: (current, channel, plugins, requested) => planUpdate(current, requested ?? "0.1.0-alpha.2", channel, plugins),
-      refreshPlugins: () => [], canonicalPluginPath: path => path,
+      preparePluginRefresh: () => () => [], canonicalPluginPath: path => path,
     },
     feedback: {
       step() {}, info() {}, ok() {}, warn() {}, err() {}, plain() {}, checks() {}, plan() {},

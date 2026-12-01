@@ -49,7 +49,15 @@ export function createUpdateAccess(store: UpdateAccessStore, host: UpdateDiscove
         (automatic && (!preferences.autoUpdate || requiresMigration)) || (version !== undefined && version !== check.targetVersion)) {
       throw new Error("check for updates again");
     }
-    if (state.pending && automatic) return;
+    if (automatic) {
+      if (state.pending) return;
+      const last = store.receipt(cfg.dataDir);
+      if (last?.status === "deferred" && last.reason === "plugin-preflight-failed" &&
+          last.previousVersion === check.currentVersion && last.targetVersion === check.targetVersion) {
+        const age = host.now() - Date.parse(last.checkedAt);
+        if (age >= 0 && age < FAILED_CHECK_CACHE_MS) return;
+      }
+    }
     if (state.pending?.targetVersion === check.targetVersion && state.pending.channel === check.channel && !state.pending.automatic) return;
     state.pending = { id: host.requestId(), channel: check.channel, currentVersion: check.currentVersion,
       targetVersion: check.targetVersion, automatic, ...(check.selection ? { selection: check.selection } : {}) };

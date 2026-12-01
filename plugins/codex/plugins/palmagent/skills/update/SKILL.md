@@ -134,6 +134,10 @@ required, say so rather than claiming its loaded skills changed already.
 
 ## 4. Failure and automatic updates
 
+A failed read-only plugin preflight postpones the update. Inspect the update log for the
+manager, subcommand and failure category. With automatic updates enabled, the next access
+after one minute can try again. An existing recovery hold is preserved during manual repair.
+
 An installation or activation failure records the previous/target versions and
 pauses automatic retries. Inspect `auto-update status` and use `doctor` for
 runtime/package identity and logs. Do not erase the failure record to resume automatic

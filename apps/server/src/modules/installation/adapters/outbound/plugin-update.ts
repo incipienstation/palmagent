@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { installedPlugin } from "./agent-plugin-package.js";
-import { installedPlugins, managers, pluginId, pluginManagers } from "./plugin-managers.js";
+import { installedPlugins, managers, pluginId, pluginManagers, type Registration } from "./plugin-managers.js";
 import { writePrivateFileAtomic, ensurePrivateParent } from "../../../../platform/filesystem/private-files.js";
 import type { InstallConfig } from "./config.js";
 import { readPluginVersions, type PluginVersion, type UpdatePlan } from "./update-plan.js";
@@ -24,7 +24,13 @@ function command(context: Context, args: string[], execute: PluginCommand, timeo
     env: { ...process.env, [pluginManagers[context.manager].homeVariable]: context.home },
     cwd: context.cwd, timeout: timeout ?? (args.includes("--help") || args[0] === "list" || args[1] === "list" ? 5_000 : 120_000),
   });
-  if (!result.ok) throw new UpdateDiscoveryError(discoveryCommandFailure(`${context.manager}-plugins`, result), `${context.manager} plugin ${args[0]} failed; inspect the native manager before retrying`);
+  if (!result.ok) {
+    const failure = discoveryCommandFailure(`${context.manager}-plugins`, result);
+    const operation = args[0] === "marketplace" ? `marketplace ${args[1]}` : args[0];
+    const help = args.includes("--help") ? " --help" : "";
+    const exit = result.code === null ? "" : `, exit ${result.code}`;
+    throw new UpdateDiscoveryError(failure, `${context.manager} plugin ${operation}${help} failed (${failure.code}${exit})`);
+  }
   return result.stdout;
 }
 
@@ -103,9 +109,9 @@ function stageRelease(dataDir: string, target: string, execute: PluginCommand): 
 }
 
 /** Runs under the installation update lock, before any application replacement. */
-export function refreshPlugins(cfg: InstallConfig, plan: UpdatePlan, native: NativePlugin[], execute: PluginCommand = run): NativePlugin[] {
+export function preparePluginRefresh(cfg: InstallConfig, plan: UpdatePlan, native: NativePlugin[], execute: PluginCommand = run): () => NativePlugin[] {
   const changes = plan.plugins.filter((p) => p.action === "update");
-  if (!changes.length) return native;
+  if (!changes.length) return () => native;
   const selected = changes.flatMap((change) => {
     const matches = native.filter((p) => p.manifest === change.manifest);
     if (!matches.length) throw new Error("The target needs a matching plugin; refresh the supplied manifest through its native manager");
@@ -123,6 +129,11 @@ export function refreshPlugins(cfg: InstallConfig, plan: UpdatePlan, native: Nat
     }
     return { plugin, original };
   });
+  return () => applyPluginRefresh(cfg, plan, originals, execute);
+}
+
+function applyPluginRefresh(cfg: InstallConfig, plan: UpdatePlan,
+  originals: { plugin: NativePlugin; original: Registration }[], execute: PluginCommand): NativePlugin[] {
   const checkout = stageRelease(cfg.dataDir, plan.targetVersion, execute);
   const receipt = join(cfg.dataDir, "plugin-update.json");
   const updated: NativePlugin[] = [];

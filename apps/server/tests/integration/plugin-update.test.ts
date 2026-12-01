@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DISTRIBUTION } from "@palmagent/shared";
-import { discoverPlugins, participatingPlugins, refreshPlugins, type PluginCommand } from "../../src/modules/installation/adapters/outbound/plugin-update.js";
+import { discoverPlugins, participatingPlugins, preparePluginRefresh, type PluginCommand } from "../../src/modules/installation/adapters/outbound/plugin-update.js";
 import { planUpdate } from "../../src/modules/installation/adapters/outbound/update-plan.js";
 import type { InstallConfig } from "../../src/modules/installation/adapters/outbound/config.js";
 
@@ -78,7 +78,8 @@ function fixture(t: TestContext) {
   };
   const refresh = () => {
     const native = discoverPlugins(cfg, execute);
-    return refreshPlugins(cfg, planUpdate(target, target, "preview", native), native, execute);
+    const apply = preparePluginRefresh(cfg, planUpdate(target, target, "preview", native), native, execute);
+    return apply();
   };
   return { root, cfg, homes, calls, options, versions, registered, original, enabled, execute, refresh };
 }
@@ -268,13 +269,14 @@ test("a timed-out plugin installation is not retried", (t) => {
   const f = fixture(t);
   const native = discoverPlugins(f.cfg, f.execute);
   let attempts = 0;
-  assert.throws(() => refreshPlugins(f.cfg, planUpdate(target, target, "preview", native), native, (cmd, args, opts) => {
+  const apply = preparePluginRefresh(f.cfg, planUpdate(target, target, "preview", native), native, (cmd, args, opts) => {
     if (cmd === "claude" && args[1] === "update" && !args.includes("--help")) {
       attempts++;
       return { ok: false, code: null, errorCode: "ETIMEDOUT", stdout: "", stderr: "" };
     }
     return f.execute(cmd, args, opts);
-  }), /previous marketplace restored/);
+  });
+  assert.throws(apply, /previous marketplace restored/);
   assert.equal(attempts, 1);
   assert.equal(f.registered.claude, f.original.claude);
 });

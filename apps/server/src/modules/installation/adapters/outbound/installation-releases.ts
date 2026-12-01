@@ -8,7 +8,7 @@ import type { InstallationOptions } from "../../application/ports/inbound/instal
 import type { InstallationReleases, RetainedReleaseOperations } from "../../application/ports/outbound/installation.js";
 import { productVersion } from "../../domain/release-policy.js";
 import { applicationIdentity, verifyApplication } from "./application-verification.js";
-import { discoverPlugins, participatingPlugins, refreshPlugins } from "./plugin-update.js";
+import { discoverPlugins, participatingPlugins, preparePluginRefresh } from "./plugin-update.js";
 import { readPluginVersions, resolveUpdatePlan } from "./update-plan.js";
 import { connectionInfo } from "./connection.js";
 import { canSudoNonInteractive, log, run, sudo } from "./sh.js";
@@ -74,6 +74,6 @@ export function createInstallationReleases(retained: RetainedReleaseOperations):
       if (child.status !== 0) throw new Error("service activation or target health verification failed");
     },
     readPlugins: readPluginVersions, discoverPlugins, participatingPlugins,
-    resolvePlan: resolveUpdatePlan, refreshPlugins, canonicalPluginPath: resolve,
+    resolvePlan: resolveUpdatePlan, preparePluginRefresh, canonicalPluginPath: resolve,
   };
 }

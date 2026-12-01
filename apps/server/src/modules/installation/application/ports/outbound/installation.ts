@@ -96,7 +96,7 @@ export interface InstallationReleases {
   discoverPlugins(config: InstallConfig): NativePlugin[];
   participatingPlugins(native: NativePlugin[], paths: string[]): PluginVersion[];
   resolvePlan(current: string, channel: UpdateChannel, plugins: PluginVersion[], requested?: string, options?: ReleaseResolution): UpdatePlan;
-  refreshPlugins(config: InstallConfig, plan: UpdatePlan, native: NativePlugin[]): NativePlugin[];
+  preparePluginRefresh(config: InstallConfig, plan: UpdatePlan, native: NativePlugin[]): () => NativePlugin[];
   canonicalPluginPath(path: string): string;
 }
 /** Interactive output is a secondary port, allowing the workflow to request input at safe points. */
