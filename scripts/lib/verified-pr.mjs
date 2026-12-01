@@ -14,7 +14,7 @@ export async function pullRequestValidation(repository, pr, expectedHead, { page
   throw new Error('Requested PR CI is not visible; inspect Actions before retrying');
 }
 
-export function assertPullRequestRun(run, repository, branch, expectedHead) {
+function assertPullRequestRun(run, repository, branch, expectedHead) {
   assert(run.repository?.full_name === repository && run.path === '.github/workflows/ci.yml'
     && run.event === 'pull_request' && run.head_branch === branch && run.head_sha === expectedHead,
   'PR CI identity differs from the selected PR');
