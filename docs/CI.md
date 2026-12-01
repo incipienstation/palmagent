@@ -1,4 +1,44 @@
-# CI PWA builds
+# Continuous integration
+
+Architecture, invariants, and operational workflows for Palmagent pull-request CI. For
+historical measurements, step timings, and bottleneck baselines, see the
+[CI performance and evolution audit](CI_AUDIT.md) and the
+[test coverage audit](TEST_AUDIT.md).
+
+## Workflow topology
+
+Pull-request CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs a fan-out DAG
+gated by the required `validate` job:
+
+- **Entry (`scope` + overlapping `pwa`):** `scope` classifies the complete PR diff via
+  [`scripts/ci-scope.mjs`](../scripts/ci-scope.mjs) and validates metadata, skills, links, and
+  public-content checks. For web or trusted package scopes, `pwa` starts alongside `scope` so its
+  build overlaps scope validation and downstream runner setup.
+- **Verification lanes:** `tooling` (`typecheck` and `pkg:check`), `server` (`native` and `node`
+  lanes), and `web` (four Playwright shards plus an independent `sw` runner) run concurrently after
+  `scope`.
+- **Native and packaging lanes:** `native` builds Linux `x64` and `arm64` Rust binaries once per
+  run on Ubuntu 22.04 and shares them with `package` (packed npm/CLI/systemd acceptance on Ubuntu
+  24.04) and `standalone` (`x64`/`arm64` portable archive checks).
+- **Final gate (`validate`):** [`scripts/ci-results.mjs`](../scripts/ci-results.mjs) enforces that
+  every selected lane succeeded and rejects unexpected skips, cancellations, or failures.
+
+## Design principles and measurement rules
+
+- **Scope-first selection:** Skipping unrelated lanes is the highest-leverage latency and compute
+  optimization (~71% of clean PRs bypass the full gate). New paths, unrecognized dependency graphs,
+  and missing diff history fail closed to the full gate.
+- **Overlapping shared artifacts:** Never add a serial `needs: pwa` edge before consumer jobs.
+  Full-tree PWA cache keys have low first-attempt PR hit rates (~4–5%), so `pwa` must start
+  alongside `scope` while consumers complete dependency and Chromium setup in parallel before
+  waiting for `ci-pwa`.
+- **Decoupled native and packaging lanes:** Keep Rust compilation in shared `native` jobs and keep
+  `package` independent of browser shards. Never re-chain packaging behind a Playwright shard.
+- **Evaluating CI changes:** Stratify runs by effective scope (`full`, `web-only`, `server-only`,
+  `docs/prep`) and actual executed topology, isolate clean first attempts (`run_attempt == 1`) from
+  reruns, and report both wall-clock duration (median and P90) and summed runner compute.
+
+## Shared PWA builds
 
 Pull-request CI builds the PWA once in the `pwa` job and shares it with all four
 browser shards, the service-worker check, package validation, and both standalone
