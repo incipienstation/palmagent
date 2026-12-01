@@ -159,9 +159,8 @@ async function terminalFixture(page: Page, options: { legacy?: boolean; occupied
   };
 }
 
-test("global terminals ignore a stale browsing scope; Space terminals use an explicit scope", async ({ page }) => {
+test("global terminals request all hosts and Space terminals request their repository", async ({ page }) => {
   const requests: string[] = [];
-  await page.addInitScript(() => localStorage.setItem("working-directory", "/projects/sample-app"));
   await page.route("**/api/terminals*", async (route) => {
     const url = new URL(route.request().url());
     if (route.request().method() === "GET") requests.push(url.searchParams.get("repoId") ?? "all");

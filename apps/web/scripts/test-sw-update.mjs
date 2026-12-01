@@ -201,7 +201,6 @@ async function run() {
     // Keep an earlier conversation page and its reading position through an
     // offline delay and transition. REST restores saved history; SSE starts at
     // the live boundary and carries no history cursor in its URL.
-    await page.evaluate(() => { localStorage.setItem("pref:output-mode", "verbose"); });
     await page.goto("/#/task/t-run");
     await page.reload();
     const transcript = page.locator('[aria-label="Session transcript"]');

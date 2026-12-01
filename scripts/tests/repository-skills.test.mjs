@@ -17,27 +17,29 @@ function fixture(t) {
   return root;
 }
 
-test('accepts canonical discovery links on both platforms', (t) => {
-  assert.deepEqual(validateRepositorySkills(fixture(t)), []);
+test('both discovery directories require symlinks to the canonical skill', t => {
+  const root = fixture(t);
+  assert.deepEqual(validateRepositorySkills(root), []);
+  rmSync(join(root, '.agents/skills/plan'));
+  const copy = join(root, '.claude/skills/plan');
+  rmSync(copy);
+  mkdirSync(copy);
+  writeFileSync(join(copy, 'SKILL.md'), 'Independent copy');
+  const errors = validateRepositorySkills(root).join('\n');
+  assert.match(errors, /\.agents\/skills\/plan: expected a directory symlink/);
+  assert.match(errors, /\.claude\/skills\/plan: expected a directory symlink/);
 });
 
-for (const platform of ['.agents', '.claude']) {
-  test(`${platform}: missing or copied skill cannot replace a discovery symlink`, (t) => {
-    const root = fixture(t);
-    const path = join(root, platform, 'skills/plan');
-    rmSync(path);
-    assert.match(validateRepositorySkills(root).join('\n'), /expected a directory symlink/);
-    mkdirSync(path);
-    writeFileSync(join(path, 'SKILL.md'), 'Independent copy');
-    assert.match(validateRepositorySkills(root).join('\n'), /expected a directory symlink/);
-  });
-
-  test(`${platform}: rejects stale discovery entries`, (t) => {
-    const root = fixture(t);
+test('rejects stale discovery entries on either platform', t => {
+  const root = fixture(t);
+  for (const platform of ['.agents', '.claude']) {
     symlinkSync('../../.harness/skills/missing', join(root, platform, 'skills/stale'));
-    assert.deepEqual(validateRepositorySkills(root), [`${platform}/skills/stale: no canonical repository skill`]);
-  });
-}
+  }
+  assert.deepEqual(validateRepositorySkills(root).sort(), [
+    '.agents/skills/stale: no canonical repository skill',
+    '.claude/skills/stale: no canonical repository skill',
+  ]);
+});
 
 test('rejects incorrect relative and absolute targets without exposing either path', (t) => {
   const root = fixture(t);

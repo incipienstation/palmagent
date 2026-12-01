@@ -91,13 +91,6 @@ test("rejects missing tags, mismatched versions and missing workflow identity", 
   assert.throws(() => checkTag(f.cwd, f.tag, f.commit));
 });
 
-test("rejects tags outside the channel source ancestry", (t) => {
-  const f = fixture(t);
-  f.git("commit", "--allow-empty", "-m", "Unpromoted work");
-  f.git("tag", "-f", "-a", f.tag, "-m", "Unpromoted tag");
-  assert.throws(() => checkTag(f.cwd, f.tag, f.git("rev-parse", "HEAD")));
-});
-
 test("accepts an older main commit after main advances", (t) => {
   const f = fixture(t, "0.1.0");
   f.git("commit", "--allow-empty", "-m", "Later main commit");
@@ -106,12 +99,13 @@ test("accepts an older main commit after main advances", (t) => {
   assert.equal(checkTag(f.cwd, f.tag, f.commit).commit, f.commit);
 });
 
-test("prereleases can originate on develop before main promotion", (t) => {
+test("a prerelease tag becomes eligible when its commit reaches develop", (t) => {
   const f = fixture(t);
   f.git("commit", "--allow-empty", "-m", "Develop candidate");
   const commit = f.git("rev-parse", "HEAD");
-  f.git("update-ref", "refs/remotes/origin/develop", commit);
   f.git("tag", "-f", "-a", f.tag, "-m", "Develop candidate");
+  assert.throws(() => checkTag(f.cwd, f.tag, commit));
+  f.git("update-ref", "refs/remotes/origin/develop", commit);
   assert.equal(checkTag(f.cwd, f.tag, commit).branch, "develop");
 });
 

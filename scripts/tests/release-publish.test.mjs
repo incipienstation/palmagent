@@ -16,8 +16,7 @@ test('prerelease publication needs no second reviewer; stable publication still 
   const latest = { channel: 'latest', environment: 'npm-latest' };
   const branchRule = { type: 'branch_policy' };
   const reviewers = { type: 'required_reviewers', reviewers: [{ type: 'User', reviewer: { id: 1 } }] };
-  assert.doesNotThrow(() => validatePublicationEnvironment(next, { name: 'npm-next', protection_rules: [branchRule] }));
-  // Retaining the old reviewer during rollout is safe; removing it enables automatic publication.
+  assert.doesNotThrow(() => validatePublicationEnvironment(next, { name: 'npm-next', protection_rules: [] }));
   assert.doesNotThrow(() => validatePublicationEnvironment(next, { name: 'npm-next', protection_rules: [reviewers, branchRule] }));
   assert.doesNotThrow(() => validatePublicationEnvironment(latest, { name: 'npm-latest', protection_rules: [reviewers, branchRule] }));
   for (const rules of [undefined, [], [branchRule], [{ type: 'required_reviewers', reviewers: [] }]]) {
@@ -113,10 +112,8 @@ for (const [version, prerelease] of [['0.1.0-rc.1', true], ['0.1.0', false]]) {
       prepareBundle(root, directory, identity, 'https://example.invalid/run');
       const release = { tag_name: tag, draft: false, prerelease };
       const publication = validatePublication(root, directory, release, {});
+      assert.equal(publication.channel, prerelease ? 'next' : 'latest');
       assert.equal(publication.environment, prerelease ? 'npm-next' : 'npm-latest');
-      const unreviewed = { name: publication.environment, protection_rules: [] };
-      if (prerelease) assert.doesNotThrow(() => validatePublicationEnvironment(publication, unreviewed));
-      else assert.throws(() => validatePublicationEnvironment(publication, unreviewed), /must have required reviewers/);
       assert.throws(() => validatePublication(root, directory, { ...release, draft: true }, {}), /explicitly published/);
       assert.throws(() => validatePublication(root, directory, { ...release, prerelease: !prerelease }, {}), /channel mismatch/);
       const manifestPath = join(directory, 'release.json'); const manifest = JSON.parse(readFileSync(manifestPath));

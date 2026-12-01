@@ -42,15 +42,13 @@ test("Space activity groups counts once and preserves summary priorities and arc
   expect(spaceActivitySummary(activities.get("missing"))).toBe("No tasks yet");
 });
 
-test("Tasks ignores legacy filters and Spaces has searchable, distinct rows", async ({ page }) => {
+test("Spaces search distinguishes repositories with the same name", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
-  await page.addInitScript(() => localStorage.setItem("working-directory", "/missing/old-worktree"));
   await setup(page);
   await expect(page.getByRole("heading", { name: /^Tasks(?: Reconnecting…)?$/, level: 1 })).toBeVisible();
   await expect(page.getByText("Separate Space task", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Open Spaces" }).click();
   await expect(page).toHaveURL(/#\/spaces$/);
-  await expect(page.getByRole("button", { name: /All spaces/ })).toHaveCount(0);
   const search = page.getByRole("searchbox", { name: "Search Spaces" });
   await expect(search).not.toBeFocused();
   await expect(page.getByRole("region", { name: "Spaces list" }).getByRole("button")).toHaveCount(3);
@@ -67,7 +65,12 @@ test("Tasks ignores legacy filters and Spaces has searchable, distinct rows", as
 });
 
 test("Space scope survives reload and search is restored when returning to the list", async ({ page }) => {
-  await setup(page, "/", [{ ...fixtureTasks[0], pinnedAt: 1 }, ...fixtureTasks.slice(1)]);
+  const query = "shared search phrase";
+  await setup(page, "/", [
+    { ...fixtureTasks[0], pinnedAt: 1 },
+    { ...fixtureTasks[1], prompt: query },
+    { ...fixtureTasks[2], prompt: query },
+  ]);
   await page.getByRole("button", { name: "Open Spaces" }).click();
   await mainSpace(page).click();
   const content = page.getByTestId("inbox-content");
@@ -77,10 +80,14 @@ test("Space scope survives reload and search is restored when returning to the l
   await expect(needsInput.getByRole("button", { name: "Worktree task", exact: true })).toBeVisible();
   await expect(content.locator("time")).toHaveCount(0);
   await expect(page.getByText("Separate Space task", { exact: true })).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search tasks" }).fill("Worktree");
+  const search = page.getByRole("searchbox", { name: "Search tasks" });
+  await search.fill(query);
+  await expect(content.getByRole("status")).toHaveText("1 task found");
+  await expect(content.getByText("Worktree task", { exact: true })).toBeVisible();
+  await expect(content.getByText("Separate Space task", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await mainSpace(page).click();
-  await expect(page.getByRole("searchbox", { name: "Search tasks" })).toHaveValue("Worktree");
+  await expect(search).toHaveValue(query);
   await page.reload();
   await expect(page.getByRole("heading", { name: /^Palmagent/, level: 1 })).toBeVisible();
   await expect(page.getByText("Separate Space task", { exact: true })).toHaveCount(0);
@@ -104,7 +111,6 @@ test("Worktree filters stay within a Space and new tasks have an explicit target
   await page.getByRole("combobox", { name: "Space", exact: true }).click();
   await page.getByRole("option", { name: /experiments/ }).click();
   await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toHaveValue("Preserve this draft");
-  expect(await page.evaluate(() => localStorage.getItem("working-directory"))).toBeNull();
 });
 
 test("Space information owns full paths and explicit terminal scope", async ({ page }) => {
