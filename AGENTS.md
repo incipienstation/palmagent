@@ -16,6 +16,7 @@ Guidance for coding agents maintaining the Palmagent repository.
   boundaries. Required CI runs the architecture checker through the server typecheck. Rust migrations also follow
   the [migration gates](docs/RUST-MIGRATION.md).
 - Before adding or expanding tests, apply the [test selection policy](.harness/skills/plan/references/testing.md).
+- For CI workflow or verification-scope changes, consult the [CI guide](docs/CI.md) and [CI audit](docs/CI_AUDIT.md).
 
 ## Product UI
 

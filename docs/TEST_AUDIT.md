@@ -2,6 +2,8 @@
 
 The sections below record successive audits. The latest scope and coverage tradeoffs
 are in [Further reduction](#further-reduction-representative-coverage-and-test-selection).
+For workflow-level CI runtime, compute cost, and bottleneck measurements across these changes,
+see the [CI performance and evolution audit](CI_AUDIT.md).
 
 The audit inventories 188 test-bearing files at commit `dbef80c`: 62 server,
 83 browser, six browser-game, six Rust, and 31 tooling test files. It also checks
