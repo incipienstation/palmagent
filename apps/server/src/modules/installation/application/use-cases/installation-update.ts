@@ -124,14 +124,8 @@ export function createInstallationUpdate(dependencies: InstallationDependencies,
       canRecordRequestError = true;
       let native: ReturnType<typeof releases.discoverPlugins>;
       let plan!: UpdatePlan;
-      const resolve = () => {
-        native = releases.discoverPlugins(cfg);
-        plugins = releases.participatingPlugins(native, pluginPaths);
-        pluginPaths = plugins.map(p => p.manifest);
-        plan = releases.resolvePlan(currentVersion, selectedChannel, plugins, requestedVersion, resolution);
-        return { eligible: plan.automaticEligible, hasPlugins: Boolean(plugins.length),
-          refresh: plan.plugins.some(p => p.action === "update"), keep: plan.packageAction === "keep" };
-      };
+      let applyPluginRefresh: ReturnType<typeof releases.preparePluginRefresh>;
+      const recovering = previous?.status === "failed" || previous?.status === "applying";
       let pluginsUpdated = 0;
       const record = (status: "applying" | "succeeded" | "failed" | "deferred", reason: string) => {
         state.writeUpdate(cfg.dataDir, {
@@ -140,17 +134,31 @@ export function createInstallationUpdate(dependencies: InstallationDependencies,
         });
         if (status === "succeeded") state.clearDiscovery(cfg.dataDir);
       };
-      function ensureManagedPlugins() {
-        if (plan.plugins.some(p => p.action === "update" && !native.some(n => n.manifest === p.manifest)))
-          throw new Error("the target needs a matching plugin; refresh it through its native manager and retry");
-      }
+      const resolve = () => {
+        native = releases.discoverPlugins(cfg);
+        plugins = releases.participatingPlugins(native, pluginPaths);
+        pluginPaths = plugins.map(p => p.manifest);
+        plan = releases.resolvePlan(currentVersion, selectedChannel, plugins, requestedVersion, resolution);
+        const refresh = plan.plugins.some(p => p.action === "update");
+        if (refresh && (!options.automatic || plan.automaticEligible)) {
+          // Both executors resolve before recording an in-flight update. A failed
+          // read here cannot leave a partially changed marketplace to recover.
+          try { applyPluginRefresh = releases.preparePluginRefresh(cfg, plan, native); }
+          catch (error) {
+            canRecordRequestError = false;
+            if (!recovering && (options.request || options.automatic)) record("deferred", "plugin-preflight-failed");
+            throw error;
+          }
+        }
+        return { eligible: plan.automaticEligible, hasPlugins: Boolean(plugins.length),
+          refresh, keep: plan.packageAction === "keep" };
+      };
       function refresh() {
-        const refreshed = releases.refreshPlugins(cfg, plan, native);
+        const refreshed = applyPluginRefresh();
         pluginsUpdated = plan.plugins.filter(p => p.action === "update").length;
         pluginPaths = releases.participatingPlugins(refreshed, pluginPaths.filter(path => !native.some(p => p.manifest === releases.canonicalPluginPath(path)))).map(p => p.manifest);
         feedback.ok(`updated ${pluginsUpdated} operator plugin(s); start a new agent session to load their skills`);
       }
-      const recovering = previous?.status === "failed" || previous?.status === "applying";
       const applicationRecovery = recovering && !["plugin-update", "plugin-update-failed"].includes(previous.reason);
       const owner = executor();
       if (owner) {
@@ -158,7 +166,7 @@ export function createInstallationUpdate(dependencies: InstallationDependencies,
         const result = await nativeUpdate(owner, options, false, applicationRecovery, record,
           () => releaseActivation(dependencies, provisionIndependentRuntime, cfg, plan.targetVersion,
             { ...options, pluginManifests: pluginPaths }, plan.selection), {
-            resolve, refresh: () => { ensureManagedPlugins(); refresh(); },
+            resolve, refresh,
             verifyCurrent: () => {
               if (!runtime.healthy(cfg, plan.currentVersion)) throw new Error("The installed release is not healthy");
             },
@@ -167,7 +175,7 @@ export function createInstallationUpdate(dependencies: InstallationDependencies,
         keepRequestedUpdate = ["routine-scripts-active", "tasks-active", "admissions-pending"].includes(state.readUpdate(cfg.dataDir)?.reason ?? "");
         return result;
       }
-      resolve();
+      const resolved = resolve();
       if (options.automatic && !plan.automaticEligible) {
         record("deferred", "plugin-update-required");
         feedback.info("a plugin-assisted update is needed for the new compatibility line; automatic update deferred");
@@ -177,8 +185,7 @@ export function createInstallationUpdate(dependencies: InstallationDependencies,
       // their existing --pull call working inside that line; a transition needs
       // explicit installed-manifest evidence from the coordinated update flow.
       if (!plugins.length && !plan.automaticEligible) throw new Error("crossing a compatibility line requires --plugin-manifest for each participating installed plugin; use update --plan first");
-      if (plan.plugins.some((plugin) => plugin.action === "update")) {
-        ensureManagedPlugins();
+      if (resolved.refresh) {
         record("applying", "plugin-update");
         try { refresh(); }
         catch (error) {

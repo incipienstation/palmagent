@@ -49,6 +49,7 @@ function updateMessage(result: UpdateReceipt): string {
   const reasons: Record<string, string> = {
     "tasks-active": "Update postponed while tasks are running or waiting. It will be checked again later.",
     "idle-state-unverified": "Update postponed because Palmagent could not confirm that all tasks were idle.",
+    "plugin-preflight-failed": "Palmagent could not verify the plugin setup. Automatic updates can retry on a later visit.",
     "plugin-update-required": "This release needs a matching plugin update. Use the update plugin to continue.",
     "request-failed": "The update could not start. Check again or use the update plugin.",
     "settings-changed": "Update postponed because the update settings changed.",
