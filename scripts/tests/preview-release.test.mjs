@@ -1,4 +1,4 @@
-import { pullRequestValidation, assertPullRequestRun, mergeVerifiedPR } from '../lib/verified-pr.mjs';
+import { pullRequestValidation, mergeVerifiedPR } from '../lib/verified-pr.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isProductPath, productChanges, nextPreviewVersion, assertPreparation } from '../lib/preview-plan.mjs';
@@ -33,15 +33,20 @@ test('Preview classifies shipped product inputs separately from tests and mainte
     'scripts/tests/release.test.mjs', 'apps/web/tests/smoke.spec.ts', 'apps/server/src/a.test.ts', 'apps/web/playwright.config.ts', 'CHANGELOG.md']) assert(!isProductPath(path), path);
 });
 
-test('metadata preparation cannot loop, while dependency and deleted product inputs remain eligible', (t) => {
+test('Preview ignores release metadata and test aliases but detects build scripts, dependencies and deleted product files', (t) => {
   const f = releaseFixture(t);
   f.put('package.json', JSON.stringify({ name: 'palmagent', version: '0.1.0-alpha.2', scripts: { test: 'new check' } }));
   f.put('CHANGELOG.md', '# Changes\n\n## Unreleased\n\nNotes.\n');
   const metadata = f.commit();
   assert.deepEqual(productChanges(f.root, f.source, metadata), []);
-  f.put('package.json', JSON.stringify({ name: 'palmagent', version: '0.1.0-alpha.2', dependencies: { example: '2' } }));
+  const pkg = JSON.parse(readFileSync(join(f.root, 'package.json'), 'utf8'));
+  pkg.scripts['pkg:assemble'] = 'tsx scripts/new-builder.ts';
+  f.put('package.json', JSON.stringify(pkg));
+  const build = f.commit();
+  assert.deepEqual(productChanges(f.root, metadata, build), ['package.json']);
+  f.put('package.json', JSON.stringify({ ...pkg, dependencies: { example: '2' } }));
   const dependency = f.commit();
-  assert.deepEqual(productChanges(f.root, metadata, dependency), ['package.json']);
+  assert.deepEqual(productChanges(f.root, build, dependency), ['package.json']);
   f.git('rm', 'apps/server/src/index.ts'); const removed = f.commit();
   assert.deepEqual(productChanges(f.root, dependency, removed), ['apps/server/src/index.ts']);
   assert.throws(() => productChanges(f.root, removed, dependency));
@@ -99,6 +104,13 @@ test('preparation merge obeys exact CI identity, successful validate, updated ba
   await assert.rejects(mergeVerifiedPR(repository, { number: 1 }, 'd'.repeat(40), source, adapters), /identity changed/);
   didMerge = false;
   assert.equal(await mergeVerifiedPR(repository, { number: 1 }, head, 'd'.repeat(40), adapters), null);
+  for (const change of [{ head_sha: source }, { head_branch: 'develop' }, { event: 'workflow_dispatch' },
+    { path: '.github/workflows/other.yml' }, { repository: { full_name: 'other/repo' } }]) {
+    await assert.rejects(mergeVerifiedPR(repository, { number: 1 }, head, source, {
+      ...adapters, api: (repo, path, options) => path === 'actions/runs/42' ? { ...run, ...change } : api(repo, path, options),
+    }), /identity differs/);
+    assert.equal(didMerge, false);
+  }
   await assert.rejects(mergeVerifiedPR(repository, { number: 1 }, head, source, {
     ...adapters, api: (repo, path, options) => path === 'actions/runs/42' ? { ...run, conclusion: 'failure' } : api(repo, path, options),
   }), /CI failed/);
@@ -114,10 +126,6 @@ test('preparation merge obeys exact CI identity, successful validate, updated ba
     ...adapters, sleep: async () => { assert(!didMerge); approved = true; run.conclusion = 'success'; },
   }), merged);
   assert(approved, 'must wait for approval rather than treating the held run as a success');
-  for (const change of [{ head_sha: source }, { head_branch: 'develop' }, { event: 'workflow_dispatch' },
-    { path: '.github/workflows/other.yml' }, { repository: { full_name: 'other/repo' } }]) {
-    assert.throws(() => assertPullRequestRun({ ...run, ...change }, repository, branch, head), /identity differs/);
-  }
 });
 
 test('preparation selects the latest native PR workflow for its exact head and PR', async () => {
@@ -127,7 +135,7 @@ test('preparation selects the latest native PR workflow for its exact head and P
   const pages = (_repo, path) => {
     assert.equal(path, `actions/workflows/ci.yml/runs?event=pull_request&head_sha=${head}`);
     if (!calls++) return []; // GitHub may create the run after returning the PR.
-    return [{ ...run, id: 44, pull_requests: [{ number: 2 }] }, { ...run, id: 43, head_sha: 'c'.repeat(40) }, run, { ...run, id: 41 }];
+    return [{ ...run, id: 44, pull_requests: [{ number: 2 }] }, { ...run, id: 43, head_sha: 'c'.repeat(40) }, { ...run, id: 41 }, run];
   };
   assert.equal(await pullRequestValidation(repository, pr, head, { pages, sleep: async () => {} }), 42);
   assert.equal(calls, 2);
@@ -171,14 +179,6 @@ test('a preparation cannot smuggle root command changes through the non-product 
   const head = f.commit();
   assert.deepEqual(productChanges(f.root, f.source, head), []);
   assert.throws(() => assertPreparation(f.root, f.source, head, '0.1.0-alpha.2'), /other than version/);
-});
-
-test('root build entrypoint changes remain product inputs even though test aliases do not', (t) => {
-  const f = releaseFixture(t);
-  const pkg = JSON.parse(readFileSync(join(f.root, 'package.json'), 'utf8'));
-  f.put('package.json', JSON.stringify({ ...pkg, scripts: { 'pkg:assemble': 'tsx scripts/new-builder.ts' } }));
-  const head = f.commit();
-  assert.deepEqual(productChanges(f.root, f.source, head), ['package.json']);
 });
 
 test('a lease-updated preparation waits for its known previous PR head before checking CI or merging', async () => {
