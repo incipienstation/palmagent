@@ -1,3 +1,4 @@
+# Architecture, measurement rules, and audit history: docs/CI.md and docs/CI_AUDIT.md
 name: ci
 
 on:
