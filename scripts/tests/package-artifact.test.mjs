@@ -9,7 +9,7 @@ import { packageFixture, commit } from './package-fixture.mjs';
 
 for (const [name, options, expected] of [
   ['clean identity', {}, null], ['dirty build', { dirty: true }, /clean source/],
-  ['missing identity', { legacy: true }, /no source/], ['lifecycle hook', { scripts: { postinstall: 'exit 1' } }, /lifecycle/],
+  ['lifecycle hook', { scripts: { postinstall: 'exit 1' } }, /lifecycle/],
 ]) test(name, () => {
   const root = mkdtempSync(join(tmpdir(), 'palmagent-artifact-test-'));
   try {
@@ -26,6 +26,7 @@ test('legacy snapshot allowed only explicitly; symlinks rejected', () => {
   const root = mkdtempSync(join(tmpdir(), 'palmagent-artifact-test-'));
   try {
     const fixture = packageFixture(root, { legacy: true });
+    assert.throws(() => inspectPackage(fixture.path), /no source/);
     assert.equal(inspectPackage(fixture.path, { allowLegacy: true }).sourceCommit, null);
     symlinkSync('cli.js', join(fixture.directory, 'link.js'));
     execFileSync('tar', ['-czf', fixture.path, '-C', root, 'package']);
