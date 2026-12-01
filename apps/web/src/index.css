@@ -298,6 +298,12 @@
     overflow: hidden;
     overscroll-behavior: none;
   }
+  @media (display-mode: standalone) {
+    html {
+      /* Keep the installed viewport steady while content handles its own zoom. */
+      touch-action: pan-x pan-y;
+    }
+  }
   body {
     @apply bg-background text-foreground m-0 text-[15px] leading-normal antialiased;
   }
