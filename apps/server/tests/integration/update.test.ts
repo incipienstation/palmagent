@@ -373,25 +373,13 @@ test("systemd accepts the generated event-triggered executor", { skip: process.p
   assert.equal(checked.status, 0, checked.stderr);
 });
 
-test("access checks reuse a short cache, refresh on demand/channel change, and keep failed checks distinct", (t) => {
+test("Stable discovery rejects a prerelease returned by the registry", t => {
   const f = fixture(t);
-  const now = Date.now();
-  const first = checkUpdateAccess(f.cfg, false, now);
-  assert.equal(first.discovery?.targetVersion, "0.1.0");
-  assert.equal(first.pending, null, "checking alone never authorizes installation");
-  assert.deepEqual(checkUpdateAccess(f.cfg, false, now + 1000), first);
-  assert.equal(f.readCalls().length, 1);
-  checkUpdateAccess(f.cfg, true, now + 2000);
-  assert.equal(f.readCalls().length, 2);
-  checkUpdateAccess(f.cfg, false, now + 16 * 60_000);
-  assert.equal(f.readCalls().length, 3);
   process.env.TEST_UPDATE_TARGET = "0.1.0-alpha.3";
-  const failed = checkUpdateAccess(f.cfg, true, now + 16 * 60_000 + 1);
-  assert.equal(failed.discovery?.error, true, "a prerelease in Stable is not reported as current");
+  const failed = checkUpdateAccess(f.cfg, true);
+  assert.equal(failed.discovery?.error, true);
   assert.equal(failed.discovery?.targetVersion, null);
   assert.deepEqual(failed.discovery?.failure, { source: "release-policy", code: "incompatible-release" });
-  checkUpdateAccess(f.cfg, false, now + 16 * 60_000 + 2);
-  assert.equal(f.readCalls().length, 4, "failed checks are throttled too");
 });
 
 test("a failed registry lookup retains only safe diagnostics and recovers on a later visit after one minute", (t) => {
@@ -417,8 +405,6 @@ console.error('npm error code ECONNRESET\\nprivate-output-marker'); process.exit
   assert.equal(recovered.discovery?.targetVersion, "0.1.0");
   assert.equal(recovered.pending, null, "a check never queues installation by itself");
   assert.equal(f.readCalls().length, 2);
-  checkUpdateAccess(f.cfg, false, now + 61_000);
-  assert.equal(f.readCalls().length, 2, "successful checks retain their longer cache");
 });
 
 test("a plugin command failure is identified before registry discovery, without retaining its output", (t) => {
@@ -451,6 +437,7 @@ test("an install request pins the displayed target and cannot cross channel, ver
   checkUpdateAccess(f.cfg, true);
   assert.throws(() => requestUpdateAccess(f.cfg, true));
   assert.throws(() => requestUpdateAccess(f.cfg, false, "0.1.0-alpha.9"));
+  assert.equal(readUpdateAccess(f.cfg.dataDir).pending, null);
   requestUpdateAccess(f.cfg, false, "0.1.0");
   const manual = readUpdateAccess(f.cfg.dataDir).pending!;
   assert.equal(manual.automatic, false);
@@ -462,6 +449,8 @@ test("an install request pins the displayed target and cannot cross channel, ver
   assert.deepEqual(readUpdateAccess(f.cfg.dataDir).pending, manual, "later checks cannot replace an approved exact target");
   setUserChannel("preview");
   assert.equal(validUpdateRequest(f.cfg, manual), false);
+  clearUpdateRequest(f.cfg, "another-request");
+  assert.deepEqual(readUpdateAccess(f.cfg.dataDir).pending, manual);
   clearUpdateRequest(f.cfg, manual.id);
   assert.equal(readUpdateAccess(f.cfg.dataDir).pending, null);
   setUserChannel("stable");

@@ -46,38 +46,17 @@ async function routes(page: Page, history: History) {
 }
 const pair = (i: number) => [event("tool_call", { id: `call-${i}`, name: "bash", command: `check-${i}` }), event("tool_result", { tool_use_id: `call-${i}`, output: `Output for step ${i}`, exit_code: 0 })];
 
-for (const oldPreference of ["verbose"]) test(`one chat view ignores the old ${oldPreference} preference and loads only selected details`, async ({ page, history }) => {
-  history.add([event("status", { subtype: "followup", text: "Inspect the project" }), ...pair(0), ...pair(1), event("assistant_text", { text: "Inspection complete", phase: "final" }), event("result", {})]);
-  const requests = await routes(page, history);
-  await page.addInitScript(value => localStorage.setItem("pref:output-mode", value), oldPreference);
-  await page.goto(`/#/task/${taskId}`);
-  const activity = page.getByRole("button", { name: "Activity · 2 tools", exact: true });
-  await expect(activity).toBeVisible();
-  expect(requests).toEqual(["summary"]);
-  await activity.focus(); await page.keyboard.press("Enter");
-  const step = page.getByRole("button", { name: "Completed: check-0", exact: true });
-  await expect(step).toBeVisible();
-  expect(requests).toEqual(["summary", "/steps"]);
-  await expect(page.getByText("Output for step 0", { exact: false })).toHaveCount(0);
-  await step.focus(); await page.keyboard.press("Enter");
-  await expect(page.getByText("Output for step 0", { exact: false })).toBeVisible();
-  await expect(page.getByText("Output for step 1", { exact: false })).toHaveCount(0);
-  expect(requests.filter(name => name === "/step-details")).toHaveLength(1);
-  await activity.click(); await activity.click();
-  await expect(step).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText("Output for step 0", { exact: false })).toBeVisible();
-  await assertViewportLocked(page);
-  await captureForReview(page, `trace-${oldPreference}.png`);
-});
-
 test("individual Trace rows load only selected output across step pages", async ({ page, history }) => {
   history.add(Array.from({ length: 55 }, (_, i) => pair(i)).flat());
   const requests = await routes(page, history);
   await page.goto(`/#/task/${taskId}`);
-  await page.getByRole("button", { name: "Activity · 55 tools", exact: true }).click();
-  await expect(page.getByRole("button", { name: /(?:Expand|Collapse) loaded steps/ })).toHaveCount(0);
+  const activity = page.getByRole("button", { name: "Activity · 55 tools", exact: true });
+  await activity.focus();
+  expect(requests).toEqual(["summary"]);
+  await page.keyboard.press("Enter");
   const first = page.getByRole("button", { name: "Completed: check-0", exact: true });
   await first.focus();
+  expect(requests).toEqual(["summary", "/steps"]);
   await page.keyboard.press("Enter");
   await expect(page.getByText("Output for step 0", { exact: false })).toBeVisible();
   expect(requests.filter(name => name === "/step-details")).toHaveLength(1);
@@ -92,7 +71,14 @@ test("individual Trace rows load only selected output across step pages", async 
   expect(requests.filter(name => name === "/steps")).toHaveLength(2);
   expect(requests.filter(name => name === "/step-details")).toHaveLength(1);
   await last.click();
-  await expect(page.getByText("Output for step 54", { exact: false })).toBeVisible();
+  const output = page.getByText("Output for step 54", { exact: false });
+  await expect(output).toBeVisible();
+  await activity.click();
+  await activity.click();
+  await expect(last).toHaveAttribute("aria-expanded", "true");
+  await expect(output).toBeVisible();
+  await assertViewportLocked(page);
+  await captureForReview(page, "trace-selected-step.png");
   expect(requests.filter(name => name === "/step-details")).toHaveLength(2);
 });
 

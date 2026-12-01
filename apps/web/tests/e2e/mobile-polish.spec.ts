@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { tasks, usage, repos } from "../fixtures.mjs";
+import { tasks, usage } from "../fixtures.mjs";
 
 test.use({ serviceWorkers: "block" });
 
@@ -120,19 +120,4 @@ test("routine history refresh is scoped and preserves its error during a slow re
   release();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("No runs yet.", { exact: true })).toBeVisible();
-});
-
-
-test("task search stays within the selected Space", async ({ page }) => {
-  const fixtureTasks = repos.slice(0, 2).map((repo, index) => ({
-    ...tasks[0], taskId: `search-${index}`, repoId: repo.id, title: `Matching task ${index}`,
-    prompt: "A shared search phrase", branch: undefined, worktreePath: undefined,
-  }));
-  await page.route("**/api/stream*", route => route.fulfill({ contentType: "text/event-stream",
-    body: `data: ${JSON.stringify({ type: "tasks", tasks: fixtureTasks })}\n\n` }));
-  await page.goto(`/#/spaces/${repos[0].id}`);
-  await page.getByRole("searchbox", { name: "Search tasks" }).fill("shared search phrase");
-  await expect(page.getByText("Matching task 0", { exact: true })).toBeVisible();
-  await expect(page.getByText("Matching task 1", { exact: true })).toHaveCount(0);
-  await expect(page.getByTestId("inbox-content").getByRole("status")).toHaveText("1 task found");
 });

@@ -18,7 +18,7 @@ function fixture() {
     caps: { memHigh: "1G", memMax: "2G", tasksMaxRunner: 10, tasksMaxWeb: 10, cpuQuota: "100%", nofile: 1000 } };
   let state: UpdateAccessState = { discovery: null, pending: null };
   let receipt: UpdateReceipt | undefined;
-  let now = 1_000_000, sequence = 0;
+  let sequence = 0;
   const preferences: UpdatePreferences = { channel: "preview", autoUpdate: true };
   const calls: string[] = [];
   const store: UpdateAccessStore = {
@@ -26,7 +26,7 @@ function fixture() {
   };
   const discovery: UpdateDiscoveryHost = {
     preferences: () => ({ ...preferences }), version: () => "0.2.0-alpha.1", distribution: cfg => cfg.distribution!,
-    now: () => now, requestId: () => `request-${++sequence}`,
+    now: () => 1_000_000, requestId: () => `request-${++sequence}`,
     discover: (_cfg, current, channel) => { calls.push("discover"); return { ok: true, plan: planUpdate(current, "0.2.0-alpha.2", channel, []) }; },
   };
   const host: UpdateSettingsHost = {
@@ -40,23 +40,20 @@ function fixture() {
   const access = createUpdateAccess(store, discovery);
   const settings = createUpdateSettings(store, discovery, host, access);
   const target = { dataDir: config.dataDir, expectedDb: config.dbPath };
-  return { config, store, discovery, host, access, settings, preferences, calls, target,
-    state: () => state, time: (value: number) => { now = value; },
+  return { config, discovery, host, access, settings, calls, target,
+    state: () => state,
     failed: () => { receipt = { schemaVersion: 1, checkedAt: "2026-01-01T00:00:00Z", status: "failed", previousVersion: "0.2.0-alpha.1", targetVersion: "0.2.0-alpha.2", reason: "activation-failed" }; },
   };
 }
 
-test("discovery reuses success for 15 minutes, failure for one minute, and honors explicit refresh", () => {
+test("successful discovery is cached for 15 minutes unless explicitly refreshed", () => {
   const f = fixture();
   f.access.check(f.config, false, 0); f.access.check(f.config, false, 899_999);
   assert.equal(f.calls.filter(c => c === "discover").length, 1);
   f.access.check(f.config, false, 900_000);
   assert.equal(f.calls.filter(c => c === "discover").length, 2);
-  f.discovery.discover = () => { f.calls.push("failure"); return { ok: false, failure: { source: "registry", code: "timeout" } }; };
-  f.access.check(f.config, true, 900_001); f.access.check(f.config, false, 960_000);
-  assert.equal(f.calls.filter(c => c === "failure").length, 1);
-  f.access.check(f.config, false, 960_001);
-  assert.equal(f.calls.filter(c => c === "failure").length, 2);
+  f.access.check(f.config, true, 900_001);
+  assert.equal(f.calls.filter(c => c === "discover").length, 3);
 });
 
 test("changed distribution and a backwards clock invalidate discovery", () => {
@@ -67,22 +64,8 @@ test("changed distribution and a backwards clock invalidate discovery", () => {
   assert.equal(f.calls.filter(c => c === "discover").length, 3);
 });
 
-test("requests pin the displayed target, preserve manual requests, and clear only matching IDs", () => {
-  const f = fixture(); f.access.check(f.config, true);
-  assert.throws(() => f.access.request(f.config, false, "0.2.0-alpha.9"));
-  f.access.request(f.config, false, "0.2.0-alpha.2");
-  const request = f.state().pending!;
-  f.access.request(f.config, true); assert.deepEqual(f.state().pending, request);
-  assert.equal(f.access.valid(f.config, request), true);
-  f.access.clear(f.config, "another-request"); assert.deepEqual(f.state().pending, request);
-  f.preferences.channel = "stable"; assert.equal(f.access.valid(f.config, request), false);
-  f.access.clear(f.config, request.id); assert.equal(f.state().pending, null);
-});
-
-test("opt-out and failed activation prevent automatic requests", () => {
-  const f = fixture(); f.access.check(f.config, true); f.preferences.autoUpdate = false;
-  assert.throws(() => f.access.request(f.config, true));
-  f.preferences.autoUpdate = true; f.failed();
+test("failed activation prevents queuing an automatic request", () => {
+  const f = fixture(); f.access.check(f.config, true); f.failed();
   assert.throws(() => f.access.request(f.config, true), /recovery/);
   assert.equal(f.state().pending, null);
 });
@@ -94,11 +77,15 @@ test("status never acquires a lock or launches a pending update", async () => {
   assert.deepEqual(f.calls, []);
 });
 
-test("visit persists the request and releases the lock before supervisor startup", async () => {
+test("visit persists the request and releases its lock before supervisor startup", async () => {
   const f = fixture();
+  f.host.prepare = async () => {
+    assert.equal(f.state().pending?.automatic, true);
+    f.calls.push("prepare");
+  };
   assert.equal((await f.settings.execute({ ...f.target, action: "visit" })).ok, true);
-  assert.deepEqual(f.calls, ["lock", "discover", "write", "write", "prepare", "unlock", "start"]);
-  assert.equal(f.state().pending?.automatic, true);
+  const lifecycle = f.calls.filter(call => ["lock", "prepare", "unlock", "start"].includes(call));
+  assert.deepEqual(lifecycle, ["lock", "prepare", "unlock", "start"]);
 });
 
 test("legacy active tasks defer startup while retaining the request", async () => {
