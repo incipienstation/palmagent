@@ -9,7 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SlidingToggleGroup } from "@/components/ui/toggle-group";
 import { SettingsCard, SettingsField, SettingsHelp, SettingsPanel } from "./SettingsLayout";
 import { useUpdateSettings } from "../hooks/useUpdateSettings";
 
@@ -71,11 +71,12 @@ export function UpdateSettings() {
   const paused = last?.status === "failed" || last?.status === "applying";
 
   const current = Boolean(discovery && !discovery.error && !newer && !pending && !paused && last?.status !== "deferred" && !stale);
+  const checking = action === "load" || action === "check" || (!status && busy);
   const progress = saving ? "Saving…" : action === "migrate" ? "Preparing migration…" : action === "install" ? "Requesting update…" : busy && status ? "Checking…" : null;
 
   return (
     <SettingsPanel aria-label="Updates">
-      <div className="flex items-center gap-3 rounded-xl border border-border bg-background/50 p-3">
+      <SettingsCard className="flex-row items-center gap-3 py-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-xs text-muted-foreground">{stale && status ? "Last seen version" : "Current version"}</span>
           {status ? <span className="break-all text-base font-semibold" data-testid="current-version">
@@ -90,9 +91,9 @@ export function UpdateSettings() {
           </div>}
         </div>
         <Button variant="ghost" size="icon-lg" disabled={busy} aria-label="Check again" title="Check again" onClick={() => void reload()}>
-          <RefreshCw className={cn(!status && busy && "motion-safe:animate-spin")} />
+          <RefreshCw className={cn(checking && "motion-safe:animate-spin")} />
         </Button>
-      </div>
+      </SettingsCard>
 
       {error && <Alert variant="destructive">{error}</Alert>}
       {!status && busy && <Skeleton className="h-24 w-full" aria-label="Loading update settings" />}
@@ -129,11 +130,17 @@ export function UpdateSettings() {
           <Separator />
           <SettingsField data-disabled={disabled} className="flex-wrap">
             <FieldLabel variant="setting" id={channelId}>Channel</FieldLabel>
-            <ToggleGroup variant="outline" type="single" className="w-auto" aria-labelledby={channelId} value={settings.channel} disabled={disabled} aria-busy={saving}
-              onValueChange={(channel) => { if (channel === "stable" || channel === "preview") void change({ channel }); }}>
-              <ToggleGroupItem value="stable" className="px-3">Stable</ToggleGroupItem>
-              <ToggleGroupItem value="preview" className="px-3">Preview</ToggleGroupItem>
-            </ToggleGroup>
+            <SlidingToggleGroup
+              aria-labelledby={channelId}
+              value={settings.channel}
+              disabled={disabled}
+              aria-busy={saving}
+              options={[
+                { value: "stable", label: "Stable" },
+                { value: "preview", label: "Preview" },
+              ]}
+              onValueChange={(channel) => void change({ channel })}
+            />
           </SettingsField>
         </SettingsCard>
 
