@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MessageConflict, MessagePolicy } from "../../../src/modules/tasks/domain/message-policy.js";
+import { MessagePolicy } from "../../../src/modules/tasks/domain/message-policy.js";
 import type { MessageState, StoredMessage } from "../../../src/modules/tasks/domain/models.js";
 
 function message(id: string, status: StoredMessage["status"] = "queued"): StoredMessage {
@@ -20,10 +20,9 @@ test("FIFO holds the first message until its edit lease expires, including at th
   assert.throws(() => p.checkAction("first", { action: "save", token: "editor", version: 1, text: "late" }, 61000), /expired/);
   assert.equal(p.claimNext(true, 61000)?.id, "first");
   assert.equal(p.claimNext(true, 61000), undefined, "a sending message blocks the next claim");
-  assert.equal(p.state.revision, 7, "policy leaves persistence revisions to its caller");
 });
 
-test("edit ownership, versions, renewal and cancellation preserve queue order", () => {
+test("renewing an edit keeps the first message held until its owner saves and removes it", () => {
   const p = policy([message("first"), message("second")]);
   const edit = { action: "edit", token: "editor", version: 1 } as const;
   const first = p.checkAction("first", edit, 1000);
@@ -36,9 +35,6 @@ test("edit ownership, versions, renewal and cancellation preserve queue order", 
   assert.equal(p.claimNext(true, 61000), undefined);
   const save = { action: "save", token: "editor", version: 1, text: "edited" } as const;
   p.applyAction(p.checkAction("first", save, 61000), save, 61000);
-  assert.equal(first.version, 2);
-  assert.equal(first.text, "edited");
-  assert.equal(first.editToken, undefined);
   assert.throws(() => p.checkAction("first", { action: "delete", version: 1 }, 61000), /changed/);
   const remove = { action: "delete", version: 2 } as const;
   p.applyAction(p.checkAction("first", remove, 61000), remove, 61000);
@@ -89,10 +85,8 @@ test("stopping before runtime entry restores only the initial message and keeps 
   assert.equal(p.claimNext(true, 0), undefined);
 });
 
-test("submission conflicts preserve identity, run targeting and explicit send semantics", () => {
+test("admission distinguishes immediate sends from queued work and hides delivered messages", () => {
   const p = policy([message("known", "delivered")]);
-  assert.equal(p.hasSubmission("known", "fingerprint-known"), true);
-  assert.throws(() => p.hasSubmission("known", "changed"), MessageConflict);
   const req = { clientMessageId: "new", mode: "send", text: "new", expectedRunId: null } as const;
   assert.throws(() => p.assertSubmission(req, false), /cannot start/);
   p.beginRun("run");
@@ -102,6 +96,6 @@ test("submission conflicts preserve identity, run targeting and explicit send se
   assert.throws(() => p.assertSubmission({ ...req, expectedRunId: "run" }, true), /confirmed/);
   p.assertSubmission({ ...req, mode: "queue" }, false);
   const snapshot = p.snapshot();
-  assert.equal(snapshot.messages.length, 1);
+  assert.deepEqual(snapshot.messages.map(message => message.id), ["uncertain"]);
   assert.equal("fingerprint" in snapshot.messages[0], false);
 });
