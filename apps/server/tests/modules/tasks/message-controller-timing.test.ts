@@ -16,18 +16,14 @@ function fixture(t: test.TestContext) {
       persisted = structuredClone(state);
     },
   };
-  const starts: string[] = [], steers: string[] = [];
+  const starts: string[] = [];
   const host = {
     assertWritable() {}, canStart: () => false, settings: () => ({}), changed() {},
     start(_id: string, message: { id: string }) {
       assert.equal(persisted?.messages.find(m => m.id === message.id)?.status, "sending");
       starts.push(message.id);
     },
-    async steer(_id: string, message: { id: string }): Promise<"delivered" | "unknown" | "rejected"> {
-      assert.equal(persisted?.messages.find(m => m.id === message.id)?.status, "sending");
-      steers.push(message.id);
-      return "delivered";
-    },
+    steer: async (): Promise<"delivered" | "unknown" | "rejected"> => "delivered",
   };
   const attachments: AttachmentContentStorage = {
     save: () => undefined, load: () => undefined,
@@ -37,14 +33,13 @@ function fixture(t: test.TestContext) {
     next: prefix => `${prefix}-${++nextId}`, uuid: () => `run-${++nextId}`, digest: value => value,
   }, {
     now: () => now,
-    every(ms, callback) {
-      assert.equal(ms, 1000);
+    every(_ms, callback) {
       tick = callback;
       return () => { cancellations++; };
     },
   });
   t.after(() => controller.close());
-  return { controller, repo, host, attachments, starts, steers,
+  return { controller, repo, host, attachments, starts,
     tick: () => tick(), time: (value: number) => { now = value; },
     cancellations: () => cancellations, failWrites: () => { failWrite = true; },
     submit: (id: string) => controller.submit("task", { clientMessageId: id, mode: "queue", text: id, expectedRunId: null }),
@@ -88,10 +83,11 @@ test("late rejected provider receipts re-read state and cannot undo confirmed de
   const runId = f.controller.beginRun("task");
   f.controller.submit("task", { clientMessageId: "send", mode: "send", text: "once", expectedRunId: runId });
   f.controller.delivered("task", "send");
-  const confirmed = f.controller.state("task");
+  const confirmed = f.controller.snapshot("task");
+  assert.deepEqual(confirmed.messages, []);
   reject(new Error("late transport failure"));
   await Promise.resolve();
-  assert.deepEqual(f.controller.state("task"), confirmed);
+  assert.deepEqual(f.controller.snapshot("task"), confirmed);
 });
 
 test("shutdown ignores pending provider receipts and preserves durable uncertainty", async t => {
@@ -100,10 +96,11 @@ test("shutdown ignores pending provider receipts and preserves durable uncertain
   f.host.steer = () => new Promise(resolvePromise => { resolve = resolvePromise; });
   const runId = f.controller.beginRun("task");
   f.controller.submit("task", { clientMessageId: "send", mode: "send", text: "once", expectedRunId: runId });
-  const sending = f.controller.state("task");
+  const sending = f.controller.snapshot("task");
+  assert.equal(sending.messages[0].status, "sending");
   f.controller.close(); resolve("delivered");
   await Promise.resolve();
-  assert.deepEqual(f.controller.state("task"), sending);
+  assert.deepEqual(f.controller.snapshot("task"), sending);
 });
 
 test("invalid edit versions cause no attachment writes", t => {

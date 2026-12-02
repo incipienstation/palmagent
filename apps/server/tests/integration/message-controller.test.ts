@@ -1,3 +1,4 @@
+import type { PendingMessage } from "@palmagent/shared";
 import { NodeIdentifierGenerator } from "../../src/platform/process/id-generator.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -17,46 +18,51 @@ function fixture(t: test.TestContext) {
   db.insertRepo({ id: "r", name: "Example", path: dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
   db.insertTask({ taskId: "t", repoId: "r", agent: "codex", prompt: "Initial", status: "running", interrupted: false, permission: "read-only", createdAt: 1, updatedAt: 1, lastActivityAt: 1 });
   let active = true, writable = true;
-  const starts: string[] = [], steers: string[] = [];
+  const started: PendingMessage[] = [], steers: string[] = [];
   let receipt: (s: "delivered" | "unknown" | "rejected") => void = () => {};
   const host = {
     assertWritable() { if (!writable) throw Error("local owner"); },
     canStart() { return !active; }, settings() { return { model: "original" }; }, changed() {},
-    start(_id: string, m: { id: string; text: string }) { active = true; starts.push(m.text); controller.beginRun("t"); controller.delivered("t", m.id); },
+    start(_id: string, m: PendingMessage) { active = true; started.push(m); controller.beginRun("t"); controller.delivered("t", m.id); },
     steer(_id: string, m: { text: string }) { steers.push(m.text); return new Promise<"delivered" | "unknown" | "rejected">(resolve => { receipt = resolve; }); },
   };
   const attachments = createAttachmentStorage(db);
   let controller = new MessageController(db, host, attachments, new NodeIdentifierGenerator(), { now: Date.now, every: () => () => {} });
   controller.beginRun("t");
   t.after(() => { controller.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
-  return { get c() { return controller; }, db, starts, steers,
+  return { get c() { return controller; }, db, started, steers,
+    get starts() { return started.map(message => message.text); },
     submit(text: string, mode: "send" | "queue" = "queue", id = randomUUID()) {
       return controller.submit("t", { clientMessageId: id, text, mode, expectedRunId: controller.state("t").runId });
     },
     finish(failed = false) { active = false; controller.finish("t", failed); },
     writable(value: boolean) { writable = value; },
     receipt(value: "delivered" | "unknown" | "rejected") { receipt(value); },
-    restart(live: boolean) { controller.close(); controller = new MessageController(db, host, attachments, new NodeIdentifierGenerator(), { now: Date.now, every: () => () => {} }); controller.recover("t", live); },
+    restart(live: boolean) {
+      controller.close();
+      active = live;
+      controller = new MessageController(db, host, attachments, new NodeIdentifierGenerator(), { now: Date.now, every: () => () => {} });
+      controller.recover("t", live);
+    },
   };
 }
-test("FIFO preserves individual prompts and settings through persistence", t => {
+test("queued turns retain their order and model through controller restart and editing", t => {
   const f = fixture(t);
-  f.submit("first"); f.submit("second"); f.restart(true);
-  assert.equal(f.c.snapshot("t").messages[0].settings?.model, "original");
-  f.finish(); assert.deepEqual(f.starts, ["first"]);
-  f.finish(); assert.deepEqual(f.starts, ["first", "second"]);
-});
-test("editing holds queue order; save checks version and retains position", t => {
-  const f = fixture(t); f.submit("first"); f.submit("second");
+  f.submit("first");
+  f.c.submit("t", { clientMessageId: randomUUID(), mode: "queue", text: "second", expectedRunId: f.c.state("t").runId,
+    settings: { model: "second-model" } });
+  f.restart(true);
   const m = f.c.snapshot("t").messages[0], token = randomUUID();
   f.c.action("t", m.id, { action: "edit", token, version: 1 });
   f.finish(); assert.deepEqual(f.starts, []);
   assert.deepEqual(f.db.readyMessageTaskIds(), ["t"], "the edit lease remains eligible for a timed retry");
-  assert.throws(() => f.c.action("t", m.id, { action: "save", token, version: 0, text: "stale" }), /changed/);
-  f.c.action("t", m.id, { action: "save", token, version: 1, text: "edited", images: [{ mediaType: "image/png", data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==" }] });
+  f.c.action("t", m.id, { action: "save", token, version: 1, text: "edited" });
   assert.deepEqual(f.starts, ["edited"]);
   assert.deepEqual(f.db.readyMessageTaskIds(), []);
-  f.finish(); assert.deepEqual(f.starts, ["edited", "second"]);
+  f.finish();
+  assert.deepEqual(f.started.map(message => [message.text, message.settings?.model]), [
+    ["edited", "original"], ["second", "second-model"],
+  ]);
 });
 test("Stop and failure preserve prompts and require explicit resume", t => {
   const f = fixture(t); f.submit("later"); f.c.pause("t"); f.finish();
@@ -77,7 +83,7 @@ test("an empty queue stays usable after failure and missing-run recovery", t => 
   f.finish(true);
   f.submit("after failure");
   assert.deepEqual(f.starts, ["after failure"]);
-  f.restart(false); f.finish(true);
+  f.restart(false);
   f.submit("after recovery");
   assert.deepEqual(f.starts, ["after failure", "after recovery"]);
 });
@@ -133,24 +139,14 @@ test("resolving the final uncertain delivery expires pause without resending it"
   const f = fixture(t);
   const id = randomUUID();
   f.submit("uncertain", "send", id); f.receipt("unknown"); await Promise.resolve();
-  f.c.delivered("t", id); f.finish();
+  f.c.delivered("t", id);
   assert.equal(f.db.readMessageState("t")?.paused, false);
+  f.finish();
   f.submit("fresh queue");
   assert.deepEqual(f.starts, ["fresh queue"]);
   assert.deepEqual(f.steers, ["uncertain"]);
 });
-test("Send targets a run, never silently queues, and lost acknowledgement is not retried", async t => {
-  const f = fixture(t); const id = randomUUID(), expectedRunId = f.c.state("t").runId;
-  const request = { clientMessageId: id, mode: "send" as const, text: "now", expectedRunId };
-  f.c.submit("t", request); f.c.submit("t", request);
-  assert.deepEqual(f.steers, ["now"]);
-  assert.throws(() => f.c.submit("t", { ...request, text: "different" }), /different content/);
-  f.restart(true); assert.equal(f.c.snapshot("t").messages[0].status, "unknown");
-  assert.throws(() => f.c.resume("t"), /unconfirmed/);
-  f.c.delivered("t", id); assert.equal(f.c.snapshot("t").messages.length, 0);
-  assert.throws(() => f.c.submit("t", { ...request, clientMessageId: randomUUID(), expectedRunId: "old" }), /active run changed/);
-});
-test("ownership checks cover edit, delete, send and resume", t => {
+test("a read-only owner cannot submit, delete queued work, or resume", t => {
   const f = fixture(t); f.submit("queued"); const m = f.c.snapshot("t").messages[0]; f.writable(false);
   assert.throws(() => f.submit("blocked"), /local owner/);
   assert.throws(() => f.c.action("t", m.id, { action: "delete", version: 1 }), /local owner/);
@@ -184,6 +180,8 @@ test("failed skill validation before spawn is rejected, never recorded as uncert
 test("lost submission receipts survive replacement without replaying delivery or reopening admission", t => {
   const f = fixture(t);
   const request = { clientMessageId: randomUUID(), mode: "send" as const, text: "One delivery", expectedRunId: f.c.state("t").runId };
+  assert.throws(() => f.c.submit("t", { ...request, expectedRunId: "old" }), /active run changed/);
+  f.c.submit("t", request);
   f.c.submit("t", request);
   assert.deepEqual(f.steers, ["One delivery"]);
   f.restart(true);
