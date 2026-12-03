@@ -18,6 +18,8 @@ test("refresh and navigation never update; an explicit update remains visible af
     await route.fulfill({ status: 202, json: { ...installation("codex"), update: { state } } });
   });
   await page.goto("/#/agents");
+  const host = page.getByRole("region", { name: "Codex", exact: true }).getByRole("button", { name: /Host installation/ });
+  await host.click();
   const update = page.getByRole("button", { name: "Update Codex", exact: true });
   await expect(update).toBeEnabled();
   await page.getByRole("button", { name: "Refresh agents" }).click();
@@ -28,6 +30,8 @@ test("refresh and navigation never update; an explicit update remains visible af
   await confirm.getByRole("button", { name: "Update Codex", exact: true }).click();
   await expect(update).toBeDisabled();
   await page.reload();
+  await expect(host).toContainText("Updating…");
+  await host.click();
   await expect(update).toBeDisabled();
   await expect(page.getByRole("region", { name: "Codex", exact: true }).getByRole("status")).toHaveText("Updating…");
   state = "succeeded"; version = "0.156.2";
@@ -42,6 +46,8 @@ test("failed installation reads preserve displayed versions and disable stale up
     ? { status: 503, json: { error: "Temporarily unavailable" } }
     : { json: { canUpdate: true, installations: [installation("claude"), installation("codex")] } }));
   await page.goto("/#/agents");
+  const host = page.getByRole("region", { name: "Codex", exact: true }).getByRole("button", { name: /Host installation/ });
+  await host.click();
   const update = page.getByRole("button", { name: "Update Codex", exact: true });
   await expect(update).toBeEnabled();
   fail = true;
@@ -59,24 +65,25 @@ test("installation and allowance reads remain idle until SSE changes or reconnec
     installations++;
     return route.fulfill({ json: { canUpdate: true, installations: [installation("codex")] } });
   });
-  await page.route("**/api/agents/codex/limits", route => {
+  await page.route("**/api/agents/codex/limits", async route => {
     limits++;
-    return route.fulfill({ json: { agent: "codex", state: "ready", checkedAt: Date.now(), buckets: [
+    return route.fulfill({ json: { agent: "codex", state: "ready", checkedAt: await page.evaluate(() => Date.now()), buckets: [
       { id: "codex", primary: { usedPercent: used, windowMinutes: 300, resetsAt: null } },
     ] } });
   });
   await page.goto("/#/agents");
   const card = page.getByRole("region", { name: "Codex", exact: true });
-  await expect(card.getByText("72% left")).toBeVisible();
+  await expect(card.getByRole("button", { name: /Account limits.*72% left/ })).toBeVisible();
   // Finish any initial subscription revalidation before measuring idle traffic.
   await changeRead(page, "/api/agents/stream");
   await expect(page.getByRole("button", { name: "Refresh agents" })).toBeEnabled();
   const before = { installations, limits };
   await page.clock.fastForward(600_000);
   expect({ installations, limits }).toEqual(before);
+  await expect(card.getByRole("button", { name: /Account limits.*Outdated/ })).toBeVisible();
   used = 40;
   await changeRead(page, "/api/agents/stream", true);
-  await expect(card.getByText("60% left")).toBeVisible();
+  await expect(card.getByRole("button", { name: /Account limits.*60% left/ })).toBeVisible();
   expect(installations).toBe(before.installations + 1);
   await page.evaluate(() => { location.hash = "#/spaces"; });
   await expect.poll(() => page.evaluate(() => (window as unknown as { readStreams: Map<string, unknown> }).readStreams.size)).toBe(0);

@@ -19,7 +19,7 @@ for (const warm of [false, true]) test(`stream changes during ${warm ? "cached" 
   });
   await page.goto("/#/usage");
   if (warm) {
-    await expect(page.getByText("111", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("111 tasks", { exact: true }).first()).toBeVisible();
     await send(page, { type: "read-change", usage: true });
   }
   await expect.poll(() => reads).toBe(heldRead);
@@ -30,7 +30,7 @@ for (const warm of [false, true]) test(`stream changes during ${warm ? "cached" 
   await expect.poll(() => reads).toBe(heldRead + 1);
   await send(page, { type: "read-change", usage: true });
   second.release();
-  await expect(page.getByText("333", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("333 tasks", { exact: true }).first()).toBeVisible();
   expect(reads).toBe(heldRead + 2);
 });
 
