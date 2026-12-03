@@ -138,7 +138,7 @@ function timed<T>(phase: string, run: () => T): T {
   finally { console.error(`[update] ${phase} ${Math.round(performance.now() - start)}ms`); }
 }
 
-export function stageStandaloneRelease(cfg: InstallConfig, selected: StandaloneSelection): InstallConfig {
+export async function stageStandaloneRelease(cfg: InstallConfig, selected: StandaloneSelection): Promise<InstallConfig> {
   const binary = updateBinary(cfg.pkgDir);
   const manifest = timed("manifest", () => binary ? nativeCatalog(binary, cfg.releaseChannel ?? "preview", selected.version, selected).manifest
     : verifyStandaloneSelection(selected));
@@ -160,7 +160,7 @@ export function stageStandaloneRelease(cfg: InstallConfig, selected: StandaloneS
         renameSync(staging, directory);
       }
     } else {
-      stageLegacy(staging, directory, selected, manifest);
+      await stageLegacy(staging, directory, selected, manifest);
     }
     const root = join(directory, "palmagent"), pkgDir = join(root, "app");
     const executionNode = timed("pin-node", () => pinNode(cfg.dataDir, join(root, "runtime/bin/node")));
@@ -177,7 +177,7 @@ function verifyRetainedSelection(directory: string, selected: StandaloneSelectio
   if (JSON.stringify(prior) !== JSON.stringify(selected)) throw new Error("Retained standalone selection differs");
 }
 
-function stageLegacy(staging: string, directory: string, selected: StandaloneSelection, manifest: StandaloneManifest) {
+async function stageLegacy(staging: string, directory: string, selected: StandaloneSelection, manifest: StandaloneManifest) {
   const download = mkdtempSync(join(tmpdir(), "palmagent-download-"));
   try {
     const archive = join(download, "release.tar.gz");
@@ -185,7 +185,9 @@ function stageLegacy(staging: string, directory: string, selected: StandaloneSel
       "--connect-timeout", "10", "--max-time", "600", "--max-filesize", String(selected.artifact.size), "--output", archive, "--url", selected.artifact.url],
     { timeout: 610_000, maxBuffer: 64 * 1024, stdio: ["ignore", "pipe", "pipe"] }));
     if (timed("checksum", () => sha256File(archive)) !== selected.artifact.sha256) throw new Error("Standalone archive checksum mismatch");
-    timed("extract", () => extractReleaseArchive(archive, staging, selected.artifact.size, selected.artifact.unpackedSize));
+    const extractStarted = performance.now();
+    try { await extractReleaseArchive(archive, staging, selected.artifact.size, selected.artifact.unpackedSize); }
+    finally { console.error(`[update] extract ${Math.round(performance.now() - extractStarted)}ms`); }
     timed("bundle", () => verifyStandaloneBundle(join(staging, "palmagent"), manifest, selected));
     writeFileSync(join(staging, "selection.json"), JSON.stringify(selected) + "\n", { mode: 0o600 });
     if (!existsSync(directory)) renameSync(staging, directory);

@@ -11,7 +11,7 @@ export function supportsStandalone(cwd) {
   return existsSync(path) && typeof JSON.parse(readFileSync(path, 'utf8')).releaseOrigin === 'string';
 }
 
-export function assembleStandaloneManifest(directory, identity, runId) {
+export async function assembleStandaloneManifest(directory, identity, runId) {
   const reports = standaloneTargets.map(target => {
     const report = JSON.parse(readFileSync(join(directory, `${target}.json`), 'utf8'));
     const bundle = BundleIdentitySchema.parse(Object.fromEntries(Object.keys(BundleIdentitySchema.shape).map(key => [key, report[key]])));
@@ -24,18 +24,18 @@ export function assembleStandaloneManifest(directory, identity, runId) {
   const manifest = StandaloneManifestSchema.parse({ schemaVersion: 1, version: identity.version, sourceCommit: identity.commit,
     nodeVersion: reports[0].nodeVersion, nodeAbi: reports[0].nodeAbi, pluginTag: `v${identity.version}`, runId: String(runId),
     artifacts: reports.map(report => report.artifact), ...(npm ? { npm } : {}) });
-  inspectStandaloneArtifacts(directory, manifest);
+  await inspectStandaloneArtifacts(directory, manifest);
   writeFileSync(join(directory, 'standalone-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   return manifest;
 }
 
-export function inspectStandaloneArtifacts(directory, input) {
+export async function inspectStandaloneArtifacts(directory, input) {
   const manifest = StandaloneManifestSchema.parse(input);
   for (const artifact of manifest.artifacts) {
     const file = join(directory, artifact.filename);
     if (artifact.url !== `${DISTRIBUTION.repositoryUrl}/releases/download/v${manifest.version}/${artifact.filename}` || sha256File(file) !== artifact.sha256)
       throw new Error('Standalone artifact identity or checksum mismatch');
-    inspectReleaseArchive(file, artifact.size, artifact.unpackedSize);
+    await inspectReleaseArchive(file, artifact.size, artifact.unpackedSize);
   }
   if (manifest.npm && sha256File(join(directory, manifest.npm.filename)) !== manifest.npm.sha256) throw new Error('Stable npm artifact checksum mismatch');
   return manifest;

@@ -287,7 +287,7 @@ export function createInstallationUpdate(dependencies: InstallationDependencies,
     selection?: StandaloneSelection, resume?: ActivationReceipt): Promise<boolean> {
     if (!resume) record("applying", "candidate-preparation");
     const effects = releaseActivation(dependencies, provisionIndependentRuntime, cfg, version, options, selection, resume);
-    const compatibility = effects.stage();
+    const compatibility = await effects.stage();
     if (resume && !compatibility.live) throw new Error("Interrupted release pair no longer supports handoff");
     if (compatibility.live) await effects.openGateway();
     let changed = false;

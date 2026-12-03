@@ -27,7 +27,7 @@ export function inspectElfRequirements(directory, minimum = '2.35') {
   return [...libraries].sort();
 }
 
-export function buildStandalone({ target = `linux-${process.arch}-glibc`, pkg = join(root, 'build/pkg'), output = join(root, 'build/standalone'), rebuild = true } = {}) {
+export async function buildStandalone({ target = `linux-${process.arch}-glibc`, pkg = join(root, 'build/pkg'), output = join(root, 'build/standalone'), rebuild = true } = {}) {
   StandaloneTargetSchema.parse(target);
   if (process.platform !== 'linux' || target !== `linux-${process.arch}-glibc`) throw new Error('Build and smoke-test standalone on its native Linux architecture');
   const nodeVersion = readFileSync(join(root, '.nvmrc'), 'utf8').trim();
@@ -92,7 +92,7 @@ export function buildStandalone({ target = `linux-${process.arch}-glibc`, pkg = 
     run('tar', ['--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner', '--format=gnu', '--hard-dereference', '-cf', tar, '-C', workspace, 'palmagent']);
     run('gzip', ['-n', '-6', tar]);
     const path = join(output, filename), size = statSync(path).size;
-    inspectReleaseArchive(path, size, unpackedSize);
+    await inspectReleaseArchive(path, size, unpackedSize);
     const artifact = StandaloneArtifactSchema.parse({ target, filename, url: `${DISTRIBUTION.repositoryUrl}/releases/download/v${product.version}/${filename}`,
       sha256: sha256File(path), size, unpackedSize, minGlibc: identity.minGlibc, requiredLibraries });
     writeFileSync(join(output, `${target}.json`), JSON.stringify({ ...identity, artifact, nodeArchiveSha256: expected }, null, 2) + '\n');
@@ -101,6 +101,6 @@ export function buildStandalone({ target = `linux-${process.arch}-glibc`, pkg = 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  try { console.log(JSON.stringify(buildStandalone({ target: process.argv[2] }), null, 2)); }
+  try { console.log(JSON.stringify(await buildStandalone({ target: process.argv[2] }), null, 2)); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }

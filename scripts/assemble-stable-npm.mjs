@@ -16,7 +16,7 @@ try {
     const archive = join(directory, report.artifact.filename), destination = join(scratch, target);
     if (sha256File(archive) !== report.artifact.sha256) throw new Error('Standalone archive differs');
     mkdirSync(destination);
-    extractReleaseArchive(archive, destination, report.artifact.size, report.artifact.unpackedSize);
+    await extractReleaseArchive(archive, destination, report.artifact.size, report.artifact.unpackedSize);
     const daemon = join(destination, 'palmagent/app/daemon'), manifest = JSON.parse(readFileSync(join(daemon, 'manifest.json'), 'utf8'));
     if (manifest.version !== info.version || manifest.sourceCommit !== info.sourceCommit) throw new Error('Native source differs');
     const platform = target.replace('-glibc', '');

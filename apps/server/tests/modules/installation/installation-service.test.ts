@@ -88,7 +88,7 @@ function fixture() {
     },
     releases: {
       installedVersion: directory => directory === candidate.pkgDir ? "0.1.0-alpha.2" : "0.1.0-alpha.1",
-      stage: () => { remember("release:stage"); return { ...candidate }; },
+      stage: async () => { remember("release:stage"); return { ...candidate }; },
       identity: () => ({ version: "0.1.0-alpha.2", sourceCommit: "a".repeat(40), files: { "/": "hash" } }),
       verifyCli: () => remember("cli:verify"), verifyApplication: async () => remember("application:verify"),
       globalPrefix: () => "/prefix", installGlobal: () => { remember("package:replace"); return true; },
@@ -305,7 +305,7 @@ for (const legacyBusy of [false, true]) test(`standalone migration stages pinned
   const selection = { distribution: "standalone" as const, version: "0.1.0-alpha.1", manifestUrl: "https://example.invalid/standalone.json", manifestSha256: "a".repeat(64),
     artifact: { target: "linux-arm64-glibc" as const, filename: "palmagent-0.1.0-alpha.1-linux-arm64-glibc.tar.gz", url: "https://example.invalid/release.tar.gz", sha256:"b".repeat(64), size:1, unpackedSize:1, minGlibc:"2.35", requiredLibraries:[] } };
   f.deps.releases.resolvePlan = (current, channel, plugins) => planUpdate(current, current, channel, plugins, "npm", "standalone", selection);
-  f.deps.releases.stage = (_cfg, version, pinned) => {
+  f.deps.releases.stage = async (_cfg, version, pinned) => {
     assert.equal(version, selection.version); assert.deepEqual(pinned, selection); f.calls.push("release:stage");
     return { ...f.candidate, distribution:"standalone", executionNode:"/releases/candidate/runtime/bin/node" };
   };
