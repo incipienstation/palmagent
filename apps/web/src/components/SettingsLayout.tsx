@@ -1,5 +1,6 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Field, FieldGroup } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,16 @@ export function SettingsField({ className, orientation = "horizontal", ...props 
     orientation === "horizontal" ? "min-h-12 justify-between py-1.5 has-[>[data-slot=field-content]]:items-center" : "gap-2 py-3",
     className,
   )} {...props} />;
+}
+
+export function SettingsAction({ icon: Icon, children, detail, ...props }: ComponentProps<typeof Button> & {
+  icon: LucideIcon; detail?: ReactNode;
+}) {
+  return <Button type="button" variant="ghost" size="navigation" className="h-auto min-h-12 gap-3 px-0 py-2 font-normal" {...props}>
+    <Icon data-icon="inline-start" /><span className="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere">{children}</span>
+    {detail && <span className="max-w-[48%] text-right text-sm whitespace-normal wrap-anywhere text-muted-foreground">{detail}</span>}
+    <ChevronRight className="text-muted-foreground group-aria-expanded/button:rotate-90" />
+  </Button>;
 }
 
 export function SettingsHelp({ title, children }: { title: string; children: ReactNode }) {

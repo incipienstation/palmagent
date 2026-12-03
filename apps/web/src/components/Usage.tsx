@@ -1,13 +1,14 @@
 import { AGENT_NAMES, AGENT_KINDS } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import type { AgentInstallation, AgentKind, AgentUsage, AgentUsageMetric } from "@palmagent/shared";
-import { RefreshCw } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import type { AccountLimits, AgentInstallation, AgentKind, AgentUsage, AgentUsageMetric } from "@palmagent/shared";
+import { Activity, Gauge, RefreshCw, Terminal, type LucideIcon } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { ScrollArea } from "./ui/scroll-area";
 import { Button, IconButton } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsAction, SettingsCard, SettingsGroup, SettingsPanel } from "./SettingsLayout";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -19,7 +20,7 @@ import { useAgentUpdate } from "../hooks/useAgentUpdate";
 import { agentInstallationsQueryOptions, agentLimitsQueryOptions, usageQueryOptions } from "../client-queries";
 import { clientReadKeys } from "../client-query-keys";
 import { AppBar, AppShell } from "./AppShell";
-import { AccountLimitDetails } from "./AccountLimits";
+import { AccountLimitDetails, accountLimitGroups, windowState } from "./AccountLimits";
 
 const agentName = (agent: AgentKind) => agent === "claude" ? "Claude Code" : AGENT_NAMES[agent];
 const errMsg = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
@@ -50,8 +51,9 @@ function UsageStats({ usage, unavailable }: { usage: AgentUsage | null | undefin
   </dl>;
 }
 
-function Installation({ status, canUpdate, stale }: { status?: AgentInstallation; canUpdate: boolean; stale: boolean }) {
-  const mutation = useAgentUpdate(status);
+function Installation({ status, canUpdate, stale, mutation }: {
+  status?: AgentInstallation; canUpdate: boolean; stale: boolean; mutation: ReturnType<typeof useAgentUpdate>;
+}) {
   if (!status && stale) return <p className="text-sm text-muted-foreground">Installation unavailable</p>;
   if (!status) return <Skeleton className="h-24 w-full" aria-label="Loading installation" />;
   const running = status.update.state === "running" || mutation.isPending;
@@ -88,33 +90,71 @@ function Installation({ status, canUpdate, stale }: { status?: AgentInstallation
   </div>;
 }
 
-function AgentCard({ agent, installation, canUpdate, stale, loadingInstallation, usage, usageUnavailable, now }: {
+function AgentDetail({ icon, label, value, children }: {
+  icon: LucideIcon; label: string; value: ReactNode; children: ReactNode;
+}) {
+  return <Collapsible>
+    <CollapsibleTrigger asChild><SettingsAction icon={icon} detail={value}>{label}</SettingsAction></CollapsibleTrigger>
+    <CollapsibleContent className="flex flex-col gap-3 pt-1 pb-4">{children}</CollapsibleContent>
+  </Collapsible>;
+}
+
+function installationSummary(status: AgentInstallation | undefined, loading: boolean, stale: boolean) {
+  if (stale) return status ? "Outdated" : "Unavailable";
+  if (!status) return loading ? "Loading…" : "Unavailable";
+  if (status.update.state === "running") return "Updating…";
+  if (status.update.state === "failed") return "Update failed";
+  if (status.installation === "missing") return "Not installed";
+  if (status.compatible === false) return "Outside tested range";
+  if (status.releaseState === "error") return "Release check failed";
+  if (status.version && status.latestVersion && status.latestVersion !== status.version) return "Update available";
+  return status.version ?? "Unavailable";
+}
+
+function allowanceSummary(report: AccountLimits, now: number) {
+  if (report.state !== "ready") return report.state === "error" ? "Unavailable" : "Not reported";
+  if (now - report.checkedAt > 360_000) return "Outdated";
+  const windows = accountLimitGroups(report).flatMap(group =>
+    [...group.windows, ...(group.modelWindows ?? [])].map(({ name, limit }) => ({
+      label: [group.name, name].filter(Boolean).join(" · "), ...windowState(limit, now, false),
+    })));
+  const [lowest] = windows.filter(item => !item.expired && item.remaining !== null)
+    .sort((a, b) => (a.remaining ?? Infinity) - (b.remaining ?? Infinity));
+  if (lowest?.remaining == null) return windows.some(item => item.expired) ? "Awaiting refresh" : undefined;
+  return <span className={lowest.low ? "text-destructive" : undefined}>{lowest.label} · {Number(lowest.remaining.toFixed(1))}% left</span>;
+}
+
+function AgentGroup({ agent, installation, canUpdate, stale, loadingInstallation, usage, usageUnavailable, now }: {
   agent: AgentKind; installation?: AgentInstallation; canUpdate: boolean; stale: boolean;
   loadingInstallation: boolean; usage: AgentUsage | null | undefined; usageUnavailable: boolean; now: number;
 }) {
   const limits = useQuery({ ...agentLimitsQueryOptions(agent), enabled: Boolean(installation?.version) });
-  return <Card role="region" aria-label={agentName(agent)}>
-    <CardHeader>
-      <CardTitle role="heading" aria-level={2}>{agentName(agent)}</CardTitle>
-      <CardDescription>Host installation</CardDescription>
-    </CardHeader>
-    <CardContent className="flex flex-col gap-4">
-      <Installation status={installation} canUpdate={canUpdate} stale={stale} />
-      <Separator />
-      <section aria-label={`${agentName(agent)} account limits`} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1"><h3 className="text-sm font-medium">Account limits</h3><p className="text-xs text-muted-foreground">Remaining allowance shared across this account’s sessions.</p></div>
-        {limits.data ? <AccountLimitDetails report={limits.data} now={now} /> : loadingInstallation || limits.isFetching ? <Skeleton className="h-16 w-full" aria-label="Loading account limits" />
-          : <p className="text-sm text-muted-foreground">{installation?.installation === "missing" ? "Install the CLI to read account limits." : "Limits unavailable"}</p>}
-        {limits.error && limits.data && <p className="text-xs text-muted-foreground">Couldn’t refresh account limits. Showing the last report.</p>}
-        {limits.data && <p className="text-xs text-muted-foreground">Checked {new Date(limits.data.checkedAt).toLocaleTimeString()}</p>}
-      </section>
-      <Separator />
-      <section aria-label={`${agentName(agent)} Palmagent activity`} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1"><h3 className="text-sm font-medium">Palmagent activity</h3><p className="text-xs text-muted-foreground">All recorded tasks · — means not reported. Cost is CLI-reported, not your account bill.</p></div>
-        <UsageStats usage={usage} unavailable={usageUnavailable} />
-      </section>
-    </CardContent>
-  </Card>;
+  const update = useAgentUpdate(installation);
+  const hostStatus = update.isPending ? "Updating…" : update.isError ? "Update failed"
+    : installationSummary(installation, loadingInstallation, stale);
+  const checkingLimits = loadingInstallation || limits.isFetching;
+  const allowance = limits.isError ? (limits.data ? "Outdated" : "Unavailable")
+    : limits.data ? allowanceSummary(limits.data, now) : checkingLimits ? "Loading…" : "Unavailable";
+  const activity = usage ? `${usage.taskCount} ${usage.taskCount === 1 ? "task" : "tasks"}`
+    : usageUnavailable ? "Unavailable" : usage === null ? "Loading…" : "No activity";
+  return <SettingsGroup label={agentName(agent)}><SettingsCard>
+    <AgentDetail icon={Terminal} label="Host installation" value={hostStatus}>
+      <Installation mutation={update} status={installation} canUpdate={canUpdate} stale={stale || (!installation && !loadingInstallation)} />
+    </AgentDetail>
+    <Separator />
+    <AgentDetail icon={Gauge} label="Account limits" value={allowance}>
+      <p className="text-xs text-muted-foreground">Remaining allowance shared across this account’s sessions.</p>
+      {limits.data ? <AccountLimitDetails report={limits.data} now={now} /> : checkingLimits ? <Skeleton className="h-16 w-full" aria-label="Loading account limits" />
+        : <p className="text-sm text-muted-foreground">{installation?.installation === "missing" ? "Install the CLI to read account limits." : "Limits unavailable"}</p>}
+      {limits.error && limits.data && <p className="text-xs text-muted-foreground">Couldn’t refresh account limits. Showing the last report.</p>}
+      {limits.data && <p className="text-xs text-muted-foreground">Checked {new Date(limits.data.checkedAt).toLocaleTimeString()}</p>}
+    </AgentDetail>
+    <Separator />
+    <AgentDetail icon={Activity} label="Palmagent activity" value={activity}>
+      <p className="text-xs text-muted-foreground">All recorded tasks · — means not reported. Cost is CLI-reported, not your account bill.</p>
+      <UsageStats usage={usage} unavailable={usageUnavailable} />
+    </AgentDetail>
+  </SettingsCard></SettingsGroup>;
 }
 
 export function UsageView() {
@@ -131,21 +171,21 @@ export function UsageView() {
   }, [query.error, query.isSuccess, query.isFetching]);
   const error = query.error ? errMsg(query.error) : query.isFetching ? lastError : "";
   const refresh = () => { void query.refetch(); void client.invalidateQueries({ queryKey: clientReadKeys.agents() }); };
-  return <AppShell wide>
+  return <AppShell>
     <AppBar title="Agents"><IconButton aria-label="Refresh agents" disabled={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton></AppBar>
-    <ScrollArea className="flex-1" contentClassName="flex flex-col gap-4 px-4 py-4 pb-[calc(var(--safe-bottom)+24px)]">
+    <ScrollArea className="flex-1" contentClassName="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-1 pb-[calc(var(--safe-bottom)+24px)]">
       {installations.error && <Alert variant="destructive">Couldn’t load agent installations. {errMsg(installations.error)}</Alert>}
       {error && <Alert variant="destructive" className="flex flex-col gap-2" aria-busy={query.isFetching}>
         <p>Couldn't load usage. {error}</p>
         {query.isFetching && <span role="status"><Pending>Retrying usage…</Pending></span>}
         <Button variant="outline" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Retry usage</Button>
       </Alert>}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        {AGENT_KINDS.map(agent => <AgentCard key={agent} agent={agent}
+      <SettingsPanel className="gap-5">
+        {AGENT_KINDS.map(agent => <AgentGroup key={agent} agent={agent}
           installation={installations.data?.installations.find(item => item.agent === agent)}
           loadingInstallation={installations.isPending} canUpdate={installations.data?.canUpdate ?? false} stale={installations.isError}
           usage={query.data ? query.data.find(item => item.agent === agent) : null} usageUnavailable={Boolean(error)} now={now} />)}
-      </div>
+      </SettingsPanel>
     </ScrollArea>
   </AppShell>;
 }

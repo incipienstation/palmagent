@@ -1,6 +1,6 @@
 import { CodingAccounts } from "./CodingAccounts";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { Activity, ArrowLeft, ArrowUpCircle, UsersRound, AudioLines, ChevronRight, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
+import { Activity, ArrowLeft, ArrowUpCircle, UsersRound, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -22,7 +22,7 @@ import { useUpdateState } from "../update-state";
 import { PushToggle } from "./PushToggle";
 import { RepoSettings } from "./RepoSettings";
 import { SecuritySettings } from "./SecuritySettings";
-import { SettingsCard, SettingsField, SettingsGroup, SettingsPanel } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsPanel } from "./SettingsLayout";
 import { SpaceSettings } from "./SpaceSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
 import { UpdateSettings } from "./UpdateSettings";
@@ -61,11 +61,8 @@ export function SettingsPage({ open, onOpenChange, onCloseAutoFocus }: {
         <DialogTitle ref={title} tabIndex={-1} className="py-4 text-center text-lg font-semibold outline-none">{titles[section]}</DialogTitle>
       </header>
       <SettingsPanels section={section} link={(key, Icon, value) =>
-        <Button ref={node => { links.current[key] = node; }} variant="ghost" size="navigation" aria-label={titles[key]}
-          onClick={() => setSection(key)} className="gap-3 px-0 font-normal">
-          <Icon className="size-5" /><span className="min-w-0 flex-1 text-left">{titles[key]}</span>
-          {value && <span className="text-sm text-muted-foreground">{value}</span>}<ChevronRight className="text-muted-foreground" />
-        </Button>} />
+        <SettingsAction ref={node => { links.current[key] = node; }} icon={Icon} detail={value} aria-label={titles[key]}
+          onClick={() => setSection(key)}>{titles[key]}</SettingsAction>} />
     </DialogContent>
   </Dialog>;
 }
