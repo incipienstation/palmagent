@@ -22,9 +22,9 @@ export function releaseActivation({ configuration, state, runtime, releases }: I
       pluginManifests: options.pluginManifests, requestId: options.request?.id ?? resume?.handoff?.requestId } } : {}),
   });
   return {
-    stage() {
+    async stage() {
       if (!cfg.supervisor && !runtime.canManageServices()) throw new Error("Updates require non-interactive service-management access");
-      candidate = resume?.target ?? releases.stage(cfg, version, selection);
+      candidate = resume?.target ?? await releases.stage(cfg, version, selection);
       identity = releases.identity(candidate.pkgDir!);
       if (resume && (identity.version !== resume.verification?.version || identity.sourceCommit !== resume.verification.sourceCommit ||
         Object.entries(resume.verification.files).some(([path, digest]) => identity.files[path] !== digest)))

@@ -36,11 +36,11 @@ export function verifySignedPayload(bytes: Uint8Array, keys: Readonly<Record<str
 }
 
 /** Standalone archives contain only ordinary files and directories under palmagent/. */
-export function inspectReleaseArchive(file: string, expectedSize: number, maxUnpackedSize: number): void {
+export async function inspectReleaseArchive(file: string, expectedSize: number, maxUnpackedSize: number): Promise<void> {
   if (statSync(file).size !== expectedSize) throw new Error("Release archive size differs from the manifest");
   const names = new Set<string>();
   let unpacked = 0;
-  list({ file, sync: true, strict: true, onReadEntry(entry) {
+  await list({ file, strict: true, onEntry(entry) {
     const path = entry.path.replace(/\/$/, "");
     if (!path || isAbsolute(path) || /[\\\x00-\x1f\x7f]/.test(path) || posix.normalize(path) !== path ||
         !(path === "palmagent" || path.startsWith("palmagent/")) || path.split("/").includes("..") ||
@@ -56,8 +56,8 @@ export function inspectReleaseArchive(file: string, expectedSize: number, maxUnp
 }
 
 /** Destination must be a new private directory owned by the caller. */
-export function extractReleaseArchive(file: string, destination: string, size: number, unpackedSize: number): void {
-  inspectReleaseArchive(file, size, unpackedSize);
-  extract({ file, cwd: destination, sync: true, strict: true, preserveOwner: false, chmod: true,
+export async function extractReleaseArchive(file: string, destination: string, size: number, unpackedSize: number): Promise<void> {
+  await inspectReleaseArchive(file, size, unpackedSize);
+  await extract({ file, cwd: destination, strict: true, preserveOwner: false, chmod: true,
     filter: (_path, entry) => "type" in entry && (entry.type === "File" || entry.type === "Directory") });
 }
