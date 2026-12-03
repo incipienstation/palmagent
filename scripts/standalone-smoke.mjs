@@ -14,7 +14,7 @@ const archive = join(directory, artifact.filename);
 if (sha256File(archive) !== artifact.sha256) throw new Error('Smoke archive checksum differs');
 const scratch = mkdtempSync(join(tmpdir(), 'palmagent-portable-smoke-'));
 try {
-  extractReleaseArchive(archive, scratch, artifact.size, artifact.unpackedSize);
+  await extractReleaseArchive(archive, scratch, artifact.size, artifact.unpackedSize);
   writeFileSync(join(scratch, 'Dockerfile'), 'FROM ubuntu:22.04\nRUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*\n');
   execFileSync('docker', ['build', '-t', `palmagent-portable-smoke-${process.arch}`, scratch], { stdio: 'inherit' });
   const probe = `
