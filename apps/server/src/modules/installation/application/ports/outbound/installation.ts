@@ -85,7 +85,7 @@ export interface ReleaseResolution {
 export interface InstallationReleases {
   standaloneExecutor?(directory?: string): import("./standalone-update.js").StandaloneUpdate | undefined;
   installedVersion(packageDirectory?: string): string;
-  stage(config: InstallConfig, version: string, selection?: import("@palmagent/shared/standalone").StandaloneSelection): InstallConfig;
+  stage(config: InstallConfig, version: string, selection?: import("@palmagent/shared/standalone").StandaloneSelection): Promise<InstallConfig>;
   identity(packageDirectory: string): ApplicationIdentity;
   verifyCli(config: InstallConfig, version: string, retained: boolean): void;
   verifyApplication(identity: ApplicationIdentity, config: InstallConfig): Promise<void>;
@@ -125,7 +125,7 @@ export interface InstallationDependencies {
 }
 
 export interface RetainedReleaseOperations {
-  stageRelease(config: InstallConfig, version: string, selection?: import("@palmagent/shared/standalone").StandaloneSelection): InstallConfig;
+  stageRelease(config: InstallConfig, version: string, selection?: import("@palmagent/shared/standalone").StandaloneSelection): Promise<InstallConfig>;
   verifyActiveExecutionCompatibility(config: InstallConfig): void;
   assertExecutionsFinished(config: InstallConfig): void;
 }

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { mkdtempSync, mkdirSync, readFileSync, statSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { create } from "tar";
+import { extractReleaseArchive } from "../../src/platform/filesystem/release-artifact.js";
 import { DISTRIBUTION } from "@palmagent/shared";
 import type { StandaloneManifest } from "@palmagent/shared/standalone";
 import { selectStandaloneRelease, verifyStandaloneSelection, standaloneHost, type StandaloneCatalogIO } from "../../src/modules/installation/adapters/outbound/standalone-release.js";
@@ -72,4 +77,22 @@ test("a pinned Stable migration selects signed verification instead of npm resol
     artifact: { target: "linux-arm64-glibc" as const, filename: "palmagent-0.2.0-linux-arm64-glibc.tar.gz", url: "https://example.invalid/release.tar.gz", sha256: "b".repeat(64), size: 1, unpackedSize: 1, minGlibc: "2.35", requiredLibraries: [] } };
   assert.throws(() => resolveUpdatePlan("0.2.0", "stable", [], "0.2.0", { selection: selected }),
     (error: unknown) => (error as { failure?: { source: string } }).failure?.source === "standalone");
+});
+
+
+test("standalone archive extraction preserves release contents and executable mode", async t => {
+  const root = mkdtempSync(join(tmpdir(), "palmagent-release-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bundle = join(root, "palmagent"), archive = join(root, "release.tar.gz"), output = join(root, "output");
+  mkdirSync(join(bundle, "runtime", "bin"), { recursive: true });
+  mkdirSync(join(bundle, "app"));
+  mkdirSync(output, { mode: 0o700 });
+  writeFileSync(join(bundle, "runtime", "bin", "node"), "fixture runtime", { mode: 0o755 });
+  writeFileSync(join(bundle, "app", "package.json"), '{"name":"fixture"}');
+  writeFileSync(join(bundle, "bundle.json"), "{}");
+  await create({ file: archive, cwd: root, gzip: true }, ["palmagent"]);
+
+  await extractReleaseArchive(archive, output, statSync(archive).size, 1024);
+  assert.equal(readFileSync(join(output, "palmagent", "app", "package.json"), "utf8"), '{"name":"fixture"}');
+  if (process.platform !== "win32") assert.ok(statSync(join(output, "palmagent", "runtime", "bin", "node")).mode & 0o100);
 });

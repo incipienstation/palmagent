@@ -33,7 +33,7 @@ test('release signatures authenticate exact payload bytes and reject unknown key
   assert.equal(ChannelIndexSchema.safeParse({ ...value, channel: 'stable' }).success, false);
 });
 
-test('archives reject links, traversal, unexpected roots, duplicates and expanded-size violations', t => {
+test('archives reject links, traversal, unexpected roots, duplicates and expanded-size violations', async t => {
   const root = mkdtempSync(join(tmpdir(), 'palmagent-archive-test-'));
   t.after(() => rmSync(root, { recursive:true, force:true }));
   mkdirSync(join(root, 'palmagent/runtime/bin'), {recursive:true}); mkdirSync(join(root, 'palmagent/app'));
@@ -41,17 +41,17 @@ test('archives reject links, traversal, unexpected roots, duplicates and expande
   writeFileSync(join(root, 'palmagent/file'), 'content');
   const archive = join(root, 'bundle.tar.gz');
   const pack = (...entries) => execFileSync('tar', ['--hard-dereference', '-czf', archive, '-C', root, ...entries]);
-  pack('palmagent'); inspectReleaseArchive(archive, statSync(archive).size, 7);
-  const out = join(root, 'out'); mkdirSync(out); extractReleaseArchive(archive, out, statSync(archive).size, 7);
+  pack('palmagent'); await inspectReleaseArchive(archive, statSync(archive).size, 7);
+  const out = join(root, 'out'); mkdirSync(out); await extractReleaseArchive(archive, out, statSync(archive).size, 7);
   assert.equal(readFileSync(join(out, 'palmagent/file'), 'utf8'), 'content');
-  assert.throws(() => inspectReleaseArchive(archive, statSync(archive).size, 6), /size|limit/);
-  assert.throws(() => inspectReleaseArchive(archive, statSync(archive).size + 1, 7), /size/);
+  await assert.rejects(() => inspectReleaseArchive(archive, statSync(archive).size, 6), /size|limit/);
+  await assert.rejects(() => inspectReleaseArchive(archive, statSync(archive).size + 1, 7), /size/);
   symlinkSync('/etc/passwd', join(root, 'palmagent/link')); pack('palmagent');
-  assert.throws(() => inspectReleaseArchive(archive, statSync(archive).size, 99), /Unsafe/);
+  await assert.rejects(() => inspectReleaseArchive(archive, statSync(archive).size, 99), /Unsafe/);
   rmSync(join(root, 'palmagent/link'));
-  pack('palmagent/file', 'palmagent/file'); assert.throws(() => inspectReleaseArchive(archive, statSync(archive).size, 99), /duplicate|path/i);
+  pack('palmagent/file', 'palmagent/file'); await assert.rejects(() => inspectReleaseArchive(archive, statSync(archive).size, 99), /duplicate|path/i);
   execFileSync('tar', ['-czf', archive, '-C', root, '--transform=s|palmagent|../outside|', 'palmagent/file']);
-  assert.throws(() => inspectReleaseArchive(archive, statSync(archive).size, 99), /Unsafe/);
+  await assert.rejects(() => inspectReleaseArchive(archive, statSync(archive).size, 99), /Unsafe/);
 });
 
 test('static channel discovery verifies signed metadata without requiring write-oriented ETags', async () => {

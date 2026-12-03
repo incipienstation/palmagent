@@ -63,10 +63,10 @@ export function retainInstalledRelease(cfg: InstallConfig): void {
   cfg.executionNode = pinNode(cfg.dataDir);
 }
 export function createReleaseOperations(inventory: import("../../application/ports/outbound/runtime-inventory.js").RuntimeInventory): RetainedReleaseOperations {
-function stageRelease(cfg: InstallConfig, version: string, selection?: StandaloneSelection): InstallConfig {
+async function stageRelease(cfg: InstallConfig, version: string, selection?: StandaloneSelection): Promise<InstallConfig> {
   if (selection) {
     if (selection.version !== version) throw new Error("Standalone selection version differs from the requested release");
-    const candidate = stageStandaloneRelease(cfg, selection);
+    const candidate = await stageStandaloneRelease(cfg, selection);
     releaseContract(candidate.pkgDir!);
     verifyActiveExecutionCompatibility(candidate);
     return candidate;

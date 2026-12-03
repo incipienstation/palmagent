@@ -20,12 +20,12 @@ export function inspectSource(cwd, commit) {
   return { ...policy, commit, tag: `v${policy.version}` };
 }
 
-export function prepareCandidate(cwd, directory, commit, runId, repository) {
+export async function prepareCandidate(cwd, directory, commit, runId, repository) {
   const identity = inspectSource(cwd, commit);
   assert(/^[1-9]\d*$/.test(String(runId)), 'Candidate requires its Actions run ID');
   assert(/^[\w.-]+\/[\w.-]+$/.test(repository), 'Candidate requires its repository');
   if (supportsStandalone(cwd)) {
-    const manifest = assembleStandaloneManifest(directory, identity, runId);
+    const manifest = await assembleStandaloneManifest(directory, identity, runId);
     const filename = 'standalone-manifest.json';
     if (manifest.npm) inspectPackage(join(directory, manifest.npm.filename), { ...identity, publishable: true });
     const candidate = { schemaVersion: 2, ...identity, filename, sha256: hashFile(join(directory, filename)),
@@ -47,7 +47,7 @@ export function prepareCandidate(cwd, directory, commit, runId, repository) {
   return candidate;
 }
 
-export function validateCandidate(cwd, directory, { commit, runId, repository, sha256 } = {}) {
+export async function validateCandidate(cwd, directory, { commit, runId, repository, sha256 } = {}) {
   const candidate = JSON.parse(readFileSync(join(directory, 'candidate.json'), 'utf8'));
   const identity = inspectSource(cwd, commit);
   assert([1, 2].includes(candidate.schemaVersion), 'Unsupported candidate manifest');
@@ -59,7 +59,7 @@ export function validateCandidate(cwd, directory, { commit, runId, repository, s
   const path = join(directory, candidate.filename);
   assert(hashFile(path) === candidate.sha256, 'Candidate checksum mismatch');
   if (candidate.schemaVersion === 2) {
-    const manifest = inspectStandaloneArtifacts(directory, JSON.parse(readFileSync(path, 'utf8')));
+    const manifest = await inspectStandaloneArtifacts(directory, JSON.parse(readFileSync(path, 'utf8')));
     assert(manifest.version === identity.version && manifest.sourceCommit === identity.commit && manifest.runId === String(runId), 'Standalone manifest source differs');
     assert(Boolean(manifest.npm) === (identity.channel === 'latest'), 'Stable requires npm and Preview forbids it');
     if (manifest.npm) inspectPackage(join(directory, manifest.npm.filename), { ...identity, publishable: true });
@@ -101,8 +101,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     let result;
     if (command === 'artifact') result = candidateArtifact(env.RELEASE_COMMIT, env.CANDIDATE_RUN_ID || env.GITHUB_RUN_ID, env.GH_REPO, { reuse: Boolean(env.CANDIDATE_RUN_ID) });
     else if (command === 'source') result = { ...inspectSource(resolve(source), env.RELEASE_COMMIT), standalone: supportsStandalone(resolve(source)) };
-    else if (command === 'prepare') result = prepareCandidate(resolve(source), resolve(directory), env.RELEASE_COMMIT, env.GITHUB_RUN_ID, env.GH_REPO);
-    else if (command === 'check') result = validateCandidate(resolve(source), resolve(directory), {
+    else if (command === 'prepare') result = await prepareCandidate(resolve(source), resolve(directory), env.RELEASE_COMMIT, env.GITHUB_RUN_ID, env.GH_REPO);
+    else if (command === 'check') result = await validateCandidate(resolve(source), resolve(directory), {
       commit: env.RELEASE_COMMIT, runId: env.CANDIDATE_RUN_ID, repository: env.GH_REPO, sha256: env.EXPECTED_ARTIFACT_SHA256,
     });
     else throw new Error('Usage: node scripts/release-candidate.mjs source|prepare|check [source] [directory]');

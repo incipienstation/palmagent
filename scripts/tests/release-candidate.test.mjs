@@ -7,22 +7,22 @@ import { packageFixture } from './package-fixture.mjs';
 import { releaseFixture } from './release-fixture.mjs';
 const repository = 'example/palmagent';
 
-test('a package candidate binds bytes and notes before any tag exists', (t) => {
+test('a package candidate binds bytes and notes before any tag exists', async (t) => {
   const version = '0.1.0';
   const f = releaseFixture(t, version), directory = join(f.root, 'bundle');
   const pkg = packageFixture(directory, { version, sourceCommit: f.source });
-  const candidate = prepareCandidate(f.root, directory, f.source, 42, repository);
+  const candidate = await prepareCandidate(f.root, directory, f.source, 42, repository);
   const options = { commit: f.source, runId: 42, repository, sha256: candidate.sha256 };
   assert.equal(f.git('tag', '--list'), '');
-  assert.equal(validateCandidate(f.root, directory, options).version, version);
-  assert.throws(() => validateCandidate(f.root, directory, { ...options, runId: 43 }), /producer differs/);
+  assert.equal((await validateCandidate(f.root, directory, options)).version, version);
+  await assert.rejects(() => validateCandidate(f.root, directory, { ...options, runId: 43 }), /producer differs/);
   const notesPath = join(directory, 'RELEASE_NOTES.md');
   const notes = readFileSync(notesPath);
   writeFileSync(notesPath, 'replacement notes');
-  assert.throws(() => validateCandidate(f.root, directory, options), /notes mismatch/);
+  await assert.rejects(() => validateCandidate(f.root, directory, options), /notes mismatch/);
   writeFileSync(notesPath, notes);
   writeFileSync(pkg.path, 'replacement package');
-  assert.throws(() => validateCandidate(f.root, directory, options), /checksum mismatch/);
+  await assert.rejects(() => validateCandidate(f.root, directory, options), /checksum mismatch/);
 });
 
 test('recovery refuses foreign, untrusted, ambiguous, absent, or expired candidate storage', () => {

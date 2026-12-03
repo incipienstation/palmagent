@@ -27,7 +27,7 @@ test('Preview finalization exposes verified standalone assets before the channel
     writeFileSync(join(directory,`${target}.json`),JSON.stringify({schemaVersion:1,distribution:'standalone',version,sourceCommit:commit,target,nodeVersion:'24.21.0',nodeAbi:'137',minGlibc:'2.35',
       artifact:{target,filename,url:`${DISTRIBUTION.repositoryUrl}/releases/download/v${version}/${filename}`,sha256:sha256File(path),size:statSync(path).size,unpackedSize:6,minGlibc:'2.35',requiredLibraries:[]}}));
   }
-  const candidate = prepareCandidate(f.root,directory,commit,42,'example/palmagent');
+  const candidate = await prepareCandidate(f.root,directory,commit,42,'example/palmagent');
   const env = {GITHUB_ACTIONS:'true',ACTIONS_ID_TOKEN_REQUEST_URL:'oidc',ACTIONS_ID_TOKEN_REQUEST_TOKEN:'test-only',STANDALONE_PUBLISH_ENABLED:'true',
     RELEASE_COMMIT:commit,CANDIDATE_RUN_ID:'42',GH_REPO:'example/palmagent',EXPECTED_ARTIFACT_SHA256:candidate.sha256,RELEASE_ENVIRONMENT:'standalone-preview'};
   let release, tag, failPreflight = true, failChannel = true;
