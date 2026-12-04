@@ -64,7 +64,17 @@ test("settings show the running version, save shared preferences, and remain usa
   await page.mouse.up();
   await expect(preview).toBeChecked();
   await expect.poll(() => state.settings!.channel).toBe("preview");
-  await stable.click();
+  // A finger initially captures the pressed radio before the group takes over the drag.
+  const touch = await page.context().newCDPSession(page);
+  const startX = previewBox.x + previewBox.width / 2;
+  const endX = stableBox.x + stableBox.width / 2;
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: startX, y: midY }] });
+  for (let step = 1; step <= 5; step++) {
+    const x = startX + (endX - startX) * step / 5;
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: midY }] });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.detach();
   await expect(stable).toBeChecked();
   await expect.poll(() => state.settings!.channel).toBe("stable");
   await page.reload();
