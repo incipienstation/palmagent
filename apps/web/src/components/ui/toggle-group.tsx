@@ -195,6 +195,8 @@ function SlidingToggleGroup<T extends string>({
         endDrag(false, event.currentTarget, event.pointerId);
       }}
       onLostPointerCapture={event => {
+        // Touch capture moves from the pressed item to the group when dragging starts.
+        if (event.target !== event.currentTarget) return;
         if (dragRef.current?.pointerId !== event.pointerId || !dragRef.current.active) return;
         endDrag(false);
       }}
