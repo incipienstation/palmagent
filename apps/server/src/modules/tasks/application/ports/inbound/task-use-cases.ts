@@ -16,7 +16,7 @@ export interface TaskUseCases {
   readAttachment(taskId: string, attachmentId: string): { bytes: Uint8Array; mediaType: string; };
   readTaskFile(taskId: string, requestedPath: string): Promise<string>;
   readTaskVisualization(taskId: string, requestedPath: string): Promise<Uint8Array>;
-  readTaskImage(taskId: string, requestedPath: string): Promise<{ bytes: Uint8Array; mediaType: string; }>;
+  readTaskImage(taskId: string, requestedPath: string, message?: number): Promise<{ bytes: Uint8Array; mediaType: string; }>;
   conversationSteps(taskId: string, key: number, after?: number): import("@palmagent/shared").ConversationSteps | Promise<import("@palmagent/shared").ConversationSteps>;
   conversationStepDetails(taskId: string, key: number, step: number, after?: number): import("@palmagent/shared").ConversationDetails;
   executionRecords(taskId: string, before?: number): import("@palmagent/shared").ExecutionRecords;

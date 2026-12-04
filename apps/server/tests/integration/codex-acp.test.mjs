@@ -24,6 +24,13 @@ test("Codex ACP keeps native sandbox, skills, steering receipts and thread ident
   writeFileSync(join(bin, "codex"), `#!${process.execPath}
 const child = require("node:child_process").spawn(process.execPath, [${JSON.stringify(cli)}, ...process.argv.slice(2)], {stdio:["pipe","pipe","inherit"]});
 require("node:readline").createInterface({input: child.stdout}).on("line", line => {
+  const row = JSON.parse(line);
+  if (row.method === "item/completed" && row.params.item.type === "agentMessage") {
+    const item = { id: "fixture-image", type: "imageGeneration", status: "completed", savedPath: "/workspace/result.png" };
+    for (const method of ["item/started", "item/completed"]) process.stdout.write(JSON.stringify({
+      method, params: { ...row.params, item: { ...item, status: method === "item/started" ? "generating" : "completed" } }
+    })+"\\n");
+  }
   process.stdout.write(line+"\\n");
   const {id, result} = JSON.parse(line);
   if (id === "session" && result?.sandbox) require("node:fs").appendFileSync(${JSON.stringify(log)},
@@ -100,6 +107,7 @@ stream_max_retries = 0
   await handle.done;
   assert.equal(events.filter(e => e.payload?.messageId === steerId && e.payload.subtype === "message_delivered").length, 1);
   assert(events.some(e => e.kind === "assistant_text" && e.payload.text === "fixture reply"));
+  assert.deepEqual(events.filter(e => e.kind === "output_image").map(e => e.payload), [{ source: "message", path: "/workspace/result.png" }]);
   assert(events.some(e => e.payload?.phase === "final"));
   assert(events.some(e => e.kind === "result" && !e.payload.is_error && e.payload.usage?.input_tokens === 12));
   const context = events.findLast(e => e.payload?.subtype === "usage")?.payload.usage;

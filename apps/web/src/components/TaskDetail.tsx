@@ -188,7 +188,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {localOwner && <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>}
         {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
 
-        <EventLog taskId={existingId} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+        <EventLog taskId={existingId} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
           empty={creating ? <p className="text-center font-sans text-lg text-muted-foreground">What should we work on?</p> : undefined}

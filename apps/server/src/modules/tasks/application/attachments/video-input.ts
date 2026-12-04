@@ -1,4 +1,4 @@
-import { decodeBase64, encodeBase64, ascii, startsWith, contains, readNumber } from "./binary.js";
+import { decodeBase64, encodeBase64, ascii, startsWith, contains, readNumber } from "../../../../kernel/binary.js";
 import { INPUT_VIDEO_POLICY, INPUT_IMAGE_POLICY, isVideoMediaType, type InputAttachment } from "@palmagent/shared";
 import { rasterImage } from "./output-images.js";
 

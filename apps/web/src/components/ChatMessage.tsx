@@ -62,10 +62,10 @@ export function UserBubble({ text, imageOnly, meta, skills, attachments, images,
   );
 }
 
-export function AssistantMessage({ text, streaming, children }: { text: string; streaming?: boolean; children?: ReactNode }) {
+export function AssistantMessage({ text, streaming, children, generatedImages }: { text: string; streaming?: boolean; children?: ReactNode; generatedImages?: { path: string; key: number }[] }) {
   return <Message className="mb-4">
     <MessageContent>
-      <Markdown streaming={streaming} caret>{text}</Markdown>
+      <Markdown streaming={streaming} generatedImages={generatedImages} caret>{text}</Markdown>
       {children}
     </MessageContent>
   </Message>;

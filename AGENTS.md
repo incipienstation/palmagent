@@ -6,9 +6,9 @@ Guidance for coding agents maintaining the Palmagent repository.
 
 - Load only task-relevant skills and references; reuse unchanged instructions across stages and
   checkouts. Keep full test logs outside the repository and inspect relevant excerpts.
-- For conversation-only images and self-contained HTML previews, generate the file directly in
-  the provider's current session output directory. Use the [deliver-image skill](skills/deliver-image/SKILL.md)
-  for paths and durable image delivery. Verify the conversation can serve the file before linking it.
+- Link screenshots from the task workspace or session output directory. For self-contained HTML
+  previews or images that must be attached before source cleanup, see the
+  [deliver-image skill](skills/deliver-image/SKILL.md).
 - Write human-facing guidance in `README.md` or `docs/`; keep agent workflow in `AGENTS.md` and skills.
 - For consequential design choices, consult the [decision index](docs/decisions/README.md).
   Use the [adr skill](.harness/skills/adr/SKILL.md) to write or review a record.

@@ -1,3 +1,4 @@
+import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { expandHome } from "../../../../platform/filesystem/paths.js";
 import { processIdentity } from "../../../../platform/process/identity.js";
 export { processIdentity } from "../../../../platform/process/identity.js";
@@ -73,6 +74,16 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
     if (task.agent === "codex" && row.type === "event_msg" && row.payload?.type === "token_count" && row.payload.info) {
       const info = row.payload.info;
       emit("status", { subtype: "usage", usage: { last: { totalTokens: info.last_token_usage?.total_tokens }, modelContextWindow: info.model_context_window } });
+    }
+    if (task.agent === "codex" && row.type === "event_msg") {
+      // Legacy rollouts emit image_generation_end. Paginated rollouts keep the completed turn item.
+      const item = row.payload?.type === "item_completed" ? row.payload.item : undefined;
+      const generated = row.payload?.type === "image_generation_end" ? row.payload
+        : item?.type === "ImageGeneration" || (item?.type === "Extension" && item.kind === "image_gen.generation") ? item : undefined;
+      if (generated) {
+        const image = codexGeneratedImage({ ...generated, savedPath: generated.savedPath ?? generated.saved_path });
+        if (image) emit("output_image", image);
+      }
     }
     if (task.agent === "codex" && row.type === "compacted") emit("status", { subtype: "context_compaction_started" });
     if (task.agent === "claude" && !row.isSidechain && !row.parent_tool_use_id) {

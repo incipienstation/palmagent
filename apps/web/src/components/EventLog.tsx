@@ -29,14 +29,15 @@ import { ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { describeEvent } from "../format";
 import type { LogItem } from "../hooks/useTaskStream";
-import { ImagePreview, ImageTaskContext } from "./ImagePreview";
+import { ImagePreview, ImageTaskContext, ImageMessageContext, ImageWorkspaceContext } from "./ImagePreview";
 import { failed, runInterrupted, type Activity, type RunFailure } from "../transcript";
 import { MessageDelivery, type DeliveryControls } from "./MessageDelivery";
 import { WorkingLabel } from "./WorkingLabel";
 import { transcriptActivity } from "../transcript-activity";
 import { ConversationLoading } from "./ConversationLoading";
 import { ActivityTrace } from "./ActivityTrace";
-import { projectConversation } from "@palmagent/shared";
+import { imagePathSource } from "../image-source";
+import { attachmentUrl, projectConversation } from "@palmagent/shared";
 import { ApprovalCard, ApprovalRequest, type ApprovalControls } from "./ApprovalCard";
 import { payload } from "../transcript";
 import type { TaskHistoryControls } from "../task-history-state";
@@ -166,6 +167,7 @@ function ConversationRecord({ taskId, row, onImageLoad }: { taskId: string; row:
 function visible(item: LogItem): boolean {
   if (item.kind !== "output_image") return true;
   const p = item.event.payload as { mediaType?: string; data?: string };
+  if (item.event.kind === "output_image" && ("path" in item.event.payload || "attachmentId" in item.event.payload)) return true;
   return !!p?.data && ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(p.mediaType ?? "");
 }
 
@@ -202,13 +204,20 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
   }
 
   if (item.kind === "output_image") {
+    if (item.event.kind === "output_image" && "attachmentId" in item.event.payload) {
+      return <ImagePreview src={attachmentUrl(item.event.taskId, item.event.payload.attachmentId)} alt="Session output" onLoad={onImageLoad} />;
+    }
+    if (item.event.kind === "output_image" && "path" in item.event.payload) {
+      const source = imagePathSource(item.event.payload.path);
+      return <ImageMessageContext.Provider value={item.key}><ImagePreview src={source} alt="Generated image" onLoad={onImageLoad} /></ImageMessageContext.Provider>;
+    }
     const img = item.event.payload as { mediaType?: string; data?: string; width?: number; height?: number };
     if (!img.data || !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(img.mediaType ?? "")) return null;
     return <figure className="my-3"><ImagePreview src={`data:${img.mediaType};base64,${img.data}`} alt="Session output"
       width={img.width} height={img.height} onLoad={onImageLoad} /><figcaption className="mt-1 text-xs text-muted-foreground">Session output</figcaption></figure>;
   }
   if (item.kind === "assistant_text") {
-    return <AssistantMessage text={item.text} streaming={live} />;
+    return <ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages} /></ImageMessageContext.Provider>;
   }
 
   return (
@@ -632,8 +641,8 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   </>;
 }
 
-export function EventLog({ log, transcript, approval, activeQuestionId, live, blocked = false, prompt, taskId, delivery, empty, history }: {
-  log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; activeQuestionId?: string; live: boolean; blocked?: boolean; prompt?: string; taskId?: string; delivery?: DeliveryControls; empty?: ReactNode;
+export function EventLog({ log, transcript, approval, activeQuestionId, live, blocked = false, prompt, taskId, worktreePath, delivery, empty, history }: {
+  log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; activeQuestionId?: string; live: boolean; blocked?: boolean; prompt?: string; taskId?: string; worktreePath?: string; delivery?: DeliveryControls; empty?: ReactNode;
 } & HistoryControls) {
   // Expansion state survives virtual row unmounting. Activity tracks member keys
   // because a late phase marker can change a group's leading key.
@@ -744,7 +753,7 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
   // transcript. Keep optimistic messages; a synthetic Working row is not data.
   const initialPending = history.initial.status !== "ready" && history.initial.status !== "disabled";
   const showInitialState = initialPending && !rows.some(row => row.type !== "working");
-  return <ImageTaskContext.Provider value={taskId}><ScrollAreaPrimitive.Root data-transcript-root className="relative min-h-0 flex-1 overflow-hidden">
+  return <ImageTaskContext.Provider value={taskId}><ImageWorkspaceContext.Provider value={worktreePath}><ScrollAreaPrimitive.Root data-transcript-root className="relative min-h-0 flex-1 overflow-hidden">
     {/* Following is driven after Virtuoso's measurements, and pauses for Trace
         disclosures. Keep the controller's independent automatic follower off. */}
     <MessageScrollerProvider autoScroll={false} defaultScrollPosition="start" scrollEdgeThreshold={80}>
@@ -761,5 +770,5 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
       </MessageScroller>
     </MessageScrollerProvider>
     <ScrollBar />
-  </ScrollAreaPrimitive.Root></ImageTaskContext.Provider>;
+  </ScrollAreaPrimitive.Root></ImageWorkspaceContext.Provider></ImageTaskContext.Provider>;
 }

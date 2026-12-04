@@ -80,10 +80,17 @@ test("history uses provider identities and lost send acknowledgements remain unk
   const f = await fixture(t, { paginated: true });
   f.thread.turns[0].status = "completed";
   f.thread.turns[0].items.push({ type: "agentMessage", id: "answer-1", text: "Complete answer", phase: "final_answer" });
+  const generation = { type: "imageGeneration", id: "picture", status: "completed", savedPath: "/workspace/picture.png" };
+  f.thread.turns[0].items.push(generation);
   const connection = await f.connector.connect(f.target, () => {});
   assert.ok(connection); t.after(() => connection.close());
   const history = await connection.history();
-  assert.deepEqual(history.map(row => row.key), ["item/turn-1/user-1", "item/turn-1/answer-1", "item/turn-1/answer-1/phase/final", "turn/turn-1/result"]);
+  assert.deepEqual(history.map(row => row.key), ["item/turn-1/user-1", "item/turn-1/answer-1", "item/turn-1/answer-1/phase/final", "item/turn-1/picture", "turn/turn-1/result"]);
+  const generated = history.find(row => row.event.kind === "output_image")!;
+  assert.deepEqual(generated.event.payload, { source: "message", path: generation.savedPath });
+  f.notify("item/completed", { turnId: "turn-1", item: generation });
+  await tick();
+  assert.deepEqual((await connection.history())[0], generated);
   f.notify("item/completed", { turnId: "turn-1", item: f.thread.turns[0].items[1] });
   await tick(); assert.equal((await connection.history())[0].key, history[1].key);
   f.thread.status = { type: "idle" };

@@ -6,6 +6,8 @@ import { Button } from "./ui/button";
 import { Dialog, DialogTrigger } from "./ui/dialog";
 
 export const ImageTaskContext = createContext<string | undefined>(undefined);
+export const ImageWorkspaceContext = createContext<string | undefined>(undefined);
+export const ImageMessageContext = createContext<number | undefined>(undefined);
 export const ImageLinkContext = createContext(false);
 
 const dimensionCache = new Map<string, { width: number; height: number }>();
@@ -23,7 +25,7 @@ export function ImagePreview({ src: source = "", alt = "", title, width, height,
 }) {
   const taskId = useContext(ImageTaskContext);
   const linked = useContext(ImageLinkContext);
-  const src = previewSource(source, taskId);
+  const src = previewSource(source, taskId, useContext(ImageMessageContext));
   const dimensions = width && height ? { width, height } : dimensionCache.get(src);
   // The browser can clear a decoded image immediately on a src change. Keep the
   // uploaded thumbnail mounted until its stored replacement is ready to paint.

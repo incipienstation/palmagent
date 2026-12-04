@@ -118,7 +118,7 @@ for (const parser of ["static", "streaming", "long"] as const) {
       "[Remote original](https://example.invalid/image.png)", "[Unsafe original](javascript:alert%281%29)",
       "[Other local file](/workspace/readme.md)",
     ].join("\n\n"), parser === "streaming");
-    const endpoint = `/api/tasks/${taskId}/image?${new URLSearchParams({ path })}`;
+    const endpoint = `/api/tasks/${taskId}/image?${new URLSearchParams({ path, message: "1" })}`;
     await expect.poll(() => page.getByRole("img", { name: "Generated comparison" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(512);
     for (const name of ["Open original", "Sandbox original", "File original"]) {
       await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", endpoint);
@@ -148,7 +148,7 @@ for (const parser of ["static", "streaming", "long"] as const) {
     const preview = page.getByRole("button", { name: "Enlarge image: Sandbox preview" });
     await expect(preview).toBeVisible();
     await expect(preview.locator("img")).toHaveAttribute("src",
-      `/api/tasks/${taskId}/image?${new URLSearchParams({ path: "/workspace/preview #1.png" })}`);
+      `/api/tasks/${taskId}/image?${new URLSearchParams({ path: "/workspace/preview #1.png", message: "1" })}`);
     await expect.poll(() => preview.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(512);
     for (const label of ["Missing sandbox file", "Sandbox host", "Nested scheme", "Relative sandbox"]) {
       await expect(page.getByText(`Image unavailable: ${label}`, { exact: true })).toBeVisible();
@@ -243,6 +243,25 @@ test("remote, file URL, and embedded tool images render, while unsafe sources st
   await output.scrollIntoViewIfNeeded();
   await output.click();
   await expectImageDownload(page, page.getByRole("dialog", { name: "Session output" }), "image.png");
+});
+
+test("a generated result stays visible once and a linked screenshot opens from the answer", async ({ page }) => {
+  const taskId = "t-idle-rich", path = "/projects/sample-app/.palmagent/worktrees/t-idle-rich/result.png";
+  await installScopedStream(page);
+  await page.route("**/api/tasks/*/image?*", route => route.fulfill({ contentType: "image/png", body: png }));
+  await open(page, taskId);
+  await send(page, taskId, { type: "tasks", tasks: [], historyThrough: 0 });
+  await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: 1, kind: "output_image",
+    payload: { source: "message", path } } }, 1);
+  const result = page.getByRole("img", { name: "Generated image" });
+  await expect(result).toBeVisible();
+  await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: 2, kind: "assistant_text",
+    payload: { text: `[Original](./result.png) and [Screenshot](screenshots/capture.png)`, phase: "final" } } }, 2);
+  await expect(result).toBeVisible();
+  await expect(page.getByRole("link", { name: "Original" })).toHaveAttribute("href", await result.getAttribute("src") as string);
+  await expect(page.getByRole("img", { name: "Original" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Enlarge image: Screenshot" }).click();
+  await expect(page.getByRole("dialog", { name: "Screenshot" })).toBeVisible();
 });
 
 test("failed images can be retried and linked images keep their destination", async ({ page }) => {

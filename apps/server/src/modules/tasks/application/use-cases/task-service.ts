@@ -18,6 +18,7 @@ import type {
   DispatchSessionRequest, SessionHandoffResponse, AgentKind, AgentUsage, AnswerRequest, CreateRepoRequest, UpdateRepoRequest, CreateTaskRequest, InputAttachment, PrRef, QuestionRequest, Repo, SteerResponse, TaskState, TaskStatus,
 } from "@palmagent/shared";
 import { DEFAULT_PERMISSION, receiptFromImagePath, taskTitle } from "@palmagent/shared";
+import { decodeBase64 } from "../../../../kernel/binary.js";
 import { ImageDeliveryReceipts } from "../attachments/image-delivery.js";
 import { extractOutputImages, toolImagePayload } from "../attachments/output-images.js";
 import type { AttachmentStorage, TaskPreviewReader } from "../ports/outbound/attachments.js";
@@ -106,8 +107,12 @@ export class TaskService implements PrStatusSink {
     return this.taskPreviews.readVisualization(task.worktreePath, requestedPath, this.previewSession(task));
   }
 
-  async readTaskImage(taskId: string, requestedPath: string) {
+  async readTaskImage(taskId: string, requestedPath: string, message?: number) {
     const task = this.getTask(taskId);
+    // A filename can be reused in another reply. Keep immutable snapshots scoped to the message.
+    const snapshot = message === undefined ? undefined : JSON.stringify([message, requestedPath]);
+    const stored = snapshot && this.attachments.deliveredImageId(taskId, snapshot);
+    if (stored) return this.attachments.read(taskId, stored);
     let delivered = requestedPath.startsWith("/") && this.attachments.deliveredImageId(taskId, requestedPath);
     // Some providers omit shell stdout from their history. A scoped staged receipt
     // can still be claimed when its image is first opened.
@@ -118,7 +123,14 @@ export class TaskService implements PrStatusSink {
     }
     if (delivered) return this.attachments.read(taskId, delivered);
     if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "Task image reading is unavailable");
-    return this.taskPreviews.readImage(task.worktreePath, requestedPath, this.previewSession(task));
+    const image = await this.taskPreviews.readImage(task.worktreePath, requestedPath, this.previewSession(task));
+    if (snapshot) {
+      // A concurrent preview may have captured an earlier revision while this file was being read.
+      const existing = this.attachments.deliveredImageId(taskId, snapshot);
+      if (existing) return this.attachments.read(taskId, existing);
+      this.attachments.savePreview(taskId, snapshot, image.bytes);
+    }
+    return image;
   }
 
   conversationSteps(taskId: string, key: number, after?: number) {
@@ -629,6 +641,13 @@ export class TaskService implements PrStatusSink {
 
   private acceptDeliveredImages(task: TaskState, events: AgentEvent[]): void {
     for (const event of events) {
+      if (event.kind === "output_image" && event.payload.source === "message" && "data" in event.payload) {
+        // Keep large assistant images visible without loading a deferred transcript record.
+        try {
+          const attachmentId = this.attachments.savePreview(task.taskId, undefined, decodeBase64(event.payload.data));
+          event.payload = { source: "message", attachmentId };
+        } catch { /* Keep the bounded inline event if attachment storage is unavailable. */ }
+      }
       const sessionId = event.sessionId ?? task.sessionId;
       if (!sessionId) continue;
       for (const receipt of this.deliveryReceipts.from(event)) {

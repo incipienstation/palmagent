@@ -1,9 +1,15 @@
 ---
 name: deliver-image
-description: Preview a generated image, screenshot, or self-contained HTML file from the current provider session in a Palmagent conversation. Use attachment delivery when an image needs to survive source cleanup.
+description: Return a self-contained HTML preview or attach a temporary image before cleanup.
 ---
 
-# Preview a file in the current task
+# Return an HTML preview or a temporary image
+
+Chat displays completed Codex image results and previews local image links in replies. For a workspace
+screenshot, use an ordinary Markdown link to the file. Palmagent
+keeps a task copy when the preview first loads.
+
+## Preview self-contained HTML
 
 From the original Task working directory, use the installed CLI's session output directory:
 
@@ -21,8 +27,7 @@ For older CLIs, check `palmagent session --help`. If it lacks `output-dir`, use 
 [older session CLI instructions](../.shared/legacy-session-cli.md). If a supported command
 reports an identity or directory error, resolve it before writing.
 
-Link raster images with Markdown image syntax and an absolute path. For a self-contained HTML
-preview, emit the following marker as a standalone paragraph, substituting the absolute path
+For a self-contained HTML preview, emit the following marker as a standalone paragraph, substituting the absolute path
 as a JSON string. Verify the preview while the source is available.
 
 ```text
@@ -31,8 +36,8 @@ as a JSON string. Verify the preview while the source is available.
 
 ## Keep an image with the task
 
-For an image that needs to survive source cleanup, or an image available only in a temporary
-directory outside the session output directory, submit it from the producing session on the
+For an image that will be removed before its first preview, or one outside the workspace
+and session output directory, submit it from the producing session on the
 Palmagent host. Use the installed CLI from the [CLI bootstrap guidance](../.shared/bootstrap.md).
 
 ```bash

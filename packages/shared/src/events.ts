@@ -75,7 +75,7 @@ export interface AgentEventPayloads {
   assistant_text: AssistantTextPayload;
   question: QuestionRequest;
   approval_request: PermissionRequest;
-  output_image: ImageAttachment & { tool_use_id?: string; source?: "message" };
+  output_image: (ImageAttachment & { tool_use_id?: string; source?: "message" }) | { source: "message"; path: string } | { source: "message"; attachmentId: string };
   status: unknown;
   tool_call: unknown;
   tool_result: unknown;
