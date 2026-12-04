@@ -1,10 +1,11 @@
 import { useRef, useState, type RefObject } from "react";
 import type { Repo, TaskState, TaskStatus } from "@palmagent/shared";
-import { MoreHorizontal, SlidersHorizontal, Terminal, Trash2, X } from "lucide-react";
+import { MoreHorizontal, Settings, SlidersHorizontal, Terminal, Trash2, X } from "lucide-react";
 import { navigate } from "../router";
 import { navigationHash } from "../navigation";
 import { removeRepo, useRepoMutations } from "../repo-mutations";
-import { BaseBranchForm } from "./SpaceSettings";
+import { SettingsAction } from "./SettingsLayout";
+import { SpaceSettingsEditor } from "./SpaceSettings";
 import { RemoveSpaceDialog } from "./RemoveSpaceDialog";
 import { Pending } from "./ui/spinner";
 import { spacePath, taskDirectoryFor } from "../space-context";
@@ -118,7 +119,7 @@ export function SpaceDetails({ repo }: { repo: Repo }) {
         <div><p className="text-sm font-medium">Connected folder</p><p className="mt-1 break-all text-sm text-muted-foreground">{repo.path}</p>
           {repo.vcs !== "none" && <p className="mt-1 text-sm text-muted-foreground">Includes tasks in all Worktrees.</p>}
         </div>
-        {repo.vcs !== "none" && <BaseBranchForm key={repo.id} repo={repo} />}
+        <SpaceSettingsEditor repo={repo}><SettingsAction icon={Settings}>Space settings</SettingsAction></SpaceSettingsEditor>
         <Button ref={removeButton} variant="destructive" className="justify-start" disabled={removing} onClick={() => setConfirmRemove(true)}>
           {removing ? <Pending>Removing Space…</Pending> : <><Trash2 data-icon="inline-start" />Remove Space</>}
         </Button>

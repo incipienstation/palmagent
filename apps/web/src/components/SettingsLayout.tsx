@@ -1,8 +1,18 @@
-import { useId, type ComponentProps, type ReactNode } from "react";
-import { ChevronRight, type LucideIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useId, type ComponentProps, type ReactNode, type Ref } from "react";
+import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react";
+import { DialogTitle } from "@/components/ui/dialog";
+import { Button, IconButton } from "@/components/ui/button";
 import { Field, FieldGroup } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+
+export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
+  title: string; titleRef: Ref<HTMLHeadingElement>; backLabel: string; onBack(): void;
+}) {
+  return <header className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-3 pt-[var(--safe-top)]">
+    <IconButton aria-label={backLabel} onClick={onBack}><ArrowLeft /></IconButton>
+    <DialogTitle ref={titleRef} tabIndex={-1} className="truncate py-4 text-center text-lg font-semibold outline-none">{title}</DialogTitle>
+  </header>;
+}
 
 export function SettingsPanel({ className, ...props }: ComponentProps<"section">) {
   return <section className={cn("flex min-w-0 flex-col gap-4", className)} {...props} />;
