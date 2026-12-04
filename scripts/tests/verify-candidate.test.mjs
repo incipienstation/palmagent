@@ -3,6 +3,7 @@ import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { parse } from 'yaml';
 import { contractFiles } from '../../apps/server/scripts/run-contracts.mjs';
 import { candidatePlan, verifyCandidate, canDistributeCandidate, candidateLane, candidateLaneNames, canSplitServerContracts, serverLane, requireCandidateChecks } from '../verify-candidate.mjs';
 
@@ -24,8 +25,8 @@ test('parallel plan retains every source check exactly once', () => {
 
 test('distributed verification covers all four browser shards and the service worker once', () => {
   assert.equal(canDistributeCandidate(manifest, webManifest), true);
-  const workflow = readFileSync('.github/workflows/release-candidate.yml', 'utf8');
-  assert.match(workflow, /lane: \$\{\{ fromJSON\(needs\.prepare\.outputs\.lanes\) \}\}/);
+  const workflow = parse(readFileSync('.github/workflows/release-candidate.yml', 'utf8'));
+  assert.equal(workflow.jobs.verify.strategy.matrix.lane, '${{ fromJSON(needs.prepare.outputs.lanes) }}');
   const names = candidateLaneNames(manifest, serverManifest);
   assert.deepEqual(names, ['tooling', 'server-native', 'server-node', 'web-1', 'web-2', 'web-3', 'web-4', 'sw']);
   const lanes = names.map(candidateLane);
