@@ -300,7 +300,7 @@ session's terminal command to join its server.
 
 Codex environment updates are retained as execution records and hidden from conversation
 messages. Completed Codex image generation results appear in the conversation. A reply can also
-link to a PNG, JPEG, GIF, or WebP file, for example `[Screenshot](screenshots/result.png)`.
+use an ordinary Markdown link to a PNG, JPEG, GIF, or WebP file.
 Palmagent shows the picture inline and opens a larger viewer when selected. The first successful
 preview of a local image (up to 5 MiB) keeps a copy with that reply under the task's attachment
 retention policy. Later replies can link to a new version at the same path.

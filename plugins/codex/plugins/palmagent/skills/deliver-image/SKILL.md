@@ -6,7 +6,7 @@ description: Return a self-contained HTML preview or attach a temporary image be
 # Return an HTML preview or a temporary image
 
 Chat displays completed Codex image results and previews local image links in replies. For a workspace
-screenshot, link the file directly, for example `[Screenshot](screenshots/result.png)`. Palmagent
+screenshot, use an ordinary Markdown link to the file. Palmagent
 keeps a task copy when the preview first loads.
 
 ## Preview self-contained HTML
