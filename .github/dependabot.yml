@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    pull-request-branch-name:
+      prefix: "feature/deps"
+    groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+        update-types: ["minor", "patch"]
+      workbox:
+        patterns: ["workbox-*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    pull-request-branch-name:
+      prefix: "feature/deps"
+    groups:
+      serde:
+        patterns: ["serde", "serde_json"]
+        update-types: ["minor", "patch"]
