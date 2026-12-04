@@ -1064,6 +1064,17 @@ test("provider image and HTML previews stay scoped to the registered session", a
   assert.equal((await f.app.request(url(join(generated, "pretend.png")), { headers })).status, 415);
   assert.equal((await f.app.request(url(join(generated, "large.png")), { headers })).status, 413);
   assert.equal((await f.app.request(url("local.png"), { headers })).status, 200);
+  const snapshot = (message: number) => f.app.request(url("local.png") + "&message=" + message, { headers });
+  const bytes = async (response: Response) => Buffer.from(await response.arrayBuffer());
+  assert.deepEqual(await bytes(await snapshot(1)), png);
+  const revised = Buffer.concat([png, Buffer.from("revision")]);
+  writeFileSync(join(cwd, "local.png"), revised);
+  assert.deepEqual(await bytes(await snapshot(2)), revised);
+  rmSync(join(cwd, "local.png"));
+  assert.deepEqual(await bytes(await snapshot(1)), png);
+  assert.deepEqual(await bytes(await snapshot(2)), revised);
+  assert.equal((await f.app.request(url("local.png", "ordinary") + "&message=1", { headers })).status, 404);
+  writeFileSync(join(cwd, "local.png"), png);
   // Even the expected session directory cannot be redirected to another directory.
   rmSync(generated, { recursive: true }); symlinkSync(other, generated);
   await assert.rejects(outputDir("--agent", "codex", "--session-id", sessionId, "--ensure"));

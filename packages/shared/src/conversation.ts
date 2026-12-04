@@ -2,7 +2,7 @@ import { TURN_RESULT_MISSING } from "./events.js";
 import type { AgentEvent, AgentEventKind, AgentKind, AssistantPhase, AssistantTextPayload } from "./events.js";
 import type { TraceOperation } from "./conversation-trace.js";
 export type LogItem =
-  | { key: number; endSeq?: number; kind: "assistant_text"; agent: AgentKind; text: string; messageId?: string; phase?: AssistantTextPayload["phase"] }
+  | { key: number; endSeq?: number; kind: "assistant_text"; agent: AgentKind; text: string; messageId?: string; phase?: AssistantTextPayload["phase"]; generatedImages?: { path: string; key: number }[] }
   | { key: number; endSeq?: number; kind: Exclude<AgentEventKind, "assistant_text">; event: AgentEvent; detailsDeferred?: boolean };
 
 /** Codex records injected environment updates as user-role messages in native history. */
@@ -89,6 +89,12 @@ export function presentTranscript(log: LogItem[], live: boolean): TranscriptRow[
   const flush = (active: boolean) => {
     if (!turn.length) return;
     const start = rows.length;
+    const generatedImages = turn.flatMap(item => {
+      if (item.kind !== "output_image" || item.event.kind !== "output_image" || !("path" in item.event.payload)) return [];
+      return [{ path: item.event.payload.path, key: item.key }];
+    });
+    const withImages = (item: LogItem): LogItem => item.kind === "assistant_text" && generatedImages.length
+      ? { ...item, generatedImages } : item;
     const phases = new Map<string, AssistantPhase | undefined>();
     for (const item of turn) {
       if (item.kind === "assistant_text" && item.messageId && !phases.has(item.messageId)) phases.set(item.messageId, item.phase);
@@ -146,11 +152,11 @@ export function presentTranscript(log: LogItem[], live: boolean): TranscriptRow[
       // later tools above content the user has already started reading.
       if (!background) {
         group = undefined;
-        rows.push({ type: "message", key: item.key, item });
+        rows.push({ type: "message", key: item.key, item: withImages(item) });
       }
       if (item.kind === "result" && !failed(item) && typeof p.result === "string" && p.result.trim() && !texts.has(p.result.trim())) {
         const answer: LogItem = { key: item.key, kind: "assistant_text", agent: item.event.agent, text: p.result, phase: "final" };
-        rows.push({ type: "message", key: item.key, item: answer });
+        rows.push({ type: "message", key: item.key, item: withImages(answer) });
         texts.add(p.result.trim());
       }
     }

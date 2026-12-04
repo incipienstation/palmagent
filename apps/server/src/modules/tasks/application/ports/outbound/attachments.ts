@@ -24,6 +24,7 @@ export interface AttachmentContentStorage {
 }
 
 export interface AttachmentStorage extends AttachmentContentStorage {
+  savePreview(taskId: string, key: string | undefined, bytes: Uint8Array): string;
   acceptDelivery(taskId: string, session: Omit<DispatchSessionRequest, "waitPid">, receipt: string): void;
   deliveredImageId(taskId: string, path: string): string | undefined;
   start(): void;

@@ -1,3 +1,4 @@
+import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { Duplex } from "node:stream";
@@ -228,6 +229,10 @@ class CodexConnection implements SharedSessionConnection {
         return [this.event(key, "assistant_text", { text: item.text ?? "", messageId: item.id,
           ...(initialPhase ? { phase: initialPhase } : {}) }),
           ...(completed && phase ? [this.event(`${key}/phase/${phase}`, "status", { subtype: "assistant_message", messageId: item.id, phase })] : [])];
+      }
+      case "imageGeneration": {
+        const image = codexGeneratedImage(item);
+        return image ? [this.event(key, "output_image", image)] : [];
       }
       case "commandExecution": return [this.event(key + "/call", "tool_call", { id: item.id, name: "bash", command: item.command }), this.event(key + "/result", "tool_result", { tool_use_id: item.id, output: item.aggregatedOutput, exit_code: item.exitCode })];
       case "fileChange": return [this.event(key, "tool_call", { id: item.id, name: "file_change", changes: item.changes })];

@@ -1,4 +1,4 @@
-import { FILE_MEDIA_TYPE, INPUT_FILE_POLICY, INPUT_IMAGE_POLICY, INPUT_VIDEO_POLICY, isVideoMediaType } from "@palmagent/shared";
+import { FILE_MEDIA_TYPE, INPUT_FILE_POLICY, INPUT_VIDEO_POLICY, isVideoMediaType } from "@palmagent/shared";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, existsSync, fstatSync, lstatSync, statfsSync, openSync, readFileSync, readdirSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -7,7 +7,7 @@ import type { AttachmentRecord } from "../../domain/models.js";
 import type { AttachmentIndex, AttachmentContentStorage, AttachmentFileCollection } from "../../application/ports/outbound/attachments.js";
 import { ATTACHMENT_DEFAULTS, type AttachmentPolicy } from "../../domain/attachment-policy.js";
 import { ApplicationError } from "../../../../kernel/errors.js";
-import { rasterMediaType } from "../../application/attachments/output-images.js";
+import { MAX_IMAGE_BYTES, rasterMediaType } from "../../application/attachments/output-images.js";
 import { ensurePrivateDirectory, writePrivateFileAtomic } from "../../../../platform/filesystem/private-files.js";
 import { sanitizeImages } from "../../application/attachments/image-input.js";
 import { videoMediaType } from "../../application/attachments/video-input.js";
@@ -27,45 +27,53 @@ export class LocalAttachmentFiles implements AttachmentContentStorage, Attachmen
     const normalized = sanitizeImages(images);
     if (!normalized) return undefined;
     const flat = normalized.flatMap(image => [image, ...(image.video?.frames.map(frame => frame.image) ?? [])]);
-    const prepared = flat.map(image => {
-      const bytes = Buffer.from(image.data, "base64");
-      return { bytes, mediaType: image.mediaType as Attachment["mediaType"], digest: digest(bytes), image };
+    const records = this.store(taskId, flat.map(image => ({
+      bytes: Buffer.from(image.data, "base64"), mediaType: image.mediaType as Attachment["mediaType"],
+    })), deliveryPaths);
+    let offset = 0;
+    return normalized.map(image => {
+      const ref = reference(records[offset++], image);
+      if (!image.video) return ref;
+      return { ...ref, video: { duration: image.video.duration,
+        frames: image.video.frames.map(frame => ({ ...reference(records[offset++], frame.image), timestamp: frame.timestamp })) } };
     });
+  }
+  savePreview(taskId: string, key: string | undefined, bytes: Uint8Array) {
+    const mediaType = rasterMediaType(bytes);
+    if (!mediaType || bytes.length > MAX_IMAGE_BYTES) throw new ApplicationError("bad_request", "Invalid preview image");
+    const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return this.store(taskId, [{ mediaType, bytes: buffer }], [key ?? digest(buffer)])[0].id;
+  }
+  private store(taskId: string, files: { bytes: Buffer; mediaType: Attachment["mediaType"] }[], deliveryPaths?: readonly string[]) {
     ensurePrivateDirectory(this.directory);
     const created: string[] = [];
     try {
       return this.db.transaction(() => {
         // Charge actual directory bytes, including orphan files and failed deletions.
         // A single transaction serializes admission across processes using this DB.
-        const refs = prepared.map(image => {
-          const existing = this.db.attachmentByDigest(taskId, image.digest);
+        const records = files.map(image => {
+          const hash = digest(image.bytes);
+          const existing = this.db.attachmentByDigest(taskId, hash);
           if (existing && existing.mediaType !== image.mediaType) throw new ApplicationError("bad_request", "This content was already attached with a different media type");
           if (existing && existing.expiredAt === null) {
             try {
               this.read(taskId, existing.id);
               this.db.setAttachmentLifecycle(existing.id, null, null);
-              return reference(existing, image.image);
+              return existing;
             } catch (error) { if (!(error instanceof ApplicationError)) throw error; }
           }
           this.assertCapacity(image.bytes.length);
           const record: AttachmentRecord = existing ?? { id: randomUUID(), taskId, mediaType: image.mediaType,
-            size: image.bytes.length, digest: image.digest, unusedSince: null, expiredAt: null };
+            size: image.bytes.length, digest: hash, unusedSince: null, expiredAt: null };
           const path = join(this.directory, record.id);
           if (!existing) created.push(path);
           writePrivateFileAtomic(path, image.bytes);
           if (existing) this.db.setAttachmentLifecycle(existing.id, null, null);
           else this.db.insertAttachment(record);
-          return reference(record, image.image);
+          return record;
         });
-        let offset = 0;
-        const attachments = normalized.map(image => {
-          const ref = refs[offset++];
-          if (!image.video) return ref;
-          return { ...ref, video: { duration: image.video.duration,
-            frames: image.video.frames.map(frame => ({ ...refs[offset++], timestamp: frame.timestamp })) } };
-        });
-        for (const path of deliveryPaths ?? []) this.db.registerDeliveredImage(taskId, path, attachments[0].id);
-        return attachments;
+        for (const path of deliveryPaths ?? []) this.db.registerDeliveredImage(taskId, path, records[0].id);
+        return records;
       });
     } catch (error) {
       for (const path of created) this.remove(path);
@@ -83,7 +91,7 @@ export class LocalAttachmentFiles implements AttachmentContentStorage, Attachmen
     try {
       fd = openSync(join(this.directory, record.id), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       const stat = fstatSync(fd);
-      if (!stat.isFile() || stat.size !== record.size || stat.size > (record.mediaType === FILE_MEDIA_TYPE ? INPUT_FILE_POLICY.maxBytes : isVideoMediaType(record.mediaType) ? INPUT_VIDEO_POLICY.maxBytes : INPUT_IMAGE_POLICY.maxBytes)) throw new Error("Invalid stored attachment");
+      if (!stat.isFile() || stat.size !== record.size || stat.size > (record.mediaType === FILE_MEDIA_TYPE ? INPUT_FILE_POLICY.maxBytes : isVideoMediaType(record.mediaType) ? INPUT_VIDEO_POLICY.maxBytes : MAX_IMAGE_BYTES)) throw new Error("Invalid stored attachment");
       const bytes = readFileSync(fd);
       if (digest(bytes) !== record.digest || (record.mediaType !== FILE_MEDIA_TYPE && (isVideoMediaType(record.mediaType) ? videoMediaType(bytes) : rasterMediaType(bytes)) !== record.mediaType)) throw new Error("Invalid stored attachment");
       return { bytes, mediaType: record.mediaType };

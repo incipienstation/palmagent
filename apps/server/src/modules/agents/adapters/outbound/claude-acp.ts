@@ -1,3 +1,4 @@
+import { rasterImage } from "../../../../kernel/raster-image.js";
 import { randomUUID } from "node:crypto";
 import { acpPromptContent, startAcpProcess, type AcpBridge } from "./acp-process.js";
 import { client, type ContentBlock, type NewSessionRequest } from "@agentclientprotocol/sdk";
@@ -64,6 +65,10 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
         if (awaitingCompactReading && update.used === 0) return;
         awaitingCompactReading = false;
         emit({ taskId, sessionId, kind: "status", payload: contextUsageStatus(update.used, update.size) });
+      }
+      if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "image") {
+        const image = rasterImage(update.content.mimeType, update.content.data);
+        if (image) emit({ taskId: args.taskId, sessionId, kind: "output_image", payload: { ...image, source: "message" } });
       }
       if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "text") {
         emit({ taskId, sessionId, kind: "assistant_text", payload: { text: update.content.text, messageId: messageId ?? update.messageId ?? undefined } });

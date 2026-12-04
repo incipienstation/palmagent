@@ -8,7 +8,7 @@ import { Hono } from "hono";
 import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query, params } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
-import { TaskPreviewQuerySchema } from "@palmagent/shared/requests";
+import { TaskImageQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
 import { SideChatSendSchema, SideChatSessionSchema } from "@palmagent/shared";
 
 export function taskRoutes({ service, admission }: Pick<HttpDependencies, "service"> & { admission?: UpdateAdmission }) {
@@ -92,12 +92,13 @@ export function taskRoutes({ service, admission }: Pick<HttpDependencies, "servi
       const bytes = await service.readTaskVisualization(c.req.valid("param").id, c.req.valid("query").path);
       return c.body(new Uint8Array(bytes), 200, { "Content-Type": "text/html; charset=utf-8" });
     })
-    .get("/:id/image", params(IdParamsSchema), query(TaskPreviewQuerySchema), async (c) => {
+    .get("/:id/image", params(IdParamsSchema), query(TaskImageQuerySchema), async (c) => {
       c.header("Cache-Control", "no-store");
       c.header("X-Content-Type-Options", "nosniff");
       c.header("Cross-Origin-Resource-Policy", "same-origin");
       c.header("Content-Security-Policy", "default-src 'none'; sandbox");
-      const image = await service.readTaskImage(c.req.valid("param").id, c.req.valid("query").path);
+      const { path, message } = c.req.valid("query");
+      const image = await service.readTaskImage(c.req.valid("param").id, path, message);
       return c.body(new Uint8Array(image.bytes), 200, { "Content-Type": image.mediaType });
     })
     .get("/:id/account-limits", params(IdParamsSchema), async (c) => {

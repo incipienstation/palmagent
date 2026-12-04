@@ -176,8 +176,13 @@ test("Codex custom tool image output is imported once and remains visible after 
   const f = setup(t);
   appendFileSync(f.transcript, line({ type: "response_item", payload: { type: "custom_tool_call_output", call_id: "image-call",
     output: [{ type: "input_text", text: "Script completed" }, { type: "input_image", image_url: `data:image/png;base64,${png}` }] } }));
+  const savedPath = join(f.cwd, "answer.png");
+  appendFileSync(f.transcript, line({ type: "event_msg", payload: { type: "image_generation_end", status: "completed", saved_path: savedPath } }));
+  appendFileSync(f.transcript, line({ type: "event_msg", payload: { type: "item_completed", item: {
+    type: "Extension", kind: "image_gen.generation", status: "completed", result: png,
+  } } }));
   const synced = synchronizeSession(f.task);
-  assert.deepEqual(synced.events.map(event => event.kind), ["tool_result", "output_image"]);
+  assert.deepEqual(synced.events.map(event => event.kind), ["tool_result", "output_image", "output_image", "output_image"]);
   assert.equal(JSON.stringify(synced.events[0]).includes(png), false);
   const path = join(f.dir, "state.db");
   const db = new Db(path);
@@ -189,8 +194,10 @@ test("Codex custom tool image output is imported once and remains visible after 
   } finally { db.close(); }
   const reopened = new Db(path);
   try {
-    assert.deepEqual(reopened.eventsAfterSeq(f.task.taskId, 0).map(row => row.event.kind), ["tool_result", "output_image"]);
+    assert.deepEqual(reopened.eventsAfterSeq(f.task.taskId, 0).map(row => row.event.kind), ["tool_result", "output_image", "output_image", "output_image"]);
     assert.deepEqual(reopened.eventsAfterSeq(f.task.taskId, 0)[1].event.payload, { mediaType: "image/png", data: png, width: 1, height: 1, tool_use_id: "image-call" });
+    assert.deepEqual(reopened.eventsAfterSeq(f.task.taskId, 0)[2].event.payload, { source: "message", path: savedPath });
+    assert.deepEqual(reopened.eventsAfterSeq(f.task.taskId, 0)[3].event.payload, { mediaType: "image/png", data: png, width: 1, height: 1, source: "message" });
     assert.equal(synchronizeSession(reopened.getTask(f.task.taskId)!).events.length, 0);
   } finally { reopened.close(); }
 });

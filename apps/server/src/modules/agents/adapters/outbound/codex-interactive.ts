@@ -1,3 +1,4 @@
+import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { CLI_DEFAULT_PERMISSION, TURN_RESULT_MISSING, codexSandbox, sampledAgentInput } from "@palmagent/shared";
 import type { AgentEventKind, AgentEventPayloads } from "@palmagent/shared";
 import type { InputAttachment, QuestionRequest } from "@palmagent/shared";
@@ -139,6 +140,11 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
         break;
       case "item/completed": {
         const item = p.item;
+        if (item?.type === "imageGeneration") {
+          const image = codexGeneratedImage(item);
+          if (image) event("output_image", image, seq);
+          break;
+        }
         if (item?.type === "contextCompaction") compactionCompleted = true;
         if (item?.type === "userMessage" && item.clientId) delivery(item.clientId, seq);
         else if (item?.type === "agentMessage") event("status", { subtype: "assistant_message", messageId: item.id,

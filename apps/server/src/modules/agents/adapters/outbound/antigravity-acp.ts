@@ -1,3 +1,4 @@
+import { rasterImage } from "../../../../kernel/raster-image.js";
 import { client, type NewSessionResponse, type ResumeSessionResponse, type PromptResponse } from "@agentclientprotocol/sdk";
 import { CLI_DEFAULT_PERMISSION, TURN_RESULT_MISSING, contextUsageStatus, normalizePermission } from "@palmagent/shared";
 import type { AgentRunner } from "../../application/ports/outbound/provider-process.js";
@@ -40,6 +41,10 @@ export const antigravityRunner: AgentRunner = {
         switch (update.sessionUpdate) {
           case "agent_message_chunk":
             delivered();
+            if (update.content.type === "image") {
+              const image = rasterImage(update.content.mimeType, update.content.data);
+              if (image) emit({ taskId: args.taskId, sessionId, kind: "output_image", payload: { ...image, source: "message" } });
+            }
             if (update.content.type === "text") emit({ taskId, sessionId, kind: "assistant_text",
               payload: { text: update.content.text, messageId: update.messageId ?? undefined } });
             break;

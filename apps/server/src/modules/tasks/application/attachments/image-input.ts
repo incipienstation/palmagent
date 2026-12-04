@@ -3,7 +3,7 @@ import type { InputAttachment } from "@palmagent/shared";
 import { rasterImage } from "./output-images.js";
 import { ApplicationError } from "../../../../kernel/errors.js";
 
-import { base64ByteLength } from "./binary.js";
+import { base64ByteLength } from "../../../../kernel/binary.js";
 import { videoAttachment } from "./video-input.js";
 
 const MAX_BYTES = INPUT_IMAGE_POLICY.maxBytes;

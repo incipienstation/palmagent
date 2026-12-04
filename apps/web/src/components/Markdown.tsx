@@ -1,20 +1,39 @@
 import { ScrollArea } from "./ui/scroll-area";
-import { memo, useContext, type ReactNode } from "react";
+import { createContext, memo, useContext, type ReactNode } from "react";
 import { cjk } from "@streamdown/cjk";
 import { Streamdown, type Components, type ExtraProps } from "streamdown";
 import remarkGfm from "remark-gfm";
-import { isLocalImageLink, markdownUrlTransform, previewSource } from "../image-source";
-import { ImageLinkContext, ImagePreview, ImageTaskContext } from "./ImagePreview";
+import { imagePathSource, imageSource, localImagePath, isLocalImageLink, markdownUrlTransform, previewSource } from "../image-source";
+import { ImageLinkContext, ImagePreview, ImageTaskContext, ImageMessageContext, ImageWorkspaceContext } from "./ImagePreview";
 import { taskFileLink } from "../task-file-link";
 import { Dialog, DialogTrigger } from "./ui/dialog";
 import { TaskFileViewer } from "./TaskFileViewer";
 import { MermaidBlock } from "./MermaidBlock";
 import { visualizeMarkers } from "../visualize-markers";
 import { VisualizationPreview } from "./VisualizationPreview";
+import { linkedImagePreviews } from "../linked-image-previews";
 import { CodeBlock } from "./CodeBlock";
 
-function MarkdownLink({ href, children }: { href?: string; children?: ReactNode } & ExtraProps) {
+const GeneratedImages = createContext<readonly { path: string; key: number }[] | undefined>(undefined);
+
+function useGeneratedImage(src: string | undefined) {
+  const images = useContext(GeneratedImages);
+  const path = src && images?.length ? localImagePath(imageSource(src)) : undefined;
+  const workspace = useContext(ImageWorkspaceContext);
+  const absolute = path && workspace && src && isLocalImageLink(src) && !path.startsWith("/")
+    ? workspace.replace(/\/$/, "") + "/" + path.replace(/^(?:\.\/)+/, "") : path;
+  return images?.find(image => image.path === absolute);
+}
+
+function MarkdownImage({ src, alt, title }: { src?: string; alt?: string; title?: string } & ExtraProps) {
+  const generated = useGeneratedImage(src);
+  return generated ? <>{alt}</> : <ImagePreview src={src} alt={alt} title={title} />;
+}
+
+function MarkdownLink({ href, children, node }: { href?: string; children?: ReactNode } & ExtraProps) {
   const taskId = useContext(ImageTaskContext);
+  const message = useContext(ImageMessageContext);
+  const generated = useGeneratedImage(href);
   const image = !!href && !!taskId && isLocalImageLink(href);
   const file = href && taskId && !image ? taskFileLink(href) : undefined;
   const className = "text-primary underline underline-offset-2 [overflow-wrap:anywhere]";
@@ -24,11 +43,13 @@ function MarkdownLink({ href, children }: { href?: string; children?: ReactNode 
       <TaskFileViewer taskId={taskId} path={file.path} line={file.line} />
     </Dialog></ImageLinkContext.Provider>;
   }
-  const target = image ? previewSource(href, taskId) : href;
-  return <ImageLinkContext.Provider value={true}>
+  const target = image ? previewSource(generated ? imagePathSource(generated.path) : href, taskId, generated?.key ?? message) : href;
+  return <><ImageLinkContext.Provider value={true}>
     <a href={target} target="_blank" rel="noopener noreferrer"
       className={className}>{children}</a>
-  </ImageLinkContext.Provider>;
+  </ImageLinkContext.Provider>
+    {image && !generated && node?.properties.previewImage === true && <ImagePreview src={href} alt={typeof children === "string" ? children : "Linked image"} />}
+  </>;
 }
 
 // Element → token-styled renderer for assistant prose — the one place we parse
@@ -39,7 +60,7 @@ function MarkdownLink({ href, children }: { href?: string; children?: ReactNode 
 // both Just Work, matching the surrounding event log. Defined at module scope so
 // the object identity is stable across renders (keeps the memo below effective).
 const COMPONENTS = {
-  img: ({ src, alt, title }) => <ImagePreview key={src} src={src} alt={alt} title={title} />,
+  img: MarkdownImage,
   h1: ({ children }) => <h1 className="mt-3 mb-1.5 text-[17px] font-semibold text-strong">{children}</h1>,
   h2: ({ children }) => <h2 className="mt-3 mb-1.5 text-[16px] font-semibold text-strong">{children}</h2>,
   h3: ({ children }) => <h3 className="mt-2.5 mb-1 text-[15px] font-semibold text-strong">{children}</h3>,
@@ -99,14 +120,14 @@ const COMPONENTS = {
 // literal text and all URLs still pass through Palmagent's protocol policy.
 const STREAMDOWN_PLUGINS = { cjk };
 const REMARK_PLUGINS = [remarkGfm];
-const REHYPE_PLUGINS = [visualizeMarkers];
+const REHYPE_PLUGINS = [visualizeMarkers, linkedImagePreviews];
 // Static messages render as one document; streaming block segmentation is unused.
 const staticDocument = (markdown: string) => [markdown];
 
-export const Markdown = memo(function Markdown({ children, streaming = false, caret = false }: {
-  children: string; streaming?: boolean; caret?: boolean;
+export const Markdown = memo(function Markdown({ children, streaming = false, caret = false, generatedImages }: {
+  children: string; streaming?: boolean; caret?: boolean; generatedImages?: { path: string; key: number }[];
 }) {
-  return <Streamdown
+  return <GeneratedImages.Provider value={generatedImages}><Streamdown
     mode={streaming ? "streaming" : "static"}
     isAnimating={streaming}
     parseIncompleteMarkdown={streaming}
@@ -119,5 +140,5 @@ export const Markdown = memo(function Markdown({ children, streaming = false, ca
     components={COMPONENTS}
     controls={false}
     className="min-w-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
-  >{children}</Streamdown>;
+  >{children}</Streamdown></GeneratedImages.Provider>;
 });

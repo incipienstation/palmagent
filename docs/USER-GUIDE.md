@@ -299,19 +299,22 @@ transcript. Raw resume commands can still open an independent writer; use the co
 session's terminal command to join its server.
 
 Codex environment updates are retained as execution records and hidden from conversation
-messages. A task with a registered provider session can preview raster images and
-self-contained HTML directly from its session output directory. Codex uses
-`generated_images/<thread-id>/` under its provider home. Claude Code uses
-`<session-id>/tool-results/` beside its project transcript. These previews read the
-original file when opened and require sign-in. Workspace previews also remain available.
+messages. Completed Codex image generation results appear in the conversation. A reply can also
+link to a PNG, JPEG, GIF, or WebP file, for example `[Screenshot](screenshots/result.png)`.
+Palmagent shows the picture inline and opens a larger viewer when selected. The first successful
+preview of a local image (up to 5 MiB) keeps a copy with that reply under the task's attachment
+retention policy. Later replies can link to a new version at the same path.
 
-Agents can use the **deliver-image** skill to return a PNG, JPEG, GIF, or WebP
-from a temporary directory (up to 4.5 MiB). Delivery stores a copy with the task.
-The image opens inline and in the viewer after the source is removed, subject to
-the task's attachment retention policy. The CLI returns a stable link for each
-version. An original path link keeps the first version delivered at that path.
+Local previews can read the workspace or the task's registered session output directory.
+Codex uses `generated_images/<thread-id>/` under its provider home. Claude Code uses
+`<session-id>/tool-results/` beside its project transcript. Self-contained HTML previews
+read the original file when opened. Both kinds of preview require sign-in.
 
-Structured tool image outputs stay inside Trace. Expand a step to inspect its images.
+To keep an image before its first preview or deliver one from a separate temporary directory,
+the **deliver-image** skill can attach it explicitly (up to 4.5 MiB). Existing delivery links
+keep their original version.
+
+Images inspected by tools stay inside Trace. Expand a step to inspect its images.
 PNG, JPEG, WebP, and GIF data are supported (up to 5 MiB each, four images per event).
 Unsupported formats remain a text notice. Arbitrary filesystem paths in tool output are not served.
 

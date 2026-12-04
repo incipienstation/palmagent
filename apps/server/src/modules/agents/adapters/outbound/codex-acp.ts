@@ -1,3 +1,5 @@
+import { rasterImage } from "../../../../kernel/raster-image.js";
+import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { pathToFileURL } from "node:url";
 import { client, type ContentBlock, type NewSessionResponse, type ResumeSessionResponse, type SessionUpdate } from "@agentclientprotocol/sdk";
 import { codexSandbox, sampledAgentInput, TURN_RESULT_MISSING, type InputAttachment, type SkillSelection } from "@palmagent/shared";
@@ -52,17 +54,30 @@ function start(bridge: AcpBridge, executable: string, args: StartArgs, emit: Emi
   let deadline: NodeJS.Timeout | undefined;
   let pending = false, uncertain = false;
   let supportsSteer = false;
+  const imageGenerations = new Set<string>();
   const terminalOutput = new Map<string, string>();
   const delivered = (messageId: string) => event("status", { subtype: "message_delivered", messageId });
 
   function update(value: SessionUpdate) {
     switch (value.sessionUpdate) {
       case "agent_message_chunk":
+        if (value.content.type === "image") {
+          const image = rasterImage(value.content.mimeType, value.content.data);
+          if (image) emit({ taskId: args.taskId, sessionId, kind: "output_image", payload: { ...image, source: "message" } });
+        }
         if (value.content.type === "text") emit({ taskId: args.taskId, sessionId, kind: "assistant_text",
           payload: { text: value.content.text, messageId: value.messageId ?? undefined } });
         break;
       case "tool_call":
       case "tool_call_update": {
+        if (value.sessionUpdate === "tool_call" && value.kind === "other" && value.title === "Image generation") imageGenerations.add(value.toolCallId);
+        if ((value.status === "completed" || value.status === "failed") && imageGenerations.delete(value.toolCallId)) {
+          const output = value.rawOutput;
+          const image = value.status === "completed" && output !== null && typeof output === "object" ? codexGeneratedImage(output) : undefined;
+          if (image) emit({ taskId: args.taskId, sessionId, kind: "output_image", payload: image });
+          event("tool_result", { tool_use_id: value.toolCallId, is_error: value.status === "failed" });
+          break;
+        }
         const delta = value._meta?.terminal_output_delta as { data?: unknown } | undefined;
         if (typeof delta?.data === "string") {
           const previous = terminalOutput.get(value.toolCallId) ?? "";
