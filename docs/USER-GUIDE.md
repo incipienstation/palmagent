@@ -70,7 +70,7 @@ applies when you send the next message while idle.
 The account next to the Space receives the first message and every later turn in that task.
 Open it to choose Codex, Claude, or Antigravity, then an account. A single available account is
 selected for you. With several accounts, choose one or explicitly set a default for that tool
-in **Settings → Space settings**. An unavailable default requires another choice. **Session details**
+by choosing the Space under **Settings → Space settings**. An unavailable default requires another choice. **Session details**
 shows the account used at task creation.
 
 In **Settings → Coding accounts**, give each existing login profile a distinct name. For another
@@ -162,8 +162,8 @@ another name. If that lookup is unavailable, it uses the cached remote default,
 then the current checkout. Detection uses locally available commits; it does not
 fetch branches. An explicit value overrides detection.
 
-Open a Git Space and choose **Space details (…) → Base branch** to change its
-starting point. You can also edit it under **Settings → Space settings**.
+Open a Git Space and choose **Space details (…) → Space settings** to edit its
+base branch and default accounts. You can also select the Space from **Settings → Space settings**.
 Enter a locally available branch or Git ref, such as `develop` or
 `origin/develop`. The saved choice is preserved across restarts and registration.
 Changes apply to future isolated tasks and routine runs. Existing tasks and the

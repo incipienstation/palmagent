@@ -8,6 +8,17 @@ for (const viewport of [{ width: 360, height: 780 }]) {
     await page.setViewportSize(viewport);
     const state = structuredClone(repos);
     const writes: unknown[] = [];
+    const defaults: Record<string, Record<string, string>> = {};
+    await page.route("**/api/settings/accounts", async route => {
+      if (route.request().method() === "PATCH") {
+        const change = route.request().postDataJSON();
+        expect(change).toEqual({ action: "default", agent: "codex", repoId: "repo-app", id: "personal" });
+        defaults["repo-app"] = { codex: "personal" };
+      }
+      await route.fulfill({ json: { writable: true, defaults, accounts: [
+        { id: "personal", agent: "codex", name: "Personal", available: true, enabled: true },
+      ] } });
+    });
     await page.route("**/api/repos", route => route.fulfill({ json: { repos: state } }));
     await page.route("**/api/repos/repo-app", async route => {
       const body = route.request().postDataJSON(); writes.push(body);
@@ -22,6 +33,12 @@ for (const viewport of [{ width: 360, height: 780 }]) {
     };
     await page.goto("/#/spaces/repo-app");
     await page.getByRole("button", { name: "Space details" }).click();
+    const shortcut = page.getByRole("button", { name: "Space settings", exact: true });
+    await shortcut.click();
+    const account = page.getByRole("combobox", { name: "Codex default account" });
+    await account.click();
+    await page.getByRole("option", { name: "Personal" }).click();
+    await expect(account).toContainText("Personal");
     const form = page.getByRole("form", { name: "Base branch for sample-app" });
     const input = form.getByLabel("Base branch", { exact: true });
     const save = form.getByRole("button", { name: "Save base branch" });
@@ -30,7 +47,12 @@ for (const viewport of [{ width: 360, height: 780 }]) {
     await input.fill("missing"); await save.click();
     await expect(form.getByRole("alert")).toContainText("existing local Git commit");
     await expect(input).toHaveValue("missing");
-    await input.fill("develop"); await save.click();
+    await input.fill("develop");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(shortcut).toBeFocused();
+    await shortcut.click();
+    await expect(input).toHaveValue("develop");
+    await save.click();
     await expect(form.getByRole("status")).toContainText("Saved");
     await expect(save).toBeDisabled();
     expect(writes).toEqual([{ defaultBaseRef: "missing" }, { defaultBaseRef: "develop" }]);
@@ -39,8 +61,14 @@ for (const viewport of [{ width: 360, height: 780 }]) {
     await page.reload();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await open();
-    await expect(page.getByRole("form", { name: "Base branch for notes" })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "Codex default account" })).toHaveCount(0);
+    await captureForReview(page, `space-list-${viewport.width}.png`);
+    const row = page.getByRole("button", { name: /sample-app.*develop/ });
+    await row.click();
+    await expect(account).toContainText("Personal");
     await expect(input).toHaveValue("develop");
+    await page.keyboard.press("Escape");
+    await expect(row).toBeFocused();
     await page.getByRole("button", { name: "Back to settings", exact: true }).click();
     await expect(page.getByRole("button", { name: "Space settings", exact: true })).toBeFocused();
   });
@@ -61,7 +89,10 @@ test("Space details keeps a blocked Space open and returns to Spaces after remov
   await page.goto("/#/spaces/repo-notes");
   await page.getByRole("button", { name: "Space details" }).click();
   const details = page.getByRole("dialog", { name: "notes", exact: true });
-  await expect(details.getByLabel("Base branch", { exact: true })).toHaveCount(0);
+  await details.getByRole("button", { name: "Space settings", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Codex default account" })).toBeVisible();
+  await expect(page.getByLabel("Base branch", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   const remove = details.getByRole("button", { name: "Remove Space" });
   const confirm = page.getByRole("alertdialog", { name: "Remove notes from Spaces?" });
   await remove.click();

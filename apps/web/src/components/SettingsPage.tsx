@@ -1,8 +1,8 @@
 import { CodingAccounts } from "./CodingAccounts";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { Activity, ArrowLeft, ArrowUpCircle, UsersRound, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
-import { Button, IconButton } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Activity, ArrowUpCircle, UsersRound, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -22,7 +22,7 @@ import { useUpdateState } from "../update-state";
 import { PushToggle } from "./PushToggle";
 import { RepoSettings } from "./RepoSettings";
 import { SecuritySettings } from "./SecuritySettings";
-import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsPanel } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
 import { SpaceSettings } from "./SpaceSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
 import { UpdateSettings } from "./UpdateSettings";
@@ -56,10 +56,8 @@ export function SettingsPage({ open, onOpenChange, onCloseAutoFocus }: {
     <DialogContent layout="page" showClose={false} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}
       onOpenAutoFocus={event => { event.preventDefault(); title.current?.focus({ preventScroll: true }); }}
       onEscapeKeyDown={event => { if (!home) { event.preventDefault(); setSection("general"); } }}>
-      <header className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center px-3 pt-[var(--safe-top)]">
-        <IconButton aria-label={home ? "Close settings" : "Back to settings"} onClick={() => home ? onOpenChange(false) : setSection("general")}><ArrowLeft /></IconButton>
-        <DialogTitle ref={title} tabIndex={-1} className="py-4 text-center text-lg font-semibold outline-none">{titles[section]}</DialogTitle>
-      </header>
+      <SettingsPageHeader title={titles[section]} titleRef={title} backLabel={home ? "Close settings" : "Back to settings"}
+        onBack={() => home ? onOpenChange(false) : setSection("general")} />
       <SettingsPanels section={section} link={(key, Icon, value) =>
         <SettingsAction ref={node => { links.current[key] = node; }} icon={Icon} detail={value} aria-label={titles[key]}
           onClick={() => setSection(key)}>{titles[key]}</SettingsAction>} />

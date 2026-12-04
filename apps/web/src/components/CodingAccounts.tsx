@@ -77,18 +77,22 @@ export function CodingAccounts() {
 export function SpaceAccounts({ repoId }: { repoId: string }) {
   const query = useTaskAccounts();
   const save = useChangeAccount();
-  if (!query.data) return query.error ? <Alert variant="destructive">{query.error.message}</Alert> : null;
+  if (!query.data) return query.error ? <Alert variant="destructive">{query.error.message}</Alert> : <p role="status">Loading default accounts…</p>;
   const { accounts, defaults, writable } = query.data;
-  return <SettingsGroup label="Default accounts">{AGENT_KINDS.map(agent => {
+  return <SettingsGroup label="Default accounts"><SettingsCard>{AGENT_KINDS.map((agent, index) => {
     const selected = defaults[repoId]?.[agent];
-    return <SettingsField key={agent}><span>{AGENT_NAMES[agent]}</span>
+    return <Fragment key={agent}>
+      {index > 0 && <Separator />}
       <Select disabled={!writable || save.isPending} value={selected ?? "unset"} onValueChange={id => save.mutate({ action: "default", repoId, agent, id: id === "unset" ? null : id })}>
-        <SelectTrigger className="w-1/2" aria-label={`${AGENT_NAMES[agent]} default account`}><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-12 gap-3 rounded-xl bg-transparent px-0 text-base" aria-label={`${AGENT_NAMES[agent]} default account`}>
+          <span className="flex-1 text-left">{AGENT_NAMES[agent]}</span>
+          <span className="max-w-1/2 text-sm text-muted-foreground"><SelectValue /></span>
+        </SelectTrigger>
         <SelectContent><SelectGroup><SelectItem value="unset">Not set</SelectItem>
           {accounts.filter(a => a.agent === agent && (a.enabled && a.available || a.id === selected)).map(a =>
             <SelectItem key={a.id} value={a.id} disabled={!a.enabled || !a.available}>{a.name}{!a.enabled || !a.available ? " · Unavailable" : ""}</SelectItem>)}
         </SelectGroup></SelectContent>
       </Select>
-    </SettingsField>;
-  })}{save.error && <Alert variant="destructive">{save.error.message}</Alert>}</SettingsGroup>;
+    </Fragment>;
+  })}</SettingsCard>{save.error && <Alert variant="destructive">{save.error.message}</Alert>}</SettingsGroup>;
 }
