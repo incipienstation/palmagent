@@ -135,7 +135,8 @@ test.describe("desktop navigation", () => {
     const sidebar = page.getByRole("complementary", { name: "Space navigation" });
     const menu = page.getByRole("button", { name: "Open navigation" });
     const message = page.getByRole("textbox", { name: "Message", exact: true });
-    await message.fill("Keep draft while resizing");
+    const draft = "Keep draft while resizing";
+    await message.fill(draft);
     const original = await message.elementHandle();
     await sidebar.getByRole("button", { name: "Collapse navigation" }).click();
     await page.setViewportSize({ width: 767, height: 900 });
@@ -145,7 +146,9 @@ test.describe("desktop navigation", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(sidebar).toHaveCount(0);
     await expect(menu).toBeFocused();
-    await message.fill("Still editable after resize");
+    await expect(message).toHaveValue(draft);
+    await message.press("End");
+    await message.pressSequentially(" and editing");
     await menu.click();
     await expect(sidebar).toBeVisible();
     await assertViewportLocked(page);
@@ -156,11 +159,11 @@ test.describe("desktop navigation", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(sidebar.getByRole("button", { name: "Collapse navigation" })).toBeFocused();
-    await expect(message).toHaveValue("Still editable after resize");
+    await expect(message).toHaveValue(`${draft} and editing`);
     expect(await message.evaluate((el, old) => el === old, original)).toBe(true);
     await message.focus();
     await page.keyboard.type("!");
-    await expect(message).toHaveValue("Still editable after resize!");
+    await expect(message).toHaveValue(`${draft} and editing!`);
     await page.setViewportSize({ width: 360, height: 780 });
     await expect(message).toBeFocused();
     // The viewport bridge updates its height on the next animation frame.
