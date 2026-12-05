@@ -1,15 +1,15 @@
 import { Pending } from "@/components/ui/spinner";
-import { ROUTINE_POLICY, routineRunReason } from "@palmagent/shared";
+import { AGENT_NAMES, ROUTINE_POLICY, routineRunReason } from "@palmagent/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRepos } from "../hooks/useRepos";
 import { useRoutines } from "../hooks/useRoutines";
 import { useActionState } from "../action-state";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AgentKind, Permission, Routine, RoutinePreset, RoutineRun } from "@palmagent/shared";
-import { CalendarClock, ChevronRight, MoreHorizontal, Play, Plus, Square, Trash2, X } from "lucide-react";
+import { CalendarClock, CalendarDays, Clock, Folder, SlidersHorizontal, Terminal, MoreHorizontal, Play, Plus, Square, Trash2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { Field, FieldLabel, FieldDescription } from "@/components/ui/field";
+import { FieldLabel, FieldDescription } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -34,14 +34,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsSelectRow } from "./SettingsLayout";
+import { Sheet, SheetTrigger } from "./ui/sheet";
+import { SelectItem } from "./ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -55,7 +50,7 @@ import { navigate } from "../router";
 import { AppBar, AppShell } from "./AppShell";
 import { SpaceSelectOptions } from "./SpaceSelectOptions";
 import { EmptyState } from "./EmptyState";
-import { AgentSettings, selectablePermission } from "./AgentSettings";
+import { AgentSettingsSheetContent, permissionLabel, selectablePermission } from "./AgentSettings";
 
 // Routines: recurring agent tasks or scripts, with shared cadence and history.
 
@@ -105,13 +100,13 @@ function fmtTime(ms?: number): string {
 function fmtNext(ms?: number): string {
   if (!ms) return "—";
   const diff = ms - Date.now();
-  if (diff <= 0) return "due now";
+  if (diff <= 0) return "Due now";
   const mins = Math.round(diff / 60_000);
-  if (mins < 1) return "in <1m";
-  if (mins < 60) return `in ${mins}m`;
+  if (mins < 1) return "Next in <1m";
+  if (mins < 60) return `Next in ${mins}m`;
   const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `in ${hrs}h`;
-  return fmtTime(ms);
+  if (hrs < 24) return `Next in ${hrs}h`;
+  return `Next ${fmtTime(ms)}`;
 }
 
 function RoutineRow({ r, action, saving, stale, onToggle, onRun, onStop, onDelete }: {
@@ -146,17 +141,15 @@ function RoutineRow({ r, action, saving, stale, onToggle, onRun, onStop, onDelet
       <li>
         <div className="flex items-center gap-1">
           <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="h-auto min-h-14 min-w-0 flex-1 justify-start gap-2 rounded-lg px-2 py-2 text-left"
+            <SettingsAction icon={r.kind === "script" ? Terminal : CalendarClock}
+              className="h-auto min-h-14 min-w-0 flex-1 justify-start gap-2 px-0 py-2 font-normal"
               id={`routine-row-${r.id}`} aria-describedby={`schedule-${r.id}`} aria-label={`Details and history for ${title}`}>
-              <ChevronRight aria-hidden className="text-muted-foreground group-aria-expanded/button:rotate-90" />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5 whitespace-normal">
-                <span className="line-clamp-2 break-words text-[15px] leading-5">{title}</span>
-                <span id={`schedule-${r.id}`} className="flex flex-wrap gap-x-2 text-xs font-normal text-muted-foreground">
-                  <span className={cn(r.preset === "custom" && "font-mono")}>{scheduleLabel(r)}</span>
-                  {r.enabled && r.preset !== "manual" && r.nextRunAt && <span>Next {fmtNext(r.nextRunAt)}</span>}
-                </span>
+              <span className="line-clamp-2">{title}</span>
+              <span id={`schedule-${r.id}`} className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                <span className={cn(r.preset === "custom" && "font-mono")}>{scheduleLabel(r)}</span>
+                {r.enabled && r.preset !== "manual" && r.nextRunAt && <span>{fmtNext(r.nextRunAt)}</span>}
               </span>
-            </Button>
+            </SettingsAction>
           </CollapsibleTrigger>
           <Switch checked={r.enabled} aria-busy={saving} onCheckedChange={onToggle} disabled={busy || stale}
             aria-label={`Enabled for ${title}`} />
@@ -207,9 +200,9 @@ function RoutineRow({ r, action, saving, stale, onToggle, onRun, onStop, onDelet
             {stale ? "Refresh to check schedule" : <Pending>{saving ? "Saving schedule…" : action === "run" ? "Requesting run…" : "Stopping script…"}</Pending>}
           </p>
         )}
-        <CollapsibleContent className="flex min-w-0 flex-col gap-2 px-2 pb-3 sm:pl-8">
+        <CollapsibleContent className="flex min-w-0 flex-col gap-2 border-t border-border py-3">
           <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-            <span>{r.kind === "script" ? "Script" : r.agent}</span>
+            <span>{r.kind === "script" ? "Script" : AGENT_NAMES[r.agent]}</span>
             {r.lastRunAt && <span>Last run {fmtTime(r.lastRunAt)}</span>}
           </p>
           <p className={cn("whitespace-pre-wrap break-words text-sm", r.kind === "script" && "font-mono")}>{content}</p>
@@ -223,30 +216,23 @@ function RoutineRow({ r, action, saving, stale, onToggle, onRun, onStop, onDelet
             {history !== null && (history.length === 0 ? (
               <span className="text-[12.5px] text-faint">No runs yet.</span>
             ) : (
-              history.map((run) => (
-                <div key={run.id} className="min-w-0">
-                  <button
-                    type="button"
-                    disabled={!run.taskId}
-                    onClick={() => run.taskId && navigate(`/task/${encodeURIComponent(run.taskId)}`)}
-                    className="flex min-h-11 w-full items-center gap-2 text-left text-[12.5px] disabled:cursor-default"
-                  >
-                    <span
-                      className={
-                        "size-1.5 shrink-0 rounded-full " +
-                        (["failed", "interrupted"].includes(run.status) ? "bg-destructive" : "bg-muted-foreground")
-                      }
-                    />
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">{run.status === "skipped" && routineRunReason(run) === "missed_while_down" ? "Skipped (server was down)" : RUN_LABEL[run.status]}</span>
-                    <span className="shrink-0 text-faint">{fmtTime(run.firedAt)}</span>
-                    {run.taskId && <ChevronRight className="size-3.5 shrink-0 text-faint" />}
-                  </button>
+              history.map(run => {
+                const status = run.status === "skipped" && routineRunReason(run) === "missed_while_down" ? "Skipped (server was down)" : RUN_LABEL[run.status];
+                const time = fmtTime(run.firedAt);
+                const taskId = run.taskId;
+                return <div key={run.id} className="min-w-0 border-t border-border py-1">
+                  {taskId ? <SettingsAction icon={Clock} detail={time} onClick={() => navigate(`/task/${encodeURIComponent(taskId)}`)}>
+                    {status}
+                  </SettingsAction> : <SettingsField>
+                    <span className={cn("text-sm", (run.status === "failed" || run.status === "interrupted") && "text-destructive")}>{status}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground">{time}</span>
+                  </SettingsField>}
                   {run.note && <p className="break-words text-xs text-muted-foreground">{run.note}</p>}
                   {run.exitCode !== undefined && <p className="text-xs text-muted-foreground">Exit code: {run.exitCode}</p>}
                   {run.worktreePath && <p className="break-all text-xs text-muted-foreground">Files: {run.worktreePath}</p>}
                   {run.output && <ScrollArea className="max-h-64 rounded-md bg-muted" viewportProps={{ tabIndex: 0, "aria-label": "Run output" }}><pre className="whitespace-pre-wrap break-words p-2 text-xs">{run.output}</pre></ScrollArea>}
-                </div>
-              ))
+                </div>;
+              })
             ))}
           </div>
         </CollapsibleContent>
@@ -317,7 +303,7 @@ export function RoutinesView() {
   async function create(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!repoId) return setError("Register a repo first (from the dispatch form).");
+    if (!repoId) return setError("Add a Space before creating a routine.");
     if (kind === "agent" && !prompt.trim()) return setError("Enter a prompt.");
     if (kind === "script" && !command.trim()) return setError("Enter a script command.");
     const hasTime = preset === "daily" || preset === "weekly" || preset === "weekdays";
@@ -357,7 +343,7 @@ export function RoutinesView() {
           {showForm ? <><X data-icon="inline-start" />Close</> : <><Plus data-icon="inline-start" />New routine</>}
         </Button>
       </AppBar>
-      <ScrollArea className="flex-1" viewportProps={{ ref: viewport }} contentClassName="flex flex-col gap-3 px-4 pt-2 pb-[calc(var(--safe-bottom)+24px)] md:px-6">
+      <ScrollArea className="flex-1" viewportProps={{ ref: viewport }} contentClassName="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-[calc(var(--safe-bottom)+24px)]">
         {(error || mutationError) && <Alert variant="destructive">{error || mutationError}</Alert>}
         {readError && <Alert variant="destructive"><p>{readError}</p><Button variant="outline" disabled={refreshing} onClick={() => void refresh()}>Retry routines</Button></Alert>}
         {repoError && <Alert variant="destructive"><p>{repoError}</p><Button variant="outline" disabled={reposRefreshing} onClick={() => void refreshRepos().catch(() => {})}>Retry Spaces</Button></Alert>}
@@ -374,7 +360,7 @@ export function RoutinesView() {
         {isEmpty && !showForm && <EmptyState icon={CalendarClock} title="No routines yet"
           subtitle="Schedule an agent task or a script to run on your cadence." />}
 
-        {!!routines?.length && <ul aria-label="Routines" hidden={showForm} className="divide-y divide-border/60">
+        {!!routines?.length && <SettingsCard className={showForm ? "hidden" : undefined}><ul aria-label="Routines" className="divide-y divide-border">
           {[...routines.filter(r => !createdIds.includes(r.id)), ...createdIds.flatMap(id => routines.filter(r => r.id === id))].map(r => (
             <RoutineRow key={r.id} r={r}
               action={actions.get(r.id)} saving={saving.has(r.id)} stale={stale.has(r.id)}
@@ -384,147 +370,86 @@ export function RoutinesView() {
               onDelete={() => void remove(r.id)}
             />
           ))}
-        </ul>}
+        </ul></SettingsCard>}
 
         {showForm && (
           <form aria-busy={busy} onSubmit={create}>
             <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
-              <div className="space-y-1.5">
-                <Label htmlFor="routine-space">Space</Label>
-                {/* "" guard: see DispatchForm — Radix's form-bridge select can echo
-                    a stale "" when value + items arrive in the same render. */}
-                <Select
-                  value={repoId}
-                  onValueChange={(v) => v && setRepoId(v)}
-                  disabled={reposLoading || repoList.length === 0}
-                >
-                  <SelectTrigger id="routine-space">
-                    <SelectValue
-                      placeholder={reposLoading ? <Pending>Loading Spaces</Pending> : repoList.length === 0 ? "No Spaces registered" : "Choose a Space"}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
+              <SettingsGroup label="Run">
+                <SettingsCard>
+                  <SettingsSelectRow label="Space" icon={Folder} value={repoId} onValueChange={v => v && setRepoId(v)}
+                    disabled={reposLoading || !repoList.length} placeholder={reposLoading ? <Pending>Loading Spaces</Pending> : "No Spaces registered"}>
                     <SpaceSelectOptions repos={repos} showBaseRef />
-                  </SelectContent>
-                </Select>
-              </div>
+                  </SettingsSelectRow>
+                  <Separator />
+                  <SettingsField>
+                    <span className="shrink-0">Run type</span>
+                    <ToggleGroup className="min-w-0 flex-1" type="single" value={kind} onValueChange={value => value && setKind(value as "agent" | "script")} aria-label="Run type">
+                      <ToggleGroupItem value="agent">Agent task</ToggleGroupItem>
+                      <ToggleGroupItem value="script">Script</ToggleGroupItem>
+                    </ToggleGroup>
+                  </SettingsField>
+                  <Separator />
+                  {kind === "agent" ? <>
+                    <SettingsField orientation="vertical">
+                      <FieldLabel htmlFor="routine-prompt">Prompt</FieldLabel>
+                      <Textarea id="routine-prompt" value={prompt} onChange={event => setPrompt(event.target.value)}
+                        rows={3} placeholder="What should run on this schedule?" />
+                    </SettingsField>
+                    <Separator />
+                    <Sheet repositionInputs={false} autoFocus>
+                      <SheetTrigger asChild><SettingsAction icon={SlidersHorizontal} disabled={busy}
+                        detail={<>{AGENT_NAMES[agent]}<span className="block text-xs">{permissionLabel(agent, permission)}</span></>}>Agent settings</SettingsAction></SheetTrigger>
+                      <AgentSettingsSheetContent title="Agent settings" settings={{
+                        agent, onAgentChange: setAgent, catalog, model, onModelChange: setModel, effort,
+                        onEffortChange: setEffort, permission, onPermissionChange: setPermission,
+                      }} />
+                    </Sheet>
+                  </> : <>
+                    <SettingsField orientation="vertical">
+                      <FieldLabel htmlFor="routine-command">Script command</FieldLabel>
+                      <Textarea id="routine-command" value={command} onChange={event => setCommand(event.target.value)} rows={4}
+                        className="font-mono" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="node scripts/report.mjs" />
+                      <FieldDescription>Runs as the server account using /bin/sh. Git Spaces use an isolated worktree. Folders run in place. Generated files are retained.</FieldDescription>
+                    </SettingsField>
+                    <Separator />
+                    <SettingsField>
+                      <FieldLabel htmlFor="routine-timeout">Timeout (seconds)</FieldLabel>
+                      <Input id="routine-timeout" className="w-24" type="number" min={1} max={ROUTINE_POLICY.maxTimeoutSeconds} required value={timeoutSeconds}
+                        onChange={event => setTimeoutSeconds(Number(event.target.value))} />
+                    </SettingsField>
+                  </>}
+                  <Separator />
+                  <SettingsField className="[&>[data-slot=field-label]]:flex-none">
+                    <FieldLabel htmlFor="routine-title">Title (optional)</FieldLabel>
+                    <Input id="routine-title" className="min-w-0 flex-1" value={title} onChange={event => setTitle(event.target.value)} />
+                  </SettingsField>
+                </SettingsCard>
+              </SettingsGroup>
 
-              <Field>
-                <FieldLabel>Run type</FieldLabel>
-                <ToggleGroup type="single" value={kind} onValueChange={value => value && setKind(value as "agent" | "script")} aria-label="Run type">
-                  <ToggleGroupItem value="agent">Agent task</ToggleGroupItem>
-                  <ToggleGroupItem value="script">Script</ToggleGroupItem>
-                </ToggleGroup>
-              </Field>
-              {kind === "agent" && <AgentSettings agent={agent} onAgentChange={setAgent} catalog={catalog}
-                model={model} onModelChange={setModel} effort={effort} onEffortChange={setEffort}
-                permission={permission} onPermissionChange={setPermission} />}
-              <Separator />
-
-              <div className="space-y-1.5">
-                <Label>Schedule</Label>
-                <Select value={preset} onValueChange={(v) => v && setPreset(v as RoutinePreset)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PRESETS.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {PRESET_LABEL[p]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                {(preset === "daily" || preset === "weekly" || preset === "weekdays") && (
-                  <div className="flex gap-2.5 pt-1">
-                    {preset === "weekly" && (
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <Label>Day</Label>
-                        <Select value={String(dayOfWeek)} onValueChange={(v) => v && setDayOfWeek(Number(v))}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {DOW.map((d, i) => (
-                              <SelectItem key={d} value={String(i)}>
-                                {d}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <Label>Time</Label>
-                      <Select value={String(hour)} onValueChange={(v) => v && setHour(Number(v))}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Array.from({ length: 24 }, (_, h) => (
-                            <SelectItem key={h} value={String(h)}>
-                              {hhmm(h)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                )}
-
-                {preset === "custom" && (
-                  <Input
-                    className="mt-1 font-mono"
-                    value={cron}
-                    onChange={(e) => setCron(e.target.value)}
-                    placeholder="0 9 * * *"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    aria-label="Cron (m h dom mon dow)"
-                  />
-                )}
-
-                {preset === "manual" && (
-                  <p className="text-[12.5px] text-faint">
-                    Won't run on a schedule — fires only when you tap “Run now”.
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="routine-title">Title (optional)</Label>
-                <Input
-                  id="routine-title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="short label"
-                />
-              </div>
-
-              {kind === "script" ? <>
-                <Field>
-                  <FieldLabel htmlFor="routine-command">Script command</FieldLabel>
-                  <Textarea id="routine-command" value={command} onChange={event => setCommand(event.target.value)} rows={5}
-                    className="font-mono" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="node scripts/report.mjs" />
-                  <FieldDescription>Runs as the server account using /bin/sh. Git spaces use an isolated worktree; plain folders run in place. Generated files are retained.</FieldDescription>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="routine-timeout">Timeout (seconds)</FieldLabel>
-                  <Input id="routine-timeout" type="number" min={1} max={ROUTINE_POLICY.maxTimeoutSeconds} required value={timeoutSeconds}
-                    onChange={event => setTimeoutSeconds(Number(event.target.value))} />
-                </Field>
-              </> : <div className="space-y-1.5">
-                <Label htmlFor="routine-prompt">Prompt</Label>
-                <Textarea
-                  id="routine-prompt"
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  rows={4}
-                  placeholder="What should run on this schedule?"
-                />
-              </div>}
+              <SettingsGroup label="Schedule">
+                <SettingsCard>
+                  <SettingsSelectRow label="Frequency" icon={CalendarClock} value={preset} onValueChange={v => v && setPreset(v as RoutinePreset)}>
+                    {PRESETS.map(p => <SelectItem key={p} value={p}>{PRESET_LABEL[p]}</SelectItem>)}
+                  </SettingsSelectRow>
+                  {preset === "weekly" && <><Separator />
+                    <SettingsSelectRow label="Day" icon={CalendarDays} value={String(dayOfWeek)} onValueChange={v => v && setDayOfWeek(Number(v))}>
+                      {DOW.map((day, i) => <SelectItem key={day} value={String(i)}>{day}</SelectItem>)}
+                    </SettingsSelectRow>
+                  </>}
+                  {(preset === "daily" || preset === "weekly" || preset === "weekdays") && <><Separator />
+                    <SettingsSelectRow label="Time" icon={Clock} value={String(hour)} onValueChange={v => v && setHour(Number(v))}>
+                      {Array.from({ length: 24 }, (_, h) => <SelectItem key={h} value={String(h)}>{hhmm(h)}</SelectItem>)}
+                    </SettingsSelectRow>
+                  </>}
+                  {preset === "custom" && <><Separator /><SettingsField orientation="vertical">
+                    <FieldLabel htmlFor="routine-cron">Cron (m h dom mon dow)</FieldLabel>
+                    <Input id="routine-cron" className="font-mono" value={cron} onChange={event => setCron(event.target.value)}
+                      placeholder="0 9 * * *" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+                  </SettingsField></>}
+                  {preset === "manual" && <FieldDescription className="pb-3">Starts when you choose Run now.</FieldDescription>}
+                </SettingsCard>
+              </SettingsGroup>
 
               <Button type="submit" className="w-full" disabled={busy || !repoId}>
                 {busy ? <Pending>Creating routine…</Pending> : "Create routine"}

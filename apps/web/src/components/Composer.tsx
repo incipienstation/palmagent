@@ -15,8 +15,8 @@ import { useUpdateState } from "../update-state";
 import { AttachmentMenu, AttachmentTray, type useImageAttachments } from "./Attachments";
 import { Button } from "./ui/button";
 import { InputGroupAddon } from "./ui/input-group";
-import { Sheet, SheetBody, SheetContent, SheetFooter, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
-import { AgentSettings, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
+import { Sheet, SheetTrigger } from "./ui/sheet";
+import { AgentSettingsSheetContent, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
 
 export function Composer({ id, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
   attachments, settings, description, defaultModelLabel, controls, header, settingsReadOnly, skillContext: requestedSkillContext, skills, onSkillsChange, commandActive, voiceScope = id }: {
@@ -134,23 +134,10 @@ export function Composer({ id, value, onChange, placeholder, label, action, onSe
             {!settingsReadOnly && <ChevronDown data-icon="inline-end" />}
           </Button>
         </SheetTrigger></span>}
-        <SheetContent showClose={false} className="bottom-[var(--keyboard-inset,0px)] max-w-lg"
-          onCloseAutoFocus={(event) => {
-            // Dismissal finishes after the closing animation. Do not steal
-            // focus if the user has already returned to their draft.
-            if (document.activeElement === textarea.current) event.preventDefault();
-          }}>
-          <SheetHeader>
-            <SheetTitle>Configure</SheetTitle>
-            <SheetDescription>{description}</SheetDescription>
-          </SheetHeader>
-          <SheetBody data-slot="settings-scroll" data-vaul-no-drag>
-            <AgentSettings {...settings} />
-          </SheetBody>
-          <SheetFooter>
-            <Button type="button" onClick={() => setConfigure(false)}>Done</Button>
-          </SheetFooter>
-        </SheetContent>
+        <AgentSettingsSheetContent settings={settings} description={description} onCloseAutoFocus={event => {
+          // Dismissal can finish after the user has already returned to the draft.
+          if (document.activeElement === textarea.current) event.preventDefault();
+        }} />
       </Sheet>
       {settings.agent === "codex" && <Button type="button" variant={voice.active ? "secondary" : "ghost"} size="icon-lg"
         className="shrink-0" aria-label={voice.active ? "Stop voice input" : "Start voice input"} title={voice.active ? "Stop voice input" : "Start voice input"}

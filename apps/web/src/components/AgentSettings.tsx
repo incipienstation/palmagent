@@ -3,6 +3,8 @@ import { useId, type ReactNode } from "react";
 import { permissionAlias, type AgentKind, type ModelCatalogChoice } from "@palmagent/shared";
 import { DEFAULT_OPTION, DEFAULT_PERMISSION, PERMISSIONS } from "../api";
 import { effortChoices, modelChoices, type AgentCatalog } from "../model-catalog";
+import { SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "./ui/sheet";
+import { Button } from "./ui/button";
 import { Field, FieldGroup, FieldLabel } from "./ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
@@ -76,4 +78,15 @@ export function AgentSettings({ agent, onAgentChange, catalog, model, onModelCha
       : <SettingSelect label="Permission" value={selectablePermission(agent, permission)} choices={PERMISSIONS[agent]} onChange={onPermissionChange} />}
     {children}
   </FieldGroup>;
+}
+
+export function AgentSettingsSheetContent({ settings, title = "Configure", description, onCloseAutoFocus }: {
+  settings: AgentSettingsProps; title?: string; description?: string; onCloseAutoFocus?: (event: Event) => void;
+}) {
+  return <SheetContent showClose={false} className="bottom-[var(--keyboard-inset,0px)] max-w-lg"
+    {...(!description && { "aria-describedby": undefined })} onCloseAutoFocus={onCloseAutoFocus}>
+    <SheetHeader><SheetTitle>{title}</SheetTitle>{description && <SheetDescription>{description}</SheetDescription>}</SheetHeader>
+    <SheetBody data-slot="settings-scroll" data-vaul-no-drag><AgentSettings {...settings} /></SheetBody>
+    <SheetFooter><SheetClose asChild><Button type="button">Done</Button></SheetClose></SheetFooter>
+  </SheetContent>;
 }
