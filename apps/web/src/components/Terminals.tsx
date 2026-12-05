@@ -14,6 +14,7 @@ import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDes
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "./ui/alert-dialog";
 import { AppBar } from "./AppShell";
+import { SpaceSelectOptions } from "./SpaceSelectOptions";
 import { TerminalScreen } from "./TerminalScreen";
 import { ScrollArea } from "./ui/scroll-area";
 import { EmptyState } from "./EmptyState";
@@ -122,7 +123,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     <SelectTrigger aria-label="Terminal Space">
       <SelectValue placeholder="Choose a Space" />
     </SelectTrigger>
-    <SelectContent><SelectGroup><SelectItem value="__all__">All spaces</SelectItem>{[...repos.values()].map(repo => <SelectItem key={repo.id} value={repo.id}>{repo.name}</SelectItem>)}</SelectGroup></SelectContent>
+    <SelectContent><SelectGroup><SelectItem value="__all__">All spaces</SelectItem><SpaceSelectOptions repos={repos} /></SelectGroup></SelectContent>
   </Select>;
   return <section className="flex h-full min-w-0 flex-1 flex-col bg-background" aria-label="Terminals">
     <AppBar
@@ -174,7 +175,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
           {showCreate && <>
             {!target && <Select value={space} onValueChange={changeSpace} disabled={busy || !capabilities?.available}>
               <SelectTrigger aria-label="Terminal Space"><SelectValue placeholder="Choose a Space" /></SelectTrigger>
-              <SelectContent><SelectGroup>{[...repos.values()].map(repo => <SelectItem key={repo.id} value={repo.id}>{repo.name}</SelectItem>)}</SelectGroup></SelectContent>
+              <SelectContent><SelectGroup><SpaceSelectOptions repos={repos} /></SelectGroup></SelectContent>
             </Select>}
             <Button disabled={!canCreate} onClick={() => void create()}>
               {creating ? <Pending>Opening terminal…</Pending> : <><Plus data-icon="inline-start" />{stopped ? "Open new terminal" : "Open terminal"}</>}
