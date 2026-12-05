@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { DialogTitle } from "@/components/ui/dialog";
 import { Button, IconButton } from "@/components/ui/button";
 import { Field, FieldGroup } from "@/components/ui/field";
+import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "./ui/select";
 import { cn } from "@/lib/utils";
 
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
@@ -55,4 +56,16 @@ export function SettingsGroup({ label, children }: { label: string; children: Re
     <h3 id={id} className="px-3 text-sm font-medium text-muted-foreground">{label}</h3>
     {children}
   </section>;
+}
+
+export function SettingsSelectRow({ label, icon: Icon, labelContent = label, placeholder, children, ...props }: {
+  label: string; icon: LucideIcon; labelContent?: ReactNode; placeholder?: ReactNode; children: ReactNode;
+} & Pick<ComponentProps<typeof Select>, "value" | "onValueChange" | "disabled">) {
+  return <Select {...props}>
+    <SelectTrigger aria-label={label} className="h-12 gap-3 rounded-xl bg-transparent px-0 text-base">
+      <Icon className="size-5 shrink-0" /><span className="shrink-0 text-left">{labelContent}</span>
+      <span className="ml-auto min-w-0 text-right text-sm text-muted-foreground"><SelectValue placeholder={placeholder} /></span>
+    </SelectTrigger>
+    <SelectContent><SelectGroup>{children}</SelectGroup></SelectContent>
+  </Select>;
 }

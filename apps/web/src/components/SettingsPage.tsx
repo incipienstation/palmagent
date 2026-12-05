@@ -6,7 +6,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SelectItem } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Pending } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -22,7 +22,7 @@ import { useUpdateState } from "../update-state";
 import { PushToggle } from "./PushToggle";
 import { RepoSettings } from "./RepoSettings";
 import { SecuritySettings } from "./SecuritySettings";
-import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsPageHeader, SettingsPanel, SettingsSelectRow } from "./SettingsLayout";
 import { SpaceSettings } from "./SpaceSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
 import { UpdateSettings } from "./UpdateSettings";
@@ -153,11 +153,8 @@ function SettingsPanels({ section, link }: {
 function PreferenceSelect<T extends string>({ label, icon: Icon, value, options, onChange, children }: {
   label: string; icon: LucideIcon; value: T; options: Record<T, string>; onChange: (value: T) => void; children?: ReactNode;
 }) {
-  return <Select value={value} onValueChange={key => { if (Object.hasOwn(options, key)) onChange(key as T); }}>
-    <SelectTrigger aria-label={label} className="h-12 gap-3 rounded-xl bg-transparent px-0 text-base">
-      <Icon className="size-5" /><span className="flex-1 text-left">{children ?? label}</span>
-      <span className="text-sm text-muted-foreground"><SelectValue /></span>
-    </SelectTrigger>
-    <SelectContent><SelectGroup>{Object.keys(options).map(key => <SelectItem key={key} value={key}>{options[key as T]}</SelectItem>)}</SelectGroup></SelectContent>
-  </Select>;
+  return <SettingsSelectRow label={label} icon={Icon} labelContent={children} value={value}
+    onValueChange={key => { if (Object.hasOwn(options, key)) onChange(key as T); }}>
+    {Object.keys(options).map(key => <SelectItem key={key} value={key}>{options[key as T]}</SelectItem>)}
+  </SettingsSelectRow>;
 }
