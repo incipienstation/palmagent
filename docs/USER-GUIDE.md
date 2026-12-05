@@ -94,8 +94,8 @@ attachments. Name the conversation afterward through its **⋮** menu.
 Use **+ → Files** to attach documents, source files, or other files up to 256 MiB
 each. A message can contain up to eight attachments within the shared upload limit.
 Filenames appear in your draft and conversation; sent files can be downloaded later.
-Claude and Codex receive the original files at local paths during the turn and use
-their available tools to read them. File format support depends on those tools.
+The agent receives local paths to the original files for the turn. File format support
+depends on the tools it uses to read them.
 
 The total encoded attachment request must fit within 500 MiB. Base64 encoding
 adds roughly one third to the original file size, leaving room for slightly less
@@ -268,8 +268,9 @@ configured roots.
 The Tasks screen groups sessions by Space. Open a Space and use **Filters → Worktree**
 to narrow its tasks to a working directory. Each Space remembers its own filters.
 
-Open a task's **Resume in shell** panel after its turn finishes. **Release to shell**
-pauses Palmagent control and provides a quoted native `codex resume` or `claude --resume`
+After a Codex or Claude Code task finishes its turn, open **Task actions → Session details**.
+Under **Resume in your shell**, choose **Release to shell**. This pauses Palmagent control
+and provides a quoted native `codex resume` or `claude --resume`
 command with the session ID, directory, provider home, instance binding, and selected model/effort.
 Run it on the same host under the service account. The native CLI controls its own
 interactive permission prompts. Open only one local writer for a session.
@@ -364,13 +365,13 @@ The latest published release may differ from the version selected by the CLI's
 configured channel. Palmagent flags versions outside its tested adapter range.
 CLI updates do not change Palmagent's own release channel or update preferences.
 
-Account limits show remaining allowance and reset times for the host account,
+For Codex and Claude Code, account limits show remaining allowance and reset times for the host account,
 shared with its other sessions. Task details show the account used by that task
 using the same presentation. Reports refresh every five minutes; a passed reset
-time or unavailable report does not imply a full allowance.
+time or unavailable report does not imply a full allowance. Antigravity limits show **Not reported**.
 
 Palmagent activity covers its recorded tasks, not every native CLI session or an
-account bill. Both agents use the same metric order; a dash means the CLI did not
+account bill. All agents use the same metric order. A dash means the CLI did not
 report that metric, while an actual reported zero stays zero. Input totals include
 cached input; cached input and reasoning output are subsets, not additional usage.
 
@@ -397,12 +398,13 @@ a successful manual recovery.
 
 In the web app, open **Settings → Updates** to see the running server version,
 choose Stable or Preview, toggle automatic updates, and inspect the last check.
-The app checks on connection and foreground return, reusing checks made within
-15 minutes. **Check again** checks immediately. With automatic updates enabled,
-an eligible release installs and the screen switches automatically. Plugin updates
+The app checks on connection and foreground return. It reuses a successful check for
+15 minutes and a failed check for one minute. **Check again** checks immediately.
+With automatic updates enabled, an eligible release installs and the screen switches automatically. Plugin updates
 also run when the app is current; start a new agent session to load new skills.
-Managed installations retain their policy and scope. A native-manager failure
-pauses retries and reports recovery information instead of claiming success. When disabled,
+Managed installations retain their policy and scope. If a read-only plugin check fails,
+automatic updates can retry on the next visit after one minute. A failure while applying
+a plugin update pauses retries and reports recovery information. With automatic updates disabled,
 **Update** schedules the displayed version. There is no recurring update timer. Existing timers are retired
 when the updated package is activated.
 

@@ -38,7 +38,7 @@ flowchart LR
 
 | Capability | What it does |
 | --- | --- |
-| **Coordinate coding tasks** | Run Claude Code and Codex from one interface, [attach files](docs/USER-GUIDE.md#start-a-chat), see live progress, and queue follow-up messages with the [persistent message queue](docs/MESSAGES.md). |
+| **Coordinate coding tasks** | [Start a chat and attach files](docs/USER-GUIDE.md#start-a-chat), see live progress, and queue follow-up messages with the [persistent message queue](docs/MESSAGES.md). |
 | **Keep project context** | Organize tasks by [Space](docs/USER-GUIDE.md#spaces), optionally isolate work in Git worktrees, and schedule agent tasks or scripts with [routines](docs/USER-GUIDE.md#routines). |
 | **Move between app and CLI** | [Hand off native CLI sessions](docs/USER-GUIDE.md#sessions-and-working-directories) or use [persistent Task and Space shells](docs/terminals.md). |
 | **Manage from one place** | Use the Palmagent operator plugin for service setup and maintenance, and manage [release channels](docs/USER-GUIDE.md#choose-a-release-channel) and [updates](docs/USER-GUIDE.md#updates) through the plugin or app settings. |
@@ -46,7 +46,7 @@ flowchart LR
 ## Quick start
 
 The host needs Linux x64 or arm64 with systemd 254+, Git, and at least one authenticated
-Claude Code or Codex CLI. New installations bundle Node; see the full
+provider CLI for running tasks. New installations bundle Node. See the full
 [standalone prerequisites](docs/STANDALONE.md). Installation also checks the [user-service requirements](docs/DAEMON.md#ownership-and-platform-boundary),
 including account lingering and delegated cgroup v2. Prepare a domain pointing to the host
 for [HTTPS access](docs/HOST-INGRESS.md).

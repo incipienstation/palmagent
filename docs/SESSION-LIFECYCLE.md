@@ -17,7 +17,7 @@ For ordinary Claude and Codex tasks, the packaged execution host starts a per-ru
 Agent Client Protocol (ACP) bridge with the installed provider CLI, the task's
 working directory and its selected account. Approvals, questions, streamed output
 and delivery receipts flow through the execution journal. The [user guide](USER-GUIDE.md#agents-and-usage)
-lists native transport exceptions, host overrides and source-run adapter selection.
+lists native transport exceptions and explains how source runs select an adapter.
 The native Claude path uses the Agent SDK. Older runner-socket installations retain
 their stream protocol until the idle upgrade moves them to execution hosts.
 

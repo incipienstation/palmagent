@@ -1,7 +1,7 @@
 # Selecting skills in messages
 
-Type `/` at the beginning of a word in the composer, or tap the skill button, to
-search the skills exposed by the selected agent. Pick a result with the arrow keys
+In a Codex or Claude Code chat, type `/` at the beginning of a word in the composer,
+or tap the skill button to search that agent's skills. Pick a result with the arrow keys
 and Enter, or tap it. Selection adds a removable chip; it does not send a message.
 Enter selects while the menu is open, Escape dismisses it, and the normal send
 shortcut applies after selection. You can add instructions or send just the skill.
@@ -15,8 +15,8 @@ Palmagent does not maintain a list of operator actions or special execution path
 ## Discovery and delivery
 
 The authenticated `/api/skills` endpoint accepts a task ID, or a registered repo ID
-and agent. It resolves the task's working directory and provider home internally;
-the browser cannot supply arbitrary discovery paths. Opening the picker never sends
+and agent with an optional account ID. The server resolves the working directory and
+provider home. The browser cannot supply arbitrary discovery paths. Opening the picker never sends
 an agent prompt. Discovery failures are visible and retryable.
 
 Codex discovery uses `skills/list`; Claude discovery uses its initialization command

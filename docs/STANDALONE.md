@@ -10,7 +10,11 @@ The bootstrap script prepares a CLI only; it never installs services or changes 
 | libc | glibc 2.35 or later, with libstdc++6 |
 | Bootstrap tools | curl, GNU tar/coreutils, jq, OpenSSL 3, awk, grep, sed, diff |
 | Application services | systemd 254+, user manager, lingering, delegated cgroup v2 |
-| Providers | git and an authenticated supported Claude Code or Codex CLI |
+| Task execution | Git and at least one authenticated provider CLI (Claude Code, Codex, or Antigravity) |
+
+For Antigravity, sign in with `agy` as the installation owner. The installation check can
+detect the CLI and its version. Sign-in is checked when a task opens a session. See
+[agent setup and usage](USER-GUIDE.md#agents-and-usage).
 
 macOS, Windows, musl and 32-bit hosts are rejected. Platform archives are built on Ubuntu
 22.04 and tested in a baseline container with no network, system Node, or npm. That test
