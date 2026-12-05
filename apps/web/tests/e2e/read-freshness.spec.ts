@@ -152,11 +152,17 @@ test("a pending terminal read cannot remove a newly created terminal", async ({ 
   await expect(selection).toContainText("New shell");
 });
 
-test("terminal reconnect recovers remote edits and preserves an open rename draft", async ({ page }) => {
+test("terminal reconnect keeps a rename draft only while its original shell is selected", async ({ page }) => {
   await installInbox(page);
   await page.clock.install();
   let title = "Original shell", reads = 0;
-  const id = "80a6a201-c6df-4229-ae7c-7b6b42b72d2f";
+  let id = "80a6a201-c6df-4229-ae7c-7b6b42b72d2f";
+  const writes: { path: string; title: string }[] = [];
+  await page.route("**/api/terminals/*", async route => {
+    title = route.request().postDataJSON().title;
+    writes.push({ path: new URL(route.request().url()).pathname, title });
+    await route.fulfill({ json: { terminal: { id, title } } });
+  });
   await page.route("**/api/terminals", route => {
     reads++;
     return route.fulfill({ json: { capabilities: { available: true, persistent: true }, terminals: [
@@ -179,7 +185,22 @@ test("terminal reconnect recovers remote edits and preserves an open rename draf
     inbox.onerror?.(new Event("error")); inbox.onopen?.(new Event("open"));
   });
   await send(page, { type: "tasks", tasks });
-  await expect(selection).toContainText("Remote rename");
+  await expect(page.getByRole("combobox", { name: "Select terminal", includeHidden: true })).toContainText("Remote rename");
   await expect(draft).toHaveValue("Unsubmitted name");
   expect(reads).toBe(before + 1);
+
+  id = "fffcf71c-b92a-43f0-b67d-308b63dcfec9";
+  title = "Replacement shell";
+  await send(page, { type: "read-change", terminals: true });
+  await expect(draft).toBeHidden();
+  await expect(selection).toContainText("Replacement shell");
+  expect(writes).toEqual([]);
+
+  await page.getByRole("button", { name: "Terminal actions" }).click();
+  await page.getByRole("menuitem", { name: "Rename terminal" }).click();
+  await expect(draft).toHaveValue("Replacement shell");
+  await draft.fill("Build shell");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(selection).toContainText("Build shell");
+  expect(writes).toEqual([{ path: "/api/terminals/" + id, title: "Build shell" }]);
 });
