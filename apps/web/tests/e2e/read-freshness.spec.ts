@@ -196,7 +196,9 @@ test("terminal reconnect keeps a rename draft only while its original shell is s
   await expect(selection).toContainText("Replacement shell");
   expect(writes).toEqual([]);
 
-  await page.getByRole("button", { name: "Terminal actions" }).click();
+  const actions = page.getByRole("button", { name: "Terminal actions" });
+  await expect(actions).toBeFocused();
+  await actions.press("ArrowDown");
   await page.getByRole("menuitem", { name: "Rename terminal" }).click();
   await expect(draft).toHaveValue("Replacement shell");
   await draft.fill("Build shell");
