@@ -16,7 +16,8 @@ import { stopTaskTurn } from "../task-stop";
 import { useRepoMutations } from "../repo-mutations";
 import { modelSelection, useAgentCatalog } from "../model-catalog";
 import { navigate } from "../router";
-import { newTaskPath, spaceQualifier } from "../space-context";
+import { SpaceSelectOptions } from "../components/SpaceSelectOptions";
+import { newTaskPath } from "../space-context";
 import { useUpdateState } from "../update-state";
 import { readDraft, useDraft, usePersistedMapEntry, usePersistedString } from "./useDraft";
 import { useRepos } from "./useRepos";
@@ -233,7 +234,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         <Folder className="size-4 shrink-0" /><SelectValue placeholder={reposLoading ? <Pending>Loading Spaces</Pending> : "Choose a Space"} />
       </SelectTrigger>
       <SelectContent><SelectGroup>
-        {repos.map(repo => <SelectItem key={repo.id} value={repo.id}>{repo.name}{spaceQualifier(repo, registered) && <span className="text-muted-foreground"> · {spaceQualifier(repo, registered)}</span>}</SelectItem>)}
+        <SpaceSelectOptions repos={registered} options={repos} />
         <SelectItem value="__add__"><Plus className="size-4" />Add Space</SelectItem>
       </SelectGroup></SelectContent>
     </Select>

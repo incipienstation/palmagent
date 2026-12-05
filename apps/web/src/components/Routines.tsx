@@ -53,6 +53,7 @@ import { modelSelection, useAgentCatalog } from "../model-catalog";
 import { useDraft, clearDraft, usePersistedMapEntry } from "../hooks/useDraft";
 import { navigate } from "../router";
 import { AppBar, AppShell } from "./AppShell";
+import { SpaceSelectOptions } from "./SpaceSelectOptions";
 import { EmptyState } from "./EmptyState";
 import { AgentSettings, selectablePermission } from "./AgentSettings";
 
@@ -389,7 +390,7 @@ export function RoutinesView() {
           <form aria-busy={busy} onSubmit={create}>
             <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
               <div className="space-y-1.5">
-                <Label>Repo</Label>
+                <Label htmlFor="routine-space">Space</Label>
                 {/* "" guard: see DispatchForm — Radix's form-bridge select can echo
                     a stale "" when value + items arrive in the same render. */}
                 <Select
@@ -397,20 +398,13 @@ export function RoutinesView() {
                   onValueChange={(v) => v && setRepoId(v)}
                   disabled={reposLoading || repoList.length === 0}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="routine-space">
                     <SelectValue
-                      placeholder={reposLoading ? <Pending>Loading Spaces</Pending> : repoList.length === 0 ? "no repos registered" : "select a repo"}
+                      placeholder={reposLoading ? <Pending>Loading Spaces</Pending> : repoList.length === 0 ? "No Spaces registered" : "Choose a Space"}
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {repoList.map((r) => (
-                      <SelectItem key={r.id} value={r.id}>
-                        {r.name}{" "}
-                        <span className="text-muted-foreground">
-                          ({r.vcs === "none" ? "folder" : r.defaultBaseRef})
-                        </span>
-                      </SelectItem>
-                    ))}
+                    <SpaceSelectOptions repos={repos} showBaseRef />
                   </SelectContent>
                 </Select>
               </div>

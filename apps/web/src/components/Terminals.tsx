@@ -2,18 +2,19 @@ import { Pending, Spinner } from "@/components/ui/spinner";
 import { onTerminalsChanged } from "../terminal-events";
 import { TERMINAL_POLICY } from "@palmagent/shared/terminals";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, Terminal as TerminalIcon, Trash2, Pencil, Check, MoreHorizontal, Eye, Keyboard, Info } from "lucide-react";
+import { Plus, Terminal as TerminalIcon, Trash2, Pencil, MoreHorizontal, Eye, Keyboard, Info } from "lucide-react";
 import type { CreateTerminalRequest, TerminalCapabilities, TerminalSession } from "@palmagent/shared/terminals";
 import { useTerminalOperations } from "../hooks/remote-operations";
 import { useRepos } from "../hooks/useRepos";
 import { Button, IconButton } from "./ui/button";
-import { Input } from "./ui/input";
+import { RenameDialog } from "./RenameDialog";
 import { Alert } from "./ui/alert";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from "./ui/dropdown-menu";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "./ui/alert-dialog";
 import { AppBar } from "./AppShell";
+import { SpaceSelectOptions } from "./SpaceSelectOptions";
 import { TerminalScreen } from "./TerminalScreen";
 import { ScrollArea } from "./ui/scroll-area";
 import { EmptyState } from "./EmptyState";
@@ -44,8 +45,9 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     if (value) next.add(selected); else next.delete(selected);
     return next;
   });
-  const [renaming, setRenaming] = useUpdateState(scope + ":renaming", false);
-  const [title, setTitle] = useUpdateState(scope + ":title", "");
+  const [renameDraft, setRenameDraft] = useUpdateState<{ id: string; title: string } | null>(scope + ":renameDraft", null);
+  const actionsButton = useRef<HTMLButtonElement>(null);
+  const openingRename = useRef(false);
   const creationRequests = useRef(new Map<string, string>());
   const generation = useRef(0);
   const refresh = useCallback(async () => {
@@ -77,6 +79,9 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     return () => { live = false; generation.current++; off(); document.removeEventListener("visibilitychange", foreground); };
   }, [refresh]);
   const active = terminals.find(t => t.id === selected);
+  useEffect(() => {
+    if (loaded && renameDraft && renameDraft.id !== selected) setRenameDraft(null);
+  }, [loaded, selected, renameDraft, setRenameDraft]);
   const targetRepoId = space || active?.repoId;
   const target = taskId ? { taskId } : targetRepoId ? { repoId: targetRepoId } : undefined;
   const canCreate = loaded && !busy && !!capabilities?.available && !!target;
@@ -85,7 +90,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
   async function act(operation: () => Promise<unknown>) {
     if (busy) return;
     setBusy(true); setError("");
-    try { await operation(); await refresh(); }
+    try { await operation(); await refresh(); return true; }
     catch (e) { setError(e instanceof Error ? e.message : "Terminal action failed"); }
     finally { setBusy(false); }
   }
@@ -110,6 +115,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     } finally { setCreating(false); }
   };
   const changeSpace = (value: string) => {
+    setRenameDraft(null);
     setSpace(value === "__all__" ? "" : value);
     setSelected(""); setTerminals([]); setLoaded(false);
   };
@@ -117,7 +123,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     <SelectTrigger aria-label="Terminal Space">
       <SelectValue placeholder="Choose a Space" />
     </SelectTrigger>
-    <SelectContent><SelectGroup><SelectItem value="__all__">All spaces</SelectItem>{[...repos.values()].map(repo => <SelectItem key={repo.id} value={repo.id}>{repo.name}</SelectItem>)}</SelectGroup></SelectContent>
+    <SelectContent><SelectGroup><SelectItem value="__all__">All spaces</SelectItem><SpaceSelectOptions repos={repos} /></SelectGroup></SelectContent>
   </Select>;
   return <section className="flex h-full min-w-0 flex-1 flex-col bg-background" aria-label="Terminals">
     <AppBar
@@ -129,17 +135,19 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
       compactHeader
     >
 
-        <Select value={selected} onValueChange={value => { setSelected(value); setRenaming(false); }} disabled={!terminals.length || busy}>
+        <Select value={selected} onValueChange={setSelected} disabled={!terminals.length || busy}>
           <SelectTrigger className="min-w-0 flex-1 border-0 bg-transparent shadow-none" aria-label="Select terminal"><SelectValue placeholder={loaded ? "No terminal yet" : "Select terminal"} /></SelectTrigger>
           <SelectContent><SelectGroup>{terminals.map(t => <SelectItem key={t.id} value={t.id}>{t.title}{t.state !== "running" ? ` · ${terminalStateLabels[t.state]}` : ""}</SelectItem>)}</SelectGroup></SelectContent>
         </Select>
         <IconButton aria-label="New terminal" disabled={!canCreate} onClick={() => void create()}>{creating && !showCreate ? <Spinner /> : <Plus />}</IconButton>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><IconButton aria-label="Terminal actions" disabled={busy}><MoreHorizontal /></IconButton></DropdownMenuTrigger>
-          <DropdownMenuContent>
+          <DropdownMenuTrigger asChild><IconButton ref={actionsButton} aria-label="Terminal actions" disabled={busy}><MoreHorizontal /></IconButton></DropdownMenuTrigger>
+          <DropdownMenuContent onCloseAutoFocus={event => {
+            if (openingRename.current) { event.preventDefault(); openingRename.current = false; }
+          }}>
             <DropdownMenuGroup>
               <DropdownMenuItem disabled={!canCreate} onSelect={() => void create("claude")}><TerminalIcon />Start Claude Code</DropdownMenuItem>
-              {active && <DropdownMenuItem onSelect={() => { setTitle(active.title); setRenaming(true); }}><Pencil />Rename terminal</DropdownMenuItem>}
+              {active && <DropdownMenuItem onSelect={() => { openingRename.current = true; setError(""); setRenameDraft({ id: active.id, title: active.title }); }}><Pencil />Rename terminal</DropdownMenuItem>}
               {active?.state === "running" && <DropdownMenuItem onSelect={() => setReadOnly(!readOnly)}>{readOnly ? <Keyboard /> : <Eye />}{readOnly ? "Enable input" : "View read-only"}</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => setDetails(true)}><Info />Terminal details</DropdownMenuItem>
             </DropdownMenuGroup>
@@ -151,12 +159,8 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
         </DropdownMenu>
     </AppBar>
     <div className="flex shrink-0 flex-col gap-2 px-3 pt-[calc(64px+var(--safe-top))]">
-      {renaming && active && <form className="flex gap-2" onSubmit={event => { event.preventDefault(); void act(async () => { await terminalOperations.rename(active.id, title); setRenaming(false); }); }}>
-        <Input aria-label="Terminal name" value={title} onChange={e => setTitle(e.target.value)} maxLength={TERMINAL_POLICY.maxTitleLength} autoFocus />
-        <Button size="icon-lg" aria-label="Save terminal name" disabled={busy || !title.trim()}><Check /></Button>
-      </form>}
       {busy && !creating && <p role="status" className="text-xs text-muted-foreground"><Pending>Updating terminal…</Pending></p>}
-      {error && <Alert variant="destructive">{error}</Alert>}
+      {error && !renameDraft && <Alert variant="destructive">{error}</Alert>}
       {active?.state === "starting" && active.startError && capabilities?.available && <Alert variant="destructive">{active.startError}</Alert>}
       {capabilities && !capabilities.available && <Alert>{capabilities.reason ?? "Terminals are unavailable on this platform."}</Alert>}
     </div>
@@ -171,7 +175,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
           {showCreate && <>
             {!target && <Select value={space} onValueChange={changeSpace} disabled={busy || !capabilities?.available}>
               <SelectTrigger aria-label="Terminal Space"><SelectValue placeholder="Choose a Space" /></SelectTrigger>
-              <SelectContent><SelectGroup>{[...repos.values()].map(repo => <SelectItem key={repo.id} value={repo.id}>{repo.name}</SelectItem>)}</SelectGroup></SelectContent>
+              <SelectContent><SelectGroup><SpaceSelectOptions repos={repos} /></SelectGroup></SelectContent>
             </Select>}
             <Button disabled={!canCreate} onClick={() => void create()}>
               {creating ? <Pending>Opening terminal…</Pending> : <><Plus data-icon="inline-start" />{stopped ? "Open new terminal" : "Open terminal"}</>}
@@ -179,6 +183,15 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
           </>}
         </EmptyState>
       </ScrollArea>}
+    {active && renameDraft?.id === active.id && <RenameDialog entity="Terminal" title={renameDraft.title}
+      onChange={title => setRenameDraft({ id: renameDraft.id, title })}
+      valid={!!renameDraft.title.trim() && renameDraft.title.trim() !== active.title}
+      maxLength={TERMINAL_POLICY.maxTitleLength} busy={busy} error={error}
+      onSave={async () => {
+        if (await act(() => terminalOperations.rename(renameDraft.id, renameDraft.title.trim()))) setRenameDraft(null);
+      }}
+      onCancel={() => { setRenameDraft(null); setError(""); }}
+      restoreFocus={() => actionsButton.current?.focus({ preventScroll: true })} />}
     <Dialog open={details} onOpenChange={setDetails}>
       <DialogContent><DialogHeader><DialogTitle>Terminal details</DialogTitle>
         <DialogDescription>Leaving this screen keeps the shell and its commands running.</DialogDescription></DialogHeader>

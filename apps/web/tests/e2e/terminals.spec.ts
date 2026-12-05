@@ -48,6 +48,11 @@ for (const layout of ["mobile"]) {
 
 test("empty global terminals asks for a concrete Space before creation", async ({ page }) => {
   const requests: { target: unknown }[] = [];
+  const repos = ["team-a", "team-b"].map((team, index) => ({
+    id: index === 0 ? "repo-app" : "repo-notes", name: "api", path: "/projects/" + team + "/api",
+    vcs: "git", defaultBaseRef: "main", createdAt: 1,
+  }));
+  await page.route("**/api/repos", route => route.fulfill({ json: { repos } }));
   await page.route("**/api/terminals**", async route => {
     if (route.request().method() === "POST") {
       requests.push(route.request().postDataJSON());
@@ -61,13 +66,14 @@ test("empty global terminals asks for a concrete Space before creation", async (
   await expect(page.getByRole("button", { name: "Open terminal", exact: true })).toBeDisabled();
   await picker.click();
   await expect(page.getByRole("option", { name: "All spaces", exact: true })).toHaveCount(0);
-  await page.getByRole("option", { name: "sample-app", exact: true }).click();
+  await expect(page.getByRole("option", { name: "api · team-a/api" })).toBeVisible();
+  await page.getByRole("option", { name: "api · team-b/api" }).click();
   await expect(page.getByRole("button", { name: "Open terminal", exact: true })).toBeEnabled();
   await assertViewportLocked(page);
   await page.getByRole("button", { name: "Terminal actions" }).click();
   await page.getByRole("menuitem", { name: "Start Claude Code" }).click();
   await expect.poll(() => requests.length).toBe(1);
-  expect(requests[0]).toMatchObject({ agent: "claude", target: { repoId: "repo-app" } });
+  expect(requests[0]).toMatchObject({ agent: "claude", target: { repoId: "repo-notes" } });
 });
 
 for (const available of [true, false]) {
