@@ -3,10 +3,9 @@
 // manages application systemd units / passkeys / the install config.
 // The operator plugins own reverse proxies and TLS configuration.
 //
-// Bundled to `<pkg>/cli.js` (esbuild, scripts/build-pkg.ts) and exposed as the
-// package `bin`. server.js, runner-daemon.js, and web/ sit beside it.
+// This release-local entry always runs the package alongside it.
 import { createHostReadiness } from "../platform/process/host-readiness.js";
-import { spawnSync } from "node:child_process";
+import { parseFlags } from "./cli-flags.js";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -65,58 +64,6 @@ async function start(flags: Flags): Promise<void> {
   await import(join(PKG_DIR, "server.js"));
 }
 
-// Parse `--flag`, `--flag=value`, and `--flag value` after the subcommand.
-function parseFlags(argv: string[]): Flags {
-  const bools = new Set([
-    "dry-run",
-    "non-interactive",
-    "force",
-    "purge",
-    "pull",
-    "plan",
-    "automatic",
-  ]);
-  const vals: Record<string, string> = {};
-  const multiple: Record<string, string[]> = {};
-  const set = new Set<string>();
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "-y") {
-      set.add("non-interactive");
-      continue;
-    }
-    if (!a.startsWith("--")) continue;
-    const eq = a.indexOf("=");
-    if (eq >= 0) {
-      vals[a.slice(2, eq)] = a.slice(eq + 1);
-      (multiple[a.slice(2, eq)] ??= []).push(a.slice(eq + 1));
-      continue;
-    }
-    const key = a.slice(2);
-    if (["channel", "to", "plugin-version", "plugin-manifest", "expected-version", "distribution", "plan-file"].includes(key) &&
-        (i + 1 === argv.length || argv[i + 1].startsWith("-"))) {
-      throw new Error(`--${key} requires a value`);
-    }
-    if (bools.has(key)) set.add(key);
-    else if (i + 1 < argv.length && !argv[i + 1].startsWith("--")) {
-      vals[key] = argv[++i];
-      (multiple[key] ??= []).push(vals[key]);
-    }
-    else set.add(key);
-  }
-  return {
-    dryRun: set.has("dry-run"),
-    nonInteractive: set.has("non-interactive"),
-    force: set.has("force"),
-    purge: set.has("purge"),
-    pull: set.has("pull"),
-    plan: set.has("plan"),
-    automatic: set.has("automatic"),
-    get: (k) => vals[k],
-    getAll: (k) => multiple[k] ?? [],
-  };
-}
-
 function printHelp(): void {
   console.log(`${BRANDING.productName} — ${BRANDING.cliName} v${version()}
 
@@ -170,17 +117,8 @@ Common options:
 }
 
 async function main(): Promise<void> {
-  if (process.env.PALMAGENT_CLI_FORWARDED !== "1") {
-    let installed;
-    try { installed = loadConfig({ dataDir: parseFlags(process.argv.slice(2)).get("data-dir"), requireInstalled: true }); } catch { /* No installed application. */ }
-    if (installed?.executionNode && installed.pkgDir && installed.pkgDir !== PKG_DIR) {
-      const result = spawnSync(installed.executionNode, [join(installed.pkgDir, "cli.js"), ...process.argv.slice(2)], {
-        stdio: "inherit", env: { ...process.env, PALMAGENT_CLI_FORWARDED: "1" },
-      });
-      process.exitCode = result.status ?? 1;
-      return;
-    }
-  }
+  // An older bootstrap may have forwarded here. Its guard belongs to that call.
+  delete process.env.PALMAGENT_CLI_FORWARDED;
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === "runtime-setup") {
     process.exitCode = prepareIndependentRuntime(parseFlags(rest), PKG_DIR, process.execPath);

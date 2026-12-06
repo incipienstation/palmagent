@@ -40,7 +40,7 @@ try {
     terminal.onExit(({exitCode}) => { clearTimeout(timeout); assert.equal(exitCode, 0); assert.match(output, /portable-pty/); console.log('Offline standalone smoke passed: ' + identity.target); });
   `;
   execFileSync('docker', ['run', '--rm', '--network', 'none', '--read-only', '--tmpfs', '/tmp', '--cap-drop', 'ALL',
-    '--security-opt', 'no-new-privileges', '-e', 'PALMAGENT_CLI_FORWARDED=1', '-e', 'HOME=/tmp',
+    '--security-opt', 'no-new-privileges', '-e', 'HOME=/tmp',
     '-v', `${join(scratch, 'palmagent')}:/bundle:ro`, `palmagent-portable-smoke-${process.arch}`,
     '/bundle/runtime/bin/node', '--input-type=commonjs', '-e', probe], { stdio: 'inherit', timeout: 30_000 });
 } finally { rmSync(scratch, { recursive: true, force: true }); }

@@ -9,7 +9,7 @@ import { activateDaemon, configureDaemon, daemonConfiguration, writeDaemonConfig
 import { assertDaemonBootstrapSupported, installDaemonBootstrap, removeDaemonBootstrap, removeDaemonRegistration, restoreDaemonBootstrap, startDaemonBootstrap, stopDaemonBootstrap } from "./daemon-bootstrap.js";
 import { assertInstallationOwner, daemonServiceName, prepareUserService, verifyUserIsolation } from "./user-service.js";
 import { installTerminalUnits } from "./terminal-units.js";
-import { releaseContract, retainInstalledRelease } from "./execution-release.js";
+import { legacyCliEnvironment, releaseContract, retainInstalledRelease } from "./execution-release.js";
 import { installExecutionUnits } from "./execution-units.js";
 import { assertSafeInstallerIdentity } from "./config.js";
 import { configureAutoUpdate, retireAutoUpdateTimer, removeAutoUpdateTimer } from "./auto-update.js";
@@ -158,7 +158,7 @@ function finishMigrationCleanup(previous: InstallConfig): void {
 function provisionIndependentRuntime(cfg: InstallConfig, dryRun: boolean): void {
   if (!dryRun && cfg.executionNode && releaseContract(cfg.pkgDir!).hostSetup === 1 && releaseContract(cfg.pkgDir!).ingressOwner === "plugin") {
     const result = run(cfg.executionNode!, [join(cfg.pkgDir!, "cli.js"), "runtime-setup", "--data-dir", cfg.dataDir, "--non-interactive"], {
-      env: { ...process.env, PALMAGENT_CLI_FORWARDED: "1" }, timeout: 60_000,
+      env: legacyCliEnvironment(cfg.pkgDir!), timeout: 60_000,
     });
     if (!result.ok) throw new Error("Candidate runtime provisioning failed");
   } else {

@@ -15,6 +15,12 @@ import { installedDistribution, stageStandaloneRelease } from "./standalone-rele
 import { pinNode } from "./retained-node.js";
 export { pinNode } from "./retained-node.js";
 
+// Older published cli.js files also acted as launchers. Pin only those child
+// invocations when provisioning a retained release or restoring it after failure.
+export function legacyCliEnvironment(directory: string): NodeJS.ProcessEnv | undefined {
+  return existsSync(join(directory, "cli-launcher.js")) ? undefined : { ...process.env, PALMAGENT_CLI_FORWARDED: "1" };
+}
+
 export interface ReleaseContract { executionProtocol: number; productStorage: number; applicationApi: number; terminalProtocol?: number; hostSetup?: number; ingressOwner?: "plugin"; daemonProtocol?: number; routineProtocol?: number; viewControl?: number; updateAdmission?: number; taskStorage?: number }
 export function releaseContract(directory: string): ReleaseContract {
   const contract = JSON.parse(readFileSync(join(directory, "runtime-contract.json"), "utf8"));
