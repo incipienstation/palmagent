@@ -69,3 +69,28 @@ for (const running of [false, true]) test(`Markdown keeps HTML literal and block
   await expect(transcript.locator("a").filter({ hasText: /^unsafe$/ })).not.toHaveAttribute("href", /^javascript:/i);
   expect(await page.evaluate(() => (window as Window & { markdownExecuted?: boolean }).markdownExecuted)).toBeUndefined();
 });
+
+test("Markdown renders streamed LaTeX math, contains wide equations, and keeps single dollars literal", async ({ page }) => {
+  const id = await reply(page, "Complexity $$O(n \\log n)$$ costs $10 to $20.\n\n$$\n\\sum_{k=1}^{n} \\frac{a_k}{b_k} = ", true);
+  const transcript = page.getByRole("region", { name: "Session transcript", exact: true });
+  await expect(transcript.locator(".katex").first()).toBeVisible();
+  await send(page, id, { type: "event", event: { taskId: id, agent: "claude", ts: 2, kind: "assistant_text",
+    payload: {
+      text: "\\frac{a_1}{b_1} + \\frac{a_2}{b_2} + \\frac{a_3}{b_3} + \\frac{a_4}{b_4} + \\frac{a_5}{b_5} + \\frac{a_6}{b_6} + \\cdots + \\frac{a_n}{b_n}\n$$\n\n$$\\href{javascript:alert(1)}{click}$$",
+      messageId: "code-reply",
+    } } }, 2);
+  const display = transcript.locator(".katex-display").first();
+  await expect(display.locator(".katex")).toBeVisible();
+  await expect(transcript).toContainText("costs $10 to $20.");
+  await expect(transcript.locator('a[href^="javascript:"]')).toHaveCount(0);
+  // KaTeX CSS hides the accessible MathML duplicate and keeps wide blocks scrollable inside the pane.
+  await expect.poll(() => display.evaluate(el => {
+    const mathml = el.querySelector(".katex-mathml");
+    const rect = mathml?.getBoundingClientRect();
+    return {
+      mathmlClipped: !!rect && rect.height <= 2,
+      scrollsInside: el.scrollWidth > el.clientWidth,
+    };
+  })).toEqual({ mathmlClipped: true, scrollsInside: true });
+  await assertViewportLocked(page);
+});
