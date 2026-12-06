@@ -2,7 +2,7 @@ import { PINKY_WORKSPACE_ID, taskAccount } from "@palmagent/shared";
 import { TaskAccountPicker } from "../components/TaskAccountPicker";
 import { useTaskAccounts } from "./useTaskAccounts";
 import { Pending } from "@/components/ui/spinner";
-import { composePrompt, sameAttachments } from "../images";
+import { sameAttachments } from "../images";
 import { gameDelivery } from "../games/play-events";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import type { AgentKind, InputAttachment, PendingMessage, Permission, TaskState } from "@palmagent/shared";
@@ -169,10 +169,10 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     if (busy) return;
     setError("");
     if (!saved && !pinky && !repos.some(repo => repo.id === repoId)) { setError("Choose a Space first."); return; }
-    const { text, imageOnly } = composePrompt(prompt, att.images, !!skills.length);
-    if (!saved && (!text || !account)) return;
+    const text = prompt.trim();
+    if (!saved && ((!text && !skills.length && !att.images.length) || !account)) return;
     const next: Submission = saved ?? { draft: prompt, status: "sending", request: {
-      clientRequestId: crypto.randomUUID(), repoId, agent, accountId: account?.id, prompt: text, imageOnly, permission,
+      clientRequestId: crypto.randomUUID(), repoId, agent, accountId: account?.id, prompt: text, authoredText: true, permission,
       ...(pinky ? { origin: "pinky", title: text.split("\n")[0].slice(0, 160) } as const : {}),
       ...(skills.length ? { skills } : {}), ...(att.images.length ? { images: att.images } : {}),
       ...(model !== DEFAULT_OPTION ? { model } : {}), ...(effort !== DEFAULT_OPTION ? { effort } : {}),
@@ -222,7 +222,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
 
   const preview = enabled ? submission ?? accepted : accepted;
   const message: PendingMessage | undefined = preview ? { id: preview.request.clientRequestId, version: 0, mode: "send",
-    text: preview.request.prompt, imageOnly: preview.request.imageOnly, images: preview.request.images, skills: preview.request.skills,
+    text: preview.request.prompt, authoredText: preview.request.authoredText, imageOnly: preview.request.imageOnly, images: preview.request.images, skills: preview.request.skills,
     status: preview.status, error: preview.error } : undefined;
   const delivery: DeliveryControls = { messages: message ? [message] : [], paused: false, disabled: busy, resumeDisabled: true,
     onDelete: () => {

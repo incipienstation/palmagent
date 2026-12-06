@@ -1,4 +1,4 @@
-import { installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
+import { agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
 import type { AccountProfiles } from "../ports/outbound/task-accounts.js";
 import type { RetainedTurns, TaskMetadata, TaskAction } from "../ports/outbound/retained-turns.js";
 import type { TaskTranscriptReader } from "../ports/outbound/transcript.js";
@@ -367,18 +367,19 @@ export class TaskService implements PrStatusSink {
           return;
         }
         this.applySettings(task, message.settings?.model, message.settings?.effort, message.settings?.permission);
-        this.emitSynthetic(task, { subtype: "followup", text: message.text, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
+        this.emitSynthetic(task, { subtype: "followup", text: message.text, authoredText: message.authoredText, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
         void this.execution.run(task, message.text, task.sessionId, images, message.id, message.skills);
       },
       steer: async (id, message) => {
         const task = this.getTask(id), handle = this.supervisor.get(id);
         if (task.sessionControl?.owner === "shared") return this.sendShared(task, message.text, this.attachments.load(id, message.attachments) ?? message.images, message.id, message.skills);
         if (task.status !== "running" || this.stopping.has(id) || !handle?.send) return "rejected";
-        this.emitSynthetic(task, { subtype: "steer", text: message.text, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
+        this.emitSynthetic(task, { subtype: "steer", text: message.text, authoredText: message.authoredText, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
         try {
           const skills = await this.resolveSkills({ taskId: id }, message.skills);
           if (this.supervisor.get(id) !== handle || task.status !== "running") return "rejected";
-          return handle.send(message.text, this.attachments.load(id, message.attachments) ?? message.images, message.id, skills);
+          const images = this.attachments.load(id, message.attachments) ?? message.images;
+          return handle.send(agentMessageText(message.text, images, skills), images, message.id, skills);
         } catch { return "rejected"; }
       },
       changed: id => this.broadcastTask(id),
@@ -606,7 +607,7 @@ export class TaskService implements PrStatusSink {
 
   private observeProviderTitle(task: TaskState, value: string | null, prompt?: string) {
     const title = value?.trim() || undefined;
-    const firstPrompt = !task.prompt && task.sessionControl?.transcript ? prompt?.trim() || undefined : undefined;
+    const firstPrompt = !task.prompt && task.sessionControl?.transcript && !task.sessionControl.authoredPrompt ? prompt?.trim() || undefined : undefined;
     if (task.providerTitle === title && !firstPrompt) return;
     this.metadata.setProviderTitle(task.taskId, title, firstPrompt);
     task.providerTitle = title;
@@ -777,7 +778,7 @@ export class TaskService implements PrStatusSink {
     try {
       const skills = await this.resolveSkills({ taskId: id }, selections);
       submitted = true;
-      return await connection.send(text, images, messageId, skills, settings);
+      return await connection.send(agentMessageText(text, images, skills), images, messageId, skills, settings);
     } catch { return submitted ? "unknown" as const : "rejected" as const; }
     finally { this.sharedSending.delete(id); if (!this.shuttingDown) void this.refreshShared(task); }
   }
@@ -826,14 +827,17 @@ export class TaskService implements PrStatusSink {
           normalized.payload = { ...result, is_error: true, subtype: "hook_stopped", providerStatus: result.subtype,
             error: { message: control.stoppedHook.message } };
         }
-        if (event.kind === "status") {
-          const payload = normalized.payload as { messageId?: string; attachments?: unknown; images?: number; imageOnly?: true };
-          const message = payload.messageId && this.messages.state(id).messages.find(message => message.id === payload.messageId);
-          if (message && message.attachments?.length) { payload.attachments = message.attachments; payload.images = message.attachments.length; payload.imageOnly = message.imageOnly; }
-        }
         return [{ key, event: normalized }, ...output.images.map((image, index) => ({ key: `${key}/image/${index}`, event: { ...normalized, kind: "output_image" as const, payload: toolImagePayload(image, event) } }))];
       });
       const events = imported?.events ?? providerEvents.map(({ event }) => event);
+      for (const event of events) {
+        if (event.kind !== "status") continue;
+        const payload = event.payload as { subtype?: string; messageId?: string; text?: string; authoredText?: true; skills?: SkillSelection[]; attachments?: unknown; images?: number; imageOnly?: true };
+        if (!payload?.messageId || !["followup", "steer", "dispatch"].includes(payload.subtype ?? "")) continue;
+        const message = this.messages.state(id).messages.find(entry => entry.id === payload.messageId);
+        if (message?.authoredText) Object.assign(payload, { text: message.text, authoredText: true, skills: message.skills });
+        if (message?.attachments?.length) Object.assign(payload, { attachments: message.attachments, images: message.attachments.length, imageOnly: message.imageOnly });
+      }
       if (snapshot.title !== undefined) {
         this.pendingTitleReads.delete(id);
         this.observeProviderTitle(task, snapshot.title, snapshot.firstPrompt);
@@ -1035,8 +1039,8 @@ export class TaskService implements PrStatusSink {
     const requestedId = req.clientRequestId ? (this.pinkySource ? "p_" : "t_") + req.clientRequestId : undefined;
     this.assertTaskAdmission();
     if (!AGENT_KINDS.includes(req?.agent)) throw badRequest("Unknown task agent");
-    if (!req.prompt) throw badRequest("prompt is required");
     const images = sanitizeImages(req.images);
+    if (!req.prompt.trim() && !images?.length && !req.skills?.length) throw badRequest("prompt is required");
     const taskId = requestedId ?? this.ids.next(this.pinkySource ? "p" : "t");
     const repo = req.origin === "pinky"
       ? { id: PINKY_WORKSPACE_ID, path: this.nativeSession.pinkyWorkspace(taskId), name: "Pinky", vcs: "none" as const, defaultBaseRef: "", createdAt: 0 }
@@ -1062,13 +1066,13 @@ export class TaskService implements PrStatusSink {
       taskId,
       repoId: repo.id,
       agent: req.agent,
-      title: req.title,
+      title: req.title || (!req.prompt ? skills?.[0]?.name || images?.[0]?.file?.name : undefined),
       origin: req.origin,
       prompt: req.prompt,
       skills,
       status: "queued",
       interrupted: false,
-      sessionControl: { owner: "palmagent", home, accountId: account.id, accountName: account.name, transcript: "", cursor: 0, prefixHash: this.nativeSession.emptyTranscriptHash },
+      sessionControl: { owner: "palmagent", home, accountId: account.id, accountName: account.name, authoredPrompt: req.authoredText || (!req.prompt ? true : undefined), transcript: "", cursor: 0, prefixHash: this.nativeSession.emptyTranscriptHash },
       branch: wt?.branch,
       worktreePath: wt?.path ?? repo.path,
       permission: req.permission ?? defaultPermission(req.agent),
@@ -1086,7 +1090,7 @@ export class TaskService implements PrStatusSink {
     // task view renders it from the live stream, not just the inbox snapshot —
     // otherwise opening a fresh task before its snapshot lands shows no prompt.
     const nImages = images?.length ?? 0;
-    this.emitSynthetic(task, { subtype: "dispatch", text: req.prompt, imageOnly: req.imageOnly, skills, attachments, images: nImages || undefined, ...(req.clientRequestId ? { messageId: req.clientRequestId } : {}) });
+    this.emitSynthetic(task, { subtype: "dispatch", text: req.prompt, authoredText: req.authoredText, imageOnly: req.imageOnly, skills, attachments, images: nImages || undefined, ...(req.clientRequestId ? { messageId: req.clientRequestId } : {}) });
     void this.execution.run(task, req.prompt, undefined, images, undefined, skills); // new session
     return task;
   }

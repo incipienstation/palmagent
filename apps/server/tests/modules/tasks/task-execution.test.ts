@@ -90,6 +90,13 @@ test("fresh execution persists admission before provider start and releases owne
   assert.equal(f.finished.length, 1);
 });
 
+test("a skill-only turn adds instructions at provider dispatch", async t => {
+  const f = fixture(t);
+  await f.execution.run(f.task, "", undefined, undefined, undefined, [skill]);
+  assert.deepEqual(f.starts[0].args.skills, [skill]);
+  assert.equal(f.starts[0].args.prompt, "Use the selected skill.");
+});
+
 for (const fail of [false, true]) test(`a superseded skill reservation cannot release or fail the newer handle (reject=${fail})`, async t => {
   const f = fixture(t), skills = deferred<SkillSelection[]>();
   f.effects.resolveSkills = () => skills.promise;

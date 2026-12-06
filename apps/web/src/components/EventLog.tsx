@@ -1,11 +1,12 @@
 import { Pending } from "@/components/ui/spinner";
 import { AssistantMessage, UserBubble } from "./ChatMessage";
 export { UserBubble } from "./ChatMessage";
+import { legacyPinkyCaption } from "../lib/pinky-caption";
 import { ConversationContent } from "./ConversationDetails";
 import type { ConversationContentRef, ConversationItem, TranscriptRow as ConversationRow } from "@palmagent/shared";
-import { AttachmentSchema, type Attachment, type PendingMessage, type ImageAttachment, type InputAttachment, SelectedSkillsSchema } from "@palmagent/shared";
+import { AttachmentSchema, type PendingMessage, type TaskState, SelectedSkillsSchema } from "@palmagent/shared";
 import { readUpdateSnapshot, useUpdateSnapshot, useUpdateState } from "../update-state";
-import { forwardRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type HTMLAttributes, type RefObject, type ReactNode } from "react";
+import { createContext, useContext, forwardRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type HTMLAttributes, type RefObject, type ReactNode } from "react";
 import { QuestionRecord } from "./QuestionRecord";
 import type { AgentEventKind } from "@palmagent/shared";
 import {
@@ -138,7 +139,7 @@ function MachineryLine({
 }
 
 type TranscriptRow = { key: string; seq: number; content?: ConversationContentRef; revision?: number } & (
-  | { type: "prompt"; text: string }
+  | { type: "prompt"; text: string; skills?: TaskState["skills"]; authoredText?: boolean }
   | { type: "delivery"; delivery: PendingMessage }
   | { type: "approval"; controls: ApprovalControls }
   | { type: "working" }
@@ -171,10 +172,13 @@ function visible(item: LogItem): boolean {
   return !!p?.data && ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(p.mediaType ?? "");
 }
 
+const LegacyPinkyContext = createContext(false);
+
 const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageLoad, raw = false, questionSubmission }: {
   item: LogItem | PendingMessage; live: boolean; expanded: boolean; toggle: (key: number) => void; onImageLoad: () => void; raw?: boolean; questionSubmission?: Record<string, unknown>;
 }) {
 
+  const legacyPinky = useContext(LegacyPinkyContext);
   if (!("kind" in item)) return <UserBubble {...item} onImageLoad={onImageLoad} />;
 
   // status events with subtype steer/followup + text → render as a user bubble
@@ -182,11 +186,11 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
     const p = (item.event.payload ?? {}) as Record<string, unknown>;
     const sub = typeof p.subtype === "string" ? p.subtype : "";
     const text = typeof p.text === "string" ? p.text.trim() : "";
-    if ((sub === "steer" || sub === "followup" || sub === "dispatch") && text) {
+    if ((sub === "steer" || sub === "followup" || sub === "dispatch") && (text || p.skills || p.attachments)) {
       const meta = p.queued === true ? "queued" : p.injected === true ? "injected" : undefined;
       const selected = SelectedSkillsSchema.safeParse(p.skills);
       const attachments = AttachmentSchema.array().safeParse(p.attachments);
-      return <UserBubble text={text} imageOnly={p.imageOnly === true} meta={meta} skills={selected.success ? selected.data : undefined}
+      return <UserBubble text={legacyPinky && sub === "dispatch" ? legacyPinkyCaption(text) : text} authoredText={p.authoredText === true} imageOnly={p.imageOnly === true} meta={meta} skills={selected.success ? selected.data : undefined}
         attachments={attachments.success ? attachments.data : undefined} onImageLoad={onImageLoad} />;
     }
     if (sub === "answer") return <QuestionRecord submission={p} expanded={raw ? undefined : expanded} onToggle={raw ? undefined : () => toggle(item.key)} />;
@@ -595,7 +599,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     context={{ ...context, onScrollPosition }}
     itemContent={(_index, row) => <div className="flow-root px-4" data-row-key={row.key}
       data-message-key={row.type === "message" ? row.item.key : row.type === "failure" ? row.failure.key : undefined}>
-      {row.type === "approval" ? <div ref={setApprovalNode}><ApprovalCard {...row.controls} /></div> : row.type === "working" ? <div className="mb-3 py-2"><WorkingLabel /></div> : row.type === "prompt" ? <UserBubble text={row.text} /> : row.type === "failure" ?
+      {row.type === "approval" ? <div ref={setApprovalNode}><ApprovalCard {...row.controls} /></div> : row.type === "working" ? <div className="mb-3 py-2"><WorkingLabel /></div> : row.type === "prompt" ? <UserBubble text={row.text} skills={row.skills} authoredText={row.authoredText} /> : row.type === "failure" ?
         <RunFailureSummary failure={row.failure} open={row.open} toggle={() => toggleRow(row.failure.key)}>
           <div className="font-mono text-xs">
             {taskId ? <ConversationRecord taskId={taskId} row={row.failure} onImageLoad={followBottom} />
@@ -641,8 +645,8 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   </>;
 }
 
-export function EventLog({ log, transcript, approval, activeQuestionId, live, blocked = false, prompt, taskId, worktreePath, delivery, empty, history }: {
-  log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; activeQuestionId?: string; live: boolean; blocked?: boolean; prompt?: string; taskId?: string; worktreePath?: string; delivery?: DeliveryControls; empty?: ReactNode;
+export function EventLog({ log, transcript, approval, activeQuestionId, live, blocked = false, initialTask, legacyPinky = false, taskId, worktreePath, delivery, empty, history }: {
+  log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; activeQuestionId?: string; live: boolean; blocked?: boolean; initialTask?: TaskState; legacyPinky?: boolean; taskId?: string; worktreePath?: string; delivery?: DeliveryControls; empty?: ReactNode;
 } & HistoryControls) {
   // Expansion state survives virtual row unmounting. Activity tracks member keys
   // because a late phase marker can change a group's leading key.
@@ -681,12 +685,15 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
       return next;
     });
   }, []);
+  const prompt = initialTask?.prompt.trim() ?? "";
+  const skills = initialTask?.skills;
+  const authoredText = initialTask?.sessionControl?.authoredPrompt;
   const transcriptRows = useMemo<TranscriptRow[]>(() => {
     const rows: TranscriptRow[] = [];
     const hasDispatch = log.some((item) => item.kind === "status" &&
       (item.event.payload as { subtype?: string } | null)?.subtype === "dispatch");
-    if (history.initial.status === "ready" && !history.earlier.hasMore && !hasDispatch && prompt?.trim()) {
-      rows.push({ key: "prompt", seq: 0, type: "prompt", text: prompt.trim() });
+    if (history.initial.status === "ready" && !history.earlier.hasMore && !hasDispatch && (prompt || skills?.length)) {
+      rows.push({ key: "prompt", seq: 0, type: "prompt", text: legacyPinky ? legacyPinkyCaption(prompt) : prompt, authoredText, skills });
     }
     const messages = new Map(delivery?.messages.map(message => [message.id, message]));
     const seen = new Set<string>();
@@ -747,13 +754,13 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
       rows.push({ key: "working", seq: seq + 2, type: "working" });
     }
     return rows;
-  }, [log, transcript, approval, activeQuestionId, live, blocked, prompt, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
+  }, [log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
   const rows = transcriptRows;
   // Initial loading, connection waits, and errors replace only an empty
   // transcript. Keep optimistic messages; a synthetic Working row is not data.
   const initialPending = history.initial.status !== "ready" && history.initial.status !== "disabled";
   const showInitialState = initialPending && !rows.some(row => row.type !== "working");
-  return <ImageTaskContext.Provider value={taskId}><ImageWorkspaceContext.Provider value={worktreePath}><ScrollAreaPrimitive.Root data-transcript-root className="relative min-h-0 flex-1 overflow-hidden">
+  return <LegacyPinkyContext.Provider value={legacyPinky}><ImageTaskContext.Provider value={taskId}><ImageWorkspaceContext.Provider value={worktreePath}><ScrollAreaPrimitive.Root data-transcript-root className="relative min-h-0 flex-1 overflow-hidden">
     {/* Following is driven after Virtuoso's measurements, and pauses for Trace
         disclosures. Keep the controller's independent automatic follower off. */}
     <MessageScrollerProvider autoScroll={false} defaultScrollPosition="start" scrollEdgeThreshold={80}>
@@ -770,5 +777,5 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
       </MessageScroller>
     </MessageScrollerProvider>
     <ScrollBar />
-  </ScrollAreaPrimitive.Root></ImageWorkspaceContext.Provider></ImageTaskContext.Provider>;
+  </ScrollAreaPrimitive.Root></ImageWorkspaceContext.Provider></ImageTaskContext.Provider></LegacyPinkyContext.Provider>;
 }

@@ -33,7 +33,7 @@ only when publication intervention or host verification is requested.
 
 ## Local cleanup
 
-From outside the task worktree, run:
+Complete cleanup in the same delivery turn after confirming the merge. From outside the task worktree, run:
 
 ```bash
 node scripts/finish-task.mjs --pr <number> --worktree <absolute-task-path>
@@ -58,3 +58,15 @@ executable alone does not prove passivity. Keep servers, builds, tests and uncer
 For Claude Code- or Codex app-managed worktrees, use the native lifecycle controls instead of
 external deletion. Unknown ignored files, private data, or active task sessions require retention;
 remove identified reproducible output only when safe. Report remaining cleanup without forcing it.
+
+A `RETAIN` result is a finding to inspect, not the end of cleanup. Resolve recoverable causes within
+the task's authorization: release finished task processes, remove identified reproducible output,
+and inspect passive primary-cwd holders as above. Rerun the helper after resolving them. Preserve
+user retention requests, uncommitted or unknown data, active work and uncertain processes; do not
+terminate unrelated processes or bypass the helper's safeguards to finish.
+
+Before the final report, verify the primary branch and working-tree status, compare local `develop`
+with the fetched `origin/develop`, and check that the task worktree registration, directory and local
+branch ref are gone. Check actual Git/filesystem state even when a repeated helper run reports a
+resource retained or removed. Report the merge commit, cleanup completed, and each genuinely retained
+resource with its concrete reason. A successful merge alone does not establish completed cleanup.
