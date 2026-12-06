@@ -66,6 +66,15 @@ try {
     { version: pkg.version, sourceCommit: buildInfo.sourceCommit, protocol: 1 });
   const bin = join(scratch, "node_modules/.bin", binName);
   assert.equal(execFileSync(bin, ["--version"], { env, encoding: "utf8" }).trim(), pkg.version);
+  // An old daemon may still supply its recursion guard to an interactive shell.
+  const active = join(scratch, "active-cli");
+  mkdirSync(active);
+  writeFileSync(join(active, "cli.js"), 'console.log("active-release")');
+  writeFileSync(join(active, "install.env"), `DOMAIN=fixture.example\nMODE=package\nPKG_DIR=${active}\nEXECUTION_NODE=${process.execPath}\n`);
+  const versionArgs = ["--version", "--data-dir", active];
+  const shell = { env: { ...env, PALMAGENT_CLI_FORWARDED: "1" }, encoding: "utf8" };
+  assert.equal(execFileSync(bin, versionArgs, shell).trim(), "active-release");
+  assert.equal(execFileSync(process.execPath, [join(installed, "cli.js"), ...versionArgs], shell).trim(), pkg.version);
   assert.match(execFileSync(bin, ["terminal", "--help"], { env, encoding: "utf8" }), /Ctrl\+\]/);
   await smokeTerminal(join(scratch, "node_modules", pkg.name), scratch, env);
 

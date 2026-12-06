@@ -25,6 +25,7 @@ test('bootstrap verifies before execution, preserves settings and services, and 
   // SQLite, PTY and glibc loading are exercised by standalone-smoke in native CI.
   put(join(bundle,'runtime/bin/node'),`#!/bin/sh\nprintf executed >> "$INSTALLER_EXECUTION_MARKER"\nif [ "$1" = '--input-type=commonjs' ]; then cat >/dev/null; exit 0; fi\nprintf '%s\\n' '${version}'\n`,0o755);
   put(join(bundle,'bin/palmagent'),'#!/bin/sh\nexit 0\n',0o755);
+  put(join(bundle,'bin/palmagent-release'),'#!/bin/sh\nexit 0\n',0o755);
   const filename=`palmagent-${version}-${target}.tar.gz`, archive=join(root,filename);
   execFileSync('tar',['--hard-dereference','-czf',archive,'-C',join(root,'source'),'palmagent']);
   const manifest={schemaVersion:1,version,sourceCommit,nodeVersion:identity.nodeVersion,nodeAbi:identity.nodeAbi,pluginTag:`v${version}`,runId:'42',artifacts:[
@@ -41,7 +42,7 @@ test('bootstrap verifies before execution, preserves settings and services, and 
   const env={...process.env,HOME:home,PALMAGENT_HOME:join(home,'.palmagent'),PATH:join(root,'bin')+':'+process.env.PATH,INSTALLER_FIXTURE:root,INSTALLER_EXECUTION_MARKER:marker};
   const run=(...args)=>spawnSync('/bin/sh',[join(root,'install.sh'),'--prefix',prefix,'--print-path',...args],{env,encoding:'utf8'});
   let result=run();assert.equal(result.status,0,result.stderr);
-  const command=result.stdout.trim();assert(command.startsWith(prefix+'/releases/'));assert(existsSync(command));
+  const command=result.stdout.trim();assert(command.startsWith(prefix+'/releases/'));assert(command.endsWith('/bin/palmagent-release'));assert(existsSync(command));
   const current=readlinkSync(join(prefix,'current'));
   assert.equal(readFileSync(preferences,'utf8'),before);assert.equal(existsSync(join(home,'.local/bin/palmagent')),false);
   assert.equal(existsSync(join(home,'.palmagent/data/install.env')),false);

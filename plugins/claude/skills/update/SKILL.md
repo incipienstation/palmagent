@@ -112,8 +112,8 @@ to make an update proceed. Drive the CLI service logic, not manual unit restarts
 ```
 
 Use `--plan-file` for standalone targets. For a retained Stable npm target, use
-`--to <planned-target>` instead. A 0.1.x to 0.2.x migration uses the candidate CLI with
-`PALMAGENT_CLI_FORWARDED=1`; first prepare and verify the new participating plugins.
+`--to <planned-target>` instead. A 0.1.x to 0.2.x migration uses the release-specific candidate CLI
+from the bootstrap procedure; first prepare and verify the new participating plugins.
 The 0.1.x CLI and 0.2.x plugin (and the reverse pair) are incompatible. Retain the old
 npm installation and all execution releases after success; never uninstall them as cleanup.
 

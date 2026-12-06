@@ -375,10 +375,14 @@ fn run_child(data: &Path, record: &mut HostRecord, stopped: Arc<AtomicBool>) -> 
         .env_clear()
         .envs(&record.environment)
         .env("PALMAGENT_DAEMON_DATA", data)
-        .env("PALMAGENT_CLI_FORWARDED", "1")
+        .env_remove("PALMAGENT_CLI_FORWARDED")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // Historical update CLIs dispatch again unless pinned to their own release.
+    if record.kind == Kind::Update && !record.release.join("cli-launcher.js").is_file() {
+        command.env("PALMAGENT_CLI_FORWARDED", "1");
+    }
     if record.lifecycle.readiness_required {
         command.env(
             "PALMAGENT_HOST_READY",

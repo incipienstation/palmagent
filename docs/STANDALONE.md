@@ -43,8 +43,9 @@ a channel move cannot silently substitute another release. `--dry-run` stays off
 
 The new contract starts at 0.2.x. A 0.1.x CLI cannot operate with a 0.2.x plugin, or vice
 versa. The update plugin prepares an exact compatible standalone CLI in an isolated prefix,
-verifies the participating new plugin manifests, and runs that candidate with forwarding
-disabled for migration. Keep the existing data directory, account and service scope.
+verifies the participating new plugin manifests, and runs that release directly for migration.
+The shell command selects the active installation for its data directory. In bundles with
+`bin/palmagent-release`, the executable printed by bootstrap selects the downloaded release. Keep the existing data directory, account and service scope.
 Automatic updates defer this compatibility-line transition for operator handling.
 
 Candidates are verified before maintenance, then retained under the installation's releases

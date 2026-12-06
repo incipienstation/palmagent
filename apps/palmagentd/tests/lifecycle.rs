@@ -79,12 +79,16 @@ impl Fixture {
             )
             .unwrap();
         }
-        fs::write(release.join("cli.js"), "printf done > update-finished\n").unwrap();
+        fs::write(
+            release.join("cli.js"),
+            r#"printf '%s' "${PALMAGENT_CLI_FORWARDED-unset}" > update-finished"#,
+        )
+        .unwrap();
         write(
             &data.join("daemon/config.json"),
             &json!({
                 "protocol": 1, "daemon": binary, "release": release, "node": data.join("runtimes/sh"),
-                "environment": { "PATH": "/usr/bin:/bin", "PALMAGENT_HOME": data }, "isolation": "process-group",
+                "environment": { "PATH": "/usr/bin:/bin", "PALMAGENT_HOME": data, "PALMAGENT_CLI_FORWARDED": "1" }, "isolation": "process-group",
                 "limits": { "memoryHigh": 1024, "memoryMax": 2048, "tasks": 64, "webTasks": 64, "cpuPercent": 100, "nofile": 1024 }
             }),
         );
@@ -224,6 +228,13 @@ fn hosts_and_web_survive_daemon_replacement_and_crash_without_duplicate_launches
     let mut fixture = Fixture::new();
     let id = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
     let execution = fixture.launch("execution", id);
+    let pid = execution["child"]["pid"].as_u64().unwrap();
+    let environment = fs::read(format!("/proc/{pid}/environ")).unwrap();
+    assert!(
+        !environment
+            .split(|byte| *byte == 0)
+            .any(|entry| entry.starts_with(b"PALMAGENT_CLI_FORWARDED="))
+    );
     let duplicate = fixture.request(json!({ "action": "launch", "kind": "execution", "id": id }));
     assert_eq!(execution["child"], duplicate["child"]);
     let routine = fixture.launch("routine", "abcd");
@@ -311,7 +322,11 @@ fn lifecycle_lock_rejects_a_second_daemon_and_private_descriptors_are_required()
 fn update_executor_is_independent_and_finishes_without_a_web_request() {
     let fixture = Fixture::new();
     fixture.request(json!({ "action": "start-update" }));
-    wait(|| fixture.data.join("releases/r1/update-finished").exists());
+    // This fixture represents a historical bundle whose cli.js also forwards.
+    wait(|| {
+        fs::read_to_string(fixture.data.join("releases/r1/update-finished"))
+            .is_ok_and(|value| value == "1")
+    });
 }
 
 #[test]

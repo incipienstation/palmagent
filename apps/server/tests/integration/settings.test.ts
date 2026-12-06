@@ -80,7 +80,7 @@ test("public settings CLI validates arguments and shares changes with the runnin
   const { data, defaults, added, store } = fixture(t);
   const cli = fileURLToPath(new URL("../../src/bootstrap/cli.ts", import.meta.url));
   const run = (...args: string[]) => spawnSync(process.execPath, ["--import", "tsx", cli, "settings", ...args, "--data-dir", data], {
-    encoding: "utf8", env: { ...process.env, PALMAGENT_CLI_FORWARDED: "1", REPO_ROOTS: defaults },
+    encoding: "utf8", env: { ...process.env, REPO_ROOTS: defaults },
   });
   const json = (...args: string[]) => {
     const result = run(...args, "--json");
