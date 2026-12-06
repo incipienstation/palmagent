@@ -133,7 +133,7 @@ export function AppNavigation({ tasks, conn, loading, children }: {
   const [pinky] = usePinkyPreference();
   const destinations = [
     { label: "Tasks", icon: ListTodo, active: route.name === "inbox", onClick: () => go("/"), attention },
-    ...(pinky ? [{ label: "Pinky", icon: Sparkles, active: route.name === "pinky", onClick: () => go("/pinky") }] : []),
+    ...(pinky ? [{ label: "Pinky", icon: Sparkles, active: route.name === "pinky" || (route.name === "task" && !!route.pinky), onClick: () => go("/pinky") }] : []),
     { label: "Spaces", icon: Folder, active: route.name === "spaces", onClick: () => go("/spaces") },
     { label: "Routines", icon: Clock3, active: route.name === "routines", onClick: () => go("/routines") },
     { label: "Terminals", icon: Terminal, active: route.name === "terminals", onClick: () => go("/terminals") },

@@ -1,3 +1,4 @@
+import { usePinkyThreads } from "./hooks/remote-operations";
 import { usePinkyPreference } from "./pinky-preference";
 import { UpdateFeedback } from "./components/UpdateFeedback";
 import { TelemetryDisclosure } from "./components/TelemetrySettings";
@@ -23,7 +24,8 @@ import { TaskDetailView } from "./components/TaskDetail";
 function AppInner() {
   const requestedRoute = useRoute();
   const [pinkyEnabled] = usePinkyPreference();
-  const route = requestedRoute.name === "pinky" && !pinkyEnabled ? { name: "inbox" as const } : requestedRoute;
+  const route = (requestedRoute.name === "pinky" || requestedRoute.name === "task" && requestedRoute.pinky) && !pinkyEnabled ? { name: "inbox" as const } : requestedRoute;
+  const threads = usePinkyThreads(route.name === "pinky");
   const [created, setCreated] = useState<TaskState>();
   const routeKey = route.name === "task" ? route.id : route.name;
   const [conversation, setConversation] = useState<{ key: number; route: string; taskId?: string }>({ key: 0, route: routeKey });
@@ -37,7 +39,7 @@ function AppInner() {
     setCreated(task);
     setConversation(current => ({ ...current, taskId: task.taskId }));
     // Resolving a conversation identity must not close its active game or controls.
-    navigate(`/task/${encodeURIComponent(task.taskId)}`, { replace: true, preserveLayers: true });
+    navigate(`/${task.origin === "pinky" ? "pinky" : "task"}/${encodeURIComponent(task.taskId)}`, { replace: true, preserveLayers: true });
   };
   // The single inbox stream lives for the whole app session, independent of the
   // current view, so the task list stays live everywhere (and we never open more
@@ -61,14 +63,14 @@ function AppInner() {
         : route.name === "usage"
           ? "Agents"
           : route.name === "task"
-            ? active ? taskTitle(active) : "Task"
+            ? active ? taskTitle(active) : route.pinky ? "Pinky" : "Task"
             : route.name === "spaces" ? "Spaces" : route.name === "space" ? repos.get(route.repoId)?.name ?? "Space" : "Tasks";
   useDocumentTitle(pageTitle);
 
   const view = route.name === "terminals" ? <TerminalsView key={route.taskId ?? route.repoId ?? "all"} repoId={route.repoId} taskId={route.taskId} />
     : route.name === "routines" ? <RoutinesView />
     : route.name === "usage" ? <UsageView />
-    : route.name === "task" || route.name === "new" || route.name === "pinky" ? <TaskDetailView pinkyRoom={route.name === "pinky" ? { tasks, repos, loading } : undefined} key={route.name !== "task" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
+    : route.name === "task" || route.name === "new" || route.name === "pinky" ? <TaskDetailView pinkyRoom={route.name === "pinky" ? { tasks: [...tasks, ...threads.data ?? []], repos, loading: loading || threads.isPending, error: threads.isError } : undefined} key={route.name !== "task" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
     : route.name === "spaces" ? <SpacesView tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />
     : <InboxView key={route.name === "space" ? route.repoId : "all"} repoId={route.name === "space" ? route.repoId : undefined} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />;
   return <AppNavigation loading={loading} tasks={tasks} conn={conn}>{view}<TelemetryDisclosure /></AppNavigation>;

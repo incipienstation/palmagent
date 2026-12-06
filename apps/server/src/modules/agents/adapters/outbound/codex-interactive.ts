@@ -43,6 +43,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
     turnId: taskId, command: "codex", cwd: args.cwd,
     argv: ["app-server", "--listen", "stdio://",
       ...(inherited ? [] : ["-c", 'approval_policy="never"', "-c", `sandbox_mode=${JSON.stringify(sandbox)}`]),
+      ...(args.additionalDirectories?.length ? ["-c", `sandbox_workspace_write.writable_roots=${JSON.stringify(args.additionalDirectories)}`] : []),
       ...(network ? ["-c", "sandbox_workspace_write.network_access=true"] : [])],
     ...(args.providerHome ? { env: { CODEX_HOME: args.providerHome } } : {}),
   });

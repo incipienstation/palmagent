@@ -117,7 +117,7 @@ function startClaudeAcp(bridge: AcpBridge, executable: string, args: StartArgs, 
       if (init.protocolVersion !== 1) throw new Error("Claude adapter did not negotiate ACP v1.");
       supportsSteer = (init._meta?.steering as { supported?: boolean })?.supported === true;
       const params: NewSessionRequest = { cwd: args.cwd, mcpServers: [], _meta: { claudeCode: { emitRawSDKMessages: true,
-        options: { allowDangerouslySkipPermissions: mode === "bypassPermissions", ...(args.model ? { model: args.model } : {}) } } } };
+        options: { ...(args.additionalDirectories && { additionalDirectories: args.additionalDirectories }), allowDangerouslySkipPermissions: mode === "bypassPermissions", ...(args.model ? { model: args.model } : {}) } } } };
       const session = sessionId
         ? await rpc.request("session/resume", { ...params, sessionId }, setup)
         : await rpc.request("session/new", params, setup);

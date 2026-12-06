@@ -12,6 +12,8 @@ export interface SessionTitleTarget { sessionId: string; cwd: string }
 export interface SessionLabel { title: string | null; firstPrompt?: string }
 
 export interface NativeSessionOperations {
+  pinkyWorkspace(taskId: string): string;
+  writePinkyIndex(taskId: string, catalog: { spaces: { id: string; name: string; path: string }[]; tasks: { title: string; space: string; status: string; url: string; directory?: string; updatedAt: number }[] }): string;
   readonly emptyTranscriptHash: string;
   readTitles(agent: AgentKind, home: string, targets: SessionTitleTarget[], signal?: AbortSignal): Promise<Map<string, SessionLabel>>;
   home(agent: AgentKind): string;

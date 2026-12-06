@@ -11,15 +11,15 @@ import type { HttpDependencies } from "./http-dependencies.js";
 import { TaskFileDownloadQuerySchema, TaskImageQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
 import { SideChatSendSchema, SideChatSessionSchema } from "@palmagent/shared";
 
-export function taskRoutes({ service, admission }: Pick<HttpDependencies, "service"> & { admission?: UpdateAdmission }) {
+export function taskRoutes({ service, admission, legacyThreads, legacyReceipt }: Pick<HttpDependencies, "service"> & { admission?: UpdateAdmission; legacyThreads?: typeof service.listPinkyThreads; legacyReceipt?: typeof service.createdTask }) {
   const app = new Hono();
   return app
-    .get("/", query(TaskQuerySchema), (c) => c.json({ tasks: service.listTasks(c.req.valid("query").status) }, 200))
+    .get("/", query(TaskQuerySchema), (c) => c.json({ tasks: [...service.listTasks(c.req.valid("query").status), ...(legacyThreads?.() ?? [])] }, 200))
     .post("/", attachmentBody(CreateTaskSchema), async (c) => {
       const input = c.req.valid("json");
       const receipt = admitDuringUpdate(c, admission, { kind: "create", input });
       if (receipt) return receipt;
-      const existing = service.createdTask(input);
+      const existing = service.createdTask(input) ?? legacyReceipt?.(input);
       if (existing) return c.json({ task: existing }, 201);
       const skills = await service.resolveSkills({ repoId: input.repoId, agent: input.agent, accountId: input.accountId }, input.skills);
       return c.json({ task: service.createTask({ ...input, skills }) }, 201);

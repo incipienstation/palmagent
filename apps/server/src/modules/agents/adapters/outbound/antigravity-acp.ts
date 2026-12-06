@@ -17,6 +17,7 @@ export const antigravityRunner: AgentRunner = {
     const permission = normalizePermission("antigravity", args.permission);
     const bypass = permission === "dangerously-skip-permissions";
     const argv = bypass ? ["acp", "--dangerously-skip-permissions"] : ["acp"];
+    for (const directory of args.additionalDirectories ?? []) argv.push("--add-dir", directory);
     const peer = startAcpProcess({ command: "agy", argv }, args.cwd, process.env);
     const status = (payload: unknown) => emit({ taskId, sessionId, kind: "status", payload });
     const delivered = () => {

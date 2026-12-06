@@ -30,6 +30,9 @@ export type Permission = string;
 // A registered local directory. Git repos (`vcs: "git"`) fork a per-task
 // worktree from `defaultBaseRef`; plain folders (`vcs: "none"`) run tasks in
 // place — the directory itself is every task's cwd, with no branch isolation.
+// Internal ownership key for project-independent assistant conversations.
+export const PINKY_WORKSPACE_ID = "pinky-global";
+
 export interface Repo {
   id: string;
   name: string;

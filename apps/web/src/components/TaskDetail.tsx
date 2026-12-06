@@ -1,5 +1,5 @@
 import { PinkyReminder } from "./PinkyReminder";
-import { PinkyRoom, PinkyContext, type PinkyRoomData } from "./PinkyRoom";
+import { PinkyRoom, type PinkyRoomData } from "./PinkyRoom";
 import { usePinkyPreference } from "../pinky-preference";
 import { MessagesSquare } from "lucide-react";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
@@ -63,8 +63,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const [pinkyEnabled] = usePinkyPreference();
   const navigation = useAppNavigation();
   const creating = !existingId;
-  const messageRetry = useMessageRetry(creating ? "dispatch" : taskId);
-  const newChat = useNewChat(creating, onCreated, initialRepoId, pinkyRoom?.tasks);
+  const messageRetry = useMessageRetry(creating ? pinkyRoom ? "pinky" : "dispatch" : taskId);
+  const newChat = useNewChat(creating, onCreated, initialRepoId, !!pinkyRoom);
   const [terminalOpen, setTerminalOpen] = useUpdateState(`task:${taskId}:terminal-open`, false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [recordsOpen, setRecordsOpen] = useState(false);
@@ -79,6 +79,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   // when the long-lived inbox stream freezes in the background. Fall back to the
   // inbox task for the first paint before the scoped snapshot arrives.
   const task = streamTask ?? inboxTask;
+  useEffect(() => {
+    if (task?.origin === "pinky" && location.hash.startsWith("#/task/")) {
+      navigate("/pinky/" + encodeURIComponent(task.taskId), { replace: true, preserveLayers: true });
+    }
+  }, [task?.origin, task?.taskId]);
   const side = useSideChat(taskId, !creating && task?.agent === "codex");
   const closeSide = () => {
     side.hide();
@@ -138,7 +143,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           {pinkyEnabled && task?.origin === "pinky" && task.status !== "archived" && task.status !== "cancelled" && <PinkyReminder task={task} />}
           {pinkyEnabled && task?.origin === "pinky" && <IconButton aria-label="Back to Pinky" onClick={() => navigate("/pinky")}><MessagesSquare /></IconButton>}
           {navigation?.openGame && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
-          <IconButton className="pointer-events-auto touch-pan-y" aria-label="New task" title="New task" onClick={() => navigate(newTaskPath(task?.repoId ?? initialRepoId))}>
+          <IconButton className="pointer-events-auto touch-pan-y" aria-label={pinkyRoom || task?.origin === "pinky" ? "Message Pinky" : "New task"} title={pinkyRoom || task?.origin === "pinky" ? "Message Pinky" : "New task"} onClick={() => {
+            if (pinkyRoom) document.getElementById(newChat.composer.id)?.focus();
+            else if (task?.origin === "pinky" && pinkyEnabled) navigate("/pinky");
+            else navigate(newTaskPath(task?.origin === "pinky" ? undefined : task?.repoId ?? initialRepoId));
+          }}>
             <SquarePen />
           </IconButton>
           {task && <>
@@ -146,7 +155,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
               onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread} sideChatOpen={side.open}
               onDetails={() => setDetailsOpen(true)} onRecords={() => setRecordsOpen(true)} onCompact={() => compaction.request()} compactReason={compaction.unavailable}
               onCancel={() => void cancel()}
-              onArchive={() => { void mutateTask(taskId, { hidden: true }); navigate("/"); }} />
+              onArchive={() => { void mutateTask(taskId, { hidden: true }); navigate(task.origin === "pinky" ? "/pinky" : "/"); }} />
           </>}
         </AppBar>
         <SheetContent onCloseAutoFocus={event => {
@@ -197,7 +206,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
 
         {pinkyRoom && !newChat.preview ? <PinkyRoom room={pinkyRoom} canSuggest={!newChat.composer.value.trim() && !newChat.composer.busy}
           onResearch={() => {
-            newChat.composer.onChange("Research a recent development relevant to this Space. Cite the source and suggest one small experiment grounded in our current work.");
+            newChat.composer.onChange("Look across my projects and research a recent development relevant to one of them. Cite the source and suggest one small experiment grounded in our current work.");
             document.getElementById(newChat.composer.id)?.focus();
           }} /> : <EventLog taskId={existingId} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
@@ -216,7 +225,6 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             <Button variant="ghost" size="sm" disabled={!!compaction.unavailable} onClick={compaction.retry}>Retry</Button>
           </Alert>}
           {creating && newChat.notices}
-          {pinkyRoom && !newChat.preview && <PinkyContext tasks={newChat.context} />}
           {creating ? newChat.workspace : task && <TaskStatusline key={taskId} task={task} triggerRef={statuslineTrigger} compactionLabel={compactionLabel} compactReason={compaction.unavailable} onCompact={() => compaction.request("statusline")} />}
           {answering && task?.pendingInput && (
             <QuestionCard
@@ -318,7 +326,7 @@ function TaskActionsMenu({
           <Trash2 />Cancel…
         </DropdownMenuItem>
       </>}>
-        {task.agent === "codex" && <DropdownMenuItem disabled={!task.sessionId || ["archived", "cancelled"].includes(task.status)} onSelect={onSideChat}>
+        {!task.taskId.startsWith("p_") && task.agent === "codex" && <DropdownMenuItem disabled={!task.sessionId || ["archived", "cancelled"].includes(task.status)} onSelect={onSideChat}>
           <MessageCircle /><span>{sideChatActive ? "Resume side chat" : "Side chat"}</span>
           {sideChatUnread && <span className="ml-auto text-xs text-muted-foreground">New reply</span>}
         </DropdownMenuItem>}
@@ -329,7 +337,7 @@ function TaskActionsMenu({
             {compactReason && <span className="max-w-56 whitespace-normal text-xs text-muted-foreground">{compactReason}</span>}
           </span>
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={busy} onSelect={onTerminal}><Terminal />Open terminal</DropdownMenuItem>
+        {!task.taskId.startsWith("p_") && <DropdownMenuItem disabled={busy} onSelect={onTerminal}><Terminal />Open terminal</DropdownMenuItem>}
         <DropdownMenuItem onSelect={onRecords}><ListTree />Execution records</DropdownMenuItem>
         <DropdownMenuItem onSelect={onDetails}><Info />Session details</DropdownMenuItem>
       </SessionActionsMenu>

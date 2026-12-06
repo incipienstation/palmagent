@@ -1,3 +1,4 @@
+import { conversationApiPath } from "@palmagent/shared";
 import { Spinner } from "@/components/ui/spinner";
 import { useContext, useState } from "react";
 import { Maximize } from "lucide-react";
@@ -18,7 +19,7 @@ function VisualizationFrame({ src, name, preview = false }: { src: string; name:
 export function VisualizationPreview({ path }: { path: string }) {
   const taskId = useContext(ImageTaskContext);
   if (!taskId) return <p role="status">Visualization unavailable for this task.</p>;
-  const src = `/api/tasks/${encodeURIComponent(taskId)}/visualization?${new URLSearchParams({ path })}`;
+  const src = `${conversationApiPath(taskId)}/visualization?${new URLSearchParams({ path })}`;
   const name = path.split("/").at(-1) || "Visualization";
   return <Dialog>
     <div className="relative my-2 overflow-hidden rounded-md border border-border">

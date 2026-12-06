@@ -1,5 +1,6 @@
-import { readFileSync, realpathSync, readdirSync, readlinkSync, statSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, renameSync, rmSync, writeFileSync, readFileSync, realpathSync, readdirSync, readlinkSync, statSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import type { DispatchSessionRequest, TaskState } from "@palmagent/shared";
 import type { NativeSessionOperations } from "../../application/ports/outbound/native-session.js";
 import { readSessionTitles } from "./session-titles.js";
@@ -9,6 +10,21 @@ import { checkpointSession, emptyTranscriptHash, locateSession, nativeHome, proc
 /** Adapts native CLI process, filesystem, and transcript operations to the application port. */
 export class LocalNativeSessionAdapter implements NativeSessionOperations {
   constructor(private readonly databasePath: string) {}
+  pinkyWorkspace(taskId: string): string {
+    const cwd = join(dirname(this.databasePath), "pinky", "thread-" + encodeURIComponent(taskId));
+    mkdirSync(cwd, { recursive: true, mode: 0o700 });
+    return cwd;
+  }
+  writePinkyIndex(taskId: string, catalog: Parameters<NativeSessionOperations["writePinkyIndex"]>[1]): string {
+    const dir = this.pinkyWorkspace(taskId);
+    const index = join(dir, "spaces.json");
+    const temp = join(dir, randomUUID() + ".tmp");
+    try {
+      writeFileSync(temp, JSON.stringify(catalog), { flag: "wx", mode: 0o600 });
+      renameSync(temp, index);
+    } finally { rmSync(temp, { force: true }); }
+    return index;
+  }
   readonly emptyTranscriptHash = emptyTranscriptHash;
   home = nativeHome;
   readTitles = readSessionTitles;

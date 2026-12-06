@@ -1,3 +1,4 @@
+import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { telemetryRoutes } from "../modules/telemetry/adapters/inbound/http.js";
 import { requestMeasurements } from "../platform/http/performance.js";
 import { SpaceDiscoveryService } from "../modules/spaces/application/use-cases/space-discovery.js";
@@ -31,9 +32,10 @@ export const MAX_BODY_BYTES = 1024 * 1024;
 // Only task creation, messages (including queue edits), follow-up and steering
 // accept base64 attachments. Decoded media/count limits remain in the service.
 export const MAX_IMAGE_BODY_BYTES = HOST_INGRESS_REQUIREMENTS.maxBodyBytes;
-const IMAGE_BODY_PATH = /^\/api\/tasks(?:\/[^/]+\/(?:messages(?:\/[^/]+)?|followup|steer))?$/;
+const IMAGE_BODY_PATH = /^\/api\/(?:tasks|pinky\/threads)(?:\/[^/]+\/(?:messages(?:\/[^/]+)?|followup|steer))?$/;
 export function createApp(deps: HttpDependencies, view?: import("hono").MiddlewareHandler) {
   const { service, config } = deps;
+  const conversationService = (id?: string) => id?.startsWith("p_") && deps.pinky ? deps.pinky.service : service;
   const app = new Hono();
   app.onError(handleError);
   app.notFound((c) => c.json({ error: "not found" }, 404));
@@ -55,20 +57,26 @@ export function createApp(deps: HttpDependencies, view?: import("hono").Middlewa
     .get("/api/compatibility", (c) => c.json({ agents: AGENT_CLI_COMPATIBILITY }, 200))
     .get("/api/model-catalog", query(ModelCatalogQuerySchema), async (c) => {
       const input = c.req.valid("query");
-      const task = input.taskId ? service.getTask(input.taskId) : undefined;
+      const task = input.taskId ? conversationService(input.taskId).getTask(input.taskId) : undefined;
       const agent = task?.agent ?? input.agent ?? "codex";
       c.header("Cache-Control", "no-store");
       return c.json(await deps.modelCatalog.get(agent, task?.sessionControl?.home ?? service.providerHome(agent, input.accountId)), 200);
     })
     .get("/api/usage", async (c) => c.json({ usage: await service.usage() }, 200))
-    .get("/api/stream", query(StreamQuerySchema), (c) => sessionStream(c, deps, c.req.valid("query")))
+    .get("/api/stream", query(StreamQuerySchema), (c) => {
+      const q = c.req.valid("query");
+      return sessionStream(c, q.task?.startsWith("p_") && deps.pinky ? { ...deps, ...deps.pinky } : deps, q);
+    })
     .get("/api/skills", query(SkillContextSchema), async (c) => {
       c.header("Cache-Control", "no-store");
-      return c.json(await service.availableSkills(c.req.valid("query")), 200);
+      return c.json(await conversationService(c.req.valid("query").taskId).availableSkills(c.req.valid("query")), 200);
     })
     .route("/api/voice", voiceRoutes(deps))
     .route("/api/terminals", terminalRoutes(deps))
     .route("/api/tasks", taskRoutes(deps))
+    .use("/api/pinky/*", async (c, next) => deps.pinky ? next() : c.json({ error: "Pinky unavailable" }, 503))
+    .route("/api/pinky/threads", taskRoutes({ service: deps.pinky?.service ?? service, legacyThreads: () => service.listPinkyThreads(),
+      legacyReceipt: input => input.origin === "pinky" && input.repoId !== PINKY_WORKSPACE_ID ? service.createdTask(input) : undefined }))
     .route("/api/settings/accounts", taskAccountRoutes(deps))
     .route("/api", repoRoutes({ service, discovery: new SpaceDiscoveryService(localSpaceDiscovery, deps.settings, deps.spaceCatalog) }))
     .route("/api/routines", routineRoutes(deps))

@@ -44,8 +44,11 @@ export const AttachmentSchema = AttachmentReferenceSchema.extend({
   .refine(({ mediaType, file, width, height, video }) => (mediaType === FILE_MEDIA_TYPE) === !!file && (!file || (!video && width === undefined && height === undefined)));
 export type Attachment = z.infer<typeof AttachmentSchema>;
 export const AttachmentParamsSchema = z.object({ id: z.string().min(1), attachmentId: z.string().uuid() });
+export function conversationApiPath(id: string): string {
+  return (id.startsWith("p_") ? "/api/pinky/threads/" : "/api/tasks/") + encodeURIComponent(id);
+}
 export function attachmentUrl(taskId: string, attachmentId: string): string {
-  return `/api/tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`;
+  return `${conversationApiPath(taskId)}/attachments/${encodeURIComponent(attachmentId)}`;
 }
 
 /** Task-local link returned by the image delivery CLI. The receipt is scoped to its native session. */

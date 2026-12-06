@@ -39,6 +39,7 @@ function start(bridge: AcpBridge, executable: string, args: StartArgs, emit: Emi
   const mode = sandbox === "danger-full-access" ? "agent-full-access" : sandbox;
   const peer = startAcpProcess(bridge, args.cwd, { ...process.env, PALMAGENT_CODEX_ACP: "1", CODEX_PATH: executable,
     INITIAL_AGENT_MODE: mode, CODEX_CONFIG: JSON.stringify({ sandbox_mode: sandbox, approval_policy: "never",
+      ...(args.additionalDirectories?.length ? { sandbox_workspace_write: { writable_roots: args.additionalDirectories } } : {}),
       ...(args.model ? { model: args.model } : {}), ...(args.effort ? { model_reasoning_effort: args.effort } : {}) }),
     ...(args.providerHome ? { CODEX_HOME: args.providerHome } : {}) });
   let sessionId = args.resumeId;

@@ -31,6 +31,7 @@ export interface TaskUseCases {
   taskHistory(taskId: string, before?: number, includeActivityDetails?: boolean): TaskHistoryResponse;
   taskHistoryChanges(taskId: string, after: number, through?: number, includeActivityDetails?: boolean): TaskHistoryChangesResponse;
   taskActivityDetails(taskId: string, from: number, through: number): TaskActivityDetailsResponse | Promise<TaskActivityDetailsResponse>;
+  listPinkyThreads(): TaskState[];
   beginShutdown(): void;
   getSideChat(id: string): import("@palmagent/shared").SideChatSnapshot | null;
   openSideChat(id: string): Promise<import("@palmagent/shared").SideChatSnapshot>;

@@ -47,8 +47,9 @@ export function sessionStream(c: Context, { hub, service, config, shutdown, buil
       queue.push({ value, finish: measured ? measurements?.beginOperation("event.deliver", queue.length + 1) : undefined });
       wake?.();
     };
+    const legacyPinkyIds = !taskId && !snapshotsOnly ? new Set(service.listPinkyThreads().map(task => task.taskId)) : undefined;
     const offEvent = snapshotsOnly ? () => {} : hub.onEvent((row) => {
-      if ((!taskId || row.event.taskId === taskId) && idOf(row) > boundary) enqueue(frame(row), true);
+      if ((!taskId ? !legacyPinkyIds?.has(row.event.taskId) : row.event.taskId === taskId) && idOf(row) > boundary) enqueue(frame(row), true);
     });
     const offUpdates = taskId ? () => {} : hub.onUpdates(() => enqueue('data: {"type":"updates"}\n\n'));
     const limitsFrame = `data: ${JSON.stringify({ type: "read-change", taskLimits: taskId })}\n\n`;
@@ -61,7 +62,8 @@ export function sessionStream(c: Context, { hub, service, config, shutdown, buil
     let account = taskId ? JSON.stringify([initialTasks[0].agent, initialTasks[0].sessionControl?.home]) : undefined;
     let offLimits = taskId ? service.observeAccountLimits(taskId, limitsChanged) : () => {};
     const offTasks = hub.onTasks(change => {
-      const { tasks } = change;
+      const tasks = taskId ? change.tasks : change.tasks.filter(task => !task.origin);
+      if (!taskId && tasks.length !== change.tasks.length) change = { ...change, tasks };
       if (taskId) {
         const task = tasks.find(task => task.taskId === taskId);
         if (!task && change.type === "task-changes" && !change.removed.includes(taskId)) return;
