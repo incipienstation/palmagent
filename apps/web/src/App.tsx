@@ -1,3 +1,4 @@
+import { usePinkyPreference } from "./pinky-preference";
 import { UpdateFeedback } from "./components/UpdateFeedback";
 import { TelemetryDisclosure } from "./components/TelemetrySettings";
 import { NavigationGestureProvider } from "./NavigationGestureProvider";
@@ -20,13 +21,15 @@ import { UsageView } from "./components/Usage";
 import { TaskDetailView } from "./components/TaskDetail";
 
 function AppInner() {
-  const route = useRoute();
+  const requestedRoute = useRoute();
+  const [pinkyEnabled] = usePinkyPreference();
+  const route = requestedRoute.name === "pinky" && !pinkyEnabled ? { name: "inbox" as const } : requestedRoute;
   const [created, setCreated] = useState<TaskState>();
   const routeKey = route.name === "task" ? route.id : route.name;
   const [conversation, setConversation] = useState<{ key: number; route: string; taskId?: string }>({ key: 0, route: routeKey });
   if (conversation.route !== routeKey) setConversation({
-    route: routeKey, key: conversation.key + (route.name === "new" ? 1 : 0),
-    taskId: route.name === "new" ? undefined : conversation.taskId,
+    route: routeKey, key: conversation.key + (route.name === "new" || route.name === "pinky" ? 1 : 0),
+    taskId: route.name === "new" || route.name === "pinky" ? undefined : conversation.taskId,
   });
   // Keep the new conversation mounted when its server ID arrives. Other task
   // navigation still gets a fresh controller and scroll/draft scope.
@@ -51,7 +54,7 @@ function AppInner() {
   const active = route.name === "task" && created?.taskId === route.id && (!listed || created.updatedAt > listed.updatedAt)
     ? created : listed;
   const pageTitle =
-    route.name === "terminals" ? "Terminals" : route.name === "new"
+    route.name === "pinky" ? "Pinky" : route.name === "terminals" ? "Terminals" : route.name === "new"
       ? "New task"
       : route.name === "routines"
         ? "Routines"
@@ -65,7 +68,7 @@ function AppInner() {
   const view = route.name === "terminals" ? <TerminalsView key={route.taskId ?? route.repoId ?? "all"} repoId={route.repoId} taskId={route.taskId} />
     : route.name === "routines" ? <RoutinesView />
     : route.name === "usage" ? <UsageView />
-    : route.name === "task" || route.name === "new" ? <TaskDetailView key={route.name === "new" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
+    : route.name === "task" || route.name === "new" || route.name === "pinky" ? <TaskDetailView pinkyRoom={route.name === "pinky" ? { tasks, repos, loading } : undefined} key={route.name !== "task" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
     : route.name === "spaces" ? <SpacesView tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />
     : <InboxView key={route.name === "space" ? route.repoId : "all"} repoId={route.name === "space" ? route.repoId : undefined} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />;
   return <AppNavigation loading={loading} tasks={tasks} conn={conn}>{view}<TelemetryDisclosure /></AppNavigation>;

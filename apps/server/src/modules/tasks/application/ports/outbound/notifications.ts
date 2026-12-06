@@ -7,5 +7,5 @@ export interface PushRepository {
 }
 
 export interface TaskPushNotifier {
-  notify(payload: PushPayload): void;
+  notify(payload: PushPayload, endpoint?: string): void;
 }

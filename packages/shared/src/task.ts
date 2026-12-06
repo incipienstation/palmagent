@@ -124,6 +124,9 @@ export function makePrRef(url: string): PrRef | null {
 // only while a turn runs; between turns the task sits `idle` and resumes by
 // `sessionId` off the CLI's local transcript (no external session store).
 export interface TaskState {
+  /** Threads started in the experimental Pinky room. */
+  origin?: "pinky";
+  pinkyReminderAt?: number;
   taskId: string;
   pinnedAt?: number; // mutable pin ordering key; absent when unpinned
   contextUsage?: import("./context-usage.js").ContextUsage;

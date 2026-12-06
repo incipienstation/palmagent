@@ -538,6 +538,25 @@ export class TaskService implements PrStatusSink {
     }
   }
 
+  setPinkyReminder(id: string, at: number | null, endpoint?: string): TaskState {
+    const task = this.getTask(id);
+    if (task.origin !== "pinky" || isClosedTaskStatus(task.status)) throw conflict("Choose an open Pinky thread.");
+    if (at !== null && at <= Date.now()) throw badRequest("Choose a future reminder time.");
+    this.db.setPinkyReminder(id, at, endpoint);
+    task.pinkyReminderAt = at ?? undefined;
+    this.broadcastTask(id);
+    return task;
+  }
+
+  deliverPinkyReminders(now: number): void {
+    for (const { id, endpoint } of this.db.claimDuePinkyReminders(now)) {
+      const task = this.cache.get(id);
+      if (!task || isClosedTaskStatus(task.status)) continue;
+      this.broadcastTask(id);
+      if (endpoint) this.push?.notify({ title: "Pinky reminder", body: headline(task), taskId: id, url: `/#/task/${encodeURIComponent(id)}` }, endpoint);
+    }
+  }
+
   pin(id: string, pinned: boolean): TaskState {
     const task = this.getTask(id);
     if (pinned && task.status === "archived") throw conflict("Archived tasks cannot be pinned");
@@ -986,6 +1005,7 @@ export class TaskService implements PrStatusSink {
       throw badRequest("Creation request ID is already in use.");
     }
     if (!existing) return undefined;
+    if (existing.origin !== req.origin) throw badRequest("Creation request ID is already in use.");
     const boundId = existing.sessionControl?.accountId ?? "local-" + existing.agent;
     if (req.accountId && req.accountId !== boundId) throw badRequest("Creation request ID is already in use.");
     if (!this.cache.has(id)) this.cache.set(id, existing);
@@ -1024,6 +1044,7 @@ export class TaskService implements PrStatusSink {
       repoId: repo.id,
       agent: req.agent,
       title: req.title,
+      origin: req.origin,
       prompt: req.prompt,
       skills,
       status: "queued",

@@ -1,3 +1,7 @@
+import { PinkyReminder } from "./PinkyReminder";
+import { PinkyRoom, PinkyContext, type PinkyRoomData } from "./PinkyRoom";
+import { usePinkyPreference } from "../pinky-preference";
+import { MessagesSquare } from "lucide-react";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { Pending } from "@/components/ui/spinner";
 import { useContextCompaction } from "../hooks/useContextCompaction";
@@ -54,12 +58,13 @@ import { taskTitle } from "@/lib/task-title";
 import { TaskStatusline } from "./TaskStatusline";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
 
-export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated, initialRepoId }: { initialRepoId?: string; taskId?: string; task?: TaskState; onCreated?: (task: TaskState) => void }) {
+export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated, initialRepoId, pinkyRoom }: { pinkyRoom?: PinkyRoomData; initialRepoId?: string; taskId?: string; task?: TaskState; onCreated?: (task: TaskState) => void }) {
   const taskId = existingId ?? "new";
+  const [pinkyEnabled] = usePinkyPreference();
   const navigation = useAppNavigation();
   const creating = !existingId;
   const messageRetry = useMessageRetry(creating ? "dispatch" : taskId);
-  const newChat = useNewChat(creating, onCreated, initialRepoId);
+  const newChat = useNewChat(creating, onCreated, initialRepoId, pinkyRoom?.tasks);
   const [terminalOpen, setTerminalOpen] = useUpdateState(`task:${taskId}:terminal-open`, false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [recordsOpen, setRecordsOpen] = useState(false);
@@ -116,7 +121,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     }
     void send();
   };
-  const heading = creating ? "New task" : task ? taskTitle(task) : "Conversation";
+  const heading = pinkyRoom ? "Pinky" : creating ? "New task" : task ? taskTitle(task) : "Conversation";
   const showingFirstMessage = !!newChat.preview && !history.earlier.hasMore && !log.some(item => item.kind === "status" && (item.event.payload as { subtype?: string })?.subtype === "dispatch");
   const delivery: DeliveryControls = creating ? newChat.delivery : {
     messages: [...(showingFirstMessage ? newChat.delivery.messages : []), ...pendingDeliveries],
@@ -129,7 +134,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     <div className={side.open ? "hidden min-w-0 flex-1 lg:block" : terminalOpen ? "hidden min-w-0 flex-1 md:block" : "h-full w-full"}>
     <AppShell>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <AppBar title={heading} conn={creating ? undefined : conn} conversation>
+        <AppBar title={heading} conn={creating ? undefined : conn} conversation={!pinkyRoom}>
+          {pinkyEnabled && task?.origin === "pinky" && task.status !== "archived" && task.status !== "cancelled" && <PinkyReminder task={task} />}
+          {pinkyEnabled && task?.origin === "pinky" && <IconButton aria-label="Back to Pinky" onClick={() => navigate("/pinky")}><MessagesSquare /></IconButton>}
           {navigation?.openGame && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
           <IconButton className="pointer-events-auto touch-pan-y" aria-label="New task" title="New task" onClick={() => navigate(newTaskPath(task?.repoId ?? initialRepoId))}>
             <SquarePen />
@@ -188,12 +195,16 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {localOwner && <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>}
         {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
 
-        <EventLog taskId={existingId} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+        {pinkyRoom && !newChat.preview ? <PinkyRoom room={pinkyRoom} canSuggest={!newChat.composer.value.trim() && !newChat.composer.busy}
+          onResearch={() => {
+            newChat.composer.onChange("Research a recent development relevant to this Space. Cite the source and suggest one small experiment grounded in our current work.");
+            document.getElementById(newChat.composer.id)?.focus();
+          }} /> : <EventLog taskId={existingId} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
           empty={creating ? <p className="text-center font-sans text-lg text-muted-foreground">What should we work on?</p> : undefined}
           prompt={showingFirstMessage ? undefined : task?.prompt}
-          delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} />
+          delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} />}
 
         {/* Keep question navigation and the composer above the keyboard. */}
         <div ref={toastObstacle} className="relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md">
@@ -205,6 +216,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             <Button variant="ghost" size="sm" disabled={!!compaction.unavailable} onClick={compaction.retry}>Retry</Button>
           </Alert>}
           {creating && newChat.notices}
+          {pinkyRoom && !newChat.preview && <PinkyContext tasks={newChat.context} />}
           {creating ? newChat.workspace : task && <TaskStatusline key={taskId} task={task} triggerRef={statuslineTrigger} compactionLabel={compactionLabel} compactReason={compaction.unavailable} onCompact={() => compaction.request("statusline")} />}
           {answering && task?.pendingInput && (
             <QuestionCard

@@ -55,16 +55,17 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
   const dir = mkdtempSync(join(tmpdir(), "palmagent-http-"));
   const db = new Db(join(dir, "state/palmagent.db"));
   const hub = new Hub();
+  const push = new PushService(db, join(dir, "vapid.json"), undefined);
   const service = createTaskService(db, hub, new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db),
     new LocalRepositoryPaths(), new LocalNativeSessionAdapter(db.path), new NodeIdentifierGenerator(),
-    undefined, undefined, undefined, { inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile, readImage: readTaskImage, readVisualization: readTaskVisualization }, undefined, undefined, new VoiceSessions(), new SkillDiscovery(), new AccountLimitReader(async agent => agent === "claude" ? { rate_limits_available: false } : { rateLimits: {} }), usageReader, activityReader, transcriptReader);
+    push, undefined, undefined, { inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile, readImage: readTaskImage, readVisualization: readTaskVisualization }, undefined, undefined, new VoiceSessions(), new SkillDiscovery(), new AccountLimitReader(async agent => agent === "claude" ? { rate_limits_available: false } : { rateLimits: {} }), usageReader, activityReader, transcriptReader);
   const settings = { ...config, authEnabled, rpId: "localhost", authOrigin: authEnabled ? "https://localhost" : "", repoRoots: [dir], staticDir: join(dir, "web") };
   const auth = new AuthService(db.auth, settings, webauthn);
   const shutdown = new AbortController();
   const repoSettings = createSpaceSettings(join(dir, "state"), settings.repoRoots);
   const modelCatalog = extra.modelCatalog ?? { get: async (agent: AgentKind) => defaultModelCatalog(agent) };
   const app = createApp({ hub, service, spaceCatalog: db, auth, config: settings, settings: repoSettings, shutdown: shutdown.signal,
-    push: new PushService(db, join(dir, "vapid.json"), undefined), routines: new RoutineService(db, service, new NodeIdentifierGenerator(), new LocalRoutineScriptRunner(new WorktreeManager()), hub), ...extra, modelCatalog });
+    push, routines: new RoutineService(db, service, new NodeIdentifierGenerator(), new LocalRoutineScriptRunner(new WorktreeManager()), hub), ...extra, modelCatalog });
   // Ordinary fixture writes represent browser requests from the configured origin.
   // An explicit empty origin exercises clients which omit the header.
   const request = app.request.bind(app);
@@ -83,7 +84,7 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
     server.closeAllConnections();
     if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  return { dir, db, hub, service, auth, settings, repoSettings, shutdown, modelCatalog, app, closeListener };
+  return { dir, db, hub, push, service, auth, settings, repoSettings, shutdown, modelCatalog, app, closeListener };
 }
 
 test("side chat routes require auth, validate input, and resolve provider identity from the task", async t => {
@@ -1892,4 +1893,35 @@ test("Antigravity Tasks route approvals to the waiting ACP turn and resume their
   assert(!records.some(row => row.mode === "dangerously-skip-permissions"), "Bypass is a process flag");
   assert.equal(records.find(row => row.method === "session/resume").sessionId, f.service.getTask(task.taskId).sessionId);
   assert.deepEqual(records.filter(row => row.pid && !row.method).map(row => row.decision), ["once", "deny"]);
+});
+
+test("a Pinky thread retains one reminder across reload, rescheduling and cancellation", async t => {
+  const f = fixture(t, false);
+  f.db.insertRepo({ id: "project", name: "Project", path: f.dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
+  const task = { taskId: "thread", repoId: "project", agent: "codex" as const, prompt: "Compare the results",
+    origin: "pinky" as const, status: "idle" as const, interrupted: false, permission: "read-only", createdAt: 1, updatedAt: 1, lastActivityAt: 1 };
+  f.db.insertTask(task);
+  f.db.insertTask({ ...task, taskId: "ordinary", origin: undefined });
+  await f.service.init();
+  const write = (id: string, at: number | null) => f.app.request("/api/tasks/" + id + "/pinky-reminder", {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ at, endpoint: "device" }),
+  });
+  const due = Date.now() + 3600_000;
+  assert.equal((await write("ordinary", due)).status, 409);
+  assert.equal((await write("thread", due)).status, 200);
+  assert.equal((await write("thread", due + 1)).status, 200);
+  assert.equal(f.db.getTask("thread")?.pinkyReminderAt, due + 1);
+  const pushed = t.mock.method(f.push, "notify", () => {});
+  f.service.deliverPinkyReminders(due);
+  assert.equal(pushed.mock.callCount(), 0);
+  f.service.deliverPinkyReminders(due + 1);
+  f.service.deliverPinkyReminders(due + 2);
+  assert.equal(pushed.mock.callCount(), 1);
+  assert.deepEqual(pushed.mock.calls[0].arguments, [
+    { title: "Pinky reminder", body: task.prompt, taskId: "thread", url: "/#/task/thread" }, "device",
+  ]);
+  assert.equal((await write("thread", due)).status, 200);
+  assert.equal((await write("thread", null)).status, 200);
+  assert.equal(f.db.getTask("thread")?.pinkyReminderAt, undefined);
+  assert.deepEqual(f.db.claimDuePinkyReminders(due), []);
 });

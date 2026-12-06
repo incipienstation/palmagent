@@ -58,6 +58,7 @@ export interface TaskUseCases {
   spaceRemoved(id: string): void;
   listTasks(status?: TaskStatus): TaskState[];
   getTask(id: string): TaskState;
+  setPinkyReminder(id: string, at: number | null, endpoint?: string): TaskState;
   pin(id: string, pinned: boolean): TaskState;
   movePin(id: string, targetId: string, placement: "before" | "after"): TaskState[];
   rename(id: string, title: string): TaskState;

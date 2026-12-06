@@ -63,6 +63,8 @@ export class Db {
   readonly attachmentReferences: SqliteTasks["attachmentReferences"];
   readonly setAttachmentLifecycle: SqliteTasks["setAttachmentLifecycle"];
   readonly deleteAttachment: SqliteTasks["deleteAttachment"];
+  readonly setPinkyReminder: SqliteTasks["setPinkyReminder"];
+  readonly claimDuePinkyReminders: SqliteTasks["claimDuePinkyReminders"];
   readonly insertTask: SqliteTasks["insertTask"];
   readonly getTask: SqliteTasks["getTask"];
   readonly listTasks: SqliteTasks["listTasks"];
@@ -168,6 +170,8 @@ export class Db {
     this.attachmentReferences = tasks.attachmentReferences.bind(tasks);
     this.setAttachmentLifecycle = tasks.setAttachmentLifecycle.bind(tasks);
     this.deleteAttachment = tasks.deleteAttachment.bind(tasks);
+    this.setPinkyReminder = tasks.setPinkyReminder.bind(tasks);
+    this.claimDuePinkyReminders = tasks.claimDuePinkyReminders.bind(tasks);
     this.insertTask = tasks.insertTask.bind(tasks);
     this.getTask = tasks.getTask.bind(tasks);
     this.listTasks = tasks.listTasks.bind(tasks);

@@ -6,6 +6,7 @@ import { api, setOnUnauthorized } from "../api";
 /** Feature use cases consumed by views; transport details remain in api-client. */
 export function useTaskOperations(taskId: string) {
   return useMemo(() => ({
+    setPinkyReminder: (at: number | null, endpoint?: string) => api.setPinkyReminder(taskId, at, endpoint),
     handoff: () => api.handoff(taskId),
     messageAction: (messageId: string, input: MessageAction) => api.messageAction(taskId, messageId, input),
     submitMessage: (input: SubmitMessage) => api.submitMessage(taskId, input),

@@ -30,10 +30,12 @@ export const CreateRepoSchema = z.object({ path: required, name: text.optional()
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
 export const CreateTaskSchema = z.object({
   repoId: required, agent, accountId: required.optional(), prompt: text, imageOnly: z.literal(true).optional(), skills: SelectedSkillsSchema, ...settings, title: text.optional(), images,
+  origin: z.literal("pinky").optional(),
   clientRequestId: z.string().uuid().optional(), // stable across creation retries
   isolate: z.boolean().optional(), // false/omitted runs in place; ignored for plain folders
 });
 export const FollowupSchema = z.object({ prompt: text, images, ...settings });
+export const PinkyReminderSchema = z.object({ at: z.number().int().positive().nullable(), endpoint: z.string().max(4096).optional() });
 export const PinTaskSchema = z.object({ pinned: z.boolean() });
 export const MoveTaskPinSchema = z.object({ targetId: required, placement: z.enum(["before", "after"]) });
 export const RenameTaskSchema = z.object({ title: text.trim().min(1, "Enter a session name.").max(200, "Use 200 characters or fewer.").regex(/^[^\r\n]*$/, "Use a single line for the session name.") });

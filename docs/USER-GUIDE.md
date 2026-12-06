@@ -210,6 +210,24 @@ Palmagent plugin skills have a small Palmagent logo; other installed skills use 
 picker. See [selecting skills](SKILLS.md). Ask the plugin to manage routines, settings,
 session handoff, updates, or installation; users do not need to run its CLI directly.
 
+## Pinky (experimental)
+
+Turn on **Settings → Experimental → Pinky** on a device, then open **Pinky** in navigation.
+The room brings together your agent threads, outstanding decisions, and a session worth revisiting.
+A merged pull request or a quiet week can prompt a review. Open the original session to inspect
+its work and use its archive confirmation when ready.
+
+Choose a Space and account, then send a message to start a thread. Its first message includes
+the titles, statuses, and links of up to six recent tasks from the selected Space. Expand the
+context line to see which tasks will be included. **Research an idea** prepares an editable
+request for the chosen agent. Research begins when you send it.
+
+Open a thread's **Thread reminder** to return in an hour or tomorrow. Reminders survive a
+server restart and appear in the room when due. If this device has an active push subscription
+when you schedule a reminder, the server also sends it a notification linking to the thread.
+Use **Clear reminder** in the same menu to clear it. Turning off the room hides its navigation
+on this device. Existing threads remain accessible in Tasks.
+
 ## Pin chats
 
 Choose **Pin** from a chat's **⋮** menu in the task list or conversation. Pinned

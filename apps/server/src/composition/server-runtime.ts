@@ -164,7 +164,17 @@ export async function createRuntime(runtimeLease: number) {
     return {
       db, hub, service, auth, push, routines, modelCatalog, config, terminals, terminalTickets: new TerminalTickets(),
       spaceCatalog: { getRepoByPath: db.getRepoByPath, discoveredRepoIds: retainedTurns?.spaces.discoveredRepoIds ?? db.discoveredRepoIds },
-      start() { routines.start(); github?.start(); terminals.start(); },
+      start() {
+        routines.start(); github?.start(); terminals.start();
+        const deliver = () => {
+          try { service.deliverPinkyReminders(Date.now()); }
+          catch (error) { console.error("[reminders] Could not check due reminders", error); }
+        };
+        deliver();
+        const timer = setInterval(deliver, 30_000);
+        timer.unref();
+        resources.onStop(() => clearInterval(timer));
+      },
       close: () => resources.close(),
     };
   } catch (error) { return resources.fail(error); }
