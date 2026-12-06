@@ -8,7 +8,7 @@ import { Hono } from "hono";
 import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query, params } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
-import { TaskImageQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
+import { TaskFileDownloadQuerySchema, TaskImageQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
 import { SideChatSendSchema, SideChatSessionSchema } from "@palmagent/shared";
 
 export function taskRoutes({ service, admission }: Pick<HttpDependencies, "service"> & { admission?: UpdateAdmission }) {
@@ -75,6 +75,21 @@ export function taskRoutes({ service, admission }: Pick<HttpDependencies, "servi
       }
       c.header("Content-Length", String(size));
       return c.body(new Uint8Array(attachment.bytes), 200);
+    })
+    .get("/:id/file-info", params(IdParamsSchema), query(TaskPreviewQuerySchema), async c => {
+      c.header("Cache-Control", "no-store");
+      return c.json(await service.inspectTaskFile(c.req.valid("param").id, c.req.valid("query").path), 200);
+    })
+    .get("/:id/file-download", params(IdParamsSchema), query(TaskFileDownloadQuerySchema), async c => {
+      const { path, revision } = c.req.valid("query");
+      const file = await service.downloadTaskFile(c.req.valid("param").id, path, revision);
+      const filename = encodeURIComponent(file.name).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16));
+      return c.body(file.body, 200, {
+        "Content-Disposition": `attachment; filename*=UTF-8''${filename}`,
+        "Content-Type": FILE_MEDIA_TYPE, "Content-Length": String(file.size), "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+      });
     })
     .get("/:id/file", params(IdParamsSchema), query(TaskPreviewQuerySchema), async c => {
       c.header("Cache-Control", "no-store");

@@ -29,7 +29,7 @@ import { nativeHome } from "../../src/modules/tasks/adapters/outbound/native-ses
 import { config } from "../../src/composition/config.js";
 import { Db } from "../../src/composition/database.js";
 import { createAttachmentStorage } from "../../src/composition/attachments.js";
-import { readTaskFile, readTaskImage, readTaskVisualization } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
+import { downloadTaskFile, inspectTaskFile, readTaskFile, readTaskImage, readTaskVisualization } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
 import { Hub } from "../../src/platform/events/hub.js";
 import type { RunnerBackend } from "../../src/modules/agents/api.js";
 import { InProcessBackend } from "../../src/modules/agents/adapters/outbound/inproc-backend.js";
@@ -57,7 +57,7 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
   const hub = new Hub();
   const service = createTaskService(db, hub, new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db),
     new LocalRepositoryPaths(), new LocalNativeSessionAdapter(db.path), new NodeIdentifierGenerator(),
-    undefined, undefined, undefined, { readFile: readTaskFile, readImage: readTaskImage, readVisualization: readTaskVisualization }, undefined, undefined, new VoiceSessions(), new SkillDiscovery(), new AccountLimitReader(async agent => agent === "claude" ? { rate_limits_available: false } : { rateLimits: {} }), usageReader, activityReader, transcriptReader);
+    undefined, undefined, undefined, { inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile, readImage: readTaskImage, readVisualization: readTaskVisualization }, undefined, undefined, new VoiceSessions(), new SkillDiscovery(), new AccountLimitReader(async agent => agent === "claude" ? { rate_limits_available: false } : { rateLimits: {} }), usageReader, activityReader, transcriptReader);
   const settings = { ...config, authEnabled, rpId: "localhost", authOrigin: authEnabled ? "https://localhost" : "", repoRoots: [dir], staticDir: join(dir, "web") };
   const auth = new AuthService(db.auth, settings, webauthn);
   const shutdown = new AbortController();
@@ -950,6 +950,30 @@ test("task previews require a session and serve bounded text, raster images or i
   }
   assert.equal((await f.app.request(file("preview #1.png"), { headers })).status, 415);
   assert.equal((await f.app.request(file("large.png"), { headers })).status, 413);
+  const info = (path: string) => `/api/tasks/images/file-info?${new URLSearchParams({ path })}`;
+  const download = (path: string, revision: string) => `/api/tasks/images/file-download?${new URLSearchParams({ path, revision })}`;
+  const name = "보고서 (final).pdf";
+  const pdf = Buffer.from("%PDF-1.7\nfixture");
+  writeFileSync(join(cwd, name), pdf);
+  assert.equal((await f.app.request(info(name))).status, 401);
+  const details = await (await f.app.request(info(name), { headers })).json();
+  assert.deepEqual(details, { name, size: pdf.length, revision: details.revision });
+  assert.equal((await f.app.request(download(name, details.revision))).status, 401);
+  const saved = await f.app.request(download(name, details.revision), { headers });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.headers.get("content-type"), "application/octet-stream");
+  assert.equal(decodeURIComponent(saved.headers.get("content-disposition")!), "attachment; filename*=UTF-8''" + name);
+  assert.deepEqual(Buffer.from(await saved.arrayBuffer()), pdf);
+  writeFileSync(join(cwd, name), "updated document");
+  assert.equal((await f.app.request(download(name, details.revision), { headers })).status, 409);
+  const large = await (await f.app.request(info("large.png"), { headers })).json();
+  assert.equal(large.text, undefined);
+  const original = await f.app.request(download("large.png", large.revision), { headers });
+  assert.equal((await original.arrayBuffer()).byteLength, large.size);
+  for (const path of ["escape.png", "../outside.png", "."]) {
+    assert.equal((await f.app.request(info(path), { headers })).status, 404);
+    assert.equal((await f.app.request(download(path, details.revision), { headers })).status, 404);
+  }
   const preview = (path: string) => `/api/tasks/images/visualization?${new URLSearchParams({ path })}`;
   const html = "<button>Inspect</button>";
   writeFileSync(join(cwd, "spec.html"), html);

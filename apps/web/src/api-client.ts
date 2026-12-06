@@ -177,7 +177,15 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
     discoverRepos: (refresh = false, signal?: AbortSignal) => read(() => client.repos.discover.$get({ query: refresh ? { refresh: "1" } : {} }, requestOptions(signal)), signal),
     validateRepoPath: (path: string, signal?: AbortSignal) => read(() => client.repos.validate.$get({ query: { path } }, requestOptions(signal)), signal),
     listFs: (path?: string, signal?: AbortSignal) => read(() => client.fs.list.$get({ query: { path } }, requestOptions(signal)), signal),
-    taskFile: (id: string, path: string, signal: AbortSignal) => read(() => tasks.file.$get({ param: idParam(id), query: { path } }, requestOptions(signal)), signal),
+    taskFile: (id: string, path: string, signal: AbortSignal) => read(() => tasks["file-info"].$get({ param: idParam(id), query: { path } }, requestOptions(signal)), signal),
+    async downloadTaskFile(id: string, path: string, revision: string, signal: AbortSignal) {
+      const response: Response = await tasks["file-download"].$get({ param: idParam(id), query: { path, revision } }, requestOptions(signal));
+      if (!response.ok || response.headers.get("content-type") !== "application/octet-stream") {
+        if (response.status === 409) throw new Error("This file changed. Reopen the link to review it again.");
+        throw new Error("Could not download this file. Reopen the link and try again.");
+      }
+      return response.blob();
+    },
     listTasks: (status?: TaskStatus) => read(() => client.tasks.$get({ query: { status } })).then((r) => r.tasks),
     taskHistory: (id: string, before?: number, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false) => read(() => tasks.history.$get({
       param: idParam(id), query: { ...(transcript ? { format: "transcript" as const } : {}), ...(before === undefined ? {} : { before: String(before) }), ...(details === "summary" ? { details } : {}) },

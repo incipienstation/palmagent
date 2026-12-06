@@ -14,6 +14,8 @@ export interface TaskUseCases {
   observeAccountLimits(taskId: string, listener: () => void): () => void;
   observeProviderAccountLimits(agent: AgentKind, listener: () => void): () => void;
   readAttachment(taskId: string, attachmentId: string): { bytes: Uint8Array; mediaType: string; };
+  inspectTaskFile(taskId: string, path: string): Promise<import("@palmagent/shared").TaskFileDetails>;
+  downloadTaskFile(taskId: string, path: string, revision: string): Promise<import("../outbound/attachments.js").TaskFileDownload>;
   readTaskFile(taskId: string, requestedPath: string): Promise<string>;
   readTaskVisualization(taskId: string, requestedPath: string): Promise<Uint8Array>;
   readTaskImage(taskId: string, requestedPath: string, message?: number): Promise<{ bytes: Uint8Array; mediaType: string; }>;

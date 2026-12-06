@@ -6,6 +6,7 @@ import { CodeBlockActions, CodeBlockHeader, CodeBlockTitle } from "./ui/code-blo
 
 type ToolbarProps = {
   source: string;
+  downloadAction?: ReactNode;
   filename?: string;
   language?: string;
   wrap: boolean;
@@ -13,7 +14,7 @@ type ToolbarProps = {
   children?: ReactNode;
 };
 
-export function CodeBlockToolbar({ source, filename, language, wrap, onWrap, children }: ToolbarProps) {
+export function CodeBlockToolbar({ source, filename, language, wrap, onWrap, downloadAction, children }: ToolbarProps) {
   const [result, setResult] = useState<{ source: string; copied: boolean }>();
   const copied = result?.source === source && result.copied;
   const failed = result?.source === source && !result.copied;
@@ -46,8 +47,8 @@ export function CodeBlockToolbar({ source, filename, language, wrap, onWrap, chi
       <CodeBlockActions>
         <Button type="button" variant="ghost" size="icon-xs" aria-label="Wrap lines" title="Wrap lines"
           aria-pressed={wrap} className="aria-pressed:bg-accent" onClick={onWrap}><WrapTextIcon /></Button>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label="Download code" title="Download code"
-          onClick={download}><DownloadIcon /></Button>
+        {downloadAction ?? <Button type="button" variant="ghost" size="icon-xs" aria-label="Download code" title="Download code"
+          onClick={download}><DownloadIcon /></Button>}
         <Button type="button" variant="ghost" size="icon-xs" aria-label={copied ? "Code copied" : "Copy code"} title="Copy code"
           onClick={copy}>{copied ? <CheckIcon /> : <CopyIcon />}</Button>
         {children}
