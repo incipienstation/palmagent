@@ -13,6 +13,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0003. Start with manual provider account selection](0003-start-with-manual-provider-account-selection.md) | Accepted |
 | [0004. Count client-device categories independently](0004-client-device-categories.md) | Proposed |
 | [0005. Give Pinky its own conversation history](0005-separate-assistant-conversations.md) | Proposed |
+| [0006. Allow manual provider changes in Pinky conversations](0006-switch-accounts-in-pinky.md) | Proposed |
 
 ## Recording a choice
 

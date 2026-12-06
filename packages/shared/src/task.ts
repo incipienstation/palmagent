@@ -159,12 +159,22 @@ export interface TaskState {
   lastActivityAt: number;
 }
 
+export function pinkySwitchUnavailable(task: TaskState): string | undefined {
+  if (isClosedTaskStatus(task.status)) return "This conversation is closed.";
+  if (task.status !== "idle" && task.status !== "failed") return "Finish or stop the current turn to switch.";
+  if (task.sessionControl && task.sessionControl.owner !== "palmagent") return "Return this session to Pinky to switch.";
+  if (task.messageQueue?.messages.some(m => m.status !== "delivered" && m.status !== "cancelled"))
+    return "Resolve queued or pending messages before switching.";
+}
+
 // Native transcripts stay with the provider. The cursor is a checked byte
 // boundary, committed atomically with imported events. Returning sessions can be
 // viewed read-only while their local writer runs. Ownership survives restart.
 export interface SessionControl {
   /** The stored initial prompt is the composer caption, including when it is empty. */
   authoredPrompt?: true;
+  /** First-turn receipt and transcript boundary for a manual Pinky account change. */
+  pinkySwitch?: { initialAgent: AgentKind; initialAccountId: string; through: number };
   accountId?: string;
   accountName?: string;
   owner: "palmagent" | "local" | "returning" | "shared";

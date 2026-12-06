@@ -1,4 +1,4 @@
-import { agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
+import { pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
 import type { AccountProfiles } from "../ports/outbound/task-accounts.js";
 import type { RetainedTurns, TaskMetadata, TaskAction } from "../ports/outbound/retained-turns.js";
 import type { TaskTranscriptReader } from "../ports/outbound/transcript.js";
@@ -7,6 +7,7 @@ import type { TaskUsageReader } from "../ports/outbound/usage.js";
 import type { MessageTiming } from "../ports/outbound/message-timing.js";
 import { recoverTaskExecutions } from "./recover-tasks.js";
 import { TaskExecution } from "./task-execution.js";
+import { recentPinkyChat } from "../../domain/pinky-handoff.js";
 import { pinkySuggestions, suggestionText } from "../../domain/pinky-suggestions.js";
 import { turnFailed, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskUseCases } from "../ports/inbound/task-use-cases.js";
@@ -341,7 +342,10 @@ export class TaskService implements PrStatusSink {
         if (isClosedTaskStatus(task.status)) throw conflict("This task is closed.");
       },
       validateSubmission: (id, req) => {
-        if (this.cachedTask(id).sessionControl?.owner === "shared" && req.settings?.permission !== undefined) throw conflict("Change the shared session permissions in the local CLI.");
+        const task = this.cachedTask(id);
+        if (req.expectedAccountId && req.expectedAccountId !== (task.sessionControl?.accountId ?? "local-" + task.agent))
+          throw conflict("The coding account changed. Review the destination and send again.");
+        if (task.sessionControl?.owner === "shared" && req.settings?.permission !== undefined) throw conflict("Change the shared session permissions in the local CLI.");
       },
       canStart: (id) => {
         const task = this.cache.get(id);
@@ -397,7 +401,10 @@ export class TaskService implements PrStatusSink {
         const index = this.nativeSession.writePinkyIndex(task.taskId, { spaces, tasks });
         const directories = spaces.map(space => space.path);
         if (task.repoId !== PINKY_WORKSPACE_ID) directories.push(this.nativeSession.pinkyWorkspace(task.taskId));
-        return { index, directories, recentNotes: this.db.recentPinkyNotes(task.taskId).map(note => note.text) };
+        const boundary = task.sessionControl?.pinkySwitch?.through;
+        const history = !task.sessionId && boundary ? this.db.conversationPage(task.taskId, boundary + 1).transcript : undefined;
+        const recentChat = recentPinkyChat(history, !task.taskId.startsWith("p_"));
+        return { index, directories, recentChat, recentNotes: this.db.recentPinkyNotes(task.taskId).map(note => note.text) };
       },
       restarting: id => this.steerRestart.has(id),
       startRetained: retainedTurns && ((task, runId) => {
@@ -553,6 +560,39 @@ export class TaskService implements PrStatusSink {
     if (task.sessionControl && task.sessionControl.owner !== "palmagent") {
       throw conflict("This session is controlled in a local shell. Dispatch it back after closing the local CLI.");
     }
+  }
+
+  switchPinkyAccount(id: string, input: import("@palmagent/shared").PinkyAccountRequest): TaskState {
+    this.assertTaskAdmission();
+    const task = this.getTask(id);
+    if (task.origin !== "pinky") throw badRequest("Choose a Pinky conversation.");
+    const current = task.sessionControl;
+    const currentId = current?.accountId ?? "local-" + task.agent;
+    if (input.agent === task.agent && input.accountId === currentId) return task;
+    if (input.previousAccountId !== currentId) throw conflict("The account changed. Reopen the picker.");
+    const unavailable = pinkySwitchUnavailable(task);
+    if (unavailable) throw conflict(unavailable);
+    if (this.supervisor.has(id)) throw conflict("Finish or stop the current turn to switch.");
+    const side = this.sideChats?.get(id);
+    if (side && side.status !== "ended") throw conflict("Close the side chat before switching.");
+    const account = taskAccount(this.listAccounts(), input.agent, undefined, input.accountId);
+    if (!account) throw badRequest("Choose an available account.");
+    const changedAgent = task.agent !== input.agent;
+    const next: TaskState = { ...task, agent: input.agent, sessionId: undefined, contextUsage: undefined,
+      model: changedAgent ? defaultModel(input.agent, this.defaults) : task.model,
+      effort: changedAgent ? defaultEffort(input.agent, this.defaults) : task.effort,
+      permission: changedAgent ? defaultPermission(input.agent) : task.permission,
+      updatedAt: Date.now(),
+      sessionControl: { owner: "palmagent", accountId: account.id, accountName: account.name,
+        home: this.accountProfiles?.directory(account.id) ?? this.nativeSession.home(input.agent),
+        authoredPrompt: current?.authoredPrompt, transcript: "", cursor: 0, prefixHash: this.nativeSession.emptyTranscriptHash,
+        pinkySwitch: { initialAgent: current?.pinkySwitch?.initialAgent ?? task.agent,
+          initialAccountId: current?.pinkySwitch?.initialAccountId ?? currentId, through: this.db.eventCursor(id) } },
+    };
+    this.db.savePinkyBinding(next);
+    Object.assign(task, next);
+    this.broadcastTask(id);
+    return task;
   }
 
   setPinkyReminder(id: string, at: number | null, endpoint?: string): TaskState {
@@ -1041,17 +1081,18 @@ export class TaskService implements PrStatusSink {
   createdTask(req: CreateTaskRequest): TaskState | undefined {
     if (!req.clientRequestId) return undefined;
     const id = (this.pinkySource ? "p_" : "t_") + req.clientRequestId;
-    const native = this.retainedTurns;
+    const original = req.origin === "pinky" ? this.db.getTask(id)?.sessionControl?.pinkySwitch : undefined;
+    const native = original ? undefined : this.retainedTurns;
     // Older clients retried creation with the selected project id. Keep old receipts valid.
     const repoId = req.origin === "pinky" && this.db.getTask(id)?.repoId === PINKY_WORKSPACE_ID ? PINKY_WORKSPACE_ID : req.repoId;
     const receipt = native?.creation(id, repoId, req.agent, req.prompt);
     const existing = (!native || receipt === true) ? this.db.getTask(id) : undefined;
-    if (receipt === false || existing && !native && (existing.repoId !== repoId || existing.agent !== req.agent || existing.prompt !== req.prompt)) {
+    if (receipt === false || existing && !native && (existing.repoId !== repoId || (original?.initialAgent ?? existing.agent) !== req.agent || existing.prompt !== req.prompt)) {
       throw badRequest("Creation request ID is already in use.");
     }
     if (!existing) return undefined;
     if (existing.origin !== req.origin) throw badRequest("Creation request ID is already in use.");
-    const boundId = existing.sessionControl?.accountId ?? "local-" + existing.agent;
+    const boundId = original?.initialAccountId ?? existing.sessionControl?.accountId ?? "local-" + existing.agent;
     if (req.accountId && req.accountId !== boundId) throw badRequest("Creation request ID is already in use.");
     if (!this.cache.has(id)) this.cache.set(id, existing);
     return this.getTask(id);

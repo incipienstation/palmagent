@@ -2,7 +2,7 @@ import { Pending } from "@/components/ui/spinner";
 import { AssistantMessage, UserBubble } from "./ChatMessage";
 export { UserBubble } from "./ChatMessage";
 import { PinkyQuickReply } from "./PinkyQuickReply";
-import { legacyPinkyCaption } from "../lib/pinky-caption";
+import { legacyPinkyCaption } from "@palmagent/shared";
 import { ConversationContent } from "./ConversationDetails";
 import type { ConversationContentRef, ConversationItem, TranscriptRow as ConversationRow } from "@palmagent/shared";
 import { AttachmentSchema, type PendingMessage, type TaskState, SelectedSkillsSchema } from "@palmagent/shared";

@@ -24,7 +24,7 @@ import { useMessageRetry } from "../message-retry";
 import { useEffect, useRef, useState } from "react";
 import { needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
-import { Archive, Check, Minimize2, Gamepad2, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
+import { UserRound, Archive, Check, Minimize2, Gamepad2, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
 import { useAppNavigation } from "./AppNavigation";
 
 import {
@@ -55,6 +55,7 @@ import { SessionHandoff } from "./SessionHandoff";
 import { Alert } from "./ui/alert";
 import { SessionActionsMenu } from "./SessionActionsMenu";
 import { taskTitle } from "@/lib/task-title";
+import { PinkyAccountSheet } from "./PinkyAccountSheet";
 import { TaskStatusline } from "./TaskStatusline";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
 
@@ -317,12 +318,13 @@ function TaskActionsMenu({
   sideChatUnread: boolean;
   sideChatOpen: boolean;
 }) {
+  const [accountOpen, setAccountOpen] = useState(false);
   const mutationPending = useTaskMutations().get(task.taskId)?.pending;
   const [confirm, setConfirm] = useState<"cancel" | "archive" | null>(null);
 
   return (
     <>
-      <SessionActionsMenu task={task} renameDisabled={busy} triggerRef={triggerRef} restoreFocus={!sideChatOpen && !confirm} notification={sideChatUnread ? "Side chat has a new reply" : undefined} lifecycle={<>
+      <SessionActionsMenu task={task} renameDisabled={busy} triggerRef={triggerRef} restoreFocus={!sideChatOpen && !confirm && !accountOpen} notification={sideChatUnread ? "Side chat has a new reply" : undefined} lifecycle={<>
         <DropdownMenuItem disabled={busy || !canArchive || mutationPending} onSelect={() => setConfirm("archive")}>
           <Archive />Archive
         </DropdownMenuItem>
@@ -330,6 +332,9 @@ function TaskActionsMenu({
           <Trash2 />Cancel…
         </DropdownMenuItem>
       </>}>
+        {task.origin === "pinky" && <DropdownMenuItem disabled={busy || task.status === "archived" || task.status === "cancelled"} onSelect={() => setAccountOpen(true)}>
+          <UserRound />Coding agent &amp; account
+        </DropdownMenuItem>}
         {!task.taskId.startsWith("p_") && task.agent === "codex" && <DropdownMenuItem disabled={!task.sessionId || ["archived", "cancelled"].includes(task.status)} onSelect={onSideChat}>
           <MessageCircle /><span>{sideChatActive ? "Resume side chat" : "Side chat"}</span>
           {sideChatUnread && <span className="ml-auto text-xs text-muted-foreground">New reply</span>}
@@ -346,6 +351,7 @@ function TaskActionsMenu({
         <DropdownMenuItem onSelect={onDetails}><Info />Session details</DropdownMenuItem>
       </SessionActionsMenu>
 
+      {accountOpen && <PinkyAccountSheet task={task} trigger={triggerRef} onClose={() => setAccountOpen(false)} />}
       <AlertDialog open={confirm === "cancel"} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent onCloseAutoFocus={event => {
           event.preventDefault();

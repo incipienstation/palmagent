@@ -43,7 +43,7 @@ export const MessageSettingsSchema = z.object({ model: z.string().optional(), ef
 export const SubmitMessageSchema = z.object({
   clientMessageId: z.string().uuid(), mode: z.enum(["send", "queue"]),
   ...messageFields,
-  expectedRunId: z.string().nullable(), settings: MessageSettingsSchema.optional(),
+  expectedAccountId: z.string().min(1).optional(), expectedRunId: z.string().nullable(), settings: MessageSettingsSchema.optional(),
 }).refine(hasMessageContent, "Enter a message or select a skill or attachment.");
 export const MessageActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("edit"), version: z.number().int(), token: z.string().uuid() }),

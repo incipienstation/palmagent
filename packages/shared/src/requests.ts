@@ -41,6 +41,8 @@ export const CreatePinkyThreadSchema = createConversation.extend({ origin: z.lit
 export const CreateTaskSchema = createConversation.refine(input => input.repoId || input.origin === "pinky", { path: ["repoId"] })
   .transform(input => ({ ...input, repoId: input.repoId ?? PINKY_WORKSPACE_ID }));
 export const FollowupSchema = z.object({ prompt: text, images, ...settings });
+export const PinkyAccountSchema = z.object({ agent, accountId: required, previousAccountId: required });
+export type PinkyAccountRequest = z.infer<typeof PinkyAccountSchema>;
 export const PinkyReminderSchema = z.object({ at: z.number().int().positive().nullable(), endpoint: z.string().max(4096).optional() });
 export const PinTaskSchema = z.object({ pinned: z.boolean() });
 export const MoveTaskPinSchema = z.object({ targetId: required, placement: z.enum(["before", "after"]) });

@@ -1944,7 +1944,9 @@ test("Pinky starts without a Space and reads the current cross-project index on 
       starts.push(args);
       return { done: new Promise<void>(resolve => {
         complete = () => {
-          emit({ taskId: args.taskId, sessionId: "pinky-session", kind: "result", payload: { is_error: false } });
+          if (args.messageId) emit({ taskId: args.taskId, kind: "status", payload: { subtype: "message_delivered", messageId: args.messageId } });
+          emit({ taskId: args.taskId, sessionId: "pinky-session-" + agent, kind: "assistant_text", payload: { text: "The draft is ready.", phase: "final" } });
+          emit({ taskId: args.taskId, sessionId: "pinky-session-" + agent, kind: "result", payload: { is_error: false } });
           resolve();
         };
       }), steer: () => false, interrupt: () => false, approve: () => false, answer: () => false, cancel() {} };
@@ -2016,6 +2018,46 @@ test("Pinky starts without a Space and reads the current cross-project index on 
     "/api/pinky/threads/" + home.taskId + "/messages");
   assert.equal(reply.status, 202);
   assert.match(starts[3].prompt, /notes.txt.*Yes, pick it up/s);
+  const service = f.pinky!.service;
+  service.accountProfiles = new LocalAccountProfiles(f.dir);
+  const profile = mkdtempSync(join(f.dir, "pinky-login-"));
+  service.changeAccount({ action: "add", agent: "claude", name: "Team", directory: profile });
+  const accountId = service.listAccounts().accounts.find(a => a.name === "Team")!.id;
+  const change = (path: string, previousAccountId = "local-codex", target = accountId) => f.app.request(path + "/pinky-account", {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ agent: "claude", accountId: target, previousAccountId }),
+  });
+  const thread = "/api/pinky/threads/" + home.taskId;
+  assert.equal((await change(thread)).status, 409);
+  assert.equal((await change("/api/tasks/" + normal.taskId)).status, 400);
+  complete();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await change(thread, "local-codex", "missing")).status, 400);
+  assert.equal((await change(thread)).status, 200);
+  assert.equal((await change(thread)).status, 200);
+  assert.equal((await change(thread, "local-codex", "local-claude")).status, 409);
+  assert.equal((await (await homeRequest()).json()).task.sessionControl.accountId, accountId);
+  const stale = await post({ clientMessageId: "2a204019-b53a-44fc-9d0f-71291416d451", mode: "send", text: "Old destination",
+    expectedAccountId: "local-codex", expectedRunId: null }, thread + "/messages");
+  assert.equal(stale.status, 409);
+  service.followup(home.taskId, "What did we decide?");
+  assert.equal(starts[4].resumeId, undefined);
+  assert.equal(starts[4].providerHome, profile);
+  assert.match(starts[4].prompt, /Yes, pick it up.*The draft is ready.*What did we decide/s);
+  complete();
+  await new Promise(resolve => setImmediate(resolve));
+  service.followup(home.taskId, "Continue here");
+  assert.equal(starts[5].resumeId, "pinky-session-claude");
+  assert.equal(starts[5].providerHome, profile);
+  assert.doesNotMatch(starts[5].prompt, /Yes, pick it up/);
+  complete();
+  await new Promise(resolve => setImmediate(resolve));
+  const otherProfile = mkdtempSync(join(f.dir, "pinky-personal-"));
+  service.changeAccount({ action: "add", agent: "claude", name: "Personal", directory: otherProfile });
+  const otherId = service.listAccounts().accounts.find(a => a.name === "Personal")!.id;
+  assert.equal((await change(thread, accountId, otherId)).status, 200);
+  service.followup(home.taskId, "One more question");
+  assert.equal(starts[6].resumeId, undefined);
+  assert.equal(starts[6].providerHome, otherProfile);
   complete();
   await new Promise(resolve => setImmediate(resolve));
 });

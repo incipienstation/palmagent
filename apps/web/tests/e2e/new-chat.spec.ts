@@ -188,7 +188,7 @@ test("a failed initial history read keeps the accepted first message visible", a
 
 test("Pinky starts a global thread without choosing a Space and keeps the ordinary draft", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
-  const home = { ...tasks[0], taskId: "p_home_example", origin: "pinky", title: "Pinky", prompt: "", status: "idle" };
+  const home = { ...tasks[0], taskId: "p_home_example", agent: "codex", origin: "pinky", title: "Pinky", prompt: "", status: "idle" };
   await installScopedStream(page);
   await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [] } }));
   await page.route("**/api/pinky/home", route => route.fulfill({ json: { task: home } }));
@@ -216,6 +216,18 @@ test("Pinky starts a global thread without choosing a Space and keeps the ordina
   await expect(page.getByText(/has been quiet for a week/)).toBeVisible();
   await captureForReview(page, "pinky-main-chat.png");
   await page.getByRole("button", { name: "Research an idea" }).click();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue(/Cite the source/);
+  await page.route("**/api/pinky/threads/p_home_example/pinky-account", async route => {
+    expect(route.request().postDataJSON()).toEqual({ agent: "claude", accountId: "local-claude", previousAccountId: "local-codex" });
+    await route.fulfill({ json: { task: { ...home, agent: "claude" } } });
+  });
+  await page.getByRole("button", { name: "Task actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Coding agent & account" }).click();
+  await page.getByRole("button", { name: /^Choose account, Codex/ }).click();
+  await page.getByRole("radio", { name: "Claude", exact: true }).click();
+  await page.getByRole("button", { name: "Switch for this chat" }).click();
+  await expect(page.getByText(/Switched to Claude/)).toBeVisible();
+  await expect(page).toHaveURL(/#\/pinky\/p_home_example$/);
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue(/Cite the source/);
   await page.getByRole("button", { name: "New Pinky thread" }).click();
   const prompt = page.getByLabel("Prompt", { exact: true });
