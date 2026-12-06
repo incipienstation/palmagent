@@ -80,7 +80,7 @@ test("a report link shows file details before an explicit download", async ({ pa
   await page.keyboard.press("Escape");
   await expect(report).toBeFocused();
   await report.press("Enter");
-  const save = details.getByRole("link", { name: "Download file" });
+  const save = details.getByRole("button", { name: "Download file" });
   await expect(save).toBeVisible();
   expect(downloads).toBe(0);
   const saving = page.waitForEvent("download");
@@ -88,6 +88,9 @@ test("a report link shows file details before an explicit download", async ({ pa
   const saved = await saving;
   expect(saved.suggestedFilename()).toBe(pdfName);
   expect(readFileSync((await saved.path())!)).toEqual(pdf);
+  await page.route("**/api/tasks/t-idle-rich/file-download?*", route => route.fulfill({ status: 409, json: { error: "Changed" } }));
+  await save.click();
+  await expect(details.getByRole("alert")).toContainText("This file changed");
   await details.getByRole("button", { name: "Close" }).click();
 });
 
@@ -123,7 +126,7 @@ test("chat file links open at the referenced line and return focus to the conver
   await wrap.click();
   await expect.poll(() => viewport.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(1);
   const downloading = page.waitForEvent("download");
-  await header.getByRole("link", { name: "Download file" }).click();
+  await header.getByRole("button", { name: "Download file" }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe("sample file.ts");
   expect(readFileSync((await download.path())!, "utf8")).toBe(contents);

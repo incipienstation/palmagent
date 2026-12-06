@@ -10,7 +10,7 @@ type CodeBlockProps = {
   source: string;
   language?: string;
   filename?: string;
-  filePreview?: { line?: number; close: ReactNode; downloadUrl: string };
+  filePreview?: { line?: number; close: ReactNode; downloadAction: ReactNode };
 };
 
 export const CodeBlock = memo(function CodeBlock({ source, language, filename, filePreview }: CodeBlockProps) {
@@ -60,7 +60,7 @@ export const CodeBlock = memo(function CodeBlock({ source, language, filename, f
   }
 
   return <CodeBlockRoot data-code-block className={isFile ? "min-h-0" : "my-3"}>
-    <CodeBlockToolbar downloadUrl={filePreview?.downloadUrl} source={source} filename={filename} language={language} wrap={wrap} onWrap={() => setWrap(!wrap)}>
+    <CodeBlockToolbar downloadAction={filePreview?.downloadAction} source={source} filename={filename} language={language} wrap={wrap} onWrap={() => setWrap(!wrap)}>
       {filePreview?.close}
     </CodeBlockToolbar>
     {lines && cited && cited > lines.length && <p role="status" className="px-4">Line {cited} is past the end of this file ({lines.length} lines).</p>}

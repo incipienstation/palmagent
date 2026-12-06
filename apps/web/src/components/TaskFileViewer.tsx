@@ -1,3 +1,7 @@
+import { useEffect, useRef, useState } from "react";
+import { api } from "../api";
+import { downloadBlob } from "../download-blob";
+import { Spinner } from "./ui/spinner";
 import { DownloadIcon, XIcon } from "lucide-react";
 import { useTaskFile } from "../hooks/useTaskFile";
 import { formatFileSize } from "./FileAttachment";
@@ -21,12 +25,41 @@ function FileContents({ taskId, path, line }: FileReference) {
     <Button type="button" variant="ghost" size="icon-xs" aria-label="Close" title="Close"><XIcon /></Button>
   </DialogClose>;
 
-  const downloadUrl = data && `/api/tasks/${encodeURIComponent(taskId)}/file-download?${new URLSearchParams({ path, revision: data.revision })}`;
-  if (data?.text && downloadUrl && !error) {
+  const request = useRef<AbortController | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [failure, setFailure] = useState("");
+  useEffect(() => () => request.current?.abort(), []);
+  async function download() {
+    if (!data || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setDownloading(true);
+    setFailure("");
+    try {
+      const blob = await api.downloadTaskFile(taskId, path, data.revision, controller.signal);
+      controller.signal.throwIfAborted();
+      if (blob.size !== data.size) throw new Error("The download was incomplete. Please try again.");
+      downloadBlob(blob, data.name);
+    } catch (error) {
+      if (!controller.signal.aborted) setFailure(error instanceof Error ? error.message : "Could not download this file.");
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setDownloading(false);
+    }
+  }
+  const label = downloading ? "Downloading…" : "Download file";
+  const action = <Button type="button" onClick={download} disabled={downloading} aria-busy={downloading}
+    variant={data?.text ? "ghost" : "default"} size={data?.text ? "icon-xs" : "default"}
+    className="self-end" title={label} aria-label={label}>
+    {downloading ? <Spinner /> : <DownloadIcon data-icon="inline-start" />}{!data?.text && label}
+  </Button>;
+  const downloadError = failure && <p role="alert" className="px-4 py-2 text-sm text-destructive">{failure}</p>;
+  if (data?.text && !error) {
     const language = /\.([a-z0-9]+)$/i.exec(path)?.[1].toLowerCase();
     return <>
       <DialogTitle className="sr-only">{title}</DialogTitle>
-      <CodeBlock source={data.text} filename={path} language={language} filePreview={{ line, close, downloadUrl }} />
+      <CodeBlock source={data.text} filename={path} language={language} filePreview={{ line, close, downloadAction: action }} />
+      {downloadError}
     </>;
   }
 
@@ -34,12 +67,11 @@ function FileContents({ taskId, path, line }: FileReference) {
     <DialogHeader className="flex-row items-start justify-between">
       <DialogTitle className="break-all">{data?.name ?? title}</DialogTitle>{close}
     </DialogHeader>
-    {error ? <p role="alert">{error.message}</p> : data && downloadUrl ? <>
+    {error ? <p role="alert">{error.message}</p> : data ? <>
       <p className="text-muted-foreground">{fileType(data.name)} · {formatFileSize(data.size)}</p>
       {data.size === 0 && <p>This file is empty.</p>}
-      <Button asChild className="self-end">
-        <a href={downloadUrl} download={data.name}><DownloadIcon data-icon="inline-start" />Download file</a>
-      </Button>
+      {action}
+      {downloadError}
     </> : <p role="status">Loading file…</p>}
   </div>;
 }
