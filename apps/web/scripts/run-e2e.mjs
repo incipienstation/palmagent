@@ -38,7 +38,8 @@ try {
     const browserEnv = {
       ...process.env, E2E_BASE_URL: harness.urls[0], E2E_STATEFUL_URL: harness.urls[1], E2E_OUTPUT_DIR: outputDir,
     };
-    if (values.shard?.endsWith('/4')) browserEnv.PWTEST_SHARD_WEIGHTS ??= '1:1:1:1';
+    // The final quarter contains slower browser cases. Keep the four CI runners busy together.
+    if (values.shard?.endsWith('/4')) browserEnv.PWTEST_SHARD_WEIGHTS ??= '25:27:25:23';
     if (!interrupted) process.exitCode = await run([require.resolve('@playwright/test/cli'), 'test', ...args], browserEnv);
   }
 } finally {
