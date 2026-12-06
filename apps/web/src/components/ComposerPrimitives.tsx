@@ -31,7 +31,14 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
   useLayoutEffect(() => {
     const el = textarea.current;
     if (!el || compactVoice) return;
+    if (!expanded) {
+      // The collapsed textarea already has a fixed CSS height.
+      el.style.height = "";
+      return;
+    }
     const resize = () => {
+      // An empty, minimum-height input can keep its size if the placeholder fits.
+      if (!value && el.style.height === "56px" && el.scrollHeight <= 56) return;
       // Measure without animating through zero. Resume from the current visual
       // height so a focus reversal during the transition remains continuous.
       const current = el.getBoundingClientRect().height;
@@ -39,7 +46,7 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
       el.style.transition = "none";
       el.style.height = "0px";
       el.style.paddingLeft = el.style.paddingRight = "12px";
-      const target = expanded ? Math.max(56, Math.min(el.scrollHeight, 144)) : 44;
+      const target = Math.max(56, Math.min(el.scrollHeight, 144));
       el.style.height = `${current}px`;
       el.style.paddingLeft = paddingLeft;
       el.style.paddingRight = paddingRight;
@@ -78,7 +85,7 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
       hidden={compactVoice} placeholder={hint.text} data-placeholder-fading={hint.fading}
       className="composer-input block w-full max-h-36 px-3 py-2.5"
     />
-    <ComposerScrollbar textarea={textarea} value={value} />
+    {value && !compactVoice ? <ComposerScrollbar textarea={textarea} value={value} /> : null}
   </div>;
 }
 
