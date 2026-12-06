@@ -185,3 +185,38 @@ test("a failed initial history read keeps the accepted first message visible", a
   await expect(page.getByRole("button", { name: "Retry loading conversation", exact: true })).toBeEnabled();
   await expect(composer(page)).toBeInViewport({ ratio: 1 });
 });
+
+test("Pinky keeps an ordinary draft and sends only context from the selected Space", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/#/pinky");
+  await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("switch", { name: "Pinky", exact: true }).click();
+  await page.getByRole("button", { name: "Close settings" }).click();
+  await page.goto("/#/new/space/repo-app");
+  await page.getByLabel("Prompt", { exact: true }).fill("Keep this ordinary draft");
+  await page.getByRole("button", { name: "Pinky", exact: true }).click();
+  await expect(page.getByLabel("Prompt", { exact: true })).toBeEmpty();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(composer(page)).toBeInViewport({ ratio: 1 });
+  await captureForReview(page, "pinky-experimental-room.png");
+  await page.getByRole("button", { name: "Research an idea" }).click();
+  const prompt = page.getByLabel("Prompt", { exact: true });
+  await expect(prompt).toHaveValue(/Cite the source/);
+  await page.goto("/#/new/space/repo-app");
+  await expect(prompt).toHaveValue("Keep this ordinary draft");
+  await page.goto("/#/pinky");
+  let posted: any;
+  await page.route("**/api/tasks", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    posted = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: { task: { ...tasks[0], taskId: "pinky-test", origin: "pinky" } } });
+  });
+  await page.getByRole("button", { name: "Send now", exact: true }).click();
+  await expect(page).toHaveURL(/#\/task\/pinky-test$/);
+  expect(posted).toMatchObject({ repoId: "repo-app", origin: "pinky" });
+  expect(posted.prompt).toContain("/#/task/");
+  for (const task of tasks.filter(task => task.repoId !== posted.repoId)) {
+    expect(posted.prompt).not.toContain(JSON.stringify("/#/task/" + task.taskId));
+  }
+});

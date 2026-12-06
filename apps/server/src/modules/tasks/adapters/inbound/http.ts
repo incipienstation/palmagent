@@ -5,7 +5,7 @@ import { attachmentBody } from "./attachment-body.js";
 import { ConversationStepDetailsQuerySchema, ExecutionRecordsQuerySchema, ConversationDetailsQuerySchema, ConversationContentQuerySchema } from "@palmagent/shared/requests";
 import { FILE_MEDIA_TYPE, AttachmentParamsSchema, SubmitMessageSchema, MessageActionSchema, CompactTaskSchema } from "@palmagent/shared";
 import { Hono } from "hono";
-import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
+import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, PinkyReminderSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query, params } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
 import { TaskFileDownloadQuerySchema, TaskImageQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
@@ -123,6 +123,10 @@ export function taskRoutes({ service, admission }: Pick<HttpDependencies, "servi
     .patch("/:id/pin-position", params(IdParamsSchema), jsonBody(MoveTaskPinSchema), (c) => {
       const { targetId, placement } = c.req.valid("json");
       return c.json({ tasks: service.movePin(c.req.valid("param").id, targetId, placement) }, 200);
+    })
+    .put("/:id/pinky-reminder", params(IdParamsSchema), jsonBody(PinkyReminderSchema), (c) => {
+      const { at, endpoint } = c.req.valid("json");
+      return c.json({ task: service.setPinkyReminder(c.req.valid("param").id, at, endpoint) }, 200);
     })
     .patch("/:id/pin", params(IdParamsSchema), jsonBody(PinTaskSchema), (c) =>
       c.json({ task: service.pin(c.req.valid("param").id, c.req.valid("json").pinned) }, 200))

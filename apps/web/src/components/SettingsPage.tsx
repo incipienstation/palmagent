@@ -1,6 +1,7 @@
+import { usePinkyPreference } from "../pinky-preference";
 import { CodingAccounts } from "./CodingAccounts";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { Activity, ArrowUpCircle, UsersRound, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpCircle, UsersRound, Sparkles, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -80,6 +81,8 @@ function SettingsPanels({ section, link }: {
   const shake = useShakeToDictate();
   const { signingOut, signOut } = useSignOut();
   const metrics = useTelemetrySettings();
+  const [pinky, setPinky] = usePinkyPreference();
+  const pinkyId = useId();
   const arcadeId = useId();
   const shakeId = useId();
   const sharing = metrics.status;
@@ -107,6 +110,14 @@ function SettingsPanels({ section, link }: {
         </SettingsGroup>
         <SettingsGroup label="Experimental">
           <SettingsCard>
+            <SettingsField>
+              <Sparkles className="size-5 shrink-0" /><FieldContent>
+                <FieldLabel variant="setting" htmlFor={pinkyId}>Pinky</FieldLabel>
+                <FieldDescription id={pinkyId + "-description"}>A room for project reminders and agent threads.</FieldDescription>
+              </FieldContent>
+              <Switch id={pinkyId} checked={pinky} onCheckedChange={setPinky} aria-describedby={pinkyId + "-description"} />
+            </SettingsField>
+            <Separator />
             <SettingsField>
               <Gamepad2 className="size-5 shrink-0" /><FieldContent>
                 <FieldLabel variant="setting" htmlFor={arcadeId}>Arcade mode</FieldLabel>

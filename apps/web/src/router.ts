@@ -11,6 +11,7 @@ export { navigate, goBack, goBackTo } from "./navigation";
 //   #/enroll/:token     passkey enrollment (host-CLI-minted link)
 export type Route =
   | { name: "inbox" }
+  | { name: "pinky" }
   | { name: "spaces" }
   | { name: "space"; repoId: string }
   | { name: "terminals"; repoId?: string; taskId?: string }
@@ -24,6 +25,7 @@ export type Route =
 
 function parse(hash: string): Route {
   const path = hash.replace(/^#/, "") || "/";
+  if (path === "/pinky") return { name: "pinky" };
   if (path === "/spaces") return { name: "spaces" };
   const space = /^\/spaces\/(.+)$/.exec(path);
   if (space) return { name: "space", repoId: decodeURIComponent(space[1]) };

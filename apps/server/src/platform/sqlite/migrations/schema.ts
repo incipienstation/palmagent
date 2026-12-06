@@ -42,6 +42,11 @@ export function migrateSchema(db: Database.Database) {
         attachment_id TEXT NOT NULL REFERENCES attachments(id) ON DELETE CASCADE,
         UNIQUE(task_id, source_path, attachment_id)
       );
+      CREATE TABLE IF NOT EXISTS pinky_reminders (
+        task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+        due_at INTEGER NOT NULL, endpoint TEXT, announced INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_pinky_due ON pinky_reminders(due_at) WHERE announced = 0;
       CREATE TABLE IF NOT EXISTS task_message_state (
         task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
         state TEXT NOT NULL
@@ -150,6 +155,7 @@ export function migrateSchema(db: Database.Database) {
     }).immediate();
     // Additive migrations preserve existing native sessions and task events.
     const taskCols = (db.pragma("table_info(tasks)") as { name: string }[]).map((c) => c.name);
+    if (!taskCols.includes("origin")) db.exec("ALTER TABLE tasks ADD COLUMN origin TEXT");
     if (!taskCols.includes("provider_title")) db.exec("ALTER TABLE tasks ADD COLUMN provider_title TEXT");
     if (!taskCols.includes("pinned_at")) db.exec("ALTER TABLE tasks ADD COLUMN pinned_at INTEGER");
     if (!taskCols.includes("skills_json")) db.exec("ALTER TABLE tasks ADD COLUMN skills_json TEXT");

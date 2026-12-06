@@ -118,6 +118,7 @@ struct NewTask {
     agent: String,
     title: Option<String>,
     provider_title: Option<String>,
+    origin: Option<String>,
     pinned_at: Option<i64>,
     prompt: String,
     status: String,
@@ -145,8 +146,8 @@ pub fn create(db: &mut Connection, task: &str) -> Result<()> {
         "INSERT INTO tasks(id,repo_id,agent,title,provider_title,pinned_at,prompt,status,
         interrupted,session_id,branch,worktree_path,permission,model,effort,
         pr_url,pr_urls,pending_input,pending_approval,session_control,skills_json,created_at,
-        updated_at,last_activity_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        updated_at,last_activity_at,origin)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         params![
             row.id,
             row.repo_id,
@@ -171,7 +172,8 @@ pub fn create(db: &mut Connection, task: &str) -> Result<()> {
             row.skills_json,
             row.created_at,
             row.updated_at,
-            row.last_activity_at
+            row.last_activity_at,
+            row.origin
         ],
     )?;
     if row.status == "queued" {

@@ -51,12 +51,13 @@ export class PushService {
   }
 
   // Broadcast to every stored subscription. Never throws.
-  notify(payload: PushPayload): void {
+  notify(payload: PushPayload, endpoint?: string): void {
     if (this.closed || !this.enabled) return; // push disabled (no PUSH_SUBJECT)
     const subs = this.db.listPushSubs();
     if (!subs.length) return;
     const body = JSON.stringify(payload);
     for (const sub of subs) {
+      if (endpoint && sub.endpoint !== endpoint) continue;
       webpush
         .sendNotification(sub as webpush.PushSubscription, body, { TTL: 3600 })
         .catch((err: { statusCode?: number }) => {

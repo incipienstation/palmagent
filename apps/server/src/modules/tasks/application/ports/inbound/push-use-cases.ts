@@ -6,5 +6,5 @@ export interface PushUseCases {
   getPublicKey(): string;
   subscribe(sub: PushSubscriptionJson): void;
   unsubscribe(endpoint: string): void;
-  notify(payload: PushPayload): void;
+  notify(payload: PushPayload, endpoint?: string): void;
 }
