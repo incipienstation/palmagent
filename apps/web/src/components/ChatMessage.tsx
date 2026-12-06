@@ -1,5 +1,5 @@
 import { useContext, type ReactNode } from "react";
-import { attachmentUrl, type Attachment, type InputAttachment } from "@palmagent/shared";
+import { attachmentUrl, messageCaption, type Attachment, type InputAttachment } from "@palmagent/shared";
 import { cn } from "@/lib/utils";
 import { attachmentPreviewUrl } from "../images";
 import { FileAttachment } from "./FileAttachment";
@@ -10,15 +10,15 @@ import { Markdown } from "./Markdown";
 import { VideoPreview } from "./VideoPreview";
 import { ImagePreview, ImageTaskContext } from "./ImagePreview";
 
-export function UserBubble({ text, imageOnly, meta, skills, attachments, images, onImageLoad }: {
-  text: string; imageOnly?: boolean; meta?: string; skills?: import("@palmagent/shared").SkillSelection[]; attachments?: Attachment[]; images?: InputAttachment[]; onImageLoad?: () => void;
+export function UserBubble({ text, authoredText, imageOnly, meta, skills, attachments, images, onImageLoad }: {
+  text: string; authoredText?: boolean; imageOnly?: boolean; meta?: string; skills?: import("@palmagent/shared").SkillSelection[]; attachments?: Attachment[]; images?: InputAttachment[]; onImageLoad?: () => void;
 }) {
   const taskId = useContext(ImageTaskContext);
   const items = attachments?.length ? (taskId ? attachments : []) : images ?? [];
   const photosOnly = items.length > 0 && items.every(item => !item.file && !item.video);
   const tiled = photosOnly && items.length > 1;
   const landscapePair = items.length === 2 && items.every(item => item.width && item.height && item.width > item.height);
-  const caption = photosOnly && imageOnly ? "" : text;
+  const caption = messageCaption({ text, authoredText, imageOnly, skills, images, attachments });
   const previews = items.map((item, index) => {
     const stored = "id" in item;
     const key = stored ? `${item.id}-${index}` : index;

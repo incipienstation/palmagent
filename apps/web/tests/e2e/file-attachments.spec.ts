@@ -22,7 +22,7 @@ for (const route of ["task/t-idle-rich"]) test(`file-only messages preserve draf
   const payload = JSON.parse(body.get("request") as string);
   expect(payload.images).toEqual([{ mediaType: "application/octet-stream", data: "", binary: true, file: { name: file.name } }]);
   expect(Buffer.from(await (body.get("attachment-0") as File).arrayBuffer())).toEqual(file.buffer);
-  expect(payload.prompt ?? payload.text).toBe("See the attached file(s).");
+  expect(payload.prompt ?? payload.text).toBe("");
   if (route.startsWith("new")) await page.getByRole("button", { name: "Edit message", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove file notes.txt", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Remove file notes.txt", exact: true }).click();
@@ -60,7 +60,7 @@ for (const width of [360]) test(`stored file downloads survive transcript reload
   const replay = async () => {
     await send(page, taskId, { type: "tasks", tasks: [], historyThrough: 0 });
     await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: 1, kind: "status", payload: {
-      subtype: "followup", text: "Review the file", attachments: [{ id, mediaType: "application/octet-stream", size: file.buffer.length, file: { name } }],
+      subtype: "followup", text: "Use the selected skill.", skills: [{ id: "review", name: "review", source: "local" }], attachments: [{ id, mediaType: "application/octet-stream", size: file.buffer.length, file: { name } }],
     } } }, 1);
   };
   for (const reload of [false, true]) {
@@ -72,11 +72,19 @@ for (const width of [360]) test(`stored file downloads survive transcript reload
     const link = page.getByRole("link", { name: `Download ${name}`, exact: true });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("download", name);
+    const message = page.getByRole("group", { name: "Your message", exact: true }).filter({ has: link });
+    await expect(message).toContainText("review");
+    await expect(message).not.toContainText("Use the selected skill.");
     const download = page.waitForEvent("download");
     await link.click();
     expect((await download).suggestedFilename()).toBe(name);
     await assertViewportLocked(page);
   }
+  // The same sentence is a legitimate caption when explicitly typed.
+  await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: 2, kind: "status", payload: {
+    subtype: "followup", text: "Use the selected skill.", authoredText: true, skills: [{ id: "review", name: "review", source: "local" }],
+  } } }, 2);
+  await expect(page.getByRole("group", { name: "Your message", exact: true }).last()).toContainText("Use the selected skill.");
 });
 
 

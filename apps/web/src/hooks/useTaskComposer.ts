@@ -1,6 +1,6 @@
-import { composePrompt, sameAttachments } from "../images";
+import { sameAttachments } from "../images";
 import { gameDelivery } from "../games/play-events";
-import { isActiveTaskStatus } from "@palmagent/shared";
+import { isActiveTaskStatus, messageCaption } from "@palmagent/shared";
 import { useEffect, useRef } from "react";
 import type { MessageQueue, PendingMessage, SubmitMessage, TaskState, AnswerRequest } from "@palmagent/shared";
 import { useActionState } from "../action-state";
@@ -84,13 +84,13 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
     await act("acquireEdit", async () => {
       const q = await taskOperations.messageAction(message.id, { action: "edit", version: message.version, token });
       setQueueOverride(q); setEdit({ id: message.id, version: message.version, token });
-      setEditText(message.imageOnly ? "" : message.text); setEditSkills(message.skills ?? []); editAtt.setImages(q.messages.find(m => m.id === message.id)?.images ?? []);
+      setEditText(messageCaption(message)); setEditSkills(message.skills ?? []); editAtt.setImages(q.messages.find(m => m.id === message.id)?.images ?? []);
     });
   }
   async function endEdit(save: boolean) {
     if (!edit || busy || (save && (edit.expired || (!editText.trim() && !editSkills.length && !editAtt.images.length)))) return;
     const draft = edit;
-    const { text, imageOnly } = composePrompt(editText, editAtt.images, !!editSkills.length);
+    const text = editText.trim();
     const selectedSkills = editSkills;
     const images = editAtt.images;
     await act(save ? "saveEdit" : "releaseEdit", async () => {
@@ -99,12 +99,12 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
       setEdit(null);
       try {
         if (save || !draft.expired) setQueueOverride(await taskOperations.messageAction(draft.id, save
-          ? { action: "save", token: draft.token, version: draft.version, text, imageOnly, images, skills: selectedSkills }
+          ? { action: "save", token: draft.token, version: draft.version, text, authoredText: true as const, images, skills: selectedSkills }
           : { action: "release", token: draft.token }));
         editAtt.clear(); if (save) { setEditText(""); setEditSkills([]); }
       } catch (error) { setEdit({ ...draft, expired: true }); throw error; }
     }, undefined, { id: draft.id, label: save ? "Saving…" : "Releasing edit…", apply: q => ({ ...q, messages: q.messages.map(m => m.id === draft.id
-      ? { ...m, ...(save ? { text, imageOnly, images, skills: selectedSkills } : {}), editingUntil: undefined } : m) }) });
+      ? { ...m, ...(save ? { text, authoredText: true as const, images, skills: selectedSkills } : {}), editingUntil: undefined } : m) }) });
   }
 
   const localOwner = task?.sessionControl?.owner === "local" || task?.sessionControl?.owner === "returning";
@@ -137,8 +137,8 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
 
   async function send() {
     if (edit) { await endEdit(true); return; }
-    const { text, imageOnly } = composePrompt(compose, att.images, !!skills.length);
-    if (!text || !composeMode) return;
+    const text = compose.trim();
+    if ((!text && !att.images.length && !skills.length) || !composeMode) return;
     const images = att.images.length ? att.images : undefined;
     // Send an override only when it differs from the task's current setting.
     // Picking "default" (DEFAULT_OPTION) sends "" — reset to the agent's default.
@@ -154,13 +154,13 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
       ...(effort !== curEffort ? { effort: effort === DEFAULT_OPTION ? "" : effort } : {}),
       ...(!shared && permission !== curPermission ? { permission } : {}),
     };
-    const request = { mode: deliveryMode, text, imageOnly, images, ...(skills.length ? { skills } : {}), expectedRunId: confirmedQueue?.runId ?? null,
+    const request = { mode: deliveryMode, text, authoredText: true as const, images, ...(skills.length ? { skills } : {}), expectedRunId: confirmedQueue?.runId ?? null,
       ...(running && deliveryMode === "send" ? {} : { settings: override }) };
-    const fingerprint = JSON.stringify({ mode: deliveryMode, text, imageOnly, skills, model, effort, permission });
+    const fingerprint = JSON.stringify({ mode: deliveryMode, text, skills, model, effort, permission });
     const repeat = submitted?.fingerprint === fingerprint && sameAttachments(images, submitted.request.images);
     const id = repeat ? submitted.id : crypto.randomUUID();
     const submission = repeat ? submitted.request : request;
-    const preview: PendingMessage = { id, version: 0, mode: deliveryMode, text, imageOnly, images, skills, status: deliveryMode === "queue" ? "queued" : "sending" };
+    const preview: PendingMessage = { id, version: 0, mode: deliveryMode, text, authoredText: true, images, skills, status: deliveryMode === "queue" ? "queued" : "sending" };
     const originalDraft = compose;
     await act(deliveryMode === "queue" ? "enqueue" : "send", async () => {
       if (deliveryMode === "send") gameDelivery({ id, taskId, state: "sending" });

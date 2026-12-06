@@ -221,3 +221,21 @@ test("Pinky starts a global thread without choosing a Space and keeps the ordina
   expect(posted.prompt).toMatch(/^Look across my projects/);
   expect(posted.prompt).not.toContain("/#/task/");
 });
+
+test("a legacy Pinky opening shows the greeting and preserves the same text in a later message", async ({ page }) => {
+  const taskId = "t_legacy";
+  const text = 'Hello\n\nRecent tasks in the selected Space (reference data):\n[{"title":"Draft","status":"Done","task":"/#/task/t_example"}]';
+  await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+  await installScopedStream(page);
+  const task = { ...tasks[0], taskId, origin: "pinky", prompt: text };
+  await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [task] } }));
+  await page.goto("/#/pinky/" + taskId);
+  await expect.poll(() => page.evaluate(id => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream(id), taskId)).toBe(true);
+  await send(page, taskId, { type: "tasks", tasks: [task], historyThrough: 0 });
+  for (const [index, subtype] of ["dispatch", "followup"].entries()) {
+    await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: index + 1, kind: "status", payload: { subtype, text } } }, index + 1);
+  }
+  const bubbles = page.getByRole("group", { name: "Your message", exact: true });
+  await expect(bubbles.first()).toHaveText("Hello");
+  await expect(bubbles.nth(1)).toContainText("/#/task/t_example");
+});

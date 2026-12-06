@@ -29,7 +29,7 @@ const images = z.array(InputAttachmentSchema).optional(); // decoded limits rema
 export const CreateRepoSchema = z.object({ path: required, name: text.optional(), defaultBaseRef: text.optional() });
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
 const createConversation = z.object({
-  repoId: required.optional(), agent, accountId: required.optional(), prompt: text, imageOnly: z.literal(true).optional(), skills: SelectedSkillsSchema, ...settings, title: text.optional(), images,
+  repoId: required.optional(), agent, accountId: required.optional(), prompt: text, authoredText: z.literal(true).optional(), imageOnly: z.literal(true).optional(), skills: SelectedSkillsSchema, ...settings, title: text.optional(), images,
   origin: z.literal("pinky").optional(),
   clientRequestId: z.string().uuid().optional(), // stable across creation retries
   isolate: z.boolean().optional(), // false/omitted runs in place; ignored for plain folders

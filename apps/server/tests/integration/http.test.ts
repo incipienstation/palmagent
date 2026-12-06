@@ -1201,13 +1201,14 @@ test("retrying an accepted skill message returns its receipt after plugin remova
   const skill = { id: "selected", name: "check", source: "repo" };
   let discoveries = 0;
   f.service.skillCatalog!.resolve = async () => { if (++discoveries > 1) throw Error("Plugin removed"); return [skill]; };
-  const request = { clientMessageId: "d882c3fc-d8c5-4df5-8f2b-3877de3d5823", mode: "queue", expectedRunId: null, text: "Check", skills: [skill] };
+  const request = { clientMessageId: "d882c3fc-d8c5-4df5-8f2b-3877de3d5823", mode: "queue", expectedRunId: null, text: "", authoredText: true, skills: [skill] };
   const post = (body: unknown) => f.app.request("/api/tasks/skill-retry-task/messages", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   assert.equal((await post(request)).status, 202);
   assert.equal((await post(request)).status, 202);
   assert.equal(discoveries, 1);
   assert.equal((await post({ ...request, text: "Different intent" })).status, 409);
-  assert.equal((await post({ ...request, skills: [] })).status, 409);
+  assert.equal((await post({ ...request, skills: [{ ...skill, id: "other" }] })).status, 409);
+  assert.equal((await post({ ...request, skills: [] })).status, 400);
 });
 
 
@@ -1977,7 +1978,12 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   }
   complete();
   await new Promise(resolve => setImmediate(resolve));
-  const normal = f.service.createTask({ repoId: "beta", agent: "codex", prompt: "A project-only task" });
+  const normal = f.service.createTask({ repoId: "beta", agent: "codex", prompt: "", authoredText: true,
+    images: [{ mediaType: "application/octet-stream", data: "WA==", file: { name: "notes.txt" } }] });
+  assert.equal(normal.prompt, "");
+  const dispatch = f.service.taskHistory(normal.taskId).events.find(row => (row.event.payload as { subtype?: string })?.subtype === "dispatch");
+  assert.equal((dispatch?.event.payload as { text?: string })?.text, "");
+  assert.equal(starts[1].prompt, "See the attached file(s).");
   complete();
   await new Promise(resolve => setImmediate(resolve));
   f.pinky!.service.followup(task.taskId, "Find related projects");
