@@ -45,8 +45,8 @@ Pass `--to <exact-version>` when the user selected a release. Use `--prefix <pri
 without replacing the user's CLI link or application service. Retain a custom `--data-dir`
 so legacy channel preferences can be read. No settings file is written by bootstrap.
 For the first migration from the 0.1.x contract, bootstrap the exact released 0.2.x CLI and
-invoke that candidate with `PALMAGENT_CLI_FORWARDED=1`; otherwise an installed older CLI may
-receive the command. Confirm its version and help before sending new flags.
+invoke the release-specific executable printed by the installer. For historical bundles
+without `bin/palmagent-release`, scope `PALMAGENT_CLI_FORWARDED=1` to that legacy invocation. Confirm its version and help before sending new flags.
 
 For an explicitly selected Stable npm bootstrap, resolve `latest` to one exact stable
 version and use `palmagent@<resolved-version>` throughout. Never install a new Preview from

@@ -7,6 +7,7 @@ import type { InstallConfig } from "../../domain/installation.js";
 import type { InstallationOptions } from "../../application/ports/inbound/installation-use-cases.js";
 import type { InstallationReleases, RetainedReleaseOperations } from "../../application/ports/outbound/installation.js";
 import { productVersion } from "../../domain/release-policy.js";
+import { legacyCliEnvironment } from "./execution-release.js";
 import { applicationIdentity, verifyApplication } from "./application-verification.js";
 import { discoverPlugins, participatingPlugins, preparePluginRefresh } from "./plugin-update.js";
 import { readPluginVersions, resolveUpdatePlan } from "./update-plan.js";
@@ -56,7 +57,7 @@ export function createInstallationReleases(retained: RetainedReleaseOperations):
     standaloneExecutor, installedVersion, stage: retained.stageRelease, identity: applicationIdentity,
     verifyCli(config, version, retained) {
       const result = run(retained ? config.executionNode! : process.execPath, [join(config.pkgDir!, "cli.js"), "--version"],
-        retained ? { env: { ...process.env, PALMAGENT_CLI_FORWARDED: "1" }, timeout: 10_000 } : {});
+        retained ? { env: legacyCliEnvironment(config.pkgDir!), timeout: 10_000 } : {});
       if (!result.ok || result.stdout.trim() !== version || (!retained && installedVersion(config.pkgDir) !== version))
         throw new Error(retained ? "Candidate CLI identity check failed" : "installed package identity does not match the planned target");
     },

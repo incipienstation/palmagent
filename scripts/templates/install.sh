@@ -107,7 +107,7 @@ for field in sourceCommit nodeVersion nodeAbi; do
   [ "$(jq -er --arg field "$field" '.[$field]' "$bundle/bundle.json")" = "$(jq -er --arg field "$field" '.[$field]' "$scratch/manifest-payload.json")" ] || fail "bundle $field mismatch"
 done
 [ "$(jq -er '.minGlibc' "$bundle/bundle.json")" = "$minimum" ] || fail 'bundle glibc requirement mismatch'
-[ "$(PALMAGENT_CLI_FORWARDED=1 NODE_OPTIONS='' NODE_PATH='' "$bundle/runtime/bin/node" "$bundle/app/cli.js" --version)" = "$version" ] || fail 'candidate CLI failed to start'
+[ "$(NODE_OPTIONS='' NODE_PATH='' "$bundle/runtime/bin/node" "$bundle/app/cli.js" --version --data-dir "$scratch")" = "$version" ] || fail 'candidate CLI failed to start'
 NODE_OPTIONS='' NODE_PATH='' "$bundle/runtime/bin/node" --input-type=commonjs - "$bundle" <<'PROBE' || fail 'bundled runtime probe failed'
 const { createRequire } = require('node:module');
 const root = process.argv[2], req = createRequire(root + '/app/package.json');
@@ -133,5 +133,7 @@ if [ "$install_link" = true ]; then
   ln -s "$prefix/current/bin/palmagent" "$scratch/cli-link"
   mv -Tf "$scratch/cli-link" "$cli"
 fi
-if [ "$print_path" = true ]; then printf '%s\n' "$release/bin/palmagent"
+command_path="$release/bin/palmagent"
+if [ -x "$release/bin/palmagent-release" ]; then command_path="$release/bin/palmagent-release"; fi
+if [ "$print_path" = true ]; then printf '%s\n' "$command_path"
 else printf '%s\n' "Palmagent CLI $version installed: $release/bin/palmagent" 'Use the Palmagent operator plugin to install or update the application service.'; fi

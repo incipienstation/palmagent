@@ -1131,7 +1131,7 @@ test("a session delivers a temporary image through the CLI and keeps its origina
   assert.equal((await f.app.request(preview("producer"), { headers })).status, 404);
   const cli = fileURLToPath(new URL("../../src/bootstrap/cli.ts", import.meta.url));
   const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", cli, "session", "attach-image",
-    "--file", file, "--cwd", cwd], { env: { ...process.env, PALMAGENT_CLI_FORWARDED: "1", CLAUDE_SESSION_ID: undefined, CODEX_THREAD_ID: "producer", CODEX_HOME: home } });
+    "--file", file, "--cwd", cwd], { env: { ...process.env, CLAUDE_SESSION_ID: undefined, CODEX_THREAD_ID: "producer", CODEX_HOME: home } });
   const staged = /!\[Delivered image\]\(sandbox:(\/[^)]+)\)/.exec(stdout)?.[1];
   assert.ok(staged, stdout);
   const url = (task: string) => `/api/tasks/${task}/image?${new URLSearchParams({ path: staged })}`;

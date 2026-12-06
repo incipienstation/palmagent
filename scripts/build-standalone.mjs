@@ -79,12 +79,15 @@ export async function buildStandalone({ target = `linux-${process.arch}-glibc`, 
     const identity = BundleIdentitySchema.parse({ schemaVersion: 1, distribution: 'standalone', version: info.version, sourceCommit: info.sourceCommit,
       target, nodeVersion, nodeAbi: process.versions.modules, minGlibc: '2.35' });
     writeFileSync(join(bundle, 'bundle.json'), JSON.stringify(identity, null, 2) + '\n');
-    writeFileSync(join(bundle, 'bin/palmagent'), '#!/bin/sh\nset -eu\nself=$(readlink -f -- "$0")\nroot=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd -P)\nexec "$root/runtime/bin/node" "$root/app/cli.js" "$@"\n', { mode: 0o755 });
+    for (const [name, entry] of [['palmagent', 'cli-launcher.js'], ['palmagent-release', 'cli.js']]) {
+      const wrapper = `#!/bin/sh\nset -eu\nself=$(readlink -f -- "$0")\nroot=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd -P)\nexec "$root/runtime/bin/node" "$root/app/${entry}" "$@"\n`;
+      writeFileSync(join(bundle, 'bin', name), wrapper, { mode: 0o755 });
+    }
     chmodSync(join(bundle, 'runtime/bin/node'), 0o755);
     const requiredLibraries = inspectElfRequirements(bundle);
     // Verify native resolution with this bundle's Node, never the builder's PATH.
     run(join(bundle, 'runtime/bin/node'), ['--input-type=commonjs', '-e', "const D=require('better-sqlite3');const db=new D(':memory:');db.prepare('select 1').get();db.close();require('node-pty');"], { cwd: app });
-    const cliVersion = run(join(bundle, 'bin/palmagent'), ['--version'], { env: { ...process.env, PALMAGENT_CLI_FORWARDED: '1', NODE_OPTIONS: '', NODE_PATH: '' } }).trim();
+    const cliVersion = run(join(bundle, 'bin/palmagent-release'), ['--version'], { env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' } }).trim();
     if (cliVersion !== product.version) throw new Error('Standalone CLI smoke test failed');
     const unpackedSize = filesUnder(bundle).reduce((total, path) => total + statSync(path).size, 0);
     mkdirSync(output, { recursive: true });

@@ -173,7 +173,7 @@ test("CLI creates, reads, pauses and deletes through the private installation so
   t.after(async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); });
   const cli = async (...args: string[]) => {
     const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", "apps/server/src/bootstrap/cli.ts", "routine", ...args, "--data-dir", f.dir], {
-      cwd: repository, env: { ...process.env, PALMAGENT_CLI_FORWARDED: "1" }, timeout: 10_000,
+      cwd: repository, timeout: 10_000,
     });
     return JSON.parse(stdout);
   };

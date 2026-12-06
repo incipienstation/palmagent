@@ -3,7 +3,7 @@
 //   pnpm pkg:build          # bundle + assemble build/pkg/
 //   pnpm pkg:pack           # the above, then `npm pack` → a tarball
 //
-// Output (build/pkg/): cli.js (the bin), server.js, runner-daemon.js (all
+// Output (build/pkg/): cli.js (release CLI), cli-launcher.js (the bin), server.js, runner-daemon.js (all
 // esbuild-bundled ESM, with @palmagent/shared bundled IN), web/ (the
 // prebuilt PWA), and a generated package.json.
 //
@@ -130,12 +130,12 @@ async function main(): Promise<void> {
   });
   await build({
     ...common,
-    entryPoints: [join(SERVER, "src/bootstrap/cli.ts")],
-    outfile: join(OUT, "cli.js"),
+    entryPoints: [join(SERVER, "src/bootstrap/cli-launcher.ts")],
+    outfile: join(OUT, "cli-launcher.js"),
     banner: { js: "#!/usr/bin/env node" },
   });
 
-  for (const entry of ["view", "update-gateway", "execution-host", "execution-launcher", "terminal-host", "terminal-launcher", "routine-host"]) {
+  for (const entry of ["cli", "view", "update-gateway", "execution-host", "execution-launcher", "terminal-host", "terminal-launcher", "routine-host"]) {
     await build({ ...common, entryPoints: [join(SERVER, `src/bootstrap/${entry}.ts`)], outfile: join(OUT, `${entry}.js`) });
   }
   // Package the ACP bridge with the supported Node runtime. It launches the
@@ -210,9 +210,10 @@ async function main(): Promise<void> {
     bugs: { url: `${DISTRIBUTION.repositoryUrl}/issues` },
     // Hard block against accidental publish until launch (PKG_PUBLISHABLE=1).
     private: !publishable,
-    bin: { [BRANDING.cliName]: "./cli.js" },
+    bin: { [BRANDING.cliName]: "./cli-launcher.js" },
     files: [
       "cli.js",
+      "cli-launcher.js",
       "server.js",
       "view.js",
       "update-gateway.js",
