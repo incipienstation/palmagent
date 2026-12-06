@@ -1,6 +1,3 @@
-import { useEffect, useRef, useState } from "react";
-import { api } from "../api";
-import { downloadBlob } from "../download-blob";
 import { Spinner } from "./ui/spinner";
 import { DownloadIcon, XIcon } from "lucide-react";
 import { useTaskFile } from "../hooks/useTaskFile";
@@ -19,34 +16,12 @@ function fileType(name: string) {
 type FileReference = { taskId: string; path: string; line?: number };
 
 function FileContents({ taskId, path, line }: FileReference) {
-  const { data, error } = useTaskFile(taskId, path);
+  const { data, error, download, downloading, failure } = useTaskFile(taskId, path);
   const title = path + (line ? `:${line}` : "");
   const close = <DialogClose asChild>
     <Button type="button" variant="ghost" size="icon-xs" aria-label="Close" title="Close"><XIcon /></Button>
   </DialogClose>;
 
-  const request = useRef<AbortController | null>(null);
-  const [downloading, setDownloading] = useState(false);
-  const [failure, setFailure] = useState("");
-  useEffect(() => () => request.current?.abort(), []);
-  async function download() {
-    if (!data || request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setDownloading(true);
-    setFailure("");
-    try {
-      const blob = await api.downloadTaskFile(taskId, path, data.revision, controller.signal);
-      controller.signal.throwIfAborted();
-      if (blob.size !== data.size) throw new Error("The download was incomplete. Please try again.");
-      downloadBlob(blob, data.name);
-    } catch (error) {
-      if (!controller.signal.aborted) setFailure(error instanceof Error ? error.message : "Could not download this file.");
-    } finally {
-      request.current = null;
-      if (!controller.signal.aborted) setDownloading(false);
-    }
-  }
   const label = downloading ? "Downloading…" : "Download file";
   const action = <Button type="button" onClick={download} disabled={downloading} aria-busy={downloading}
     variant={data?.text ? "ghost" : "default"} size={data?.text ? "icon-xs" : "default"}
