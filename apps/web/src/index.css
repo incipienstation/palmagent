@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/cjk/dist/*.js";
+@source "../node_modules/@streamdown/math/dist/*.js";
 
 /* Make the `dark:` utility variant key off the `.dark` class on <html> (toggled by
    ThemeProvider + the no-flash bootstrap), NOT `@media (prefers-color-scheme: dark)`.
@@ -314,6 +315,15 @@
   [data-radix-scroll-area-viewport] > * {
     display: block !important;
   }
+}
+
+/* Wide display equations scroll inside their block so narrow mobile viewports stay locked. */
+.katex-display {
+  @apply native-scrollbar;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.125rem;
 }
 
 /* The toolbar overlaps the empty input's row, then slides below it on focus.

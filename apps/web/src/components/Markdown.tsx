@@ -1,7 +1,7 @@
 import { ScrollArea } from "./ui/scroll-area";
-import { createContext, memo, useContext, type ReactNode } from "react";
+import { createContext, memo, useContext, useEffect, useState, type ReactNode } from "react";
 import { cjk } from "@streamdown/cjk";
-import { Streamdown, type Components, type ExtraProps } from "streamdown";
+import { Streamdown, type Components, type ExtraProps, type PluginConfig } from "streamdown";
 import remarkGfm from "remark-gfm";
 import { imagePathSource, imageSource, localImagePath, isLocalImageLink, markdownUrlTransform, previewSource } from "../image-source";
 import { ImageLinkContext, ImagePreview, ImageTaskContext, ImageMessageContext, ImageWorkspaceContext } from "./ImagePreview";
@@ -118,22 +118,54 @@ const COMPONENTS = {
 
 // Stable plugin lists keep completed streaming blocks memoized. Raw HTML remains
 // literal text and all URLs still pass through Palmagent's protocol policy.
-const STREAMDOWN_PLUGINS = { cjk };
+const STREAMDOWN_PLUGINS: PluginConfig = { cjk };
 const REMARK_PLUGINS = [remarkGfm];
 const REHYPE_PLUGINS = [visualizeMarkers, linkedImagePreviews];
 // Static messages render as one document; streaming block segmentation is unused.
 const staticDocument = (markdown: string) => [markdown];
 
+// Lazy-load KaTeX + @streamdown/math on first math syntax so the main app chunk stays lean.
+const MATH_FENCE = /(?:^|\n)[ \t]*(?:`{3,}|~{3,})[ \t]*math(?:[ \t\r]|$)/;
+let mathPlugins: PluginConfig | undefined;
+let mathPluginsPending: Promise<PluginConfig> | undefined;
+
+function hasMathSyntax(markdown: string) {
+  return markdown.includes("$$") || MATH_FENCE.test(markdown);
+}
+
+function loadMathPlugins(): Promise<PluginConfig> {
+  if (mathPlugins) return Promise.resolve(mathPlugins);
+  mathPluginsPending ??= import("../math-plugin").then(({ math }) => {
+    mathPlugins = { cjk, math };
+    return mathPlugins;
+  }).catch(error => {
+    mathPluginsPending = undefined;
+    throw error;
+  });
+  return mathPluginsPending;
+}
+
 export const Markdown = memo(function Markdown({ children, streaming = false, caret = false, generatedImages }: {
   children: string; streaming?: boolean; caret?: boolean; generatedImages?: { path: string; key: number }[];
 }) {
+  const [plugins, setPlugins] = useState<PluginConfig>(() => mathPlugins ?? STREAMDOWN_PLUGINS);
+  const needsMath = plugins === STREAMDOWN_PLUGINS && hasMathSyntax(children);
+  useEffect(() => {
+    if (!needsMath) return;
+    let active = true;
+    void loadMathPlugins().then(loaded => {
+      if (active) setPlugins(loaded);
+    }).catch(() => { /* Math source remains readable when the chunk is unavailable. */ });
+    return () => { active = false; };
+  }, [needsMath]);
+
   return <GeneratedImages.Provider value={generatedImages}><Streamdown
     mode={streaming ? "streaming" : "static"}
     isAnimating={streaming}
     parseIncompleteMarkdown={streaming}
     parseMarkdownIntoBlocksFn={streaming ? undefined : staticDocument}
     caret={caret && streaming ? "block" : undefined}
-    plugins={STREAMDOWN_PLUGINS}
+    plugins={plugins}
     remarkPlugins={REMARK_PLUGINS}
     rehypePlugins={REHYPE_PLUGINS}
     urlTransform={markdownUrlTransform}
