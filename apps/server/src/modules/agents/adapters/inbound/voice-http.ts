@@ -4,12 +4,12 @@ import { VoiceStartSchema, VoiceStopSchema } from "@palmagent/shared";
 import { jsonBody, params } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
 
-export function voiceRoutes({ service }: Pick<HttpDependencies, "service">) {
+export function voiceRoutes({ service, pinky }: Pick<HttpDependencies, "service" | "pinky">) {
   const id = params(z.object({ id: z.string().uuid() }));
   return new Hono()
     .post("/", jsonBody(VoiceStartSchema), async c => {
       const { context, sdp } = c.req.valid("json");
-      return c.json(await service.startVoice(context, sdp, c.req.raw.signal), 200);
+      return c.json(await (context.taskId?.startsWith("p_") && pinky ? pinky.service : service).startVoice(context, sdp, c.req.raw.signal), 200);
     })
     .post("/:id/heartbeat", id, c => { service.touchVoice(c.req.valid("param").id); return c.json({ ok: true as const }, 200); })
     .delete("/:id", id, jsonBody(VoiceStopSchema), c => {

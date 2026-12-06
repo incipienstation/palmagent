@@ -8,9 +8,9 @@ import { Button } from "./ui/button";
 import { ScrollArea } from "./ui/scroll-area";
 import { EmptyState } from "./EmptyState";
 
-export interface PinkyRoomData { tasks: TaskState[]; repos: Map<string, Repo>; loading: boolean }
+export interface PinkyRoomData { tasks: TaskState[]; repos: Map<string, Repo>; loading: boolean; error?: boolean }
 
-function openTask(task: TaskState) { navigate("/task/" + encodeURIComponent(task.taskId)); }
+function openTask(task: TaskState) { navigate((task.origin === "pinky" ? "/pinky/" : "/task/") + encodeURIComponent(task.taskId)); }
 
 export function PinkyRoom({ room, onResearch, canSuggest }: {
   room: PinkyRoomData; onResearch: () => void; canSuggest: boolean;
@@ -43,6 +43,7 @@ export function PinkyRoom({ room, onResearch, canSuggest }: {
   }
   const status = (task: TaskState) => item(task, statusLabel(task.status, task.interrupted, task.sessionControl));
   return <ScrollArea className="flex-1" contentClassName="px-3 pb-3">
+    {room.error && <p role="alert" className="px-2 py-2 text-sm">Couldn’t load your Pinky threads. Reconnecting…</p>}
     {room.loading && !ordered.length ? <EmptyState pending icon={MessagesSquare} title="Loading threads" /> : <>
       {(reminders.length > 0 || waiting.length > 0 || revisit) && <section aria-label="From Pinky">
         <h2 className="px-2 pt-3 text-xs font-medium text-muted-foreground">From Pinky</h2>
@@ -56,16 +57,8 @@ export function PinkyRoom({ room, onResearch, canSuggest }: {
         <h2 className="px-2 pt-3 text-xs font-medium text-muted-foreground">Your threads</h2>
         <ul>{threads.map(status)}</ul>
       </section>}
-      {!reminders.length && !waiting.length && !revisit && !threads.length && <EmptyState icon={MessagesSquare} title="Start a thread" subtitle="Ask about a project or explore an idea in a Space." />}
+      {!reminders.length && !waiting.length && !revisit && !threads.length && <EmptyState icon={MessagesSquare} title="Start a thread" subtitle="Ask a question or pick up work across your Spaces." />}
       {canSuggest && <Button variant="outline" size="sm" className="mx-2 mt-3" onClick={onResearch}>Research an idea</Button>}
     </>}
   </ScrollArea>;
-}
-
-export function PinkyContext({ tasks }: { tasks: readonly TaskState[] }) {
-  if (!tasks.length) return null;
-  return <details className="px-2 text-xs text-muted-foreground">
-    <summary className="cursor-pointer py-1">Context from {tasks.length} recent {tasks.length === 1 ? "task" : "tasks"}</summary>
-    <ul className="max-h-24 overflow-auto">{tasks.map(task => <li key={task.taskId} className="truncate py-0.5">{taskTitle(task)}</li>)}</ul>
-  </details>;
 }

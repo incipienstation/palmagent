@@ -3,6 +3,7 @@ import type { AgentInstallations } from "../../application/ports/inbound/agent-i
 import type { SessionAccess } from "../../../../platform/http/types.js";
 import type { AgentKind, AccountLimits, SkillContext, VoiceConnection, VoiceClientTimings } from "@palmagent/shared";
 export interface HttpDependencies extends HttpRuntime {
+ pinky?: { service: Pick<HttpDependencies["service"], "startVoice"> };
  agentInstallations?: Pick<AgentInstallations, "list" | "update" | "observe">;
  auth: SessionAccess;
  service: {

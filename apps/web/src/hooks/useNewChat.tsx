@@ -1,5 +1,4 @@
-import { pinkyPrompt, spaceContext } from "../lib/pinky";
-import { taskAccount } from "@palmagent/shared";
+import { PINKY_WORKSPACE_ID, taskAccount } from "@palmagent/shared";
 import { TaskAccountPicker } from "../components/TaskAccountPicker";
 import { useTaskAccounts } from "./useTaskAccounts";
 import { Pending } from "@/components/ui/spinner";
@@ -20,7 +19,7 @@ import { navigate } from "../router";
 import { SpaceSelectOptions } from "../components/SpaceSelectOptions";
 import { newTaskPath } from "../space-context";
 import { useUpdateState } from "../update-state";
-import { readDraft, useDraft, usePersistedMapEntry, usePersistedString } from "./useDraft";
+import { clearDraft, readDraft, useDraft, usePersistedMapEntry, usePersistedString } from "./useDraft";
 import { useRepos } from "./useRepos";
 import { useDispatchOperations } from "./remote-operations";
 import { useImageAttachments } from "../components/Attachments";
@@ -43,7 +42,7 @@ function skillDraftKey(repoId: string, agent: AgentKind, accountId?: string, sco
 }
 
 /** Creation is a phase of the conversation, with a retryable first message. */
-export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => void, initialRepoId?: string, pinkyTasks?: readonly TaskState[]) {
+export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => void, initialRepoId?: string, pinkyRoom = false) {
   const operations = useDispatchOperations();
   const mounted = useRef(false);
   useLayoutEffect(() => { mounted.current = enabled; return () => { mounted.current = false; }; }, [enabled]);
@@ -53,14 +52,14 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   const initialized = useRef(false);
   const routeRepo = useRef(initialRepoId);
   const [lastRepoId, saveRepoId] = usePersistedString<string>("pref:dispatch-repo", "");
-  const [repoId, setRepoId] = useState(initialRepoId ?? lastRepoId);
-  const [submission, setSubmission] = useNewChatSubmission();
-  const draftRepoId = submission?.request.repoId ?? repoId;
+  const [chosenRepoId, setRepoId] = useState(initialRepoId ?? lastRepoId);
+  const [submission, setSubmission] = useNewChatSubmission(pinkyRoom);
   // A pending first message keeps its original drafts and retry identity across navigation.
-  const pinky = submission ? submission.request.origin === "pinky" : pinkyTasks !== undefined;
+  const pinky = pinkyRoom;
+  const repoId = pinky ? PINKY_WORKSPACE_ID : chosenRepoId;
+  const draftRepoId = submission?.request.repoId ?? repoId;
   const scope = pinky ? "pinky" : "dispatch";
   const imageScope = pinky ? "pinky" : "new";
-  const context = useMemo(() => pinkyTasks ? spaceContext(pinkyTasks, repoId) : [], [pinkyTasks, repoId]);
   const promptKey = `draft:${scope}-prompt:${draftRepoId || "unassigned"}`;
   const imagesKey = `images:#/${imageScope}:${draftRepoId || "unassigned"}`;
   const [preferredAgent, setAgent] = usePersistedString<AgentKind>("pref:dispatch-agent", "claude");
@@ -83,6 +82,24 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   const [pickerOpen, setPickerOpen] = useUpdateState("dispatch:picker", false);
   const [error, setError] = useState("");
   const att = useImageAttachments(setError, imagesKey);
+  const checkedPinkyDrafts = useRef(false);
+  useEffect(() => {
+    if (!enabled || !pinkyRoom || submission || !loaded || checkedPinkyDrafts.current) return;
+    checkedPinkyDrafts.current = true;
+    if (prompt || att.images.length) return;
+    // Restore one pre-global draft per visit. Keep any others until their turn.
+    for (const id of new Set([lastRepoId || "unassigned", ...registered.keys()])) {
+      const textKey = "draft:pinky-prompt:" + id;
+      const attachmentKey = "images:#/pinky:" + id;
+      const text = peekActionState<string>(textKey) ?? readDraft(textKey);
+      const images = peekActionState<InputAttachment[]>(attachmentKey);
+      if (!text && !images?.length) continue;
+      if (text) setPrompt(text);
+      if (images?.length) att.setImages(images);
+      clearDraft(textKey, attachmentKey);
+      break;
+    }
+  }, [enabled, pinkyRoom, submission, loaded, lastRepoId, registered, prompt, att.images]);
   const [conflictingSpace, setConflictingSpace] = useState<string>();
   const [spaceNotice, setSpaceNotice] = useActionState(`dispatch:space-notice:${draftRepoId}`, "");
   const changingRoute = useRef(false);
@@ -105,7 +122,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
       setPrompt(legacyPrompt); att.setImages(legacyImages);
       setLegacyPrompt(""); setLegacyImages([]);
     }
-    if (enabled && loaded && repos.some(repo => repo.id === repoId)) saveRepoId(repoId);
+    if (enabled && !pinky && loaded && repos.some(repo => repo.id === repoId)) saveRepoId(repoId);
   }, [enabled, loaded, repoId]);
   function selectSpace(value: string, replace = false, saved = false) {
     if (value === repoId) return;
@@ -124,7 +141,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     setConflictingSpace(undefined); changingRoute.current = true; setRepoId(value);
   }
   const [accepted, setAccepted] = useState<Submission | null>(null);
-  const activity = useTaskActivity("dispatch");
+  const activity = useTaskActivity(scope);
   const busy = !!activity.kind;
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -138,7 +155,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   // cleared only after success, so navigating away never discards the input.
   const locked = busy || !!submission;
   useEffect(() => {
-    if (!enabled || !loaded || locked) return;
+    if (!enabled || pinky || !loaded || locked) return;
     if (!initialized.current || routeRepo.current !== initialRepoId) {
       initialized.current = true;
       routeRepo.current = initialRepoId;
@@ -151,11 +168,11 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   async function submit(saved?: Submission, checkOnly = false) {
     if (busy) return;
     setError("");
-    if (!saved && !repos.some(repo => repo.id === repoId)) { setError("Choose a Space first."); return; }
+    if (!saved && !pinky && !repos.some(repo => repo.id === repoId)) { setError("Choose a Space first."); return; }
     const { text, imageOnly } = composePrompt(prompt, att.images, !!skills.length);
     if (!saved && (!text || !account)) return;
     const next: Submission = saved ?? { draft: prompt, status: "sending", request: {
-      clientRequestId: crypto.randomUUID(), repoId, agent, accountId: account?.id, prompt: pinky ? pinkyPrompt(text, context) : text, imageOnly, permission,
+      clientRequestId: crypto.randomUUID(), repoId, agent, accountId: account?.id, prompt: text, imageOnly, permission,
       ...(pinky ? { origin: "pinky", title: text.split("\n")[0].slice(0, 160) } as const : {}),
       ...(skills.length ? { skills } : {}), ...(att.images.length ? { images: att.images } : {}),
       ...(model !== DEFAULT_OPTION ? { model } : {}), ...(effort !== DEFAULT_OPTION ? { effort } : {}),
@@ -163,7 +180,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     } };
     const generation = cacheSession();
     let created: TaskState | undefined;
-    const finish = beginTaskAction("dispatch", "dispatch", undefined, async () => {
+    const finish = beginTaskAction(scope, "dispatch", undefined, async () => {
       if (created) await stopTaskTurn(created.taskId, created.messageQueue?.runId);
       else setSubmission(current => current ? { ...current, stop: true } : current);
     }, "");
@@ -174,7 +191,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
       // Always check the durable ID before retrying an uncertain request. A 404
       // can race the original POST; replaying the same ID remains idempotent.
       if (saved) {
-        try { created = await operations.getTask(`t_${next.request.clientRequestId}`); }
+        try { created = await operations.getTask((next.request.origin === "pinky" ? "p_" : "t_") + next.request.clientRequestId); }
         catch (cause) { if (!(cause instanceof ApiError && cause.status === 404)) throw cause; }
       }
       if (!created && checkOnly) {
@@ -182,7 +199,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         setSubmission(current => ({ ...next, stop: current?.stop ?? next.stop, status: "unknown", error: "Creation is not confirmed yet. Retry safely to reconnect or finish creating this conversation." }));
         return;
       }
-      await checkpointNewChatSubmission();
+      await checkpointNewChatSubmission(pinky);
       if (generation !== cacheSession()) return;
       created ??= await operations.createTask(next.request);
       if (generation !== cacheSession()) return;
@@ -203,7 +220,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     } finally { finish(); }
   }
 
-  const preview = submission ?? accepted;
+  const preview = enabled ? submission ?? accepted : accepted;
   const message: PendingMessage | undefined = preview ? { id: preview.request.clientRequestId, version: 0, mode: "send",
     text: preview.request.prompt, imageOnly: preview.request.imageOnly, images: preview.request.images, skills: preview.request.skills,
     status: preview.status, error: preview.error } : undefined;
@@ -218,10 +235,10 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   const composer: ComponentProps<typeof Composer> = {
     id: "dispatch-prompt", label: "Prompt", value: locked ? "" : prompt, onChange: setPrompt,
     placeholder: pinky ? "Message Pinky…" : "Work with Palmagent", action: "Send now", onSend: () => void submit(), busy,
-    sendDisabled: !account || !repos.some(repo => repo.id === repoId),
+    sendDisabled: !account || !pinky && !repos.some(repo => repo.id === repoId),
     disabled: !!submission && !busy, attachments: locked ? { ...att, images: [] } : att,
-    skills: locked ? [] : skills, onSkillsChange: setSkills, skillContext: repoId && account ? { repoId, agent, accountId: account.id } : undefined,
-    onStop: busy ? () => { setSubmission(current => current ? { ...current, stop: true } : current); void stopTaskTurn("dispatch"); } : undefined, stopping: !!activity.stopping,
+    skills: locked ? [] : skills, onSkillsChange: setSkills, skillContext: !pinky && repoId && account ? { repoId, agent, accountId: account.id } : undefined,
+    onStop: busy ? () => { setSubmission(current => current ? { ...current, stop: true } : current); void stopTaskTurn(scope); } : undefined, stopping: !!activity.stopping,
     description: "Saved for this coding tool.", defaultModelLabel: "Model",
     settings: { agent, catalog, model,
       onModelChange: setModel,
@@ -233,7 +250,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
       </Field> },
   };
   const workspace = <div className="flex min-h-11 min-w-0 items-center gap-2">
-    <Select value={submission?.request.repoId ?? repoId} disabled={locked || !loaded || att.preparing} onValueChange={value => {
+    {!pinky && <Select value={submission?.request.repoId ?? repoId} disabled={locked || !loaded || att.preparing} onValueChange={value => {
       if (value === "__add__") { setPickerOpen(true); return; }
       selectSpace(value);
     }}>
@@ -244,15 +261,15 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         <SpaceSelectOptions repos={registered} options={repos} />
         <SelectItem value="__add__"><Plus className="size-4" />Add Space</SelectItem>
       </SelectGroup></SelectContent>
-    </Select>
+    </Select>}
     <TaskAccountPicker settings={accounts.data} agent={agent} account={submission?.request.accountId ? accounts.data?.accounts.find(a => a.id === submission.request.accountId) : account} repoId={draftRepoId} selectedId={selectedId} disabled={locked} onChoose={(next, id) => {
       setAgent(next);
       setChoice(id ?? "");
     }} />
     {isGit && isolate && <Badge variant="secondary"><GitBranch className="size-3" />Isolated</Badge>}
   </div>;
-  const notices = <>{accounts.isError && <Alert variant="destructive">Could not load accounts. <Button variant="outline" onClick={() => void accounts.refetch()}>Retry</Button></Alert>}{(error || reposError) && <Alert variant="destructive">{error || reposError}{reposError && <Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry Spaces</Button>}</Alert>}{spaceNotice && !skills.length && <Alert>{spaceNotice}</Alert>}</>;
-  const picker = <><RepoPicker open={enabled && pickerOpen} repos={[...registered.values()]} onClose={() => setPickerOpen(false)}
+  const notices = <>{accounts.isError && <Alert variant="destructive">Could not load accounts. <Button variant="outline" onClick={() => void accounts.refetch()}>Retry</Button></Alert>}{(error || (!pinky && reposError)) && <Alert variant="destructive">{error || reposError}{reposError && <Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry Spaces</Button>}</Alert>}{!pinky && spaceNotice && !skills.length && <Alert>{spaceNotice}</Alert>}</>;
+  const picker = <><RepoPicker open={enabled && !pinky && pickerOpen} repos={[...registered.values()]} onClose={() => setPickerOpen(false)}
     onRegistered={repo => { setPickerOpen(false); selectSpace(repo.id); }}
     onChanged={() => { void refresh().catch(cause => setError(cause instanceof Error ? cause.message : String(cause))); }} />
     <Drawer open={!!conflictingSpace} onOpenChange={open => { if (!open) setConflictingSpace(undefined); }}>
@@ -264,5 +281,5 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         </DrawerFooter>
       </DrawerContent>
     </Drawer></>;
-  return { composer, workspace, notices, picker, delivery, preview, context };
+  return { composer, workspace, notices, picker, delivery, preview };
 }

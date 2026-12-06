@@ -13,7 +13,7 @@ type TaskDependencies = WireSpaces<TaskArguments>;
 export function createTaskService(...args: TaskDependencies): TaskService {
   const [db, hub, supervisor, backend, worktrees, attachments, paths, nativeSession, ids, ...rest] = args;
   const spaces = new SpaceService(db, paths, ids, hub, {
-    tasks: id => service.listTasks().filter(task => task.repoId === id),
+    tasks: id => [...service.listTasks(), ...service.listPinkyThreads()].filter(task => task.repoId === id),
     terminals: id => rest[4]?.list({ repoId: id }) ?? [],
     hasRunningRoutine: id => db.hasRunningRoutine(id),
     removed: id => service.spaceRemoved(id),

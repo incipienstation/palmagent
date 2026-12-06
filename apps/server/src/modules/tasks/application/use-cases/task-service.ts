@@ -17,7 +17,7 @@ import type { SubmitMessage, MessageAction, MessageSettings } from "@palmagent/s
 import type {
   DispatchSessionRequest, SessionHandoffResponse, AgentKind, AgentUsage, AnswerRequest, CreateRepoRequest, UpdateRepoRequest, CreateTaskRequest, InputAttachment, PrRef, QuestionRequest, Repo, SteerResponse, TaskState, TaskStatus,
 } from "@palmagent/shared";
-import { DEFAULT_PERMISSION, receiptFromImagePath, taskTitle } from "@palmagent/shared";
+import { PINKY_WORKSPACE_ID, DEFAULT_PERMISSION, receiptFromImagePath, taskTitle } from "@palmagent/shared";
 import { decodeBase64 } from "../../../../kernel/binary.js";
 import { ImageDeliveryReceipts } from "../attachments/image-delivery.js";
 import { extractOutputImages, toolImagePayload } from "../attachments/output-images.js";
@@ -204,6 +204,8 @@ export class TaskService implements PrStatusSink {
     return this.activityReader.activityDetails(taskId, from, through);
   }
 
+  pinkySource?: Pick<TaskService, "listRepos" | "listTasks">;
+  listPinkyThreads(): TaskState[] { return [...this.cache.values()].filter(task => task.origin === "pinky"); }
   private shuttingDown = false;
   sharedSessions?: SharedSessionConnector;
   private readonly titleReads = new AbortController();
@@ -382,6 +384,18 @@ export class TaskService implements PrStatusSink {
       changed: id => this.broadcastTask(id),
     }, attachments, ids, timing, retainedTurns);
     this.execution = new TaskExecution(db, supervisor, backend, this.messages, {
+      pinkyContext: task => {
+        const source = this.pinkySource ?? this;
+        const spaces = source.listRepos().map(({ id, name, path }) => ({ id, name, path }));
+        const tasks = source.listTasks().filter(other => !other.origin).map(other => ({
+          title: taskTitle(other), space: other.repoId, status: other.status, updatedAt: other.lastActivityAt,
+          url: "/#/task/" + encodeURIComponent(other.taskId), directory: other.worktreePath,
+        }));
+        const index = this.nativeSession.writePinkyIndex(task.taskId, { spaces, tasks });
+        const directories = spaces.map(space => space.path);
+        if (task.repoId !== PINKY_WORKSPACE_ID) directories.push(this.nativeSession.pinkyWorkspace(task.taskId));
+        return { index, directories };
+      },
       restarting: id => this.steerRestart.has(id),
       startRetained: retainedTurns && ((task, runId) => {
         const now = this.timing.now();
@@ -514,7 +528,7 @@ export class TaskService implements PrStatusSink {
       const task = this.cache.get(id);
       if (task && (!status || task.status === status) && state.revision > 0) task.messageQueue = this.messages.storedSnapshot(state);
     }
-    return [...this.cache.values()].filter(task => !status || task.status === status).sort((a, b) => a.createdAt - b.createdAt);
+    return [...this.cache.values()].filter(task => (this.pinkySource || !task.origin) && (!status || task.status === status)).sort((a, b) => a.createdAt - b.createdAt);
   }
   private cachedTask(id: string): TaskState {
     const t = this.cache.get(id);
@@ -553,7 +567,7 @@ export class TaskService implements PrStatusSink {
       const task = this.cache.get(id);
       if (!task || isClosedTaskStatus(task.status)) continue;
       this.broadcastTask(id);
-      if (endpoint) this.push?.notify({ title: "Pinky reminder", body: headline(task), taskId: id, url: `/#/task/${encodeURIComponent(id)}` }, endpoint);
+      if (endpoint) this.push?.notify({ title: "Pinky reminder", body: headline(task), taskId: id, url: `/#/pinky/${encodeURIComponent(id)}` }, endpoint);
     }
   }
 
@@ -997,11 +1011,13 @@ export class TaskService implements PrStatusSink {
   // Both creation retries and routine acknowledgement recovery consult the durable receipt.
   createdTask(req: CreateTaskRequest): TaskState | undefined {
     if (!req.clientRequestId) return undefined;
-    const id = `t_${req.clientRequestId}`;
+    const id = (this.pinkySource ? "p_" : "t_") + req.clientRequestId;
     const native = this.retainedTurns;
-    const receipt = native?.creation(id, req.repoId, req.agent, req.prompt);
+    // Older clients retried creation with the selected project id. Keep old receipts valid.
+    const repoId = req.origin === "pinky" && this.db.getTask(id)?.repoId === PINKY_WORKSPACE_ID ? PINKY_WORKSPACE_ID : req.repoId;
+    const receipt = native?.creation(id, repoId, req.agent, req.prompt);
     const existing = (!native || receipt === true) ? this.db.getTask(id) : undefined;
-    if (receipt === false || existing && !native && (existing.repoId !== req.repoId || existing.agent !== req.agent || existing.prompt !== req.prompt)) {
+    if (receipt === false || existing && !native && (existing.repoId !== repoId || existing.agent !== req.agent || existing.prompt !== req.prompt)) {
       throw badRequest("Creation request ID is already in use.");
     }
     if (!existing) return undefined;
@@ -1015,18 +1031,21 @@ export class TaskService implements PrStatusSink {
   createTask(req: CreateTaskRequest): TaskState {
     const existing = this.createdTask(req);
     if (existing) return existing;
-    const requestedId = req.clientRequestId ? `t_${req.clientRequestId}` : undefined;
+    if (Boolean(this.pinkySource) !== (req.origin === "pinky")) throw badRequest("Use the conversation’s own room.");
+    const requestedId = req.clientRequestId ? (this.pinkySource ? "p_" : "t_") + req.clientRequestId : undefined;
     this.assertTaskAdmission();
     if (!AGENT_KINDS.includes(req?.agent)) throw badRequest("Unknown task agent");
     if (!req.prompt) throw badRequest("prompt is required");
     const images = sanitizeImages(req.images);
-    const repo = this.spaces.findRepo(req.repoId);
+    const taskId = requestedId ?? this.ids.next(this.pinkySource ? "p" : "t");
+    const repo = req.origin === "pinky"
+      ? { id: PINKY_WORKSPACE_ID, path: this.nativeSession.pinkyWorkspace(taskId), name: "Pinky", vcs: "none" as const, defaultBaseRef: "", createdAt: 0 }
+      : this.spaces.findRepo(req.repoId);
     if (!repo) throw badRequest(`no such repo: ${req.repoId}`);
 
     const account = taskAccount(this.listAccounts(), req.agent, repo.id, req.accountId);
     if (!account) throw badRequest("Choose an available account for this task.");
     const home = this.accountProfiles?.directory(account.id) ?? this.nativeSession.home(req.agent);
-    const taskId = requestedId ?? this.ids.next("t");
     const now = Date.now();
     // Worktree isolation is opt-in (req.isolate): a git task that asks for it
     // gets its own worktree+branch — created first, so a failure aborts the task
@@ -1595,7 +1614,7 @@ export class TaskService implements PrStatusSink {
 
   private notifyPush(task: TaskState, what: string, body: string): void {
     const title = `${task.agent} ${what}: ${headline(task)}`;
-    this.push?.notify({ title, body, taskId: task.taskId, url: `/#/task/${task.taskId}` });
+    this.push?.notify({ title, body, taskId: task.taskId, url: `/#/${task.origin === "pinky" ? "pinky" : "task"}/${task.taskId}` });
   }
 }
 

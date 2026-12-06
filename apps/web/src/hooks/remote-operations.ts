@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { CreateTaskRequest, MessageAction, SubmitMessage } from "@palmagent/shared";
 import type { CreateTerminalRequest } from "@palmagent/shared/terminals";
@@ -67,4 +68,9 @@ export function useSecurityOperations() {
     removePasskey: api.auth.removePasskey,
     logoutAll: api.auth.logoutAll,
   }), []);
+}
+
+export function usePinkyThreads(enabled: boolean) {
+  return useQuery({ queryKey: ["pinky", "threads"], queryFn: ({ signal }) => api.listPinkyThreads(signal),
+    enabled, refetchInterval: enabled ? 5000 : false, refetchOnMount: "always" });
 }

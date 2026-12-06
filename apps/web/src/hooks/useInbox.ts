@@ -99,5 +99,5 @@ export function useInbox(): Inbox {
     snapshot.current = next; setTasks(next); setLoading(false);
   };
 
-  return { refresh, tasks: tasks.filter(task => !mutations.get(task.taskId)?.hidden).map(task => projectTask(task, mutations)!), conn, loading };
+  return { refresh, tasks: tasks.filter(task => !task.origin && !mutations.get(task.taskId)?.hidden).map(task => projectTask(task, mutations)!), conn, loading };
 }

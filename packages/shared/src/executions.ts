@@ -8,6 +8,7 @@ export const ExecutionIdSchema = z.string().uuid();
 export const ExecutionStartSchema = z.object({
   taskId: z.string().min(1), agent: z.enum(AGENT_KINDS),
   cwd: z.string().min(1), prompt: z.string(), resumeId: z.string().optional(),
+  additionalDirectories: z.array(z.string()).optional(),
   providerHome: z.string().optional(), permission: z.string().optional(),
   model: z.string().optional(), effort: z.string().optional(),
   images: z.array(InputAttachmentSchema).optional(), messageId: z.string().optional(),

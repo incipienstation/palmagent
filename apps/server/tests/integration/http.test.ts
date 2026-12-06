@@ -1,3 +1,5 @@
+import { createPinkyConversations } from "../../src/composition/pinky.js";
+import { ResourceScope } from "../../src/kernel/resource-scope.js";
 import { TURN_CONTROL_HEADER, TURN_CONTROL_VERSION } from "@palmagent/shared/http";
 import { sessionCommand } from "../../src/composition/cli-commands.js";
 import { staticFiles } from "../../src/platform/http/static.js";
@@ -51,7 +53,7 @@ import type { HttpDependencies } from "../../src/composition/http-dependencies.j
 import type { AgentKind, UpdateSettingsState, UpdateSettingsStatus } from "@palmagent/shared";
 import { MESSAGE_PROTOCOL_HEADER, MESSAGE_PROTOCOL_VERSION } from "@palmagent/shared/http";
 
-function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<HttpDependencies, "updates" | "build" | "modelCatalog" | "agentInstallations" | "telemetry">> = {}, backend: RunnerBackend = new InProcessBackend(), usageReader?: TaskUsageReader, activityReader?: TaskActivityReader, transcriptReader?: TaskTranscriptReader) {
+function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<HttpDependencies, "updates" | "build" | "modelCatalog" | "agentInstallations" | "telemetry">> & { withPinky?: boolean } = {}, backend: RunnerBackend = new InProcessBackend(), usageReader?: TaskUsageReader, activityReader?: TaskActivityReader, transcriptReader?: TaskTranscriptReader) {
   const dir = mkdtempSync(join(tmpdir(), "palmagent-http-"));
   const db = new Db(join(dir, "state/palmagent.db"));
   const hub = new Hub();
@@ -64,7 +66,10 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
   const shutdown = new AbortController();
   const repoSettings = createSpaceSettings(join(dir, "state"), settings.repoRoots);
   const modelCatalog = extra.modelCatalog ?? { get: async (agent: AgentKind) => defaultModelCatalog(agent) };
-  const app = createApp({ hub, service, spaceCatalog: db, auth, config: settings, settings: repoSettings, shutdown: shutdown.signal,
+  const resources = new ResourceScope();
+  const pinky = extra.withPinky ? createPinkyConversations(join(dir, "pinky", "threads.sqlite"), service, resources,
+    new ProcessSupervisor(1), backend, new WorktreeManager(), push) : undefined;
+  const app = createApp({ hub, service, pinky, spaceCatalog: db, auth, config: settings, settings: repoSettings, shutdown: shutdown.signal,
     push, routines: new RoutineService(db, service, new NodeIdentifierGenerator(), new LocalRoutineScriptRunner(new WorktreeManager()), hub), ...extra, modelCatalog });
   // Ordinary fixture writes represent browser requests from the configured origin.
   // An explicit empty origin exercises clients which omit the header.
@@ -78,13 +83,13 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
   t.after(async () => {
     shutdown.abort();
     try { for (const dispose of cleanup.reverse()) await dispose(); }
-    finally { service.beginShutdown(); await backend.close?.(); db.close(); rmSync(dir, { recursive: true, force: true }); }
+    finally { service.beginShutdown(); await resources.close(); await backend.close?.(); db.close(); rmSync(dir, { recursive: true, force: true }); }
   });
   const closeListener = (server: ReturnType<typeof createServer>) => cleanup.push(async () => {
     server.closeAllConnections();
     if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  return { dir, db, hub, push, service, auth, settings, repoSettings, shutdown, modelCatalog, app, closeListener };
+  return { dir, db, hub, push, service, pinky, auth, settings, repoSettings, shutdown, modelCatalog, app, closeListener };
 }
 
 test("side chat routes require auth, validate input, and resolve provider identity from the task", async t => {
@@ -1903,6 +1908,8 @@ test("a Pinky thread retains one reminder across reload, rescheduling and cancel
   f.db.insertTask(task);
   f.db.insertTask({ ...task, taskId: "ordinary", origin: undefined });
   await f.service.init();
+  assert.deepEqual(f.service.listTasks().map(task => task.taskId), ["ordinary"]);
+  assert.deepEqual(f.service.listPinkyThreads().map(task => task.taskId), ["thread"]);
   const write = (id: string, at: number | null) => f.app.request("/api/tasks/" + id + "/pinky-reminder", {
     method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ at, endpoint: "device" }),
   });
@@ -1918,10 +1925,71 @@ test("a Pinky thread retains one reminder across reload, rescheduling and cancel
   f.service.deliverPinkyReminders(due + 2);
   assert.equal(pushed.mock.callCount(), 1);
   assert.deepEqual(pushed.mock.calls[0].arguments, [
-    { title: "Pinky reminder", body: task.prompt, taskId: "thread", url: "/#/task/thread" }, "device",
+    { title: "Pinky reminder", body: task.prompt, taskId: "thread", url: "/#/pinky/thread" }, "device",
   ]);
   assert.equal((await write("thread", due)).status, 200);
   assert.equal((await write("thread", null)).status, 200);
   assert.equal(f.db.getTask("thread")?.pinkyReminderAt, undefined);
   assert.deepEqual(f.db.claimDuePinkyReminders(due), []);
+});
+
+test("Pinky starts without a Space and reads the current cross-project index on later turns", async t => {
+  const starts: import("../../src/modules/agents/domain/execution.js").StartArgs[] = [];
+  let complete!: () => void;
+  const backend: RunnerBackend = {
+    listLive: async () => [],
+    agentRunner: agent => ({ agent, start(args, emit) {
+      starts.push(args);
+      return { done: new Promise<void>(resolve => {
+        complete = () => {
+          emit({ taskId: args.taskId, sessionId: "pinky-session", kind: "result", payload: { is_error: false } });
+          resolve();
+        };
+      }), steer: () => false, interrupt: () => false, approve: () => false, answer: () => false, cancel() {} };
+    } }),
+  };
+  const f = fixture(t, false, { withPinky: true }, backend);
+  await f.service.init();
+  await f.pinky!.service.init();
+  const post = (input: object, path = "/api/pinky/threads") => f.app.request(path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input),
+  });
+  const input = { clientRequestId: "da5986d8-3048-40a6-9e5e-9fa99519a5f3", agent: "codex", prompt: "Help me plan the day" };
+  assert.equal((await post(input, "/api/tasks")).status, 400);
+  assert.equal((await post({ ...input, repoId: "pinky-global" }, "/api/tasks")).status, 400);
+  const response = await post(input);
+  assert.equal(response.status, 201);
+  const { task } = await response.json();
+  assert.match(task.taskId, /^p_/);
+  assert.equal(f.db.getTask(task.taskId), undefined);
+  assert.equal((await f.app.request("/api/tasks/" + task.taskId)).status, 404);
+  assert.deepEqual((await (await f.app.request("/api/tasks")).json()).tasks, []);
+  assert.equal((await (await f.app.request("/api/pinky/threads")).json()).tasks[0].taskId, task.taskId);
+  assert.deepEqual(f.service.listRepos(), []);
+  assert.equal(task.prompt, input.prompt);
+  const index = join(starts[0].cwd, "spaces.json");
+  assert.deepEqual(JSON.parse(readFileSync(index, "utf8")), { spaces: [], tasks: [] });
+  assert.equal(starts[0].prompt.includes(JSON.stringify(index)), true);
+  for (const id of ["alpha", "beta"]) {
+    const path = join(f.dir, id);
+    mkdirSync(path);
+    f.db.insertRepo({ id, name: id, path, vcs: "none", defaultBaseRef: "", createdAt: 1 });
+  }
+  complete();
+  await new Promise(resolve => setImmediate(resolve));
+  const normal = f.service.createTask({ repoId: "beta", agent: "codex", prompt: "A project-only task" });
+  complete();
+  await new Promise(resolve => setImmediate(resolve));
+  f.pinky!.service.followup(task.taskId, "Find related projects");
+  assert.deepEqual(starts[2].additionalDirectories?.sort(), ["alpha", "beta"].map(id => join(f.dir, id)));
+  assert.equal(starts[2].cwd, starts[0].cwd);
+  assert.deepEqual(JSON.parse(readFileSync(index, "utf8")).spaces.map((s: { id: string }) => s.id).sort(), ["alpha", "beta"]);
+  const catalog = JSON.parse(readFileSync(index, "utf8"));
+  assert.deepEqual(catalog.tasks.map((entry: { url: string }) => entry.url), ["/#/task/" + normal.taskId]);
+  assert.deepEqual(f.service.listTasks().map(task => task.taskId), [normal.taskId]);
+  const retry = await post({ ...input, origin: "pinky" });
+  assert.equal((await retry.json()).task.taskId, task.taskId);
+  assert.equal(starts.length, 3);
+  complete();
+  await new Promise(resolve => setImmediate(resolve));
 });

@@ -16,7 +16,7 @@ export type Route =
   | { name: "space"; repoId: string }
   | { name: "terminals"; repoId?: string; taskId?: string }
   | { name: "new"; repoId?: string }
-  | { name: "task"; id: string }
+  | { name: "task"; id: string; pinky?: true }
   | { name: "routines" }
   | { name: "usage" }
   | { name: "github-setup"; token: string }
@@ -25,6 +25,8 @@ export type Route =
 
 function parse(hash: string): Route {
   const path = hash.replace(/^#/, "") || "/";
+  const pinky = /^\/pinky\/([^/]+)$/.exec(path);
+  if (pinky) return { name: "task", id: decodeURIComponent(pinky[1]), pinky: true };
   if (path === "/pinky") return { name: "pinky" };
   if (path === "/spaces") return { name: "spaces" };
   const space = /^\/spaces\/(.+)$/.exec(path);

@@ -1,3 +1,4 @@
+import { conversationApiPath } from "@palmagent/shared";
 import { taskFileLink } from "./task-file-link";
 import { receiptFromImagePath } from "@palmagent/shared";
 import { defaultUrlTransform } from "react-markdown";
@@ -56,19 +57,19 @@ export function previewSource(value: string, taskId?: string, message?: number):
   if (/^(?:https?:\/\/|\/\/|data:)/i.test(safe)) return safe;
   if (!taskId) return "";
   // Only this task's generated attachment endpoint bypasses local-file resolution.
-  const attachmentPrefix = `/api/tasks/${encodeURIComponent(taskId)}/attachments/`;
+  const attachmentPrefix = `${conversationApiPath(taskId)}/attachments/`;
   if (safe.startsWith(attachmentPrefix) && /^[0-9a-f-]{36}$/.test(safe.slice(attachmentPrefix.length))) return safe;
   const path = localImagePath(safe);
   if (!path) return "";
   const params = new URLSearchParams({ path });
   if (message !== undefined && message > 0) params.set("message", String(message));
-  return `/api/tasks/${encodeURIComponent(taskId)}/image?${params}`;
+  return `${conversationApiPath(taskId)}/image?${params}`;
 }
 
 /** Only local attachment endpoints can report archival expiration. */
 export function canCheckImageExpiry(src: string): boolean {
-  if (/^\/api\/tasks\/[^/]+\/attachments\/[0-9a-f-]{36}$/.test(src)) return true;
-  const query = /^\/api\/tasks\/[^/]+\/image\?(.+)$/.exec(src);
+  if (/^\/api\/(?:tasks|pinky\/threads)\/[^/]+\/attachments\/[0-9a-f-]{36}$/.test(src)) return true;
+  const query = /^\/api\/(?:tasks|pinky\/threads)\/[^/]+\/image\?(.+)$/.exec(src);
   if (!query) return false;
   const params = new URLSearchParams(query[1]);
   return params.has("message") || !!receiptFromImagePath(params.get("path") ?? "");

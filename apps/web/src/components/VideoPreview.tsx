@@ -22,7 +22,7 @@ export function VideoPreview({ src, poster, label = "Attached video", compact = 
     return () => URL.revokeObjectURL(url);
   }, [src]);
   useEffect(() => {
-    if (!failed || !src.startsWith("/api/tasks/")) return;
+    if (!failed || !(src.startsWith("/api/tasks/") || src.startsWith("/api/pinky/threads/"))) return;
     const controller = new AbortController();
     void attachmentExpired(src, controller.signal).then(value => { if (!controller.signal.aborted) setExpired(value); }).catch(() => {});
     return () => controller.abort();

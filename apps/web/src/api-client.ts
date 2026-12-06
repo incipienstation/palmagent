@@ -1,3 +1,4 @@
+import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { attachmentFetch, snapshotRequest } from "./attachment-request";
 import type { CreateTerminalRequest } from "@palmagent/shared/terminals";
 import { cacheSession, invalidateClientReads, type ClientReadScope } from "./query-lifecycle";
@@ -32,7 +33,7 @@ interface ApiLifecycle {
 export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...args) => fetch(...args)) {
   const { observeServerVersion, beginBrowserWork, onUnauthorized } = lifecycle;
   const client = hc<AppType>("/", { fetch: (input: RequestInfo | URL, init?: RequestInit) => fetcher(input, { ...init, cache: "no-store" }), headers: () => ({ "x-palmagent-version": lifecycle.version() }) }).api;
-  const tasks = client.tasks[":id"];
+  const conversation = (id: string) => id.startsWith("p_") ? client.pinky.threads[":id"] : client.tasks[":id"];
   const routines = client.routines[":id"];
   // hc substitutes path parameters verbatim; preserve the previous URL encoding.
   const idParam = (id: string) => ({ id: encodeURIComponent(id) });
@@ -117,11 +118,11 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
 
   const api = {
     sideChat: {
-      get: (id: string) => read(() => tasks["side-chat"].$get({ param: idParam(id) })).then(r => r.sideChat),
-      open: (id: string) => write(() => tasks["side-chat"].$post({ param: idParam(id), json: {} })).then(r => r.sideChat),
-      send: (id: string, json: import("@palmagent/shared").SideChatSend) => write(() => tasks["side-chat"].messages.$post({ param: idParam(id), json })).then(r => r.sideChat),
-      stop: (id: string, sessionId: string) => write(() => tasks["side-chat"].stop.$post({ param: idParam(id), json: { sessionId } })).then(r => r.sideChat),
-      end: (id: string, sessionId: string) => write(() => tasks["side-chat"].$delete({ param: idParam(id), json: { sessionId } })).then(r => r.sideChat),
+      get: (id: string) => read(() => conversation(id)["side-chat"].$get({ param: idParam(id) })).then(r => r.sideChat),
+      open: (id: string) => write(() => conversation(id)["side-chat"].$post({ param: idParam(id), json: {} })).then(r => r.sideChat),
+      send: (id: string, json: import("@palmagent/shared").SideChatSend) => write(() => conversation(id)["side-chat"].messages.$post({ param: idParam(id), json })).then(r => r.sideChat),
+      stop: (id: string, sessionId: string) => write(() => conversation(id)["side-chat"].stop.$post({ param: idParam(id), json: { sessionId } })).then(r => r.sideChat),
+      end: (id: string, sessionId: string) => write(() => conversation(id)["side-chat"].$delete({ param: idParam(id), json: { sessionId } })).then(r => r.sideChat),
     },
     voice: {
       start: (json: import("@palmagent/shared").VoiceStart, signal: AbortSignal) => request(() => client.voice.$post({ json }, { init: { signal } })),
@@ -155,15 +156,15 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
       const json = snapshotRequest(input);
       let accepted = false;
       return request<MessageQueue | AdmissionReceipt>(signal => accepted
-        ? tasks.messages[":messageId"].receipt.$get({ param: { ...idParam(id), messageId: json.clientMessageId } }, requestOptions(signal))
-        : tasks.messages.$post({ param: idParam(id), json }, {
+        ? conversation(id).messages[":messageId"].receipt.$get({ param: { ...idParam(id), messageId: json.clientMessageId } }, requestOptions(signal))
+        : conversation(id).messages.$post({ param: idParam(id), json }, {
         headers: { [MESSAGE_PROTOCOL_HEADER]: MESSAGE_PROTOCOL_VERSION, prefer: "respond-async" }, init: { signal },
         ...attachmentOptions(json),
       }), { write: true, messageScope: id, images: json.images, onAccepted: () => { accepted = true; } });
     },
-    messageAction: (id: string, messageId: string, json: MessageAction) => write(() => tasks.messages[":messageId"].$post({ param: { ...idParam(id), messageId: encodeURIComponent(messageId) }, json }, attachmentOptions(json))),
-    resumeQueue: (id: string) => write(() => tasks.queue.resume.$post({ param: idParam(id), json: {} })),
-    compact: (id: string, json: import("@palmagent/shared").CompactTaskRequest) => write(() => tasks.compact.$post({ param: idParam(id), json })).then(r => r.task),
+    messageAction: (id: string, messageId: string, json: MessageAction) => write(() => conversation(id).messages[":messageId"].$post({ param: { ...idParam(id), messageId: encodeURIComponent(messageId) }, json }, attachmentOptions(json))),
+    resumeQueue: (id: string) => write(() => conversation(id).queue.resume.$post({ param: idParam(id), json: {} })),
+    compact: (id: string, json: import("@palmagent/shared").CompactTaskRequest) => write(() => conversation(id).compact.$post({ param: idParam(id), json })).then(r => r.task),
     updateSettings: {
       action: (json: UpdateAction) => write(() => client.settings.updates.$post({ json })),
       get: () => read(() => client.settings.updates.$get()),
@@ -177,81 +178,84 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
     discoverRepos: (refresh = false, signal?: AbortSignal) => read(() => client.repos.discover.$get({ query: refresh ? { refresh: "1" } : {} }, requestOptions(signal)), signal),
     validateRepoPath: (path: string, signal?: AbortSignal) => read(() => client.repos.validate.$get({ query: { path } }, requestOptions(signal)), signal),
     listFs: (path?: string, signal?: AbortSignal) => read(() => client.fs.list.$get({ query: { path } }, requestOptions(signal)), signal),
-    taskFile: (id: string, path: string, signal: AbortSignal) => read(() => tasks["file-info"].$get({ param: idParam(id), query: { path } }, requestOptions(signal)), signal),
+    taskFile: (id: string, path: string, signal: AbortSignal) => read(() => conversation(id)["file-info"].$get({ param: idParam(id), query: { path } }, requestOptions(signal)), signal),
     async downloadTaskFile(id: string, path: string, revision: string, signal: AbortSignal) {
-      const response: Response = await tasks["file-download"].$get({ param: idParam(id), query: { path, revision } }, requestOptions(signal));
+      const response: Response = await conversation(id)["file-download"].$get({ param: idParam(id), query: { path, revision } }, requestOptions(signal));
       if (!response.ok || response.headers.get("content-type") !== "application/octet-stream") {
         if (response.status === 409) throw new Error("This file changed. Reopen the link to review it again.");
         throw new Error("Could not download this file. Reopen the link and try again.");
       }
       return response.blob();
     },
+    listPinkyThreads: (signal?: AbortSignal) => read(() => client.pinky.threads.$get({ query: {} }, requestOptions(signal)), signal).then(r => r.tasks),
     listTasks: (status?: TaskStatus) => read(() => client.tasks.$get({ query: { status } })).then((r) => r.tasks),
-    taskHistory: (id: string, before?: number, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false) => read(() => tasks.history.$get({
+    taskHistory: (id: string, before?: number, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false) => read(() => conversation(id).history.$get({
       param: idParam(id), query: { ...(transcript ? { format: "transcript" as const } : {}), ...(before === undefined ? {} : { before: String(before) }), ...(details === "summary" ? { details } : {}) },
     }, { init: { signal } }), signal),
-    taskHistoryChanges: (id: string, after: number, through: number, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false, afterKey?: number) => read(() => tasks.history.changes.$get({
+    taskHistoryChanges: (id: string, after: number, through: number, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false, afterKey?: number) => read(() => conversation(id).history.changes.$get({
       param: idParam(id), query: { ...(transcript ? { format: "transcript" as const } : {}), ...(afterKey === undefined ? {} : { afterKey: String(afterKey) }), after: String(after), through: String(through), ...(details === "summary" ? { details } : {}) },
     }, { init: { signal } }), signal),
-    conversationSteps: (id: string, key: number, after?: number, signal?: AbortSignal) => read(() => tasks.history.steps.$get({
+    conversationSteps: (id: string, key: number, after?: number, signal?: AbortSignal) => read(() => conversation(id).history.steps.$get({
       param: idParam(id), query: { key: String(key), ...(after === undefined ? {} : { after: String(after) }) },
     }, { init: { signal } }), signal),
-    conversationStepDetails: (id: string, key: number, step: number, after?: number, signal?: AbortSignal) => read(() => tasks.history["step-details"].$get({
+    conversationStepDetails: (id: string, key: number, step: number, after?: number, signal?: AbortSignal) => read(() => conversation(id).history["step-details"].$get({
       param: idParam(id), query: { key: String(key), step: String(step), ...(after === undefined ? {} : { after: String(after) }) },
     }, { init: { signal } }), signal),
-    executionRecords: (id: string, before?: number, signal?: AbortSignal) => read(() => tasks.history.records.$get({
+    executionRecords: (id: string, before?: number, signal?: AbortSignal) => read(() => conversation(id).history.records.$get({
       param: idParam(id), query: { ...(before === undefined ? {} : { before: String(before) }) },
     }, { init: { signal } }), signal),
-    executionRecordContent: (id: string, key: number, version: string, offset: number, signal?: AbortSignal) => read(() => tasks.history["record-content"].$get({
+    executionRecordContent: (id: string, key: number, version: string, offset: number, signal?: AbortSignal) => read(() => conversation(id).history["record-content"].$get({
       param: idParam(id), query: { key: String(key), version, offset: String(offset) },
     }, { init: { signal } }), signal),
-    conversationDetails: (id: string, key: number, after?: number, signal?: AbortSignal) => read(() => tasks.history.items.$get({
+    conversationDetails: (id: string, key: number, after?: number, signal?: AbortSignal) => read(() => conversation(id).history.items.$get({
       param: idParam(id), query: { key: String(key), ...(after === undefined ? {} : { after: String(after) }) },
     }, { init: { signal } }), signal),
-    conversationContent: (id: string, ref: import("@palmagent/shared").ConversationContentRef, offset: number, signal?: AbortSignal) => read(() => tasks.history.content.$get({
+    conversationContent: (id: string, ref: import("@palmagent/shared").ConversationContentRef, offset: number, signal?: AbortSignal) => read(() => conversation(id).history.content.$get({
       param: idParam(id), query: { key: String(ref.key), version: ref.version, offset: String(offset), ...(ref.member === undefined ? {} : { member: String(ref.member) }) },
     }, { init: { signal } }), signal),
-    taskActivityDetails: (id: string, from: number, through: number, signal?: AbortSignal) => read(() => tasks.history.details.$get({
+    taskActivityDetails: (id: string, from: number, through: number, signal?: AbortSignal) => read(() => conversation(id).history.details.$get({
       param: idParam(id), query: { from: String(from), through: String(through) },
     }, { init: { signal } }), signal),
-    getTask: (id: string) => read(() => tasks.$get({ param: idParam(id) })).then((r) => r.task),
-    getAccountLimits: (id: string) => read(() => tasks["account-limits"].$get({ param: idParam(id) })),
+    getTask: (id: string) => read(() => conversation(id).$get({ param: idParam(id) })).then((r) => r.task),
+    getAccountLimits: (id: string) => read(() => conversation(id)["account-limits"].$get({ param: idParam(id) })),
     createTask: (input: CreateTaskRequest) => {
-      const json = snapshotRequest(input);
+      const collection = input.origin === "pinky" ? client.pinky.threads : client.tasks;
+      const threadId = (input.origin === "pinky" ? "p_" : "t_") + input.clientRequestId;
+      const json = snapshotRequest(input.origin === "pinky" && input.repoId === PINKY_WORKSPACE_ID ? { ...input, repoId: undefined } : input);
       // Legacy callers without an idempotency key must never be replayed.
       let attempted = false, accepted = false;
       return (json.clientRequestId ? request<{ task: TaskState } | AdmissionReceipt>(async signal => {
-        if (accepted) return client.tasks["creation-receipts"][":id"].$get({ param: idParam(json.clientRequestId!) }, requestOptions(signal));
+        if (accepted) return collection["creation-receipts"][":id"].$get({ param: idParam(json.clientRequestId!) }, requestOptions(signal));
         if (attempted) {
-          const found = await tasks.$get({ param: idParam(`t_${json.clientRequestId}`) }, requestOptions(signal));
+          const found = await conversation(threadId).$get({ param: idParam(threadId) }, requestOptions(signal));
           if (found.status !== 404) return found;
         }
         signal?.throwIfAborted();
         attempted = true;
-        return client.tasks.$post({ json }, {
+        return collection.$post({ json }, {
           headers: { [MESSAGE_PROTOCOL_HEADER]: MESSAGE_PROTOCOL_VERSION, prefer: "respond-async" }, init: { signal },
           ...attachmentOptions(json),
         });
-      }, { write: true, messageScope: "dispatch", images: json.images, onAccepted: () => { accepted = true; } }) : write<{ task: TaskState } | AdmissionReceipt>(() => client.tasks.$post({ json }, attachmentOptions(json)))).then(r => r.task);
+      }, { write: true, messageScope: input.origin === "pinky" ? "pinky" : "dispatch", images: json.images, onAccepted: () => { accepted = true; } }) : write<{ task: TaskState } | AdmissionReceipt>(() => collection.$post({ json }, attachmentOptions(json)))).then(r => r.task);
     },
-    moveTaskPin: (id: string, targetId: string, placement: "before" | "after") => write(() => tasks["pin-position"].$patch({ param: idParam(id), json: { targetId, placement } })).then((r) => r.tasks),
+    moveTaskPin: (id: string, targetId: string, placement: "before" | "after") => write(() => conversation(id)["pin-position"].$patch({ param: idParam(id), json: { targetId, placement } })).then((r) => r.tasks),
     setPinkyReminder: (id: string, at: number | null, endpoint?: string) => write(() =>
-      tasks["pinky-reminder"].$put({ param: idParam(id), json: { at, endpoint } })).then(r => r.task),
-    pinTask: (id: string, pinned: boolean) => write(() => tasks.pin.$patch({ param: idParam(id), json: { pinned } })).then((r) => r.task),
-    renameTask: (id: string, json: RenameTaskRequest) => write(() => tasks.$patch({ param: idParam(id), json })).then((r) => r.task),
+      conversation(id)["pinky-reminder"].$put({ param: idParam(id), json: { at, endpoint } })).then(r => r.task),
+    pinTask: (id: string, pinned: boolean) => write(() => conversation(id).pin.$patch({ param: idParam(id), json: { pinned } })).then((r) => r.task),
+    renameTask: (id: string, json: RenameTaskRequest) => write(() => conversation(id).$patch({ param: idParam(id), json })).then((r) => r.task),
     agentInstallations: (signal?: AbortSignal) => read(() => client.agents.$get({}, requestOptions(signal)), signal),
     agentLimits: (agent: AgentKind, signal?: AbortSignal) => read(() => client.agents[":agent"].limits.$get({ param: { agent } }, requestOptions(signal)), signal),
     updateAgent: (agent: AgentKind, expectedVersion: string) => write(() => client.agents[":agent"].update.$post({ param: { agent }, json: { expectedVersion } }), false, false, ["agents", "modelCatalog"]),
     getUsage: (signal?: AbortSignal) => read(() => client.usage.$get({}, requestOptions(signal)), signal).then((r) => r.usage),
-    followup: (id: string, json: FollowupRequest) => write(() => tasks.followup.$post({ param: idParam(id), json }, attachmentOptions(json))).then((r) => r.task),
-    steer: (id: string, json: SteerRequest) => write(() => tasks.steer.$post({ param: idParam(id), json }, attachmentOptions(json))),
-    approve: (id: string, json: ApproveRequest) => write(() => tasks.approve.$post({ param: idParam(id), json })).then((r) => r.task),
-    answer: (id: string, json: AnswerRequest) => write(() => tasks.answer.$post({ param: idParam(id), json }, { headers: { [TURN_CONTROL_HEADER]: TURN_CONTROL_VERSION } })).then((r) => r.task),
-    handoff: (id: string) => write(() => tasks.handoff.$post({ param: idParam(id) })),
-    stop: (id: string, expectedRunId?: string | null) => write(() => tasks.stop.$post({ param: idParam(id), json: { expectedRunId } },
+    followup: (id: string, json: FollowupRequest) => write(() => conversation(id).followup.$post({ param: idParam(id), json }, attachmentOptions(json))).then((r) => r.task),
+    steer: (id: string, json: SteerRequest) => write(() => conversation(id).steer.$post({ param: idParam(id), json }, attachmentOptions(json))),
+    approve: (id: string, json: ApproveRequest) => write(() => conversation(id).approve.$post({ param: idParam(id), json })).then((r) => r.task),
+    answer: (id: string, json: AnswerRequest) => write(() => conversation(id).answer.$post({ param: idParam(id), json }, { headers: { [TURN_CONTROL_HEADER]: TURN_CONTROL_VERSION } })).then((r) => r.task),
+    handoff: (id: string) => write(() => conversation(id).handoff.$post({ param: idParam(id) })),
+    stop: (id: string, expectedRunId?: string | null) => write(() => conversation(id).stop.$post({ param: idParam(id), json: { expectedRunId } },
       expectedRunId === undefined ? {} : { headers: { [TURN_CONTROL_HEADER]: TURN_CONTROL_VERSION } })).then((r) => r.task),
-    cancel: (id: string) => write(() => tasks.cancel.$post({ param: idParam(id), json: {} })).then((r) => r.task),
-    archive: (id: string) => write(() => tasks.$delete({ param: idParam(id) })).then((r) => r.task),
+    cancel: (id: string) => write(() => conversation(id).cancel.$post({ param: idParam(id), json: {} })).then((r) => r.task),
+    archive: (id: string) => write(() => conversation(id).$delete({ param: idParam(id) })).then((r) => r.task),
     listRoutines: (signal?: AbortSignal) => read(() => client.routines.$get({}, requestOptions(signal)), signal).then((r) => r.routines),
     createRoutine: (json: CreateRoutineRequest) => write(() => client.routines.$post({ json }), false, false, ["routines", "routineRuns"]).then((r) => r.routine),
     updateRoutine: (id: string, json: UpdateRoutineRequest) => write(() => routines.$patch({ param: idParam(id), json }), false, false, ["routines", "routineRuns"]).then((r) => r.routine),

@@ -12,6 +12,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0002. Select a provider account at Task start](0002-select-a-provider-account-at-task-start.md) | Accepted |
 | [0003. Start with manual provider account selection](0003-start-with-manual-provider-account-selection.md) | Accepted |
 | [0004. Count client-device categories independently](0004-client-device-categories.md) | Proposed |
+| [0005. Give Pinky its own conversation history](0005-separate-assistant-conversations.md) | Proposed |
 
 ## Recording a choice
 

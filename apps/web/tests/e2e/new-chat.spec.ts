@@ -186,8 +186,9 @@ test("a failed initial history read keeps the accepted first message visible", a
   await expect(composer(page)).toBeInViewport({ ratio: 1 });
 });
 
-test("Pinky keeps an ordinary draft and sends only context from the selected Space", async ({ page }) => {
+test("Pinky starts a global thread without choosing a Space and keeps the ordinary draft", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
+  await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [] } }));
   await page.goto("/#/pinky");
   await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -199,6 +200,7 @@ test("Pinky keeps an ordinary draft and sends only context from the selected Spa
   await expect(page.getByLabel("Prompt", { exact: true })).toBeEmpty();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(composer(page)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("combobox", { name: "Space", exact: true })).toHaveCount(0);
   await captureForReview(page, "pinky-experimental-room.png");
   await page.getByRole("button", { name: "Research an idea" }).click();
   const prompt = page.getByLabel("Prompt", { exact: true });
@@ -207,16 +209,15 @@ test("Pinky keeps an ordinary draft and sends only context from the selected Spa
   await expect(prompt).toHaveValue("Keep this ordinary draft");
   await page.goto("/#/pinky");
   let posted: any;
-  await page.route("**/api/tasks", async route => {
+  await page.route("**/api/pinky/threads", async route => {
     if (route.request().method() !== "POST") return route.continue();
     posted = route.request().postDataJSON();
-    await route.fulfill({ status: 201, json: { task: { ...tasks[0], taskId: "pinky-test", origin: "pinky" } } });
+    await route.fulfill({ status: 201, json: { task: { ...tasks[0], taskId: "p_test", origin: "pinky" } } });
   });
   await page.getByRole("button", { name: "Send now", exact: true }).click();
-  await expect(page).toHaveURL(/#\/task\/pinky-test$/);
-  expect(posted).toMatchObject({ repoId: "repo-app", origin: "pinky" });
-  expect(posted.prompt).toContain("/#/task/");
-  for (const task of tasks.filter(task => task.repoId !== posted.repoId)) {
-    expect(posted.prompt).not.toContain(JSON.stringify("/#/task/" + task.taskId));
-  }
+  await expect(page).toHaveURL(/#\/pinky\/p_test$/);
+  expect(posted.origin).toBe("pinky");
+  expect(posted).not.toHaveProperty("repoId");
+  expect(posted.prompt).toMatch(/^Look across my projects/);
+  expect(posted.prompt).not.toContain("/#/task/");
 });

@@ -43,7 +43,7 @@ export const claudeSdkRunner: AgentRunner = {
       return query({
         prompt: input as AsyncIterable<SDKUserMessage>,
         options: {
-          pathToClaudeCodeExecutable: executable, cwd: args.cwd, model: args.model, resume: sessionId,
+          additionalDirectories: args.additionalDirectories, pathToClaudeCodeExecutable: executable, cwd: args.cwd, model: args.model, resume: sessionId,
           ...(providerHome ? { env: { ...process.env, CLAUDE_CONFIG_DIR: providerHome } } : {}),
           abortController: abort, canUseTool: permissions.request, includePartialMessages: true,
           systemPrompt: { type: "preset", preset: "claude_code" }, settingSources: ["user", "project", "local"],

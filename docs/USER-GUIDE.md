@@ -217,16 +217,17 @@ The room brings together your agent threads, outstanding decisions, and a sessio
 A merged pull request or a quiet week can prompt a review. Open the original session to inspect
 its work and use its archive confirmation when ready.
 
-Choose a Space and account, then send a message to start a thread. Its first message includes
-the titles, statuses, and links of up to six recent tasks from the selected Space. Expand the
-context line to see which tasks will be included. **Research an idea** prepares an editable
-request for the chosen agent. Research begins when you send it.
+Message Pinky directly, including when you have no Spaces. Pinky keeps its own thread history.
+Find these conversations in Pinky. The Tasks list and recent Tasks show project work. Each new thread has its own
+working directory. For project questions the agent receives an index of all registered Spaces,
+their directories and task references. The index refreshes when a new agent turn starts.
+**Research an idea** prepares an editable cross-project research request.
 
 Open a thread's **Thread reminder** to return in an hour or tomorrow. Reminders survive a
 server restart and appear in the room when due. If this device has an active push subscription
 when you schedule a reminder, the server also sends it a notification linking to the thread.
 Use **Clear reminder** in the same menu to clear it. Turning off the room hides its navigation
-on this device. Existing threads remain accessible in Tasks.
+on this device. Turning it back on restores access to your thread list.
 
 ## Pin chats
 

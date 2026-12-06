@@ -4,6 +4,7 @@ import { NativeTaskTranscript } from "../modules/tasks/adapters/outbound/native-
 import { NativeTaskActivity } from "../modules/tasks/adapters/outbound/native-task-activity.js";
 import { NativeRetainedTurns } from "../modules/tasks/adapters/outbound/native-retained-turns.js";
 import { NativeTaskUsage } from "../modules/tasks/adapters/outbound/native-task-usage.js";
+import { createPinkyConversations } from "./pinky.js";
 import { createTaskService } from "./task-service.js";
 import { CodexSharedSessions } from "../modules/agents/adapters/outbound/codex-shared-session.js";
 import { webauthn } from "../modules/auth/adapters/outbound/webauthn.js";
@@ -127,6 +128,12 @@ export async function createRuntime(runtimeLease: number) {
     terminalsOwnStore = true;
     resources.defer(() => terminals.close());
     await service.init();
+    const pinky = createPinkyConversations(join(dirname(config.dbPath), "pinky", "threads.sqlite"), service, resources,
+      supervisor, backend, worktrees, push, { model: { claude: config.claudeModel, codex: config.codexModel },
+        effort: { claude: config.claudeEffort, codex: config.codexEffort } },
+      { inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile, readImage: readTaskImage, readVisualization: readTaskVisualization },
+      accountLimits, config.attachmentStorage);
+    await pinky.service.init();
     const scriptRunner = process.env.PALMAGENT_DAEMON_DATA && config.executionRelease && config.executionNode
       ? new DaemonRoutineScriptRunner(config.dataDir, config.executionRelease, config.executionNode, worktrees)
       : new LocalRoutineScriptRunner(worktrees);
@@ -162,12 +169,12 @@ export async function createRuntime(runtimeLease: number) {
       new GitHubLogin(db.auth, db.gitHubBindings, gitHubOAuth(), webauthn.token, config.authOrigin));
     const modelCatalog = new ModelCatalogService();
     return {
-      db, hub, service, auth, push, routines, modelCatalog, config, terminals, terminalTickets: new TerminalTickets(),
+      db, hub, service, pinky, auth, push, routines, modelCatalog, config, terminals, terminalTickets: new TerminalTickets(),
       spaceCatalog: { getRepoByPath: db.getRepoByPath, discoveredRepoIds: retainedTurns?.spaces.discoveredRepoIds ?? db.discoveredRepoIds },
       start() {
         routines.start(); github?.start(); terminals.start();
         const deliver = () => {
-          try { service.deliverPinkyReminders(Date.now()); }
+          try { service.deliverPinkyReminders(Date.now()); pinky.service.deliverPinkyReminders(Date.now()); }
           catch (error) { console.error("[reminders] Could not check due reminders", error); }
         };
         deliver();

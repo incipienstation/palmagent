@@ -1,5 +1,5 @@
 import { AGENT_KINDS } from "./events.js";
-import { TASK_STATUSES } from "./task.js";
+import { PINKY_WORKSPACE_ID, TASK_STATUSES } from "./task.js";
 import { ROUTINE_POLICY } from "./routine-policy.js";
 import { IMAGE_MEDIA_TYPES, FileMetadataSchema, ImageDimensionSchema, INPUT_VIDEO_POLICY } from "./attachments.js";
 import { SelectedSkillsSchema } from "./skills.js";
@@ -28,12 +28,16 @@ export const InputAttachmentSchema = z.object({ mediaType: text, data: text,
 const images = z.array(InputAttachmentSchema).optional(); // decoded limits remain in the service
 export const CreateRepoSchema = z.object({ path: required, name: text.optional(), defaultBaseRef: text.optional() });
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
-export const CreateTaskSchema = z.object({
-  repoId: required, agent, accountId: required.optional(), prompt: text, imageOnly: z.literal(true).optional(), skills: SelectedSkillsSchema, ...settings, title: text.optional(), images,
+const createConversation = z.object({
+  repoId: required.optional(), agent, accountId: required.optional(), prompt: text, imageOnly: z.literal(true).optional(), skills: SelectedSkillsSchema, ...settings, title: text.optional(), images,
   origin: z.literal("pinky").optional(),
   clientRequestId: z.string().uuid().optional(), // stable across creation retries
   isolate: z.boolean().optional(), // false/omitted runs in place; ignored for plain folders
 });
+export const CreatePinkyThreadSchema = createConversation.extend({ origin: z.literal("pinky").default("pinky") })
+  .transform(input => ({ ...input, repoId: input.repoId ?? PINKY_WORKSPACE_ID }));
+export const CreateTaskSchema = createConversation.refine(input => input.repoId || input.origin === "pinky", { path: ["repoId"] })
+  .transform(input => ({ ...input, repoId: input.repoId ?? PINKY_WORKSPACE_ID }));
 export const FollowupSchema = z.object({ prompt: text, images, ...settings });
 export const PinkyReminderSchema = z.object({ at: z.number().int().positive().nullable(), endpoint: z.string().max(4096).optional() });
 export const PinTaskSchema = z.object({ pinned: z.boolean() });

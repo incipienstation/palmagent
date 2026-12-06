@@ -14,6 +14,7 @@ import type { LiveEventStream } from "../kernel/events.js";
 export type HttpTaskUseCases = TaskUseCases;
 
 export type HttpDependencies = {
+  pinky?: { service: HttpDependencies["service"]; hub: LiveEventStream };
   admission?: import("../modules/tasks/adapters/inbound/update-admission.js").UpdateAdmission;
   view?: Pick<import("../modules/installation/api.js").ViewControl, "status">;
   telemetry?: import("../modules/telemetry/api.js").TelemetrySettings;

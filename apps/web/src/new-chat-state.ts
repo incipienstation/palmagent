@@ -13,10 +13,13 @@ export type NewChatSubmission = {
   stop?: boolean;
 };
 export class SubmissionCheckpointError extends Error {}
-const key = "dispatch:submission";
-let restored: NewChatSubmission | null = null;
-let checkpoint: string | undefined;
-let pending: Promise<void> = Promise.resolve();
+function slot(key: string) {
+  return { key, restored: null as NewChatSubmission | null, checkpoint: undefined as string | undefined,
+    pending: Promise.resolve() };
+}
+const dispatch = slot("dispatch:submission");
+const pinky = slot("pinky:submission");
+type Slot = ReturnType<typeof slot>;
 
 function decode(saved: NewChatSubmission | null): NewChatSubmission | null {
   const request = CreateTaskSchema.safeParse(saved?.request);
@@ -29,19 +32,34 @@ function decode(saved: NewChatSubmission | null): NewChatSubmission | null {
     status: saved.status === "rejected" ? "rejected" : "unknown", stop: saved.stop === true,
     error: "Your first message has been preserved. Check its status or retry." };
 }
-export async function restoreNewChatSubmission(): Promise<void> {
+async function restore(state: Slot): Promise<void> {
   let saved;
-  try { saved = JSON.parse(sessionStorage.getItem(key) ?? "null"); } catch { return; }
+  try { saved = JSON.parse(sessionStorage.getItem(state.key) ?? "null"); } catch { return; }
   if (typeof saved?.checkpoint === "string") {
-    checkpoint = saved.checkpoint;
-    restored = decode(await readBrowserDraft(checkpoint!) as NewChatSubmission | null);
-  } else restored = decode(saved); // Migrate older JSON checkpoints on the next write.
+    state.checkpoint = saved.checkpoint;
+    state.restored = decode(await readBrowserDraft(state.checkpoint!) as NewChatSubmission | null);
+  } else state.restored = decode(saved); // Migrate older JSON checkpoints on the next write.
 }
-function persist(value: NewChatSubmission | null): void {
-  const id = checkpoint ??= crypto.randomUUID();
+export async function restoreNewChatSubmission(): Promise<void> {
+  await Promise.all([restore(dispatch), restore(pinky)]);
+  if (dispatch.restored?.request.origin === "pinky" && !pinky.restored) {
+    pinky.restored = dispatch.restored;
+    pinky.checkpoint = dispatch.checkpoint;
+    try {
+      const old = sessionStorage.getItem(dispatch.key);
+      if (old) sessionStorage.setItem(pinky.key, old);
+      sessionStorage.removeItem(dispatch.key);
+    } catch { /* The loaded checkpoint remains available in this tab. */ }
+    dispatch.restored = null;
+    dispatch.checkpoint = undefined;
+  }
+}
+
+function persist(state: Slot, value: NewChatSubmission | null): void {
+  const id = state.checkpoint ??= crypto.randomUUID();
   const generation = cacheSession();
-  if (!value) { try { sessionStorage.removeItem(key); } catch { /* unavailable */ } }
-  pending = pending.catch(() => {}).then(async () => {
+  if (!value) { try { sessionStorage.removeItem(state.key); } catch { /* unavailable */ } }
+  state.pending = state.pending.catch(() => {}).then(async () => {
     if (!value) {
       await writeBrowserDraft(id, null);
       return;
@@ -50,25 +68,32 @@ function persist(value: NewChatSubmission | null): void {
     try {
       await writeBrowserDraft(id, value);
       if (generation !== cacheSession()) return;
-      sessionStorage.setItem(key, JSON.stringify({ checkpoint: id }));
+      sessionStorage.setItem(state.key, JSON.stringify({ checkpoint: id }));
     } catch {
       if (generation !== cacheSession()) return;
       if (value.request.images?.some(attachmentBlob)) throw new SubmissionCheckpointError("Could not preserve the attached file. Free browser storage or remove the file and retry.");
-      try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* In-memory checkpoint remains usable. */ }
+      try { sessionStorage.setItem(state.key, JSON.stringify(value)); } catch { /* In-memory checkpoint remains usable. */ }
     }
   });
-  void pending.catch(() => {});
+  void state.pending.catch(() => {});
 }
 // Await durability before a new POST, so a reload retains both bytes and retry ID.
-export const checkpointNewChatSubmission = () => pending;
-onCacheSessionReset(() => { restored = null; persist(null); checkpoint = undefined; });
+export const checkpointNewChatSubmission = (assistant: boolean) => (assistant ? pinky : dispatch).pending;
+onCacheSessionReset(() => {
+  for (const state of [dispatch, pinky]) {
+    state.restored = null;
+    persist(state, null);
+    state.checkpoint = undefined;
+  }
+});
 
-export function useNewChatSubmission(): [NewChatSubmission | null, Dispatch<SetStateAction<NewChatSubmission | null>>] {
-  const [value, set] = useActionState<NewChatSubmission | null>(key, () => restored);
+export function useNewChatSubmission(assistant: boolean): [NewChatSubmission | null, Dispatch<SetStateAction<NewChatSubmission | null>>] {
+  const state = assistant ? pinky : dispatch;
+  const [value, set] = useActionState<NewChatSubmission | null>(state.key, () => state.restored);
   return [value, next => set(previous => {
     const result = typeof next === "function" ? next(previous) : next;
-    if (!result) restored = null;
-    persist(result);
+    if (!result) state.restored = null;
+    persist(state, result);
     return result;
   })];
 }
