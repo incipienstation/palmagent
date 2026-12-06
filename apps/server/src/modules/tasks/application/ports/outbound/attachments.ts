@@ -51,7 +51,15 @@ export interface PreviewSession {
   sessionId: string;
 }
 
+export interface TaskFileDownload {
+  name: string;
+  size: number;
+  body: ReadableStream<Uint8Array>;
+}
+
 export interface TaskPreviewReader {
+  inspectFile(worktreePath: string | undefined, path: string): Promise<import("@palmagent/shared").TaskFileDetails>;
+  downloadFile(worktreePath: string | undefined, path: string, revision: string): Promise<TaskFileDownload>;
   readFile(worktreePath: string | undefined, requestedPath: string): Promise<string>;
   readVisualization(worktreePath: string | undefined, requestedPath: string, session?: PreviewSession): Promise<Uint8Array>;
   readImage(worktreePath: string | undefined, requestedPath: string, session?: PreviewSession): Promise<{ bytes: Uint8Array; mediaType: string }>;

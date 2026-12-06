@@ -96,6 +96,18 @@ export class TaskService implements PrStatusSink {
     return this.taskPreviews.readFile(task.worktreePath, requestedPath);
   }
 
+  inspectTaskFile(taskId: string, path: string) {
+    const task = this.getTask(taskId);
+    if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "File information unavailable");
+    return this.taskPreviews.inspectFile(task.worktreePath, path);
+  }
+
+  downloadTaskFile(taskId: string, path: string, revision: string) {
+    const task = this.getTask(taskId);
+    if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "File download unavailable");
+    return this.taskPreviews.downloadFile(task.worktreePath, path, revision);
+  }
+
   private previewSession(task: TaskState) {
     return task.sessionControl && task.sessionId
       ? { agent: task.agent, home: task.sessionControl.home, sessionId: task.sessionId } : undefined;

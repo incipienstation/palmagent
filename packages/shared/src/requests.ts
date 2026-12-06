@@ -96,6 +96,7 @@ export const ExecutionRecordsQuerySchema = z.object({ before: historyCursor.opti
 export const ConversationContentQuerySchema = z.object({ key: historyCursor, version: z.string().regex(/^[a-f0-9]{64}$/), offset: eventCursor, member: historyCursor.optional() });
 export const ActivityDetailsQuerySchema = z.object({ from: historyCursor, through: historyCursor });
 export const TaskPreviewQuerySchema = z.object({ path: text.min(1).max(4096).regex(/^[^\u0000-\u001f\u007f]*$/) });
+export const TaskFileDownloadQuerySchema = TaskPreviewQuerySchema.extend({ revision: z.string().regex(/^[a-f0-9]{64}$/) });
 export const TaskImageQuerySchema = TaskPreviewQuerySchema.extend({ message: z.coerce.number().int().positive().optional() });
 export const DeliveredImageSchema = z.object({
   path: TaskPreviewQuerySchema.shape.path.startsWith("/"),

@@ -59,13 +59,51 @@ test("a visualize marker renders in the conversation and opens an interactive vi
   await assertViewportLocked(page);
 });
 
+test("a report link shows file details before an explicit download", async ({ page }) => {
+  const pdfName = "보고서.pdf";
+  const pdf = Buffer.from([0x25, 0x50, 0x44, 0x46, 0, 255]);
+  const revision = "a".repeat(64);
+  let downloads = 0;
+  await page.route("**/api/tasks/t-idle-rich/file-info?*", route => route.fulfill({
+    json: { name: pdfName, size: pdf.length, revision },
+  }));
+  await page.route("**/api/tasks/t-idle-rich/file-download?*", route => {
+    downloads++;
+    expect(new URL(route.request().url()).searchParams.get("revision")).toBe(revision);
+    return route.fulfill({ contentType: "application/octet-stream", body: pdf });
+  });
+  await reply(page, `[Read the report](${pdfName})`);
+  const report = page.getByRole("button", { name: "Read the report" });
+  await report.click();
+  const details = page.getByRole("dialog", { name: pdfName });
+  await expect(details.getByText("PDF document · 6 B")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(report).toBeFocused();
+  await report.press("Enter");
+  const save = details.getByRole("link", { name: "Download file" });
+  await expect(save).toBeVisible();
+  expect(downloads).toBe(0);
+  const saving = page.waitForEvent("download");
+  await save.click();
+  const saved = await saving;
+  expect(saved.suggestedFilename()).toBe(pdfName);
+  expect(readFileSync((await saved.path())!)).toEqual(pdf);
+  await details.getByRole("button", { name: "Close" }).click();
+});
+
 test("chat file links open at the referenced line and return focus to the conversation", async ({ page }) => {
   const reference = "[Inspect source](<src/sample%20file.ts:142>)";
   const contents = Array.from({ length: 200 }, (_, i) => i === 141 ? "<b>Selected source</b>" : `const row${i} = "${"x".repeat(45)}";`).join("\r\n") + "\r\n";
-  await page.route("**/api/tasks/t-idle-rich/file?*", route => {
+  const revision = "a".repeat(64);
+  await page.route("**/api/tasks/t-idle-rich/file-info?*", route => {
     const path = new URL(route.request().url()).searchParams.get("path");
-    return path === "src/sample file.ts" ? route.fulfill({ json: { text: contents } }) : route.fulfill({ status: 404, json: { error: "File unavailable in this task directory" } });
+    return path === "src/sample file.ts" ? route.fulfill({ json: { name: "sample file.ts", size: contents.length, text: contents, revision } })
+      : route.fulfill({ status: 404, json: { error: "File unavailable in this task directory" } });
   });
+  await page.route("**/api/tasks/t-idle-rich/file-download?*", route => route.fulfill({
+    headers: { "Content-Disposition": 'attachment; filename="sample file.ts"' },
+    contentType: "application/octet-stream", body: contents,
+  }));
   await reply(page, reference + "\n\n[Missing file](/workspace/moved.md#L2)");
   const trigger = page.getByRole("button", { name: "Inspect source" });
   await trigger.focus();
@@ -85,7 +123,7 @@ test("chat file links open at the referenced line and return focus to the conver
   await wrap.click();
   await expect.poll(() => viewport.evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(1);
   const downloading = page.waitForEvent("download");
-  await header.getByRole("button", { name: "Download code" }).click();
+  await header.getByRole("link", { name: "Download file" }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe("sample file.ts");
   expect(readFileSync((await download.path())!, "utf8")).toBe(contents);
