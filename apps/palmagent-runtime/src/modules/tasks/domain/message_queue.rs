@@ -134,6 +134,7 @@ pub enum Action<'a> {
         version: i64,
         token: &'a str,
         text: String,
+        authored_text: Option<bool>,
         image_only: Option<bool>,
         attachments: Option<Value>,
         skills: Option<Value>,
@@ -542,6 +543,7 @@ impl Queue {
             }
             Action::Save {
                 text,
+                authored_text,
                 image_only,
                 attachments,
                 skills,
@@ -553,6 +555,7 @@ impl Queue {
                 for (key, value) in [
                     ("attachments", attachments),
                     ("skills", skills),
+                    ("authoredText", authored_text.map(Value::Bool)),
                     ("imageOnly", image_only.map(Value::Bool)),
                 ] {
                     if let Some(value) = value {

@@ -162,6 +162,8 @@ export interface TaskState {
 // boundary, committed atomically with imported events. Returning sessions can be
 // viewed read-only while their local writer runs. Ownership survives restart.
 export interface SessionControl {
+  /** The stored initial prompt is the composer caption, including when it is empty. */
+  authoredPrompt?: true;
   accountId?: string;
   accountName?: string;
   owner: "palmagent" | "local" | "returning" | "shared";

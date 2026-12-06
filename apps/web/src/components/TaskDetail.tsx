@@ -208,11 +208,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           onResearch={() => {
             newChat.composer.onChange("Look across my projects and research a recent development relevant to one of them. Cite the source and suggest one small experiment grounded in our current work.");
             document.getElementById(newChat.composer.id)?.focus();
-          }} /> : <EventLog taskId={existingId} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+          }} /> : <EventLog taskId={existingId} legacyPinky={!!existingId?.startsWith("t") && (task?.origin === "pinky" || location.hash.startsWith("#/pinky/"))} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
           empty={creating ? <p className="text-center font-sans text-lg text-muted-foreground">What should we work on?</p> : undefined}
-          prompt={showingFirstMessage ? undefined : task?.prompt}
+          initialTask={showingFirstMessage ? undefined : task}
           delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} />}
 
         {/* Keep question navigation and the composer above the keyboard. */}
