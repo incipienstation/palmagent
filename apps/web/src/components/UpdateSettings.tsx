@@ -1,16 +1,14 @@
 import { Pending } from "@/components/ui/spinner";
 import { useId } from "react";
-import { Check, RefreshCw } from "lucide-react";
+import { Check } from "lucide-react";
 import type { UpdateDiscoveryFailure, UpdateReceipt, UpdateSettingsState } from "@palmagent/shared";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldLabel } from "@/components/ui/field";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { SlidingToggleGroup } from "@/components/ui/toggle-group";
-import { SettingsCard, SettingsField, SettingsHelp, SettingsPanel } from "./SettingsLayout";
+import { SettingsCard, SettingsField, SettingsGroup, SettingsHelp, SettingsPanel } from "./SettingsLayout";
 import { useUpdateSettings } from "../hooks/useUpdateSettings";
 
 const unavailable: Record<Exclude<UpdateSettingsState["availability"], "available">, string> = {
@@ -57,8 +55,8 @@ function updateMessage(result: UpdateReceipt): string {
   return reasons[result.reason] ?? "The last update was postponed. Check the installation before retrying.";
 }
 
-export function UpdateSettings() {
-  const { status, busy, saving, stale, error, action, reload, install, migrate, change } = useUpdateSettings();
+export function UpdateSettings({ active }: { active: boolean }) {
+  const { status, busy, saving, stale, error, action, reload, install, migrate, change } = useUpdateSettings(active);
   const automaticId = useId();
   const channelId = useId();
   const settings = status?.settings;
@@ -70,49 +68,42 @@ export function UpdateSettings() {
   const newer = discovery?.targetVersion && (discovery.targetVersion !== status?.currentVersion || Boolean(discovery.pluginsPending) || discovery.packagePending);
   const paused = last?.status === "failed" || last?.status === "applying";
 
-  const current = Boolean(discovery && !discovery.error && !newer && !pending && !paused && last?.status !== "deferred" && !stale);
-  const checking = action === "load" || action === "check" || (!status && busy);
-  const progress = saving ? "Saving…" : action === "migrate" ? "Preparing migration…" : action === "install" ? "Requesting update…" : busy && status ? "Checking…" : null;
+  const progress = action === "check" ? "Checking…" : action === "install" ? "Requesting update…" : action === "migrate" ? "Preparing migration…" : null;
+  const blockedRelease = newer && !discovery?.error && !discovery.eligible;
+  const canOfferInstall = newer && discovery.eligible && !discovery.error && !settings?.autoUpdate && !paused && !pending;
+  let feedback;
+  if (progress) {
+    feedback = <Pending>{progress}</Pending>;
+  } else if (pending && !paused) {
+    feedback = settings.independentExecutions
+      ? `Preparing update to ${pending.targetVersion}. Your agent runs continue.`
+      : `Update to ${pending.targetVersion} is scheduled. It will start after active tasks finish.`;
+  } else if (settings && !paused && last?.status !== "deferred" && !discovery?.error) {
+    if (!discovery) feedback = "Not checked yet";
+    else if (!newer) feedback = <span className="inline-flex items-center gap-1.5"><Check className="size-4" />Up to date</span>;
+    else if (discovery.targetVersion !== status?.currentVersion) feedback = `Version ${discovery.targetVersion} is available.`;
+    else feedback = discovery.packagePending ? "Installation update available" : "Plugin updates available";
+  }
+
+  if (!status && !error && action !== "check") return <SettingsPanel aria-label="Updates">
+    <SettingsCard><SettingsField><p role="status" className="text-sm text-muted-foreground"><Pending>Loading update settings…</Pending></p></SettingsField></SettingsCard>
+  </SettingsPanel>;
 
   return (
     <SettingsPanel aria-label="Updates">
-      <SettingsCard className="flex-row items-center gap-3 py-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-xs text-muted-foreground">{stale && status ? "Last seen version" : "Current version"}</span>
-          {status ? <span className="break-all text-base font-semibold" data-testid="current-version">
-            {status.currentVersion ?? "Development build"}
-          </span> : busy ? <Skeleton className="h-5 w-28" aria-label="Loading current version" /> : <span>Unavailable</span>}
-          {settings && <div role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {current && !progress && <Check className="size-3.5" aria-hidden="true" />}
-            <span>{progress ? <Pending>{progress}</Pending> : (paused ? last?.status === "failed" ? "Update paused" : <Pending>Updating…</Pending>
-              : pending ? "Update scheduled" : last?.status === "deferred" ? "Update postponed"
-              : discovery?.error ? "Check failed" : newer ? discovery.targetVersion === status?.currentVersion ? discovery.packagePending ? "Installation update available" : "Plugin updates available" : `Version ${discovery.targetVersion} is available.`
-              : current ? "Up to date" : "Not checked yet")}</span>
-          </div>}
-        </div>
-        <Button variant="ghost" size="icon-lg" disabled={busy} aria-label="Check again" title="Check again" onClick={() => void reload()}>
-          <RefreshCw className={cn(checking && "motion-safe:animate-spin")} />
-        </Button>
-      </SettingsCard>
-
       {error && <Alert variant="destructive">{error}</Alert>}
-      {!status && busy && <Skeleton className="h-24 w-full" aria-label="Loading update settings" />}
-      {status && status.availability !== "available" && <Alert>{unavailable[status.availability]}</Alert>}
-
-      {settings && <>
-        {(discovery?.error || (newer && !discovery?.eligible) || pending || paused || last?.status === "deferred") && <div className="flex flex-col gap-2 text-xs text-muted-foreground" role="status">
-          {discovery?.error && <Alert variant="warning">{discoveryMessage(discovery.failure)}</Alert>}
-          {newer && !discovery?.eligible && <Alert>This release needs a matching operator plugin. Use the update plugin to continue.</Alert>}
-          {pending && !paused && <p>{settings.independentExecutions ? `Preparing update to ${pending.targetVersion}. Your agent runs continue.` : `Update to ${pending.targetVersion} is scheduled. It will start after active tasks finish.`}</p>}
-          {last && (paused || last.status === "deferred") && <Alert variant={last.status === "failed" ? "warning" : "default"}>{updateMessage(last)}</Alert>}
-        </div>}
-        {newer && discovery?.eligible && !settings.autoUpdate && <Button disabled={disabled || busy || Boolean(pending) || paused}
-          onClick={() => void install(discovery.targetVersion!)}>{pending ? "Update scheduled" : "Update"}</Button>}
-
+      <SettingsGroup label="Installation">
         <SettingsCard>
-          {settings.distribution && <>
-            <SettingsField className="flex-wrap">
-              <FieldLabel variant="setting">Installation</FieldLabel>
+          <SettingsField>
+            <span>{stale && status ? "Last seen version" : "Current version"}</span>
+            <span className="min-w-0 break-all text-right text-sm text-muted-foreground" data-testid="current-version">
+              {status ? status.currentVersion ?? "Development build" : "Unavailable"}
+            </span>
+          </SettingsField>
+          {settings?.distribution && <>
+            <Separator />
+            <SettingsField>
+              <span>Distribution</span>
               <span className="text-sm text-muted-foreground">{settings.distribution === "standalone" ? "Standalone" : "npm"}</span>
             </SettingsField>
             {settings.distribution === "npm" && <div className="flex flex-col gap-2 pb-3">
@@ -120,36 +111,58 @@ export function UpdateSettings() {
                 onClick={() => void migrate()}>Move to standalone</Button>
               <p className="text-xs text-muted-foreground">Installs the latest compatible {settings.channel === "preview" ? "Preview" : "Stable"} release. Your data and settings are kept.</p>
             </div>}
-            <Separator />
           </>}
-          <SettingsField data-disabled={disabled}>
-            <FieldLabel variant="setting" htmlFor={automaticId}>Automatic updates</FieldLabel>
-            <Switch id={automaticId} checked={settings.autoUpdate} disabled={disabled} aria-busy={saving}
-              onCheckedChange={(autoUpdate) => void change({ autoUpdate })} />
-          </SettingsField>
           <Separator />
-          <SettingsField data-disabled={disabled} className="flex-wrap">
-            <FieldLabel variant="setting" id={channelId}>Channel</FieldLabel>
-            <SlidingToggleGroup
-              aria-labelledby={channelId}
-              value={settings.channel}
-              disabled={disabled}
-              aria-busy={saving}
-              options={[
-                { value: "stable", label: "Stable" },
-                { value: "preview", label: "Preview" },
-              ]}
-              onValueChange={(channel) => void change({ channel })}
-            />
+          <SettingsField>
+            <div role="status" className="min-w-0 text-sm text-muted-foreground">
+              {feedback}
+            </div>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => void reload()}>
+              Check again
+            </Button>
           </SettingsField>
+          {canOfferInstall && <Button className="mb-3" disabled={disabled || busy}
+            onClick={() => void install(discovery.targetVersion!)}>Update</Button>}
         </SettingsCard>
+      </SettingsGroup>
 
-        <SettingsHelp title="Update details">
-          {last?.pluginActivationPending && <p>Last update included plugins. New agent sessions use the updated plugins.</p>}
-          <p>{settings.independentExecutions ? "Automatic updates run when you open the app. Agent runs continue." : "Automatic updates run when you open the app, after active tasks finish."}</p>
-          <p>Stable uses stable releases. Preview includes alpha, beta, and release candidates. Changing channel does not install or downgrade immediately.</p>
-          {checkedAt && Number.isFinite(checkedAt.getTime()) && <p>Last checked: <time dateTime={discovery!.checkedAt}>{checkedAt.toLocaleString()}</time></p>}
-        </SettingsHelp>
+      {status && status.availability !== "available" && !(stale && error) && <Alert>{unavailable[status.availability]}</Alert>}
+      {settings && <>
+        {discovery?.error && <Alert variant="warning">{discoveryMessage(discovery.failure)}</Alert>}
+        {blockedRelease && <Alert>This release needs a matching operator plugin. Use the update plugin to continue.</Alert>}
+        {last && (paused || last.status === "deferred") && <Alert variant={last.status === "failed" ? "warning" : "default"}>{updateMessage(last)}</Alert>}
+        <SettingsGroup label="Preferences">
+          <SettingsCard>
+            <SettingsField data-disabled={disabled}>
+              <FieldLabel variant="setting" htmlFor={automaticId}>Automatic updates</FieldLabel>
+              <Switch id={automaticId} checked={settings.autoUpdate} disabled={disabled} aria-busy={saving}
+                onCheckedChange={(autoUpdate) => void change({ autoUpdate })} />
+            </SettingsField>
+            <Separator />
+            <SettingsField data-disabled={disabled} className="flex-wrap">
+              <FieldLabel variant="setting" id={channelId}>Channel</FieldLabel>
+              <SlidingToggleGroup
+                aria-labelledby={channelId}
+                value={settings.channel}
+                disabled={disabled}
+                aria-busy={saving}
+                options={[
+                  { value: "stable", label: "Stable" },
+                  { value: "preview", label: "Preview" },
+                ]}
+                onValueChange={(channel) => void change({ channel })}
+              />
+            </SettingsField>
+            <Separator />
+            <SettingsHelp title="Update details">
+              {last?.pluginActivationPending && <p>Last update included plugins. New agent sessions use the updated plugins.</p>}
+              <p>{settings.independentExecutions ? "Automatic updates run when you open the app. Agent runs continue." : "Automatic updates run when you open the app, after active tasks finish."}</p>
+              <p>Stable uses stable releases. Preview includes alpha, beta, and release candidates. Changing channel does not install or downgrade immediately.</p>
+              {checkedAt && Number.isFinite(checkedAt.getTime()) && <p>Last checked: <time dateTime={discovery!.checkedAt}>{checkedAt.toLocaleString()}</time></p>}
+            </SettingsHelp>
+          </SettingsCard>
+          {saving && <p role="status" className="px-3 text-xs text-muted-foreground"><Pending>Saving preferences…</Pending></p>}
+        </SettingsGroup>
       </>}
     </SettingsPanel>
   );

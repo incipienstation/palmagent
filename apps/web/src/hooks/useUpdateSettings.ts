@@ -87,16 +87,20 @@ async function request(operation?: UpdateAction) {
     catch { if (generation === epoch) stale = true; }
   } finally { if (generation === epoch) { action = null; publish(); } }
 }
-onUpdatesChanged(() => { void request(); });
 onCacheSessionReset(() => {
   epoch++; preference?.dispose(); preference = undefined; status = null; action = null; error = null; stale = false; refreshPending = false; publish();
 });
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
-export function useUpdateSettings() {
+export function useUpdateSettings(active: boolean) {
   const state = useSyncExternalStore(subscribe, () => snapshot);
-  useEffect(() => { void request(); }, []);
   useEffect(() => {
-    if (!state.monitoring) return;
+    if (!active) return;
+    const unsubscribe = onUpdatesChanged(() => { void request(); });
+    void request();
+    return unsubscribe;
+  }, [active]);
+  useEffect(() => {
+    if (!active || !state.monitoring) return;
     // A reconnect may reach the replacement before it commits its final receipt.
     // Follow that request with read-only status checks while this panel is visible.
     let stopped = false;
@@ -125,7 +129,7 @@ export function useUpdateSettings() {
     timer = setTimeout(refresh, delay);
     document.addEventListener("visibilitychange", refresh);
     return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", refresh); };
-  }, [state.monitoring]);
+  }, [active, state.monitoring]);
   return { ...state, migrate: () => request({ action: "migrate" }), reload: () => request({ action: "check" }), install: (version: string) => request({ action: "install", version }),
     change: (change: UpdateSettingsChange) => {
       if (action || !preference || status?.availability !== "available") return;

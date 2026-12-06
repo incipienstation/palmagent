@@ -193,10 +193,14 @@ test("app access checks once, foreground return checks again, and elapsed time n
 test("Settings checks the registry and requests the displayed update without enabling automatic updates", async ({ page }) => {
   const state = structuredClone(updateSettings) as UpdateSettingsStatus;
   const actions: unknown[] = [];
+  const firstRead = Promise.withResolvers<void>();
+  const check = Promise.withResolvers<void>();
   state.settings!.discovery!.targetVersion = "0.1.0-alpha.5";
   await page.route("**/api/settings/updates", async (route) => {
+    if (route.request().method() === "GET") await firstRead.promise;
     if (route.request().method() === "POST") {
       const action = route.request().postDataJSON(); actions.push(action);
+      if (action.action === "check") await check.promise;
       if (action.action === "install") state.settings!.pending = {
         id: "ddc3ac21-a723-4c89-b0ab-a21a4cdd9b4d", channel: "preview",
         currentVersion: "0.1.0-alpha.4", targetVersion: action.version, automatic: false,
@@ -205,11 +209,19 @@ test("Settings checks the registry and requests the displayed update without ena
     await route.fulfill({ json: state });
   });
   await openSettings(page);
+  const panel = page.getByRole("region", { name: "Updates", exact: true });
+  await expect(panel.getByRole("status")).toHaveText("Loading update settings…");
+  await expect(panel.getByRole("button", { name: "Check again" })).toHaveCount(0);
+  firstRead.resolve();
   await expect(page.getByText("Version 0.1.0-alpha.5 is available.")).toBeVisible();
   await page.getByRole("button", { name: "Check again", exact: true }).click();
+  await expect(panel.getByRole("status")).toHaveText("Checking…");
+  await expect(page.getByTestId("current-version")).toHaveText(state.currentVersion!);
+  await expect(panel.getByRole("button", { name: "Check again" })).toBeDisabled();
+  check.resolve();
   await expect.poll(() => actions).toContainEqual({ action: "check" });
   await page.getByRole("button", { name: "Update", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Update scheduled", exact: true })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Update", exact: true })).toHaveCount(0);
   await expect(page.getByText(/It will start after active tasks finish/)).toBeVisible();
   await expect(page.getByRole("switch", { name: "Automatic updates" })).not.toBeChecked();
   expect(actions).toContainEqual({ action: "install", version: "0.1.0-alpha.5" });
