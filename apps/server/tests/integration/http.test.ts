@@ -1955,9 +1955,9 @@ test("Pinky starts without a Space and reads the current cross-project index on 
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input),
   });
   const input = { clientRequestId: "da5986d8-3048-40a6-9e5e-9fa99519a5f3", agent: "codex", prompt: "Help me plan the day" };
-  assert.equal((await post(input)).status, 400);
-  assert.equal((await post({ ...input, repoId: "pinky-global" })).status, 400);
-  const response = await post({ ...input, origin: "pinky" });
+  assert.equal((await post(input, "/api/tasks")).status, 400);
+  assert.equal((await post({ ...input, repoId: "pinky-global" }, "/api/tasks")).status, 400);
+  const response = await post(input);
   assert.equal(response.status, 201);
   const { task } = await response.json();
   assert.match(task.taskId, /^p_/);

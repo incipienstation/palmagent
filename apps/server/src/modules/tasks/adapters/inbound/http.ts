@@ -5,7 +5,7 @@ import { attachmentBody } from "./attachment-body.js";
 import { ConversationStepDetailsQuerySchema, ExecutionRecordsQuerySchema, ConversationDetailsQuerySchema, ConversationContentQuerySchema } from "@palmagent/shared/requests";
 import { FILE_MEDIA_TYPE, AttachmentParamsSchema, SubmitMessageSchema, MessageActionSchema, CompactTaskSchema } from "@palmagent/shared";
 import { Hono } from "hono";
-import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, PinkyReminderSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
+import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreatePinkyThreadSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, PinkyReminderSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query, params } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
 import { TaskFileDownloadQuerySchema, TaskImageQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
@@ -15,7 +15,7 @@ export function taskRoutes({ service, admission, legacyThreads, legacyReceipt }:
   const app = new Hono();
   return app
     .get("/", query(TaskQuerySchema), (c) => c.json({ tasks: [...service.listTasks(c.req.valid("query").status), ...(legacyThreads?.() ?? [])] }, 200))
-    .post("/", attachmentBody(CreateTaskSchema), async (c) => {
+    .post("/", attachmentBody(legacyThreads ? CreatePinkyThreadSchema : CreateTaskSchema), async (c) => {
       const input = c.req.valid("json");
       const receipt = admitDuringUpdate(c, admission, { kind: "create", input });
       if (receipt) return receipt;

@@ -220,7 +220,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     } finally { finish(); }
   }
 
-  const preview = submission ?? accepted;
+  const preview = enabled ? submission ?? accepted : accepted;
   const message: PendingMessage | undefined = preview ? { id: preview.request.clientRequestId, version: 0, mode: "send",
     text: preview.request.prompt, imageOnly: preview.request.imageOnly, images: preview.request.images, skills: preview.request.skills,
     status: preview.status, error: preview.error } : undefined;
