@@ -8,7 +8,21 @@ description: Run Palmagent checks appropriate to the change scope before deliver
 For changed tests, review distinct risks and existing coverage under the
 [test selection policy](../plan/references/testing.md); record coverage decisions in the PR.
 
-After committing, use the Node version in `.nvmrc` before pushing the verified HEAD:
+Use the Node version in `.nvmrc`. Before opening an ordinary task PR into `develop`,
+bring the clean, committed task branch up to date and scan the resulting head before its
+first PR check starts.
+
+```bash
+git fetch --no-tags origin develop &&
+  base=$(git rev-parse FETCH_HEAD) &&
+  git merge --no-edit "$base" &&
+  node scripts/verify-local.mjs --base "$base"
+```
+
+Resolve any conflicts in the task worktree and repeat affected verification before pushing.
+For base-pinned work, use the owning workflow's exact SHA with `--base`.
+For verification-only requests and subsequent pushes to an open PR, run the normal
+outgoing scan. The merge queue handles later advances of `develop`.
 
 ```bash
 node scripts/verify-local.mjs
