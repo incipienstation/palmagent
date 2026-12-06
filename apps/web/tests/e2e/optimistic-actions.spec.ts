@@ -47,6 +47,8 @@ test("update preferences coalesce rapid input and serialize changes made during 
   await control.click(); await control.click(); await control.click();
   await expect(control).toBeChecked(); expect(calls).toHaveLength(0);
   await page.clock.runFor(251); await expect.poll(() => calls.length).toBe(1);
+  const progress = page.getByRole("status").filter({ hasText: "Saving preferences…" });
+  await expect(progress).toBeVisible();
   await control.click();
   await expect(control).not.toBeChecked();
   await page.getByRole("radio", { name: "Stable", exact: true }).click();
@@ -55,7 +57,7 @@ test("update preferences coalesce rapid input and serialize changes made during 
   delayed.release();
   await expect.poll(() => calls).toEqual([{ autoUpdate: true }, { autoUpdate: false }, { channel: "stable" }]);
   await expect(control).not.toBeChecked();
-  await expect(page.getByText("Saving…", { exact: true })).toBeHidden();
+  await expect(progress).toBeHidden();
 });
 
 test("routine switches are independent, debounce repeated clicks, and recover a failed toggle", async ({ page }) => {

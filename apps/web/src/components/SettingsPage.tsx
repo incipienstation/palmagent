@@ -154,7 +154,7 @@ function SettingsPanels({ section, link }: {
     </Pane>
     <Pane active={section === "spaces"}><RepoSettings /></Pane>
     <Pane active={section === "base-branches"}><SpaceSettings /></Pane>
-    <Pane active={section === "updates"}><UpdateSettings /></Pane>
+    <Pane active={section === "updates"}><UpdateSettings active={section === "updates"} /></Pane>
     <Pane active={section === "accounts"}>{section === "accounts" && <CodingAccounts />}</Pane>
     <Pane active={section === "security"}>{section === "security" && <SecuritySettings />}</Pane>
     <Pane active={section === "metrics"}><TelemetrySettings {...metrics} /></Pane>
