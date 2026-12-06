@@ -35,9 +35,11 @@ try {
   if (!interrupted && process.exitCode === 0) {
     harness = await createWebHarness();
     outputDir = join(webDir, 'test-results', harness.runId);
-    if (!interrupted) process.exitCode = await run([require.resolve('@playwright/test/cli'), 'test', ...args], {
+    const browserEnv = {
       ...process.env, E2E_BASE_URL: harness.urls[0], E2E_STATEFUL_URL: harness.urls[1], E2E_OUTPUT_DIR: outputDir,
-    });
+    };
+    if (values.shard?.endsWith('/4')) browserEnv.PWTEST_SHARD_WEIGHTS ??= '1:1:1:1';
+    if (!interrupted) process.exitCode = await run([require.resolve('@playwright/test/cli'), 'test', ...args], browserEnv);
   }
 } finally {
   await harness?.close();
