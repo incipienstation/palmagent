@@ -108,6 +108,13 @@ for (const forcedColors of ["none", "active"] as const) test(`Composer overlay s
   await input.press("y");
   await expect(input).toHaveValue(`${draft}y`);
   await expect.poll(() => input.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(24);
+  await input.fill("");
+  await expect(input).toHaveCSS("height", "56px");
+  await expect(bar).toBeHidden();
+  await input.blur();
+  await expect(input).toHaveCSS("height", "44px");
+  await input.fill(draft);
+  await expect(bar).toBeVisible();
   await input.fill("Short draft");
   await expect(bar).toBeHidden();
   await assertViewportLocked(page);
