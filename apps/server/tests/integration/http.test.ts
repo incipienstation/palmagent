@@ -1925,13 +1925,14 @@ test("a Pinky thread retains one reminder across reload, rescheduling and cancel
   f.service.deliverPinkyReminders(due + 1);
   f.service.deliverPinkyReminders(due + 2);
   assert.equal(pushed.mock.callCount(), 1);
+  assert.deepEqual(f.db.recentPinkyNotes("thread").map(note => note.text), ["You asked me to bring this conversation back. What would you like to do next?"]);
   assert.deepEqual(pushed.mock.calls[0].arguments, [
     { title: "Pinky reminder", body: task.prompt, taskId: "thread", url: "/#/pinky/thread" }, "device",
   ]);
   assert.equal((await write("thread", due)).status, 200);
   assert.equal((await write("thread", null)).status, 200);
   assert.equal(f.db.getTask("thread")?.pinkyReminderAt, undefined);
-  assert.deepEqual(f.db.claimDuePinkyReminders(due), []);
+  assert.deepEqual(f.db.duePinkyReminders(due), []);
 });
 
 test("Pinky starts without a Space and reads the current cross-project index on later turns", async t => {
@@ -1996,6 +1997,25 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   const retry = await post({ ...input, origin: "pinky" });
   assert.equal((await retry.json()).task.taskId, task.taskId);
   assert.equal(starts.length, 3);
+  complete();
+  await new Promise(resolve => setImmediate(resolve));
+  const homeRequest = () => post({ agent: "codex" }, "/api/pinky/home");
+  const home = (await (await homeRequest()).json()).task;
+  assert.match(home.taskId, /^p_home_/);
+  assert.equal(home.prompt, "");
+  assert.equal((await (await homeRequest()).json()).task.taskId, home.taskId);
+  const now = Date.now() + 8 * 86400_000;
+  f.pinky!.service.deliverPinkySuggestion(now);
+  f.pinky!.service.deliverPinkySuggestion(now + 30_000);
+  const notes = f.pinky!.service.taskHistory(home.taskId).events.map(row => row.event).filter(event => event.kind === "assistant_text");
+  assert.equal(notes.length, 2);
+  assert.match(notes[1].payload.text, /notes.txt.*quiet for a week/s);
+  assert.equal(starts.length, 3);
+  assert.equal(f.db.getTask(home.taskId), undefined);
+  const reply = await post({ clientMessageId: "798ecea1-3375-40c9-a557-75b92e2f1415", mode: "send", text: "Yes, pick it up", expectedRunId: null },
+    "/api/pinky/threads/" + home.taskId + "/messages");
+  assert.equal(reply.status, 202);
+  assert.match(starts[3].prompt, /notes.txt.*Yes, pick it up/s);
   complete();
   await new Promise(resolve => setImmediate(resolve));
 });

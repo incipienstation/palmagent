@@ -323,9 +323,25 @@ setPinkyReminder(id: string, at: number | null, endpoint?: string) {
       ON CONFLICT(task_id) DO UPDATE SET due_at=excluded.due_at, endpoint=excluded.endpoint, announced=0`).run(id, at, endpoint ?? null);
   }
 
-claimDuePinkyReminders(now: number): { id: string; endpoint: string | null }[] {
-    return this.db.prepare(`UPDATE pinky_reminders SET announced=1 WHERE announced=0 AND due_at<=?
-      RETURNING task_id AS id, endpoint`).all(now) as { id: string; endpoint: string | null }[];
+duePinkyReminders(now: number) {
+    return this.db.prepare("SELECT task_id AS id, endpoint, due_at AS dueAt FROM pinky_reminders WHERE announced=0 AND due_at<=?")
+      .all(now) as { id: string; endpoint: string | null; dueAt: number }[];
+  }
+
+acknowledgePinkyReminder(id: string, dueAt: number) {
+    return this.db.prepare("UPDATE pinky_reminders SET announced=1 WHERE task_id=? AND due_at=? AND announced=0").run(id, dueAt).changes > 0;
+  }
+
+hasSessionImport(id: string, source: string) {
+    return !!this.db.prepare("SELECT 1 FROM session_imports WHERE task_id=? AND source_id=?").get(id, source);
+  }
+
+recentPinkyNotes(id: string, suggestionsOnly = false): { text: string; ts: number }[] {
+    const rows = this.db.prepare(`SELECT json_extract(payload_json, '$.text') AS text, ts FROM events WHERE task_id=? AND kind='assistant_text'
+      AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*'
+      ${suggestionsOnly ? "AND json_extract(payload_json, '$.messageId') != 'pinky-note:welcome' AND json_extract(payload_json, '$.messageId') NOT GLOB 'pinky-note:reminder:*'" : ""}
+      ORDER BY seq DESC LIMIT ?`).all(id, suggestionsOnly ? 1 : 4) as { text: string; ts: number }[];
+    return rows.reverse();
   }
 
 insertTask(t: TaskState) {

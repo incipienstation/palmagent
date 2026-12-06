@@ -10,9 +10,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-export function ArchiveTaskDialog({ triggerRef, disabled, onArchive, onClose }: {
+export function ArchiveTaskDialog({ triggerRef, disabled, onArchive, onClose, subject }: {
   triggerRef: RefObject<HTMLButtonElement | null>;
   disabled: boolean;
+  subject?: string;
   onArchive: () => void;
   onClose: () => void;
 }) {
@@ -23,7 +24,7 @@ export function ArchiveTaskDialog({ triggerRef, disabled, onArchive, onClose }: 
         triggerRef.current?.focus({ preventScroll: true });
       }}>
         <AlertDialogHeader>
-          <AlertDialogTitle>Archive this task?</AlertDialogTitle>
+          <AlertDialogTitle>{subject ? `Archive “${subject}”?` : "Archive this task?"}</AlertDialogTitle>
           <AlertDialogDescription>
             Archiving removes the task from your inbox and deletes its git worktree. You won't be
             able to send further turns.

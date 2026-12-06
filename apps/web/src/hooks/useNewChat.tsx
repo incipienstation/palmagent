@@ -281,5 +281,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         </DrawerFooter>
       </DrawerContent>
     </Drawer></>;
-  return { composer, workspace, notices, picker, delivery, preview };
+  const pinkySettings = account ? { agent, accountId: account.id, permission, model: model === DEFAULT_OPTION ? undefined : model,
+    effort: effort === DEFAULT_OPTION ? undefined : effort } : undefined;
+  return { composer, workspace, notices, picker, delivery, preview, pinkySettings };
 }

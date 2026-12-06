@@ -187,6 +187,7 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
       }
       return response.blob();
     },
+    openPinkyHome: (json: import("@palmagent/shared").PinkyHomeRequest) => write<{ task: TaskState }>(() => client.pinky.home.$post({ json })).then(r => r.task),
     listPinkyThreads: (signal?: AbortSignal) => read(() => client.pinky.threads.$get({ query: {} }, requestOptions(signal)), signal).then(r => r.tasks),
     listTasks: (status?: TaskStatus) => read(() => client.tasks.$get({ query: { status } })).then((r) => r.tasks),
     taskHistory: (id: string, before?: number, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false) => read(() => conversation(id).history.$get({

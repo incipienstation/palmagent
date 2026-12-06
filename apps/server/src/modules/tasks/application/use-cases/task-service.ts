@@ -7,6 +7,7 @@ import type { TaskUsageReader } from "../ports/outbound/usage.js";
 import type { MessageTiming } from "../ports/outbound/message-timing.js";
 import { recoverTaskExecutions } from "./recover-tasks.js";
 import { TaskExecution } from "./task-execution.js";
+import { pinkySuggestions, suggestionText } from "../../domain/pinky-suggestions.js";
 import { turnFailed, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskUseCases } from "../ports/inbound/task-use-cases.js";
 import { AGENT_KINDS, AGENT_HOOK_STOPPED, isClosedTaskStatus, compactUnavailableReason, type CompactTaskRequest } from "@palmagent/shared";
@@ -17,7 +18,7 @@ import type { SubmitMessage, MessageAction, MessageSettings } from "@palmagent/s
 import type {
   DispatchSessionRequest, SessionHandoffResponse, AgentKind, AgentUsage, AnswerRequest, CreateRepoRequest, UpdateRepoRequest, CreateTaskRequest, InputAttachment, PrRef, QuestionRequest, Repo, SteerResponse, TaskState, TaskStatus,
 } from "@palmagent/shared";
-import { PINKY_WORKSPACE_ID, DEFAULT_PERMISSION, receiptFromImagePath, taskTitle } from "@palmagent/shared";
+import { isPinkyHome, type PinkyHomeRequest, PINKY_WORKSPACE_ID, DEFAULT_PERMISSION, receiptFromImagePath, taskTitle } from "@palmagent/shared";
 import { decodeBase64 } from "../../../../kernel/binary.js";
 import { ImageDeliveryReceipts } from "../attachments/image-delivery.js";
 import { extractOutputImages, toolImagePayload } from "../attachments/output-images.js";
@@ -204,7 +205,8 @@ export class TaskService implements PrStatusSink {
     return this.activityReader.activityDetails(taskId, from, through);
   }
 
-  pinkySource?: Pick<TaskService, "listRepos" | "listTasks">;
+  pinkySource?: Pick<TaskService, "listRepos" | "pinkyProjects">;
+  pinkyProjects(): TaskState[] { return [...this.cache.values()].filter(task => !task.origin); }
   listPinkyThreads(): TaskState[] { return [...this.cache.values()].filter(task => task.origin === "pinky"); }
   private shuttingDown = false;
   sharedSessions?: SharedSessionConnector;
@@ -388,14 +390,14 @@ export class TaskService implements PrStatusSink {
       pinkyContext: task => {
         const source = this.pinkySource ?? this;
         const spaces = source.listRepos().map(({ id, name, path }) => ({ id, name, path }));
-        const tasks = source.listTasks().filter(other => !other.origin).map(other => ({
+        const tasks = source.pinkyProjects().map(other => ({
           title: taskTitle(other), space: other.repoId, status: other.status, updatedAt: other.lastActivityAt,
           url: "/#/task/" + encodeURIComponent(other.taskId), directory: other.worktreePath,
         }));
         const index = this.nativeSession.writePinkyIndex(task.taskId, { spaces, tasks });
         const directories = spaces.map(space => space.path);
         if (task.repoId !== PINKY_WORKSPACE_ID) directories.push(this.nativeSession.pinkyWorkspace(task.taskId));
-        return { index, directories };
+        return { index, directories, recentNotes: this.db.recentPinkyNotes(task.taskId).map(note => note.text) };
       },
       restarting: id => this.steerRestart.has(id),
       startRetained: retainedTurns && ((task, runId) => {
@@ -563,11 +565,34 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
+  private postPinkyMessage(task: TaskState, key: string, text: string, now: number): void {
+    const messageId = "pinky-note:" + key;
+    if (this.db.hasSessionImport(task.taskId, messageId)) return;
+    const rows = this.db.importSessionEvents(task, [{ kind: "assistant_text", agent: task.agent, taskId: task.taskId,
+      ts: now, payload: { text, phase: "final", messageId } }], [messageId]);
+    if (!rows.length) return;
+    task.lastActivityAt = now;
+    for (const row of rows) this.hub.emitEvent(row);
+    this.broadcastTask(task.taskId);
+  }
+
+  deliverPinkySuggestion(now: number, home = this.listPinkyThreads().find(t => isPinkyHome(t.taskId) && !isClosedTaskStatus(t.status))): void {
+    if (!this.pinkySource || !home || home.status !== "idle" || this.updating) return;
+    const recent = this.db.recentPinkyNotes(home.taskId, true).at(-1);
+    if (recent && now - recent.ts < 3_600_000) return;
+    const suggestion = pinkySuggestions(this.pinkySource.pinkyProjects(), now)
+      .find(item => !this.db.hasSessionImport(home.taskId, "pinky-note:" + item.key));
+    if (suggestion) this.postPinkyMessage(home, suggestion.key, suggestionText(suggestion), now);
+    else if (!this.db.eventCursor(home.taskId)) this.postPinkyMessage(home, "welcome",
+      "What would you like to pick up today? I can find unfinished work or research an idea for one of your projects.", now);
+  }
+
   deliverPinkyReminders(now: number): void {
-    for (const { id, endpoint } of this.db.claimDuePinkyReminders(now)) {
+    for (const { id, endpoint, dueAt } of this.db.duePinkyReminders(now)) {
       const task = this.cache.get(id);
-      if (!task || isClosedTaskStatus(task.status)) continue;
-      this.broadcastTask(id);
+      if (task && !isClosedTaskStatus(task.status)) this.postPinkyMessage(task, "reminder:" + dueAt,
+        "You asked me to bring this conversation back. What would you like to do next?", now);
+      if (!this.db.acknowledgePinkyReminder(id, dueAt) || !task || isClosedTaskStatus(task.status)) continue;
       if (endpoint) this.push?.notify({ title: "Pinky reminder", body: headline(task), taskId: id, url: `/#/pinky/${encodeURIComponent(id)}` }, endpoint);
     }
   }
@@ -1032,7 +1057,17 @@ export class TaskService implements PrStatusSink {
     return this.getTask(id);
   }
 
-  createTask(req: CreateTaskRequest): TaskState {
+  openPinkyHome(input: PinkyHomeRequest): TaskState {
+    if (!this.pinkySource) throw badRequest("Open Pinky from its own room.");
+    const existing = this.listPinkyThreads().find(task => isPinkyHome(task.taskId) && !isClosedTaskStatus(task.status));
+    const task = existing ?? this.createConversation({ ...input, repoId: PINKY_WORKSPACE_ID, origin: "pinky", title: "Pinky", prompt: "" }, "p_home_" + this.ids.uuid());
+    this.deliverPinkySuggestion(Date.now(), task);
+    return task;
+  }
+
+  createTask(req: CreateTaskRequest): TaskState { return this.createConversation(req); }
+
+  private createConversation(req: CreateTaskRequest, homeId?: string): TaskState {
     const existing = this.createdTask(req);
     if (existing) return existing;
     if (Boolean(this.pinkySource) !== (req.origin === "pinky")) throw badRequest("Use the conversation’s own room.");
@@ -1040,8 +1075,8 @@ export class TaskService implements PrStatusSink {
     this.assertTaskAdmission();
     if (!AGENT_KINDS.includes(req?.agent)) throw badRequest("Unknown task agent");
     const images = sanitizeImages(req.images);
-    if (!req.prompt.trim() && !images?.length && !req.skills?.length) throw badRequest("prompt is required");
-    const taskId = requestedId ?? this.ids.next(this.pinkySource ? "p" : "t");
+    if (!homeId && !req.prompt.trim() && !images?.length && !req.skills?.length) throw badRequest("prompt is required");
+    const taskId = homeId ?? requestedId ?? this.ids.next(this.pinkySource ? "p" : "t");
     const repo = req.origin === "pinky"
       ? { id: PINKY_WORKSPACE_ID, path: this.nativeSession.pinkyWorkspace(taskId), name: "Pinky", vcs: "none" as const, defaultBaseRef: "", createdAt: 0 }
       : this.spaces.findRepo(req.repoId);
@@ -1070,7 +1105,7 @@ export class TaskService implements PrStatusSink {
       origin: req.origin,
       prompt: req.prompt,
       skills,
-      status: "queued",
+      status: homeId ? "idle" : "queued",
       interrupted: false,
       sessionControl: { owner: "palmagent", home, accountId: account.id, accountName: account.name, authoredPrompt: req.authoredText || (!req.prompt ? true : undefined), transcript: "", cursor: 0, prefixHash: this.nativeSession.emptyTranscriptHash },
       branch: wt?.branch,
@@ -1086,6 +1121,7 @@ export class TaskService implements PrStatusSink {
     this.cache.set(taskId, task);
     this.hub.emitReadChange({ type: "read-change", usage: true });
     this.broadcastTask(task.taskId);
+    if (homeId) return task;
     // Emit the dispatch prompt into the event log (like followup/steer) so the
     // task view renders it from the live stream, not just the inbox snapshot —
     // otherwise opening a fresh task before its snapshot lands shows no prompt.

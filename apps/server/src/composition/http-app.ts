@@ -9,8 +9,8 @@ import { terminalRoutes } from "../modules/terminals/adapters/inbound/http.js";
 import { Hono } from "hono";
 import { authBudget } from "../platform/http/auth-budget.js";
 import { bodyLimit } from "hono/body-limit";
-import { ModelCatalogQuerySchema, StreamQuerySchema } from "@palmagent/shared/requests";
-import { query } from "../platform/http/input.js";
+import { ModelCatalogQuerySchema, PinkyHomeSchema, StreamQuerySchema } from "@palmagent/shared/requests";
+import { jsonBody, query } from "../platform/http/input.js";
 import { securityHeaders, versionHeader, authenticate, requireCurrentClient, requestAdmission } from "../platform/http/middleware.js";
 import { SkillContextSchema } from "@palmagent/shared";
 import { AGENT_CLI_COMPATIBILITY } from "@palmagent/shared";
@@ -75,6 +75,7 @@ export function createApp(deps: HttpDependencies, view?: import("hono").Middlewa
     .route("/api/terminals", terminalRoutes(deps))
     .route("/api/tasks", taskRoutes(deps))
     .use("/api/pinky/*", async (c, next) => deps.pinky ? next() : c.json({ error: "Pinky unavailable" }, 503))
+    .post("/api/pinky/home", jsonBody(PinkyHomeSchema), c => c.json({ task: deps.pinky!.service.openPinkyHome(c.req.valid("json")) }))
     .route("/api/pinky/threads", taskRoutes({ service: deps.pinky?.service ?? service, legacyThreads: () => service.listPinkyThreads(),
       legacyReceipt: input => input.origin === "pinky" && input.repoId !== PINKY_WORKSPACE_ID ? service.createdTask(input) : undefined }))
     .route("/api/settings/accounts", taskAccountRoutes(deps))

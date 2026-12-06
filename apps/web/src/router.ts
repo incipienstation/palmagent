@@ -11,7 +11,7 @@ export { navigate, goBack, goBackTo } from "./navigation";
 //   #/enroll/:token     passkey enrollment (host-CLI-minted link)
 export type Route =
   | { name: "inbox" }
-  | { name: "pinky" }
+  | { name: "pinky"; fresh?: true }
   | { name: "spaces" }
   | { name: "space"; repoId: string }
   | { name: "terminals"; repoId?: string; taskId?: string }
@@ -25,6 +25,7 @@ export type Route =
 
 function parse(hash: string): Route {
   const path = hash.replace(/^#/, "") || "/";
+  if (path === "/pinky/new") return { name: "pinky", fresh: true };
   const pinky = /^\/pinky\/([^/]+)$/.exec(path);
   if (pinky) return { name: "task", id: decodeURIComponent(pinky[1]), pinky: true };
   if (path === "/pinky") return { name: "pinky" };
