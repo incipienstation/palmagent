@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { constants, type Stats } from "node:fs";
-import { open, realpath, type FileHandle } from "node:fs/promises";
+import { closeSync, constants, fstatSync, openSync, readSync, realpathSync, type Stats } from "node:fs";
+import { open, type FileHandle } from "node:fs/promises";
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import type { TaskFileDetails } from "@palmagent/shared";
 import { ApplicationError } from "../../../../kernel/errors.js";
@@ -16,11 +16,28 @@ const inside = (root: string, path: string) => {
 const MAX_TEXT_BYTES = 1024 * 1024;
 const MAX_VISUALIZATION_BYTES = 5 * 1024 * 1024;
 
-export async function readTaskImage(cwd: string | undefined, path: string, nativeSession?: PreviewSession) {
-  const bytes = await readPreview(cwd, path, "image", nativeSession);
-  const mediaType = rasterMediaType(bytes);
-  if (!mediaType) throw new ApplicationError("unsupported_media_type", "Preview supports PNG, JPEG, GIF, and WebP images");
-  return { bytes, mediaType };
+export function readTaskImage(cwd: string | undefined, path: string, nativeSession?: PreviewSession) {
+  // Acquire the bytes before the reply can be published and its workspace cleaned up.
+  const target = taskFileTarget(cwd, path, "Image", nativeSession);
+  let fd: number;
+  try { fd = openSync(target.file, flags); } catch { throw unavailable("Image"); }
+  try {
+    const stat = fstatSync(fd);
+    checkOpenedFile(target, fd, stat);
+    if (stat.size > MAX_IMAGE_BYTES) throw new ApplicationError("payload_too_large", `Image exceeds the ${MAX_IMAGE_BYTES / (1024 * 1024)} MB preview limit`);
+    const bytes = Buffer.alloc(stat.size + 1);
+    let length = 0;
+    while (length < bytes.length) {
+      const count = readSync(fd, bytes, length, bytes.length - length, null);
+      if (!count) break;
+      length += count;
+    }
+    if (length !== stat.size) throw new ApplicationError("conflict", "Image changed while loading");
+    const image = bytes.subarray(0, length);
+    const mediaType = rasterMediaType(image);
+    if (!mediaType) throw new ApplicationError("unsupported_media_type", "Preview supports PNG, JPEG, GIF, and WebP images");
+    return { bytes: image, mediaType };
+  } finally { closeSync(fd); }
 }
 
 export async function readTaskFile(cwd: string | undefined, path: string) {
@@ -87,9 +104,9 @@ export function readTaskVisualization(cwd: string | undefined, path: string, nat
   return readPreview(cwd, path, "visualization", nativeSession);
 }
 
-async function readPreview(cwd: string | undefined, path: string, kind: "image" | "visualization" | "file", nativeSession?: PreviewSession) {
-  const limit = { image: MAX_IMAGE_BYTES, visualization: MAX_VISUALIZATION_BYTES, file: MAX_TEXT_BYTES }[kind];
-  const label = { image: "Image", visualization: "Visualization", file: "File" }[kind];
+async function readPreview(cwd: string | undefined, path: string, kind: "visualization" | "file", nativeSession?: PreviewSession) {
+  const limit = { visualization: MAX_VISUALIZATION_BYTES, file: MAX_TEXT_BYTES }[kind];
+  const label = { visualization: "Visualization", file: "File" }[kind];
   const { handle, stat, openedFile } = await openTaskFile(cwd, path, label, nativeSession);
   try {
     if (stat.size > limit) throw new ApplicationError("payload_too_large", `${label} exceeds the ${limit / (1024 * 1024)} MB preview limit`);
@@ -112,33 +129,43 @@ async function readBytes(handle: FileHandle, size: number, label: string) {
   return buffer.subarray(0, length);
 }
 
-async function openTaskFile(cwd: string | undefined, path: string, label: string, nativeSession?: PreviewSession) {
-  const unavailable = () => new ApplicationError("not_found", `${label} unavailable in this task's directories`);
-  if (!cwd) throw unavailable();
+const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+const unavailable = (label: string) => new ApplicationError("not_found", `${label} unavailable in this task's directories`);
+
+function taskFileTarget(cwd: string | undefined, path: string, label: string, nativeSession?: PreviewSession) {
+  if (!cwd) throw unavailable(label);
   try {
-    const file = await realpath(resolve(cwd, path));
-    let root = await realpath(cwd).catch(() => undefined);
+    const file = realpathSync(resolve(cwd, path));
+    let root: string | undefined;
+    try { root = realpathSync(cwd); } catch { /* Session output can outlive the checkout. */ }
     if (!root || !inside(root, file)) {
-      if (!nativeSession) throw unavailable();
-      const home = await realpath(nativeSession.home);
-      root = sessionOutputPath({ ...nativeSession, home }, cwd);
-      // A redirected session directory must not grant access to another session or home files.
-      if (!inside(root, file) || await realpath(root) !== root) throw unavailable();
+      if (!nativeSession) throw unavailable(label);
+      root = sessionOutputPath({ ...nativeSession, home: realpathSync(nativeSession.home) }, cwd);
+      if (!inside(root, file) || realpathSync(root) !== root) throw unavailable(label);
     }
-    const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-    try {
-      const stat = await handle.stat();
-      if (!stat.isFile()) throw unavailable();
-      // Check the opened descriptor too on Linux, closing directory-swap races.
-      const openedFile = process.platform === "linux" ? await realpath(`/proc/self/fd/${handle.fd}`) : file;
-      if (!inside(root, openedFile)) throw unavailable();
-      return { handle, stat, openedFile };
-    } catch (error) {
-      await handle.close();
-      throw error;
-    }
-  } catch (error) {
-    if (error instanceof ApplicationError) throw error;
-    throw unavailable();
+    return { file, root, label };
+  } catch { throw unavailable(label); }
+}
+
+function checkOpenedFile(target: ReturnType<typeof taskFileTarget>, fd: number, stat: Stats) {
+  const openedFile = process.platform === "linux" ? realpathSync(`/proc/self/fd/${fd}`) : target.file;
+  if (!stat.isFile() || !inside(target.root, openedFile)) throw unavailable(target.label);
+  return openedFile;
+}
+
+async function openTaskFile(cwd: string | undefined, path: string, label: string, nativeSession?: PreviewSession) {
+  const target = taskFileTarget(cwd, path, label, nativeSession);
+  const handle = await open(target.file, flags).catch(() => { throw unavailable(label); });
+  try {
+    const stat = await handle.stat();
+    return { handle, stat, openedFile: checkOpenedFile(target, handle.fd, stat) };
+  } catch {
+    await handle.close();
+    throw unavailable(label);
   }
 }
+
+export const taskPreviews = {
+  inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile,
+  readImage: readTaskImage, readVisualization: readTaskVisualization,
+};

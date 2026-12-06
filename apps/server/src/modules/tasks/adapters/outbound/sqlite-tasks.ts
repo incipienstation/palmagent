@@ -1,6 +1,7 @@
 import type { TaskRecordSource } from "../../application/ports/outbound/record-source.js";
 import type { TaskEventBatches, BatchProjection, ImportChange, ImportMarker, SessionImport, ProviderLine } from "../../application/ports/outbound/event-batches.js";
 import { createHash } from "node:crypto";
+import { replyImagePaths } from "./reply-image-paths.js";
 import { ConversationHistory } from "./conversation-history.js";
 import { projectContextUsage } from "./context-usage.js";
 import { projectConfirmedPrs } from "../../domain/pr-projection.js";
@@ -401,6 +402,16 @@ setProviderTitle(id: string, title: string | undefined, firstPrompt?: string) {
 
 setTaskTitle(id: string, title: string, now: number) {
     this.db.prepare("UPDATE tasks SET title = ?, updated_at = ? WHERE id = ?").run(title, now, id);
+  }
+
+// Use the complete projected message and its original key even when the link spans
+// several provider deltas or the visible reply was synthesized from a result.
+revisedReplyImages(taskId: string, from: number, through: number) {
+    const replies = this.db.prepare(`SELECT seq AS key, json_extract(body_json, '$.item.text') AS text FROM conversation_rows
+      WHERE task_id = ? AND revision BETWEEN ? AND ? AND instr(body_json, '[') > 0
+        AND json_extract(body_json, '$.type') = 'message' AND json_extract(body_json, '$.item.kind') = 'assistant_text'`)
+      .all(taskId, from, through) as { key: number; text: string }[];
+    return replies.flatMap(({ key, text }) => Array.from(replyImagePaths(text), path => ({ key, path })));
   }
 
 appendAgentEvents(taskId: string, events: AgentEvent[], rawSeq?: number, provider?: ProviderLine): EventRow[] {

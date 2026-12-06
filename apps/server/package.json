@@ -28,6 +28,8 @@
     "@xterm/headless": "^6.0.0",
     "better-sqlite3": "^13.0.3",
     "hono": "^4.13.18",
+    "mdast-util-from-markdown": "2.0.3",
+    "mdast-util-to-hast": "13.2.1",
     "node-pty": "^1.1.0",
     "tar": "8.0.2",
     "web-push": "^3.6.7",

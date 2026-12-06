@@ -14,6 +14,7 @@ import { Hub } from "../../src/platform/events/hub.js";
 import { InProcessBackend } from "../../src/modules/agents/adapters/outbound/inproc-backend.js";
 import { LocalNativeSessionAdapter } from "../../src/modules/tasks/adapters/outbound/native-session-adapter.js";
 import { LocalRepositoryPaths } from "../../src/modules/spaces/adapters/outbound/repository-paths.js";
+import { taskPreviews } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
 import { stageImageFile } from "../../src/modules/tasks/adapters/outbound/image-delivery.js";
 import { NodeIdentifierGenerator } from "../../src/platform/process/id-generator.js";
 import { ProcessSupervisor } from "../../src/modules/agents/adapters/outbound/supervisor.js";
@@ -45,12 +46,12 @@ async function setup(t: test.TestContext, preview = false) {
   let unavailable = false, ack: "delivered" | "unknown" | "rejected" = "delivered", interruptCount = 0, opens = 0;
   const events: SharedSessionEvent[] = [];
   let taskId = "";
-  const event = (key: string, kind: "assistant_text" | "result" | "tool_result" | "status" | "error", payload: any) => events.push({ key, event: { taskId, sessionId, kind, payload } });
+  const event = (key: string, kind: "assistant_text" | "output_image" | "result" | "tool_result" | "status" | "error", payload: any) => events.push({ key, event: { taskId, sessionId, kind, payload } });
   const services: ReturnType<typeof createTaskService>[] = [];
   const make = async () => {
     const backend = new InProcessBackend();
     backend.agentRunner = () => { throw new Error("A shared session must not start a second writer"); };
-    const service = createTaskService(db, new Hub(), new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db), new LocalRepositoryPaths(), native, new NodeIdentifierGenerator());
+    const service = createTaskService(db, new Hub(), new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db), new LocalRepositoryPaths(), native, new NodeIdentifierGenerator(), undefined, undefined, undefined, taskPreviews);
     service.sharedSessions = { connect: async request => {
       opens++; taskId = request.taskId;
       const connection: SharedSessionConnection = {
@@ -109,6 +110,33 @@ test("shared tool input_image output is visible and deduplicated across reconnec
   const restarted = await f.make();
   await f.refresh(restarted);
   assert.equal(rows().length, 2);
+});
+
+test("replies retain the linked and generated image versions before any preview opens", { skip: process.platform !== "linux" }, async t => {
+  const f = await setup(t), id = f.task.taskId, cwd = f.task.worktreePath!;
+  const name = "result 1.png", path = join(cwd, name);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=", "base64");
+  const revised = Buffer.concat([png, Buffer.from("revision")]);
+  writeFileSync(path, png);
+  writeFileSync(join(cwd, "example.png"), png);
+  f.event("reply", "assistant_text", { messageId: "reply", text: "See [screenshot](result%20" });
+  await f.refresh();
+  f.event("reply", "assistant_text", { messageId: "reply", text: "See [screenshot](result%201.png) and the example `![sample](example.png)`." });
+  await f.refresh();
+  writeFileSync(path, revised);
+  f.event("generated", "output_image", { source: "message", path });
+  f.event("next", "assistant_text", { messageId: "next", text: "![updated][shot]\n\n[shot]: result%201.png" });
+  await f.refresh();
+  rmSync(path);
+  rmSync(join(cwd, "example.png"));
+  const rows = f.db.eventsAfterSeq(id, 0);
+  const replies = rows.filter(row => row.event.kind === "assistant_text");
+  const first = replies[0].seq, second = replies.at(-1)!.seq;
+  const generated = rows.find(row => row.event.kind === "output_image")!.seq;
+  assert.deepEqual((await f.service.readTaskImage(id, name, first)).bytes, png);
+  assert.deepEqual((await f.service.readTaskImage(id, name, second)).bytes, revised);
+  assert.deepEqual((await f.service.readTaskImage(id, path, generated)).bytes, revised);
+  await assert.rejects(f.service.readTaskImage(id, "example.png", first), /unavailable/);
 });
 
 test("dispatch joins the live writer; browser input, questions and stop use that connection", { skip: process.platform !== "linux" }, async t => {
