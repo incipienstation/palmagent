@@ -10,6 +10,8 @@ Guidance for coding agents maintaining the Palmagent repository.
   previews or images that must be attached before source cleanup, see the
   [deliver-image skill](skills/deliver-image/SKILL.md).
 - Write human-facing guidance in `README.md` or `docs/`; keep agent workflow in `AGENTS.md` and skills.
+- Route recurring workflow feedback that applies to other workers through
+  [garden](.harness/skills/garden/SKILL.md) into the shared harness.
 - For consequential design choices, consult the [decision index](docs/decisions/README.md).
   Use the [adr skill](.harness/skills/adr/SKILL.md) to write or review a record.
 - For backend changes, follow the [architecture policy](docs/ARCHITECTURE.md) for module and layer

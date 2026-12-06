@@ -9,6 +9,15 @@ Audit read-only unless cleanup is authorized. Propose scoped removals of redunda
 preserving distinct requirements and unresolved decisions. Age or missing implementation does not
 make a requirement obsolete. Apply approved cleanup through [plan](../plan/SKILL.md).
 
+## Recurring workflow feedback
+
+When a user asks for a recurring practice, decide whether it applies to other workers. Put shared
+rules in the owning skill, with a short AGENTS.md route only when needed for discovery; automate
+deterministic checks in existing helpers where useful. A conversational promise or personal memory
+does not implement a shared rule. Keep personal preferences separate, and do not save memory unless
+explicitly requested. For authorized harness changes, inspect existing behavior, add only the missing
+requirement, and verify and ship it through the implementation workflow.
+
 ## Skill sources
 
 For skill authoring or edits, use these canonical sources:
