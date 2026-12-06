@@ -216,6 +216,14 @@ jobs:
         with:
           name: candidate-common-${{ inputs.commit || github.sha }}-${{ github.run_attempt }}
           path: build/pkg
+      - name: Seed the PR dependency cache from the clean build
+        if: github.ref == 'refs/heads/develop'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        continue-on-error: true
+        with:
+          shared-key: native-${{ matrix.runner }}-${{ hashFiles('scripts/build-daemon.mjs', 'scripts/lib/native-toolchain.mjs', 'rust-toolchain.toml') }}
+          cache-bin: false
+          lookup-only: true
       - name: Build native binaries and the portable runtime on the glibc baseline
         env:
           PALMAGENT_NATIVE_PLATFORM: linux-${{ matrix.arch }}
