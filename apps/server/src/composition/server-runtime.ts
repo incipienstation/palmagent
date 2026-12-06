@@ -23,7 +23,7 @@ import { createAttachmentStorage } from "./attachments.js";
 import { SkillDiscovery } from "../modules/agents/adapters/outbound/skills.js";
 import { VoiceSessions } from "../modules/agents/adapters/outbound/voice.js";
 import { CodexSideChats } from "../modules/agents/adapters/outbound/side-chat.js";
-import { downloadTaskFile, inspectTaskFile, readTaskFile, readTaskImage, readTaskVisualization } from "../modules/tasks/adapters/outbound/task-previews.js";
+import { taskPreviews } from "../modules/tasks/adapters/outbound/task-previews.js";
 import { config, validateConfig } from "./config.js";
 import { Db } from "./database.js";
 import { ExecutionBackend } from "../modules/agents/adapters/outbound/execution-client.js";
@@ -106,7 +106,7 @@ export async function createRuntime(runtimeLease: number) {
       push, () => isUpdateMaintenance(config.dbPath), {
       model: { claude: config.claudeModel, codex: config.codexModel },
       effort: { claude: config.claudeEffort, codex: config.codexEffort },
-    }, { inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile, readImage: readTaskImage, readVisualization: readTaskVisualization }, {
+    }, taskPreviews, {
       list: query => terminalService?.list(query) ?? [],
       cleanup: (cwd, taskId, removeWorktree) => terminalService
         ? terminalService.store.cleanup(cwd, taskId, removeWorktree)
@@ -131,7 +131,7 @@ export async function createRuntime(runtimeLease: number) {
     const pinky = createPinkyConversations(join(dirname(config.dbPath), "pinky", "threads.sqlite"), service, resources,
       supervisor, backend, worktrees, push, { model: { claude: config.claudeModel, codex: config.codexModel },
         effort: { claude: config.claudeEffort, codex: config.codexEffort } },
-      { inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile, readImage: readTaskImage, readVisualization: readTaskVisualization },
+      taskPreviews,
       accountLimits, config.attachmentStorage);
     await pinky.service.init();
     const scriptRunner = process.env.PALMAGENT_DAEMON_DATA && config.executionRelease && config.executionNode

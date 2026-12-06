@@ -62,5 +62,5 @@ export interface TaskPreviewReader {
   downloadFile(worktreePath: string | undefined, path: string, revision: string): Promise<TaskFileDownload>;
   readFile(worktreePath: string | undefined, requestedPath: string): Promise<string>;
   readVisualization(worktreePath: string | undefined, requestedPath: string, session?: PreviewSession): Promise<Uint8Array>;
-  readImage(worktreePath: string | undefined, requestedPath: string, session?: PreviewSession): Promise<{ bytes: Uint8Array; mediaType: string }>;
+  readImage(worktreePath: string | undefined, requestedPath: string, session?: PreviewSession): { bytes: Uint8Array; mediaType: string };
 }

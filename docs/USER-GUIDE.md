@@ -322,21 +322,30 @@ connection or transfer completes. Palmagent never copies credentials or rewrites
 transcript. Raw resume commands can still open an independent writer; use the connected
 session's terminal command to join its server.
 
+### Conversation previews
+
 Codex environment updates are retained as execution records and hidden from conversation
 messages. Completed Codex image generation results appear in the conversation. A reply can also
 use an ordinary Markdown link to a PNG, JPEG, GIF, or WebP file.
-Palmagent shows the picture inline and opens a larger viewer when selected. The first successful
-preview of a local image (up to 5 MiB) keeps a copy with that reply under the task's attachment
-retention policy. Later replies can link to a new version at the same path.
+Palmagent shows the picture inline and opens a larger viewer when selected. When Palmagent receives the reply, it saves a copy of each readable local image
+(up to 5 MiB) under the task's attachment retention policy. If the image is unavailable at
+that point, opening the preview retries the capture. Older replies can also capture on first view. Later replies can link to a new version at the same path.
 
 Local previews can read the workspace or the task's registered session output directory.
 Codex uses `generated_images/<thread-id>/` under its provider home. Claude Code uses
 `<session-id>/tool-results/` beside its project transcript. Self-contained HTML previews
 read the original file when opened. Both kinds of preview require sign-in.
 
-To keep an image before its first preview or deliver one from a separate temporary directory,
-the **deliver-image** skill can attach it explicitly (up to 4.5 MiB). Existing delivery links
-keep their original version.
+For a self-contained HTML preview, run `palmagent session output-dir --ensure` in the task's
+working directory. Write the HTML file in the printed directory and include its absolute path
+as a JSON string in a standalone paragraph in the reply:
+
+```text
+visualize{"path":"/absolute/path/to/preview.html"}
+```
+
+For a temporary image outside the preview directories, the producing session can run
+`palmagent session attach-image --file <path>` (up to 4.5 MiB) and use the printed link.
 
 Images inspected by tools stay inside Trace. Expand a step to inspect its images.
 PNG, JPEG, WebP, and GIF data are supported (up to 5 MiB each, four images per event).

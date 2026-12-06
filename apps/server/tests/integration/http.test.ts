@@ -31,7 +31,7 @@ import { nativeHome } from "../../src/modules/tasks/adapters/outbound/native-ses
 import { config } from "../../src/composition/config.js";
 import { Db } from "../../src/composition/database.js";
 import { createAttachmentStorage } from "../../src/composition/attachments.js";
-import { downloadTaskFile, inspectTaskFile, readTaskFile, readTaskImage, readTaskVisualization } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
+import { taskPreviews } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
 import { Hub } from "../../src/platform/events/hub.js";
 import type { RunnerBackend } from "../../src/modules/agents/api.js";
 import { InProcessBackend } from "../../src/modules/agents/adapters/outbound/inproc-backend.js";
@@ -60,7 +60,7 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
   const push = new PushService(db, join(dir, "vapid.json"), undefined);
   const service = createTaskService(db, hub, new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db),
     new LocalRepositoryPaths(), new LocalNativeSessionAdapter(db.path), new NodeIdentifierGenerator(),
-    push, undefined, undefined, { inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile, readImage: readTaskImage, readVisualization: readTaskVisualization }, undefined, undefined, new VoiceSessions(), new SkillDiscovery(), new AccountLimitReader(async agent => agent === "claude" ? { rate_limits_available: false } : { rateLimits: {} }), usageReader, activityReader, transcriptReader);
+    push, undefined, undefined, taskPreviews, undefined, undefined, new VoiceSessions(), new SkillDiscovery(), new AccountLimitReader(async agent => agent === "claude" ? { rate_limits_available: false } : { rateLimits: {} }), usageReader, activityReader, transcriptReader);
   const settings = { ...config, authEnabled, rpId: "localhost", authOrigin: authEnabled ? "https://localhost" : "", repoRoots: [dir], staticDir: join(dir, "web") };
   const auth = new AuthService(db.auth, settings, webauthn);
   const shutdown = new AbortController();

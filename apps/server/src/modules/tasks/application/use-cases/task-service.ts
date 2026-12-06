@@ -26,7 +26,7 @@ import { extractOutputImages, toolImagePayload } from "../attachments/output-ima
 import type { AttachmentStorage, TaskPreviewReader } from "../ports/outbound/attachments.js";
 import type { PrStatusSink, TaskDefaults, TaskSupervisor, TaskWorktreeManager, TerminalTaskLifecycle } from "../ports/outbound/task-runtime.js";
 import type { TaskAccountLimitReader, TaskSkillCatalog, TaskSkillEnvironment, TaskVoiceOperations } from "../../../agents/api.js";
-import type { TaskEventPublisher } from "../../../../kernel/events.js";
+import type { EventRow, TaskEventPublisher } from "../../../../kernel/events.js";
 import type { IdentifierGenerator } from "../../../../kernel/identifiers.js";
 import type { NativeSessionOperations } from "../ports/outbound/native-session.js";
 import type { TaskSpaces } from "../ports/outbound/spaces.js";
@@ -137,13 +137,8 @@ export class TaskService implements PrStatusSink {
     }
     if (delivered) return this.attachments.read(taskId, delivered);
     if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "Task image reading is unavailable");
-    const image = await this.taskPreviews.readImage(task.worktreePath, requestedPath, this.previewSession(task));
-    if (snapshot) {
-      // A concurrent preview may have captured an earlier revision while this file was being read.
-      const existing = this.attachments.deliveredImageId(taskId, snapshot);
-      if (existing) return this.attachments.read(taskId, existing);
-      this.attachments.savePreview(taskId, snapshot, image.bytes);
-    }
+    const image = this.taskPreviews.readImage(task.worktreePath, requestedPath, this.previewSession(task));
+    if (snapshot) this.attachments.savePreview(taskId, snapshot, image.bytes);
     return image;
   }
 
@@ -612,7 +607,7 @@ export class TaskService implements PrStatusSink {
       ts: now, payload: { text, phase: "final", messageId } }], [messageId]);
     if (!rows.length) return;
     task.lastActivityAt = now;
-    for (const row of rows) this.hub.emitEvent(row);
+    this.publishReplyEvents(task, rows);
     this.broadcastTask(task.taskId);
   }
 
@@ -748,6 +743,30 @@ export class TaskService implements PrStatusSink {
   private claimImage(task: TaskState, sessionId: string, receipt: string) {
     if (task.worktreePath) this.attachments.acceptDelivery(task.taskId, { agent: task.agent, sessionId,
       cwd: task.worktreePath, home: task.sessionControl?.home ?? this.providerHome(task.agent) }, receipt);
+  }
+
+  private publishReplyEvents(task: TaskState, rows: EventRow[]): void {
+    if (!rows.length) return;
+    const previews = this.taskPreviews;
+    if (previews) {
+      const capture = (key: number, path: string) => {
+        const snapshot = JSON.stringify([key, path]);
+        try {
+          if (this.attachments.deliveredImageId(task.taskId, snapshot)) return;
+          const image = previews.readImage(task.worktreePath, path, this.previewSession(task));
+          this.attachments.savePreview(task.taskId, snapshot, image.bytes);
+        } catch { /* The reply remains readable. A later preview can retry the same path. */ }
+      };
+      for (const { seq, event } of rows) {
+        if (event.kind === "output_image" && event.payload.source === "message" && "path" in event.payload) capture(seq, event.payload.path);
+      }
+      const changedReply = rows.some(({ event }) => event.kind === "assistant_text" || event.kind === "result"
+        || event.kind === "status" && (event.payload as { subtype?: string } | null)?.subtype === "assistant_message");
+      if (changedReply) {
+        for (const { key, path } of this.db.revisedReplyImages(task.taskId, rows[0].seq, rows.at(-1)!.seq)) capture(key, path);
+      }
+    }
+    for (const row of rows) this.hub.emitEvent(row);
   }
 
   private acceptDeliveredImages(task: TaskState, events: AgentEvent[]): void {
@@ -925,7 +944,7 @@ export class TaskService implements PrStatusSink {
           if (payload.messageId) this.messages.delivered(id, payload.messageId);
         }
       }
-      for (const row of rows) this.hub.emitEvent(row);
+      this.publishReplyEvents(task, rows);
       if (rows.length) { task.lastActivityAt = Date.now(); this.refreshPrs(task); this.refreshContextUsage(task); }
       const result = providerEvents.filter(({ event }) => event.kind === "result").at(-1)?.event.payload as { turnId?: string; is_error?: boolean } | undefined;
       if (result && (!result.turnId || !this.sharedTurns.has(id) || result.turnId === this.sharedTurns.get(id))) this.sharedTerminal.set(id, !result.is_error);
@@ -1012,7 +1031,7 @@ export class TaskService implements PrStatusSink {
         }
         if (task.agent === "claude" && synced.control.cursor !== control.cursor) void this.refreshProviderTitles([task]);
         if (rows.length) task.lastActivityAt = Date.now();
-        for (const row of rows) this.hub.emitEvent(row);
+        this.publishReplyEvents(task, rows);
         this.broadcastTask(task.taskId);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Session synchronization failed";
@@ -1455,7 +1474,7 @@ export class TaskService implements PrStatusSink {
       if (event.kind === "result") this.hub.emitReadChange({ type: "read-change", usage: true });
       if (event.kind === "tool_result") this.refreshPrs(task);
       task.lastActivityAt = now;
-      for (const row of rows) this.hub.emitEvent(row);
+      this.publishReplyEvents(task, rows);
       return;
     }
 
@@ -1515,7 +1534,7 @@ export class TaskService implements PrStatusSink {
     if (event.kind === "tool_result") this.refreshPrs(task);
     if (event.kind === "status") this.refreshContextUsage(task);
     task.lastActivityAt = now;
-    for (const row of rows) this.hub.emitEvent(row);
+    this.publishReplyEvents(task, rows);
   }
 
   private refreshContextUsage(task: TaskState): void {
