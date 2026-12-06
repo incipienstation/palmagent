@@ -1,7 +1,7 @@
 import { PinkyReminder } from "./PinkyReminder";
-import { PinkyRoom, type PinkyRoomData } from "./PinkyRoom";
+import { PinkyChatActions, PinkyQuickReply } from "./PinkyQuickReply";
+import { PinkyThreads } from "./PinkyRoom";
 import { usePinkyPreference } from "../pinky-preference";
-import { MessagesSquare } from "lucide-react";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { Pending } from "@/components/ui/spinner";
 import { useContextCompaction } from "../hooks/useContextCompaction";
@@ -58,7 +58,7 @@ import { taskTitle } from "@/lib/task-title";
 import { TaskStatusline } from "./TaskStatusline";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
 
-export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated, initialRepoId, pinkyRoom }: { pinkyRoom?: PinkyRoomData; initialRepoId?: string; taskId?: string; task?: TaskState; onCreated?: (task: TaskState) => void }) {
+export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated, initialRepoId, pinkyRoom, pinkyThread, pinkyProjects }: { pinkyProjects?: TaskState[]; pinkyRoom?: boolean; pinkyThread?: boolean; initialRepoId?: string; taskId?: string; task?: TaskState; onCreated?: (task: TaskState) => void }) {
   const taskId = existingId ?? "new";
   const [pinkyEnabled] = usePinkyPreference();
   const navigation = useAppNavigation();
@@ -126,7 +126,14 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     }
     void send();
   };
-  const heading = pinkyRoom ? "Pinky" : creating ? "New task" : task ? taskTitle(task) : "Conversation";
+  const inPinky = pinkyRoom || pinkyThread || task?.origin === "pinky";
+  const heading = pinkyRoom ? "New Pinky thread" : inPinky ? (task ? taskTitle(task, "Pinky") : "Pinky") : creating ? "New task" : task ? taskTitle(task) : "Conversation";
+  const canResearch = creating ? !newChat.composer.busy && !newChat.composer.value.trim() : !busy && !edit && !compose.trim() && !!composeMode;
+  function research() {
+    const request = "Look across my projects and research a recent development relevant to one of them. Cite the source and suggest one small experiment grounded in our current work.";
+    if (creating) newChat.composer.onChange(request); else setCompose(request);
+    document.getElementById(creating ? newChat.composer.id : `task-compose-${taskId}`)?.focus();
+  }
   const showingFirstMessage = !!newChat.preview && !history.earlier.hasMore && !log.some(item => item.kind === "status" && (item.event.payload as { subtype?: string })?.subtype === "dispatch");
   const delivery: DeliveryControls = creating ? newChat.delivery : {
     messages: [...(showingFirstMessage ? newChat.delivery.messages : []), ...pendingDeliveries],
@@ -139,13 +146,13 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     <div className={side.open ? "hidden min-w-0 flex-1 lg:block" : terminalOpen ? "hidden min-w-0 flex-1 md:block" : "h-full w-full"}>
     <AppShell>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <AppBar title={heading} conn={creating ? undefined : conn} conversation={!pinkyRoom}>
+        <AppBar title={heading} conn={creating ? undefined : conn} conversation={!inPinky}>
           {pinkyEnabled && task?.origin === "pinky" && task.status !== "archived" && task.status !== "cancelled" && <PinkyReminder task={task} />}
-          {pinkyEnabled && task?.origin === "pinky" && <IconButton aria-label="Back to Pinky" onClick={() => navigate("/pinky")}><MessagesSquare /></IconButton>}
-          {navigation?.openGame && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
-          <IconButton className="pointer-events-auto touch-pan-y" aria-label={pinkyRoom || task?.origin === "pinky" ? "Message Pinky" : "New task"} title={pinkyRoom || task?.origin === "pinky" ? "Message Pinky" : "New task"} onClick={() => {
+          {pinkyEnabled && inPinky && <PinkyThreads current={taskId} />}
+          {!inPinky && navigation?.openGame && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
+          <IconButton className="pointer-events-auto touch-pan-y" aria-label={inPinky ? "New Pinky thread" : "New task"} title={inPinky ? "New Pinky thread" : "New task"} onClick={() => {
             if (pinkyRoom) document.getElementById(newChat.composer.id)?.focus();
-            else if (task?.origin === "pinky" && pinkyEnabled) navigate("/pinky");
+            else if (inPinky && pinkyEnabled) navigate("/pinky/new");
             else navigate(newTaskPath(task?.origin === "pinky" ? undefined : task?.repoId ?? initialRepoId));
           }}>
             <SquarePen />
@@ -204,16 +211,13 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {localOwner && <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>}
         {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
 
-        {pinkyRoom && !newChat.preview ? <PinkyRoom room={pinkyRoom} canSuggest={!newChat.composer.value.trim() && !newChat.composer.busy}
-          onResearch={() => {
-            newChat.composer.onChange("Look across my projects and research a recent development relevant to one of them. Cite the source and suggest one small experiment grounded in our current work.");
-            document.getElementById(newChat.composer.id)?.focus();
-          }} /> : <EventLog taskId={existingId} legacyPinky={!!existingId?.startsWith("t") && (task?.origin === "pinky" || location.hash.startsWith("#/pinky/"))} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+        <PinkyChatActions.Provider value={inPinky ? { thread: task, projects: pinkyProjects, research: canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={!!existingId?.startsWith("t") && (task?.origin === "pinky" || location.hash.startsWith("#/pinky/"))} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
-          empty={creating ? <p className="text-center font-sans text-lg text-muted-foreground">What should we work on?</p> : undefined}
+          empty={creating ? <div className="text-center"><p className="font-sans text-lg text-muted-foreground">{inPinky ? "What’s on your mind?" : "What should we work on?"}</p>
+            {inPinky && <PinkyQuickReply messageId="pinky-note:welcome" />}</div> : undefined}
           initialTask={showingFirstMessage ? undefined : task}
-          delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} />}
+          delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} /></PinkyChatActions.Provider>
 
         {/* Keep question navigation and the composer above the keyboard. */}
         <div ref={toastObstacle} className="relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md">
@@ -225,7 +229,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             <Button variant="ghost" size="sm" disabled={!!compaction.unavailable} onClick={compaction.retry}>Retry</Button>
           </Alert>}
           {creating && newChat.notices}
-          {creating ? newChat.workspace : task && <TaskStatusline key={taskId} task={task} triggerRef={statuslineTrigger} compactionLabel={compactionLabel} compactReason={compaction.unavailable} onCompact={() => compaction.request("statusline")} />}
+          {creating ? newChat.workspace : !inPinky && task && <TaskStatusline key={taskId} task={task} triggerRef={statuslineTrigger} compactionLabel={compactionLabel} compactReason={compaction.unavailable} onCompact={() => compaction.request("statusline")} />}
           {answering && task?.pendingInput && (
             <QuestionCard
               key={`${taskId}:${task.pendingInput.requestId}`}
@@ -246,7 +250,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             skillContext={{ taskId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? "draft"}`} id={`task-compose-${taskId}`} label="Message" value={edit ? editText : compose}
             onChange={edit ? setEditText : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}
-            placeholder={placeholder}
+            placeholder={inPinky && !edit && !running ? "Message Pinky…" : placeholder}
             onStop={primaryAction === "stop" ? () => void stopTaskTurn(taskId, confirmedQueue?.runId) : undefined} stopping={!!activity.stopping}
             stopLabel={compaction.running ? "Stop compaction" : "Stop"} action="Send now" settingsReadOnly={settingsReadOnly}
             onSend={submit} sendDisabled={!!edit && (edit.expired || (!editText.trim() && !editSkills.length && !att.images.length))}

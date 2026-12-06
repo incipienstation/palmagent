@@ -7,7 +7,7 @@ import { Button, IconButton } from "./ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "./ui/popover";
 import { toast } from "./ui/toaster";
 
-export function PinkyReminder({ task }: { task: TaskState }) {
+export function PinkyReminder({ task, inline = false }: { task: TaskState; inline?: boolean }) {
   const { setPinkyReminder } = useTaskOperations(task.taskId);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -26,7 +26,9 @@ export function PinkyReminder({ task }: { task: TaskState }) {
     } finally { setBusy(false); }
   }
   return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><IconButton aria-label="Thread reminder"><Bell /></IconButton></PopoverTrigger>
+    <PopoverTrigger asChild>{inline
+      ? <Button variant="outline" size="sm">Remind me</Button>
+      : <IconButton aria-label="Thread reminder"><Bell /></IconButton>}</PopoverTrigger>
     <PopoverContent align="end">
       <PopoverTitle>Thread reminder</PopoverTitle>
       {task.pinkyReminderAt && <p>{new Date(task.pinkyReminderAt).toLocaleString()}</p>}

@@ -174,7 +174,7 @@ export async function createRuntime(runtimeLease: number) {
       start() {
         routines.start(); github?.start(); terminals.start();
         const deliver = () => {
-          try { service.deliverPinkyReminders(Date.now()); pinky.service.deliverPinkyReminders(Date.now()); }
+          try { service.deliverPinkyReminders(Date.now()); pinky.service.deliverPinkyReminders(Date.now()); pinky.service.deliverPinkySuggestion(Date.now()); }
           catch (error) { console.error("[reminders] Could not check due reminders", error); }
         };
         deliver();

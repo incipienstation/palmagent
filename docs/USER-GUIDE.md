@@ -213,21 +213,20 @@ session handoff, updates, or installation; users do not need to run its CLI dire
 ## Pinky (experimental)
 
 Turn on **Settings → Experimental → Pinky** on a device, then open **Pinky** in navigation.
-The room brings together your agent threads, outstanding decisions, and a session worth revisiting.
-A merged pull request or a quiet week can prompt a review. Open the original session to inspect
-its work and use its archive confirmation when ready.
+Pinky opens your main chat and can send the first message. Reply there to discuss a
+waiting decision, review a project whose pull requests have merged, or revisit quiet work.
+Pinky spaces project suggestions at least an hour apart. Scheduled reminders arrive when due.
+Use **Review for archive** on a merged project suggestion to confirm archiving from the chat.
+Ask for research in any message. **Research an idea** also prepares an editable request.
 
-Message Pinky directly, including when you have no Spaces. Pinky keeps its own thread history.
-Find these conversations in Pinky. The Tasks list and recent Tasks show project work. Each new thread has its own
-working directory. For project questions the agent receives an index of all registered Spaces,
-their directories and task references. The index refreshes when a new agent turn starts.
-**Research an idea** prepares an editable cross-project research request.
+Use **New Pinky thread** to start a separate topic and **Pinky threads** to reopen an earlier
+conversation or return to **Main chat**. Pinky works across your registered Spaces and can
+also answer general questions with no Spaces registered. Its chat history lives in Pinky.
 
-Open a thread's **Thread reminder** to return in an hour or tomorrow. Reminders survive a
-server restart and appear in the room when due. If this device has an active push subscription
-when you schedule a reminder, the server also sends it a notification linking to the thread.
-Use **Clear reminder** in the same menu to clear it. Turning off the room hides its navigation
-on this device. Turning it back on restores access to your thread list.
+Choose **Remind me** on a message from Pinky or use **Thread reminder** at the top of the chat. When it arrives, Pinky sends a message in that
+same conversation, including while the app is closed. A device with an active push
+subscription at scheduling time also receives a notification that opens the thread.
+Use **Clear reminder** to cancel it.
 
 ## Pin chats
 

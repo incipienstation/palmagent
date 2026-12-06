@@ -31,6 +31,7 @@ export type Permission = string;
 // worktree from `defaultBaseRef`; plain folders (`vcs: "none"`) run tasks in
 // place — the directory itself is every task's cwd, with no branch isolation.
 // Internal ownership key for project-independent assistant conversations.
+export const isPinkyHome = (id: string) => id.startsWith("p_home_");
 export const PINKY_WORKSPACE_ID = "pinky-global";
 
 export interface Repo {

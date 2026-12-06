@@ -188,26 +188,42 @@ test("a failed initial history read keeps the accepted first message visible", a
 
 test("Pinky starts a global thread without choosing a Space and keeps the ordinary draft", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
+  const home = { ...tasks[0], taskId: "p_home_example", origin: "pinky", title: "Pinky", prompt: "", status: "idle" };
+  await installScopedStream(page);
   await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [] } }));
+  await page.route("**/api/pinky/home", route => route.fulfill({ json: { task: home } }));
+  await page.route("**/api/pinky/threads/p_home_example/history?**", route => route.fulfill({ json: { events: [], before: null, cursor: 0 } }));
   await page.goto("/#/pinky");
   await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
+  await page.goto("/#/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("switch", { name: "Pinky", exact: true }).click();
   await page.getByRole("button", { name: "Close settings" }).click();
   await page.goto("/#/new/space/repo-app");
   await page.getByLabel("Prompt", { exact: true }).fill("Keep this ordinary draft");
   await page.getByRole("button", { name: "Pinky", exact: true }).click();
-  await expect(page.getByLabel("Prompt", { exact: true })).toBeEmpty();
+  await expect(page).toHaveURL(/#\/pinky\/p_home_example$/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream("p_home_example"))).toBe(true);
+  await send(page, home.taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
+  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: 1, kind: "assistant_text",
+    payload: { text: "What would you like to pick up today?", phase: "final", messageId: "pinky-note:welcome" } } }, 1);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(composer(page)).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("combobox", { name: "Space", exact: true })).toHaveCount(0);
-  await captureForReview(page, "pinky-experimental-room.png");
+  await expect(page.getByText("What would you like to pick up today?", { exact: true })).toBeVisible();
+  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: 2, kind: "assistant_text",
+    payload: { text: "“Draft release notes” has been quiet for a week. Would you like to pick it up again?\n\n[Open task](/#/task/t-idle-scratch)", phase: "final", messageId: "pinky-note:quiet:t-idle-scratch" } } }, 2);
+  await expect(page.getByText(/has been quiet for a week/)).toBeVisible();
+  await captureForReview(page, "pinky-main-chat.png");
   await page.getByRole("button", { name: "Research an idea" }).click();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue(/Cite the source/);
+  await page.getByRole("button", { name: "New Pinky thread" }).click();
   const prompt = page.getByLabel("Prompt", { exact: true });
-  await expect(prompt).toHaveValue(/Cite the source/);
+  await expect(prompt).toBeEmpty();
+  await prompt.fill("Research a project idea");
   await page.goto("/#/new/space/repo-app");
   await expect(prompt).toHaveValue("Keep this ordinary draft");
-  await page.goto("/#/pinky");
+  await page.goto("/#/pinky/new");
   let posted: any;
   await page.route("**/api/pinky/threads", async route => {
     if (route.request().method() !== "POST") return route.continue();
@@ -218,7 +234,7 @@ test("Pinky starts a global thread without choosing a Space and keeps the ordina
   await expect(page).toHaveURL(/#\/pinky\/p_test$/);
   expect(posted.origin).toBe("pinky");
   expect(posted).not.toHaveProperty("repoId");
-  expect(posted.prompt).toMatch(/^Look across my projects/);
+  expect(posted.prompt).toBe("Research a project idea");
   expect(posted.prompt).not.toContain("/#/task/");
 });
 

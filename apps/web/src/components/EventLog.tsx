@@ -1,6 +1,7 @@
 import { Pending } from "@/components/ui/spinner";
 import { AssistantMessage, UserBubble } from "./ChatMessage";
 export { UserBubble } from "./ChatMessage";
+import { PinkyQuickReply } from "./PinkyQuickReply";
 import { legacyPinkyCaption } from "../lib/pinky-caption";
 import { ConversationContent } from "./ConversationDetails";
 import type { ConversationContentRef, ConversationItem, TranscriptRow as ConversationRow } from "@palmagent/shared";
@@ -221,7 +222,9 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
       width={img.width} height={img.height} onLoad={onImageLoad} /><figcaption className="mt-1 text-xs text-muted-foreground">Session output</figcaption></figure>;
   }
   if (item.kind === "assistant_text") {
-    return <ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages} /></ImageMessageContext.Provider>;
+    return <ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
+      {item.messageId?.startsWith("pinky-note:") && <PinkyQuickReply messageId={item.messageId} />}
+    </AssistantMessage></ImageMessageContext.Provider>;
   }
 
   return (

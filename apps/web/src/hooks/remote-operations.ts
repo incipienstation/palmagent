@@ -70,6 +70,13 @@ export function useSecurityOperations() {
   }), []);
 }
 
+export function usePinkyHome(settings: import("@palmagent/shared").PinkyHomeRequest | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["pinky", "open-home", settings], queryFn: () => api.openPinkyHome(settings!),
+    enabled: enabled && !!settings, retry: false, gcTime: 0, staleTime: Infinity,
+  });
+}
+
 export function usePinkyThreads(enabled: boolean) {
   return useQuery({ queryKey: ["pinky", "threads"], queryFn: ({ signal }) => api.listPinkyThreads(signal),
     enabled, refetchInterval: enabled ? 5000 : false, refetchOnMount: "always" });

@@ -34,6 +34,8 @@ const createConversation = z.object({
   clientRequestId: z.string().uuid().optional(), // stable across creation retries
   isolate: z.boolean().optional(), // false/omitted runs in place; ignored for plain folders
 });
+export const PinkyHomeSchema = z.object({ agent, accountId: required.optional(), ...settings });
+export type PinkyHomeRequest = z.infer<typeof PinkyHomeSchema>;
 export const CreatePinkyThreadSchema = createConversation.extend({ origin: z.literal("pinky").default("pinky") })
   .transform(input => ({ ...input, repoId: input.repoId ?? PINKY_WORKSPACE_ID }));
 export const CreateTaskSchema = createConversation.refine(input => input.repoId || input.origin === "pinky", { path: ["repoId"] })

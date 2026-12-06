@@ -64,7 +64,10 @@ export class Db {
   readonly setAttachmentLifecycle: SqliteTasks["setAttachmentLifecycle"];
   readonly deleteAttachment: SqliteTasks["deleteAttachment"];
   readonly setPinkyReminder: SqliteTasks["setPinkyReminder"];
-  readonly claimDuePinkyReminders: SqliteTasks["claimDuePinkyReminders"];
+  readonly duePinkyReminders: SqliteTasks["duePinkyReminders"];
+  readonly acknowledgePinkyReminder: SqliteTasks["acknowledgePinkyReminder"];
+  readonly hasSessionImport: SqliteTasks["hasSessionImport"];
+  readonly recentPinkyNotes: SqliteTasks["recentPinkyNotes"];
   readonly insertTask: SqliteTasks["insertTask"];
   readonly getTask: SqliteTasks["getTask"];
   readonly listTasks: SqliteTasks["listTasks"];
@@ -171,7 +174,10 @@ export class Db {
     this.setAttachmentLifecycle = tasks.setAttachmentLifecycle.bind(tasks);
     this.deleteAttachment = tasks.deleteAttachment.bind(tasks);
     this.setPinkyReminder = tasks.setPinkyReminder.bind(tasks);
-    this.claimDuePinkyReminders = tasks.claimDuePinkyReminders.bind(tasks);
+    this.duePinkyReminders = tasks.duePinkyReminders.bind(tasks);
+    this.acknowledgePinkyReminder = tasks.acknowledgePinkyReminder.bind(tasks);
+    this.hasSessionImport = tasks.hasSessionImport.bind(tasks);
+    this.recentPinkyNotes = tasks.recentPinkyNotes.bind(tasks);
     this.insertTask = tasks.insertTask.bind(tasks);
     this.getTask = tasks.getTask.bind(tasks);
     this.listTasks = tasks.listTasks.bind(tasks);
