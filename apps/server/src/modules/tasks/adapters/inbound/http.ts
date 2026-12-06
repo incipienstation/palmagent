@@ -5,7 +5,7 @@ import { attachmentBody } from "./attachment-body.js";
 import { ConversationStepDetailsQuerySchema, ExecutionRecordsQuerySchema, ConversationDetailsQuerySchema, ConversationContentQuerySchema } from "@palmagent/shared/requests";
 import { FILE_MEDIA_TYPE, AttachmentParamsSchema, SubmitMessageSchema, MessageActionSchema, CompactTaskSchema } from "@palmagent/shared";
 import { Hono } from "hono";
-import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreatePinkyThreadSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, PinkyReminderSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
+import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreatePinkyThreadSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, PinkyAccountSchema, PinkyReminderSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query, params } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
 import { TaskFileDownloadQuerySchema, TaskImageQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
@@ -124,6 +124,8 @@ export function taskRoutes({ service, admission, legacyThreads, legacyReceipt }:
       const { targetId, placement } = c.req.valid("json");
       return c.json({ tasks: service.movePin(c.req.valid("param").id, targetId, placement) }, 200);
     })
+    .put("/:id/pinky-account", params(IdParamsSchema), jsonBody(PinkyAccountSchema), c =>
+      c.json({ task: service.switchPinkyAccount(c.req.valid("param").id, c.req.valid("json")) }, 200))
     .put("/:id/pinky-reminder", params(IdParamsSchema), jsonBody(PinkyReminderSchema), (c) => {
       const { at, endpoint } = c.req.valid("json");
       return c.json({ task: service.setPinkyReminder(c.req.valid("param").id, at, endpoint) }, 200);

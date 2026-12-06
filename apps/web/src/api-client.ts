@@ -240,6 +240,8 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
       }, { write: true, messageScope: input.origin === "pinky" ? "pinky" : "dispatch", images: json.images, onAccepted: () => { accepted = true; } }) : write<{ task: TaskState } | AdmissionReceipt>(() => collection.$post({ json }, attachmentOptions(json)))).then(r => r.task);
     },
     moveTaskPin: (id: string, targetId: string, placement: "before" | "after") => write(() => conversation(id)["pin-position"].$patch({ param: idParam(id), json: { targetId, placement } })).then((r) => r.tasks),
+    switchPinkyAccount: (id: string, json: import("@palmagent/shared").PinkyAccountRequest) => write(() =>
+      conversation(id)["pinky-account"].$put({ param: idParam(id), json })).then(r => r.task),
     setPinkyReminder: (id: string, at: number | null, endpoint?: string) => write(() =>
       conversation(id)["pinky-reminder"].$put({ param: idParam(id), json: { at, endpoint } })).then(r => r.task),
     pinTask: (id: string, pinned: boolean) => write(() => conversation(id).pin.$patch({ param: idParam(id), json: { pinned } })).then((r) => r.task),

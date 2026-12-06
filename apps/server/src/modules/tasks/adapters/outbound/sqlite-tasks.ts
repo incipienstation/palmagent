@@ -317,6 +317,16 @@ setAttachmentLifecycle(id: string, unusedSince: number | null, expiredAt: number
 
 deleteAttachment(id: string): void { this.db.prepare("DELETE FROM attachments WHERE id = ?").run(id); }
 
+savePinkyBinding(task: TaskState): void {
+    this.db.transaction(() => {
+      this.db.prepare(`UPDATE tasks SET agent=?, session_control=?, session_id=NULL, last_raw_seq=0,
+        model=?, effort=?, permission=?, updated_at=? WHERE id=? AND origin='pinky'`)
+        .run(task.agent, JSON.stringify(task.sessionControl), task.model ?? null, task.effort ?? null,
+          task.permission, task.updatedAt, task.taskId);
+      this.writeContextUsage(task.taskId, undefined);
+    })();
+  }
+
 setPinkyReminder(id: string, at: number | null, endpoint?: string) {
     if (at === null) this.db.prepare("DELETE FROM pinky_reminders WHERE task_id = ?").run(id);
     else this.db.prepare(`INSERT INTO pinky_reminders(task_id, due_at, endpoint) VALUES (?, ?, ?)

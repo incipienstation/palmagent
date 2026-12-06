@@ -219,6 +219,11 @@ Pinky spaces project suggestions at least an hour apart. Scheduled reminders arr
 Use **Review for archive** on a merged project suggestion to confirm archiving from the chat.
 Ask for research in any message. **Research an idea** also prepares an editable request.
 
+To switch during a Pinky conversation, open **⋮ → Coding agent & account**, select a provider and
+account, then choose **Switch for this chat**. The next turn starts a fresh provider session with recent
+chat text. The thread keeps its full history and reminders. Finish or stop any active turn and resolve
+pending messages before switching.
+
 Use **New Pinky thread** to start a separate topic and **Pinky threads** to reopen an earlier
 conversation or return to **Main chat**. Pinky works across your registered Spaces and can
 also answer general questions with no Spaces registered. Its chat history lives in Pinky.

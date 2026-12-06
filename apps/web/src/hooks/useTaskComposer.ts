@@ -22,10 +22,11 @@ function errMsg(error: unknown) { return error instanceof Error ? error.message 
 /** Owns message retries, edit leases, optimistic previews and draft rollback. */
 export function useTaskComposer(taskId: string, task?: TaskState) {
   const taskOperations = useTaskOperations(taskId);
-  const catalog = useAgentCatalog(task?.agent ?? "codex", taskId, !!task);
+  const catalog = useAgentCatalog(task?.agent ?? "codex", taskId, !!task, task?.origin === "pinky" ? task.sessionControl?.accountId : undefined);
   // Per-task draft, persisted so a deploy refresh never drops an unsent steer/follow-up.
   const [compose, setCompose] = useDraft(`draft:compose:${taskId}`);
-  const [skills, setSkills] = useSkillDraft(`draft:skills:${taskId}`);
+  const draftSkillsId = task?.sessionControl?.pinkySwitch ? taskId + ":" + task.sessionControl.accountId : taskId;
+  const [skills, setSkills] = useSkillDraft(`draft:skills:${draftSkillsId}`);
   const [editSkills, setEditSkills] = useSkillDraft(`draft:queue-skills:${taskId}`);
   // The compose selectors mirror the task's live model/effort (DEFAULT_OPTION =
   // the agent's own default). They re-sync whenever the task's setting changes —
@@ -154,9 +155,10 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
       ...(effort !== curEffort ? { effort: effort === DEFAULT_OPTION ? "" : effort } : {}),
       ...(!shared && permission !== curPermission ? { permission } : {}),
     };
-    const request = { mode: deliveryMode, text, authoredText: true as const, images, ...(skills.length ? { skills } : {}), expectedRunId: confirmedQueue?.runId ?? null,
+    const expectedAccountId = task?.origin === "pinky" ? task.sessionControl?.accountId ?? "local-" + task.agent : undefined;
+    const request = { expectedAccountId, mode: deliveryMode, text, authoredText: true as const, images, ...(skills.length ? { skills } : {}), expectedRunId: confirmedQueue?.runId ?? null,
       ...(running && deliveryMode === "send" ? {} : { settings: override }) };
-    const fingerprint = JSON.stringify({ mode: deliveryMode, text, skills, model, effort, permission });
+    const fingerprint = JSON.stringify({ mode: deliveryMode, text, skills, model, effort, permission, expectedAccountId });
     const repeat = submitted?.fingerprint === fingerprint && sameAttachments(images, submitted.request.images);
     const id = repeat ? submitted.id : crypto.randomUUID();
     const submission = repeat ? submitted.request : request;
