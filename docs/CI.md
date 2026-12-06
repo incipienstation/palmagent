@@ -38,6 +38,12 @@ gated by the required `validate` job:
   `docs/prep`) and actual executed topology, isolate clean first attempts (`run_attempt == 1`) from
   reruns, and report both wall-clock duration (median and P90) and summed runner compute.
 
+PR native jobs cache compiled Cargo dependencies per runner architecture and native
+toolchain. Each build compiles the workspace binaries for the checked-out commit and
+produces its own artifact manifest. Clean candidate builds on `develop` seed the
+base-branch dependency cache for new PRs. Candidate jobs only look up the cache key
+and save dependencies after a successful job.
+
 ## Shared PWA builds
 
 Pull-request CI builds the PWA once in the `pwa` job and shares it with all four
