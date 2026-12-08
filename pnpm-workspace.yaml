@@ -31,3 +31,5 @@ overrides:
   "glob@>=9.0.0 <14.0.6": "^14.0.6"
   "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
   "terser@>=5.0.0 <5.51.3": "^5.51.3"
+  # The chat math adapters still resolve the unpatched KaTeX series.
+  "katex@<0.18.2": "^0.18.10"
