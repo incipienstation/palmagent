@@ -17,6 +17,7 @@ export const AGENT_NAMES: Record<AgentKind, string> = { claude: "Claude", codex:
 // Partial answers are user-facing content; only the turn result ends execution.
 export type AssistantPhase = "progress" | "partial" | "final";
 export interface AssistantTextPayload {
+  replyTo?: import("./pinky-reply.js").PinkyReplyTarget;
   text: string;
   messageId?: string;
   phase?: AssistantPhase;

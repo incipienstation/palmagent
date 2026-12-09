@@ -219,6 +219,11 @@ Pinky spaces project suggestions at least an hour apart. Scheduled reminders arr
 Use **Review for archive** on a merged project suggestion to confirm archiving from the chat.
 Ask for research in any message. **Research an idea** also prepares an editable request.
 
+Use the reply arrow beside a message to bring its text above the composer. Your room draft
+returns when you close the reply or send it. Replies appear in the same conversation with a
+short quote. Tap the quote to return to that message. A reply sent while Pinky is working
+waits its turn. Reminders and other messages can still arrive in the room.
+
 To switch during a Pinky conversation, open **⋮ → Coding agent & account**, select a provider and
 account, then choose **Switch for this chat**. The next turn starts a fresh provider session with recent
 chat text. The thread keeps its full history and reminders. Finish or stop any active turn and resolve

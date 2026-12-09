@@ -11,6 +11,7 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   duePinkyReminders(now: number): { id: string; endpoint: string | null; dueAt: number }[];
   acknowledgePinkyReminder(id: string, dueAt: number): boolean;
   hasSessionImport(id: string, source: string): boolean;
+  pinkyUserMessageKey(id: string, messageId?: string): number | undefined;
   recentPinkyNotes(id: string, suggestionsOnly?: boolean): { text: string; ts: number }[];
   insertTask(task: TaskState): void;
   setSessionControl(id: string, control: TaskState["sessionControl"]): void;

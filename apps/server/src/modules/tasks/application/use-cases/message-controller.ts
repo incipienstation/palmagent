@@ -10,7 +10,7 @@ export { MessageConflict } from "../../domain/message-policy.js";
 
 interface Host {
   assertWritable(id: string, state?: MessageState): void;
-  validateSubmission?(id: string, req: SubmitMessage): void;
+  validateSubmission?(id: string, req: SubmitMessage): PendingMessage["replyTo"] | void;
   canStart(id: string): boolean;
   settings(id: string): MessageSettings;
   start(id: string, message: PendingMessage): void;
@@ -102,10 +102,10 @@ export class MessageController {
     // or after ownership changes. It never sends the provider command again.
     if (policy.hasSubmission(req.clientMessageId, fingerprint)) return policy.snapshot();
     this.host.assertWritable(id, policy.state);
-    this.host.validateSubmission?.(id, req);
+    const replyTo = this.host.validateSubmission?.(id, req);
     const canStart = req.mode !== "send" || !!policy.state.runId || this.host.canStart(id);
     policy.assertSubmission(req, canStart);
-    const message: StoredMessage = { id: req.clientMessageId, version: 1, mode: req.mode, text: req.text, authoredText: req.authoredText, imageOnly: req.imageOnly,
+    const message: StoredMessage = { id: req.clientMessageId, ...(replyTo && { replyTo }), version: 1, mode: req.mode, text: req.text, authoredText: req.authoredText, imageOnly: req.imageOnly,
       attachments: this.attachments.save(id, req.images), skills: req.skills,
       settings: { ...this.host.settings(id), ...req.settings }, status: "queued", fingerprint };
     const receipt = this.apply(id, { kind: "submit", message, canStart, expectedRunId: req.expectedRunId, hasSettings: !!req.settings && Object.keys(req.settings).length > 0 },

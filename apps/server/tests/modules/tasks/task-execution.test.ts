@@ -48,6 +48,7 @@ function fixture(t: test.TestContext, independent = false, capacity = 2) {
     } }),
   };
   const effects: ConstructorParameters<typeof TaskExecution>[4] = {
+    pinkyTurnSource: () => undefined,
     pinkyContext: () => { throw new Error("unexpected Pinky context for ordinary task"); },
     transition: (task, status, opts) => { Object.assign(task, { status }, opts); },
     resolveSkills: async (_id, skills) => skills,

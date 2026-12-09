@@ -1,11 +1,11 @@
 import { createContext, useContext, useRef, useState } from "react";
-import { isClosedTaskStatus, taskTitle, type TaskState } from "@palmagent/shared";
+import { isClosedTaskStatus, taskTitle, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { PinkyReminder } from "./PinkyReminder";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { Button } from "./ui/button";
 
-export const PinkyChatActions = createContext<{ thread?: TaskState; projects?: TaskState[]; research?: () => void } | undefined>(undefined);
+export const PinkyChatActions = createContext<{ thread?: TaskState; projects?: TaskState[]; reply?: (target: PinkyReplyTarget) => void; research?: () => void } | undefined>(undefined);
 
 export function PinkyQuickReply({ messageId }: { messageId: string }) {
   const chat = useContext(PinkyChatActions);

@@ -2014,10 +2014,15 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.match(notes[1].payload.text, /notes.txt.*quiet for a week/s);
   assert.equal(starts.length, 3);
   assert.equal(f.db.getTask(home.taskId), undefined);
-  const reply = await post({ clientMessageId: "798ecea1-3375-40c9-a557-75b92e2f1415", mode: "send", text: "Yes, pick it up", expectedRunId: null },
+  const homeMessages = "/api/pinky/threads/" + home.taskId + "/messages";
+  const missingReply = await post({ clientMessageId: "cf733782-a627-4fa5-8088-4481d0cedfd8", mode: "queue", text: "Wrong source", replyToKey: 999, expectedRunId: null }, homeMessages);
+  assert.equal(missingReply.status, 400);
+  const sourceKey = f.pinky!.service.taskHistory(home.taskId).events.find(row => row.event.kind === "assistant_text" && row.event.payload.text === notes[0].payload.text)!.seq;
+  const reply = await post({ clientMessageId: "798ecea1-3375-40c9-a557-75b92e2f1415", replyToKey: sourceKey, mode: "queue", text: "Yes, pick it up", expectedRunId: null },
     "/api/pinky/threads/" + home.taskId + "/messages");
   assert.equal(reply.status, 202);
   assert.match(starts[3].prompt, /notes.txt.*Yes, pick it up/s);
+  assert.match(starts[3].prompt, /quoted reference.*What would you like to pick up today.*Yes, pick it up/s);
   const service = f.pinky!.service;
   service.accountProfiles = new LocalAccountProfiles(f.dir);
   const profile = mkdtempSync(join(f.dir, "pinky-login-"));
@@ -2031,6 +2036,11 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.equal((await change("/api/tasks/" + normal.taskId)).status, 400);
   complete();
   await new Promise(resolve => setImmediate(resolve));
+  const history = (await (await f.app.request(thread + "/history?format=transcript")).json()).transcript;
+  const userReply = history.find((row: any) => row.item?.event?.payload?.text === "Yes, pick it up");
+  assert.equal(userReply.item.event.payload.replyTo.key, sourceKey);
+  assert.deepEqual(history.find((row: any) => row.item?.text === "The draft is ready.").item.replyTo,
+    { key: userReply.key, role: "user", text: "Yes, pick it up" });
   assert.equal((await change(thread, "local-codex", "missing")).status, 400);
   assert.equal((await change(thread)).status, 200);
   assert.equal((await change(thread)).status, 200);
@@ -2058,6 +2068,15 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   service.followup(home.taskId, "One more question");
   assert.equal(starts[6].resumeId, undefined);
   assert.equal(starts[6].providerHome, otherProfile);
+  const later = { clientMessageId: "4d0535c1-7b5c-4a74-94cf-49b8ad5cc58d", replyToKey: sourceKey,
+    mode: "queue", text: "Back to the earlier message", expectedRunId: service.getTask(home.taskId).messageQueue?.runId };
+  assert.equal((await post(later, homeMessages)).status, 202);
+  assert.equal(starts.length, 7);
+  complete();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(starts[7].prompt, /quoted reference.*What would you like to pick up today.*Back to the earlier message/s);
+  assert.equal((await post(later, homeMessages)).status, 202);
+  assert.equal(starts.length, 8);
   complete();
   await new Promise(resolve => setImmediate(resolve));
 });

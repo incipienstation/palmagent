@@ -115,8 +115,8 @@ export class ConversationHistory {
     // The placeholder is explicitly expandable; no message or tool content is lost.
     const placeholder: LogItem = source?.kind === "status" ? { ...source, event: { ...source.event, kind: "status",
       payload: { subtype: (source.event.payload as { subtype?: unknown } | null)?.subtype,
-        text: preview, messageId: (source.event.payload as { messageId?: unknown } | null)?.messageId } } }
-      : { key: row.key, endSeq: endOf(row), kind: "assistant_text", agent: source?.kind === "assistant_text" ? source.agent : source?.event.agent ?? "codex", text: preview };
+        replyTo: (source.event.payload as { replyTo?: unknown } | null)?.replyTo, text: preview, messageId: (source.event.payload as { messageId?: unknown } | null)?.messageId } } }
+      : { key: row.key, endSeq: endOf(row), kind: "assistant_text", agent: source?.kind === "assistant_text" ? source.agent : source?.event.agent ?? "codex", replyTo: source?.kind === "assistant_text" ? source.replyTo : undefined, text: preview };
     item = { type: "message", key: row.key, endSeq: endOf(row), revision,
       item: placeholder,
       content: { key: member?.key ?? row.key, version: version(member?.body ?? full), ...(member ? { member: member.seq } : {}), label } };

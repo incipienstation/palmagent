@@ -1,8 +1,9 @@
+import { readPinkyReply } from "./pinky-reply.js";
 import { TURN_RESULT_MISSING } from "./events.js";
 import type { AgentEvent, AgentEventKind, AgentKind, AssistantPhase, AssistantTextPayload } from "./events.js";
 import type { TraceOperation } from "./conversation-trace.js";
 export type LogItem =
-  | { key: number; endSeq?: number; kind: "assistant_text"; agent: AgentKind; text: string; messageId?: string; phase?: AssistantTextPayload["phase"]; generatedImages?: { path: string; key: number }[] }
+  | { key: number; endSeq?: number; kind: "assistant_text"; agent: AgentKind; text: string; replyTo?: AssistantTextPayload["replyTo"]; messageId?: string; phase?: AssistantTextPayload["phase"]; generatedImages?: { path: string; key: number }[] }
   | { key: number; endSeq?: number; kind: Exclude<AgentEventKind, "assistant_text">; event: AgentEvent; detailsDeferred?: boolean };
 
 /** Codex records injected environment updates as user-role messages in native history. */
@@ -25,7 +26,7 @@ export function appendHistoryEvent(items: LogItem[], event: AgentEvent, seq: num
     const last = items.at(-1);
     if (last?.kind === "assistant_text" && last.agent === event.agent && last.messageId === messageId && (messageId !== undefined || last.phase === phase)) {
       items[items.length - 1] = { ...last, endSeq: seq, text: last.text + text };
-    } else items.push({ key: seq, endSeq: seq, kind: "assistant_text", agent: event.agent, text, messageId, phase });
+    } else items.push({ key: seq, endSeq: seq, kind: "assistant_text", agent: event.agent, text, messageId, phase, ...(payload.replyTo && { replyTo: payload.replyTo }) });
   } else items.push({ key: seq, endSeq: seq, kind: event.kind, event, ...(detailsDeferred ? { detailsDeferred: true } : {}) });
 }
 
@@ -155,7 +156,8 @@ export function presentTranscript(log: LogItem[], live: boolean): TranscriptRow[
         rows.push({ type: "message", key: item.key, item: withImages(item) });
       }
       if (item.kind === "result" && !failed(item) && typeof p.result === "string" && p.result.trim() && !texts.has(p.result.trim())) {
-        const answer: LogItem = { key: item.key, kind: "assistant_text", agent: item.event.agent, text: p.result, phase: "final" };
+        const replyTo = readPinkyReply(p.replyTo);
+        const answer: LogItem = { key: item.key, kind: "assistant_text", agent: item.event.agent, text: p.result, phase: "final", ...(replyTo && { replyTo }) };
         rows.push({ type: "message", key: item.key, item: withImages(answer) });
         texts.add(p.result.trim());
       }

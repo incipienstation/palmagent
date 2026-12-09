@@ -1,8 +1,9 @@
 import { Pending } from "@/components/ui/spinner";
 import { AssistantMessage, UserBubble } from "./ChatMessage";
 export { UserBubble } from "./ChatMessage";
-import { PinkyQuickReply } from "./PinkyQuickReply";
-import { legacyPinkyCaption } from "@palmagent/shared";
+import { PinkyChatActions, PinkyQuickReply } from "./PinkyQuickReply";
+import { PinkyMessage } from "./PinkyMessage";
+import { pinkyReplyTarget, readPinkyReply, legacyPinkyCaption } from "@palmagent/shared";
 import { ConversationContent } from "./ConversationDetails";
 import type { ConversationContentRef, ConversationItem, TranscriptRow as ConversationRow } from "@palmagent/shared";
 import { AttachmentSchema, type PendingMessage, type TaskState, SelectedSkillsSchema } from "@palmagent/shared";
@@ -154,10 +155,17 @@ type HistoryControls = {
   onScrollPosition?: (element: HTMLElement) => void;
 };
 
-function ConversationRecord({ taskId, row, onImageLoad }: { taskId: string; row: ConversationRow & { content?: ConversationContentRef }; onImageLoad: () => void }) {
-  if (row.content) return <ConversationContent taskId={taskId} content={row.content}
-    preview={row.type === "message" && row.item.kind === "assistant_text" && row.item.text ? <p className="whitespace-pre-wrap">{row.item.text}</p> : undefined}
-    render={loaded => <ConversationRecord taskId={taskId} row={loaded} onImageLoad={onImageLoad} />} />;
+function ConversationRecord({ taskId, row, onImageLoad, roomMessage = false }: { roomMessage?: boolean; taskId: string; row: ConversationRow & { content?: ConversationContentRef }; onImageLoad: () => void }) {
+  const chat = useContext(PinkyChatActions);
+  const legacy = useContext(LegacyPinkyContext);
+  if (row.content) {
+    const content = <ConversationContent taskId={taskId} content={row.content}
+      preview={row.type === "message" && row.item.kind === "assistant_text" && row.item.text ? <p className="whitespace-pre-wrap">{row.item.text}</p> : undefined}
+      render={loaded => <ConversationRecord taskId={taskId} row={loaded} onImageLoad={onImageLoad} />} />;
+    if (!roomMessage || !chat || row.type !== "message") return content;
+    const target = pinkyReplyTarget(row.item, legacy);
+    return <PinkyMessage self={target?.role === "user"} target={target} parent={row.item.kind === "assistant_text" ? row.item.replyTo : readPinkyReply(payload(row.item).replyTo)}>{content}</PinkyMessage>;
+  }
   if (row.type === "message" && row.item.kind === "approval_request" && row.approvalDecision) {
     return <ApprovalRequest payload={payload(row.item)} full={JSON.stringify(payload(row.item), null, 2)} decision={row.approvalDecision} />;
   }
@@ -180,7 +188,9 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
 }) {
 
   const legacyPinky = useContext(LegacyPinkyContext);
-  if (!("kind" in item)) return <UserBubble {...item} onImageLoad={onImageLoad} />;
+  const pinky = useContext(PinkyChatActions);
+  if (!("kind" in item)) return <PinkyMessage self parent={item.replyTo}><UserBubble {...item} pinky={!!pinky} onImageLoad={onImageLoad} /></PinkyMessage>;
+  const target = pinky && !raw ? pinkyReplyTarget(item, legacyPinky) : undefined;
 
   // status events with subtype steer/followup + text → render as a user bubble
   if (item.kind === "status") {
@@ -191,8 +201,8 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
       const meta = p.queued === true ? "queued" : p.injected === true ? "injected" : undefined;
       const selected = SelectedSkillsSchema.safeParse(p.skills);
       const attachments = AttachmentSchema.array().safeParse(p.attachments);
-      return <UserBubble text={legacyPinky && sub === "dispatch" ? legacyPinkyCaption(text) : text} authoredText={p.authoredText === true} imageOnly={p.imageOnly === true} meta={meta} skills={selected.success ? selected.data : undefined}
-        attachments={attachments.success ? attachments.data : undefined} onImageLoad={onImageLoad} />;
+      return <PinkyMessage self target={target} parent={readPinkyReply(p.replyTo)}><UserBubble pinky={!!pinky} text={legacyPinky && sub === "dispatch" ? legacyPinkyCaption(text) : text} authoredText={p.authoredText === true} imageOnly={p.imageOnly === true} meta={meta} skills={selected.success ? selected.data : undefined}
+        attachments={attachments.success ? attachments.data : undefined} onImageLoad={onImageLoad} /></PinkyMessage>;
     }
     if (sub === "answer") return <QuestionRecord submission={p} expanded={raw ? undefined : expanded} onToggle={raw ? undefined : () => toggle(item.key)} />;
   }
@@ -222,9 +232,9 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
       width={img.width} height={img.height} onLoad={onImageLoad} /><figcaption className="mt-1 text-xs text-muted-foreground">Session output</figcaption></figure>;
   }
   if (item.kind === "assistant_text") {
-    return <ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
+    return <PinkyMessage target={target} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
       {item.messageId?.startsWith("pinky-note:") && <PinkyQuickReply messageId={item.messageId} />}
-    </AssistantMessage></ImageMessageContext.Provider>;
+    </AssistantMessage></ImageMessageContext.Provider></PinkyMessage>;
   }
 
   return (
@@ -620,7 +630,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
         : row.type === "message" && row.item.kind === "approval_request" && row.approvalDecision ?
           <ApprovalRequest payload={payload(row.item)} full={JSON.stringify(payload(row.item), null, 2)} decision={row.approvalDecision}
             expanded={toggled.has(row.seq)} onToggle={() => toggleRow(row.seq)} />
-        : row.type === "message" && row.content && taskId ? <ConversationRecord taskId={taskId} row={{ type: "message", key: row.seq, item: row.item, content: row.content }} onImageLoad={followBottom} /> : <div role={row.delivery ? "status" : undefined} aria-label={row.delivery ? "Pending message" : undefined}>
+        : row.type === "message" && row.content && taskId ? <ConversationRecord roomMessage taskId={taskId} row={{ type: "message", key: row.seq, item: row.item, content: row.content }} onImageLoad={followBottom} /> : <div role={row.delivery ? "status" : undefined} aria-label={row.delivery ? "Pending message" : undefined}>
           <EventRow item={row.type === "delivery" ? row.delivery : row.item} live={row.type === "message" && row.item.key === liveKey}
             questionSubmission={row.type === "message" ? row.questionSubmission : undefined}
             expanded={row.type === "message" && toggled.has(row.item.key)} toggle={toggleRow} onImageLoad={followBottom} />

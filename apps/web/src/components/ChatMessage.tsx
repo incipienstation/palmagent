@@ -10,8 +10,8 @@ import { Markdown } from "./Markdown";
 import { VideoPreview } from "./VideoPreview";
 import { ImagePreview, ImageTaskContext } from "./ImagePreview";
 
-export function UserBubble({ text, authoredText, imageOnly, meta, skills, attachments, images, onImageLoad }: {
-  text: string; authoredText?: boolean; imageOnly?: boolean; meta?: string; skills?: import("@palmagent/shared").SkillSelection[]; attachments?: Attachment[]; images?: InputAttachment[]; onImageLoad?: () => void;
+export function UserBubble({ pinky, text, authoredText, imageOnly, meta, skills, attachments, images, onImageLoad }: {
+  pinky?: boolean; text: string; authoredText?: boolean; imageOnly?: boolean; meta?: string; skills?: import("@palmagent/shared").SkillSelection[]; attachments?: Attachment[]; images?: InputAttachment[]; onImageLoad?: () => void;
 }) {
   const taskId = useContext(ImageTaskContext);
   const items = attachments?.length ? (taskId ? attachments : []) : images ?? [];
@@ -49,7 +49,7 @@ export function UserBubble({ text, authoredText, imageOnly, meta, skills, attach
           {previews}
         </div>}
         {(caption || skills?.length || (!photosOnly && items.length > 0)) ? (
-          <Bubble align="end" variant="secondary" className="max-w-[88%]">
+          <Bubble align="end" variant={pinky ? "tinted" : "secondary"} className="max-w-[88%]">
             <BubbleContent className="whitespace-pre-wrap [overflow-wrap:anywhere]">
               <SkillChips skills={skills} />
               {caption}
