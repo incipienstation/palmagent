@@ -1,4 +1,4 @@
-import { agentMessageText, isClosedTaskStatus, type InputAttachment, type SkillSelection, type TaskState, type TaskStatus } from "@palmagent/shared";
+import { type PinkyReplyTarget, agentMessageText, isClosedTaskStatus, type InputAttachment, type SkillSelection, type TaskState, type TaskStatus } from "@palmagent/shared";
 import type { RawEvent, RunHandle, RunnerBackend } from "../../../agents/api.js";
 import { observeTurn, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskRepository } from "../ports/outbound/persistence.js";
@@ -22,6 +22,7 @@ function observation(event: RawEvent): TurnObservation {
 }
 
 interface TaskExecutionEffects {
+  pinkyTurnSource(id: string, messageId?: string): PinkyReplyTarget | undefined;
   pinkyContext(task: TaskState): { index: string; directories: string[]; recentNotes?: string[]; recentChat?: { role: string; text: string }[] };
   restarting?(taskId: string): boolean;
   startRetained?(task: TaskState, runId: string): void;
@@ -37,6 +38,9 @@ interface ActiveTurn {
   task: TaskState;
   runId: string | null;
   baseline: number;
+  replyTo?: PinkyReplyTarget;
+  previousText?: boolean;
+  previousMessageId?: string;
   evidence: TurnEvidence;
   sessionMismatch: boolean;
   reserved: boolean;
@@ -62,7 +66,7 @@ export class TaskExecution {
     skills?: SkillSelection[], compactionRequestId?: string): Promise<void> {
     if (this.closed) return;
     const runId = this.messages.beginRun(task.taskId, messageId, compactionRequestId, this.backend.independent);
-    const turn = this.track(task, runId, 0);
+    const turn = this.track(task, runId, 0, messageId);
     if (!this.backend.independent) {
       if (!this.supervisor.tryAcquire()) {
         this.effects.transition(task, "queued");
@@ -122,7 +126,7 @@ export class TaskExecution {
   reattach(task: TaskState): void {
     if (this.closed) return;
     const state = this.messages.state(task.taskId);
-    const turn = this.track(task, state.runId, this.db.getTaskRawSeq(task.taskId));
+    const turn = this.track(task, state.runId, this.db.getTaskRawSeq(task.taskId), state.initialMessageId);
     let handle: RunHandle;
     try {
       handle = this.backend.agentRunner(task.agent).start({
@@ -139,8 +143,8 @@ export class TaskExecution {
     this.onDone(turn, handle);
   }
 
-  private track(task: TaskState, runId: string | null, baseline: number): ActiveTurn {
-    const turn = { task, runId, baseline, ticket: this.native?.track(task.taskId, runId, baseline), reserved: false, sessionMismatch: false,
+  private track(task: TaskState, runId: string | null, baseline: number, messageId?: string): ActiveTurn {
+    const turn = { task, runId, baseline, replyTo: task.origin === "pinky" ? this.effects.pinkyTurnSource(task.taskId, messageId) : undefined, ticket: this.native?.track(task.taskId, runId, baseline), reserved: false, sessionMismatch: false,
       evidence: { sawResult: false, lastResultError: false, errored: false } };
     this.turns.set(task.taskId, turn);
     return turn;
@@ -173,6 +177,14 @@ export class TaskExecution {
     }
     if (!disposition || mismatch) observeTurn(turn.evidence, event);
     const replayed = disposition && !mismatch ? disposition === "replay" : rawSeq !== undefined && rawSeq <= turn.baseline;
+    if (turn.replyTo && (event.kind === "assistant_text" || event.kind === "result") && event.payload && typeof event.payload === "object") {
+      // Consecutive text deltas are folded into one bubble; keep the quote on its first delta.
+      const id = event.kind === "assistant_text" ? event.payload.messageId : undefined;
+      if (event.kind === "result" || !turn.previousText || turn.previousMessageId !== id)
+        event = { ...event, payload: { ...event.payload, replyTo: turn.replyTo } } as RawEvent;
+      turn.previousMessageId = id;
+    }
+    turn.previousText = event.kind === "assistant_text";
     this.effects.event(task, event, rawSeq, replayed);
   }
   private onDone(turn: ActiveTurn, handle: RunHandle): void {

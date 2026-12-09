@@ -43,6 +43,7 @@ export const MessageSettingsSchema = z.object({ model: z.string().optional(), ef
 export const SubmitMessageSchema = z.object({
   clientMessageId: z.string().uuid(), mode: z.enum(["send", "queue"]),
   ...messageFields,
+  replyToKey: z.number().int().positive().optional(),
   expectedAccountId: z.string().min(1).optional(), expectedRunId: z.string().nullable(), settings: MessageSettingsSchema.optional(),
 }).refine(hasMessageContent, "Enter a message or select a skill or attachment.");
 export const MessageActionSchema = z.discriminatedUnion("action", [
@@ -57,6 +58,7 @@ export type SubmitMessage = z.infer<typeof SubmitMessageSchema>;
 export type MessageAction = z.infer<typeof MessageActionSchema>;
 export type MessageSettings = z.infer<typeof MessageSettingsSchema>;
 export interface PendingMessage {
+  replyTo?: import("./pinky-reply.js").PinkyReplyTarget;
   id: string;
   version: number;
   mode: "send" | "queue";

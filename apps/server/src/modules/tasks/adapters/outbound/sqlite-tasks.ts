@@ -347,6 +347,14 @@ hasSessionImport(id: string, source: string) {
     return !!this.db.prepare("SELECT 1 FROM session_imports WHERE task_id=? AND source_id=?").get(id, source);
   }
 
+pinkyUserMessageKey(id: string, messageId?: string): number | undefined {
+    const row = this.db.prepare(`SELECT seq FROM events WHERE task_id=? AND kind='status'
+      AND json_extract(payload_json,'$.subtype') IN ('dispatch','followup')
+      AND (? IS NULL OR json_extract(payload_json,'$.messageId')=?) ORDER BY seq DESC LIMIT 1`)
+      .get(id, messageId ?? null, messageId ?? null) as { seq: number } | undefined;
+    return row?.seq;
+  }
+
 recentPinkyNotes(id: string, suggestionsOnly = false): { text: string; ts: number }[] {
     const rows = this.db.prepare(`SELECT json_extract(payload_json, '$.text') AS text, ts FROM events WHERE task_id=? AND kind='assistant_text'
       AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*'

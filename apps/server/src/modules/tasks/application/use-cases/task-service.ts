@@ -1,4 +1,4 @@
-import { pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
+import { pinkyReplyTarget, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
 import type { AccountProfiles } from "../ports/outbound/task-accounts.js";
 import type { RetainedTurns, TaskMetadata, TaskAction } from "../ports/outbound/retained-turns.js";
 import type { TaskTranscriptReader } from "../ports/outbound/transcript.js";
@@ -40,6 +40,12 @@ import { ApplicationError } from "../../../../kernel/errors.js";
 const badRequest = (m: string) => new ApplicationError("bad_request", m);
 const notFound = (m: string) => new ApplicationError("not_found", m);
 const conflict = (m: string) => new ApplicationError("conflict", m);
+
+function pinkyReplyPrompt(message: import("@palmagent/shared").PendingMessage) {
+  if (!message.replyTo) return message.text;
+  const caption = agentMessageText(message.text, message.attachments ?? message.images, message.skills);
+  return "Replying to this message in the room (quoted reference): " + JSON.stringify(message.replyTo) + "\n\n" + caption;
+}
 
 // The state machine + persistence + lifecycle glue. Everything agent-specific
 // stays behind the injected execution backend — this file never branches on agent kind.
@@ -341,6 +347,12 @@ export class TaskService implements PrStatusSink {
         if (req.expectedAccountId && req.expectedAccountId !== (task.sessionControl?.accountId ?? "local-" + task.agent))
           throw conflict("The coding account changed. Review the destination and send again.");
         if (task.sessionControl?.owner === "shared" && req.settings?.permission !== undefined) throw conflict("Change the shared session permissions in the local CLI.");
+        if (req.replyToKey !== undefined) {
+          if (task.origin !== "pinky") throw badRequest("Replies belong to a Pinky conversation.");
+          const target = this.pinkyReply(id, req.replyToKey);
+          if (!target) throw badRequest("This message is unavailable for reply.");
+          return target;
+        }
       },
       canStart: (id) => {
         const task = this.cache.get(id);
@@ -360,7 +372,7 @@ export class TaskService implements PrStatusSink {
           this.messages.beginRun(id, message.id);
           this.messages.startingRuntime(id);
           this.transition(task, "running", { interrupted: false });
-          void this.sendShared(task, message.text, images, message.id, message.skills, { model: message.settings?.model, effort: message.settings?.effort }).then(status => {
+          void this.sendShared(task, pinkyReplyPrompt(message), images, message.id, message.skills, { model: message.settings?.model, effort: message.settings?.effort }).then(status => {
             if (this.shuttingDown) return;
             if (status === "delivered" || this.messages.state(id).messages.find(entry => entry.id === message.id)?.status === "delivered") this.messages.delivered(id, message.id);
             else { this.messages.deliveryFailed(id, message.id, status); this.messages.finish(id, true, false); this.transition(task, "idle", { interrupted: true }); }
@@ -368,24 +380,28 @@ export class TaskService implements PrStatusSink {
           return;
         }
         this.applySettings(task, message.settings?.model, message.settings?.effort, message.settings?.permission);
-        this.emitSynthetic(task, { subtype: "followup", text: message.text, authoredText: message.authoredText, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
-        void this.execution.run(task, message.text, task.sessionId, images, message.id, message.skills);
+        this.emitSynthetic(task, { subtype: "followup", replyTo: message.replyTo, text: message.text, authoredText: message.authoredText, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
+        void this.execution.run(task, pinkyReplyPrompt(message), task.sessionId, images, message.id, message.skills);
       },
       steer: async (id, message) => {
         const task = this.getTask(id), handle = this.supervisor.get(id);
-        if (task.sessionControl?.owner === "shared") return this.sendShared(task, message.text, this.attachments.load(id, message.attachments) ?? message.images, message.id, message.skills);
+        if (task.sessionControl?.owner === "shared") return this.sendShared(task, pinkyReplyPrompt(message), this.attachments.load(id, message.attachments) ?? message.images, message.id, message.skills);
         if (task.status !== "running" || this.stopping.has(id) || !handle?.send) return "rejected";
-        this.emitSynthetic(task, { subtype: "steer", text: message.text, authoredText: message.authoredText, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
+        this.emitSynthetic(task, { subtype: "steer", replyTo: message.replyTo, text: message.text, authoredText: message.authoredText, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
         try {
           const skills = await this.resolveSkills({ taskId: id }, message.skills);
           if (this.supervisor.get(id) !== handle || task.status !== "running") return "rejected";
           const images = this.attachments.load(id, message.attachments) ?? message.images;
-          return handle.send(agentMessageText(message.text, images, skills), images, message.id, skills);
+          return handle.send(agentMessageText(pinkyReplyPrompt(message), images, skills), images, message.id, skills);
         } catch { return "rejected"; }
       },
       changed: id => this.broadcastTask(id),
     }, attachments, ids, timing, retainedTurns);
     this.execution = new TaskExecution(db, supervisor, backend, this.messages, {
+      pinkyTurnSource: (id, messageId) => {
+        const key = this.db.pinkyUserMessageKey(id, messageId);
+        return key ? this.pinkyReply(id, key) : undefined;
+      },
       pinkyContext: task => {
         const source = this.pinkySource ?? this;
         const spaces = source.listRepos().map(({ id, name, path }) => ({ id, name, path }));
@@ -555,6 +571,11 @@ export class TaskService implements PrStatusSink {
     if (task.sessionControl && task.sessionControl.owner !== "palmagent") {
       throw conflict("This session is controlled in a local shell. Dispatch it back after closing the local CLI.");
     }
+  }
+
+  private pinkyReply(id: string, key: number): PinkyReplyTarget | undefined {
+    const row = this.db.conversationPage(id, key + 1).transcript?.at(-1);
+    return row?.key === key && row.type === "message" ? pinkyReplyTarget(row.item, !id.startsWith("p_")) : undefined;
   }
 
   switchPinkyAccount(id: string, input: import("@palmagent/shared").PinkyAccountRequest): TaskState {
@@ -919,7 +940,7 @@ export class TaskService implements PrStatusSink {
         const payload = event.payload as { subtype?: string; messageId?: string; text?: string; authoredText?: true; skills?: SkillSelection[]; attachments?: unknown; images?: number; imageOnly?: true };
         if (!payload?.messageId || !["followup", "steer", "dispatch"].includes(payload.subtype ?? "")) continue;
         const message = this.messages.state(id).messages.find(entry => entry.id === payload.messageId);
-        if (message?.authoredText) Object.assign(payload, { text: message.text, authoredText: true, skills: message.skills });
+        if (message?.authoredText) Object.assign(payload, { text: message.text, authoredText: true, skills: message.skills, replyTo: message.replyTo });
         if (message?.attachments?.length) Object.assign(payload, { attachments: message.attachments, images: message.attachments.length, imageOnly: message.imageOnly });
       }
       if (snapshot.title !== undefined) {

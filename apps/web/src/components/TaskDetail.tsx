@@ -22,7 +22,7 @@ import { MessageRetryStatus } from "./MessageRetryStatus";
 import type { DeliveryControls } from "./MessageDelivery";
 import { useMessageRetry } from "../message-retry";
 import { useEffect, useRef, useState } from "react";
-import { needsTaskAttention, type TaskState } from "@palmagent/shared";
+import { isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
 import { UserRound, Archive, Check, Minimize2, Gamepad2, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
 import { useAppNavigation } from "./AppNavigation";
@@ -44,6 +44,7 @@ import { useTaskStream } from "../hooks/useTaskStream";
 import { newTaskPath } from "../space-context";
 import { navigate } from "../router";
 import { AppBar, AppShell, ConnPill } from "./AppShell";
+import { Markdown } from "./Markdown";
 import { Composer } from "./Composer";
 import { permissionLabel } from "./AgentSettings";
 import { AgentTag, StatusBadge } from "./chips";
@@ -85,7 +86,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
       navigate("/pinky/" + encodeURIComponent(task.taskId), { replace: true, preserveLayers: true });
     }
   }, [task?.origin, task?.taskId]);
-  const side = useSideChat(taskId, !creating && task?.agent === "codex");
+  const inPinky = pinkyRoom || pinkyThread || task?.origin === "pinky";
+  const side = useSideChat(taskId, !inPinky && !creating && task?.agent === "codex");
   const closeSide = () => {
     side.hide();
     requestAnimationFrame(() => {
@@ -102,7 +104,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     lastAttention.current = attention;
   }, [attention, taskId]);
   const {
-    catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills,
+    reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills,
     edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue,
     queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status,
     running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel,
@@ -116,8 +118,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const cardOwnsAction = awaiting && (activity.kind === "approve" || activity.kind === "deny")
     || answering && (activity.kind === "answer" || activity.kind === "skipQuestion");
   const submit = () => {
-    if (!edit && compose.trim() === "/compact") { compaction.request("command"); return; }
-    const command = !edit && task?.agent === "codex" && sideChatCommand(compose);
+    if (!reply && !edit && compose.trim() === "/compact") { compaction.request("command"); return; }
+    const command = !inPinky && !edit && task?.agent === "codex" && sideChatCommand(compose);
     if (command) {
       sideReturnToComposer.current = true;
       setTerminalOpen(false);
@@ -127,7 +129,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     }
     void send();
   };
-  const inPinky = pinkyRoom || pinkyThread || task?.origin === "pinky";
+  const closeReply = () => {
+    setReply(null);
+    document.getElementById(`task-compose-${taskId}`)?.focus({ preventScroll: true });
+  };
+  useBackLayer(!!reply && !busy, closeReply);
   const heading = pinkyRoom ? "New Pinky thread" : inPinky ? (task ? taskTitle(task, "Pinky") : "Pinky") : creating ? "New task" : task ? taskTitle(task) : "Conversation";
   const canResearch = creating ? !newChat.composer.busy && !newChat.composer.value.trim() : !busy && !edit && !compose.trim() && !!composeMode;
   function research() {
@@ -212,7 +218,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {localOwner && <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>}
         {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
 
-        <PinkyChatActions.Provider value={inPinky ? { thread: task, projects: pinkyProjects, research: canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={!!existingId?.startsWith("t") && (task?.origin === "pinky" || location.hash.startsWith("#/pinky/"))} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+        <PinkyChatActions.Provider value={inPinky ? { thread: task, projects: pinkyProjects,
+          reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? target => {
+            setReply(target);
+            document.getElementById(`task-compose-${taskId}`)?.focus({ preventScroll: true });
+          } : undefined, research: canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={!!existingId?.startsWith("t") && (task?.origin === "pinky" || location.hash.startsWith("#/pinky/"))} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
           empty={creating ? <div className="text-center"><p className="font-sans text-lg text-muted-foreground">{inPinky ? "What’s on your mind?" : "What should we work on?"}</p>
@@ -222,6 +232,10 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
 
         {/* Keep question navigation and the composer above the keyboard. */}
         <div ref={toastObstacle} className="relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md">
+          {inPinky && reply && !edit && <section aria-label="Replying to message" className="flex items-start gap-3 rounded-t-3xl border-t bg-background px-3 pt-3">
+            <blockquote className="max-h-[24dvh] min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2.5 text-sm [overflow-wrap:anywhere]">{reply.role === "assistant" ? <Markdown>{reply.text}</Markdown> : reply.text}</blockquote>
+            <IconButton aria-label="Close reply" disabled={busy} onClick={closeReply}><X /></IconButton>
+          </section>}
           <MessageRetryStatus scope={creating ? "dispatch" : taskId} />
           {activity.label && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
             <p role="status" className="text-xs text-muted-foreground"><Pending>{activity.label}</Pending></p>}
@@ -249,20 +263,20 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
 
           {(creating || !localOwner && status !== "archived" && status !== "cancelled") && (creating ? <Composer {...newChat.composer} /> : <Composer
             skillContext={{ taskId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
-            voiceScope={`${taskId}:${edit?.id ?? "draft"}`} id={`task-compose-${taskId}`} label="Message" value={edit ? editText : compose}
+            voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label="Message" value={edit ? editText : compose}
             onChange={edit ? setEditText : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}
-            placeholder={inPinky && !edit && !running ? "Message Pinky…" : placeholder}
+            placeholder={reply && !edit ? "Write a reply…" : inPinky && !edit ? "Message Pinky…" : placeholder}
             onStop={primaryAction === "stop" ? () => void stopTaskTurn(taskId, confirmedQueue?.runId) : undefined} stopping={!!activity.stopping}
-            stopLabel={compaction.running ? "Stop compaction" : "Stop"} action="Send now" settingsReadOnly={settingsReadOnly}
-            onSend={submit} sendDisabled={!!edit && (edit.expired || (!editText.trim() && !editSkills.length && !att.images.length))}
-            commandActive={!edit && (compose.trim() === "/compact" || task?.agent === "codex" && !!sideChatCommand(compose))}
+            stopLabel={compaction.running ? "Stop compaction" : "Stop"} action={reply ? "Send reply" : "Send now"} settingsReadOnly={settingsReadOnly}
+            onSend={submit} sendDisabled={!!reply && !composeMode || !!edit && (edit.expired || (!editText.trim() && !editSkills.length && !att.images.length))}
+            commandActive={!reply && !edit && (compose.trim() === "/compact" || !inPinky && task?.agent === "codex" && !!sideChatCommand(compose))}
             header={edit && <div className="flex w-full items-center gap-2">
               <span className="text-sm" role="status">{edit.expired ? "Edit expired — draft preserved" : "Editing queued message"}</span>
               <Button type="button" variant="ghost" size="icon-lg" className="ml-auto shrink-0" aria-label="Cancel editing" disabled={busy} onClick={() => void endEdit(false)}><X /></Button>
             </div>}
             controls={edit
               ? <Button type="button" size="icon-lg" aria-label="Save queued message" disabled={busy || edit.expired || att.preparing || (!editText.trim() && !editSkills.length && !att.images.length)} onClick={() => void endEdit(true)}><Check /></Button>
-              : primaryAction === "send" ? <SendControl mode={deliveryMode} onMode={setDeliveryMode} onSend={submit} disabled={busy}
+              : primaryAction === "send" && !inPinky ? <SendControl mode={deliveryMode} onMode={setDeliveryMode} onSend={submit} disabled={busy}
                   sendDisabled={!composeMode || att.preparing || (!compose.trim() && att.images.length === 0 && !skills.length)} /> : undefined}
             description={deliveryMode === "queue" ? "Applies to this queued message." : "Applies to your next message while idle."}
             settings={{ catalog, agent: task?.agent ?? "claude", model: displayedModel, onModelChange: setModel, effort: displayedEffort, onEffortChange: setEffort,
@@ -273,7 +287,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     </AppShell>
     </div>
     {terminalOpen && <div className="min-w-0 flex-1 md:border-l"><TerminalsView taskId={taskId} onClose={() => setTerminalOpen(false)} /></div>}
-    {task?.agent === "codex" && <SideChat side={side} task={task} onClose={closeSide} draftDisabled={!!edit} onAddToDraft={text => {
+    {!inPinky && task?.agent === "codex" && <SideChat side={side} task={task} onClose={closeSide} draftDisabled={!!edit} onAddToDraft={text => {
       setCompose(current => current ? `${current}\n\n${text}` : text);
       side.hide();
       requestAnimationFrame(() => document.getElementById(`task-compose-${taskId}`)?.focus({ preventScroll: true }));
@@ -335,7 +349,7 @@ function TaskActionsMenu({
         {task.origin === "pinky" && <DropdownMenuItem disabled={busy || task.status === "archived" || task.status === "cancelled"} onSelect={() => setAccountOpen(true)}>
           <UserRound />Coding agent &amp; account
         </DropdownMenuItem>}
-        {!task.taskId.startsWith("p_") && task.agent === "codex" && <DropdownMenuItem disabled={!task.sessionId || ["archived", "cancelled"].includes(task.status)} onSelect={onSideChat}>
+        {task.origin !== "pinky" && task.agent === "codex" && <DropdownMenuItem disabled={!task.sessionId || ["archived", "cancelled"].includes(task.status)} onSelect={onSideChat}>
           <MessageCircle /><span>{sideChatActive ? "Resume side chat" : "Side chat"}</span>
           {sideChatUnread && <span className="ml-auto text-xs text-muted-foreground">New reply</span>}
         </DropdownMenuItem>}

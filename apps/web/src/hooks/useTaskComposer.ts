@@ -2,7 +2,7 @@ import { sameAttachments } from "../images";
 import { gameDelivery } from "../games/play-events";
 import { isActiveTaskStatus, messageCaption } from "@palmagent/shared";
 import { useEffect, useRef } from "react";
-import type { MessageQueue, PendingMessage, SubmitMessage, TaskState, AnswerRequest } from "@palmagent/shared";
+import type { PinkyReplyTarget, MessageQueue, PendingMessage, SubmitMessage, TaskState, AnswerRequest } from "@palmagent/shared";
 import { useActionState } from "../action-state";
 import { cacheSession } from "../query-lifecycle";
 import { acceptMessageQueue, clearQueuePreview, beginTaskAction, useTaskActivity, isSendingAction, type QueuePreview, type TaskActionKind } from "../task-activity";
@@ -24,8 +24,10 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
   const taskOperations = useTaskOperations(taskId);
   const catalog = useAgentCatalog(task?.agent ?? "codex", taskId, !!task, task?.origin === "pinky" ? task.sessionControl?.accountId : undefined);
   // Per-task draft, persisted so a deploy refresh never drops an unsent steer/follow-up.
-  const [compose, setCompose] = useDraft(`draft:compose:${taskId}`);
-  const draftSkillsId = task?.sessionControl?.pinkySwitch ? taskId + ":" + task.sessionControl.accountId : taskId;
+  const [reply, setReply] = useActionState<PinkyReplyTarget | null>(`pinky-reply:${taskId}`, null);
+  const draftScope = reply ? taskId + ":reply:" + reply.key : taskId;
+  const [compose, setCompose] = useDraft(`draft:compose:${draftScope}`);
+  const draftSkillsId = task?.sessionControl?.pinkySwitch ? draftScope + ":" + task.sessionControl.accountId : draftScope;
   const [skills, setSkills] = useSkillDraft(`draft:skills:${draftSkillsId}`);
   const [editSkills, setEditSkills] = useSkillDraft(`draft:queue-skills:${taskId}`);
   // The compose selectors mirror the task's live model/effort (DEFAULT_OPTION =
@@ -57,19 +59,20 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
   }, [taskId, task?.model, task?.effort, task?.permission, task?.agent]);
   const activity = useTaskActivity(taskId);
   const busy = Boolean(activity.kind);
-  const normalAtt = useImageAttachments((msg) => toast({ title: msg, variant: "destructive" }));
+  const normalAtt = useImageAttachments((msg) => toast({ title: msg, variant: "destructive" }), reply ? `images:${draftScope}` : undefined);
   const editAtt = useImageAttachments((msg) => toast({ title: msg, variant: "destructive" }), `queue-edit-images:${taskId}`);
-  const [deliveryMode, setDeliveryMode] = usePersistedString<"send" | "queue">(`delivery:${taskId}`, "send");
+  const [preferredDeliveryMode, setDeliveryMode] = usePersistedString<"send" | "queue">(`delivery:${taskId}`, "send");
+  const deliveryMode = reply || task?.origin === "pinky" && isActiveTaskStatus(task.status) ? "queue" : preferredDeliveryMode;
   const [edit, setEdit] = useActionState<{ id: string; version: number; token: string; expired?: boolean } | null>(`queue-edit:${taskId}`, null);
   const [editText, setEditText] = useDraft(`draft:queue-edit:${taskId}`);
-  const [submitted, setSubmitted] = useActionState<{ fingerprint: string; id: string; request: Omit<SubmitMessage, "clientMessageId"> } | null>(`message-request:${taskId}`, null);
+  const [submitted, setSubmitted] = useActionState<{ fingerprint: string; id: string; request: Omit<SubmitMessage, "clientMessageId"> } | null>(`message-request:${draftScope}`, null);
   const queueOverride = activity.queue;
   const setQueueOverride = (value: MessageQueue) => acceptMessageQueue(taskId, value);
   const remoteQueue = task?.messageQueue;
   const confirmedQueue = queueOverride && queueOverride.revision > (remoteQueue?.revision ?? -1) ? queueOverride : remoteQueue;
   const queue = activity.preview?.apply(confirmedQueue ?? { revision: 0, paused: false, runId: null, messages: [] }) ?? confirmedQueue;
   const compacting = queue?.compaction?.status === "running";
-  const pendingDeliveries = queue?.messages.filter(m => !isWaitingMessage(m)) ?? [];
+  const pendingDeliveries = queue?.messages.filter(m => !!m.replyTo || !isWaitingMessage(m)) ?? [];
   const displayedQueue = queue && { ...queue, messages: queue.messages.filter(isWaitingMessage) };
   const resumeDisabled = !!queue?.messages.some(m => m.status === "unknown" || m.status === "sending");
   const att = edit ? editAtt : normalAtt;
@@ -156,13 +159,13 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
       ...(!shared && permission !== curPermission ? { permission } : {}),
     };
     const expectedAccountId = task?.origin === "pinky" ? task.sessionControl?.accountId ?? "local-" + task.agent : undefined;
-    const request = { expectedAccountId, mode: deliveryMode, text, authoredText: true as const, images, ...(skills.length ? { skills } : {}), expectedRunId: confirmedQueue?.runId ?? null,
+    const request = { replyToKey: reply?.key, expectedAccountId, mode: deliveryMode, text, authoredText: true as const, images, ...(skills.length ? { skills } : {}), expectedRunId: confirmedQueue?.runId ?? null,
       ...(running && deliveryMode === "send" ? {} : { settings: override }) };
-    const fingerprint = JSON.stringify({ mode: deliveryMode, text, skills, model, effort, permission, expectedAccountId });
+    const fingerprint = JSON.stringify({ mode: deliveryMode, text, skills, model, effort, permission, expectedAccountId, replyToKey: reply?.key });
     const repeat = submitted?.fingerprint === fingerprint && sameAttachments(images, submitted.request.images);
     const id = repeat ? submitted.id : crypto.randomUUID();
     const submission = repeat ? submitted.request : request;
-    const preview: PendingMessage = { id, version: 0, mode: deliveryMode, text, authoredText: true, images, skills, status: deliveryMode === "queue" ? "queued" : "sending" };
+    const preview: PendingMessage = { replyTo: reply ?? undefined, id, version: 0, mode: deliveryMode, text, authoredText: true, images, skills, status: deliveryMode === "queue" ? "queued" : "sending" };
     const originalDraft = compose;
     await act(deliveryMode === "queue" ? "enqueue" : "send", async () => {
       if (deliveryMode === "send") gameDelivery({ id, taskId, state: "sending" });
@@ -171,7 +174,7 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
       try {
         setQueueOverride(await taskOperations.submitMessage({ ...submission, clientMessageId: id }));
         if (deliveryMode === "send") gameDelivery({ id, taskId, state: "sent" });
-        setSubmitted(null); setDeliveryMode("send");
+        setSubmitted(null); if (reply) setReply(null); else setDeliveryMode("send");
       } catch (error) {
         if (deliveryMode === "send") gameDelivery({ id, taskId, state: "failed" });
         if (error instanceof ApiError && error.status >= 400 && error.status < 500) setSubmitted(null);
@@ -225,7 +228,7 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
     ? !!editText.trim() || editAtt.images.length > 0 || editSkills.length > 0
     : hasDraft;
   // Preserve one primary action through submission and delayed Stop snapshots.
-  const primaryAction = edit ? "save" : compacting || activity.stopping || sending || canStop && !composerHasDraft ? "stop" : "send";
+  const primaryAction = edit ? "save" : reply ? "send" : compacting || activity.stopping || sending || canStop && !composerHasDraft ? "stop" : "send";
   const canCancel = running || status === "queued";
   const canArchive = !localOwner && !active && status !== "archived";
 
@@ -235,5 +238,5 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
     ...request, answers: skip ? request.answers.map(a => ({ ...a, selected: [], notes: undefined })) : request.answers,
   }), () => toast({ title: "Answer sent", variant: "success" }));
   const approve = (decision: "approve" | "deny") => act(decision === "approve" ? "approve" : "deny", () => taskOperations.approve({ decision, requestId: task?.pendingApproval?.requestId ?? null }));
-  return { catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills, edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue, queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status, running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel, displayedEffort, setModel, setEffort, permission: shared ? "managed" : permission, setPermission, primaryAction, canCancel, canArchive, startEdit, endEdit, send, queueAction, cancel, resume, answer, approve };
+  return { reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills, edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue, queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status, running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel, displayedEffort, setModel, setEffort, permission: shared ? "managed" : permission, setPermission, primaryAction, canCancel, canArchive, startEdit, endEdit, send, queueAction, cancel, resume, answer, approve };
 }

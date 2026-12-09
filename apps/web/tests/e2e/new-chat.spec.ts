@@ -217,6 +217,36 @@ test("Pinky starts a global thread without choosing a Space and keeps the ordina
   await captureForReview(page, "pinky-main-chat.png");
   await page.getByRole("button", { name: "Research an idea" }).click();
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue(/Cite the source/);
+  const replyButton = page.getByRole("button", { name: /^Reply to message: “Draft release notes/ });
+  await replyButton.click();
+  const replyPanel = page.getByRole("region", { name: "Replying to message" });
+  await expect(replyPanel).toContainText("Draft release notes");
+  const field = page.getByLabel("Message", { exact: true });
+  await expect(field).toBeEmpty();
+  await field.fill("What is left to review?");
+  await page.getByRole("button", { name: "Close reply" }).click();
+  await expect(field).toHaveValue(/Cite the source/);
+  await replyButton.click();
+  await expect(field).toHaveValue("What is left to review?");
+  await captureForReview(page, "pinky-reply-composer.png");
+  let replied = false;
+  await page.route("**/api/pinky/threads/p_home_example/messages", async route => {
+    const data = route.request().postDataJSON();
+    expect(data.replyToKey).toBe(2);
+    expect(data.text).toBe("What is left to review?");
+    replied = true;
+    await route.fulfill({ json: { runId: null, paused: false, revision: 1, messages: [] } });
+  });
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await expect(replyPanel).toHaveCount(0);
+  expect(replied).toBe(true);
+  await expect(field).toHaveValue(/Cite the source/);
+  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: 3, kind: "status",
+    payload: { subtype: "followup", text: "What is left to review?", replyTo: { key: 2, role: "assistant", text: "“Draft release notes” has been quiet for a week." } } } }, 3);
+  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: 4, kind: "assistant_text",
+    payload: { text: "The release notes are ready for your review.", phase: "final", replyTo: { key: 3, role: "user", text: "What is left to review?" } } } }, 4);
+  await expect(page.getByRole("button", { name: "Open quoted message: What is left to review?" })).toBeVisible();
+  await captureForReview(page, "pinky-replies-room.png");
   await page.route("**/api/pinky/threads/p_home_example/pinky-account", async route => {
     expect(route.request().postDataJSON()).toEqual({ agent: "claude", accountId: "local-claude", previousAccountId: "local-codex" });
     await route.fulfill({ json: { task: { ...home, agent: "claude" } } });
