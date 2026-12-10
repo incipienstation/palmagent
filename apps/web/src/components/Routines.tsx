@@ -142,7 +142,7 @@ function RoutineRow({ r, action, saving, stale, onToggle, onRun, onStop, onDelet
         <div className="flex items-center gap-1">
           <CollapsibleTrigger asChild>
             <SettingsAction icon={r.kind === "script" ? Terminal : CalendarClock}
-              className="h-auto min-h-14 min-w-0 flex-1 justify-start gap-2 px-0 py-2 font-normal"
+              className="min-h-14 min-w-0 flex-1 gap-2"
               id={`routine-row-${r.id}`} aria-describedby={`schedule-${r.id}`} aria-label={`Details and history for ${title}`}>
               <span className="line-clamp-2">{title}</span>
               <span id={`schedule-${r.id}`} className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
