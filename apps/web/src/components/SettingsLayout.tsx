@@ -31,25 +31,32 @@ export function SettingsField({ className, orientation = "horizontal", ...props 
   )} {...props} />;
 }
 
+const rowStyles = {
+  layout: "min-h-12 gap-3",
+  icon: "size-5 shrink-0",
+  title: "text-base font-normal",
+  detail: "text-right text-sm text-muted-foreground",
+};
+
 export function SettingsSwitchRow({ icon: Icon, label, id, children, ...props }: {
   icon: LucideIcon; label: string; id: string;
 } & ComponentProps<typeof Switch>) {
-  return <SettingsField className="px-px">
-    <Icon className="size-5 shrink-0" aria-hidden="true" />
+  return <SettingsField className={cn(rowStyles.layout, "px-px")}>
+    <Icon className={rowStyles.icon} aria-hidden="true" />
     <FieldContent>
-      <FieldLabel htmlFor={id} variant="setting" className="text-base font-normal">{label}</FieldLabel>
+      <FieldLabel htmlFor={id} variant="setting" className={rowStyles.title}>{label}</FieldLabel>
       {children}
     </FieldContent>
     <Switch id={id} {...props} />
   </SettingsField>;
 }
 
-export function SettingsAction({ icon: Icon, children, detail, ...props }: ComponentProps<typeof Button> & {
+export function SettingsAction({ icon: Icon, children, detail, className, ...props }: ComponentProps<typeof Button> & {
   icon: LucideIcon; detail?: ReactNode;
 }) {
-  return <Button type="button" variant="ghost" size="navigation" className="h-auto min-h-12 gap-3 px-0 py-2 font-normal" {...props}>
-    <Icon data-icon="inline-start" /><span className="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere">{children}</span>
-    {detail && <span className="max-w-[48%] text-right text-sm whitespace-normal wrap-anywhere text-muted-foreground">{detail}</span>}
+  return <Button type="button" variant="ghost" size="navigation" className={cn(rowStyles.layout, rowStyles.title, "h-auto px-0 py-2", className)} {...props}>
+    <Icon className={rowStyles.icon} /><span className="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere">{children}</span>
+    {detail && <span className={cn(rowStyles.detail, "max-w-[48%] whitespace-normal wrap-anywhere")}>{detail}</span>}
     <ChevronRight className="text-muted-foreground group-aria-expanded/button:rotate-90" />
   </Button>;
 }
@@ -76,9 +83,9 @@ export function SettingsSelectRow({ label, icon: Icon, labelContent = label, pla
   label: string; icon: LucideIcon; labelContent?: ReactNode; placeholder?: ReactNode; children: ReactNode;
 } & Pick<ComponentProps<typeof Select>, "value" | "onValueChange" | "disabled">) {
   return <Select {...props}>
-    <SelectTrigger aria-label={label} className="h-12 gap-3 rounded-xl bg-transparent px-0 text-base">
-      <Icon className="size-5 shrink-0" /><span className="shrink-0 text-left">{labelContent}</span>
-      <span className="ml-auto min-w-0 text-right text-sm text-muted-foreground"><SelectValue placeholder={placeholder} /></span>
+    <SelectTrigger aria-label={label} className={cn(rowStyles.layout, rowStyles.title, "h-12 rounded-xl bg-transparent px-0")}>
+      <Icon className={rowStyles.icon} /><span className="shrink-0 text-left">{labelContent}</span>
+      <span className={cn(rowStyles.detail, "ml-auto min-w-0")}><SelectValue placeholder={placeholder} /></span>
     </SelectTrigger>
     <SelectContent><SelectGroup>{children}</SelectGroup></SelectContent>
   </Select>;
