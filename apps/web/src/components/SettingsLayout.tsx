@@ -2,8 +2,9 @@ import { useId, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { DialogTitle } from "@/components/ui/dialog";
 import { Button, IconButton } from "@/components/ui/button";
-import { Field, FieldGroup } from "@/components/ui/field";
+import { Field, FieldContent, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "./ui/select";
+import { Switch } from "./ui/switch";
 import { cn } from "@/lib/utils";
 
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
@@ -28,6 +29,19 @@ export function SettingsField({ className, orientation = "horizontal", ...props 
     orientation === "horizontal" ? "min-h-12 justify-between py-1.5 has-[>[data-slot=field-content]]:items-center" : "gap-2 py-3",
     className,
   )} {...props} />;
+}
+
+export function SettingsSwitchRow({ icon: Icon, label, id, children, ...props }: {
+  icon: LucideIcon; label: string; id: string;
+} & ComponentProps<typeof Switch>) {
+  return <SettingsField className="px-px">
+    <Icon className="size-5 shrink-0" aria-hidden="true" />
+    <FieldContent>
+      <FieldLabel htmlFor={id} variant="setting" className="text-base font-normal">{label}</FieldLabel>
+      {children}
+    </FieldContent>
+    <Switch id={id} {...props} />
+  </SettingsField>;
 }
 
 export function SettingsAction({ icon: Icon, children, detail, ...props }: ComponentProps<typeof Button> & {
