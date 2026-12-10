@@ -188,6 +188,8 @@ test("a failed initial history read keeps the accepted first message visible", a
 
 test("Pinky starts a global thread without choosing a Space and keeps the ordinary draft", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
+  await page.emulateMedia({ colorScheme: "light" });
+  const sentAt = new Date().setHours(9, 0, 0, 0);
   const home = { ...tasks[0], taskId: "p_home_example", agent: "codex", origin: "pinky", title: "Pinky", prompt: "", status: "idle" };
   await installScopedStream(page);
   await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [] } }));
@@ -205,13 +207,13 @@ test("Pinky starts a global thread without choosing a Space and keeps the ordina
   await expect(page).toHaveURL(/#\/pinky\/p_home_example$/);
   await expect.poll(() => page.evaluate(() => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream("p_home_example"))).toBe(true);
   await send(page, home.taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
-  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: 1, kind: "assistant_text",
+  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: sentAt + 0, kind: "assistant_text",
     payload: { text: "What would you like to pick up today?", phase: "final", messageId: "pinky-note:welcome" } } }, 1);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(composer(page)).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("combobox", { name: "Space", exact: true })).toHaveCount(0);
   await expect(page.getByText("What would you like to pick up today?", { exact: true })).toBeVisible();
-  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: 2, kind: "assistant_text",
+  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: sentAt + 1000, kind: "assistant_text",
     payload: { text: "“Draft release notes” has been quiet for a week. Would you like to pick it up again?\n\n[Open task](/#/task/t-idle-scratch)", phase: "final", messageId: "pinky-note:quiet:t-idle-scratch" } } }, 2);
   await expect(page.getByText(/has been quiet for a week/)).toBeVisible();
   await captureForReview(page, "pinky-main-chat.png");
@@ -238,15 +240,29 @@ test("Pinky starts a global thread without choosing a Space and keeps the ordina
     await route.fulfill({ json: { runId: null, paused: false, revision: 1, messages: [] } });
   });
   await page.getByRole("button", { name: "Send reply" }).click();
-  await expect(replyPanel).toHaveCount(0);
-  expect(replied).toBe(true);
-  await expect(field).toHaveValue(/Cite the source/);
-  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: 3, kind: "status",
+  await expect.poll(() => replied).toBe(true);
+  await expect(replyPanel.getByRole("textbox")).toBeEmpty();
+  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: sentAt + 3600000, kind: "status",
     payload: { subtype: "followup", text: "What is left to review?", replyTo: { key: 2, role: "assistant", text: "“Draft release notes” has been quiet for a week." } } } }, 3);
-  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: 4, kind: "assistant_text",
+  await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: sentAt + 3601000, kind: "assistant_text",
     payload: { text: "The release notes are ready for your review.", phase: "final", replyTo: { key: 3, role: "user", text: "What is left to review?" } } } }, 4);
-  await expect(page.getByRole("button", { name: "Open quoted message: What is left to review?" })).toBeVisible();
-  await captureForReview(page, "pinky-replies-room.png");
+  await expect(replyPanel).toContainText("The release notes are ready for your review.");
+  await expect(replyPanel).not.toContainText("What would you like to pick up today?");
+  await captureForReview(page, "pinky-reply-thread-mobile.png");
+  await page.getByRole("button", { name: "Close reply" }).click();
+  await expect(field).toHaveValue(/Cite the source/);
+  const replies = page.getByRole("button", { name: "2 replies", exact: true });
+  await expect(replies).toBeVisible();
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await captureForReview(page, "pinky-room-reply-count.png");
+  await replies.click();
+  await expect(replyPanel).toContainText("What is left to review?");
+  await expect(replyPanel).toContainText("The release notes are ready for your review.");
+  await expect(replyPanel).toBeFocused();
+  await expect(replyPanel.getByRole("button", { name: "Send reply" })).toBeInViewport();
+  await captureForReview(page, "pinky-reply-thread-desktop.png");
+  await page.keyboard.press("Escape");
+  await expect(replies).toBeFocused();
   await page.route("**/api/pinky/threads/p_home_example/pinky-account", async route => {
     expect(route.request().postDataJSON()).toEqual({ agent: "claude", accountId: "local-claude", previousAccountId: "local-codex" });
     await route.fulfill({ json: { task: { ...home, agent: "claude" } } });

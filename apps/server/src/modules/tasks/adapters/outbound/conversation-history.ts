@@ -116,7 +116,7 @@ export class ConversationHistory {
     const placeholder: LogItem = source?.kind === "status" ? { ...source, event: { ...source.event, kind: "status",
       payload: { subtype: (source.event.payload as { subtype?: unknown } | null)?.subtype,
         replyTo: (source.event.payload as { replyTo?: unknown } | null)?.replyTo, text: preview, messageId: (source.event.payload as { messageId?: unknown } | null)?.messageId } } }
-      : { key: row.key, endSeq: endOf(row), kind: "assistant_text", agent: source?.kind === "assistant_text" ? source.agent : source?.event.agent ?? "codex", replyTo: source?.kind === "assistant_text" ? source.replyTo : undefined, text: preview };
+      : { key: row.key, endSeq: endOf(row), kind: "assistant_text", agent: source?.kind === "assistant_text" ? source.agent : source?.event.agent ?? "codex", ts: source?.kind === "assistant_text" ? source.ts : source?.event.ts, replyTo: source?.kind === "assistant_text" ? source.replyTo : undefined, text: preview };
     item = { type: "message", key: row.key, endSeq: endOf(row), revision,
       item: placeholder,
       content: { key: member?.key ?? row.key, version: version(member?.body ?? full), ...(member ? { member: member.seq } : {}), label } };

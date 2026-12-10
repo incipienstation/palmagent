@@ -388,6 +388,31 @@
   visibility: hidden;
   pointer-events: none;
 }
+/* Keep reply actions beside a naturally wrapping draft in the floating panel. */
+.composer[data-inline-reply="true"] {
+  flex-wrap: nowrap;
+  border-color: var(--border);
+  background: var(--background);
+}
+.composer[data-inline-reply="true"] .composer-entry {
+  order: 2;
+  flex: 1;
+  min-width: 0;
+}
+.composer[data-inline-reply="true"] .composer-toolbar {
+  order: 1;
+  margin-top: 0;
+  flex: none;
+}
+.composer[data-inline-reply="true"] .composer-actions { order: 3; }
+.composer[data-expanded="false"][data-inline-reply="true"] .composer-input {
+  field-sizing: content;
+  height: auto;
+  min-height: 44px;
+  padding-inline: 0.25rem;
+  white-space: pre-wrap;
+  overflow-y: auto;
+}
 /* The textarea leaves the layout immediately during empty dictation. Do not
    slide its controls through the removed row while recording starts. */
 .composer[data-voice-active="true"] .composer-toolbar {

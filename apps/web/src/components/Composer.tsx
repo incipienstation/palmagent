@@ -18,9 +18,10 @@ import { InputGroupAddon } from "./ui/input-group";
 import { Sheet, SheetTrigger } from "./ui/sheet";
 import { AgentSettingsSheetContent, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
 
-export function Composer({ id, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
+export function Composer({ id, compact, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
   attachments, settings, description, defaultModelLabel, controls, header, settingsReadOnly, skillContext: requestedSkillContext, skills, onSkillsChange, commandActive, voiceScope = id }: {
   id: string;
+  compact?: boolean;
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
@@ -69,14 +70,17 @@ export function Composer({ id, value, onChange, placeholder, label, action, onSe
   const hasDraft = !!value.trim() || attachments.images.length > 0 || !!skills?.length;
   const compactVoice = voice.active && !hasDraft;
   const cannotSend = voice.active || disabled || busy || sendDisabled || attachments.preparing || !hasDraft;
-  const expanded = hasDraft || focused || voice.active || !!voice.error || picker.open || !!header || configure || menuOpen || attachments.preparing;
+  const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || menuOpen || attachments.preparing;
+  const inlineReply = compact && !needsToolbar && !skills?.length && !attachments.images.length
+    && (!hasDraft || CSS.supports("field-sizing", "content"));
+  const expanded = !inlineReply && (hasDraft || focused || needsToolbar);
   const model = settings.model === DEFAULT_OPTION
     ? defaultModelLabel ?? AGENT_NAMES[settings.agent]
     : modelChoices(catalog, settings.model).find((m) => m.value === settings.model)?.label ?? settings.model;
   const effort = settings.effort === DEFAULT_OPTION ? "" : effortChoices(catalog, settings.model, settings.effort).find((e) => e.value === settings.effort)?.label ?? settings.effort;
   const permission = permissionLabel(settings.agent, settings.permission);
 
-  return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerSurface aria-label="Message composer" data-expanded={expanded}
+  return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerSurface aria-label="Message composer" data-expanded={expanded} data-inline-reply={inlineReply || undefined}
     data-voice={settings.agent === "codex"} data-voice-active={voice.active}
     onFocusCapture={event => {
       // React also bubbles focus from portalled menus outside this surface.

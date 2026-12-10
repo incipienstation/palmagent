@@ -155,7 +155,7 @@ type HistoryControls = {
   onScrollPosition?: (element: HTMLElement) => void;
 };
 
-function ConversationRecord({ taskId, row, onImageLoad, roomMessage = false }: { roomMessage?: boolean; taskId: string; row: ConversationRow & { content?: ConversationContentRef }; onImageLoad: () => void }) {
+export function ConversationRecord({ taskId, row, onImageLoad, roomMessage = false }: { roomMessage?: boolean; taskId: string; row: ConversationRow & { content?: ConversationContentRef }; onImageLoad: () => void }) {
   const chat = useContext(PinkyChatActions);
   const legacy = useContext(LegacyPinkyContext);
   if (row.content) {
@@ -181,7 +181,7 @@ function visible(item: LogItem): boolean {
   return !!p?.data && ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(p.mediaType ?? "");
 }
 
-const LegacyPinkyContext = createContext(false);
+export const LegacyPinkyContext = createContext(false);
 
 const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageLoad, raw = false, questionSubmission }: {
   item: LogItem | PendingMessage; live: boolean; expanded: boolean; toggle: (key: number) => void; onImageLoad: () => void; raw?: boolean; questionSubmission?: Record<string, unknown>;
