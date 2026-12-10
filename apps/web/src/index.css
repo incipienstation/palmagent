@@ -405,7 +405,7 @@
   flex: none;
 }
 .composer[data-inline-reply="true"] .composer-actions { order: 3; }
-.composer[data-inline-reply="true"] .composer-input {
+.composer[data-expanded="false"][data-inline-reply="true"] .composer-input {
   field-sizing: content;
   height: auto;
   min-height: 44px;
