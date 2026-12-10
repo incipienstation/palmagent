@@ -65,7 +65,7 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
     return () => observer.disconnect();
   }, [value, expanded, compactVoice]);
 
-  return <div className="relative order-1 basis-full" hidden={compactVoice}>
+  return <div className="composer-entry relative order-1 basis-full" hidden={compactVoice}>
     <InputGroupTextarea {...props} ref={textarea} value={value} rows={1}
       aria-keyshortcuts={shortcut === "enter" ? "Enter Meta+Enter Control+Enter" : "Meta+Enter Control+Enter"}
       onCompositionStart={() => { composing.current = true; }}

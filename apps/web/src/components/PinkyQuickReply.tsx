@@ -3,16 +3,25 @@ import { isClosedTaskStatus, taskTitle, type PinkyReplyTarget, type TaskState } 
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { PinkyReminder } from "./PinkyReminder";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
+import type { PinkyReplyBranch } from "../pinky-replies";
 import { Button } from "./ui/button";
 
-export const PinkyChatActions = createContext<{ thread?: TaskState; projects?: TaskState[]; reply?: (target: PinkyReplyTarget) => void; research?: () => void } | undefined>(undefined);
+export const PinkyChatActions = createContext<{
+  insideReplies?: boolean;
+  branches?: Map<number, PinkyReplyBranch>;
+  openReplies?: (target: PinkyReplyTarget) => void;
+  thread?: TaskState;
+  projects?: TaskState[];
+  reply?: (target: PinkyReplyTarget) => void;
+  research?: () => void;
+} | undefined>(undefined);
 
 export function PinkyQuickReply({ messageId }: { messageId: string }) {
   const chat = useContext(PinkyChatActions);
   const [confirm, setConfirm] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const changes = useTaskMutations();
-  if (!chat) return null;
+  if (!chat || chat.insideReplies) return null;
   const prefix = "pinky-note:merged:";
   const task = messageId.startsWith(prefix) ? chat.projects?.find(t => t.taskId === messageId.slice(prefix.length)) : undefined;
   const canArchive = task && !task.origin && task.status === "idle" && !task.pinnedAt && !!task.prs?.length && task.prs.every(pr => pr.status === "merged");

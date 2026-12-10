@@ -21,8 +21,8 @@ import { useUpdateState } from "../update-state";
 import { MessageRetryStatus } from "./MessageRetryStatus";
 import type { DeliveryControls } from "./MessageDelivery";
 import { useMessageRetry } from "../message-retry";
-import { useEffect, useRef, useState } from "react";
-import { isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { projectConversation, type PinkyReplyTarget, isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
 import { UserRound, Archive, Check, Minimize2, Gamepad2, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
 import { useAppNavigation } from "./AppNavigation";
@@ -44,7 +44,8 @@ import { useTaskStream } from "../hooks/useTaskStream";
 import { newTaskPath } from "../space-context";
 import { navigate } from "../router";
 import { AppBar, AppShell, ConnPill } from "./AppShell";
-import { Markdown } from "./Markdown";
+import { PinkyReplyHistory } from "./PinkyReplyHistory";
+import { pinkyReplyBranches } from "../pinky-replies";
 import { Composer } from "./Composer";
 import { permissionLabel } from "./AgentSettings";
 import { AgentTag, StatusBadge } from "./chips";
@@ -129,11 +130,22 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     }
     void send();
   };
+  const legacyPinky = !!existingId?.startsWith("t") && (task?.origin === "pinky" || location.hash.startsWith("#/pinky/"));
+  const branches = useMemo(() => inPinky ? pinkyReplyBranches(transcript ?? projectConversation(log, running), legacyPinky) : undefined,
+    [inPinky, transcript, log, running, legacyPinky]);
+  const activeReply = inPinky && !edit ? reply : null;
+  const branch = activeReply ? branches?.get(activeReply.key) : undefined;
+  const replyTrigger = useRef<HTMLElement | null>(null);
+  const openReplies = (target: PinkyReplyTarget, composeReply = false) => {
+    replyTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setReply(target);
+    requestAnimationFrame(() => document.getElementById(composeReply ? `task-compose-${taskId}` : "pinky-reply-history")?.focus({ preventScroll: true }));
+  };
   const closeReply = () => {
     setReply(null);
-    document.getElementById(`task-compose-${taskId}`)?.focus({ preventScroll: true });
+    requestAnimationFrame(() => (replyTrigger.current?.isConnected ? replyTrigger.current : document.getElementById(`task-compose-${taskId}`))?.focus({ preventScroll: true }));
   };
-  useBackLayer(!!reply && !busy, closeReply);
+  useBackLayer(!!activeReply && !busy, closeReply);
   const heading = pinkyRoom ? "New Pinky thread" : inPinky ? (task ? taskTitle(task, "Pinky") : "Pinky") : creating ? "New task" : task ? taskTitle(task) : "Conversation";
   const canResearch = creating ? !newChat.composer.busy && !newChat.composer.value.trim() : !busy && !edit && !compose.trim() && !!composeMode;
   function research() {
@@ -151,7 +163,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   return (
     <div className={terminalOpen || side.open ? "mx-auto flex h-full max-w-[1600px]" : "h-full"}>
     <div className={side.open ? "hidden min-w-0 flex-1 lg:block" : terminalOpen ? "hidden min-w-0 flex-1 md:block" : "h-full w-full"}>
-    <AppShell>
+    <AppShell className={inPinky ? "max-w-[55rem]" : undefined}>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
         <AppBar title={heading} conn={creating ? undefined : conn} conversation={!inPinky}>
           {pinkyEnabled && task?.origin === "pinky" && task.status !== "archived" && task.status !== "cancelled" && <PinkyReminder task={task} />}
@@ -214,15 +226,14 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         {localOwner && <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>}
         {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
 
         <PinkyChatActions.Provider value={inPinky ? { thread: task, projects: pinkyProjects,
-          reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? target => {
-            setReply(target);
-            document.getElementById(`task-compose-${taskId}`)?.focus({ preventScroll: true });
-          } : undefined, research: canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={!!existingId?.startsWith("t") && (task?.origin === "pinky" || location.hash.startsWith("#/pinky/"))} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+          branches, openReplies: !busy && !edit ? openReplies : undefined,
+          reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? target => openReplies(target, true) : undefined,
+          research: !activeReply && canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
           empty={creating ? <div className="text-center"><p className="font-sans text-lg text-muted-foreground">{inPinky ? "What’s on your mind?" : "What should we work on?"}</p>
@@ -231,11 +242,21 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} /></PinkyChatActions.Provider>
 
         {/* Keep question navigation and the composer above the keyboard. */}
-        <div ref={toastObstacle} className="relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md">
-          {inPinky && reply && !edit && <section aria-label="Replying to message" className="flex items-start gap-3 rounded-t-3xl border-t bg-background px-3 pt-3">
-            <blockquote className="max-h-[24dvh] min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2.5 text-sm [overflow-wrap:anywhere]">{reply.role === "assistant" ? <Markdown>{reply.text}</Markdown> : reply.text}</blockquote>
-            <IconButton aria-label="Close reply" disabled={busy} onClick={closeReply}><X /></IconButton>
-          </section>}
+        {activeReply && <div aria-hidden className="h-16 shrink-0" />}
+        <div ref={toastObstacle} role={activeReply ? "region" : undefined} aria-label={activeReply ? "Replying to message" : undefined}
+          id={activeReply ? "pinky-reply-history" : undefined} tabIndex={activeReply ? -1 : undefined}
+          onKeyDown={activeReply ? event => {
+            if (event.key === "Escape" && !busy && !event.defaultPrevented && !event.nativeEvent.isComposing && event.currentTarget.contains(event.target as Node)) {
+              event.preventDefault();
+              closeReply();
+            }
+          } : undefined}
+          className={activeReply
+            ? "absolute inset-x-2 bottom-[max(0.4rem,var(--safe-bottom))] z-10 mx-auto flex max-h-[78%] max-w-[54rem] flex-col outline-none rounded-[1.75rem] border bg-background px-2 pb-2 shadow-xl sm:inset-x-3 sm:px-3 sm:pb-3"
+            : "relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md"}>
+          {activeReply && <PinkyReplyHistory key={branch?.root.key ?? activeReply.key} taskId={taskId} worktreePath={task?.worktreePath} legacy={legacyPinky} selected={activeReply} branch={branch}
+            pending={pendingDeliveries.filter(message => message.replyTo && (branch ? branches?.get(message.replyTo.key) === branch : message.replyTo.key === activeReply.key) && !branch?.delivered.has(message.id))}
+            delivery={delivery} history={history} busy={busy} onClose={closeReply} />}
           <MessageRetryStatus scope={creating ? "dispatch" : taskId} />
           {activity.label && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
             <p role="status" className="text-xs text-muted-foreground"><Pending>{activity.label}</Pending></p>}
@@ -255,14 +276,14 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             />
           )}
 
-          {displayedQueue && <QueuePanel queue={displayedQueue} pending={activity.preview} disabled={busy || localOwner || !!edit} resumeDisabled={resumeDisabled}
+          {!activeReply && displayedQueue && <QueuePanel queue={displayedQueue} pending={activity.preview} disabled={busy || localOwner || !!edit} resumeDisabled={resumeDisabled}
             onEdit={m => void startEdit(m)}
             onSend={m => void queueAction(m, "send")}
             onDelete={m => void queueAction(m, "delete")}
             onResume={() => void resume()} />}
 
           {(creating || !localOwner && status !== "archived" && status !== "cancelled") && (creating ? <Composer {...newChat.composer} /> : <Composer
-            skillContext={{ taskId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
+            compact={!!activeReply} skillContext={{ taskId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label="Message" value={edit ? editText : compose}
             onChange={edit ? setEditText : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}
             placeholder={reply && !edit ? "Write a reply…" : inPinky && !edit ? "Message Pinky…" : placeholder}

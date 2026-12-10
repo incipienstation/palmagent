@@ -12,11 +12,13 @@ import { useUpdateFeedback } from "./UpdateFeedback";
 export function AppShell({
   children,
   wide,
+  className,
 }: {
   children: ReactNode;
   wide?: boolean;
+  className?: string;
 }) {
-  return <div className={cn("mx-auto flex h-full flex-col", wide ? "max-w-[1100px]" : "max-w-[720px]")}>{children}</div>;
+  return <div className={cn("mx-auto flex h-full flex-col", wide ? "max-w-[1100px]" : "max-w-[720px]", className)}>{children}</div>;
 }
 
 // Standard focused views preserve Back; conversations use a compact floating toolbar.
