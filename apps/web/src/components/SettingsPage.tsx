@@ -5,12 +5,11 @@ import { Activity, ArrowUpCircle, UsersRound, Sparkles, AudioLines, CornerDownLe
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { FieldDescription } from "@/components/ui/field";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SelectItem } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Pending } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useSignOut } from "../auth/useSignOut";
 import { useBackLayer } from "../hooks/useBackLayer";
@@ -23,7 +22,7 @@ import { useUpdateState } from "../update-state";
 import { PushToggle } from "./PushToggle";
 import { RepoSettings } from "./RepoSettings";
 import { SecuritySettings } from "./SecuritySettings";
-import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsPageHeader, SettingsPanel, SettingsSelectRow } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsGroup, SettingsPageHeader, SettingsPanel, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
 import { SpaceSettings } from "./SpaceSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
 import { UpdateSettings } from "./UpdateSettings";
@@ -110,31 +109,23 @@ function SettingsPanels({ section, link }: {
         </SettingsGroup>
         <SettingsGroup label="Experimental">
           <SettingsCard>
-            <SettingsField>
-              <Sparkles className="size-5 shrink-0" /><FieldContent>
-                <FieldLabel variant="setting" htmlFor={pinkyId}>Pinky</FieldLabel>
-                <FieldDescription id={pinkyId + "-description"}>A room for project reminders and agent threads.</FieldDescription>
-              </FieldContent>
-              <Switch id={pinkyId} checked={pinky} onCheckedChange={setPinky} aria-describedby={pinkyId + "-description"} />
-            </SettingsField>
+            <SettingsSwitchRow icon={Sparkles} label="Pinky" id={pinkyId}
+              checked={pinky} onCheckedChange={setPinky} aria-describedby={pinkyId + "-description"}>
+              <FieldDescription id={pinkyId + "-description"}>A room for project reminders and agent threads.</FieldDescription>
+            </SettingsSwitchRow>
             <Separator />
-            <SettingsField>
-              <Gamepad2 className="size-5 shrink-0" /><FieldContent>
-                <FieldLabel variant="setting" htmlFor={arcadeId}>Arcade mode</FieldLabel>
-                <FieldDescription id={arcadeId + "-description"}>Auto-open games</FieldDescription>
-              </FieldContent>
-              <Switch id={arcadeId} checked={enabled} onCheckedChange={setEnabled} aria-describedby={arcadeId + "-description"} />
-            </SettingsField>
+            <SettingsSwitchRow icon={Gamepad2} label="Arcade mode" id={arcadeId}
+              checked={enabled} onCheckedChange={setEnabled} aria-describedby={arcadeId + "-description"}>
+              <FieldDescription id={arcadeId + "-description"}>Auto-open games</FieldDescription>
+            </SettingsSwitchRow>
             <Separator />
-            <SettingsField>
-              <AudioLines className="size-5 shrink-0" /><FieldContent>
-                <FieldLabel variant="setting" htmlFor={shakeId}>Shake to dictate</FieldLabel>
-                <FieldDescription id={shakeId + "-description"}>{shake.enabled ? "Shake again to stop dictation." : "Requires motion and microphone access."}</FieldDescription>
-                {shake.error && <p id={shakeId + "-error"} role="status" className="text-xs text-destructive">{shake.error}</p>}
-              </FieldContent>
-              <Switch id={shakeId} checked={shake.enabled} disabled={shake.status === "requesting"} onCheckedChange={value => void shake.setEnabled(value)}
-                aria-describedby={shakeId + "-description" + (shake.error ? " " + shakeId + "-error" : "")} aria-busy={shake.status === "requesting"} />
-            </SettingsField>
+            <SettingsSwitchRow icon={AudioLines} label="Shake to dictate" id={shakeId}
+              checked={shake.enabled} disabled={shake.status === "requesting"}
+              onCheckedChange={value => void shake.setEnabled(value)}
+              aria-describedby={shakeId + "-description" + (shake.error ? " " + shakeId + "-error" : "")} aria-busy={shake.status === "requesting"}>
+              <FieldDescription id={shakeId + "-description"}>{shake.enabled ? "Shake again to stop dictation." : "Requires motion and microphone access."}</FieldDescription>
+              {shake.error && <p id={shakeId + "-error"} role="status" className="text-xs text-destructive">{shake.error}</p>}
+            </SettingsSwitchRow>
           </SettingsCard>
         </SettingsGroup>
         <SettingsCard>
