@@ -33,32 +33,42 @@ function waitForRetry(ms: number, signal: AbortSignal) {
   });
 }
 
-/** Hold the original read pending while the server explicitly reports an update.
- * Concurrent reads share the notice and its manual retry, including a cold load. */
-export async function recoverUpdateRead<T>(read: () => Promise<T>, isRestart: (error: unknown) => boolean, signal?: AbortSignal) {
+/** Only an explicit maintenance response warrants the shared update notice.
+ * A proxy can briefly lose the direct read listener during the switch. */
+export async function recoverUpdateRead<T>(read: () => Promise<T>, isRestart: (error: unknown) => boolean,
+  isGatewayFailure: (error: unknown) => boolean, signal?: AbortSignal) {
+  let failure: unknown;
   try { return await read(); }
-  catch (error) { if (!isRestart(error)) throw error; }
+  catch (error) {
+    if (!isRestart(error) && !isGatewayFailure(error)) throw error;
+    failure = error;
+  }
 
   const session = new AbortController();
   const off = onCacheSessionReset(() => session.abort(new Error("Session changed. Please try again.")));
   const active = signal ? AbortSignal.any([signal, session.signal]) : session.signal;
-  let delay = 1000;
-  let slow = false;
-  waiting++;
-  publish();
+  let delay = 1000, gatewayRetries = 0;
+  let notice = false, slow = false;
   try {
     for (;;) {
-      await waitForRetry(delay, active);
+      if (isRestart(failure)) {
+        if (!notice) { notice = true; waiting++; publish(); }
+        if (!slow && delay >= 16_000) { slow = true; delayed++; publish(); }
+        await waitForRetry(delay, active);
+        delay = Math.min(delay * 2, 30_000);
+      } else if (isGatewayFailure(failure) && gatewayRetries < 2) {
+        await waitForRetry(1000 * ++gatewayRetries, active);
+      } else throw failure;
       active.throwIfAborted();
       try { return await read(); }
-      catch (error) { if (!isRestart(error)) throw error; }
-      delay = Math.min(delay * 2, 30_000);
-      if (!slow && delay >= 16_000) { slow = true; delayed++; publish(); }
+      catch (error) { failure = error; }
     }
   } finally {
     off();
-    waiting--;
-    if (slow) delayed--;
-    publish();
+    if (notice) {
+      waiting--;
+      if (slow) delayed--;
+      publish();
+    }
   }
 }

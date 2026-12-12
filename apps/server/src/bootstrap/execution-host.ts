@@ -26,7 +26,7 @@ const telemetry = createTelemetry("palmagent.execution", () => 1);
 telemetry.producer.start();
 process.once("exit", () => telemetry.producer.close());
 const persistence = new ExecutionPersistence(undefined, undefined, telemetry.producer);
-if (!await persistence.run("claim", () => store.claim(id))) { persistence.close(); store.close(); process.exit(0); }
+if (!await persistence.run("claim", () => store.claim(id, record.args))) { persistence.close(); store.close(); process.exit(0); }
 const backend = new InProcessBackend();
 let handle: RunHandle | undefined;
 let stopping = false;

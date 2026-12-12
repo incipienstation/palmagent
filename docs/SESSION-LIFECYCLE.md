@@ -133,6 +133,19 @@ provider commands are never resent because receipt persistence was delayed.
 Permanent errors or an exhausted retry window stop the host with an explicit
 storage failure, leaving uncertain delivery for reconciliation.
 
+The retained worker loads its complete input before claiming an execution. At claim,
+the same transaction moves attachment-bearing or large launch arguments into
+`launch_inputs` in the execution database. The execution row keeps a compatible
+descriptor for reattachment. Updating the event cursor no longer rewrites the input.
+Earlier workers continue using their own release and the original row format.
+
+The API skips unchanged control writes at turn completion. If the database writer
+is busy, the API owner atomically stages the latest stop and steering state in a
+private `.control` file in the execution directory. Reconciliation and shutdown
+retry the SQLite write. A replacement API reads the staged state first. Keep this
+directory with the database during recovery. Before reverting to an older API,
+allow pending writes to drain because earlier clients only read SQLite.
+
 Execution service journals include `execution_store_busy` and
 `execution_store_recovered` records. Once a minute and at shutdown,
 `execution_store_metrics` summarizes completed operation counts, busy retries,

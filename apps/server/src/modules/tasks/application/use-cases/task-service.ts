@@ -1636,7 +1636,8 @@ export class TaskService implements PrStatusSink {
     // queued steer can resume with the new flags — its aborted result is not a
     // real failure (which would suppress the chain below).
     const steerRestart = this.steerRestart.delete(task.taskId);
-    this.persistControl(task.taskId);
+    // Normal completion changes no control flags and needs no execution-store writer.
+    if (stopped || steerRestart) this.persistControl(task.taskId);
 
     if (task.status === "cancelled") {
       if (this.messages.state(task.taskId).compaction?.status === "running") this.messages.finish(task.taskId, true, false, "Context compaction was cancelled.");

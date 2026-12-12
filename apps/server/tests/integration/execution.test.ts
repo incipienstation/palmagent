@@ -228,12 +228,20 @@ test("retained executions without skill capability reject selection before enque
 test("skill inputs persist beside v1 args without breaking older execution readers", t => {
   const { store } = fixture(t);
   const skills = [{ id: "skill", name: "palmagent:doctor", source: "palmagent" }];
-  const args = { ...request("selected-skill"), messageId: "selected-message" };
+  const args = { ...request("selected-skill"), messageId: "selected-message", images: [{ mediaType: "image/png", data: "YQ==" }] };
   const record = store.reserve(args, "/opt/releases/current", process.execPath, skills);
   assert.deepEqual(store.get(record.id).skills, skills);
   const raw = store.db.prepare("SELECT args FROM executions WHERE id=?").get(record.id) as { args: string };
   assert.deepEqual(JSON.parse(raw.args), args, "v1 readers see unchanged argument shape");
-  assert.equal(store.reserve(args, record.release, process.execPath, skills).id, record.id);
+  store.admit(1);
+  assert(store.claim(record.id));
+  assert(!store.claim(record.id), "a repeated claim cannot replace the original launch input");
+  assert.equal(store.get(record.id, false).args.images, undefined);
+  const reopened = new ExecutionStore(store.directory);
+  t.after(() => reopened.close());
+  assert.deepEqual(reopened.get(record.id).args, args);
+  assert.equal(reopened.reserve(args, record.release, process.execPath, skills).id, record.id);
+  assert.throws(() => reopened.reserve({ ...args, images: [] }, record.release, process.execPath, skills), /already owns/);
   assert.throws(() => store.reserve(args, record.release, process.execPath, []), /already owns/);
 });
 
@@ -262,10 +270,11 @@ test("context compaction operation is preserved across the execution process bou
   assert.equal(record.args.prompt, "");
 });
 
-test("empty command and admission checks do not acquire a write lock", t => {
+test("reopening and replay do not need the execution writer or decode retained launch input", async t => {
   const { store } = fixture(t);
   const record = store.reserve(request("idle"), "/opt/releases/one", process.execPath);
   store.admit(1); store.claim(record.id);
+  store.setCapacity(1);
   const blocker = new ExecutionStore(store.directory);
   t.after(() => blocker.close());
   store.db.pragma("busy_timeout = 0");
@@ -273,7 +282,27 @@ test("empty command and admission checks do not acquire a write lock", t => {
   try {
     assert.deepEqual(store.pending(record.id), []);
     assert.deepEqual(store.admit(1), []);
+    const backend = new ExecutionBackend(store.directory, record.release, record.node, 1);
+    try {
+      t.mock.method(backend.store, "get", () => { throw new Error("Unexpected launch payload read"); });
+      assert.deepEqual(await backend.listLive(), ["idle"]);
+      const state = { stopping: true, steerRestart: false, pendingSteer: [] };
+      backend.saveControl("idle", state);
+      assert.deepEqual(backend.loadControl("idle"), state);
+    } finally { backend.close(); }
   } finally { blocker.db.exec("ROLLBACK"); }
+  const reopened = new ExecutionBackend(store.directory, record.release, record.node, 1);
+  try {
+    assert.equal(reopened.loadControl("idle")?.stopping, true);
+    reopened.saveControl("idle", { stopping: false, steerRestart: false, pendingSteer: [] });
+  } finally { reopened.close(); }
+  assert.deepEqual(store.loadControl("idle"), { stopping: false, steerRestart: false, pendingSteer: [] });
+  assert.deepEqual(JSON.parse(store.db.prepare("SELECT body FROM control_state WHERE taskId=?").pluck().get("idle") as string),
+    { stopping: false, steerRestart: false, pendingSteer: [] }, "the final snapshot returns to SQLite after the writer releases");
+  const reads = t.mock.method(store, "get");
+  const seq = store.append(record.id, { taskId: "idle", kind: "assistant_text", payload: { text: "output" } });
+  assert.equal(store.progress(record.id).lastSeq, seq);
+  assert.equal(reads.mock.callCount(), 0, "event appends never parse attachment-bearing launch arguments");
 });
 
 test("command claim and receipt retry preserve one delivery under real write contention", async t => {

@@ -62,6 +62,9 @@ generation. The updater stages the candidate and starts `update-gateway.js` on t
 loopback address using Linux port sharing before entering maintenance. The gateway forwards
 connections to the owner's private public-API socket. When that socket is unavailable, it
 authenticates writes against a read-only session database and enforces the configured Origin.
+The gateway holds an unsent GET for up to ten seconds while the new socket
+opens. After connecting it never replays a request. Browser reads reaching a
+temporarily unavailable upstream can retry a 502 twice within the same session.
 SSE and terminal connections reconnect to the new owner. The PWA uses its existing history
 cursor to fetch missed output. Executions, terminals and compatible routines keep their
 original host processes and immutable releases.

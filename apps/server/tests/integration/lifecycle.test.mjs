@@ -692,6 +692,9 @@ test("durable admission survives the Task owner and gateway exiting during a ret
   const a = queued("handoff-first"), b = queued("handoff-second");
   assert.equal((await post(a)).headers.get("preference-applied"), "respond-async");
   await kill(c.web);
+  // A fresh connection can reach only the gateway until webStart below.
+  const read = fetch(c.base + "/api/auth/me", { headers: { ...c.headers, connection: "close" }, signal: AbortSignal.timeout(15_000) });
+  const stream = fetch(c.base + "/api/stream", { headers: { ...c.headers, connection: "close" }, signal: AbortSignal.timeout(15_000) });
   assert.equal((await post(b, { origin: "https://other.example" })).status, 403);
   assert.equal((await post(b, { cookie: "" })).status, 401);
   const response = await post(b);
@@ -699,8 +702,13 @@ test("durable admission survives the Task owner and gateway exiting during a ret
   assert.deepEqual(await response.json(), { state: "accepted", requestId: b.clientMessageId });
   assert.equal((await post({ ...b, text: "different" })).status, 409);
   assert.equal((await post(b)).status, 202);
-  await kill(gateway);
   await c.webStart();
+  const me = await read, events = await stream;
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).authenticated, true);
+  assert.match(events.headers.get("content-type"), /text\/event-stream/);
+  await events.body.cancel();
+  await kill(gateway);
   assert.equal((await c.task(task.taskId)).sessionId, task.sessionId);
   endWindow();
   const waiting = await c.waitTask(task.taskId, task => task.messageQueue?.messages.length === 2);

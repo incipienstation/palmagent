@@ -1,8 +1,9 @@
 import { SelectedSkillsSchema, type SkillSelection } from "@palmagent/shared";
 import Database from "better-sqlite3";
 import { randomUUID, createHash } from "node:crypto";
+import { closeSync, fsyncSync, openSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { ensurePrivateDirectory, ensurePrivateFile } from "../../../../platform/filesystem/private-files.js";
+import { ensurePrivateDirectory, ensurePrivateFile, writePrivateFileAtomic } from "../../../../platform/filesystem/private-files.js";
 import { processIdentity } from "../../../../platform/process/identity.js";
 import { ExecutionStartSchema, ExecutionIdSchema, ExecutionCommandSchema, EXECUTION_PROTOCOL, type ExecutionStart, type ExecutionCommand, type ExecutionCommandResult } from "@palmagent/shared/executions";
 import type { RawEvent } from "../../domain/execution.js";
@@ -46,27 +47,89 @@ export class ExecutionStore {
       CREATE TABLE IF NOT EXISTS control_state (taskId TEXT PRIMARY KEY, body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS ephemeral_executions (execution TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS skill_inputs (execution TEXT PRIMARY KEY, body TEXT NOT NULL);
-      PRAGMA user_version = 1;
     `);
+    if (version === 0) this.db.pragma(`user_version = ${EXECUTION_PROTOCOL}`);
   }
   close() { this.db.close(); }
-  saveControl(taskId: string, state: unknown) { this.db.prepare("INSERT INTO control_state VALUES (?,?) ON CONFLICT(taskId) DO UPDATE SET body=excluded.body").run(taskId, JSON.stringify(state)); }
+  // Only the API owner (under runtime.lock) writes controls. If an execution
+  // host holds SQLite, durably stage the latest snapshot before returning.
+  private readonly pendingControls = new Map<string, string>();
+  private pendingPath(taskId: string) {
+    return join(this.directory, createHash("sha256").update(taskId).digest("hex") + ".control");
+  }
+  private writeControl(taskId: string, body: string): boolean {
+    const timeout = this.db.pragma("busy_timeout", { simple: true }) as number;
+    try {
+      this.db.pragma("busy_timeout = 0");
+      this.db.prepare("INSERT INTO control_state VALUES (?,?) ON CONFLICT(taskId) DO UPDATE SET body=excluded.body").run(taskId, body);
+      return true;
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === "SQLITE_BUSY" || code?.startsWith("SQLITE_BUSY_")) return false;
+      throw error;
+    } finally { this.db.pragma(`busy_timeout = ${timeout}`); }
+  }
+  saveControl(taskId: string, state: unknown) {
+    const body = JSON.stringify(state);
+    if (!this.pendingControls.has(taskId)) {
+      if (this.writeControl(taskId, body)) return;
+      console.error(JSON.stringify({ event: "execution_control_deferred", code: "SQLITE_BUSY" }));
+    }
+    // Replace an older pending snapshot first, even if SQLite is writable again.
+    writePrivateFileAtomic(this.pendingPath(taskId), body);
+    this.pendingControls.set(taskId, body);
+  }
+  flushControls() {
+    for (const [taskId, body] of this.pendingControls) {
+      if (!this.writeControl(taskId, body)) return;
+      // A crash before unlink can only repeat the same idempotent upsert.
+      try { unlinkSync(this.pendingPath(taskId)); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+      // Persist the removal before accepting newer direct writes.
+      const directory = openSync(this.directory, "r");
+      try { fsyncSync(directory); } finally { closeSync(directory); }
+      this.pendingControls.delete(taskId);
+      console.error(JSON.stringify({ event: "execution_control_recovered" }));
+    }
+  }
   loadControl(taskId: string): unknown {
+    try {
+      const body = readFileSync(this.pendingPath(taskId), "utf8");
+      this.pendingControls.set(taskId, body);
+      return JSON.parse(body);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
     const row = this.db.prepare("SELECT body FROM control_state WHERE taskId=?").get(taskId) as { body: string } | undefined;
     return row ? JSON.parse(row.body) : undefined;
   }
-  get(id: string): ExecutionRecord {
+  // Reconciliation and command delivery must never decode historical attachments.
+  progress(id: string) {
+    const row = this.db.prepare("SELECT id,taskId,state,pid,identity,lastSeq,question FROM executions WHERE id=?").get(id) as
+      Pick<ExecutionRecord, "id" | "taskId" | "state" | "pid" | "identity" | "lastSeq" | "question"> | undefined;
+    if (!row) throw new Error("Execution not found");
+    return row;
+  }
+  taskIds(): string[] {
+    // Include finished executions for replay after an API outage.
+    return this.db.prepare("SELECT taskId FROM executions GROUP BY taskId ORDER BY MIN(rowid)").pluck().all() as string[];
+  }
+  get(id: string, includeInput = true): ExecutionRecord {
     const row = this.db.prepare("SELECT e.*, t.execution AS temporary FROM executions e LEFT JOIN ephemeral_executions t ON t.execution=e.id WHERE e.id=?")
       .get(id) as (Stored & { temporary: string | null }) | undefined;
     if (!row) throw new Error("Execution not found");
     const selected = this.db.prepare("SELECT body FROM skill_inputs WHERE execution=?").get(id) as { body: string } | undefined;
+    if (includeInput && this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='launch_inputs'").get()) {
+      const input = this.db.prepare("SELECT body FROM launch_inputs WHERE execution=?").pluck().get(id) as string | undefined;
+      if (input !== undefined) row.args = input;
+    }
     const { temporary, ...record } = row;
     return { ...record, args: ExecutionStartSchema.parse(JSON.parse(row.args)), ...(temporary ? { ephemeral: true } : {}),
       ...(selected ? { skills: SelectedSkillsSchema.parse(JSON.parse(selected.body)) } : {}) };
   }
-  latest(taskId: string): ExecutionRecord | undefined {
+  latest(taskId: string, includeInput = true): ExecutionRecord | undefined {
     const row = this.db.prepare("SELECT id FROM executions WHERE taskId=? ORDER BY rowid DESC LIMIT 1").get(taskId) as { id: string } | undefined;
-    return row && this.get(row.id);
+    return row && this.get(row.id, includeInput);
   }
   list(): ExecutionRecord[] {
     return (this.db.prepare("SELECT id FROM executions ORDER BY rowid").all() as { id: string }[]).map(({ id }) => this.get(id));
@@ -79,29 +142,36 @@ export class ExecutionStore {
     const args = ExecutionStartSchema.parse(input);
     if (ephemeral && (args.agent !== "codex" || args.resumeId || args.operation)) throw new Error("Temporary execution requires a fresh Codex turn");
     const selected = SelectedSkillsSchema.parse(skills);
-    return this.db.transaction(() => {
-      const existing = this.latest(args.taskId);
-      if (existing && ["queued", "starting", "running"].includes(existing.state)) {
-        if (!!existing.ephemeral === ephemeral && (!executionId || existing.id === executionId) && args.messageId && existing.args.messageId === args.messageId && JSON.stringify(existing.args) === JSON.stringify(args) && JSON.stringify(existing.skills) === JSON.stringify(selected)) return existing;
+    const body = JSON.stringify(args);
+    const reserved = this.db.transaction(() => {
+      const live = this.db.prepare("SELECT id FROM executions WHERE taskId=? AND state IN ('queued','starting','running')").pluck().get(args.taskId) as string | undefined;
+      if (live) {
+        const existing = this.get(live);
+        if (!!existing.ephemeral === ephemeral && (!executionId || existing.id === executionId) && args.messageId && existing.args.messageId === args.messageId && JSON.stringify(existing.args) === body && JSON.stringify(existing.skills) === JSON.stringify(selected)) return existing.id;
         throw new Error("An execution already owns this task");
       }
       const id = executionId === undefined ? randomUUID() : ExecutionIdSchema.parse(executionId);
       const ownerKey = createHash("sha256").update(JSON.stringify([args.agent, args.providerHome ?? "", args.resumeId ?? id])).digest("hex");
       this.db.prepare("INSERT INTO executions(id,taskId,protocol,release,node,args,state,ownerKey,createdAt) VALUES (?,?,?,?,?,?,'queued',?,?)")
-        .run(id, args.taskId, EXECUTION_PROTOCOL, release, node, JSON.stringify(args), ownerKey, Date.now());
+        .run(id, args.taskId, EXECUTION_PROTOCOL, release, node, body, ownerKey, Date.now());
       // Keep optional inputs outside the strict v1 argument object. Older web
       // packages can still read retained executions during a rollback.
       if (ephemeral) this.db.prepare("INSERT INTO ephemeral_executions VALUES (?)").run(id);
       if (selected !== undefined) this.db.prepare("INSERT INTO skill_inputs VALUES (?,?)").run(id, JSON.stringify(selected));
       this.append(id, { taskId: args.taskId, kind: "status", payload: { subtype: "execution_queued" } });
-      return this.get(id);
+      return id;
     }).immediate();
+    return this.get(reserved);
   }
   setCapacity(capacity: number) {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new Error("Invalid execution capacity");
+    if (this.db.prepare("SELECT 1 FROM admission_settings WHERE id=1 AND capacity=?").get(capacity)) return;
     this.db.prepare("INSERT INTO admission_settings VALUES (1,?) ON CONFLICT(id) DO UPDATE SET capacity=excluded.capacity").run(capacity);
   }
   admit(limit: number): ExecutionRecord[] {
+    return this.admitQueued(limit).map(({ id }) => this.get(id));
+  }
+  admitQueued(limit: number) {
     // Reconciliation is frequent; an empty queue must not contend with output writes.
     if (!this.db.prepare("SELECT 1 FROM executions WHERE state='queued' LIMIT 1").get()) return [];
     return this.db.transaction(() => {
@@ -110,25 +180,41 @@ export class ExecutionStore {
       const { count } = this.db.prepare("SELECT count(*) AS count FROM executions WHERE state IN ('starting','running')").get() as { count: number };
       const rows = this.db.prepare("SELECT id FROM executions WHERE state='queued' ORDER BY rowid LIMIT ?").all(Math.max(0, limit - count)) as { id: string }[];
       for (const { id } of rows) this.db.prepare("UPDATE executions SET state='starting' WHERE id=?").run(id);
-      return rows.map(({ id }) => this.get(id));
+      return rows;
     }).immediate();
   }
   bindSession(id: string, sessionId: string): void {
-    const row = this.get(id);
+    const row = this.get(id, false);
     const ownerKey = createHash("sha256").update(JSON.stringify([row.args.agent, row.args.providerHome ?? "", sessionId])).digest("hex");
     this.db.prepare("UPDATE executions SET ownerKey=? WHERE id=? AND state='running'").run(ownerKey, id);
   }
-  claim(id: string): boolean {
+  claim(id: string, input = this.get(id).args): boolean {
     const identity = processIdentity(process.pid);
     if (!identity) throw new Error("Cannot establish execution host identity");
-    return this.db.prepare("UPDATE executions SET state='running',pid=?,identity=? WHERE id=? AND state='starting' AND pid IS NULL")
-      .run(process.pid, identity, id).changes === 1;
+    // Keep the complete v1 input until the retained worker has loaded it.
+    // After claim no client can launch this execution again. Keep a valid
+    // reattachment descriptor in the progress row for older web clients.
+    const compact = input.images?.length || input.prompt.length > 64 * 1024
+      ? JSON.stringify({ ...input, prompt: "", images: undefined }) : undefined;
+    return this.db.transaction(() => {
+      if (compact) {
+        // Create lazily so reopening an older database never needs a schema write.
+        this.db.exec("CREATE TABLE IF NOT EXISTS launch_inputs (execution TEXT PRIMARY KEY, body TEXT NOT NULL)");
+        const saved = this.db.prepare(`INSERT INTO launch_inputs SELECT id,args FROM executions
+          WHERE id=? AND state='starting' AND pid IS NULL`).run(id);
+        if (!saved.changes) return false;
+      }
+      return this.db.prepare(`UPDATE executions SET state='running',pid=?,identity=?,args=coalesce(?,args)
+        WHERE id=? AND state='starting' AND pid IS NULL`)
+        .run(process.pid, identity, compact ?? null, id).changes === 1;
+    }).immediate();
   }
   append(id: string, event: RawEvent): number {
+    const body = JSON.stringify(event);
     return this.db.transaction(() => {
-      const seq = this.get(id).lastSeq + 1;
-      this.db.prepare("INSERT INTO events VALUES (?,?,?)").run(id, seq, JSON.stringify(event));
-      this.db.prepare("UPDATE executions SET lastSeq=? WHERE id=?").run(seq, id);
+      const seq = this.db.prepare("UPDATE executions SET lastSeq=lastSeq+1 WHERE id=? RETURNING lastSeq").pluck().get(id) as number | undefined;
+      if (seq === undefined) throw new Error("Execution not found");
+      this.db.prepare("INSERT INTO events VALUES (?,?,?)").run(id, seq, body);
       if (event.kind === "question") this.db.prepare("UPDATE executions SET question=? WHERE id=?").run(JSON.stringify(event.payload), id);
       if (event.kind === "status" && (event.payload as { subtype?: string }).subtype === "input_resolved") {
         this.clearQuestion(id, (event.payload as { requestId: string }).requestId);
@@ -142,7 +228,7 @@ export class ExecutionStore {
   }
   cancelBeforeStart(id: string): boolean {
     return this.db.transaction(() => {
-      const row = this.get(id);
+      const row = this.progress(id);
       if (!["queued", "starting"].includes(row.state) || row.pid !== null) return false;
       this.append(id, { taskId: row.taskId, kind: "status", payload: { subtype: "process_exit", code: -1 } });
       this.finish(id);
@@ -163,7 +249,7 @@ export class ExecutionStore {
         if (JSON.stringify(prior.body) !== body) throw new Error("Command identity was reused with different content");
         return prior.result;
       }
-      const row = this.get(execution);
+      const row = this.progress(execution);
       if (row.state !== "running") return "rejected";
       if (input.kind === "answer") {
         const question = row.question ? JSON.parse(row.question) as { requestId: string } : undefined;
@@ -203,7 +289,7 @@ export class ExecutionStore {
       if (command.body.kind === "answer" && result === "delivered") {
         const { answer } = command.body;
         this.clearQuestion(execution, answer.requestId);
-        this.append(execution, { taskId: this.get(execution).taskId, kind: "status",
+        this.append(execution, { taskId: this.progress(execution).taskId, kind: "status",
           payload: { subtype: "answer", ...answer } });
       }
     }).immediate();
