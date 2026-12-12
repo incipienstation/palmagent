@@ -106,7 +106,8 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
     return recoverUpdateRead(() => {
       if (generation !== cacheSession()) throw new ApiError(401, "Session changed. Please try again.");
       return request(send, { authProbe });
-    }, error => error instanceof ApiError && error.status === 503 && error.code === "update_in_progress", signal);
+    }, error => error instanceof ApiError && error.status === 503 && error.code === "update_in_progress",
+    error => error instanceof ApiError && error.status === 502, signal);
   };
   const write = <T>(send: () => Promise<JsonResponse<T>>, authProbe = false, sessionChange = false, invalidates: readonly ClientReadScope[] = []) =>
     request(send, { write: true, authProbe, sessionChange, invalidates });

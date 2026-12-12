@@ -28,7 +28,7 @@ export function prepareLaunch(store: ExecutionStore, record: ExecutionRecord): v
 const attempted = new Map<string, { directory: string; at: number }>();
 const launching = new Set<string>();
 export function admitExecutions(store: ExecutionStore, limit: number, launch: ExecutionLauncher = launchExecution): void {
-  store.admit(limit);
+  store.admitQueued(limit);
   const pendingLaunches = store.pendingLaunches();
   const pendingIds = new Set(pendingLaunches.map(record => record.id));
   for (const [id, attempt] of attempted) {

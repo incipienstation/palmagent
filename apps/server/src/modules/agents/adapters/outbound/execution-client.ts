@@ -19,7 +19,8 @@ export class ExecutionBackend implements RunnerBackend {
   constructor(directory: string, private readonly releaseDirectory: string, private readonly node: string,
     private readonly concurrency: number, private readonly launch?: ExecutionLauncher) {
     this.store = new ExecutionStore(directory);
-    this.store.setCapacity(concurrency);
+    try { this.store.setCapacity(concurrency); }
+    catch (error) { this.store.close(); throw error; }
     this.dispose = watchExecutions(directory, () => this.reconcile());
   }
   saveControl(taskId: string, state: ExecutionControlState) { this.store.saveControl(taskId, state); }
@@ -28,7 +29,7 @@ export class ExecutionBackend implements RunnerBackend {
     return { agent, start: (args, emit) => this.open(agent, args, emit) };
   }
   private open(agent: AgentKind, args: StartArgs, emit: Emit): RunHandle {
-    const record = args.reattach ? this.store.latest(args.taskId) : this.store.reserve(ExecutionStartSchema.parse({
+    const record = args.reattach ? this.store.latest(args.taskId, false) : this.store.reserve(ExecutionStartSchema.parse({
       taskId: args.taskId, agent, cwd: args.cwd, prompt: args.prompt, images: args.images,
       additionalDirectories: args.additionalDirectories, resumeId: args.resumeId, providerHome: args.providerHome, permission: args.permission,
       model: args.model, effort: args.effort, messageId: args.messageId, interactive: args.interactive,
@@ -40,31 +41,36 @@ export class ExecutionBackend implements RunnerBackend {
     }
     const handle = new ExecutionHandle(this.store, record, emit);
     this.handles.set(args.taskId, handle);
-    if (!args.reattach) admitExecutions(this.store, this.concurrency, this.launch);
+    // Once reserved, only reconciliation may retry admission. A transient
+    // lock must not report a failed start for work that will still launch.
+    if (!args.reattach) this.admit();
     // Give the caller time to register the handle and its completion listener.
     queueMicrotask(() => this.reconcile());
     return handle;
   }
   private reconcile() {
     if (this.closed) return;
+    try { this.store.flushControls(); }
+    catch { console.error(JSON.stringify({ event: "execution_control_flush_failed" })); }
     for (const handle of this.handles.values()) {
       try { handle.reconcile(); }
       catch { /* Store/identity uncertainty is connectivity loss, never proof of exit. */ }
     }
+    this.admit();
+  }
+  private admit() {
     try { admitExecutions(this.store, this.concurrency, this.launch); }
     catch { /* A temporarily unavailable store must not crash the view. */ }
   }
   async listLive(): Promise<string[]> {
-    const latest = new Map<string, ExecutionRecord>();
-    for (const record of this.store.list()) latest.set(record.taskId, record);
-    // Finished journals must still replay if the web was absent at completion.
-    return [...latest.keys()];
+    return this.store.taskIds();
   }
   release(taskId: string) { this.handles.get(taskId)?.close(); this.handles.delete(taskId); }
   close() {
     this.closed = true; this.dispose();
     for (const handle of this.handles.values()) handle.close();
-    this.handles.clear(); this.store.close();
+    this.handles.clear();
+    try { this.store.flushControls(); } finally { this.store.close(); }
   }
 }
 
@@ -77,11 +83,11 @@ class ExecutionHandle implements RunHandle {
   constructor(private readonly store: ExecutionStore, private readonly record: ExecutionRecord, private readonly emit: Emit) {}
   reconcile() {
     if (this.ended) return;
-    let current = this.store.get(this.record.id);
+    let current = this.store.progress(this.record.id);
     if (current.state === "running" && current.pid && current.identity && processIdentity(current.pid) !== current.identity) {
       this.store.append(current.id, { taskId: current.taskId, kind: "status", payload: { subtype: "process_exit", code: -1 } });
       this.store.finish(current.id, true);
-      current = this.store.get(current.id);
+      current = this.store.progress(current.id);
     }
     for (const row of this.store.events(current.id, this.cursor)) {
       this.emit(row.event, row.seq); this.cursor = row.seq;
@@ -91,7 +97,7 @@ class ExecutionHandle implements RunHandle {
       if (receipt && receipt.result !== "accepted") {
         // A delivered answer and its state event commit together. Project the
         // event before resolving HTTP, even if it arrived during this read.
-        if (this.cursor < this.store.get(current.id).lastSeq) { setImmediate(() => this.reconcile()); return; }
+        if (this.cursor < this.store.progress(current.id).lastSeq) { setImmediate(() => this.reconcile()); return; }
         clearTimeout(waiter.timer); this.waiters.delete(id); waiter.resolve(receipt.result);
       }
     }

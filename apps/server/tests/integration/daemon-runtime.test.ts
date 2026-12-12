@@ -1,3 +1,4 @@
+import { NativeReadHttp } from "../../src/modules/installation/adapters/outbound/native-read-http.js";
 import { startDaemonControlFixture } from "../support/daemon-control.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -17,6 +18,14 @@ import { DEFAULT_CAPS, saveConfig, loadConfig, type InstallConfig } from "../../
 import { daemonServiceName, prepareUserService, verifyUserIsolation } from "../../src/modules/installation/adapters/outbound/user-service.js";
 import { getUserConfig } from "../../src/modules/installation/adapters/outbound/user-config.js";
 import { releaseContract, pinNode, retainInstalledRelease } from "../../src/modules/installation/adapters/outbound/execution-release.js";
+
+test("the retired API can shut down after daemon replacement removed the application socket", async t => {
+  const root = mkdtempSync(join(tmpdir(), "retired-api-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const listener = new NativeReadHttp(root);
+  await assert.rejects(listener.configure(null), { code: "ENOENT" }, "startup must verify the listener state");
+  await listener.shutdown();
+});
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "palmagent-daemon-contract-"));

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mock } from "node:test";
 import { test } from "@playwright/test";
 import { createApi, ApiError } from "../../src/api-client";
+import { retryServerReads } from "../../src/update-recovery";
 import { cacheSession, resetClientSession } from "../../src/query-lifecycle";
 import { MESSAGE_PROTOCOL_HEADER, MESSAGE_PROTOCOL_VERSION } from "@palmagent/shared/http";
 
@@ -84,6 +85,23 @@ test("typed API reads leave caching to TanStack Query", async () => {
   await Promise.all([api.listRepos(), api.listRepos()]);
   assert.equal(reads, 2);
   assert.equal((await api.listRepos())[0]?.id, "3");
+});
+
+test("brief gateway loss retries reads with the original cursor but never replays a mutation", async () => {
+  const urls: string[] = [];
+  const api = createApi({ version: () => "fixture", observeServerVersion() {}, beginBrowserWork: () => () => {}, onUnauthorized() {} },
+    async (url, init) => {
+      urls.push(String(url));
+      if (init?.method === "GET" && urls.length === 2) return Response.json({ cursor: 7 });
+      return new Response("Bad Gateway", { status: 502 });
+    });
+  const pending = api.taskHistoryChanges("task", 3, 7, "full", undefined, true);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  retryServerReads();
+  assert.deepEqual(await pending, { cursor: 7 });
+  assert.equal(urls[0], urls[1]);
+  await assert.rejects(api.auth.logout(), { status: 502 });
+  assert.equal(urls.length, 3);
 });
 
 test("cancelled update reads cannot retry after navigation or a session change", async () => {

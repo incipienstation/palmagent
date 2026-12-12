@@ -151,7 +151,7 @@ export async function createRuntime(runtimeLease: number) {
         // Production event batches already refresh their projection before commit. Repair
         // retained dirty rows once at startup, before the direct listener admits reads.
         for (const task of db.listTasks()) db.prepareConversation(task.taskId);
-        resources.onStop(() => readHttp.configure(null));
+        resources.onStop(() => readHttp.shutdown());
         await readHttp.configure({ port: config.nativeReadHttpPort, authEnabled: config.authEnabled,
           cookieName: config.cookieName, sessionTtlMs: config.sessionTtlMs, authOrigin: config.authOrigin });
       } else if (status.taskReadHttp === 1) {

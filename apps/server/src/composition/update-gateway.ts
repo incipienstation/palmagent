@@ -42,25 +42,60 @@ export async function startUpdateGateway(build: {version: string; sourceCommit: 
     admitDuringUpdate(c, admission, {kind: "message", taskId: c.req.valid("param").id, input: c.req.valid("json")}) ?? unavailable());
   app.all("*", unavailable);
   const fallback = createHttpServer(getRequestListener(app.fetch));
+  // Do not pin a pooled connection to the inbox after the owner returns.
+  fallback.maxRequestsPerSocket = 1;
   const sockets = new Set<Socket>();
   const gateway = createServer({ pauseOnConnect: true }, client => {
     sockets.add(client);
-    const owner = createConnection(handoffSocket(config.dataDir));
-    let connected = false;
+    const deadline = performance.now() + 10_000;
+    let owner: Socket;
+    let retry: NodeJS.Timeout | undefined;
     client.on("error", () => client.destroy());
-    client.once("close", () => { sockets.delete(client); owner.destroy(); });
-    owner.once("connect", () => {
-      connected = true;
-      owner.pipe(client);
-      client.pipe(owner);
+    client.once("close", () => {
+      sockets.delete(client);
+      clearTimeout(retry);
+      owner.destroy();
     });
-    owner.on("error", (error: NodeJS.ErrnoException) => {
-      if (!connected && !client.destroyed && (error.code === "ENOENT" || error.code === "ECONNREFUSED")) {
-        fallback.emit("connection", client);
+    function admit() {
+      fallback.emit("connection", client);
+      client.resume();
+    }
+    // Only wait for an unsent GET. Writes must reach durable admission immediately.
+    // Leave all bytes intact for the owner's HTTP parser, including upgrades.
+    function classify() {
+      const method = client.read(4) as Buffer | null;
+      if (!method) return;
+      client.off("readable", classify);
+      client.setTimeout(0);
+      client.unshift(method);
+      if (method.toString("latin1") === "GET ") waitForOwner();
+      else admit();
+    }
+    function waitForOwner() {
+      if (performance.now() >= deadline) return admit();
+      retry = setTimeout(connect, 100);
+    }
+    function connect() {
+      if (client.destroyed) return;
+      owner = createConnection(handoffSocket(config.dataDir));
+      let connected = false;
+      owner.once("connect", () => {
+        connected = true;
+        owner.pipe(client);
+        client.pipe(owner);
         client.resume();
-      } else client.destroy();
-    });
-    // pipe ends the client after the owner response has flushed. Errors above abort both sockets.
+      });
+      owner.on("error", (error: NodeJS.ErrnoException) => {
+        // Once the owner may have received bytes, never replay the request.
+        if (connected || (error.code !== "ENOENT" && error.code !== "ECONNREFUSED")) return client.destroy();
+        if (client.destroyed) return;
+        if (retry) return waitForOwner();
+        client.setTimeout(10_000, () => client.destroy());
+        client.on("readable", classify);
+        classify();
+      });
+    }
+    connect();
   });
   try {
     await new Promise<void>((resolve, reject) => {
@@ -70,8 +105,9 @@ export async function startUpdateGateway(build: {version: string; sourceCommit: 
   } catch (error) { inbox.close(); db.close(); throw error; }
   return async () => {
     const closed = new Promise<void>(resolve => gateway.close(() => resolve()));
-    for (const client of sockets) client.destroy();
-    await closed;
+    // Allow queued reads and short responses to drain before retiring streams.
+    const deadline = setTimeout(() => { for (const client of sockets) client.destroy(); }, 1500);
+    try { await closed; } finally { clearTimeout(deadline); }
     inbox.close(); db.close();
   };
 }
