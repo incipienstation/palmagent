@@ -253,13 +253,12 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
 });
 
 function RunFailureSummary({ failure, open, toggle, children }: { failure: RunFailure; open?: boolean; toggle?: () => void; children?: ReactNode }) {
-  const pinky = useContext(PinkyChatActions);
   const interrupted = runInterrupted(failure);
   const historical = failure.previous || failure.completed;
   const title = failure.previous
     ? interrupted ? "Previous run interrupted" : "Previous run reported an error"
     : failure.completed ? "Earlier errors in this run" : interrupted ? "Run interrupted" : "Run reported an error";
-  if (pinky) return <p role={historical ? undefined : "alert"} className="mb-2 px-2 text-sm text-muted-foreground">{title}</p>;
+  if (open === undefined || !toggle) return <p role={historical ? undefined : "alert"} className="mb-2 px-2 text-sm text-muted-foreground">{title}</p>;
   return <Trace data-run-failure role={historical ? "group" : "alert"} aria-label={title} className="mb-3">
     <TraceCollapsible open={open} onOpenChange={toggle}>
       <TraceCollapsibleTrigger>
@@ -624,7 +623,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
       {row.type === "approval" ? <div ref={setApprovalNode}><ApprovalCard {...row.controls} /></div> : row.type === "working" ? pinky
         ? <div role="status" aria-label="Pinky is working" className="mb-2 w-fit rounded-full bg-muted px-3 py-1 text-muted-foreground"><Ellipsis aria-hidden className="size-6 motion-safe:animate-pulse" /></div>
         : <div className="mb-3 py-2"><WorkingLabel /></div> : row.type === "prompt" ? <UserBubble text={row.text} skills={row.skills} authoredText={row.authoredText} /> : row.type === "failure" ?
-        <RunFailureSummary failure={row.failure} open={row.open} toggle={() => toggleRow(row.failure.key)}>
+        <RunFailureSummary failure={row.failure} open={pinky ? undefined : row.open} toggle={() => toggleRow(row.failure.key)}>
           <div className="font-mono text-xs">
             {taskId ? <ConversationRecord taskId={taskId} row={row.failure} onImageLoad={followBottom} />
               : row.failure.items.map(item => <EventRow key={item.key} item={item} live={false} expanded raw toggle={() => {}} onImageLoad={followBottom} />)}
