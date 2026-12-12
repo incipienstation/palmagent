@@ -26,7 +26,7 @@ test("Configure keeps its action reachable while content scrolls in a reduced vi
 
 test("bottom sheets stay centered on desktop and dismiss with a touch drag on mobile", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/?__theme=light");
+  await page.goto("/?__theme=light#/tasks");
   const trigger = page.getByRole("button", { name: /^Filters(?:,|$)/ });
   await trigger.click();
   const sheet = page.getByRole("dialog", { name: "Task filters" });

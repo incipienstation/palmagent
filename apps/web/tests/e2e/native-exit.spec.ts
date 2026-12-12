@@ -171,6 +171,7 @@ for (const reload of [true]) {
         && response.request().method() === "POST" && response.request().postDataJSON().action === "check"),
       page.getByRole("button", { name: "Check again", exact: true }).click(),
     ]);
+    const before = await cdp.send("Page.getNavigationHistory");
     if (reload) {
       // Model the screen checkpoint written before an automatic update reload.
       await page.evaluate(async () => {
@@ -196,13 +197,19 @@ for (const reload of [true]) {
       await loaded;
     }
     const dialog = () => passive(cdp, `document.querySelector('[role="dialog"][data-state="open"] h2')?.textContent ?? ''`);
-    await expect.poll(dialog).toBe("Updates");
-    const before = await cdp.send("Page.getNavigationHistory");
+    // Chromium can report the restored index in Page.getNavigationHistory before
+    // the document has received the Forward traversal. Wait for both sides before
+    // each native Back so it cannot race the pending return to the dialog entry.
+    const restored = async (title: string) => {
+      await expect.poll(dialog).toBe(title);
+      await expect.poll(async () => (await cdp.send("Page.getNavigationHistory")).currentIndex).toBe(before.currentIndex);
+      await expect.poll(async () => (await state(cdp)).index).toBe(before.currentIndex);
+    };
+    await restored("Updates");
     // From here until the exit hint, use only passive reads and browser Back.
     // JavaScript history.back() and page interaction bypass the original bug.
     await browserBack(cdp);
-    await expect.poll(dialog).toBe("Settings");
-    await expect.poll(async () => (await cdp.send("Page.getNavigationHistory")).currentIndex).toBe(before.currentIndex);
+    await restored("Settings");
     await browserBack(cdp);
     await expect.poll(async () => (await state(cdp)).guard).toBe("app");
     await expect.poll(() => passive(cdp, `document.querySelectorAll('[role="dialog"]').length`)).toBe(0);

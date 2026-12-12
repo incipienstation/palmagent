@@ -24,7 +24,7 @@ import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
-import { UserRound, Archive, Check, Minimize2, Gamepad2, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
+import { UserRound, Archive, Check, Minimize2, Gamepad2, ListTodo, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
 import { useAppNavigation } from "./AppNavigation";
 
 import {
@@ -169,13 +169,15 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           {pinkyEnabled && task?.origin === "pinky" && task.status !== "archived" && task.status !== "cancelled" && <PinkyReminder task={task} />}
           {pinkyEnabled && inPinky && !navigation?.desktopSidebar && <PinkyThreads current={taskId} />}
           {!inPinky && navigation?.openGame && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
-          <IconButton className="pointer-events-auto touch-pan-y" aria-label={inPinky ? "New Pinky thread" : "New task"} title={inPinky ? "New Pinky thread" : "New task"} onClick={() => {
-            if (pinkyRoom) document.getElementById(newChat.composer.id)?.focus();
+          {!inPinky && navigation?.desktop && <Button variant="ghost" className="rounded-full" title="All tasks, including archived"
+            onClick={() => navigate("/tasks")}><ListTodo data-icon="inline-start" />All tasks</Button>}
+          {(!creating || inPinky || !navigation?.desktop) && <IconButton className="pointer-events-auto touch-pan-y" aria-label={inPinky ? "New Pinky thread" : "New task"} title={inPinky ? "New Pinky thread" : "New task"} onClick={() => {
+            if (creating) document.getElementById(newChat.composer.id)?.focus();
             else if (inPinky && pinkyEnabled) navigate("/pinky/new");
             else navigate(newTaskPath(task?.origin === "pinky" ? undefined : task?.repoId ?? initialRepoId));
           }}>
             <SquarePen />
-          </IconButton>
+          </IconButton>}
           {task && <>
             <TaskActionsMenu task={task} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { side.hide(); setTerminalOpen(true); }}
               onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread} sideChatOpen={side.open}

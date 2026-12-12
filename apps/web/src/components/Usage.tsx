@@ -1,5 +1,6 @@
 import { NavigationEntry } from "./NavigationSection";
-import { NavigationPanel, useNavigationSelection } from "./DesktopNavigation";
+import { useAppNavigation } from "./AppNavigation";
+import { NavigationPanel } from "./DesktopNavigation";
 import { AGENT_NAMES, AGENT_KINDS } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -160,7 +161,8 @@ function AgentGroup({ agent, installation, canUpdate, stale, loadingInstallation
 }
 
 export function UsageView() {
-  const [selected, select] = useNavigationSelection<AgentKind>();
+  const docked = useAppNavigation()?.desktopSidebar;
+  const [selected, select] = useState<AgentKind>();
   const query = useQuery(usageQueryOptions());
   const installations = useQuery(agentInstallationsQueryOptions());
   useReadStream("/api/agents/stream", clientReadKeys.agents());
@@ -181,7 +183,9 @@ export function UsageView() {
         <Terminal className="text-muted-foreground" />{agentName(agent)}
       </NavigationEntry>)}
     </NavigationPanel>
-    <AppBar title="Agents"><IconButton aria-label="Refresh agents" disabled={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton></AppBar>
+    <AppBar title="Agents" back={!!selected && !docked} backLabel="All agents" onBack={() => select(undefined)}>
+      <IconButton aria-label="Refresh agents" disabled={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton>
+    </AppBar>
     <ScrollArea className="flex-1" contentClassName="flex flex-col gap-5 px-4 pt-1 pb-[calc(var(--safe-bottom)+24px)]">
       {installations.error && <Alert variant="destructive">Couldn’t load agent installations. {errMsg(installations.error)}</Alert>}
       {error && <Alert variant="destructive" className="flex flex-col gap-2" aria-busy={query.isFetching}>

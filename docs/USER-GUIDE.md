@@ -30,15 +30,17 @@ A missing Stable release never falls back to Preview.
 
 ## Switch sessions on desktop
 
-Choose an icon on the left to see its list beside the current view. In **Tasks**,
-select a chat to switch conversations. Pinned chats keep their saved order. Questions
-and approvals appear under **Needs attention**, ahead of the other recent tasks.
+Choose an icon on the left to see its list beside the current view. **Tasks**
+opens a new task composer. Select a chat in the sidebar to resume it, or choose
+**All tasks** to use filters, browse by Space, or find archived tasks.
+
+Questions and approvals you can answer appear under **Needs you**. A pinned chat
+moves there temporarily and returns to its saved position once answered.
 
 With the **Tasks** sidebar open, press **Ctrl+K** (**⌘K** on Mac) or click
-**Search sessions**. Search by title, Space or agent, including chats beyond the
-first page. Archived chats stay out of the sidebar. Use the arrow keys and **Enter**
-to open a result. **Escape** clears the search. When you return to a chat, you can
-continue its draft.
+**Search active tasks**. Search by title, prompt, Space, or agent, including chats
+beyond the first page. Use the arrow keys and **Enter** to open a result.
+**Escape** clears the search. When you return to a chat, you can continue its draft.
 
 ## Spaces
 
@@ -54,7 +56,7 @@ Switching views keeps your search and filters. The app remembers your last view.
 All groups start expanded. Select a heading to collapse or expand its tasks. The app
 remembers your choice on this device. Search temporarily expands matching groups.
 
-On desktop, **Needs you** and **Pinned** appear above the Space groups. Each Space heading stays in
+In **All tasks** on desktop, **Needs you** and **Pinned** appear above the Space groups. Each Space heading stays in
 view as you scroll its tasks. Use its folder or plus button to open the Space or start a
 task there. Open **Spaces** to search by name or folder, enter a Space, or connect
 another folder with **Add Space**.
@@ -72,8 +74,8 @@ the current screen stay available; a failed refresh keeps the existing list.
 ## Start a chat
 
 Open **New task**, check the **Space** above the composer, and send your first
-message. Starting inside a Space selects it. From the global New task button, the last-used Space
-is shown; without one, choose a Space explicitly. Use the same picker to add a
+message. Starting from a Space or a conversation selects its Space. Elsewhere, the
+composer uses the last Space you chose. If none is selected, choose one. Use the same picker to add a
 Space. Model, effort, permission, and optional Git worktree isolation are in the
 composer settings. Choose **Permission → Default** to use the local CLI permission settings
 for the selected account and working directory. On an existing task, the selection

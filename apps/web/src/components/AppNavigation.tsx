@@ -2,15 +2,14 @@ import { usePinkyPreference } from "../pinky-preference";
 import { TaskTitle } from "./TaskTitle";
 import { Pending } from "@/components/ui/spinner";
 import { onConversationNotification } from "../conversation-notifications";
-import { needsTaskAttention } from "@palmagent/shared";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TaskState } from "@palmagent/shared";
 import { BarChart3, Check, Clock3, Folder, Gamepad2, ListTodo, PanelLeftClose, Settings, Sparkles, SquarePen, Terminal } from "lucide-react";
 import type { ConnState } from "../hooks/useInbox";
 import { useStoredPreference } from "../hooks/useStoredPreference";
 import { useUpdateState } from "../update-state";
-import { navigate, useRoute } from "../router";
-import { compareTasks } from "../lib/task-order";
+import { desktopQuery, navigate, type Route } from "../router";
+import { compareTasks, groupTasks, needsResponse } from "../lib/task-order";
 import { DesktopNavigation, NavigationTarget, type Destination } from "./DesktopNavigation";
 import { SessionNavigation } from "./SessionNavigation";
 import { PinkyThreadList } from "./PinkyRoom";
@@ -26,7 +25,6 @@ import { useArcadeMode } from "../ArcadeModeProvider";
 import { SurvivorSheet } from "../games/SurvivorSheet";
 import { onGameDelivery, warmSurvivor, type GameDelivery } from "../games/play-events";
 
-const desktopQuery = "(min-width: 768px)";
 const sidebarPreference = "pref:desktop-navigation";
 function readSidebarPreference(): "open" | "closed" {
   try { return localStorage.getItem(sidebarPreference) === "closed" ? "closed" : "open"; }
@@ -41,6 +39,7 @@ function visibleNavigationTrigger() {
 const NavigationContext = createContext<{
   openNavigation: (trigger: HTMLButtonElement) => void;
   openGame?: (trigger: HTMLButtonElement) => void;
+  desktop: boolean;
   desktopSidebar: boolean;
 } | null>(null);
 
@@ -48,7 +47,8 @@ export const useAppNavigation = () => useContext(NavigationContext);
 
 // Keep navigation outside route views so closing a drawer never loses its
 // animation, focus restoration, or the app's single shared inbox stream.
-export function AppNavigation({ tasks, conn, loading, children }: {
+export function AppNavigation({ route, active, tasks, conn, loading, children }: {
+  route: Route; active?: TaskState;
   tasks: TaskState[]; conn: ConnState; loading: boolean; children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -103,7 +103,6 @@ export function AppNavigation({ tasks, conn, loading, children }: {
     afterClose.current = null;
     action?.();
   }, [desktop]);
-  const route = useRoute();
   const gameTaskId = route.name === "task" ? route.id : delivery?.taskId;
   const automaticGameClose = useRef(false);
   useEffect(() => onConversationNotification(({ taskId, initial }) => {
@@ -111,10 +110,8 @@ export function AppNavigation({ tasks, conn, loading, children }: {
     automaticGameClose.current = true;
     setGameOpen(false);
   }), [gameOpen, gameTaskId]);
-  const pinned = useMemo(() => tasks.filter(task => task.status !== "archived" && task.pinnedAt !== undefined).sort(compareTasks), [tasks]);
-  const recent = useMemo(() => tasks.filter(task => task.status !== "archived" && task.pinnedAt === undefined)
-    .sort(compareTasks), [tasks]);
-  const attention = tasks.some(task => needsTaskAttention(task.status));
+  const { attention, pinned, recent } = useMemo(() =>
+    groupTasks(tasks.filter(task => task.status !== "archived").sort(compareTasks), desktop), [tasks, desktop]);
   const openNavigation = useCallback((element: HTMLButtonElement) => {
     trigger.current = element;
     if (desktop) {
@@ -127,7 +124,7 @@ export function AppNavigation({ tasks, conn, loading, children }: {
     newGameConversation.current = false;
     setDelivery(undefined); setGameOpen(true);
   }, []);
-  const context = useMemo(() => ({ openNavigation, desktopSidebar, openGame: arcadeMode ? openGame : undefined }), [openNavigation, desktopSidebar, arcadeMode, openGame]);
+  const context = useMemo(() => ({ openNavigation, desktop, desktopSidebar, openGame: arcadeMode ? openGame : undefined }), [openNavigation, desktop, desktopSidebar, arcadeMode, openGame]);
   const restoreFocus = () => {
     const desktopTarget = trigger.current?.getAttribute("aria-label") === "Settings" ? settingsButton.current : collapseButton.current;
     const target = trigger.current?.getClientRects().length ? trigger.current : desktopSidebar ? desktopTarget : visibleNavigationTrigger();
@@ -139,8 +136,17 @@ export function AppNavigation({ tasks, conn, loading, children }: {
   const inPinky = pinky && (route.name === "pinky" || (route.name === "task" && !!route.pinky));
   const inSpaces = route.name === "spaces" || route.name === "space";
   const inTasks = route.name === "inbox" || (desktop && !inPinky && (route.name === "new" || route.name === "task" || route.name === "pinky"));
+  const newTask = () => {
+    if (route.name === "new") {
+      const focus = () => document.getElementById("dispatch-prompt")?.focus({ preventScroll: true });
+      if (open) showAfterClose(focus);
+      else focus();
+      return;
+    }
+    go(newTaskPath(route.name === "space" ? route.repoId : inPinky || active?.origin === "pinky" ? undefined : active?.repoId));
+  };
   const destinations: Destination[] = [
-    { label: "Tasks", icon: ListTodo, active: inTasks, onClick: () => go("/"), attention },
+    { label: "Tasks", icon: ListTodo, active: inTasks, onClick: desktop ? newTask : () => go("/tasks"), attention: desktop ? !!attention.length : tasks.some(needsResponse) },
     ...(pinky ? [{ label: "Pinky", icon: Sparkles, active: inPinky, onClick: () => go("/pinky") }] : []),
     { label: "Spaces", icon: Folder, active: route.name === "spaces" || (desktop && inSpaces), onClick: () => go("/spaces") },
     { label: "Routines", icon: Clock3, active: route.name === "routines", onClick: () => go("/routines") },
@@ -167,7 +173,6 @@ export function AppNavigation({ tasks, conn, loading, children }: {
   const activities = useMemo(() => spaceActivities(tasks), [tasks]);
   const spaces = useMemo(() => [...repos.values()].sort((a, b) =>
     (activities.get(b.id)?.latest ?? 0) - (activities.get(a.id)?.latest ?? 0) || a.name.localeCompare(b.name)), [repos, activities]);
-  const newTask = () => go(newTaskPath(route.name === "space" ? route.repoId : undefined));
   const drawerBody = <>
     <ScrollArea className="min-h-0 flex-1" contentClassName="pb-4">
       {navigationLinks}
@@ -195,7 +200,7 @@ export function AppNavigation({ tasks, conn, loading, children }: {
         onCollapse={() => { focusNavigation.current = true; setSidebar("closed"); }}
         onSettings={element => { trigger.current = element; setSettingsOpen(true); }}
         onNew={inSpaces || inTasks ? newTask : undefined} onArcade={arcadeMode ? event => openGame(event.currentTarget) : undefined}>
-        {route.name === "routines" || route.name === "terminals" || route.name === "usage" ?
+        {route.name === "inbox" ? null : route.name === "routines" || route.name === "terminals" || route.name === "usage" ?
           <ScrollArea key={route.name} className="flex-1" contentClassName="p-2 pt-1"><div ref={setTarget} /></ScrollArea>
         : inSpaces ? <ScrollArea key="spaces" className="flex-1" contentClassName="p-2 pt-1">
           {spaces.map(repo => {
@@ -209,7 +214,7 @@ export function AppNavigation({ tasks, conn, loading, children }: {
           {!spaces.length && <p role="status" className="p-2 text-sm text-muted-foreground">{loadingSpaces ? "Loading Spaces…" : spacesError ? "Couldn’t load Spaces." : "No Spaces yet"}</p>}
         </ScrollArea> : inPinky ? <ScrollArea key="pinky" className="flex-1" contentClassName="p-2 pt-1">
           <PinkyThreadList current={route.name === "task" ? route.id : undefined} onNavigate={go} />
-        </ScrollArea> : <SessionNavigation pinned={pinned} recent={recent} repos={repos} loading={loading}
+        </ScrollArea> : <SessionNavigation attention={attention} pinned={pinned} recent={recent} repos={repos} loading={loading}
           activeId={route.name === "task" ? route.id : undefined} />}
       </DesktopNavigation>}
       <div className="min-w-0 flex-1"><NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider></div>

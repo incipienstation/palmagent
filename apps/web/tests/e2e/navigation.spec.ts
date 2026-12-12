@@ -21,12 +21,19 @@ test("drawer routes share the inbox stream and retain the new-task draft", async
   await menu.click();
   await page.getByRole("button", { name: "New task", exact: true }).click();
   await page.getByRole("textbox", { name: "Prompt", exact: true }).fill("Keep this mobile draft");
+  await page.getByLabel("Attach photos", { exact: true }).setInputFiles({
+    name: "draft.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"),
+  });
+  await expect(page.getByAltText("attachment 1")).toBeVisible();
   await menu.click();
   await page.getByRole("button", { name: "Wire the web QA harness", exact: true }).click();
   await expect(page).toHaveURL(/#\/task\/t-idle-rich$/);
   await menu.click();
   await page.getByRole("button", { name: "New task", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toHaveValue("Keep this mobile draft");
+  await expect(page.getByAltText("attachment 1")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Space", exact: true })).toContainText("sample-app");
   expect(streams).toBe(1);
 });
 
@@ -116,8 +123,16 @@ test.describe("desktop navigation", () => {
     await expect(sidebar).toBeVisible();
     await expect(sidebar.getByRole("button", { name: "Wire the web QA harness", exact: true })).toHaveCount(0);
     await sidebar.getByRole("button", { name: "Codex", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Host installation/ })).toHaveCount(1);
+    const installations = page.getByRole("button", { name: /Host installation/ });
+    await expect(installations).toHaveCount(1);
+    await sidebar.getByRole("button", { name: "Collapse navigation" }).click();
+    await expect(installations).toHaveCount(1);
+    await page.getByRole("button", { name: "All agents" }).click();
+    await expect(installations.nth(1)).toBeVisible();
+    await menu.click();
     await sidebar.getByRole("button", { name: "Tasks", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toBeVisible();
+    await expect(page.getByTestId("inbox-content")).toHaveCount(0);
     await sidebar.getByRole("button", { name: "Wire the web QA harness", exact: true }).click();
     await expect(message).toHaveValue("Keep this desktop draft");
     expect(streams).toBe(1);
@@ -136,15 +151,48 @@ test.describe("desktop navigation", () => {
     await assertViewportLocked(page);
   });
 
+  test("desktop home keeps drafts in their Space when switching between sessions and All tasks", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("pref:dispatch-repo", "repo-infra"));
+    await page.goto("/");
+    const sidebar = page.getByRole("complementary", { name: "Space navigation" });
+    const prompt = page.getByRole("textbox", { name: "Prompt", exact: true });
+    const space = page.getByRole("combobox", { name: "Space", exact: true });
+    await expect(space).toContainText("infra-tools");
+    await prompt.fill("Keep the infrastructure draft");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(prompt).toHaveValue("Keep the infrastructure draft");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await sidebar.getByRole("button", { name: "Wire the web QA harness", exact: true }).click();
+    await sidebar.getByRole("button", { name: "New task", exact: true }).click();
+    await expect(space).toContainText("sample-app");
+    await expect(prompt).toHaveValue("");
+    await prompt.fill("Keep the app draft");
+    await page.getByRole("button", { name: "All tasks", exact: true }).click();
+    await expect(sidebar.getByRole("searchbox")).toHaveCount(0);
+    await page.getByRole("searchbox", { name: "Search tasks" }).fill("codex");
+    await expect(page.getByTestId("inbox-content").getByRole("button", { name: /^Actions for / }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(prompt).toHaveValue("Keep the app draft");
+  });
+
   test("desktop search reaches older sessions by keyboard without losing the current draft", async ({ page }) => {
     await installInbox(page);
     await page.goto("/");
     const dock = page.getByRole("complementary", { name: "Space navigation" });
     await expect(dock.getByRole("button", { name: "Wire the web QA harness" })).toBeVisible();
+    const waiting = { ...tasks.find(task => task.taskId === "t-input")!, pinnedAt: 1 };
+    const working = { ...tasks.find(task => task.taskId === "t-run")!, pinnedAt: 2 };
+    await send(page, { type: "tasks", tasks: [waiting, working] });
+    const pins = dock.getByRole("region", { name: "Pinned", exact: true });
+    await expect(dock.getByRole("region", { name: "Needs you" }).getByText(waiting.title!)).toBeVisible();
+    await expect(pins.getByText(waiting.title!)).toHaveCount(0);
+    await expect(pins.getByRole("button", { name: working.title! })).toHaveAccessibleDescription(/Working/);
+    await send(page, { type: "tasks", tasks: [{ ...waiting, status: "idle" }, working] });
+    await expect(pins.getByRole("button", { name: waiting.title!, exact: true })).toBeVisible();
     // Place a known session beyond the initial list and one archived match beside it.
     const older = tasks.find(task => task.taskId === "t-run")!;
     const newer = Array.from({ length: 48 }, (_, index) => ({
-      ...older, taskId: "newer-" + index, title: "Another session " + index, lastActivityAt: older.lastActivityAt + index + 1,
+      ...older, taskId: "newer-" + index, title: "Another session " + index, prompt: "Unrelated work", lastActivityAt: older.lastActivityAt + index + 1,
     }));
     await send(page, { type: "tasks", tasks: [...newer, ...tasks, { ...older, taskId: "hidden", status: "archived" }] });
     await expect(dock.getByRole("button", { name: "Show more" })).toBeVisible();
@@ -156,7 +204,7 @@ test.describe("desktop navigation", () => {
     const search = dock.getByRole("searchbox", { name: "Search sessions" });
     await message.press("Control+k");
     await expect(search).toBeFocused();
-    await search.fill("SSE hub");
+    await search.fill("misbehaving subscriber");
     const result = dock.getByRole("button", { name: older.title!, exact: true });
     await search.press("ArrowDown");
     await expect(result).toBeFocused();

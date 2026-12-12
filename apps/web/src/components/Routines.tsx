@@ -1,5 +1,6 @@
 import { NavigationEntry } from "./NavigationSection";
-import { NavigationPanel, useNavigationSelection } from "./DesktopNavigation";
+import { useAppNavigation } from "./AppNavigation";
+import { NavigationPanel } from "./DesktopNavigation";
 import { Pending } from "@/components/ui/spinner";
 import { AGENT_NAMES, ROUTINE_POLICY, routineRunReason } from "@palmagent/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -254,7 +255,8 @@ export function RoutinesView() {
   const repoList = useMemo(() => [...repos.values()], [repos]);
   const [error, setError] = useState("");
   const busy = creating !== null;
-  const [selection, select] = useNavigationSelection<string>();
+  const docked = useAppNavigation()?.desktopSidebar;
+  const [selection, select] = useState<string>();
   const [createdIds, setCreatedIds] = useState<string[]>([]);
   const [showForm, setShowForm] = useActionState(`routine:showForm`, false);
 
@@ -356,7 +358,8 @@ export function RoutinesView() {
           <CalendarClock className="text-muted-foreground" /><span className="truncate">{routineTitle(r)}</span>
         </NavigationEntry>)}
       </NavigationPanel>
-      <AppBar title={showForm ? "New routine" : "Routines"}>
+      <AppBar title={showForm ? "New routine" : "Routines"} back={!!selected && !docked && !showForm}
+        backLabel="All routines" onBack={() => showRoutine()}>
         <Button ref={createToggle} variant="secondary" className="rounded-full" disabled={busy}
           aria-expanded={showForm} onClick={toggleForm}>
           {showForm ? <><X data-icon="inline-start" />Close</> : <><Plus data-icon="inline-start" />New routine</>}

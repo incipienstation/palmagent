@@ -196,7 +196,7 @@ test("Pinky starts a global thread without choosing a Space and keeps the ordina
   await page.route("**/api/pinky/home", route => route.fulfill({ json: { task: home } }));
   await page.route("**/api/pinky/threads/p_home_example/history?**", route => route.fulfill({ json: { events: [], before: null, cursor: 0 } }));
   await page.goto("/#/pinky");
-  await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All tasks", exact: true })).toBeVisible();
   await page.goto("/#/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("switch", { name: "Pinky", exact: true }).click();

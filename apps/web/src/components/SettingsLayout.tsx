@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type ReactNode, type Ref } from "react";
+import { Children, useId, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { DialogTitle } from "@/components/ui/dialog";
 import { Button, IconButton } from "@/components/ui/button";
@@ -20,8 +20,11 @@ export function SettingsPanel({ className, ...props }: ComponentProps<"section">
   return <section className={cn("flex min-w-0 flex-col gap-5", className)} {...props} />;
 }
 
-export function SettingsCard({ className, ...props }: ComponentProps<typeof FieldGroup>) {
-  return <FieldGroup className={cn("gap-0 rounded-2xl bg-card px-3", className)} {...props} />;
+export function SettingsCard({ className, divided, children, ...props }: ComponentProps<typeof FieldGroup> & { divided?: boolean }) {
+  return <FieldGroup className={cn("gap-0 rounded-2xl bg-card px-3", className)} {...props}>
+    {divided ? Children.map(children, row =>
+      <div className="min-w-0 empty:hidden [&:not(:empty)~div]:border-t">{row}</div>) : children}
+  </FieldGroup>;
 }
 
 const rowStyles = {
@@ -90,13 +93,13 @@ export function SettingsGroup({ label, children }: { label: string; children: Re
   </section>;
 }
 
-export function SettingsSelectRow({ label, icon: Icon, labelContent = label, placeholder, children, ...props }: {
-  label: string; icon?: LucideIcon; labelContent?: ReactNode; placeholder?: ReactNode; children: ReactNode;
+export function SettingsSelectRow({ label, icon: Icon, labelContent = label, valueLabel, placeholder, children, ...props }: {
+  label: string; icon?: LucideIcon; labelContent?: ReactNode; valueLabel?: ReactNode; placeholder?: ReactNode; children: ReactNode;
 } & Pick<ComponentProps<typeof Select>, "value" | "onValueChange" | "disabled">) {
   return <Select {...props}>
     <SelectTrigger aria-label={label} className={cn(rowStyles.layout, rowStyles.title, "h-12 rounded-xl bg-transparent px-0")}>
       {Icon && <Icon className={rowStyles.icon} />}<span className="shrink-0 text-left">{labelContent}</span>
-      <span className={cn(rowStyles.detail, "ml-auto")}><SelectValue placeholder={placeholder} /></span>
+      <span className={cn(rowStyles.detail, "ml-auto")}><SelectValue placeholder={placeholder}>{valueLabel}</SelectValue></span>
     </SelectTrigger>
     <SelectContent><SelectGroup>{children}</SelectGroup></SelectContent>
   </Select>;

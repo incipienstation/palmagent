@@ -1,9 +1,10 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { navigationHash, subscribeNavigation } from "./navigation";
 export { navigate, goBack, goBackTo } from "./navigation";
 
 // Minimal hash router — no dependency, free back-button support. Routes:
-//   #/                  inbox
+//   #/                  mobile inbox or desktop composer
+//   #/tasks             full task list
 //   #/new               dispatch form
 //   #/task/:id          task detail
 //   #/routines          scheduled dispatch
@@ -23,8 +24,12 @@ export type Route =
   | { name: "github-verified" | "github-failed" }
   | { name: "enroll"; token: string };
 
+export const desktopQuery = "(min-width: 768px)";
+
 function parse(hash: string): Route {
   const path = hash.replace(/^#/, "") || "/";
+  if (path === "/" && window.matchMedia(desktopQuery).matches) return { name: "new" };
+  if (path === "/tasks") return { name: "inbox" };
   if (path === "/pinky/new") return { name: "pinky", fresh: true };
   const pinky = /^\/pinky\/([^/]+)$/.exec(path);
   if (pinky) return { name: "task", id: decodeURIComponent(pinky[1]), pinky: true };
@@ -53,5 +58,7 @@ function parse(hash: string): Route {
 }
 
 export function useRoute(): Route {
-  return parse(useSyncExternalStore(subscribeNavigation, navigationHash, () => "#/"));
+  const hash = useSyncExternalStore(subscribeNavigation, navigationHash, () => "#/");
+  // Choose the landing view on entry. Resizing must not tear down a draft or a filtered list.
+  return useMemo(() => parse(hash), [hash]);
 }
