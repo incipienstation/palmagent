@@ -1,3 +1,5 @@
+import { NavigationEntry } from "./NavigationSection";
+import { NavigationPanel, useNavigationSelection } from "./DesktopNavigation";
 import { AGENT_NAMES, AGENT_KINDS } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -158,6 +160,7 @@ function AgentGroup({ agent, installation, canUpdate, stale, loadingInstallation
 }
 
 export function UsageView() {
+  const [selected, select] = useNavigationSelection<AgentKind>();
   const query = useQuery(usageQueryOptions());
   const installations = useQuery(agentInstallationsQueryOptions());
   useReadStream("/api/agents/stream", clientReadKeys.agents());
@@ -172,6 +175,12 @@ export function UsageView() {
   const error = query.error ? errMsg(query.error) : query.isFetching ? lastError : "";
   const refresh = () => { void query.refetch(); void client.invalidateQueries({ queryKey: clientReadKeys.agents() }); };
   return <AppShell className="max-w-xl">
+    <NavigationPanel>
+      <NavigationEntry current={!selected} onClick={() => select(undefined)}>All agents</NavigationEntry>
+      {AGENT_KINDS.map(agent => <NavigationEntry key={agent} current={agent === selected} onClick={() => select(agent)}>
+        <Terminal className="text-muted-foreground" />{agentName(agent)}
+      </NavigationEntry>)}
+    </NavigationPanel>
     <AppBar title="Agents"><IconButton aria-label="Refresh agents" disabled={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton></AppBar>
     <ScrollArea className="flex-1" contentClassName="flex flex-col gap-5 px-4 pt-1 pb-[calc(var(--safe-bottom)+24px)]">
       {installations.error && <Alert variant="destructive">Couldn’t load agent installations. {errMsg(installations.error)}</Alert>}
@@ -181,7 +190,7 @@ export function UsageView() {
         <Button variant="outline" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Retry usage</Button>
       </Alert>}
       <SettingsPanel>
-        {AGENT_KINDS.map(agent => <AgentGroup key={agent} agent={agent}
+        {AGENT_KINDS.filter(agent => !selected || agent === selected).map(agent => <AgentGroup key={agent} agent={agent}
           installation={installations.data?.installations.find(item => item.agent === agent)}
           loadingInstallation={installations.isPending} canUpdate={installations.data?.canUpdate ?? false} stale={installations.isError}
           usage={query.data ? query.data.find(item => item.agent === agent) : null} usageUnavailable={Boolean(error)} now={now} />)}

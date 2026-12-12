@@ -167,7 +167,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
         <AppBar title={heading} conn={creating ? undefined : conn} conversation={!inPinky}>
           {pinkyEnabled && task?.origin === "pinky" && task.status !== "archived" && task.status !== "cancelled" && <PinkyReminder task={task} />}
-          {pinkyEnabled && inPinky && <PinkyThreads current={taskId} />}
+          {pinkyEnabled && inPinky && !navigation?.desktopSidebar && <PinkyThreads current={taskId} />}
           {!inPinky && navigation?.openGame && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
           <IconButton className="pointer-events-auto touch-pan-y" aria-label={inPinky ? "New Pinky thread" : "New task"} title={inPinky ? "New Pinky thread" : "New task"} onClick={() => {
             if (pinkyRoom) document.getElementById(newChat.composer.id)?.focus();

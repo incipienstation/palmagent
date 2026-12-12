@@ -28,6 +28,18 @@ Ask Palmagent to return to Stable to change the saved preference. An update that
 downgrade is refused; returning to an older release requires a separately planned rollback.
 A missing Stable release never falls back to Preview.
 
+## Switch sessions on desktop
+
+Choose an icon on the left to see its list beside the current view. In **Tasks**,
+select a chat to switch conversations. Pinned chats keep their saved order. Questions
+and approvals appear under **Needs attention**, ahead of the other recent tasks.
+
+With the **Tasks** sidebar open, press **Ctrl+K** (**⌘K** on Mac) or click
+**Search sessions**. Search by title, Space or agent, including chats beyond the
+first page. Archived chats stay out of the sidebar. Use the arrow keys and **Enter**
+to open a result. **Escape** clears the search. When you return to a chat, you can
+continue its draft.
+
 ## Spaces
 
 On a phone, open **Tasks** and choose **Status** or **Space** below the list.
@@ -230,8 +242,9 @@ account, then choose **Switch for this chat**. The next turn starts a fresh prov
 chat text. The thread keeps its full history and reminders. Finish or stop any active turn and resolve
 pending messages before switching.
 
-Use **New Pinky thread** to start a separate topic and **Pinky threads** to reopen an earlier
-conversation or return to **Main chat**. Pinky works across your registered Spaces and can
+Use **New Pinky thread** to start a separate topic. To reopen an earlier conversation or
+return to **Main chat**, select it in the desktop sidebar or open **Pinky threads**
+when the sidebar is hidden. Pinky works across your registered Spaces and can
 also answer general questions with no Spaces registered. Its chat history lives in Pinky.
 
 Choose **Remind me** on a message from Pinky or use **Thread reminder** at the top of the chat. When it arrives, Pinky sends a message in that
