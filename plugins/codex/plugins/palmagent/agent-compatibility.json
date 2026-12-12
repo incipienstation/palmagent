@@ -5,9 +5,9 @@
     "exclusiveMaximum": "2.2.0"
   },
   "codex": {
-    "range": ">=0.154.0 <0.177.2",
+    "range": ">=0.154.0 <0.177.4",
     "minimum": "0.154.0",
-    "exclusiveMaximum": "0.177.2"
+    "exclusiveMaximum": "0.177.4"
   },
   "antigravity": {
     "range": ">=1.5.20 <1.5.21",
