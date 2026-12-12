@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { installInbox, send } from "./_inbox-stream";
+import { tasks } from "../fixtures.mjs";
 import { assertViewportLocked, captureForReview } from "./_helpers";
 
 test("drawer routes share the inbox stream and retain the new-task draft", async ({ page }) => {
@@ -112,6 +114,10 @@ test.describe("desktop navigation", () => {
     await sidebar.getByRole("button", { name: "Agents", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Agents", exact: true })).toBeVisible();
     await expect(sidebar).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: "Wire the web QA harness", exact: true })).toHaveCount(0);
+    await sidebar.getByRole("button", { name: "Codex", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Host installation/ })).toHaveCount(1);
+    await sidebar.getByRole("button", { name: "Tasks", exact: true }).click();
     await sidebar.getByRole("button", { name: "Wire the web QA harness", exact: true }).click();
     await expect(message).toHaveValue("Keep this desktop draft");
     expect(streams).toBe(1);
@@ -128,6 +134,38 @@ test.describe("desktop navigation", () => {
       await expect(sidebar.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
     await assertViewportLocked(page);
+  });
+
+  test("desktop search reaches older sessions by keyboard without losing the current draft", async ({ page }) => {
+    await installInbox(page);
+    await page.goto("/");
+    const dock = page.getByRole("complementary", { name: "Space navigation" });
+    await expect(dock.getByRole("button", { name: "Wire the web QA harness" })).toBeVisible();
+    // Place a known session beyond the initial list and one archived match beside it.
+    const older = tasks.find(task => task.taskId === "t-run")!;
+    const newer = Array.from({ length: 48 }, (_, index) => ({
+      ...older, taskId: "newer-" + index, title: "Another session " + index, lastActivityAt: older.lastActivityAt + index + 1,
+    }));
+    await send(page, { type: "tasks", tasks: [...newer, ...tasks, { ...older, taskId: "hidden", status: "archived" }] });
+    await expect(dock.getByRole("button", { name: "Show more" })).toBeVisible();
+    await expect(dock.getByRole("button", { name: older.title!, exact: true })).toHaveCount(0);
+    await expect(dock.getByRole("button", { name: "Scaffold a new settings screen" })).toBeVisible();
+    await page.goto("/#/task/t-idle-rich");
+    const message = page.getByRole("textbox", { name: "Message", exact: true });
+    await message.fill("Keep this draft");
+    const search = dock.getByRole("searchbox", { name: "Search sessions" });
+    await message.press("Control+k");
+    await expect(search).toBeFocused();
+    await search.fill("SSE hub");
+    const result = dock.getByRole("button", { name: older.title!, exact: true });
+    await search.press("ArrowDown");
+    await expect(result).toBeFocused();
+    await result.press("Enter");
+    await expect(page).toHaveURL(/#\/task\/t-run$/);
+    await expect(result).toHaveAttribute("aria-current", "page");
+    await search.fill("QA harness");
+    await search.press("Enter");
+    await expect(message).toHaveValue("Keep this draft");
   });
 
   test("resizing dismisses the mobile modal and retains the desktop preference and input", async ({ page }) => {

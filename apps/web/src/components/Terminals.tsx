@@ -1,3 +1,5 @@
+import { NavigationEntry } from "./NavigationSection";
+import { NavigationPanel } from "./DesktopNavigation";
 import { Pending, Spinner } from "@/components/ui/spinner";
 import { onTerminalsChanged } from "../terminal-events";
 import { TERMINAL_POLICY } from "@palmagent/shared/terminals";
@@ -126,6 +128,17 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     <SelectContent><SelectGroup><SelectItem value="__all__">All spaces</SelectItem><SpaceSelectOptions repos={repos} /></SelectGroup></SelectContent>
   </Select>;
   return <section className="flex h-full min-w-0 flex-1 flex-col bg-background" aria-label="Terminals">
+    {!onClose && <NavigationPanel>
+      {terminals.map(t => <NavigationEntry key={t.id} current={selected === t.id}
+        disabled={busy} onClick={() => setSelected(t.id)} title={t.title} aria-description={terminalStateLabels[t.state]}>
+        <TerminalIcon className="text-muted-foreground" />
+        <span className="truncate">{t.title}</span>
+        {t.state !== "running" && <span className="ml-auto text-xs text-muted-foreground">{terminalStateLabels[t.state]}</span>}
+      </NavigationEntry>)}
+      {!terminals.length && <p role="status" className="p-2 text-sm text-muted-foreground">
+        {loaded ? "No terminals" : error ? "Couldn’t load terminals." : "Loading terminals…"}
+      </p>}
+    </NavigationPanel>}
     <AppBar
       title={space && repos.get(space) ? `Terminals · ${repos.get(space)!.name}` : "Terminals"}
       back
