@@ -1,4 +1,4 @@
-import { pinkyReplyTarget, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
+import { usesTemporaryCodexThread, pinkyReplyTarget, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
 import type { AccountProfiles } from "../ports/outbound/task-accounts.js";
 import type { RetainedTurns, TaskMetadata, TaskAction } from "../ports/outbound/retained-turns.js";
 import type { TaskTranscriptReader } from "../ports/outbound/transcript.js";
@@ -250,6 +250,7 @@ export class TaskService implements PrStatusSink {
   getSideChat(id: string) { return this.sideChatOperations(id).get(id); }
   openSideChat(id: string) {
     const operations = this.sideChatOperations(id, true), task = this.getTask(id);
+    if (usesTemporaryCodexThread(task)) throw conflict("Side chat is unavailable in Pinky.");
     if (!task.sessionId) throw conflict("Wait for the Codex session to start before opening side chat.");
     const env = this.skillEnvironment({ taskId: id });
     return operations.open({ taskId: id, sessionId: task.sessionId, home: env.home, cwd: env.cwd });
@@ -412,7 +413,7 @@ export class TaskService implements PrStatusSink {
         const key = this.db.pinkyUserMessageKey(id, messageId);
         return key ? this.pinkyReply(id, key) : undefined;
       },
-      pinkyContext: task => {
+      pinkyContext: (task, before) => {
         const source = this.pinkySource ?? this;
         const spaces = source.listRepos().map(({ id, name, path }) => ({ id, name, path }));
         const tasks = source.pinkyProjects().map(other => ({
@@ -423,9 +424,11 @@ export class TaskService implements PrStatusSink {
         const directories = spaces.map(space => space.path);
         if (task.repoId !== PINKY_WORKSPACE_ID) directories.push(this.nativeSession.pinkyWorkspace(task.taskId));
         const boundary = task.sessionControl?.pinkySwitch?.through;
-        const history = !task.sessionId && boundary ? this.db.conversationPage(task.taskId, boundary + 1).transcript : undefined;
+        const history = usesTemporaryCodexThread(task) ? this.db.conversationPage(task.taskId, before).transcript
+          : !task.sessionId && boundary ? this.db.conversationPage(task.taskId, boundary + 1).transcript : undefined;
         const recentChat = recentPinkyChat(history, !task.taskId.startsWith("p_"));
-        return { index, directories, recentChat, recentNotes: this.db.recentPinkyNotes(task.taskId).map(note => note.text) };
+        return { index, directories, recentChat,
+          recentNotes: usesTemporaryCodexThread(task) ? undefined : this.db.recentPinkyNotes(task.taskId).map(note => note.text) };
       },
       restarting: id => this.steerRestart.has(id),
       startRetained: retainedTurns && ((task, runId) => {
@@ -710,7 +713,7 @@ export class TaskService implements PrStatusSink {
     const ticket = Symbol();
     const groups = new Map<string, { agent: AgentKind; home: string; tasks: TaskState[] }>();
     for (const task of tasks) {
-      if (task.agent === "antigravity" || !task.sessionId || !task.worktreePath || task.title) continue;
+      if (task.agent === "antigravity" || usesTemporaryCodexThread(task) || !task.sessionId || !task.worktreePath || task.title) continue;
       const home = task.sessionControl?.home ?? this.nativeSession.home(task.agent);
       const key = JSON.stringify([task.agent, home]);
       const group = groups.get(key) ?? { agent: task.agent, home, tasks: [] };
@@ -749,6 +752,7 @@ export class TaskService implements PrStatusSink {
 
   handoff(id: string): SessionHandoffResponse {
     const task = this.getTask(id);
+    if (usesTemporaryCodexThread(task)) throw conflict("Continue this conversation in Pinky.");
     if (task.agent === "antigravity") throw conflict("Shell handoff is unavailable for Antigravity tasks.");
     if (this.retainedTurns) {
       if (this.nativeAction(task, "handoff") === "resumeCommand") return {task, command: this.nativeSession.resumeCommand(task)};
@@ -1472,7 +1476,7 @@ export class TaskService implements PrStatusSink {
   private onRaw(task: TaskState, raw: RawEvent, rawSeq: number | undefined, replayed: boolean): void {
     if (this.shuttingDown) return;
     const status = raw.kind === "status" ? raw.payload as { subtype?: string; providerTitle?: string | null } | null : undefined;
-    if (!replayed && status?.providerTitle !== undefined && (typeof status.providerTitle === "string" || status.providerTitle === null)) {
+    if (!replayed && !usesTemporaryCodexThread(task) && status?.providerTitle !== undefined && (typeof status.providerTitle === "string" || status.providerTitle === null)) {
       this.pendingTitleReads.delete(task.taskId);
       this.observeProviderTitle(task, status.providerTitle);
     }

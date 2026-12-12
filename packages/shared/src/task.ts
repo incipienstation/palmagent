@@ -159,6 +159,11 @@ export interface TaskState {
   lastActivityAt: number;
 }
 
+/** Pinky owns the conversation. A Codex thread only lives for its current turn. */
+export function usesTemporaryCodexThread(task: TaskState): boolean {
+  return task.origin === "pinky" && task.agent === "codex" && (!task.sessionControl || task.sessionControl.owner === "palmagent");
+}
+
 export function pinkySwitchUnavailable(task: TaskState): string | undefined {
   if (isClosedTaskStatus(task.status)) return "This conversation is closed.";
   if (task.status !== "idle" && task.status !== "failed") return "Finish or stop the current turn to switch.";

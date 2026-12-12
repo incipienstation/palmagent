@@ -11,6 +11,7 @@ import { notifyExecutionCommands } from "./execution-wake.js";
 export interface ExecutionRecord {
   id: string; taskId: string; protocol: number; release: string; node: string;
   skills?: SkillSelection[];
+  ephemeral?: boolean;
   args: ExecutionStart; state: "queued" | "starting" | "running" | "finished" | "lost";
   pid: number | null; identity: string | null; question: string | null; lastSeq: number;
 }
@@ -43,6 +44,7 @@ export class ExecutionStore {
       CREATE TABLE IF NOT EXISTS commands (execution TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, result TEXT NOT NULL, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(execution,id));
       CREATE TABLE IF NOT EXISTS admission_settings (id INTEGER PRIMARY KEY CHECK(id=1), capacity INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS control_state (taskId TEXT PRIMARY KEY, body TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS ephemeral_executions (execution TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS skill_inputs (execution TEXT PRIMARY KEY, body TEXT NOT NULL);
       PRAGMA user_version = 1;
     `);
@@ -54,10 +56,12 @@ export class ExecutionStore {
     return row ? JSON.parse(row.body) : undefined;
   }
   get(id: string): ExecutionRecord {
-    const row = this.db.prepare("SELECT * FROM executions WHERE id=?").get(id) as Stored | undefined;
+    const row = this.db.prepare("SELECT e.*, t.execution AS temporary FROM executions e LEFT JOIN ephemeral_executions t ON t.execution=e.id WHERE e.id=?")
+      .get(id) as (Stored & { temporary: string | null }) | undefined;
     if (!row) throw new Error("Execution not found");
     const selected = this.db.prepare("SELECT body FROM skill_inputs WHERE execution=?").get(id) as { body: string } | undefined;
-    return { ...row, args: ExecutionStartSchema.parse(JSON.parse(row.args)),
+    const { temporary, ...record } = row;
+    return { ...record, args: ExecutionStartSchema.parse(JSON.parse(row.args)), ...(temporary ? { ephemeral: true } : {}),
       ...(selected ? { skills: SelectedSkillsSchema.parse(JSON.parse(selected.body)) } : {}) };
   }
   latest(taskId: string): ExecutionRecord | undefined {
@@ -71,13 +75,14 @@ export class ExecutionStore {
     return (this.db.prepare("SELECT id FROM executions WHERE state='starting' AND pid IS NULL ORDER BY rowid").all() as { id: string }[])
       .map(({ id }) => this.get(id));
   }
-  reserve(input: ExecutionStart, release: string, node: string, skills?: SkillSelection[], executionId?: string): ExecutionRecord {
+  reserve(input: ExecutionStart, release: string, node: string, skills?: SkillSelection[], executionId?: string, ephemeral = false): ExecutionRecord {
     const args = ExecutionStartSchema.parse(input);
+    if (ephemeral && (args.agent !== "codex" || args.resumeId || args.operation)) throw new Error("Temporary execution requires a fresh Codex turn");
     const selected = SelectedSkillsSchema.parse(skills);
     return this.db.transaction(() => {
       const existing = this.latest(args.taskId);
       if (existing && ["queued", "starting", "running"].includes(existing.state)) {
-        if ((!executionId || existing.id === executionId) && args.messageId && existing.args.messageId === args.messageId && JSON.stringify(existing.args) === JSON.stringify(args) && JSON.stringify(existing.skills) === JSON.stringify(selected)) return existing;
+        if (!!existing.ephemeral === ephemeral && (!executionId || existing.id === executionId) && args.messageId && existing.args.messageId === args.messageId && JSON.stringify(existing.args) === JSON.stringify(args) && JSON.stringify(existing.skills) === JSON.stringify(selected)) return existing;
         throw new Error("An execution already owns this task");
       }
       const id = executionId === undefined ? randomUUID() : ExecutionIdSchema.parse(executionId);
@@ -86,6 +91,7 @@ export class ExecutionStore {
         .run(id, args.taskId, EXECUTION_PROTOCOL, release, node, JSON.stringify(args), ownerKey, Date.now());
       // Keep optional inputs outside the strict v1 argument object. Older web
       // packages can still read retained executions during a rollback.
+      if (ephemeral) this.db.prepare("INSERT INTO ephemeral_executions VALUES (?)").run(id);
       if (selected !== undefined) this.db.prepare("INSERT INTO skill_inputs VALUES (?,?)").run(id, JSON.stringify(selected));
       this.append(id, { taskId: args.taskId, kind: "status", payload: { subtype: "execution_queued" } });
       return this.get(id);

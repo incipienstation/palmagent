@@ -24,6 +24,7 @@ export const codexInput = (text: string, images?: InputAttachment[], skills?: St
 // establishes success. The daemon's stdout replay reconstructs RPC/turn IDs.
 export function startCodexInteractive(args: StartArgs, emit: Emit, backend: ProcessBackend): RunHandle {
   const compacting = args.operation === "compact";
+  if (args.ephemeral && (args.resumeId || compacting)) throw new Error("A temporary thread cannot resume a saved session.");
   if (compacting && !args.resumeId) throw new Error("Context compaction requires an existing session.");
   let compactionCompleted = false;
   const { taskId, reattach } = args;
@@ -56,6 +57,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
   const openThread = (permissions: Record<string, unknown>) => {
     rpc("session", args.resumeId ? "thread/resume" : "thread/start", {
       ...(args.resumeId ? { threadId: args.resumeId } : {}), cwd: args.cwd, ...permissions,
+      ...(args.ephemeral ? { ephemeral: true } : {}),
       ...(args.model ? { model: args.model } : {}),
       ...(args.effort ? { config: { model_reasoning_effort: args.effort } } : {}),
     });
@@ -103,6 +105,10 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
         openThread({ ...(profile ? { permissions: profile } : { sandbox: mode }),
           approvalPolicy: defaults.approvalPolicy, approvalsReviewer: defaults.approvalsReviewer });
       } else if (ev.id === "session") {
+        if (args.ephemeral && ev.result.thread?.ephemeral !== true) {
+          event("error", { message: "Codex did not confirm a temporary thread. The message was not sent." }, seq);
+          completed = true; proc.closeStdin(); return;
+        }
         sessionId = ev.result.thread.id;
         event("status", { subtype: "thread_started", providerTitle: ev.result.thread.name }, seq);
         if (!reattach && compacting) rpc("compact", "thread/compact/start", { threadId: sessionId });

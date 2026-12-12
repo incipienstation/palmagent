@@ -1968,11 +1968,12 @@ test("Pinky starts without a Space and reads the current cross-project index on 
     listLive: async () => [],
     agentRunner: agent => ({ agent, start(args, emit) {
       starts.push(args);
+      const sessionId = args.ephemeral ? "temporary-" + starts.length : "pinky-session-" + agent;
       return { done: new Promise<void>(resolve => {
         complete = () => {
           if (args.messageId) emit({ taskId: args.taskId, kind: "status", payload: { subtype: "message_delivered", messageId: args.messageId } });
-          emit({ taskId: args.taskId, sessionId: "pinky-session-" + agent, kind: "assistant_text", payload: { text: "The draft is ready.", phase: "final" } });
-          emit({ taskId: args.taskId, sessionId: "pinky-session-" + agent, kind: "result", payload: { is_error: false } });
+          emit({ taskId: args.taskId, sessionId, kind: "assistant_text", payload: { text: "The draft is ready.", phase: "final" } });
+          emit({ taskId: args.taskId, sessionId, kind: "result", payload: { is_error: false } });
           resolve();
         };
       }), steer: () => false, interrupt: () => false, approve: () => false, answer: () => false, cancel() {} };
@@ -1997,6 +1998,8 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.equal((await (await f.app.request("/api/pinky/threads")).json()).tasks[0].taskId, task.taskId);
   assert.deepEqual(f.service.listRepos(), []);
   assert.equal(task.prompt, input.prompt);
+  assert.equal(starts[0].ephemeral, true);
+  assert.equal(starts[0].prompt.split(input.prompt).length, 2, "the current message appears once");
   const index = join(starts[0].cwd, "spaces.json");
   assert.deepEqual(JSON.parse(readFileSync(index, "utf8")), { spaces: [], tasks: [] });
   assert.equal(starts[0].prompt.includes(JSON.stringify(index)), true);
@@ -2013,11 +2016,16 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   const dispatch = f.service.taskHistory(normal.taskId).events.find(row => (row.event.payload as { subtype?: string })?.subtype === "dispatch");
   assert.equal((dispatch?.event.payload as { text?: string })?.text, "");
   assert.equal(starts[1].prompt, "See the attached file(s).");
+  assert.equal(starts[1].ephemeral, undefined, "ordinary tasks retain native history");
   complete();
   await new Promise(resolve => setImmediate(resolve));
   f.pinky!.service.followup(task.taskId, "Find related projects");
   assert.deepEqual(starts[2].additionalDirectories?.sort(), ["alpha", "beta"].map(id => join(f.dir, id)));
   assert.equal(starts[2].cwd, starts[0].cwd);
+  assert.equal(starts[2].ephemeral, true);
+  assert.equal(starts[2].resumeId, undefined);
+  assert.match(starts[2].prompt, /Help me plan the day.*The draft is ready.*Find related projects/s);
+  assert.equal(starts[2].prompt.split("Find related projects").length, 2);
   assert.deepEqual(JSON.parse(readFileSync(index, "utf8")).spaces.map((s: { id: string }) => s.id).sort(), ["alpha", "beta"]);
   const catalog = JSON.parse(readFileSync(index, "utf8"));
   assert.deepEqual(catalog.tasks.map((entry: { url: string }) => entry.url), ["/#/task/" + normal.taskId]);
@@ -2027,6 +2035,9 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.equal(starts.length, 3);
   complete();
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.pinky!.service.getTask(task.taskId).sessionId, "temporary-3");
+  assert.equal(f.pinky!.service.getTask(task.taskId).status, "idle");
+  assert.throws(() => f.pinky!.service.handoff(task.taskId), /Continue this conversation in Pinky/);
   const homeRequest = () => post({ agent: "codex" }, "/api/pinky/home");
   const home = (await (await homeRequest()).json()).task;
   assert.match(home.taskId, /^p_home_/);
@@ -2077,6 +2088,7 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.equal(stale.status, 409);
   service.followup(home.taskId, "What did we decide?");
   assert.equal(starts[4].resumeId, undefined);
+  assert.equal(starts[4].ephemeral, undefined);
   assert.equal(starts[4].providerHome, profile);
   assert.match(starts[4].prompt, /Yes, pick it up.*The draft is ready.*What did we decide/s);
   complete();

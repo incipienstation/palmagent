@@ -237,6 +237,20 @@ test("skill inputs persist beside v1 args without breaking older execution reade
   assert.throws(() => store.reserve(args, record.release, process.execPath, []), /already owns/);
 });
 
+test("temporary thread selection survives a worker restart without changing v1 arguments", t => {
+  const { store } = fixture(t);
+  const client = new ExecutionBackend(store.directory, "/opt/releases/current", process.execPath, 1, () => {});
+  t.after(() => client.close());
+  const args = { ...request("temporary"), messageId: "message" };
+  client.agentRunner("codex").start({ ...args, ephemeral: true }, () => {});
+  const reopened = new ExecutionStore(store.directory);
+  t.after(() => reopened.close());
+  const record = reopened.latest(args.taskId)!;
+  assert.equal(record.ephemeral, true);
+  assert.deepEqual(record.args, args);
+  assert.throws(() => reopened.reserve(args, record.release, process.execPath), /already owns/);
+});
+
 test("context compaction operation is preserved across the execution process boundary", async t => {
   const { store } = fixture(t);
   const client = new ExecutionBackend(store.directory, "/opt/releases/current", process.execPath, 1, () => {});
