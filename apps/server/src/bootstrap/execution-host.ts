@@ -99,7 +99,7 @@ async function finish(lost = false) {
 try {
   emit({ taskId: record.taskId, kind: "status", payload: { subtype: "execution_started" } });
   const launchFinished = telemetry.producer.beginOperation("execution.start", 1);
-  handle = backend.agentRunner(record.args.agent).start({ ...record.args, skills: record.skills }, emit);
+  handle = backend.agentRunner(record.args.agent).start({ ...record.args, skills: record.skills, ephemeral: record.ephemeral }, emit);
   dispose = watchExecutions(store.directory, () => { void drain().catch(fatal); }, id);
   launchFinished("success");
   telemetry.producer.flush();

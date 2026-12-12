@@ -6,6 +6,7 @@ export interface StartArgs {
   // Stable retained journal identity allocated by Tasks before the provider can start.
   executionId?: string;
   interactive?: boolean;
+  ephemeral?: boolean; // One Codex turn, with conversation context supplied by the caller.
   operation?: "compact";
   cwd: string; // the task's worktree path — stable for the task's whole life
   additionalDirectories?: string[];

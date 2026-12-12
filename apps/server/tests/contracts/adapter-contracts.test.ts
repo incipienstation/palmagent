@@ -882,6 +882,21 @@ test("Codex restores only the pending question, supports Skip, and clears resolv
   backend.proc.exit(0); await handle.done;
 });
 
+test("temporary Codex turns withhold user input until thread isolation is confirmed", async () => {
+  for (const ephemeral of [true, false, undefined]) {
+    const backend = new FakeBackend(), capture = captureEvents();
+    const handle = new CodexRunner().start(startArgs({ ephemeral: true }), capture.emit, backend);
+    backend.proc.emit({ id: "initialize", result: {} });
+    const messages = () => backend.proc.writes.map(line => JSON.parse(line));
+    assert.equal(messages().find(m => m.method === "thread/start").params.ephemeral, true);
+    backend.proc.emit({ id: "session", result: { thread: { id: "temporary", ephemeral } } });
+    assert.equal(messages().some(m => m.method === "turn/start"), ephemeral === true);
+    assert.equal(capture.events.some(e => e.event.kind === "error"), ephemeral !== true);
+    backend.proc.exit(0);
+    await handle.done;
+  }
+});
+
 test("Codex App Server retains successful PR creation evidence", async () => {
   const { PrEvidence } = await import("../../src/modules/tasks/adapters/outbound/pr-evidence.js");
   const tracker = new PrEvidence(), found: string[] = [], backend = new FakeBackend();

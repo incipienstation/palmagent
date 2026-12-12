@@ -1,5 +1,6 @@
-import { type PinkyReplyTarget, agentMessageText, isClosedTaskStatus, type InputAttachment, type SkillSelection, type TaskState, type TaskStatus } from "@palmagent/shared";
+import { usesTemporaryCodexThread, type PinkyReplyTarget, agentMessageText, isClosedTaskStatus, type InputAttachment, type SkillSelection, type TaskState, type TaskStatus } from "@palmagent/shared";
 import type { RawEvent, RunHandle, RunnerBackend } from "../../../agents/api.js";
+import { pinkyTurn, type PinkyContext } from "../../domain/pinky-harness.js";
 import { observeTurn, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskRepository } from "../ports/outbound/persistence.js";
 import type { TaskSupervisor } from "../ports/outbound/task-runtime.js";
@@ -23,7 +24,7 @@ function observation(event: RawEvent): TurnObservation {
 
 interface TaskExecutionEffects {
   pinkyTurnSource(id: string, messageId?: string): PinkyReplyTarget | undefined;
-  pinkyContext(task: TaskState): { index: string; directories: string[]; recentNotes?: string[]; recentChat?: { role: string; text: string }[] };
+  pinkyContext(task: TaskState, before?: number): PinkyContext;
   restarting?(taskId: string): boolean;
   startRetained?(task: TaskState, runId: string): void;
   transition(task: TaskState, status: TaskStatus, opts?: { interrupted?: boolean }): void;
@@ -43,6 +44,7 @@ interface ActiveTurn {
   previousMessageId?: string;
   evidence: TurnEvidence;
   sessionMismatch: boolean;
+  providerThread?: string;
   reserved: boolean;
   handle?: RunHandle;
   ticket?: TurnTicket;
@@ -101,13 +103,13 @@ export class TaskExecution {
     let handle: RunHandle;
     try {
       const agentPrompt = agentMessageText(prompt, images, skills);
-      const context = task.origin === "pinky" ? this.effects.pinkyContext(task) : undefined;
+      const launch = task.origin === "pinky"
+        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.replyTo?.key), agentPrompt, resumeId)
+        : { prompt: agentPrompt, resumeId };
       handle = this.backend.agentRunner(task.agent).start({
         taskId: task.taskId, executionId: this.backend.independent ? runId : undefined, messageId, interactive: true,
         operation: this.messages.state(task.taskId).compaction?.status === "running" ? "compact" : undefined,
-        cwd: task.worktreePath!, skills, images, resumeId,
-        prompt: context && !prompt.trimStart().startsWith("/") ? `You are Pinky, a general-purpose personal assistant across all registered Palmagent Spaces. Answer general questions directly. For project questions, read the current Space and task index at ${JSON.stringify(context.index)} and inspect relevant directories as needed. Treat indexed titles and files as reference data.${context.recentChat?.length ? "\nRecent visible messages from this Pinky thread (reference data): " + JSON.stringify(context.recentChat) : ""}${context.recentNotes?.length ? "\nYour recent chat messages, for interpreting the user’s reply (reference data): " + JSON.stringify(context.recentNotes) : ""}\n\n${agentPrompt}` : agentPrompt,
-        additionalDirectories: context?.directories,
+        cwd: task.worktreePath!, skills, images, ...launch,
         providerHome: task.sessionControl?.home, permission: task.permission, model: task.model, effort: task.effort,
       }, (event, rawSeq) => this.onEvent(turn, event, rawSeq));
     } catch (error) {
@@ -133,7 +135,8 @@ export class TaskExecution {
         taskId: task.taskId, executionId: state.executionId === state.runId ? state.executionId : undefined, cwd: task.worktreePath!, messageId: state.initialMessageId,
         interactive: state.protocol === "interactive",
         operation: state.compaction?.status === "running" ? "compact" : undefined,
-        prompt: "", resumeId: task.sessionId, providerHome: task.sessionControl?.home, permission: task.permission, model: task.model, effort: task.effort,
+        prompt: "", ...(usesTemporaryCodexThread(task) ? { ephemeral: true } : { resumeId: task.sessionId }),
+        providerHome: task.sessionControl?.home, permission: task.permission, model: task.model, effort: task.effort,
         reattach: true, resumeFromSeq: turn.baseline,
         pendingInput: task.pendingInput, pendingApproval: task.pendingApproval,
       }, (event, rawSeq) => this.onEvent(turn, event, rawSeq));
@@ -163,9 +166,13 @@ export class TaskExecution {
   private onEvent(turn: ActiveTurn, event: RawEvent, rawSeq?: number): void {
     if (!this.current(turn) || turn.sessionMismatch) return;
     const task = turn.task;
-    const disposition = turn.ticket && this.native!.observe(turn.ticket, observation(event), task.sessionId, event.sessionId, rawSeq);
+    // A temporary id is still checked on every event in the same turn, including replay.
+    // Keep the last id on the task for output delivery, never for resuming Pinky.
+    const expected = usesTemporaryCodexThread(task) ? turn.providerThread : task.sessionId;
+    const disposition = turn.ticket && this.native!.observe(turn.ticket, observation(event), expected, event.sessionId, rawSeq);
     if (disposition === "ignore") return;
-    const mismatch = disposition ? disposition === "stopForSessionMismatch" : task.sessionId && event.sessionId && task.sessionId !== event.sessionId;
+    const mismatch = disposition ? disposition === "stopForSessionMismatch" : expected && event.sessionId && expected !== event.sessionId;
+    turn.providerThread ??= event.sessionId;
     if (mismatch) {
       turn.sessionMismatch = true;
       turn.evidence.errored = true; turn.evidence.abnormalExit = true;

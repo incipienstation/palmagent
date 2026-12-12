@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TaskState } from "./task.js";
+import { usesTemporaryCodexThread, type TaskState } from "./task.js";
 
 export const CompactTaskSchema = z.object({
   requestId: z.string().uuid(),
@@ -15,6 +15,7 @@ export interface ContextCompaction {
 
 /** The same admission explanation is used by the menu and the server. */
 export function compactUnavailableReason(task: TaskState): string | undefined {
+  if (usesTemporaryCodexThread(task)) return "Pinky builds context from recent messages for each turn.";
   if (task.agent === "antigravity") return "Manual compaction is unavailable for Antigravity tasks.";
   if (task.sessionControl?.owner === "shared") return "Compact context in the connected Codex client.";
   if (task.sessionControl && task.sessionControl.owner !== "palmagent") return "Continue this session in Palmagent first.";

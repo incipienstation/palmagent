@@ -33,7 +33,7 @@ export class ExecutionBackend implements RunnerBackend {
       additionalDirectories: args.additionalDirectories, resumeId: args.resumeId, providerHome: args.providerHome, permission: args.permission,
       model: args.model, effort: args.effort, messageId: args.messageId, interactive: args.interactive,
       operation: args.operation,
-    }), this.releaseDirectory, this.node, args.skills ?? [], args.executionId);
+    }), this.releaseDirectory, this.node, args.skills ?? [], args.executionId, args.ephemeral);
     if (!record) throw new Error("Execution identity is unavailable; it will not be resumed automatically");
     if (record.taskId !== args.taskId || record.args.agent !== agent || (args.executionId && record.id !== args.executionId)) {
       throw new Error("The retained execution does not match this turn; refusing to attach");
