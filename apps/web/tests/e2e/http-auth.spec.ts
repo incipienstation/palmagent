@@ -90,7 +90,7 @@ test("real HTTPS passkeys protect enrollment, login, removal, and session revoca
     const link = page.locator('a[href*="/#/enroll/"]');
     await expect(link).toBeVisible();
     const url = await link.getAttribute("href");
-    const device = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block" });
+    const device = await browser.newContext({ userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Edg/131.0", ignoreHTTPSErrors: true, serviceWorkers: "block" });
     try {
       const devicePage = await device.newPage();
       const deviceCdp = await device.newCDPSession(devicePage);
@@ -113,13 +113,33 @@ test("real HTTPS passkeys protect enrollment, login, removal, and session revoca
       await expect(page.getByRole("button", { name: "Security", exact: true })).toBeFocused();
       await page.getByRole("button", { name: "Security", exact: true }).click();
       await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(2);
+      const bulk = page.getByRole("button", { name: "Sign out all other devices", exact: true });
+      const single = page.getByRole("button", { name: /^Sign out Windows · Edge/ });
+      await expect(page.getByText("This device", { exact: true })).toBeVisible();
+      await expect(single).toBeVisible();
       const viewport = page.viewportSize()!;
       for (const width of [360, 1280]) {
         await page.setViewportSize({ width, height: 780 });
-        await expect(page.getByRole("button", { name: "Sign out all devices", exact: true })).toBeInViewport();
+        await expect(bulk).toBeInViewport();
         if (process.env.VISUAL_REVIEW_DIR) await page.screenshot({ path: join(process.env.VISUAL_REVIEW_DIR, `security-${width}.png`) });
       }
       await page.setViewportSize(viewport);
+      for (const action of [single, bulk]) {
+        await action.click();
+        const revoked = page.waitForResponse(response => response.url().endsWith("/api/auth/devices/revoke"));
+        await page.getByRole("button", { name: "Verify and continue" }).click();
+        expect((await revoked).status()).toBe(200);
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        await expect(bulk).toHaveCount(0);
+        await expect(single).toHaveCount(0);
+        await expect(page.getByText("This device", { exact: true })).toBeVisible();
+        expect((await context.request.get(`${ready.origin}/api/tasks`)).status()).toBe(200);
+        expect((await device.request.get(`${ready.origin}/api/tasks`)).status()).toBe(401);
+        await devicePage.getByRole("button", { name: "Sign in with passkey" }).click();
+        await expect(devicePage.getByRole("button", { name: "Open navigation", exact: true })).toBeVisible();
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await expect(single).toBeVisible();
+      }
       await page.getByRole("button", { name: /^Remove / }).last().click();
       await page.getByRole("button", { name: "Verify and continue" }).click();
       await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeVisible();
@@ -130,9 +150,8 @@ test("real HTTPS passkeys protect enrollment, login, removal, and session revoca
       await page.getByRole("button", { name: "Open navigation", exact: true }).click();
       await page.getByRole("button", { name: "Settings", exact: true }).click();
       await page.getByRole("button", { name: "Security", exact: true }).click();
-      await page.getByRole("button", { name: "Sign out all devices", exact: true }).click();
-      await page.getByRole("button", { name: "Verify and continue" }).click();
-      await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeVisible();
+      await expect(page.getByText("This device", { exact: true })).toBeVisible();
+      await expect(bulk).toHaveCount(0);
     } finally { await device.close(); }
   } finally {
     if (child.exitCode === null && child.signalCode === null) {

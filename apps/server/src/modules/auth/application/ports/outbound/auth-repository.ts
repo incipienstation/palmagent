@@ -4,7 +4,11 @@ export interface AuthRepository {
   transaction<T>(work: () => T): T;
   authEpoch(): number;
   countCredentials(): number;
-  getSession(token: string): { token: string; createdAt: number; expiresAt: number } | undefined;
+  getSession(token: string): { token: string; createdAt: number; expiresAt: number; lastActiveAt?: number | null } | undefined;
+  recordActivity(token: string, now: number, label: string): void;
+  listSessions(now: number, createdAfter: number): Array<{
+    token: string; id: string; createdAt: number; lastActiveAt: number | null; label: string | null;
+  }>;
   deleteSession(token: string): void;
   revokeSessions(method?: "github" | "passkey"): void;
   deleteCredential(credentialId: string): boolean;

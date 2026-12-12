@@ -1,8 +1,9 @@
-import { Fingerprint, Link, LogIn, LogOut } from "lucide-react";
+import { Fingerprint, Link, LogIn, LogOut, Monitor, Smartphone, Tablet } from "lucide-react";
 import { Pending, Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
-import type { AuthAction } from "@palmagent/shared";
+import { compactActivityTime } from "../format";
+import type { AuthAction, SignedInDevice } from "@palmagent/shared";
 import { useSecurityOperations } from "../hooks/remote-operations";
 import { authErrorMessage } from "../auth/AuthScreen";
 import { useUpdateBlocker } from "../update-state";
@@ -16,11 +17,12 @@ import {
 import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel } from "./SettingsLayout";
 
 type Passkey = Awaited<ReturnType<ReturnType<typeof useSecurityOperations>["passkeys"]>>[number];
-type Confirmation = { action: "revoke-sessions" } | { action: "remove-passkey"; passkey: Passkey };
+type Confirmation = { action: "revoke-others" } | { action: `revoke-device:${string}`; device: SignedInDevice } | { action: "remove-passkey"; passkey: Passkey };
 
 export function SecuritySettings() {
   const operations = useSecurityOperations();
   const [passkeys, setPasskeys] = useState<Passkey[]>();
+  const [devices, setDevices] = useState<SignedInDevice[]>();
   const [github, setGithub] = useState(false);
   const [enabled, setEnabled] = useState(true);
   const [error, setError] = useState<string>();
@@ -45,6 +47,21 @@ export function SecuritySettings() {
     }).catch(error => { if (alive) setError(authErrorMessage(error)); });
     return () => { alive = false; };
   }, [operations]);
+  useEffect(() => {
+    if (!enabled || !passkeys || confirmation) return;
+    let alive = true;
+    const refresh = async () => {
+      try {
+        const list = await operations.devices();
+        if (alive) setDevices(list);
+      } catch (error) {
+        if (alive) setError(authErrorMessage(error));
+      }
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    return () => { alive = false; window.removeEventListener("focus", refresh); };
+  }, [enabled, passkeys, confirmation, operations]);
   useEffect(() => {
     if (!link) return;
     const timer = setTimeout(() => setLink(undefined), Math.max(0, link.expiresAt - Date.now()));
@@ -71,10 +88,16 @@ export function SecuritySettings() {
   async function confirm() {
     if (!confirmation) return;
     const authorization = await authorize(confirmation.action);
-    if (confirmation.action === "remove-passkey") await operations.removePasskey(authorization, confirmation.passkey.credentialId);
-    else await operations.logoutAll(authorization);
-    window.location.reload();
+    if (confirmation.action === "remove-passkey") {
+      await operations.removePasskey(authorization, confirmation.passkey.credentialId);
+      window.location.reload();
+    } else {
+      setDevices(await operations.revokeDevices(authorization, confirmation.action));
+      setConfirmation(undefined);
+    }
   }
+  const canRevoke = !!passkeys?.length;
+  const selected = confirmation && "device" in confirmation ? confirmation.device : undefined;
   if (!enabled) return <p className="text-sm text-muted-foreground">Enable sign-in to manage passkeys and devices.</p>;
   return <SettingsPanel aria-label="Security settings">
     {github && <SettingsGroup label="Sign-in methods">
@@ -84,7 +107,7 @@ export function SecuritySettings() {
       </SettingsField></SettingsCard>
       <p className="px-3 text-sm text-muted-foreground">Manage login methods on the installation host.</p>
     </SettingsGroup>}
-    {github && passkeys?.length === 0 ? <p className="text-sm text-muted-foreground">To sign out all devices, run <code>palmagent auth logout-all</code> on the installation host.</p> : <>
+    {!(github && passkeys?.length === 0) &&
       <SettingsGroup label="Passkeys">
         <SettingsCard>
           {!passkeys && !error && <p role="status" className="py-3"><Pending>Loading passkeys…</Pending></p>}
@@ -111,22 +134,43 @@ export function SecuritySettings() {
         {passkeys?.length === 1 && <p className="px-3 text-xs text-muted-foreground">Add another passkey before removing your last one.</p>}
         <p className="px-3 text-sm text-muted-foreground">Verify your passkey to change access. Sign-in requires your device PIN or biometrics.</p>
       </SettingsGroup>
-      <SettingsGroup label="Devices"><SettingsCard>
-        <SettingsAction icon={LogOut} showChevron={false} className="text-destructive" disabled={busy}
-          onClick={() => { setError(undefined); setConfirmation({ action: "revoke-sessions" }); }}>Sign out all devices</SettingsAction>
+    }
+    <SettingsGroup label="Devices">
+      <SettingsCard divided>
+        {!devices && !error && <p role="status" className="py-3"><Pending>Loading devices…</Pending></p>}
+        {devices?.map(device => {
+          const icon = /^(Android|iPhone)/.test(device.label) ? Smartphone : device.label.startsWith("iPad") ? Tablet : Monitor;
+          const signedIn = new Date(device.createdAt).toLocaleString();
+          return <SettingsField icon={icon} key={device.id}>
+            <FieldContent>
+              <span>{device.label}</span>
+              {device.current ? <span className="text-xs font-medium text-success">This device</span> :
+                <span className="text-xs text-muted-foreground" title={`Signed in ${signedIn}`}>
+                  {device.lastActiveAt ? `Last active ${compactActivityTime(device.lastActiveAt, { ago: true })}` : `Signed in ${signedIn}`}
+                </span>}
+            </FieldContent>
+            {!device.current && canRevoke && <Button variant="outline" size="sm" disabled={busy}
+              aria-label={`Sign out ${device.label}, signed in ${signedIn}`}
+              onClick={() => { setError(undefined); setConfirmation({ action: `revoke-device:${device.id}`, device }); }}>Sign out</Button>}
+          </SettingsField>;
+        })}
+        {canRevoke && devices && devices.length > 1 &&
+          <SettingsAction icon={LogOut} showChevron={false} className="text-destructive" disabled={busy}
+            onClick={() => { setError(undefined); setConfirmation({ action: "revoke-others" }); }}>Sign out all other devices</SettingsAction>}
       </SettingsCard>
-      <p className="px-3 text-sm text-muted-foreground">Ends all sessions, including this one. Running tasks continue.</p>
-      </SettingsGroup>
-    </>}
+      {github && passkeys?.length === 0 && <p className="px-3 text-sm text-muted-foreground">To sign out all devices, run <code>palmagent auth logout-all</code> on the installation host.</p>}
+    </SettingsGroup>
     {busy && !confirmation && <p role="status" className="text-sm"><Pending>Waiting for passkey verification…</Pending></p>}
     {error && !confirmation && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <AlertDialog open={!!confirmation} onOpenChange={open => { if (!open && !busy) setConfirmation(undefined); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{confirmation?.action === "remove-passkey" ? "Remove this passkey?" : "Sign out all devices?"}</AlertDialogTitle>
+          <AlertDialogTitle>{confirmation?.action === "remove-passkey" ? "Remove this passkey?" : selected ? `Sign out ${selected.label}?` : "Sign out all other devices?"}</AlertDialogTitle>
           <AlertDialogDescription>
-            {confirmation?.action === "remove-passkey" ? "Verify with a different passkey. This removes the selected passkey and signs out every device, including this one." : "Verify your passkey to end every login, including this one. Your passkeys remain registered."}
-            {" "}Unused enrollment links will also stop working. Running tasks continue.
+            {confirmation?.action === "remove-passkey"
+              ? "Verify with a different passkey. This removes the selected passkey, signs out every device including this one, and invalidates unused enrollment links."
+              : <>{selected && `Signed in ${new Date(selected.createdAt).toLocaleString()}. `}Verify your passkey to sign out {selected ? "this session" : "all other sessions"}. You’ll stay signed in here.</>}
+            {" "}Running tasks continue.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

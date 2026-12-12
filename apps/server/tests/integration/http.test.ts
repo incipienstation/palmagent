@@ -276,11 +276,16 @@ test("HTTP auth gates and input failures preserve cookies, status codes and muta
   f.db.createSession("expired-session", now - 1000, now - 1);
   const headers = { origin: f.settings.authOrigin, cookie: `${f.settings.cookieName}=fixture-session`, "content-type": "application/json" };
   assert.equal((await fetch(base + "/api/health")).status, 200);
-  for (const path of ["/api/tasks", "/api/tasks/t/history?before=2", "/api/tasks/t/history?format=transcript", "/api/tasks/t/history/items?key=1", "/api/tasks/t/history/content?key=1", "/api/tasks/fixture/account-limits", "/api/compatibility", "/api/terminals", "/api/stream", "/api/agents/stream", "/api/unknown"]) {
+  for (const path of ["/api/auth/devices", "/api/tasks", "/api/tasks/t/history?before=2", "/api/tasks/t/history?format=transcript", "/api/tasks/t/history/items?key=1", "/api/tasks/t/history/content?key=1", "/api/tasks/fixture/account-limits", "/api/compatibility", "/api/terminals", "/api/stream", "/api/agents/stream", "/api/unknown"]) {
     const denied = await fetch(base + path);
     assert.equal(denied.status, 401);
     assert.equal(denied.headers.get("cache-control"), "no-store");
   }
+  const devices = await fetch(base + "/api/auth/devices", { headers });
+  const body = await devices.text();
+  assert.equal(devices.status, 200);
+  assert.doesNotMatch(body, /fixture-session|expired-session/);
+  assert.equal(JSON.parse(body).devices.length, 1);
   assert.equal((await fetch(base + "/api/auth/enroll-token", { method: "POST" })).status, 403);
   for (const cookie of [`${f.settings.cookieName}=expired-session`, `${f.settings.cookieName}=%ZZ`]) {
     assert.equal((await fetch(base + "/api/tasks", { headers: { cookie } })).status, 401);

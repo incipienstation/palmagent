@@ -1,7 +1,7 @@
 import type { GitHubLogin } from "./github-login.js";
 import type { AuthUseCases } from "../ports/inbound/auth-use-cases.js";
 import type { AuthStatus, AuthCredentials, IssuedToken } from "../../domain/session.js";
-import type { AuthAction } from "@palmagent/shared";
+import type { AuthAction, DeviceAction, SignedInDevice } from "@palmagent/shared";
 import type { Passkeys, AuthSettings, RegistrationResponse, AuthenticationResponse, RegistrationOptions, AuthenticationOptions } from "../ports/outbound/passkeys.js";
 import type { AuthRepository } from "../ports/outbound/auth-repository.js";
 import { ApplicationError } from "../../../../kernel/errors.js";
@@ -27,7 +27,7 @@ export class AuthService implements AuthUseCases {
   get enabled(): boolean { return this.settings.authEnabled; }
   get origin(): string { return this.settings.authOrigin; }
   status(credentials: AuthCredentials): AuthStatus {
-    return { authenticated: this.verifySession(credentials.sessionToken), required: this.enabled, credentialCount: this.db.countCredentials(), githubEnabled: this.enabled && Boolean(this.github?.available) };
+    return { authenticated: this.verifySession(credentials.sessionToken, credentials.deviceLabel), required: this.enabled, credentialCount: this.db.countCredentials(), githubEnabled: this.enabled && Boolean(this.github?.available) };
   }
 
   beginGitHub(setupKey: string | undefined, returnHash: string) {
@@ -38,18 +38,26 @@ export class AuthService implements AuthUseCases {
     if (!this.enabled || !this.github) throw new ApplicationError("forbidden", "GitHub sign-in unavailable.");
     return this.github.finish(cookie, state, code, () => {
       this.logout(credentials);
-      return this.issueSession("GitHub", "github");
+      return this.issueSession(credentials, "GitHub", "github");
     });
   }
 
   /** Neither requests nor live connections extend the original login lifetime. */
   sessionValid(token: string | undefined): boolean {
+    return this.checkSession(token);
+  }
+  private checkSession(token: string | undefined, deviceLabel?: string): boolean {
     if (!token) return false;
     const session = this.db.getSession(token), now = Date.now();
-    return !!session && session.expiresAt > now && session.createdAt + this.settings.sessionTtlMs > now;
+    if (!session || session.expiresAt <= now || session.createdAt + this.settings.sessionTtlMs <= now) return false;
+    // Stream authorization checks must not make an idle browser appear active.
+    if (deviceLabel && (!session.lastActiveAt || now - session.lastActiveAt >= 60_000)) {
+      this.db.recordActivity(token, now, deviceLabel);
+    }
+    return true;
   }
-  verifySession(token: string | undefined): boolean {
-    const valid = this.sessionValid(token);
+  verifySession(token: string | undefined, deviceLabel?: string): boolean {
+    const valid = this.checkSession(token, deviceLabel);
     if (token && !valid) this.db.deleteSession(token);
     return valid;
   }
@@ -57,9 +65,10 @@ export class AuthService implements AuthUseCases {
     if (!credentials.sessionToken || !this.sessionValid(credentials.sessionToken)) throw new ApplicationError("unauthorized", "Sign in again to continue");
     return credentials.sessionToken;
   }
-  private issueSession(label?: string, method?: "github"): IssuedToken {
+  private issueSession(credentials: AuthCredentials, label?: string, method?: "github"): IssuedToken {
     const token = this.passkeys.token(32), now = Date.now();
     this.db.createSession(token, now, now + this.settings.sessionTtlMs, label, method);
+    if (credentials.deviceLabel) this.db.recordActivity(token, now, credentials.deviceLabel);
     return { value: token, maxAge: Math.floor(this.settings.sessionTtlMs / 1000) };
   }
   logout(credentials: AuthCredentials): void {
@@ -70,6 +79,28 @@ export class AuthService implements AuthUseCases {
   private revokeSessions(): void {
     this.db.revokeSessions();
     this.challenges.clear();
+  }
+  private activeSessions() {
+    const now = Date.now();
+    return this.db.listSessions(now, now - this.settings.sessionTtlMs);
+  }
+  listDevices(credentials: AuthCredentials): SignedInDevice[] {
+    const token = this.requireSession(credentials);
+    return this.activeSessions().map(({ id, label, token: owner, createdAt, lastActiveAt }) => ({
+      id, label: label ?? "Unknown device", current: token === owner, createdAt, lastActiveAt,
+    })).sort((a, b) => Number(b.current) - Number(a.current));
+  }
+  revokeDevices(credentials: AuthCredentials, authorization: string, action: DeviceAction): SignedInDevice[] {
+    return this.db.transaction(() => {
+      this.takeAuthorization(credentials, authorization, action);
+      for (const session of this.activeSessions()) {
+        if (session.token === credentials.sessionToken) continue;
+        if (action === "revoke-others" || action === `revoke-device:${session.id}`) {
+          this.logout({ sessionToken: session.token });
+        }
+      }
+      return this.listDevices(credentials);
+    });
   }
   logoutAll(credentials: AuthCredentials, authorization: string): void {
     this.db.transaction(() => {
@@ -160,7 +191,7 @@ export class AuthService implements AuthUseCases {
       const now = Date.now();
       this.db.insertCredential({ ...credential, label: label?.slice(0, 64) || null, createdAt: now, lastUsedAt: now });
       if (credentials.sessionToken) this.logout(credentials);
-      return this.issueSession(label);
+      return this.issueSession(credentials, label);
     });
     return { session };
   }
@@ -187,7 +218,7 @@ export class AuthService implements AuthUseCases {
     return this.db.transaction(() => {
       if (generation !== this.generation) throw new ApplicationError("unauthorized", "Sign in again to continue");
       this.logout(credentials);
-      return { session: this.issueSession(cred.label ?? undefined) };
+      return { session: this.issueSession(credentials, cred.label ?? undefined) };
     });
   }
   /** Host-only recovery: no browser session can call this unguarded capability. */

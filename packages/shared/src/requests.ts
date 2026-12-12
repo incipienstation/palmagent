@@ -123,10 +123,23 @@ export const IdParamsSchema = z.object({ id: required });
 export const MessageParamsSchema = IdParamsSchema.extend({ messageId: required });
 export const StopTaskSchema = z.object({ expectedRunId: z.string().min(1).nullable().optional() });
 export const EmptyBodySchema = z.object({});
-export const AuthActionSchema = z.enum(["enroll", "revoke-sessions", "remove-passkey"]);
+export const DeviceActionSchema = z.union([
+  z.literal("revoke-others"),
+  z.templateLiteral(["revoke-device:", z.string().regex(/^[a-f0-9]{64}$/)]),
+]);
+export type DeviceAction = z.infer<typeof DeviceActionSchema>;
+export interface SignedInDevice {
+  id: string;
+  label: string;
+  current: boolean;
+  createdAt: number;
+  lastActiveAt: number | null;
+}
+export const AuthActionSchema = z.union([z.enum(["enroll", "revoke-sessions", "remove-passkey"]), DeviceActionSchema]);
 export type AuthAction = z.infer<typeof AuthActionSchema>;
 export const ReauthenticationOptionsSchema = z.object({ action: AuthActionSchema });
 export const AuthorizationSchema = z.object({ authorization: required });
+export const RevokeDevicesSchema = AuthorizationSchema.extend({ action: DeviceActionSchema });
 export const RemovePasskeySchema = AuthorizationSchema.extend({ credentialId: required });
 export const GitHubLoginStartSchema = z.object({
   setupKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),

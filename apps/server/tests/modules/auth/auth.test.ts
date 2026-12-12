@@ -18,6 +18,9 @@ function fixture() {
     insertCredential: credential => { credentials.set(credential.credentialId, credential); },
     bumpCredentialCounter: (id, counter, lastUsedAt) => { Object.assign(credentials.get(id)!, { counter, lastUsedAt }); },
     getSession: id => sessions.get(id), deleteSession: id => { sessions.delete(id); },
+    recordActivity: (id, lastActiveAt, label) => { Object.assign(sessions.get(id)!, { lastActiveAt, label }); },
+    listSessions: (now, after) => [...sessions.values()].filter(s => s.expiresAt > now && s.createdAt > after)
+      .map(s => ({ id: "id-" + s.token, lastActiveAt: null, label: null, ...s })),
     revokeSessions: () => { epoch++; sessions.clear(); enrollments.clear(); },
     deleteCredential: id => credentials.delete(id),
     createSession: (token, createdAt, expiresAt) => { sessions.set(token, { token, createdAt, expiresAt }); },
@@ -121,6 +124,29 @@ test("revocation during asynchronous reauthentication cannot issue an action gra
   const f = await owner(), start = await f.service.beginReauthentication(f, "enroll");
   f.passkeys.verifyAuthentication = async () => { f.service.logout(f); return 2; };
   await assert.rejects(f.service.finishReauthentication({ ...f, challengeId: start.challenge.value }, assertion), /Sign in again/);
+});
+
+test("device grants bind the target and cannot sign out the caller", async () => {
+  const f = await owner(), now = Date.now();
+  f.repository.createSession("a", now, now + 60_000);
+  f.repository.createSession("b", now, now + 60_000);
+  f.repository.createSession("legacy", now - 70_000, now + 60_000);
+  assert.throws(() => f.service.listDevices({}), /Sign in again/);
+  const [current, a, b] = f.service.listDevices(f);
+  assert.ok(current.current);
+  assert.equal(f.service.listDevices(f).length, 3);
+  assert.ok(!("token" in a));
+  const one = `revoke-device:${a.id}` as const;
+  const wrong = await authorize(f, one);
+  assert.throws(() => f.service.revokeDevices(f, wrong, "revoke-others"), /again for this action/);
+  const self = `revoke-device:${current.id}` as const;
+  f.service.revokeDevices(f, await authorize(f, self), self);
+  const remaining = f.service.revokeDevices(f, await authorize(f, one), one);
+  assert.deepEqual(remaining, [current, b]);
+  assert.equal(f.service.sessionValid("a"), false);
+  assert.deepEqual(f.service.revokeDevices(f, await authorize(f, "revoke-others"), "revoke-others"), [current]);
+  assert.equal(f.service.sessionValid("b"), false);
+  assert.ok(f.service.sessionValid(f.sessionToken));
 });
 
 test("logout-all revokes every session, enrollment link and outstanding ceremony", async () => {
