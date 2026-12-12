@@ -2,13 +2,13 @@ import { Fragment, type ReactNode } from "react";
 import { Highlight, Prism, type PrismTheme } from "prism-react-renderer";
 
 const theme: PrismTheme = {
-  plain: { color: "var(--color-strong)", backgroundColor: "transparent" },
+  plain: { color: "var(--pds-text-strong)", backgroundColor: "transparent" },
   styles: [
     { types: ["comment", "prolog", "doctype"], style: { color: "var(--muted-foreground)" } },
     { types: ["keyword", "tag", "boolean"], style: { color: "var(--primary)" } },
-    { types: ["string", "attr-value"], style: { color: "var(--color-green)" } },
-    { types: ["number", "constant", "symbol"], style: { color: "var(--color-amber)" } },
-    { types: ["function", "class-name"], style: { color: "var(--color-blue)" } },
+    { types: ["string", "attr-value"], style: { color: "var(--pds-text-success)" } },
+    { types: ["number", "constant", "symbol"], style: { color: "var(--pds-text-on-warning-subtle)" } },
+    { types: ["function", "class-name"], style: { color: "var(--pds-text-on-info-subtle)" } },
   ],
 };
 const aliases: Record<string, string> = { js: "javascript", ts: "typescript", sh: "bash", shell: "bash", py: "python", yml: "yaml", html: "markup" };

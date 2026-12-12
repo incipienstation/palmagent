@@ -171,7 +171,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
             variant={active ? "selected" : "ghost"} size="navigation"
             aria-label={label} aria-description={needsAttention ? "Tasks need attention" : undefined} aria-current={active ? "page" : undefined} onClick={onClick}>
             <Icon data-icon="inline-start" /><span className="flex-1 text-left">{label}</span>
-            {needsAttention && <span className="size-2 rounded-full bg-amber" aria-label="Tasks need attention" />}
+            {needsAttention && <span className="size-2 rounded-full bg-warning" aria-label="Tasks need attention" />}
             {active && <Check data-icon="inline-end" />}
           </Button>)}
           {arcadeMode && <Button variant="ghost" size="navigation" onClick={event => {

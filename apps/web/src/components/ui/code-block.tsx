@@ -11,7 +11,7 @@ const codeBlockVariants = cva(
         default:
           "bg-muted text-foreground ring-1 ring-foreground/5 dark:ring-foreground/10",
         destructive:
-          "bg-destructive/5 text-destructive ring-1 ring-destructive/15 dark:bg-destructive/10 dark:ring-destructive/20",
+          "bg-danger-subtle text-on-danger-subtle ring-1 ring-destructive/15 dark:ring-destructive/20",
       },
     },
     defaultVariants: {
@@ -120,7 +120,7 @@ const codeBlockLineVariants = cva(
       variant: {
         default: "",
         added: "bg-foreground/5 after:content-['+']",
-        removed: "bg-destructive/10 after:text-destructive after:content-['−']",
+        removed: "bg-danger-subtle after:text-on-danger-subtle after:content-['−']",
         highlighted: "bg-foreground/5",
       },
     },

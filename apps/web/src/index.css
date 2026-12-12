@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./design-system/tokens/palette.css";
+@import "./design-system/tokens/semantic.css";
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/cjk/dist/*.js";
 @source "../node_modules/@streamdown/math/dist/*.js";
@@ -13,150 +15,12 @@
    the OS preference. Keying both off `.dark` makes the manual theme toggle authoritative. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Brand values come from brand.json via the Vite HTML transform.
-   Components consume semantic tokens, never palette values.
-   Neutral surfaces keep attention on conversations. Both themes define the
-   same tokens; semantic status colors remain reserved for state indicators. */
 :root {
-  color-scheme: light;
-
-  /* shadcn core */
-  --background: #ffffff;
-  --foreground: #242424;
-  --card: #f5f5f5;
-  --card-foreground: #242424;
-  --popover: #ffffff;
-  --popover-foreground: #242424;
-  --primary: var(--brand-primary);
-  --primary-foreground: var(--brand-primary-foreground);
-  --secondary: #eeeeee;
-  --secondary-foreground: #242424;
-  --muted: #f5f5f5;
-  --muted-foreground: #666666;
-  --accent: var(--brand-accent);
-  --accent-foreground: var(--brand-accent-foreground);
-  --destructive: #cf222e;
-  --destructive-foreground: #ffffff;
-  --border: #e8e8e8;
-  --input: #d5d5d5;
-  --ring: var(--brand-primary);
   --radius: 0.625rem;
   --scrollbar-size: 0.625rem;
   --scrollbar-thumb: color-mix(in srgb, var(--muted-foreground) 80%, var(--background));
-
-  /* app-accent palette */
-  --color-strong: #171717;
-  --color-faint: #737373;
-  --color-blue: #0969da;
-  --color-amber: #9a6700;
-  --color-green: #1a7f37;
-  --color-purple: #8250df;
-  --color-live: #1a7f37;
-  --color-tool-call: #9a6700;
-  --color-primary-active: var(--brand-primary-active);
-
-  /* per-status pills (low-chroma tinted; -bg / -fg pairs) */
-  --status-queued-bg: #fff8e6;
-  --status-queued-fg: #7a5c00;
-  --status-running-bg: #ddf4ff;
-  --status-running-fg: #0969da;
-  --status-approval-bg: #fff1e0;
-  --status-approval-fg: #9a5800;
-  --status-input-bg: #f3eeff;
-  --status-input-fg: #6639b6;
-  --status-idle-bg: #eef1f5;
-  --status-idle-fg: #5a6473;
-  --status-failed-bg: #ffebe9;
-  --status-failed-fg: #cf222e;
-  --status-cancelled-bg: #fbecf2;
-  --status-cancelled-fg: #9e2f63;
-  --status-archived-bg: #f2f4f7;
-  --status-archived-fg: #8a929e;
-
-  /* question / awaiting-input cluster */
-  --question-bg: #f5f5f5;
-  --question-border: #dedede;
-  --question-fg: #404040;
-  --question-active: var(--brand-primary);
-  --question-active-bg: var(--brand-accent);
-
-  /* destructive button surface (driven from tokens, not literals) */
-  --destructive-bg: #fee2e2;
-  --destructive-border: #fecaca;
-
-  /* switch knob — token-driven (never a literal) so both themes are tunable */
-  --switch-thumb: #ffffff;
-
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-.dark {
-  color-scheme: dark;
-
-  /* shadcn core */
-  --background: #101010;
-  --foreground: #ececec;
-  --card: #202020;
-  --card-foreground: #ececec;
-  --popover: #262626;
-  --popover-foreground: #ececec;
-  --primary: var(--brand-primary);
-  --primary-foreground: var(--brand-primary-foreground);
-  --secondary: #2a2a2a;
-  --secondary-foreground: #ececec;
-  --muted: #202020;
-  --muted-foreground: #a3a3a3;
-  --accent: var(--brand-accent);
-  --accent-foreground: var(--brand-accent-foreground);
-  --destructive: #f85149;
-  --destructive-foreground: #ffffff;
-  --border: #303030;
-  --input: #404040;
-  --ring: var(--brand-primary);
-
-  /* app-accent palette */
-  --color-strong: #f5f5f5;
-  --color-faint: #999999;
-  --color-blue: #58a6ff;
-  --color-amber: #e3b341;
-  --color-green: #56d364;
-  --color-purple: #d2a8ff;
-  --color-live: #2ea043;
-  --color-tool-call: #d29922;
-  --color-primary-active: var(--brand-primary-active);
-
-  /* per-status pills */
-  --status-queued-bg: #2d2a1f;
-  --status-queued-fg: #d2b96a;
-  --status-running-bg: #10325e;
-  --status-running-fg: #79b8ff;
-  --status-approval-bg: #3a2d12;
-  --status-approval-fg: #e3b341;
-  --status-input-bg: #241a36;
-  --status-input-fg: #c4a3ff;
-  --status-idle-bg: #1f2937;
-  --status-idle-fg: #9ca3af;
-  --status-failed-bg: #3a1d1d;
-  --status-failed-fg: #ff8888;
-  --status-cancelled-bg: #30262d;
-  --status-cancelled-fg: #db8aa8;
-  --status-archived-bg: #21262d;
-  --status-archived-fg: #6e7681;
-
-  /* question / awaiting-input cluster */
-  --question-bg: #202020;
-  --question-border: #404040;
-  --question-fg: #e5e5e5;
-  --question-active: var(--brand-primary);
-  --question-active-bg: var(--brand-accent);
-
-  /* destructive button surface */
-  --destructive-bg: #3d1518;
-  --destructive-border: #6e2a2a;
-
-  /* switch knob — a light grey reads as a knob against the dark track */
-  --switch-thumb: #e6edf3;
 }
 
 @theme inline {
@@ -176,53 +40,52 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* app-accent palette (already `--color-*`; bridged for completeness) */
-  --color-strong: var(--color-strong);
-  --color-faint: var(--color-faint);
-  --color-blue: var(--color-blue);
-  --color-amber: var(--color-amber);
-  --color-green: var(--color-green);
-  --color-purple: var(--color-purple);
-  --color-live: var(--color-live);
-  --color-tool-call: var(--color-tool-call);
-  --color-primary-active: var(--color-primary-active);
+  --color-strong: var(--pds-text-strong);
+  --color-faint: var(--pds-text-faint);
+  --color-connected: var(--pds-icon-connected);
+  --color-success: var(--pds-text-success);
+  --color-merged: var(--pds-text-merged);
+  --color-tool-call: var(--pds-text-tool-call);
+  --color-info: var(--pds-text-on-info-subtle);
+  --color-warning: var(--pds-text-on-warning-subtle);
+  --color-info-subtle: var(--pds-fill-info-subtle);
+  --color-warning-subtle: var(--pds-fill-warning-subtle);
+  --color-action-hover: var(--pds-fill-action-hover);
+  --color-action-pressed: var(--pds-fill-action-pressed);
+  --color-danger-subtle: var(--pds-fill-danger-subtle);
+  --color-on-danger-subtle: var(--pds-text-on-danger-subtle);
+  --color-danger-subtle-hover: var(--pds-fill-danger-subtle-hover);
+  --color-on-danger-subtle-hover: var(--pds-text-on-danger-subtle-hover);
+  --color-danger-subtle-pressed: var(--pds-fill-danger-subtle-pressed);
+  --color-on-danger-subtle-pressed: var(--pds-text-on-danger-subtle-pressed);
 
-  /* per-status pills → bg-status-<name>-bg / text-status-<name>-fg */
-  --color-status-queued-bg: var(--status-queued-bg);
-  --color-status-queued-fg: var(--status-queued-fg);
-  --color-status-running-bg: var(--status-running-bg);
-  --color-status-running-fg: var(--status-running-fg);
-  --color-status-approval-bg: var(--status-approval-bg);
-  --color-status-approval-fg: var(--status-approval-fg);
-  --color-status-input-bg: var(--status-input-bg);
-  --color-status-input-fg: var(--status-input-fg);
-  --color-status-idle-bg: var(--status-idle-bg);
-  --color-status-idle-fg: var(--status-idle-fg);
-  --color-status-failed-bg: var(--status-failed-bg);
-  --color-status-failed-fg: var(--status-failed-fg);
-  --color-status-cancelled-bg: var(--status-cancelled-bg);
-  --color-status-cancelled-fg: var(--status-cancelled-fg);
-  --color-status-archived-bg: var(--status-archived-bg);
-  --color-status-archived-fg: var(--status-archived-fg);
+  --color-status-queued: var(--pds-text-on-queued-subtle);
+  --color-status-queued-subtle: var(--pds-fill-queued-subtle);
+  --color-status-running: var(--pds-text-on-running-subtle);
+  --color-status-running-subtle: var(--pds-fill-running-subtle);
+  --color-status-approval: var(--pds-text-on-approval-subtle);
+  --color-status-approval-subtle: var(--pds-fill-approval-subtle);
+  --color-status-input: var(--pds-text-on-input-subtle);
+  --color-status-input-subtle: var(--pds-fill-input-subtle);
+  --color-status-idle: var(--pds-text-on-idle-subtle);
+  --color-status-idle-subtle: var(--pds-fill-idle-subtle);
+  --color-status-failed: var(--pds-text-on-failed-subtle);
+  --color-status-failed-subtle: var(--pds-fill-failed-subtle);
+  --color-status-cancelled: var(--pds-text-on-cancelled-subtle);
+  --color-status-cancelled-subtle: var(--pds-fill-cancelled-subtle);
+  --color-status-archived: var(--pds-text-on-archived-subtle);
+  --color-status-archived-subtle: var(--pds-fill-archived-subtle);
 
-  /* question / awaiting-input cluster */
-  --color-question-bg: var(--question-bg);
-  --color-question-border: var(--question-border);
-  --color-question-fg: var(--question-fg);
-  --color-question-active: var(--question-active);
-  --color-question-active-bg: var(--question-active-bg);
-
-  /* destructive button surface */
-  --color-destructive-bg: var(--destructive-bg);
-  --color-destructive-border: var(--destructive-border);
-
-  /* switch knob → bg-switch-thumb */
-  --color-switch-thumb: var(--switch-thumb);
+  --color-question-bg: var(--pds-fill-surface);
+  --color-question-border: var(--pds-border-question);
+  --color-question-fg: var(--pds-text-question);
+  --color-question-active: var(--pds-fill-action);
+  --color-question-active-bg: var(--pds-fill-selected);
+  --color-switch-thumb: var(--pds-fill-switch-thumb);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -485,7 +348,8 @@
   --foreground: #edf7ee;
   --primary: #79e4c4;
   --primary-foreground: #082b24;
-  --primary-active: #56bda0;
+  --pds-fill-action-hover: #69d2b2;
+  --pds-fill-action-pressed: #56bda0;
   --input: #416069;
   --accent: #233e47;
   --accent-foreground: #edf7ee;

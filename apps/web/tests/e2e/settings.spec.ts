@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { colorPairs, contrast } from "../../src/design-system/contrast";
 import { assertViewportLocked } from "./_helpers";
 
 test.use({ serviceWorkers: "block" });
@@ -42,6 +43,21 @@ test("an existing update checkpoint restores native settings scroll into the new
   await assertViewportLocked(page);
 });
 
+// Exercise the built CSS, including the HTML brand injection and variable aliases.
+async function checkThemeContrast(page: Page) {
+  const pairs = await page.evaluate(pairs => {
+    const styles = getComputedStyle(document.documentElement);
+    const read = (key: string) => styles.getPropertyValue("--pds-" + key).trim();
+    return pairs.map(({ ink, fill, minimum }) => ({
+      names: ink + " on " + fill, fg: read(ink), bg: read(fill), minimum,
+    }));
+  }, colorPairs);
+  for (const { names, fg, bg, minimum } of pairs) {
+    expect(fg && bg, names).toBeTruthy();
+    expect(contrast(fg, bg), names + " (" + fg + " on " + bg + ")").toBeGreaterThanOrEqual(minimum);
+  }
+}
+
 test("mobile settings scroll, preserve preferences, and keep sign-out cancellable", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/");
@@ -58,10 +74,13 @@ test("mobile settings scroll, preserve preferences, and keep sign-out cancellabl
   await signOut.scrollIntoViewIfNeeded();
   await expect(signOut).toBeInViewport();
   const appearance = settings.getByRole("combobox", { name: "Appearance" });
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await checkThemeContrast(page);
   await appearance.click();
   await page.getByRole("option", { name: "Light", exact: true }).click();
   await expect(appearance).toContainText("Light");
   await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await checkThemeContrast(page);
   await expect(settings.getByText("Output detail", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("radio", { name: "Verbose output" })).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();

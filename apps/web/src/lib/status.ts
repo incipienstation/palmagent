@@ -1,5 +1,17 @@
 import type { SessionControl, TaskStatus } from "@palmagent/shared";
 
+// Icons and dots share the same tone. Keep the label or a distinct icon alongside it.
+export const statusTone = {
+  queued: "text-status-queued",
+  running: "text-status-running",
+  awaiting_approval: "text-status-approval",
+  awaiting_input: "text-status-input",
+  idle: "text-status-idle",
+  failed: "text-status-failed",
+  cancelled: "text-status-cancelled",
+  archived: "text-status-archived",
+} satisfies Record<TaskStatus, string>;
+
 // Single source of truth for human-readable task-status copy. The raw TaskStatus
 // enum (awaiting_input, idle, …) is an internal contract and must NEVER reach the
 // UI. The inbox badges (chips), the inbox section headers, and the task-detail

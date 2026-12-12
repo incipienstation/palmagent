@@ -1,0 +1,143 @@
+:root {
+  color-scheme: light;
+
+  /* Surfaces and text */
+  --pds-fill-canvas: var(--pds-gray-100);
+  --pds-fill-surface: var(--pds-gray-97);
+  --pds-fill-elevated: var(--pds-gray-100);
+  --pds-fill-secondary: var(--pds-gray-95);
+  --pds-text-default: var(--pds-gray-26);
+  --pds-text-strong: var(--pds-gray-20);
+  --pds-text-muted: var(--pds-gray-51);
+  --pds-text-faint: var(--pds-gray-53);
+  --pds-border-default: var(--pds-gray-93);
+  --pds-border-input: var(--pds-gray-87);
+  --pds-fill-switch-thumb: var(--pds-gray-100);
+  --pds-border-question: var(--pds-gray-90);
+  --pds-text-question: var(--pds-gray-37);
+
+  /* Actions */
+  --pds-fill-action-hover: var(--pds-teal-47);
+  --pds-text-danger: var(--pds-red-55);
+  --pds-fill-danger-subtle: var(--pds-red-96);
+  --pds-text-on-danger-subtle: var(--pds-red-50);
+  --pds-fill-danger-subtle-hover: var(--pds-red-93);
+  --pds-text-on-danger-subtle-hover: var(--pds-red-48);
+  --pds-fill-danger-subtle-pressed: var(--pds-red-90);
+  --pds-text-on-danger-subtle-pressed: var(--pds-red-44);
+
+  /* Task status */
+  --pds-fill-queued-subtle: var(--pds-slate-96);
+  --pds-text-on-queued-subtle: var(--pds-slate-50);
+  --pds-fill-running-subtle: var(--pds-blue-95);
+  --pds-text-on-running-subtle: var(--pds-blue-49);
+  --pds-fill-approval-subtle: var(--pds-amber-96);
+  --pds-text-on-approval-subtle: var(--pds-amber-50);
+  --pds-fill-input-subtle: var(--pds-purple-96);
+  --pds-text-on-input-subtle: var(--pds-purple-47);
+  --pds-fill-idle-subtle: var(--pds-slate-96);
+  --pds-text-on-idle-subtle: var(--pds-slate-50);
+  --pds-fill-cancelled-subtle: var(--pds-slate-96);
+  --pds-text-on-cancelled-subtle: var(--pds-slate-50);
+  --pds-fill-failed-subtle: var(--pds-red-96);
+  --pds-text-on-failed-subtle: var(--pds-red-50);
+  --pds-fill-archived-subtle: var(--pds-slate-97);
+  --pds-text-on-archived-subtle: var(--pds-slate-52);
+
+  /* Notifications and supporting information */
+  --pds-fill-info-subtle: var(--pds-blue-95);
+  --pds-text-on-info-subtle: var(--pds-blue-49);
+  --pds-fill-warning-subtle: var(--pds-amber-96);
+  --pds-text-on-warning-subtle: var(--pds-amber-50);
+  --pds-icon-connected: var(--pds-green-52);
+  --pds-text-success: var(--pds-green-47);
+  --pds-text-merged: var(--pds-purple-49);
+  --pds-text-tool-call: var(--pds-amber-50);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Surfaces and text */
+  --pds-fill-canvas: var(--pds-gray-17);
+  --pds-fill-surface: var(--pds-gray-24);
+  --pds-fill-elevated: var(--pds-gray-27);
+  --pds-fill-secondary: var(--pds-gray-29);
+  --pds-text-default: var(--pds-gray-94);
+  --pds-text-strong: var(--pds-gray-97);
+  --pds-text-muted: var(--pds-gray-72);
+  --pds-text-faint: var(--pds-gray-68);
+  --pds-border-default: var(--pds-gray-31);
+  --pds-border-input: var(--pds-gray-37);
+  --pds-fill-switch-thumb: var(--pds-slate-94);
+  --pds-border-question: var(--pds-gray-37);
+  --pds-text-question: var(--pds-gray-92);
+
+  /* Actions */
+  --pds-fill-action-hover: var(--pds-teal-88);
+  --pds-text-danger: var(--pds-red-67);
+  --pds-fill-danger-subtle: var(--pds-red-27);
+  --pds-text-on-danger-subtle: var(--pds-red-76);
+  --pds-fill-danger-subtle-hover: var(--pds-red-32);
+  --pds-text-on-danger-subtle-hover: var(--pds-red-78);
+  --pds-fill-danger-subtle-pressed: var(--pds-red-36);
+  --pds-text-on-danger-subtle-pressed: var(--pds-red-83);
+
+  /* Task status */
+  --pds-fill-queued-subtle: var(--pds-slate-28);
+  --pds-text-on-queued-subtle: var(--pds-slate-78);
+  --pds-fill-running-subtle: var(--pds-blue-29);
+  --pds-text-on-running-subtle: var(--pds-blue-79);
+  --pds-fill-approval-subtle: var(--pds-amber-30);
+  --pds-text-on-approval-subtle: var(--pds-amber-79);
+  --pds-fill-input-subtle: var(--pds-purple-28);
+  --pds-text-on-input-subtle: var(--pds-purple-78);
+  --pds-fill-idle-subtle: var(--pds-slate-28);
+  --pds-text-on-idle-subtle: var(--pds-slate-75);
+  --pds-fill-cancelled-subtle: var(--pds-slate-28);
+  --pds-text-on-cancelled-subtle: var(--pds-slate-75);
+  --pds-fill-failed-subtle: var(--pds-red-27);
+  --pds-text-on-failed-subtle: var(--pds-red-76);
+  --pds-fill-archived-subtle: var(--pds-slate-27);
+  --pds-text-on-archived-subtle: var(--pds-slate-72);
+
+  /* Notifications and supporting information */
+  --pds-fill-info-subtle: var(--pds-blue-29);
+  --pds-text-on-info-subtle: var(--pds-blue-79);
+  --pds-fill-warning-subtle: var(--pds-amber-30);
+  --pds-text-on-warning-subtle: var(--pds-amber-79);
+  --pds-icon-connected: var(--pds-green-62);
+  --pds-text-success: var(--pds-green-77);
+  --pds-text-merged: var(--pds-purple-80);
+  --pds-text-tool-call: var(--pds-amber-72);
+}
+
+/* Also resolve aliases on nested theme roots, including the catalog previews. */
+:root, .light, .dark {
+  --pds-fill-action: var(--brand-primary);
+  --pds-text-on-action: var(--brand-primary-foreground);
+  --pds-fill-action-pressed: var(--brand-primary-active);
+  --pds-fill-selected: var(--brand-accent);
+  --pds-text-on-selected: var(--brand-accent-foreground);
+  --pds-ring-focus: var(--brand-primary);
+
+  /* Existing primitive and embedded renderer contracts. */
+  --background: var(--pds-fill-canvas);
+  --foreground: var(--pds-text-default);
+  --card: var(--pds-fill-surface);
+  --popover: var(--pds-fill-elevated);
+  --primary: var(--pds-fill-action);
+  --secondary: var(--pds-fill-secondary);
+  --muted: var(--pds-fill-surface);
+  --accent: var(--pds-fill-selected);
+  --destructive: var(--pds-text-danger);
+  --border: var(--pds-border-default);
+  --input: var(--pds-border-input);
+  --ring: var(--pds-ring-focus);
+  --card-foreground: var(--pds-text-default);
+  --popover-foreground: var(--pds-text-default);
+  --primary-foreground: var(--pds-text-on-action);
+  --secondary-foreground: var(--pds-text-default);
+  --muted-foreground: var(--pds-text-muted);
+  --accent-foreground: var(--pds-text-on-selected);
+}

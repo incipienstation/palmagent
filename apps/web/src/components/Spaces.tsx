@@ -110,7 +110,7 @@ function SpaceRow({ repo, activity, loading, qualifier }: { repo: Repo; activity
     <span className="flex min-w-0 flex-1 flex-col">
       <span className="line-clamp-2 whitespace-normal break-words text-[15px] leading-5 md:text-base">{repo.name}</span>
       {qualifier && <span className="truncate text-xs font-normal text-muted-foreground" title={repo.path}>{qualifier}</span>}
-      {summary && <span className={cn("whitespace-normal text-xs font-normal text-muted-foreground", activity?.attention && "text-status-approval-fg")}>{summary}</span>}
+      {summary && <span className={cn("whitespace-normal text-xs font-normal text-muted-foreground", activity?.attention && "text-warning")}>{summary}</span>}
     </span>
     {loading ? <Skeleton className="h-3 w-8" aria-label="Loading recent activity" /> : latest ? <time className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground"
       dateTime={new Date(latest).toISOString()} title={new Date(latest).toLocaleString()}><span className="sr-only">Last active </span>{compactActivityTime(latest, { ago: true })}</time> : null}
@@ -136,7 +136,7 @@ function SpaceNavigation({ search, current, matches, repos, query, setQuery, act
             aria-description={spaceActivitySummary(activity)} onClick={() => { if (current !== repo.id) navigate(spacePath(repo.id)); }}>
             <Folder className="text-muted-foreground" />
             <NavigationLabel detail={suffix}>{repo.name}</NavigationLabel>
-            {!!activity?.attention && <span className="ml-auto size-2 shrink-0 rounded-full bg-amber" aria-label="Tasks need attention" />}
+            {!!activity?.attention && <span className="ml-auto size-2 shrink-0 rounded-full bg-warning" aria-label="Tasks need attention" />}
           </NavigationEntry>;
         })}
         {!matches.length && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">

@@ -159,7 +159,7 @@ const TaskRow = memo(function TaskRow({ task, showSpace, compact, groupedByStatu
           {compact ? <>
             <span className="min-w-0 truncate font-medium text-strong"><TaskTitle task={task} /></span>
             {spaceLabel && <span className="max-w-[30%] min-w-0 truncate text-xs text-muted-foreground" title={spaceLabel}>{spaceLabel}</span>}
-            {!groupedByStatus && needsResponse(task) && <Badge variant="attention" className="ml-auto">{mobileStatus(task)}</Badge>}
+            {!groupedByStatus && needsResponse(task) && <Badge variant={task.status === "awaiting_input" ? "input" : "attention"} className="ml-auto">{mobileStatus(task)}</Badge>}
           </> : <>
             <CardHeadline task={task} />
             <TaskMeta task={task} spaceLabel={spaceLabel} />
@@ -215,7 +215,7 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
           <CollapsibleTrigger asChild>
             <Button variant="ghost" className="h-auto min-h-11 w-full justify-start rounded-none px-4 py-1 text-left">
               <ChevronRight aria-hidden="true" className="text-muted-foreground group-aria-expanded/button:rotate-90" />
-              {attention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-amber" />}
+              {attention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate">{label}</span>
