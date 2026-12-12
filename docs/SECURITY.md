@@ -56,7 +56,7 @@ passkey or run `palmagent passkey` on the host to register one.
 ## Managing access
 
 Open **Settings → Security** to create an enrollment link, remove a passkey, or
-sign out all devices. Each action requires a fresh passkey verification. The
+sign out other devices. Each action requires a fresh passkey verification. The
 resulting authorization expires after five minutes, works only for the requested
 action and original session, and can be used once.
 
@@ -67,8 +67,19 @@ passkey is saved, including if logout occurred during the passkey prompt.
 Upgrading from a version without issuer-bound links invalidates its unused
 enrollment links. Create a new link after upgrading.
 
-**Sign out all devices** ends every session and invalidates unused enrollment
-links and pending authentication ceremonies. Registered passkeys remain valid.
+**Devices** shows one entry per active browser session. The same physical device
+may appear more than once. The browser and operating system are estimates based
+on the user agent. Palmagent stores the display label and approximate activity
+time, without the raw user agent, IP address or location. Older sessions show
+their sign-in time until they next contact Palmagent.
+
+Choose **Sign out** next to a device or **Sign out all other devices** to keep
+only the session marked **This device**. The affected sessions lose access and
+their enrollment links stop working. Registered passkeys remain valid. To end
+your current session, use **Settings → Sign out**. On the installation host,
+`palmagent auth logout-all` ends all sessions and invalidates unused enrollment
+links and pending sign-ins.
+
 To remove a lost passkey, verify with a different registered passkey. Removing a
 passkey also ends every session and invalidates enrollment links. Running tasks
 continue; session revocation does not stop agent processes or undo prior actions.

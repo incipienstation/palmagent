@@ -1,3 +1,4 @@
+import type { DeviceAction, SignedInDevice } from "@palmagent/shared";
 import type { AuthStatus, AuthCredentials, IssuedToken } from "../../../domain/session.js";
 import type { RegistrationResponse, AuthenticationResponse, RegistrationOptions, AuthenticationOptions } from "../outbound/passkeys.js";
 
@@ -8,6 +9,8 @@ export interface AuthUseCases {
   beginReauthentication(credentials: AuthCredentials, action: import("@palmagent/shared").AuthAction): Promise<{ options: AuthenticationOptions; challenge: IssuedToken }>;
   finishReauthentication(credentials: AuthCredentials, response: AuthenticationResponse): Promise<{ authorization: string }>;
   authorizeEnrollment(credentials: AuthCredentials, authorization: string): { token: string; expiresAt: number };
+  listDevices(credentials: AuthCredentials): SignedInDevice[];
+  revokeDevices(credentials: AuthCredentials, authorization: string, action: DeviceAction): SignedInDevice[];
   logoutAll(credentials: AuthCredentials, authorization: string): void;
   listPasskeys(credentials: AuthCredentials): Array<{ credentialId: string; label: string | null; createdAt: number; lastUsedAt: number | null }>;
   removePasskey(credentials: AuthCredentials, authorization: string, credentialId: string): void;
@@ -15,7 +18,7 @@ export interface AuthUseCases {
   status(credentials: AuthCredentials): AuthStatus;
   readonly origin: string;
   sessionValid(token: string | undefined): boolean;
-  verifySession(token: string | undefined): boolean;
+  verifySession(token: string | undefined, deviceLabel?: string): boolean;
   logout(credentials: AuthCredentials): void;
   beginRegistration(credentials: AuthCredentials, enrollToken?: string, authorization?: string): Promise<{ options: RegistrationOptions; challenge: IssuedToken; }>;
   finishRegistration(credentials: AuthCredentials, response: RegistrationResponse, label?: string): Promise<{ session: IssuedToken; }>;

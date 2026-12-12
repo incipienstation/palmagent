@@ -67,7 +67,8 @@ export function useSecurityOperations() {
     reauthenticateVerify: api.auth.reauthenticateVerify,
     enrollToken: api.auth.enrollToken,
     removePasskey: api.auth.removePasskey,
-    logoutAll: api.auth.logoutAll,
+    devices: api.auth.devices,
+    revokeDevices: api.auth.revokeDevices,
   }), []);
 }
 

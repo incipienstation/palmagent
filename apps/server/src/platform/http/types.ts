@@ -8,6 +8,6 @@ export interface HttpRuntime {
 export interface SessionAccess {
   readonly enabled: boolean;
   readonly origin: string;
-  verifySession(token: string | undefined): boolean;
+  verifySession(token: string | undefined, deviceLabel?: string): boolean;
   sessionValid(token: string | undefined): boolean;
 }

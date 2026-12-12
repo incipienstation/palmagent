@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import Database from "better-sqlite3";
 import type { StoredCredential } from "../../domain/credential.js";
 
@@ -73,11 +74,25 @@ createSession(token: string, createdAt: number, expiresAt: number, label?: strin
     ).run(token, createdAt, expiresAt, label ?? null);
   }
 
-getSession(token: string): { token: string; createdAt: number; expiresAt: number } | undefined {
-    const row = this.db.prepare(`SELECT token, created_at, expires_at FROM auth_sessions WHERE token = ?`).get(token) as
-      | { token: string; created_at: number; expires_at: number }
+getSession(token: string) {
+    // The read-only update gateway can still be serving the previous schema.
+    const row = this.db.prepare("SELECT * FROM auth_sessions WHERE token = ?").get(token) as
+      | { created_at: number; expires_at: number; last_active_at?: number | null }
       | undefined;
-    return row && { token: row.token, createdAt: row.created_at, expiresAt: row.expires_at };
+    return row && { token, createdAt: row.created_at, expiresAt: row.expires_at, lastActiveAt: row.last_active_at };
+  }
+
+  recordActivity(token: string, now: number, label: string) {
+    this.db.prepare("UPDATE auth_sessions SET last_active_at = ?, device_label = ? WHERE token = ?").run(now, label, token);
+  }
+
+  listSessions(now: number, createdAfter: number) {
+    const rows = this.db.prepare(`SELECT token, created_at AS createdAt, last_active_at AS lastActiveAt, device_label AS label
+      FROM auth_sessions WHERE expires_at > ? AND created_at > ?
+      ORDER BY coalesce(last_active_at, created_at) DESC`).all(now, createdAfter) as
+      Array<{ token: string; createdAt: number; lastActiveAt: number | null; label: string | null }>;
+    // Session tokens are random secrets. Only their one-way identifiers leave the server.
+    return rows.map(row => ({ ...row, id: createHash("sha256").update(row.token).digest("hex") }));
   }
 
 refreshSession(token: string, expiresAt: number) {

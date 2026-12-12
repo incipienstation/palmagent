@@ -279,7 +279,9 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
       enrollToken: (authorization: string) => write(() => client.auth["enroll-token"].$post({ json: { authorization } })),
       passkeys: () => read(() => client.auth.passkeys.$get()).then(result => result.passkeys),
       removePasskey: (authorization: string, credentialId: string) => write(() => client.auth.passkeys.remove.$post({ json: { authorization, credentialId } }), false, true),
-      logoutAll: (authorization: string) => write(() => client.auth["logout-all"].$post({ json: { authorization } }), false, true),
+      devices: () => read(() => client.auth.devices.$get()).then(result => result.devices),
+      revokeDevices: (authorization: string, action: import("@palmagent/shared").DeviceAction) =>
+        write(() => client.auth.devices.revoke.$post({ json: { authorization, action } })).then(result => result.devices),
     },
     push: {
       key: () => read(() => client.push.key.$get()),

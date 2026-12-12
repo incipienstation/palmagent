@@ -1,3 +1,4 @@
+import { deviceLabel } from "./device-label.js";
 import { guardSessionStream } from "./session-stream.js";
 import type { ApiErrorResponse } from "@palmagent/shared/http";
 import { MESSAGE_PROTOCOL_HEADER, MESSAGE_PROTOCOL_VERSION, TURN_CONTROL_HEADER, TURN_CONTROL_VERSION } from "@palmagent/shared/http";
@@ -23,7 +24,7 @@ export function authenticate({ auth, config }: HttpRuntime & { auth: SessionAcce
       if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.header("origin") !== auth.origin) {
         return c.json({ error: "Same-origin request required" }, 403);
       }
-      if (!publicRoute && !auth.verifySession(token)) return c.json({ error: "unauthorized" }, 401);
+      if (!publicRoute && !auth.verifySession(token, deviceLabel(c.req.header("user-agent")))) return c.json({ error: "unauthorized" }, 401);
     }
     await next();
     if (auth.enabled && c.res.body && c.res.headers.get("content-type")?.startsWith("text/event-stream")) {

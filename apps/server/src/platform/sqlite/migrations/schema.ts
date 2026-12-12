@@ -143,6 +143,10 @@ export function migrateSchema(db: Database.Database) {
     `);
     db.transaction(() => {
       const sessionCols = db.pragma("table_info(auth_sessions)") as { name: string }[];
+      if (!sessionCols.some(column => column.name === "device_label")) {
+        db.exec("ALTER TABLE auth_sessions ADD COLUMN device_label TEXT");
+        db.exec("ALTER TABLE auth_sessions ADD COLUMN last_active_at INTEGER");
+      }
       if (!sessionCols.some(column => column.name === "login_method")) {
         db.exec("ALTER TABLE auth_sessions ADD COLUMN login_method TEXT NOT NULL DEFAULT 'passkey'");
       }

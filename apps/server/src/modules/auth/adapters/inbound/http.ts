@@ -1,13 +1,14 @@
+import { deviceLabel } from "../../../../platform/http/device-label.js";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
-import { GitHubLoginStartSchema, AuthenticationSchema, RegistrationSchema, RegisterOptionsSchema, ReauthenticationOptionsSchema, AuthorizationSchema, RemovePasskeySchema } from "@palmagent/shared/requests";
+import { GitHubLoginStartSchema, AuthenticationSchema, RegistrationSchema, RegisterOptionsSchema, ReauthenticationOptionsSchema, AuthorizationSchema, RevokeDevicesSchema, RemovePasskeySchema } from "@palmagent/shared/requests";
 import type { AuthCredentials, IssuedToken } from "../../domain/session.js";
 const CHALLENGE_COOKIE_NAME = "wa_chal";
 import { jsonBody } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
 
 export function authCredentials(c: Context, cookieName: string): AuthCredentials {
-  return { sessionToken: getCookie(c, cookieName), challengeId: getCookie(c, CHALLENGE_COOKIE_NAME) };
+  return { deviceLabel: deviceLabel(c.req.header("user-agent")), sessionToken: getCookie(c, cookieName), challengeId: getCookie(c, CHALLENGE_COOKIE_NAME) };
 }
 function applyToken(c: Context, name: string, token: IssuedToken) {
   setCookie(c, name, token.value, { path: "/", httpOnly: true, secure: true, sameSite: "Lax", maxAge: token.maxAge });
@@ -83,6 +84,11 @@ export function authRoutes({ auth, config }: Pick<HttpDependencies, "auth" | "co
       auth.removePasskey(credentials(c), input.authorization, input.credentialId);
       applyToken(c, config.cookieName, { value: "", maxAge: 0 });
       return c.json({ ok: true }, 200);
+    })
+    .get("/devices", c => c.json({ devices: auth.listDevices(credentials(c)) }, 200))
+    .post("/devices/revoke", jsonBody(RevokeDevicesSchema), c => {
+      const { authorization, action } = c.req.valid("json");
+      return c.json({ devices: auth.revokeDevices(credentials(c), authorization, action) }, 200);
     })
     .post("/logout-all", jsonBody(AuthorizationSchema), c => {
       auth.logoutAll(credentials(c), c.req.valid("json").authorization);
