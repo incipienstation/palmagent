@@ -96,7 +96,7 @@ test("send stays separate from waiting turns through acknowledgment and navigati
   const queue = page.getByRole("region", { name: "Message queue", exact: true });
   await expect(pending).toContainText("Immediate delivery");
   await expect(pending).not.toContainText("Sending…");
-  await expect(queue).toContainText("Queue · 1");
+  await expect(queue.getByRole("button", { name: /^Queued message / })).toHaveCount(1);
   await expect(queue).not.toContainText("Immediate delivery");
   // Exercise responsive layout on the same pending state; acknowledgment and
   // navigation semantics do not need a second viewport-specific execution.
@@ -109,7 +109,7 @@ test("send stays separate from waiting turns through acknowledgment and navigati
   delayed.release();
   await expect(page.getByRole("textbox")).toBeEnabled();
   await expect(pending).not.toContainText("Sending…");
-  await expect(queue).toContainText("Queue · 1");
+  await expect(queue.getByRole("button", { name: /^Queued message / })).toHaveCount(1);
   await assertViewportLocked(page);
 
   task.messageQueue = accepted;
@@ -121,7 +121,7 @@ test("send stays separate from waiting turns through acknowledgment and navigati
   task.messageQueue = { ...accepted, revision: 3, messages: [message] };
   await send(page, "t-run", { type: "tasks", tasks: [task] });
   await expect(pending).toHaveCount(0);
-  await expect(queue).toContainText("Queue · 1");
+  await expect(queue.getByRole("button", { name: /^Queued message / })).toHaveCount(1);
 });
 
 for (const mode of ["send", "queue"] as const) test(`${mode} delivery problems stay outside Queue and dismissal rolls back`, async ({ page }) => {
@@ -164,7 +164,7 @@ test("sending a queued message moves it immediately and restores its position on
   await page.getByRole("button", { name: "Send now", exact: true }).last().click();
   await expect(page.getByRole("status", { name: "Pending message" })).toContainText(message.text);
   await expect(page.getByRole("button", { name: "Queued message 1: Following turn" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Message queue", exact: true })).toContainText("Queue · 1");
+  await expect(page.getByRole("button", { name: /^Queued message / })).toHaveCount(1);
   delayed.release();
   await expect(page.getByRole("status", { name: "Pending message" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Queued message 1: Queued original" })).toBeVisible();

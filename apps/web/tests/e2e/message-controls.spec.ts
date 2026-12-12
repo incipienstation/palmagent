@@ -73,7 +73,8 @@ for (const keyboard of [false, true]) test(`queue editing saves in place and res
   if (keyboard) await page.getByRole("textbox").press("Control+Enter");
   else await page.getByRole("button", { name: "Add to queue" }).click();
   await page.getByRole("textbox").fill("Unsent ordinary draft");
-  await hold(page, page.getByRole("button", { name: /Queued message 1:/ }));
+  if (keyboard) await hold(page, page.getByRole("button", { name: /Queued message 1:/ }));
+  else await page.getByRole("button", { name: "Actions for queued message 1" }).tap();
   await page.getByRole("button", { name: "Edit prompt", exact: true }).click();
   await expect(page.getByRole("textbox")).toHaveValue("Original queued prompt");
   await page.getByRole("textbox").fill("Edited queued prompt");
