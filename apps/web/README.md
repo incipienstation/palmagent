@@ -22,12 +22,6 @@ focus rings with Palmagent's theme colors, system font and mobile control sizes.
 scale is unchanged. When refreshing components, merge the visual changes and retain
 Back handling, non-modal menus, drawer scrolling, composer refs and draft continuity.
 
-Local Markdown images are served through the authenticated task image endpoint. Files must
-be inside the conversation's registered working directory, or the registered Codex session's
-generated-image directory. Put review captures in the task workspace before linking them;
-paths in an unrelated temporary directory are unavailable. Supported previews are PNG, JPEG,
-GIF and WebP up to 5 MiB, with real-path and symlink containment checks.
-
 ## Run
 
 ```bash
@@ -105,15 +99,16 @@ node apps/web/scripts/run-e2e.mjs --grep 'draft'  # from the repository root
 
 ## Features
 
-Open the navigation menu for Tasks, Spaces, Routines, Usage, recent tasks, and
-Settings. New task stays available at the bottom of the drawer and task list.
-Focused screens retain Back; the task title opens session details.
+Navigation includes Tasks, Spaces, Routines, Terminals, Agents, recent tasks and
+Settings. Use **New task** at the bottom of the drawer or **+** beside task search.
+The root route (`#/`) opens the task list on mobile and the composer on desktop.
+See [desktop session navigation](../../docs/USER-GUIDE.md#switch-sessions-on-desktop)
+and [Back behavior](../../docs/NAVIGATION.md).
 
-1. **Dispatch** (`#/new`) — pick/register a repo and type in the bottom composer.
-   Focusing it reveals the model/effort summary; tap it to configure the agent,
-   model, effort, permission, worktree isolation, and optional title. The + menu
-   offers Camera and Photos. Send creates the task via `POST /api/tasks`.
-2. **Tasks** (`#/`) — a shared SSE stream supplies live task snapshots and changes.
+1. **Dispatch** (`#/new`) — [choose a Space and coding account](../../docs/USER-GUIDE.md#start-a-chat).
+   The composer offers model, effort, permission and worktree settings where supported.
+   The **+** menu offers Camera, Photos, Videos and Files. Send creates the task via `POST /api/tasks`.
+2. **Tasks** (`#/tasks`) — a shared SSE stream supplies live task snapshots and changes.
    On a phone, switch between **Status** and **Space** to regroup the current results.
    On desktop, response requests appear above the Space groups. Use a row's **⋮ → Rename**
    to change its session name. Open **Spaces** to search connected folders or add a Space.
@@ -121,9 +116,9 @@ Focused screens retain Back; the task title opens session details.
    virtualized event log (coalesced assistant deltas, tool calls/results, and turn results),
    composer Send/Stop controls, and an editable persistent queue.
    See [Message controls](#message-controls) for delivery and editing. Cancel and Archive
-   remain in the task menu. Tap the header title for session configuration, pull requests,
-   and shell handoff;
-   the task status and local-control notices remain visible in the conversation.
+   remain in the task menu. Open **Task actions → Session details** for session
+   configuration, pull requests and supported shell handoffs. The task status and
+   local-control notices remain visible in the conversation.
 4. **Session usage** — Session footers for Claude and Codex show remaining context as a circular
    gauge and percentage beside account allowances. **Usage details** shows the
    latest reported used/total tokens, its timestamp, and **Compact context**.
@@ -257,34 +252,26 @@ In the image viewer, **Download image** saves local previews and conversation
 attachments in their original format. Local previews retain their filename;
 images without one use `image` plus the format extension. External images offer
 **Open original image** so you can save them using the browser.
-Relative paths resolve from the task's working directory; absolute paths and local
-`file:` URLs work only inside that directory, including after resolving symlinks.
-Local previews support PNG, JPEG, GIF, and WebP up to 5 MB. SVG and files outside
-the working directory are not served. Keep generated previews in the task directory
-to display them. The file must still exist when viewed; previews are not archived
-or cached for offline use. Missing or unsupported images display their description.
+The authenticated task image endpoint checks for a saved copy keyed by message
+and path before reading the original. See [conversation previews](../../docs/USER-GUIDE.md#conversation-previews)
+for capture timing, supported formats, size limits and session output directories.
+Relative paths resolve from the task's working directory. All local image paths,
+including absolute paths and `file:` URLs, must remain inside that directory or
+the registered session output directory after symlink resolution. SVG files and
+unrelated temporary paths are excluded. Missing or unsupported images display
+their description. The app does not cache previews for offline use.
 
-Settings groups device preferences separately from installation settings. Appearance and
-output detail change directly in the overview; Spaces and Updates open their own screens.
+Settings groups device preferences separately from installation settings. Appearance
+changes directly in the overview. Space settings and Updates open their own screens.
 Back returns to the overview without losing a folder draft.
 
-The session transcript collects background work and progress commentary inside Activity.
-Expand Activity to inspect the steps and open a progress message to read it in full;
-collapsed Activity shows only the work summary, without a progress text preview.
-Commentary identified after streaming moves into Activity once its phase arrives.
-Partial and final answers stay in the conversation. Execution records exposes the original events.
-
-Account allowance and reset countdowns stay visible. Usage details shows
-the additional provider-specific quota windows.
-
-Compact Activity summaries load tool inputs and outputs from REST only when expanded. Live
-events continue over SSE. Individual tool failures stay inside Activity with a failure count
-in its summary. Run errors have one expandable notice per run; earlier errors use neutral
+See [Read a conversation](../../docs/USER-GUIDE.md#read-a-conversation) for progress
+classification and access to the original execution records. Collapsed Activity
+shows the summary or running step. Individual tool failures appear on their steps.
+Run errors have one expandable notice per run. Earlier errors use neutral
 styling after a follow-up or a successful terminal result. This preserves the diagnostic
 record without claiming that every cause was resolved.
-Questions, approval requests, final answers, and images stay visible. Older messages and
-providers without explicit progress/final metadata retain their prose; the client does not
-guess which text is safe to fold.
+Questions, approval requests, final answers and reply images stay visible.
 
 ## How it talks to the backend
 
@@ -442,9 +429,8 @@ needs a device check with a new notification after the updated worker activates.
 ## Message controls
 
 The conversation's task menu groups Pin and Rename, session tools, and lifecycle
-actions separately. **Compact context** is available for an idle Codex session,
-or through an exact `/compact` message. It summarizes the model's earlier context;
-it is separate from the Compact output display setting. A first-use explanation
+actions separately. [Compact context](../../docs/MESSAGES.md#context-compaction)
+summarizes earlier context in eligible Claude and Codex sessions. A first-use explanation
 appears before starting. The input area shows progress and offers Retry on failure;
 successful compaction leaves a small record in the conversation. Drafts, attachments,
 and the reader's scroll position remain in place, and drafts stay editable while
@@ -465,7 +451,7 @@ previews expand above the action row, with long drafts scrolling inside the inpu
 Model and effort open Configure for idle Send and queued messages; an active Send
 uses the running turn's settings. Camera and Photos use the existing image limits.
 
-Tap Send to deliver the draft to the current run, or start a run when idle.
+Tap Send to request delivery to the current run where supported, or start a run when idle.
 Hold Send to open the Send/Queue toggle. Selecting a mode does not submit; tap
 again to send. Queue applies to the current draft and resets after submission.
 Send shows the message immediately in the conversation. An inline Working label
@@ -477,13 +463,13 @@ remain available separately from this waiting state. Queue lists only waiting tu
 Send now moves a queued message into the conversation immediately and restores
 its queue position if the action fails. Unconfirmed or rejected delivery keeps
 recovery controls beside the affected message.
-Hold a queued message for Edit prompt, Send now, and Remove from queue. Editing
-uses the composer while preserving the ordinary text and attachment draft.
-The editor renews a server hold; after a disconnected editor's hold expires,
-the saved prompt can run and stale edits cannot overwrite it.
+Holding a queued message opens the same [queue actions](../../docs/MESSAGES.md#queue-and-editing)
+as its **…** menu. Editing uses the composer while preserving the ordinary text
+and attachment draft.
 
-Long press opens controls after 450 ms; scrolling and pointer cancellation
-cancel it. Right-click and Arrow Down expose the same actions. Supported
+Long press opens controls after 450 ms. Scrolling a containing panel or cancelling
+the pointer cancels the hold. A streaming transcript can scroll independently.
+Right-click and Arrow Down expose the same actions. Supported
 browsers vibrate briefly when a menu opens or the delivery mode changes;
 visual feedback remains available when vibration is unavailable.
 
