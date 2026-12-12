@@ -8,7 +8,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { FieldDescription } from "@/components/ui/field";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SelectItem } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Pending } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSignOut } from "../auth/useSignOut";
@@ -88,39 +87,35 @@ function SettingsPanels({ section, link }: {
   return <>
     <Pane active={section === "general"}>
       <SettingsPanel aria-label="General settings">
-        <SettingsGroup label="Account"><SettingsCard>{link("security", ShieldCheck)}<Separator />{link("accounts", UsersRound)}</SettingsCard></SettingsGroup>
+        <SettingsGroup label="Account"><SettingsCard divided>{link("security", ShieldCheck)}{link("accounts", UsersRound)}</SettingsCard></SettingsGroup>
         <SettingsGroup label="On this device">
-          <SettingsCard>
+          <SettingsCard divided>
             <PreferenceSelect label="Appearance" icon={SunMoon} value={theme} options={{ system: "System", light: "Light", dark: "Dark" }} onChange={setTheme} />
-            <Separator />
             <PreferenceSelect label="Send message with" icon={CornerDownLeft} value={shortcut} options={{ "modifier-enter": "Cmd/Ctrl + Enter", enter: "Enter" }} onChange={setShortcut}>
               Send <span className="sr-only">message </span>with
             </PreferenceSelect>
             <VoiceAccountSetting />
-            <Separator />
             <PushToggle />
           </SettingsCard>
         </SettingsGroup>
         <SettingsGroup label="Installation">
-          <SettingsCard>
-            {link("base-branches", GitBranch)}<Separator />
-            {link("spaces", FolderSearch)}<Separator />
-            {link("updates", ArrowUpCircle)}<Separator />
+          <SettingsCard divided>
+            {link("base-branches", GitBranch)}
+            {link("spaces", FolderSearch)}
+            {link("updates", ArrowUpCircle)}
             {link("metrics", Activity, sharing?.available ? (sharing.pendingDisclosure ? "Review" : sharing.enabled ? "On" : "Off") : undefined)}
           </SettingsCard>
         </SettingsGroup>
         <SettingsGroup label="Experimental">
-          <SettingsCard>
+          <SettingsCard divided>
             <SettingsSwitchRow icon={Sparkles} label="Pinky" id={pinkyId}
               checked={pinky} onCheckedChange={setPinky} aria-describedby={pinkyId + "-description"}>
               <FieldDescription id={pinkyId + "-description"}>A room for project reminders and agent threads.</FieldDescription>
             </SettingsSwitchRow>
-            <Separator />
             <SettingsSwitchRow icon={Gamepad2} label="Arcade mode" id={arcadeId}
               checked={enabled} onCheckedChange={setEnabled} aria-describedby={arcadeId + "-description"}>
               <FieldDescription id={arcadeId + "-description"}>Auto-open games</FieldDescription>
             </SettingsSwitchRow>
-            <Separator />
             <SettingsSwitchRow icon={AudioLines} label="Shake to dictate" id={shakeId}
               checked={shake.enabled} disabled={shake.status === "requesting"}
               onCheckedChange={value => void shake.setEnabled(value)}

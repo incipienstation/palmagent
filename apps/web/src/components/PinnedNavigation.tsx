@@ -1,7 +1,8 @@
 import { NavigationEntry, NavigationSection } from "./NavigationSection";
+import { sessionDescription, SessionIcon } from "./SessionIcon";
 import { TaskTitle } from "./TaskTitle";
 import { useRef, useState, type DragEvent } from "react";
-import type { TaskState } from "@palmagent/shared";
+import type { Repo, TaskState } from "@palmagent/shared";
 import { ArrowDown, ArrowUp, GripVertical, MoreVertical } from "lucide-react";
 import { taskTitle } from "../lib/task-title";
 import { cn } from "../lib/utils";
@@ -10,11 +11,12 @@ import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 
 type Destination = { id: string; placement: "before" | "after" };
-export function PinnedNavigation({ tasks, activeId, onNavigate }: {
+export function PinnedNavigation({ tasks, allPins = tasks, repos, activeId, onNavigate }: {
+  allPins?: TaskState[]; repos?: Map<string, Repo>;
   tasks: TaskState[]; activeId?: string; onNavigate: (id: string) => void;
 }) {
   const mutations = useTaskMutations();
-  const busy = tasks.some(task => mutations.get(task.taskId)?.pending);
+  const busy = allPins.some(task => mutations.get(task.taskId)?.pending);
   const dragging = useRef<string | null>(null);
   const [destination, setDestination] = useState<Destination | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -22,7 +24,7 @@ export function PinnedNavigation({ tasks, activeId, onNavigate }: {
   const clearDrag = () => { dragging.current = null; setDestination(null); };
   const move = async (id: string, target: Destination) => {
     setAnnouncement("");
-    if (await moveTaskPin(tasks, id, target.id, target.placement)) setAnnouncement("Pinned chat order saved.");
+    if (await moveTaskPin(allPins, id, target.id, target.placement)) setAnnouncement("Pinned chat order saved.");
   };
   const dropTarget = (event: DragEvent<HTMLDivElement>, id: string): Destination => {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -52,8 +54,8 @@ export function PinnedNavigation({ tasks, activeId, onNavigate }: {
         clearDrag();
         void move(id, target);
       }}>
-      <NavigationEntry current={activeId === task.taskId} className="flex-1"
-        aria-description={tasks.length > 1 ? "Drag to reorder, or use the reorder menu." : undefined}
+      <NavigationEntry current={activeId === task.taskId} className={cn("flex-1", tasks.length > 1 && "cursor-grab")}
+        {...sessionDescription(task, repos, tasks.length > 1)}
         draggable={tasks.length > 1 && !busy}
         onDragStart={event => {
           dragging.current = task.taskId;
@@ -62,7 +64,8 @@ export function PinnedNavigation({ tasks, activeId, onNavigate }: {
         }}
         onDragEnd={clearDrag}
         onClick={() => onNavigate(task.taskId)}>
-        <GripVertical data-icon="inline-start" className="cursor-grab" /><span className="truncate"><TaskTitle task={task} /></span>
+        {repos ? <SessionIcon task={task} /> : <GripVertical data-icon="inline-start" />}
+        <span className="truncate"><TaskTitle task={task} /></span>
       </NavigationEntry>
       {tasks.length > 1 && <DropdownMenu open={menuTaskId === task.taskId} onOpenChange={open => {
         setMenuTaskId(current => open ? task.taskId : current === task.taskId ? null : current);

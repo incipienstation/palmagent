@@ -41,15 +41,18 @@ async function pressBack(page: Page) {
   }));
   await page.clock.runFor(50);
 }
+function home(page: Page) {
+  return page.getByRole("heading", { name: (page.viewportSize()?.width ?? 0) >= 768 ? "New task" : "Tasks", exact: true });
+}
 async function rootWithClock(page: Page) {
   await fakeStandalone(page);
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
+  await expect(home(page)).toBeVisible();
   await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
 }
 async function expectFreshHint(page: Page) {
-  await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
+  await expect(home(page)).toBeVisible();
   await expect(exitHint(page)).toContainText("Press back again to exit");
   expect(await page.evaluate(guardMarker)).toBe("floor");
 }

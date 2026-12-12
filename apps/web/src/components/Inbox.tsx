@@ -3,7 +3,7 @@ import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
 import { useToastObstacle } from "../hooks/useToastObstacle";
-import { isActiveTaskStatus, needsTaskAttention, type Repo, type TaskState, type TaskStatus } from "@palmagent/shared";
+import { isActiveTaskStatus, type Repo, type TaskState, type TaskStatus } from "@palmagent/shared";
 import { Archive, Check, ChevronRight, Inbox as InboxIcon, Search, Folder, FolderOpen, GitPullRequest, Pin, Plus } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -16,13 +16,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ListSearch } from "./ListSearch";
 import { cn } from "@/lib/utils";
 import { compactActivityTime } from "../format";
-import { compareTasks } from "@/lib/task-order";
+import { compareTasks, groupTasks, matchesTask, needsResponse } from "@/lib/task-order";
 import { taskTitle } from "@/lib/task-title";
 import { statusLabel, statusSection } from "@/lib/status";
 import type { ConnState } from "../hooks/useInbox";
 import { useRepos } from "../hooks/useRepos";
 
 import { goBackTo, navigate } from "../router";
+import { useAppNavigation } from "./AppNavigation";
 import { AppBar, AppShell, ReconnectStatus } from "./AppShell";
 import { StatusBadge } from "./chips";
 import { SpaceDetails, TaskFilterChips, TaskFilters, taskFilterDirectories, type TaskFilter } from "./SpaceTools";
@@ -56,12 +57,6 @@ const GROUP_ORDER: InboxStatus[] = [
 ];
 function taskPriority(task: TaskState): number {
   return GROUP_ORDER.indexOf(task.sessionControl && (task.sessionControl.owner === "local" || task.sessionControl.owner === "returning") ? "local" : task.status);
-}
-// Match the displayed state: local or disconnected sessions cannot be answered here.
-function needsResponse(task: TaskState): boolean {
-  const control = task.sessionControl;
-  return needsTaskAttention(task.status) && (!control || control.owner === "palmagent"
-    || control.owner === "shared" && control.connection === "connected");
 }
 type Grouping = "status" | "space";
 const groupingPreference = "pref:mobile-task-grouping";
@@ -294,13 +289,7 @@ export const InboxView = memo(function InboxView({
   const mutations = useTaskMutations();
   const archiving = [...mutations.values()].some(change => change.hidden && change.pending);
   const toastObstacle = useToastObstacle();
-  const [desktop, setDesktop] = useState(() => window.matchMedia("(min-width: 768px)").matches);
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 768px)");
-    const update = () => setDesktop(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
+  const desktop = useAppNavigation()?.desktop;
   // Project (repo) lookup for the cards. The task snapshot carries only repoId;
   // we join the human-friendly name client-side. If a task references a repo we
   // don't have yet (registered since the last fetch), refetch once — `tried`
@@ -334,20 +323,11 @@ export const InboxView = memo(function InboxView({
   const filtered = scoped.filter(task =>
     (!repoId || directory === "all" || taskDirectoryFor(task, repos) === directory)
     && (statusFilter === "all" || (statusFilter === "local" ? task.sessionControl && (task.sessionControl.owner === "local" || task.sessionControl.owner === "returning") : task.status === statusFilter))
-    && (!search || `${taskTitle(task)} ${task.prompt} ${repos.get(task.repoId)?.name ?? ""}`.toLocaleLowerCase().includes(search)));
+    && matchesTask(task, repos, search));
   const clearSearch = () => { setQuery(""); searchInput.current?.focus(); };
   const groups = new Map<string, TaskState[]>();
-  const attentionTasks: TaskState[] = [];
-  const pinnedTasks: TaskState[] = [];
-  for (const task of filtered) {
-    if (mode === "desktop" && needsResponse(task)) {
-      attentionTasks.push(task);
-      continue;
-    }
-    if (task.pinnedAt !== undefined) {
-      pinnedTasks.push(task);
-      continue;
-    }
+  const { attention: attentionTasks, pinned: pinnedTasks, recent } = groupTasks(filtered, mode === "desktop");
+  for (const task of recent) {
     let key = task.repoId;
     if (mode === "status") key = mobileStatus(task);
     if (mode === "scoped") key = GROUP_ORDER[taskPriority(task)];
@@ -390,7 +370,8 @@ export const InboxView = memo(function InboxView({
   return (
     <ReposContext.Provider value={repos}>
       <AppShell wide>
-        <AppBar title={repoId ? selectedName : "Tasks"} back={!!repoId} onBack={() => goBackTo("/spaces")}
+        <AppBar title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
+          onBack={() => goBackTo(repoId ? "/spaces" : "/")}
           conn={mobileHome ? undefined : conn}>
           {!loading && <TaskFilters {...filters} />}
           {space ? <SpaceDetails key={space.id} repo={space} /> : <IconButton aria-label="Open Spaces" onClick={() => navigate("/spaces")}><Folder /></IconButton>}
@@ -420,7 +401,7 @@ export const InboxView = memo(function InboxView({
               <EmptyState
                 icon={search ? Search : InboxIcon}
                 title={search ? "No matching tasks" : directory !== "all" || statusFilter !== "all" ? "No tasks match these filters" : "No tasks yet"}
-                subtitle={search ? "Try another title or part of a prompt in this scope." : "Start a task and track it here."}
+                subtitle={search ? "Try a title, prompt, Space, or agent name." : "Start a task and track it here."}
                 action={search ? { label: "Clear search", onClick: clearSearch } : directory !== "all" || statusFilter !== "all" ? { label: "Clear filters", onClick: () => { setDirectory("all"); setStatusFilter("all"); } } : missingSpace ? { label: "Open Spaces", onClick: () => navigate("/spaces") } : undefined}
               />
             ) : (

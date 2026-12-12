@@ -82,6 +82,15 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   const [pickerOpen, setPickerOpen] = useUpdateState("dispatch:picker", false);
   const [error, setError] = useState("");
   const att = useImageAttachments(setError, imagesKey);
+  function restoreDraft(textKey: string, imageKey: string) {
+    const text = peekActionState<string>(textKey) ?? readDraft(textKey);
+    const images = peekActionState<InputAttachment[]>(imageKey);
+    if (!text && !images?.length) return false;
+    if (text) setPrompt(text);
+    if (images?.length) att.setImages(images);
+    clearDraft(textKey, imageKey);
+    return true;
+  }
   const checkedPinkyDrafts = useRef(false);
   useEffect(() => {
     if (!enabled || !pinkyRoom || submission || !loaded || checkedPinkyDrafts.current) return;
@@ -89,15 +98,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     if (prompt || att.images.length) return;
     // Restore one pre-global draft per visit. Keep any others until their turn.
     for (const id of new Set([lastRepoId || "unassigned", ...registered.keys()])) {
-      const textKey = "draft:pinky-prompt:" + id;
-      const attachmentKey = "images:#/pinky:" + id;
-      const text = peekActionState<string>(textKey) ?? readDraft(textKey);
-      const images = peekActionState<InputAttachment[]>(attachmentKey);
-      if (!text && !images?.length) continue;
-      if (text) setPrompt(text);
-      if (images?.length) att.setImages(images);
-      clearDraft(textKey, attachmentKey);
-      break;
+      if (restoreDraft("draft:pinky-prompt:" + id, "images:#/pinky:" + id)) break;
     }
   }, [enabled, pinkyRoom, submission, loaded, lastRepoId, registered, prompt, att.images]);
   const [conflictingSpace, setConflictingSpace] = useState<string>();
@@ -116,13 +117,19 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     }
   }, [repoId]);
   useEffect(() => {
-    // Preserve a pre-Spaces update checkpoint as one draft, including images.
-    if (enabled && !pinky && loaded && (!repoId || repos.some(repo => repo.id === repoId))
-      && (legacyPrompt || legacyImages.length) && !prompt && !att.images.length) {
-      setPrompt(legacyPrompt); att.setImages(legacyImages);
-      setLegacyPrompt(""); setLegacyImages([]);
+    if (!enabled || pinky || !loaded || (repoId && !repos.some(repo => repo.id === repoId))) return;
+    if (!submission && !prompt && !att.images.length && !skills.length) {
+      // Preserve a pre-Spaces update checkpoint as one draft, including images.
+      if (legacyPrompt || legacyImages.length) {
+        setPrompt(legacyPrompt); att.setImages(legacyImages);
+        setLegacyPrompt(""); setLegacyImages([]);
+      } else if (repoId && !lastRepoId && repoId === initialRepoId) {
+        // Opening New task from a conversation can assign the first Space
+        // without going through the picker. Carry only the unassigned draft.
+        restoreDraft("draft:dispatch-prompt:unassigned", "images:#/new:unassigned");
+      }
     }
-    if (enabled && !pinky && loaded && repos.some(repo => repo.id === repoId)) saveRepoId(repoId);
+    if (repoId) saveRepoId(repoId);
   }, [enabled, loaded, repoId]);
   function selectSpace(value: string, replace = false, saved = false) {
     if (value === repoId) return;

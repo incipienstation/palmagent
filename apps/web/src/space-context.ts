@@ -1,4 +1,4 @@
-import { needsTaskAttention } from "@palmagent/shared";
+import { needsResponse } from "./lib/task-order";
 import type { Repo, TaskState } from "@palmagent/shared";
 
 export const spacePath = (repoId: string) => `/spaces/${encodeURIComponent(repoId)}`;
@@ -29,7 +29,7 @@ export function spaceActivities(tasks: readonly TaskState[]): Map<string, SpaceA
     let activity = spaces.get(task.repoId);
     if (!activity) { activity = { latest: 0, attention: 0, running: 0, queued: 0 }; spaces.set(task.repoId, activity); }
     activity.latest = Math.max(activity.latest, task.lastActivityAt);
-    if (needsTaskAttention(task.status)) activity.attention++;
+    if (needsResponse(task)) activity.attention++;
     if (task.status === "running") activity.running++;
     if (task.status === "queued") activity.queued++;
   }
