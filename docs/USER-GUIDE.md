@@ -362,6 +362,12 @@ and **Send now** reaches the active turn. **Queue** waits for the turn to finish
 Only dispatched sessions are connected. Existing dispatched previews connect automatically
 when their original server is available.
 
+If you resumed an idle Task directly in the Codex terminal, run **dispatch** there
+to bring later turns into the same Task. Palmagent matches its last reply to a
+completed Codex turn before importing the continuation. If dispatch fails, keep
+the terminal open and check the error. The existing Task may still show an older
+conversation.
+
 For connected sessions, **Show terminal command** opens another client on that same
 server without releasing Palmagent control. Model and permission settings remain managed
 by Codex. If the connection drops, Palmagent preserves the conversation and draft and

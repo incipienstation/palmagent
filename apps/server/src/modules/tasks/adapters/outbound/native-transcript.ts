@@ -11,7 +11,7 @@ const changed = () => new Error("Native transcript changed before the synchroniz
  * only appended records need further line splitting. An unfinished preview never advances.
  */
 export function scanTranscript(path: string, task: TaskState, previous: Checkpoint | undefined,
-  preview: boolean, consume: (row: RecordValue) => void): Checkpoint {
+  preview: boolean, consume: (row: RecordValue) => void | "stop"): Checkpoint {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     const stat = fstatSync(fd);
@@ -24,6 +24,7 @@ export function scanTranscript(path: string, task: TaskState, previous: Checkpoi
     let identityError: unknown;
     let cursor = 0, position = 0, length = 0;
     let parts: Buffer[] = [];
+    let stopped = false;
     const accept = () => {
       for (const part of parts) hash.update(part);
       cursor += length;
@@ -38,7 +39,7 @@ export function scanTranscript(path: string, task: TaskState, previous: Checkpoi
             const row = JSON.parse(text) as RecordValue;
             identity ??= task.agent === "codex" ? row.type === "session_meta" ? row.payload : undefined
               : row.sessionId === task.sessionId && row.cwd ? row : undefined;
-            if (cursor > from) consume(row);
+            if (cursor > from) stopped = consume(row) === "stop";
           } catch (error) {
             if (cursor > from) throw error;
             identityError ??= error;
@@ -47,13 +48,13 @@ export function scanTranscript(path: string, task: TaskState, previous: Checkpoi
       }
       parts = []; length = 0;
     };
-    while (position < stat.size) {
+    while (!stopped && position < stat.size) {
       const chunk = Buffer.allocUnsafe(Math.min(64 * 1024, stat.size - position));
       const count = readSync(fd, chunk, 0, chunk.length, position);
       if (!count) throw changed();
       position += count;
       let start = 0;
-      while (start < count) {
+      while (!stopped && start < count) {
         if (identity && cursor < from && length === 0) {
           const end = Math.min(count, start + from - cursor);
           hash.update(chunk.subarray(start, end));

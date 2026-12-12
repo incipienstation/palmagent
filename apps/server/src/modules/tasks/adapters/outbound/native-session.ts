@@ -55,11 +55,27 @@ export function locateSession(agent: AgentKind, sessionId: string, cwd: string, 
   return path;
 }
 
-export function checkpointSession(task: TaskState): SessionControl {
+export function checkpointSession(task: TaskState, afterMessageId?: string): SessionControl {
   const home = task.sessionControl?.home ?? nativeHome(task.agent);
   const transcript = locateSession(task.agent, task.sessionId!, task.worktreePath!, home);
-  const checkpoint = scanTranscript(transcript, task, undefined, false, () => {});
+  // A direct resume has no shell handoff cursor. Stop at the end of the
+  // matched turn, leaving all later records for the normal preview importer.
+  let turnId: string | undefined, afterTurnId: string | undefined;
+  const checkpoint = scanTranscript(transcript, task, undefined, false, row => {
+    if (!afterMessageId || row.type !== "event_msg") return;
+    const event = row.payload;
+    if (event?.type === "item_completed" && event.item?.type === "AgentMessage" && event.item.id === afterMessageId) {
+      turnId = event.turn_id;
+    }
+    if (turnId && event?.type === "task_complete" && event.turn_id === turnId) {
+      afterTurnId = turnId;
+      return "stop";
+    }
+  });
+  if (afterMessageId && !afterTurnId) throw new Error("Cannot match the last Palmagent reply to a completed Codex turn. History was not synchronized.");
   return { owner: "local", home, transcript, ...checkpoint,
+    ...(afterTurnId ? { afterTurnId, sharedHistory: "provider" as const } : {}),
+    authoredPrompt: task.sessionControl?.authoredPrompt,
     accountId: task.sessionControl?.accountId, accountName: task.sessionControl?.accountName };
 }
 
@@ -78,6 +94,13 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
     if (task.agent === "codex" && row.type === "event_msg") {
       // Legacy rollouts emit image_generation_end. Paginated rollouts keep the completed turn item.
       const item = row.payload?.type === "item_completed" ? row.payload.item : undefined;
+      // Direct resumes have completed turn items. Raw user response records
+      // also include injected context that was never typed in the terminal.
+      if (control.afterTurnId && item?.type === "UserMessage") {
+        const text = item.content?.filter((part: { type: string }) => part.type === "text")
+          .map((part: { text: string }) => part.text).join("\n");
+        if (text) emit("status", { subtype: "followup", text, source: "local" });
+      }
       const generated = row.payload?.type === "image_generation_end" ? row.payload
         : item?.type === "ImageGeneration" || (item?.type === "Extension" && item.kind === "image_gen.generation") ? item : undefined;
       if (generated) {
@@ -116,7 +139,7 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
     if (!message || !["user", "assistant"].includes(message.role)) return;
     const content = Array.isArray(message.content) ? message.content : [{ type: "text", text: message.content }];
     const text = content.filter((b: Record<string, any>) => ["text", "input_text", "output_text"].includes(b.type) && typeof b.text === "string").map((b: Record<string, any>) => b.text).join("\n");
-    if (text && message.role === "user") emit("status", { subtype: "followup", text, source: "local" });
+    if (text && message.role === "user" && !control.afterTurnId) emit("status", { subtype: "followup", text, source: "local" });
     if (text && message.role === "assistant") {
       const phase = task.agent === "codex"
         ? message.phase === "commentary" ? "progress" : message.phase === "partial_answer" ? "partial" : message.phase === "final_answer" ? "final" : undefined
@@ -139,6 +162,8 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
   });
   if (preview && checkpoint.cursor === 0) return { control, events };
   const next: SessionControl = { ...control, ...checkpoint, error: undefined };
+  // Once a preview advances, keep its cursor even if the shared server comes online.
+  if (next.afterTurnId && next.cursor > control.cursor) next.sharedHistory = "transcript";
   if (!preview) { next.owner = "palmagent"; delete next.waitPid; delete next.waitIdentity; }
   return { control: next, events };
 }

@@ -193,6 +193,8 @@ export interface SessionControl {
   connection?: "connected" | "reconnecting";
   sharedHistory?: "provider" | "transcript";
   sharedSocket?: string;
+  /** Last complete turn already recorded by Palmagent before a direct Codex resume. */
+  afterTurnId?: string;
   /** Retain an observed hook stop when native history only replays normal completion. */
   stoppedHook?: { turnId: string; message: string };
 }

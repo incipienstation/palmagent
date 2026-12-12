@@ -37,7 +37,11 @@ the identified session. Do not end or kill the current CLI automatically.
    only when the exact active native CLI PID is known. For a non-default instance,
    pass `--data-dir "<instance-state-directory>"` using its known installation binding.
    Local and service provider homes must match; do not copy credentials to fix a mismatch.
-3. If dispatch returns a terminal, report its title, ID and Task or Space. **Type here**
+3. Check the exit status first. On failure, say **dispatch failed**, include the
+   error, and explain that the latest local turns may be missing in Palmagent.
+   An existing Task, link, idle status, or Palmagent ownership cannot confirm
+   synchronization. Never present any of them as a successful dispatch.
+4. If dispatch returns a terminal, report its title, ID and Task or Space. **Type here**
    continues the same Claude run. Otherwise report the returned task ID and connection result. When the command reports
    `Session connected`, follow-up is available in Palmagent without closing the terminal.
    Both clients share the existing session; Send now reaches its active turn.
@@ -49,7 +53,8 @@ the identified session. Do not end or kill the current CLI automatically.
    follow-up becomes available after the local writer exits and synchronization succeeds.
    Do not describe a preview as an active connection.
 
-A failed identity, directory, or transcript check leaves local ownership in place.
+A direct Codex resume can reconnect to an idle Task when Palmagent can verify
+the last completed turn. Older servers may reject this as already controlled.
 Keep the reported error and diagnose it within the requested scope. Do not edit
 native transcripts or Palmagent's database to force a transfer through. Shared
 clients must use the same app-server; never resume the thread in a second app-server

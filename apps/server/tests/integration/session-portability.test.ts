@@ -1,3 +1,5 @@
+import { sharedCodexServer } from "../support/codex-shared-server.js";
+import { sessionCommand } from "../../src/composition/cli-commands.js";
 import { createTaskService } from "../../src/composition/task-service.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -233,6 +235,57 @@ test("large native histories synchronize beyond 64 MiB and retain append, previe
   try { writeSync(fd, Buffer.from("y"), 0, 1, checkpoint.cursor - 10); }
   finally { closeSync(fd); }
   assert.throws(() => synchronizeSession(f.task), /before the synchronization cursor/);
+});
+
+test("direct Codex resume rejects an unverified boundary, then imports only later turns into the same Task", { skip: process.platform !== "linux" }, async t => {
+  const f = setup(t);
+  const { connector, thread, target: { home } } = await sharedCodexServer(t, { paginated: true });
+  const state = join(f.dir, "state"), db = new Db(join(state, "palmagent.db"));
+  f.defer(() => db.close());
+  const originalHome = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = home;
+  f.defer(() => { if (originalHome === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = originalHome; });
+  const transcript = join(home, "sessions", `rollout-${id}.jsonl`);
+  mkdirSync(dirname(transcript));
+  writeFileSync(transcript, readFileSync(f.transcript));
+  const taskId = f.task.taskId;
+  db.insertRepo({ id: f.task.repoId, name: "fixture", path: f.cwd, vcs: "none", defaultBaseRef: "", createdAt: 1 });
+  db.insertTask({ ...f.task, sessionControl: { ...f.task.sessionControl!, home, owner: "palmagent", transcript: "" } });
+  db.appendAgentEvents(taskId, [{ taskId, agent: "codex", kind: "assistant_text", ts: 1, payload: { messageId: "reply", text: "Already saved" } }]);
+  const native = nativeWriterFixture(db);
+  native.sharedSocket = () => join(state, "native.sock");
+  const service = createTaskService(db, new Hub(), new ProcessSupervisor(1), new InProcessBackend(), new WorktreeManager(), createAttachmentStorage(db), new LocalRepositoryPaths(), native, new NodeIdentifierGenerator());
+  service.sharedSessions = connector;
+  await service.init();
+  f.defer(() => service.beginShutdown());
+  const socket = await startSessionControl(state, service);
+  f.defer(() => closeControl(socket));
+  const writer = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { argv0: "codex", stdio: "ignore" });
+  await once(writer, "spawn");
+  f.defer(() => stopWriter(writer));
+  const dispatch = () => sessionCommand(["dispatch", "--agent", "codex", "--session-id", id, "--data-dir", state, "--cwd", f.cwd, "--wait-pid", String(writer.pid)]);
+  const printed = t.mock.method(console, "log", () => {});
+  await assert.rejects(dispatch(), /Session dispatch failed.*Cannot match/);
+  assert.equal(db.getTask(taskId)?.sessionControl?.owner, "palmagent");
+  assert.equal(printed.mock.calls.length, 0);
+
+  const completed = (type: string, fields = {}) => line({ type: "event_msg", payload: { type, turn_id: "saved", ...fields } });
+  appendFileSync(transcript, completed("item_completed", { item: { type: "AgentMessage", id: "reply" } }) +
+    completed("task_complete") + line(message("codex", "user", "Injected context")) +
+    line(message("codex", "user", "Later prompt")) +
+    completed("item_completed", { turn_id: "turn-1", item: { type: "UserMessage", content: [{ type: "text", text: "Later prompt" }] } }));
+  const boundary = checkpointSession(service.getTask(taskId), "reply");
+  const preview = synchronizeSession({ ...f.task, sessionControl: boundary }, { preview: true });
+  assert.deepEqual(preview.events.map(e => e.payload), [{ subtype: "followup", source: "local", text: "Later prompt" }]);
+  thread.id = id; thread.cwd = f.cwd;
+  thread.turns.unshift({ id: "saved", status: "completed", items: [{ type: "agentMessage", id: "reply", text: "Already saved" }] });
+  thread.turns[1].items[0].content[0].text = "Later prompt";
+  thread.turns[1].items.push({ type: "agentMessage", id: "new", text: "Later reply" });
+  await dispatch();
+  assert.match(printed.mock.calls[0].arguments[0], /Session connected as task-1/);
+  assert.equal(service.listTasks().length, 1);
+  assert.deepEqual(db.eventsAfterSeq(taskId, 0).map(row => (row.event.payload as { text?: string }).text).filter(Boolean),
+    ["Already saved", "Later prompt", "Later reply"]);
 });
 
 test("handoff persists ownership; socket dispatch previews a live writer and transfers exactly once across restart", { skip: process.platform !== "linux" }, async (t) => {
