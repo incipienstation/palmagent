@@ -34,16 +34,19 @@ Choose an icon on the left to see its list beside the current view. **Tasks**
 opens a new task composer. Select a chat in the sidebar to resume it, or choose
 **All tasks** to use filters, browse by Space, or find archived tasks.
 
+Use **↑** and **↓** to move through a sidebar list and **Enter** to select a row.
+The compose button sits above the list in **Tasks** and **Pinky**. With the
+sidebar closed, use the compose button in the conversation header.
+
 Questions and approvals you can answer appear under **Needs you**. A pinned chat
 moves there temporarily and returns to its saved position once answered.
 
 In a desktop conversation or the new task composer, press **Ctrl+K** (**⌘K** on
 Mac) to search active tasks, even with the sidebar closed. Search by title, prompt,
 Space, or agent. Chats with the same title show their Space and, when needed,
-the agent or last activity time. Use the arrow keys and
-**Enter** to open a conversation and focus its message box. **Escape** clears the
-search and returns focus. A sidebar opened by the shortcut closes again after a
-selection or cancellation.
+the agent or last activity time. Press **Enter** to open a result and focus its
+message box. **Escape** clears the search and returns focus. A sidebar opened by
+the shortcut closes again after a selection or cancellation.
 
 Choose **Search all tasks** to include archived tasks. Returning to the sidebar
 keeps your search and reading position. With the search cleared, **All tasks**
@@ -74,8 +77,9 @@ active Space on your first visit. Choose **All Spaces** for the activity overvie
 or **Add Space** to connect another folder. With the sidebar closed, the folder
 button in **All tasks** opens the full Space list.
 
-Spaces with the same name show a short folder qualifier. Full folder paths and
-**Terminals** are available in each Space's details.
+In the Spaces sidebar, **Enter** opens the first search result and **Escape**
+clears the search. Spaces with the same name show a short folder qualifier.
+Full folder paths and **Terminals** are available in each Space's details.
 
 A Space includes all of its Worktree tasks. Use **Filters** inside the Space to
 narrow the list to a Worktree or status. Filtering changes the list, not the

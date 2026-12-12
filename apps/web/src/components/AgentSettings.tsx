@@ -49,12 +49,10 @@ function SettingSelect({ label, value, choices, onChange }: {
     <Select value={value} onValueChange={v => v && onChange(v)}>
       <SelectTrigger id={id} className="min-w-0"><SelectValue /></SelectTrigger>
       <SelectContent align="end" className="max-w-[var(--radix-select-content-available-width)]">
-        <SelectGroup>{choices.map((choice, index) => {
+        <SelectGroup>{choices.map(choice => {
           const name = choice.value === DEFAULT_OPTION ? "Default" : choice.label;
-          const descriptionId = choice.description ? `${id}-description-${index}` : undefined;
           return <SelectItem key={choice.value} value={choice.value} textValue={name}
-            aria-describedby={descriptionId} className="wrap-anywhere"
-            description={choice.description && <span id={descriptionId}>{choice.description}</span>}>
+            className="wrap-anywhere" description={choice.description}>
             {name}{choice.danger && <span className="text-destructive"> · High risk</span>}
           </SelectItem>;
         })}</SelectGroup>

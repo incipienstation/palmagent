@@ -2,7 +2,12 @@
 
 Open **Terminals** from navigation, choose a Space, and press **New terminal**.
 Within a Task, choose **Open terminal** from Task actions. A Task shell starts in
-its worktree; a Space shell starts in the repository directory.
+its worktree. A Space shell starts in the repository directory.
+
+To switch terminals, select a row in the desktop sidebar. On a phone, with the
+sidebar closed, or inside a conversation, use the picker at the top of the terminal.
+Matching labels show the Space and, when needed, the terminal’s start time.
+Resizing keeps the same terminal selected.
 
 Desktop shows the conversation and terminal together. Mobile switches between
 them and provides Ctrl+C, Tab, Esc, and arrow keys above the safe area.

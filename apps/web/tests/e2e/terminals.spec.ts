@@ -46,6 +46,27 @@ for (const layout of ["mobile"]) {
   });
 }
 
+test("same-named terminals keep their target when switching between the sidebar and picker", async ({ page }) => {
+  const terminals = ["sample-app", "infra-tools"].map((name, index) => ({
+    id: index ? "fffcf71c-b92a-43f0-b67d-308b63dcfec9" : id, repoId: index ? "repo-infra" : "repo-app",
+    title: "Shell", initialCwd: "/projects/" + name, state: "exited", createdAt: 1, protocol: 1,
+  }));
+  await page.route("**/api/terminals", route => route.fulfill({ json: { terminals, capabilities: { available: true, persistent: true } } }));
+  await page.setViewportSize({ width: 960, height: 720 });
+  await page.goto("/#/terminals");
+  const sidebar = page.getByRole("complementary");
+  const picker = page.getByRole("combobox", { name: "Select terminal" });
+  await sidebar.getByRole("button", { name: /Shell.*infra-tools/ }).click();
+  await expect(picker).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(picker).toContainText("infra-tools");
+  await picker.click();
+  await expect(page.getByRole("option", { name: /Shell.*infra-tools/, selected: true })).toBeVisible();
+  await page.getByRole("option", { name: /Shell.*sample-app/ }).click();
+  await page.setViewportSize({ width: 960, height: 720 });
+  await expect(sidebar.getByRole("button", { name: /Shell.*sample-app/ })).toHaveAttribute("aria-current", "page");
+});
+
 test("empty global terminals asks for a concrete Space before creation", async ({ page }) => {
   const requests: { target: unknown }[] = [];
   const repos = ["team-a", "team-b"].map((team, index) => ({

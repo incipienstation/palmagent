@@ -83,9 +83,11 @@ function SelectItem({
   description,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Item> & { description?: React.ReactNode }) {
+  const descriptionId = React.useId();
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
+      aria-describedby={description ? descriptionId : undefined}
       className={cn(
         // min-h-11: thumb-sized rows — the native <select> popup this replaces
         // was the main "janky UI" complaint.
@@ -104,7 +106,7 @@ function SelectItem({
         // the trigger stays compact; the description sits beside it (dropdown only).
         <span className="flex min-w-0 flex-col gap-0.5">
           <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-          <span className="text-[12px] leading-snug whitespace-normal text-muted-foreground">
+          <span id={descriptionId} className="text-xs leading-snug whitespace-normal text-muted-foreground">
             {description}
           </span>
         </span>

@@ -12,6 +12,24 @@ function waitFor(video: HTMLVideoElement, event: "loadeddata" | "seeked"): Promi
   });
 }
 
+// A media event can fire before drawImage has a frame. Subscribe before loading
+// or seeking so we don't miss the single frame a paused video presents.
+async function waitForFrame(video: HTMLVideoElement, event: "loadeddata" | "seeked"): Promise<void> {
+  if (typeof video.requestVideoFrameCallback !== "function") return waitFor(video, event);
+  let callback: number | undefined, timer: number | undefined;
+  const presented = new Promise<void>(resolve => {
+    callback = video.requestVideoFrameCallback(() => resolve());
+  });
+  try {
+    await waitFor(video, event);
+    // A background tab or a seek within the same frame may skip presentation.
+    await Promise.race([presented, new Promise<void>(resolve => { timer = window.setTimeout(resolve, 250); })]);
+  } finally {
+    if (callback !== undefined) video.cancelVideoFrameCallback(callback);
+    clearTimeout(timer);
+  }
+}
+
 /** Preserve the original while preparing bounded, timestamped visual input locally. */
 export async function videoToAttachment(file: File | Blob): Promise<InputAttachment> {
   if (!isVideoMediaType(file.type)) throw new Error("Supported video formats: MP4, WebM, and MOV.");
@@ -19,7 +37,7 @@ export async function videoToAttachment(file: File | Blob): Promise<InputAttachm
   const video = document.createElement("video"), url = URL.createObjectURL(file);
   video.muted = true; video.playsInline = true; video.preload = "auto";
   try {
-    const loaded = waitFor(video, "loadeddata"); video.src = url; await loaded;
+    const loaded = waitForFrame(video, "loadeddata"); video.src = url; await loaded;
     const duration = video.duration;
     if (!Number.isFinite(duration) || duration <= 0 || !video.videoWidth || !video.videoHeight) throw new Error("This file does not contain a playable video.");
     const canvas = document.createElement("canvas"), scale = Math.min(1, 1568 / Math.max(video.videoWidth, video.videoHeight));
@@ -31,8 +49,10 @@ export async function videoToAttachment(file: File | Blob): Promise<InputAttachm
     const frames: NonNullable<InputAttachment["video"]>["frames"] = [];
     for (let index = 0; index < count; index++) {
       const timestamp = count === 1 ? 0 : index * Math.max(0, duration - Math.min(0.1, duration / 2)) / (count - 1);
-      // Seek even at zero: loadeddata can precede the first drawable MOV frame.
-      const seeked = waitFor(video, "seeked"); video.currentTime = timestamp; await seeked;
+      if (index > 0 || typeof video.requestVideoFrameCallback !== "function") {
+        const seeked = waitForFrame(video, "seeked"); video.currentTime = timestamp; await seeked;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.8));
       if (!blob) throw new Error("Video frame preparation failed.");

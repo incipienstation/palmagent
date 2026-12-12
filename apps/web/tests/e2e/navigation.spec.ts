@@ -122,6 +122,7 @@ test.describe("desktop navigation", () => {
     const message = page.getByRole("textbox", { name: "Message", exact: true });
     await expect(sidebar).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New task", exact: true })).toHaveCount(1);
     await message.fill("Keep this desktop draft");
     const original = await message.elementHandle();
     const bounds = (await message.boundingBox())!;
@@ -135,6 +136,7 @@ test.describe("desktop navigation", () => {
     const menu = page.getByRole("button", { name: "Open navigation" });
     await expect(menu).toBeFocused();
     await expect(sidebar).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New task", exact: true })).toBeVisible();
     await menu.press("Enter");
     await expect(sidebar.getByRole("button", { name: "Collapse navigation" })).toBeFocused();
     await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -1,6 +1,7 @@
 import { createContext, useContext, type MouseEventHandler, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Gamepad2, PanelLeftClose, Settings, SquarePen, type LucideIcon } from "lucide-react";
+import { NavigationList } from "./NavigationSection";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { ScrollArea } from "./ui/scroll-area";
@@ -13,9 +14,9 @@ export type Destination = {
 // Let a view put its existing selection controls in the dock without a second data owner.
 export const NavigationTarget = createContext<HTMLDivElement | null>(null);
 
-export function NavigationPanel({ children }: { children: ReactNode }) {
+export function NavigationPanel({ children, onCancel }: { children: ReactNode; onCancel?: () => void }) {
   const target = useContext(NavigationTarget);
-  return target && createPortal(children, target);
+  return target && createPortal(<NavigationList className="flex min-h-0 flex-1 flex-col" onCancel={onCancel}>{children}</NavigationList>, target);
 }
 
 function RailButton({ label, icon: Icon, active, attention, onClick }: Destination) {
@@ -31,9 +32,10 @@ function RailButton({ label, icon: Icon, active, attention, onClick }: Destinati
   </Tooltip>;
 }
 
-export function DesktopNavigation({ destinations, logo, collapseRef, settingsRef, onCollapse, onSettings, onNew, onArcade, children }: {
+export function DesktopNavigation({ destinations, logo, collapseRef, settingsRef, onCollapse, onSettings, newAction, onArcade, children }: {
   destinations: Destination[]; logo: ReactNode; collapseRef: Ref<HTMLButtonElement>; settingsRef: Ref<HTMLButtonElement>;
-  onCollapse(): void; onSettings(trigger: HTMLButtonElement): void; onNew?: () => void; onArcade?: MouseEventHandler<HTMLButtonElement>; children: ReactNode;
+  onCollapse(): void; onSettings(trigger: HTMLButtonElement): void;
+  newAction?: { label: string; onClick(): void }; onArcade?: MouseEventHandler<HTMLButtonElement>; children: ReactNode;
 }) {
   const title = destinations.find(item => item.active)?.label ?? "Tasks";
   const collapse = <Button ref={collapseRef} variant="ghost" size="icon" className="rounded-xl" aria-label="Collapse navigation"
@@ -54,9 +56,9 @@ export function DesktopNavigation({ destinations, logo, collapseRef, settingsRef
     {children && <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex h-14 shrink-0 items-center gap-1 pr-2 pl-4">
         <span className="min-w-0 flex-1 truncate text-base font-semibold">{title}</span>
-        {onNew && <Button variant="ghost" size="icon" className="rounded-xl"
-          aria-label="New task" title="New task"
-          onClick={onNew}><SquarePen className="size-4.5" /></Button>}
+        {newAction && <Button variant="ghost" size="icon" className="rounded-xl"
+          aria-label={newAction.label} title={newAction.label}
+          onClick={newAction.onClick}><SquarePen className="size-4.5" /></Button>}
         {collapse}
       </div>
       {children}

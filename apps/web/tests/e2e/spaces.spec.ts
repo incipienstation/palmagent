@@ -275,7 +275,17 @@ test("desktop search stays above the list and resizing preserves the same query 
   await assertViewportLocked(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(sidebar.getByRole("searchbox")).toHaveValue("experiments");
-  await all.getByRole("button", { name: /experiments/ }).click();
+  const match = all.getByRole("button", { name: /experiments/ });
+  await search.press("ArrowDown");
+  await expect(match).toBeFocused();
+  await match.press("Escape");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
+  await search.fill("experiments");
+  await search.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await expect(page).toHaveURL(/#\/spaces$/);
+  await search.press("Enter");
+  await expect(match).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("inbox-content").getByText("Separate Space task", { exact: true })).toBeVisible();
   await sidebar.getByRole("button", { name: "All Spaces", exact: true }).click();
   await expect(sidebar.getByRole("searchbox")).toHaveCount(0);

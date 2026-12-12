@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { Pin, Search } from "lucide-react";
 import { useActionState } from "../action-state";
@@ -7,7 +7,8 @@ import { useListPosition } from "../hooks/useListPosition";
 import { compareTasks, matchesTask, needsResponse } from "../lib/task-order";
 import { sessionDescription, sessionQualifiers, SessionIcon, SessionLabel } from "./SessionIcon";
 import { navigate } from "../router";
-import { NavigationEntry, NavigationSearch, NavigationSection } from "./NavigationSection";
+import { NavigationEntry, NavigationList, NavigationSection } from "./NavigationSection";
+import { SearchField } from "./SearchField";
 import { PinnedNavigation } from "./PinnedNavigation";
 import { Button } from "./ui/button";
 import { ScrollArea } from "./ui/scroll-area";
@@ -128,38 +129,14 @@ export function SessionNavigation({ switching, ...sessions }: Sessions & { switc
     setQuery(value);
     setLimit(pageSize);
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
-      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const input = switching.input.current;
-    const target = event.target;
-    if (!(target instanceof HTMLElement) || !event.currentTarget.contains(target)) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      changeQuery("");
-      switching.cancel();
-      return;
-    }
-    if (target !== input && !target.matches("[data-navigation-entry]")) return;
-    const enter = event.key === "Enter" && target === input;
-    if (!enter && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-navigation-entry]"));
-    const index = rows.findIndex(row => row === target);
-    const next = event.key === "ArrowUp" ? (index < 0 ? rows.length - 1 : index - 1) : index + 1;
-    const row = rows[next];
-    if (next === -1) input?.focus();
-    row?.focus();
-    if (enter) row?.click();
-  };
-
-  return <div ref={list} className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
-    <NavigationSearch input={switching.input} label="Search sessions" placeholder="Search active tasks"
-      clearLabel="Clear session search" query={query} onChange={changeQuery} shortcut />
+  return <NavigationList ref={list} className="flex min-h-0 flex-1 flex-col"
+    onCancel={() => { changeQuery(""); switching.cancel(); }}>
+    <SearchField inputRef={switching.input} label="Search sessions" placeholder="Search active tasks"
+      clearLabel="Clear session search" value={query} onChange={changeQuery} compact shortcut className="mx-3 mb-1 shrink-0" />
     {needle && <Button variant="ghost" size="sm" className="mx-3 justify-start rounded-xl text-muted-foreground"
       onClick={() => openAllTasks(true)}><Search data-icon="inline-start" />Search all tasks</Button>}
     <ScrollArea className="flex-1" contentClassName="pb-3" viewportProps={{ ref: viewport }}>
       <SessionRows {...sessions} limit={limit} needle={needle} onNavigate={switching.openSession} onMore={() => setLimit(limit + pageSize)} />
     </ScrollArea>
-  </div>;
+  </NavigationList>;
 }

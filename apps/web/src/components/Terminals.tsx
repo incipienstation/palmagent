@@ -1,4 +1,8 @@
-import { NavigationEntry } from "./NavigationSection";
+import { NavigationEntry, NavigationLabel } from "./NavigationSection";
+import { useAppNavigation } from "./AppNavigation";
+import { duplicateLabels } from "../lib/duplicate-labels";
+import { spaceLabel } from "../space-context";
+import { compactActivityTime } from "../format";
 import { NavigationPanel } from "./DesktopNavigation";
 import { Pending, Spinner } from "@/components/ui/spinner";
 import { onTerminalsChanged } from "../terminal-events";
@@ -25,6 +29,8 @@ import { useUpdateState } from "../update-state";
 const terminalStateLabels = { starting: "Starting", running: "Running", closing: "Closing", exited: "Exited", lost: "Stopped" };
 
 export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; repoId?: string; onClose?: () => void }) {
+  const navigation = useAppNavigation();
+  const docked = !onClose && navigation?.desktopSidebar;
   const terminalOperations = useTerminalOperations();
   const { repos } = useRepos();
   const scope = "terminals:" + (taskId ?? repoId ?? "all");
@@ -81,6 +87,11 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     return () => { live = false; generation.current++; off(); document.removeEventListener("visibilitychange", foreground); };
   }, [refresh]);
   const active = terminals.find(t => t.id === selected);
+  const now = Date.now();
+  const terminalLabel = (t: TerminalSession) => t.state === "running" ? t.title : t.title + " · " + terminalStateLabels[t.state];
+  const labels = duplicateLabels(terminals, t => t.id, terminalLabel,
+    t => spaceLabel(t.repoId, repos), t => compactActivityTime(t.createdAt, { now }));
+  const terminalName = (t: TerminalSession) => [terminalLabel(t), labels.get(t.id)].filter(Boolean).join(" · ");
   useEffect(() => {
     if (loaded && renameDraft && renameDraft.id !== selected) setRenameDraft(null);
   }, [loaded, selected, renameDraft, setRenameDraft]);
@@ -125,14 +136,15 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     <SelectTrigger aria-label="Terminal Space">
       <SelectValue placeholder="Choose a Space" />
     </SelectTrigger>
-    <SelectContent><SelectGroup><SelectItem value="__all__">All spaces</SelectItem><SpaceSelectOptions repos={repos} /></SelectGroup></SelectContent>
+    <SelectContent><SelectGroup><SelectItem value="__all__">All Spaces</SelectItem><SpaceSelectOptions repos={repos} /></SelectGroup></SelectContent>
   </Select>;
   return <section className="flex h-full min-w-0 flex-1 flex-col bg-background" aria-label="Terminals">
     {!onClose && <NavigationPanel>
       {terminals.map(t => <NavigationEntry key={t.id} current={selected === t.id}
-        disabled={busy} onClick={() => setSelected(t.id)} title={t.title} aria-description={terminalStateLabels[t.state]}>
+        disabled={busy} onClick={() => setSelected(t.id)} title={t.title} aria-description={terminalStateLabels[t.state]}
+        className={labels.has(t.id) ? "min-h-12" : undefined}>
         <TerminalIcon className="text-muted-foreground" />
-        <span className="truncate">{t.title}</span>
+        <NavigationLabel detail={labels.get(t.id)}>{t.title}</NavigationLabel>
         {t.state !== "running" && <span className="ml-auto text-xs text-muted-foreground">{terminalStateLabels[t.state]}</span>}
       </NavigationEntry>)}
       {!terminals.length && <p role="status" className="p-2 text-sm text-muted-foreground">
@@ -147,11 +159,24 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
       transparent
       compactHeader
     >
-
-        <Select value={selected} onValueChange={setSelected} disabled={!terminals.length || busy}>
-          <SelectTrigger className="min-w-0 flex-1 border-0 bg-transparent shadow-none" aria-label="Select terminal"><SelectValue placeholder={loaded ? "No terminal yet" : "Select terminal"} /></SelectTrigger>
-          <SelectContent><SelectGroup>{terminals.map(t => <SelectItem key={t.id} value={t.id}>{t.title}{t.state !== "running" ? ` · ${terminalStateLabels[t.state]}` : ""}</SelectItem>)}</SelectGroup></SelectContent>
-        </Select>
+        {docked ? <span className="min-w-0 flex-1 truncate px-3 text-sm">
+          {active ? terminalName(active) : "Terminals"}
+        </span> : <Select value={selected} onValueChange={setSelected} disabled={!terminals.length || busy}>
+          <SelectTrigger className="min-w-0 flex-1 gap-1 border-0 bg-transparent px-2 shadow-none" aria-label="Select terminal"
+            aria-description={active && terminalName(active)}>
+            <SelectValue placeholder={loaded ? "No terminal yet" : "Select terminal"}>
+              {active && labels.has(active.id)
+                ? <NavigationLabel detail={labels.get(active.id)}>{active.title}</NavigationLabel>
+                : undefined}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent className="max-w-[calc(100vw-1rem)]"><SelectGroup>
+            {terminals.map(t => <SelectItem key={t.id} value={t.id} textValue={terminalName(t)} className="wrap-anywhere">
+              {terminalLabel(t)}
+              {labels.has(t.id) && <span className="block text-xs text-muted-foreground">{labels.get(t.id)}</span>}
+            </SelectItem>)}
+          </SelectGroup></SelectContent>
+        </Select>}
         <IconButton aria-label="New terminal" disabled={!canCreate} onClick={() => void create()}>{creating && !showCreate ? <Spinner /> : <Plus />}</IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><IconButton ref={actionsButton} aria-label="Terminal actions" disabled={busy}><MoreHorizontal /></IconButton></DropdownMenuTrigger>

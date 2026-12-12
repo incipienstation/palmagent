@@ -6,13 +6,14 @@ import { toast } from "./ui/toaster";
 import { readUpdateSnapshot, useUpdateState } from "../update-state";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DiscoveredRepo, FsListResponse, Repo, ValidateRepoPathResponse } from "@palmagent/shared";
-import { ArrowUp, ChevronLeft, Ellipsis, Folder, FolderSearch, GitBranch, Keyboard, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowUp, ChevronLeft, Ellipsis, Folder, FolderSearch, GitBranch, Keyboard, RefreshCw, Trash2 } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, IconButton } from "@/components/ui/button";
 import {
   Drawer,
   DrawerBody,
+  DrawerCloseButton,
   DrawerContent,
   DrawerHeaderRow,
   DrawerDescription,
@@ -23,6 +24,7 @@ import {
 import { RemoveSpaceDialog } from "./RemoveSpaceDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { SearchField } from "./SearchField";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -143,6 +145,7 @@ function SpaceActions({ repo, onRequestRemove }: {
 
 export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const actionTrigger = useRef<HTMLButtonElement | null>(null);
   const [removeTarget, setRemoveTarget] = useState<Repo | null>(null);
   const browser = useRepositoryBrowserOperations();
@@ -321,25 +324,14 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
             >
               <RefreshCw className={scanning ? "motion-safe:animate-spin" : undefined} />
             </IconButton>
-            <IconButton ref={closeRef} onClick={onClose} aria-label="Close">
-              <X />
-            </IconButton>
+            <DrawerCloseButton ref={closeRef} />
           </DrawerHeaderRow>
           <DrawerDescription className="sr-only">
             Connect a discovered folder, browse folders, or enter a path manually.
           </DrawerDescription>
           {mode === "search" && (
-            <Input
-              type="search"
-              placeholder="Search folders…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              inputMode="search"
-              enterKeyHint="search"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-            />
+            <SearchField inputRef={searchRef} label="Search folders" placeholder="Search folders…"
+              clearLabel="Clear folder search" value={query} onChange={setQuery} />
           )}
         </DrawerHeader>
 
