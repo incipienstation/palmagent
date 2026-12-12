@@ -2,6 +2,7 @@ import { Pending } from "@/components/ui/spinner";
 import { AssistantMessage, UserBubble } from "./ChatMessage";
 export { UserBubble } from "./ChatMessage";
 import { PinkyChatActions, PinkyQuickReply } from "./PinkyQuickReply";
+import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
 import { PinkyMessage } from "./PinkyMessage";
 import { pinkyReplyTarget, readPinkyReply, legacyPinkyCaption } from "@palmagent/shared";
 import { ConversationContent } from "./ConversationDetails";
@@ -17,6 +18,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  Ellipsis,
   type LucideProps,
   Terminal,
   Wrench,
@@ -140,7 +142,7 @@ function MachineryLine({
   );
 }
 
-type TranscriptRow = { key: string; seq: number; content?: ConversationContentRef; revision?: number } & (
+type TranscriptRow = { key: string; seq: number; timeBreak?: number; content?: ConversationContentRef; revision?: number } & (
   | { type: "prompt"; text: string; skills?: TaskState["skills"]; authoredText?: boolean }
   | { type: "delivery"; delivery: PendingMessage }
   | { type: "approval"; controls: ApprovalControls }
@@ -166,6 +168,8 @@ export function ConversationRecord({ taskId, row, onImageLoad, roomMessage = fal
     const target = pinkyReplyTarget(row.item, legacy);
     return <PinkyMessage self={target?.role === "user"} target={target} parent={row.item.kind === "assistant_text" ? row.item.replyTo : readPinkyReply(payload(row.item).replyTo)}>{content}</PinkyMessage>;
   }
+  if (chat && row.type === "failure") return <RunFailureSummary failure={row} />;
+  if (chat && row.type === "activity") return null;
   if (row.type === "message" && row.item.kind === "approval_request" && row.approvalDecision) {
     return <ApprovalRequest payload={payload(row.item)} full={JSON.stringify(payload(row.item), null, 2)} decision={row.approvalDecision} />;
   }
@@ -213,7 +217,7 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
     return <QuestionRecord questions={qs} submission={questionSubmission} expanded={raw ? undefined : expanded} onToggle={raw ? undefined : () => toggle(item.key)} />;
   }
 
-  if (item.kind === "approval_request" && !raw) {
+  if (item.kind === "approval_request" && (!raw || pinky)) {
     return <ApprovalRequest payload={payload(item)} full={describeEvent(item.event, { full: true })}
       expanded={expanded} onToggle={() => toggle(item.key)} />;
   }
@@ -248,12 +252,14 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
   );
 });
 
-function RunFailureSummary({ failure, open, toggle, children }: { failure: RunFailure; open: boolean; toggle: () => void; children: ReactNode }) {
+function RunFailureSummary({ failure, open, toggle, children }: { failure: RunFailure; open?: boolean; toggle?: () => void; children?: ReactNode }) {
+  const pinky = useContext(PinkyChatActions);
   const interrupted = runInterrupted(failure);
   const historical = failure.previous || failure.completed;
   const title = failure.previous
     ? interrupted ? "Previous run interrupted" : "Previous run reported an error"
     : failure.completed ? "Earlier errors in this run" : interrupted ? "Run interrupted" : "Run reported an error";
+  if (pinky) return <p role={historical ? undefined : "alert"} className="mb-2 px-2 text-sm text-muted-foreground">{title}</p>;
   return <Trace data-run-failure role={historical ? "group" : "alert"} aria-label={title} className="mb-3">
     <TraceCollapsible open={open} onOpenChange={toggle}>
       <TraceCollapsibleTrigger>
@@ -278,13 +284,14 @@ function HistoryHeader({ context }: { context?: HistoryControls }) {
     : earlier?.status === "error" ? { message: earlier.message, retry: loadEarlier, label: "Retry loading earlier messages" } : undefined;
   const paused = initial?.status === "paused" || earlier?.status === "paused";
   const sentinel = useHistoryPrefetch({ earlier, loadEarlier });
+  const pinky = !!useContext(PinkyChatActions);
   // Keep the first message below the floating toolbar even when no older page
   // remains. The fixed height also avoids anchor shifts as history exhausts.
   return <div data-transcript-top-inset className={cn(
     "relative font-sans",
     error
       ? "flex flex-col items-center gap-1 px-4 pt-[calc(80px+var(--safe-top))] pb-3"
-      : "h-[calc(80px+var(--safe-top))]",
+      : pinky ? "h-3" : "h-[calc(80px+var(--safe-top))]",
   )}>
     <div ref={sentinel} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px" />
     {error ? <>
@@ -348,6 +355,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   onFollowingChange: (following: boolean) => void;
 } & HistoryControls) {
   const { scrollToEnd } = useMessageScroller();
+  const pinky = !!useContext(PinkyChatActions);
   const virtuoso = useRef<VirtuosoHandle>(null);
   // Keep the measured first row for Trace-led histories and their prepend
   // anchors. A long first answer, after any introductory prompt, is an outlier
@@ -612,7 +620,10 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     context={{ ...context, onScrollPosition }}
     itemContent={(_index, row) => <div className="flow-root px-4" data-row-key={row.key}
       data-message-key={row.type === "message" ? row.item.key : row.type === "failure" ? row.failure.key : undefined}>
-      {row.type === "approval" ? <div ref={setApprovalNode}><ApprovalCard {...row.controls} /></div> : row.type === "working" ? <div className="mb-3 py-2"><WorkingLabel /></div> : row.type === "prompt" ? <UserBubble text={row.text} skills={row.skills} authoredText={row.authoredText} /> : row.type === "failure" ?
+      {row.timeBreak !== undefined && <PinkyTime time={row.timeBreak} />}
+      {row.type === "approval" ? <div ref={setApprovalNode}><ApprovalCard {...row.controls} /></div> : row.type === "working" ? pinky
+        ? <div role="status" aria-label="Pinky is working" className="mb-2 w-fit rounded-full bg-muted px-3 py-1 text-muted-foreground"><Ellipsis aria-hidden className="size-6 motion-safe:animate-pulse" /></div>
+        : <div className="mb-3 py-2"><WorkingLabel /></div> : row.type === "prompt" ? <UserBubble text={row.text} skills={row.skills} authoredText={row.authoredText} /> : row.type === "failure" ?
         <RunFailureSummary failure={row.failure} open={row.open} toggle={() => toggleRow(row.failure.key)}>
           <div className="font-mono text-xs">
             {taskId ? <ConversationRecord taskId={taskId} row={row.failure} onImageLoad={followBottom} />
@@ -661,6 +672,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
 export function EventLog({ log, transcript, approval, activeQuestionId, live, blocked = false, initialTask, legacyPinky = false, taskId, worktreePath, delivery, empty, history }: {
   log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; activeQuestionId?: string; live: boolean; blocked?: boolean; initialTask?: TaskState; legacyPinky?: boolean; taskId?: string; worktreePath?: string; delivery?: DeliveryControls; empty?: ReactNode;
 } & HistoryControls) {
+  const pinky = !!useContext(PinkyChatActions);
   // Expansion state survives virtual row unmounting. Activity tracks member keys
   // because a late phase marker can change a group's leading key.
   const following = useRef(true);
@@ -717,7 +729,9 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
     });
     const source = transcript ?? projectConversation(log, live && (activity === "working" || activity === "output"));
     const questions = new Map<string, Extract<TranscriptRow, { type: "message" }>>();
+    let lastTime: number | undefined;
     for (const sourceRow of source) {
+      if (pinky && sourceRow.type === "activity") continue;
       const row = sourceRow.type === "activity" && transcript
         ? { ...sourceRow, live: sourceRow.live && live && (activity === "working" || activity === "output"), preview: live ? sourceRow.preview : undefined } : sourceRow;
       if (row.type === "message") {
@@ -734,7 +748,10 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
         }
         if (row.item.kind === "question" && activeQuestionId && p.requestId === activeQuestionId) continue;
         if (!visible(row.item)) continue;
-        const message = { ...row, key: messageId ? `delivery-${messageId}` : `message-${row.key}`, seq: row.key,
+        const time = pinky ? (row.item.kind === "assistant_text" ? row.item.ts : row.item.event.ts) : undefined;
+        const timeBreak = pinkyTimeBreak(time, lastTime) ? time : undefined;
+        if (time !== undefined) lastTime = time;
+        const message = { ...row, timeBreak, key: messageId ? `delivery-${messageId}` : `message-${row.key}`, seq: row.key,
           delivery: messageId ? messages.get(messageId) : undefined };
         rows.push(message);
         if (row.item.kind === "question" && typeof p.requestId === "string") questions.set(p.requestId, message);
@@ -763,11 +780,12 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
       else rows.push(active);
     }
     const traceIsWorking = rows.some(row => row.type === "activity" && row.activity.live);
-    if (activity === "working" && !traceIsWorking) {
+    const pinkyProgress = pinky && activity === "output" && source.at(-1)?.type === "activity";
+    if ((activity === "working" || pinkyProgress) && !traceIsWorking) {
       rows.push({ key: "working", seq: seq + 2, type: "working" });
     }
     return rows;
-  }, [log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
+  }, [pinky, log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
   const rows = transcriptRows;
   // Initial loading, connection waits, and errors replace only an empty
   // transcript. Keep optimistic messages; a synthetic Working row is not data.

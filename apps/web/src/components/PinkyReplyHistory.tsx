@@ -12,8 +12,7 @@ import { PinkyMessage } from "./PinkyMessage";
 import { UserBubble } from "./ChatMessage";
 import { IconButton, Button } from "./ui/button";
 import { MessageScroller, MessageScrollerContent, MessageScrollerProvider, MessageScrollerViewport } from "./ui/message-scroller";
-
-const dateTime = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
 
 export function PinkyReplyHistory({ taskId, worktreePath, legacy, selected, branch, pending, delivery, history, onClose, busy }: {
   taskId: string; worktreePath?: string; legacy: boolean; selected: PinkyReplyTarget; branch?: PinkyReplyBranch;
@@ -39,10 +38,10 @@ export function PinkyReplyHistory({ taskId, worktreePath, legacy, selected, bran
               {missing && history.earlier.status === "error" && <Button variant="ghost" onClick={history.loadEarlier}>Retry loading earlier replies</Button>}
               {branch?.rows.map(row => {
                 const ts = row.item.kind === "assistant_text" ? row.item.ts : row.item.event.ts;
-                const showDate = ts !== undefined && (lastTime === undefined || ts - lastTime >= 30 * 60_000 || new Date(ts).toDateString() !== new Date(lastTime).toDateString());
+                const showDate = pinkyTimeBreak(ts, lastTime);
                 if (ts !== undefined) lastTime = ts;
                 return <Fragment key={row.key}>
-                  {showDate && <time className="my-3 text-center text-xs text-muted-foreground" dateTime={new Date(ts).toISOString()}>{dateTime.format(ts)}</time>}
+                  {showDate && ts !== undefined && <PinkyTime time={ts} />}
                   <ConversationRecord taskId={taskId} row={row} onImageLoad={() => {}} />
                 </Fragment>;
               })}

@@ -49,8 +49,8 @@ export function UserBubble({ pinky, text, authoredText, imageOnly, meta, skills,
           {previews}
         </div>}
         {(caption || skills?.length || (!photosOnly && items.length > 0)) ? (
-          <Bubble align="end" variant={pinky ? "tinted" : "secondary"} className="max-w-[88%]">
-            <BubbleContent className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <Bubble align="end" variant={pinky ? "default" : "secondary"} className="max-w-[88%]">
+            <BubbleContent className={cn("whitespace-pre-wrap [overflow-wrap:anywhere]", pinky && "py-2")}>
               <SkillChips skills={skills} />
               {caption}
               {!photosOnly && items.length > 0 && <div className="flex flex-wrap gap-2">{previews}</div>}

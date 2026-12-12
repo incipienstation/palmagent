@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { PinkyChatActions } from "./PinkyQuickReply";
+import { PinkyMessage } from "./PinkyMessage";
+import { UserBubble } from "./ChatMessage";
 import { CircleHelp } from "lucide-react";
 import type { AskQuestion, QuestionAnswer } from "@palmagent/shared";
 import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle } from "./ui/trace";
@@ -21,6 +24,18 @@ export function QuestionRecord({ questions = [], submission, expanded, onToggle 
     return { prompt: question.question, answer, options: question.options };
   });
   for (const answer of answers) entries.push({ prompt: answer.question, answer, options: [] });
+  if (useContext(PinkyChatActions)) return <>
+    {entries.map(({ prompt, answer }, i) => {
+      const text = [...(answer?.selected ?? []), answer?.notes].filter(Boolean).join("\n");
+      return <div key={i}>
+        {prompt && <PinkyMessage><p className="whitespace-pre-wrap">{prompt}</p></PinkyMessage>}
+        {text && <PinkyMessage self><UserBubble pinky text={text} /></PinkyMessage>}
+      </div>;
+    })}
+    {response && <PinkyMessage self><UserBubble pinky text={response} /></PinkyMessage>}
+    {submission && !response && !entries.some(({ answer }) => answer?.selected?.length || answer?.notes) &&
+      <p className="mb-2 px-2 text-sm text-muted-foreground">Question skipped</p>}
+  </>;
   const title = entries.length ? `Asked ${entries.length} ${entries.length === 1 ? "question" : "questions"}` : "Question request";
   return <Trace className="mb-3">
     <TraceCollapsible open={expanded ?? localOpen} onOpenChange={onToggle ?? setLocalOpen}>
