@@ -28,6 +28,7 @@ import { AppBar, AppShell, ReconnectStatus } from "./AppShell";
 import { StatusBadge } from "./chips";
 import { SpaceDetails, TaskFilterChips, TaskFilters, taskFilterDirectories, type TaskFilter } from "./SpaceTools";
 import { useActionState } from "../action-state";
+import { sessionSearchScope } from "../session-search";
 import { Alert } from "./ui/alert";
 import { EmptyState } from "./EmptyState";
 import { PrChip, PrSheet } from "./PrChip";
@@ -278,18 +279,22 @@ export const InboxView = memo(function InboxView({
   conn,
   loading,
   onRefresh,
+  sessionSearch,
   repoId,
 }: {
   tasks: TaskState[];
   conn: ConnState;
   loading?: boolean;
   onRefresh: () => Promise<void>;
+  sessionSearch?: boolean;
   repoId?: string;
 }) {
   const mutations = useTaskMutations();
   const archiving = [...mutations.values()].some(change => change.hidden && change.pending);
   const toastObstacle = useToastObstacle();
-  const desktop = useAppNavigation()?.desktop;
+  const navigation = useAppNavigation();
+  const desktop = navigation?.desktop;
+  const openSpaces = () => navigate(navigation?.spacesPath ?? "/spaces");
   // Project (repo) lookup for the cards. The task snapshot carries only repoId;
   // we join the human-friendly name client-side. If a task references a repo we
   // don't have yet (registered since the last fetch), refetch once — `tried`
@@ -305,7 +310,7 @@ export const InboxView = memo(function InboxView({
   }, [tasks, repos, refresh, reposLoading]);
 
   const space = repoId ? repos.get(repoId) : undefined;
-  const scopeKey = repoId ?? "all";
+  const scopeKey = sessionSearch ? sessionSearchScope : repoId ?? "all";
   const [grouping, setGrouping] = useStoredPreference(groupingPreference, readGrouping);
   const mobileHome = !repoId && !desktop;
   const mode = desktop ? (repoId ? "scoped" : "desktop") : (repoId ? "status" : grouping);
@@ -371,10 +376,10 @@ export const InboxView = memo(function InboxView({
     <ReposContext.Provider value={repos}>
       <AppShell wide>
         <AppBar title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
-          onBack={() => goBackTo(repoId ? "/spaces" : "/")}
+          onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={mobileHome ? undefined : conn}>
           {!loading && <TaskFilters {...filters} />}
-          {space ? <SpaceDetails key={space.id} repo={space} /> : <IconButton aria-label="Open Spaces" onClick={() => navigate("/spaces")}><Folder /></IconButton>}
+          {space ? <SpaceDetails key={space.id} repo={space} /> : <IconButton aria-label="Open Spaces" onClick={openSpaces}><Folder /></IconButton>}
         </AppBar>
         {mobileHome && <ReconnectStatus conn={conn} className="px-4 pb-2" />}
         {archiving && <p role="status" className="px-4 py-2 text-xs text-muted-foreground"><Pending>Archiving task…</Pending></p>}
@@ -390,7 +395,7 @@ export const InboxView = memo(function InboxView({
           mobileHome && "[&_[data-radix-scroll-area-viewport]]:scroll-pb-16")} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
           <div data-testid="inbox-content" className={mobileHome ? "pb-16" : "pb-4"}>
             {reposError && <Alert variant="destructive" className="mx-4 mt-3 w-auto">{reposError}<Button variant="outline" onClick={() => void refresh().catch(() => {})}>Retry</Button></Alert>}
-            {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={() => navigate("/spaces")}>Open Spaces</Button></Alert>}
+            {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
             {!loading && (search || statusFilter !== "all" || (repoId && directory !== "all")) && <div className="flex flex-col gap-2 px-4 pt-2">
               <TaskFilterChips {...filters} />
               <p role="status" className="text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "task" : "tasks"} found</p>
@@ -402,7 +407,7 @@ export const InboxView = memo(function InboxView({
                 icon={search ? Search : InboxIcon}
                 title={search ? "No matching tasks" : directory !== "all" || statusFilter !== "all" ? "No tasks match these filters" : "No tasks yet"}
                 subtitle={search ? "Try a title, prompt, Space, or agent name." : "Start a task and track it here."}
-                action={search ? { label: "Clear search", onClick: clearSearch } : directory !== "all" || statusFilter !== "all" ? { label: "Clear filters", onClick: () => { setDirectory("all"); setStatusFilter("all"); } } : missingSpace ? { label: "Open Spaces", onClick: () => navigate("/spaces") } : undefined}
+                action={search ? { label: "Clear search", onClick: clearSearch } : directory !== "all" || statusFilter !== "all" ? { label: "Clear filters", onClick: () => { setDirectory("all"); setStatusFilter("all"); } } : missingSpace ? { label: "Open Spaces", onClick: openSpaces } : undefined}
               />
             ) : (
               <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col max-md:first:mt-0 md:gap-3">

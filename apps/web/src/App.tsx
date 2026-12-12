@@ -71,8 +71,9 @@ function AppInner() {
     : route.name === "usage" ? <UsageView />
     : route.name === "pinky" && !route.fresh ? <PinkyHome />
     : route.name === "task" || route.name === "new" || route.name === "pinky" ? <TaskDetailView pinkyRoom={route.name === "pinky"} pinkyThread={route.name === "task" && route.pinky} pinkyProjects={route.name === "task" && route.pinky ? tasks : undefined} key={route.name !== "task" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
-    : route.name === "spaces" ? <SpacesView tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />
-    : <InboxView key={route.name === "space" ? route.repoId : "all"} repoId={route.name === "space" ? route.repoId : undefined} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />;
+    : route.name === "spaces" || route.name === "space" ? <SpacesView repoId={route.name === "space" ? route.repoId : undefined}
+        all={route.name === "spaces" && route.all} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />
+    : <InboxView sessionSearch={route.name === "inbox" && route.sessionSearch} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />;
   return <AppNavigation route={route} active={active} loading={loading} tasks={tasks} conn={conn}>{view}<TelemetryDisclosure /></AppNavigation>;
 }
 

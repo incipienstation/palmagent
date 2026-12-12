@@ -11,9 +11,9 @@ export { navigate, goBack, goBackTo } from "./navigation";
 //   #/usage             per-agent usage stats
 //   #/enroll/:token     passkey enrollment (host-CLI-minted link)
 export type Route =
-  | { name: "inbox" }
+  | { name: "inbox"; sessionSearch?: true }
   | { name: "pinky"; fresh?: true }
-  | { name: "spaces" }
+  | { name: "spaces"; all?: true }
   | { name: "space"; repoId: string }
   | { name: "terminals"; repoId?: string; taskId?: string }
   | { name: "new"; repoId?: string }
@@ -29,11 +29,13 @@ export const desktopQuery = "(min-width: 768px)";
 function parse(hash: string): Route {
   const path = hash.replace(/^#/, "") || "/";
   if (path === "/" && window.matchMedia(desktopQuery).matches) return { name: "new" };
+  if (path === "/tasks/search") return { name: "inbox", sessionSearch: true };
   if (path === "/tasks") return { name: "inbox" };
   if (path === "/pinky/new") return { name: "pinky", fresh: true };
   const pinky = /^\/pinky\/([^/]+)$/.exec(path);
   if (pinky) return { name: "task", id: decodeURIComponent(pinky[1]), pinky: true };
   if (path === "/pinky") return { name: "pinky" };
+  if (path === "/all-spaces") return { name: "spaces", all: true };
   if (path === "/spaces") return { name: "spaces" };
   const space = /^\/spaces\/(.+)$/.exec(path);
   if (space) return { name: "space", repoId: decodeURIComponent(space[1]) };

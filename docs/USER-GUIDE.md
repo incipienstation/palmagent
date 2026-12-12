@@ -37,10 +37,20 @@ opens a new task composer. Select a chat in the sidebar to resume it, or choose
 Questions and approvals you can answer appear under **Needs you**. A pinned chat
 moves there temporarily and returns to its saved position once answered.
 
-With the **Tasks** sidebar open, press **Ctrl+K** (**⌘K** on Mac) or click
-**Search active tasks**. Search by title, prompt, Space, or agent, including chats
-beyond the first page. Use the arrow keys and **Enter** to open a result.
-**Escape** clears the search. When you return to a chat, you can continue its draft.
+In a desktop conversation or the new task composer, press **Ctrl+K** (**⌘K** on
+Mac) to search active tasks, even with the sidebar closed. Search by title, prompt,
+Space, or agent. Chats with the same title show their Space and, when needed,
+the agent or last activity time. Use the arrow keys and
+**Enter** to open a conversation and focus its message box. **Escape** clears the
+search and returns focus. A sidebar opened by the shortcut closes again after a
+selection or cancellation.
+
+Choose **Search all tasks** to include archived tasks. Returning to the sidebar
+keeps your search and reading position. With the search cleared, **All tasks**
+opens your usual list with its own filters.
+
+On a phone, the navigation drawer shows **Needs you** above pins and recent
+tasks, including questions and approvals from older chats.
 
 ## Spaces
 
@@ -58,8 +68,12 @@ remembers your choice on this device. Search temporarily expands matching groups
 
 In **All tasks** on desktop, **Needs you** and **Pinned** appear above the Space groups. Each Space heading stays in
 view as you scroll its tasks. Use its folder or plus button to open the Space or start a
-task there. Open **Spaces** to search by name or folder, enter a Space, or connect
-another folder with **Add Space**.
+task there. Open **Spaces** to search by name or folder. On desktop, the sidebar
+lists Spaces beside the tasks of the last Space you selected or the most recently
+active Space on your first visit. Choose **All Spaces** for the activity overview
+or **Add Space** to connect another folder. With the sidebar closed, the folder
+button in **All tasks** opens the full Space list.
+
 Spaces with the same name show a short folder qualifier. Full folder paths and
 **Terminals** are available in each Space's details.
 
