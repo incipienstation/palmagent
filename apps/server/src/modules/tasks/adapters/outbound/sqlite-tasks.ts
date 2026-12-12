@@ -343,6 +343,15 @@ acknowledgePinkyReminder(id: string, dueAt: number) {
     return this.db.prepare("UPDATE pinky_reminders SET announced=1 WHERE task_id=? AND due_at=? AND announced=0").run(id, dueAt).changes > 0;
   }
 
+lastAssistantMessageId(id: string): string | undefined {
+    // Never fall back to an older reply across a later prompt or an unidentified reply.
+    const row = this.db.prepare(`SELECT CASE WHEN kind='assistant_text' THEN json_extract(payload_json,'$.messageId') END AS id
+      FROM events WHERE task_id=? AND (kind='assistant_text' OR
+        (kind='status' AND json_extract(payload_json,'$.subtype') IN ('dispatch','followup','steer')))
+      ORDER BY seq DESC LIMIT 1`).get(id) as { id: unknown } | undefined;
+    return typeof row?.id === "string" ? row.id : undefined;
+  }
+
 hasSessionImport(id: string, source: string) {
     return !!this.db.prepare("SELECT 1 FROM session_imports WHERE task_id=? AND source_id=?").get(id, source);
   }

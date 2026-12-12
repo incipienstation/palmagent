@@ -752,27 +752,42 @@ export class TaskService implements PrStatusSink {
 
   handoff(id: string): SessionHandoffResponse {
     const task = this.getTask(id);
+    if (this.needsHandoff(task)) {
+      const control = this.handoffCheckpoint(task);
+      this.pauseForShell(task, control);
+      this.broadcastTask(task.taskId);
+    }
+    return { task, command: this.nativeSession.resumeCommand(task) };
+  }
+
+  private needsHandoff(task: TaskState): boolean {
     if (usesTemporaryCodexThread(task)) throw conflict("Continue this conversation in Pinky.");
     if (task.agent === "antigravity") throw conflict("Shell handoff is unavailable for Antigravity tasks.");
     if (this.retainedTurns) {
-      if (this.nativeAction(task, "handoff") === "resumeCommand") return {task, command: this.nativeSession.resumeCommand(task)};
+      if (this.nativeAction(task, "handoff") === "resumeCommand") return false;
     } else {
-      if (task.sessionControl?.owner === "shared") return { task, command: this.nativeSession.resumeCommand(task) };
-      if (task.sessionControl?.owner === "local") return { task, command: this.nativeSession.resumeCommand(task) };
+      if (task.sessionControl?.owner === "shared") return false;
+      if (task.sessionControl?.owner === "local") return false;
       this.assertSessionOwnership(task);
-      if (this.supervisor.has(id) || !["idle", "failed"].includes(task.status)) throw conflict("Stop the active turn and wait for it to finish before handing off");
+      if (this.supervisor.has(task.taskId) || !["idle", "failed"].includes(task.status)) throw conflict("Stop the active turn and wait for it to finish before handing off");
       if (!task.sessionId) throw conflict("This task has no native session yet");
     }
-    let control: TaskState["sessionControl"];
-    try { control = this.nativeSession.checkpoint(task); } catch (error) { throw conflict(error instanceof Error ? error.message : "Native session is unavailable"); }
+    return true;
+  }
+
+  private handoffCheckpoint(task: TaskState, afterMessageId?: string) {
+    try { return this.nativeSession.checkpoint(task, afterMessageId); }
+    catch (error) { throw conflict(error instanceof Error ? error.message : "Native session is unavailable"); }
+  }
+
+  private pauseForShell(task: TaskState, control: NonNullable<TaskState["sessionControl"]>) {
+    const id = task.taskId;
     if (this.retainedTurns) this.retainedTurns.transaction(() => {
       this.retainedTurns!.queue(id, {kind: "pause"});
       this.metadata.setSessionControl(id, control);
     });
     else { this.messages.pause(id); this.metadata.setSessionControl(id, control); }
     task.sessionControl = control;
-    this.broadcastTask(task.taskId);
-    return { task, command: this.nativeSession.resumeCommand(task) };
   }
 
   private claimImage(task: TaskState, sessionId: string, receipt: string) {
@@ -836,9 +851,19 @@ export class TaskService implements PrStatusSink {
     const { cwd, home, transcript, identity } = this.nativeSession.resolveDispatch(
       req, task?.sessionControl?.home ?? this.nativeSession.home(req.agent),
     );
+    let checkpoint: TaskState["sessionControl"];
     if (task) {
-      if (this.nativeSession.realpath(task.worktreePath!) !== cwd || !task.sessionControl || task.sessionControl.owner === "palmagent") throw conflict("This session is already controlled by Palmagent or has a different working directory");
-      if (task.sessionControl.owner === "returning" && (task.sessionControl.waitPid !== req.waitPid || task.sessionControl.waitIdentity !== identity)) throw conflict("A different local writer is already returning this session");
+      if (this.nativeSession.realpath(task.worktreePath!) !== cwd) throw conflict("The working directory differs from the existing Task. History was not synchronized.");
+      if (!task.sessionControl || task.sessionControl.owner === "palmagent") {
+        if (task.agent !== "codex") throw conflict("This session is already controlled by Palmagent. History was not synchronized.");
+        // The TUI can resume an idle Task directly, without a prior shell handoff.
+        // Validate the history boundary before pausing the queue or changing ownership.
+        if (!this.needsHandoff(task)) throw conflict("The session owner changed. Retry dispatch.");
+        const messageId = this.db.lastAssistantMessageId(task.taskId);
+        if (!messageId) throw conflict("Cannot identify the last Palmagent reply. Codex history was not synchronized.");
+        checkpoint = this.handoffCheckpoint(task, messageId);
+      }
+      if (task.sessionControl?.owner === "returning" && (task.sessionControl.waitPid !== req.waitPid || task.sessionControl.waitIdentity !== identity)) throw conflict("A different local writer is already returning this session");
     } else {
       const now = Date.now();
       const repo = await this.createRepo({ path: cwd });
@@ -856,9 +881,12 @@ export class TaskService implements PrStatusSink {
       await this.refreshShared(task);
       return task;
     }
-    const control = { ...task.sessionControl!, owner: "returning" as const, waitPid: req.waitPid, waitIdentity: identity, error: undefined };
-    this.metadata.setSessionControl(task.taskId, control);
-    task.sessionControl = control;
+    const control = { ...(checkpoint ?? task.sessionControl!), owner: "returning" as const, waitPid: req.waitPid, waitIdentity: identity, error: undefined };
+    if (checkpoint) this.pauseForShell(task, control);
+    else {
+      this.metadata.setSessionControl(task.taskId, control);
+      task.sessionControl = control;
+    }
     if (this.sharedSessions && req.agent === "codex") await this.refreshShared(task);
     if (!this.sharedConnected(task)) void this.refreshProviderTitles([task]);
     this.broadcastTask(task.taskId);
@@ -912,7 +940,7 @@ export class TaskService implements PrStatusSink {
       const socket = task.sessionControl!.sharedSocket ?? this.nativeSession.sharedSocket(task);
       if (!socket) { this.sharedRetryAt.set(id, Date.now() + 5000); return; }
       if (!connection) {
-        connection = await this.sharedSessions.connect({ taskId: id, agent: task.agent, sessionId: task.sessionId!, cwd: task.worktreePath!, home: task.sessionControl!.home, socket },
+        connection = await this.sharedSessions.connect({ taskId: id, agent: task.agent, sessionId: task.sessionId!, cwd: task.worktreePath!, home: task.sessionControl!.home, socket, afterTurnId: task.sessionControl!.afterTurnId },
           () => { if (!this.shuttingDown) void this.refreshShared(task); });
         if (!connection) return;
       }

@@ -27,6 +27,6 @@ export interface SharedSessionConnection {
   close(): void;
 }
 export interface SharedSessionConnector {
-  connect(request: { taskId: string; agent: AgentKind; sessionId: string; cwd: string; home: string; socket?: string },
+  connect(request: { taskId: string; agent: AgentKind; sessionId: string; cwd: string; home: string; socket?: string; afterTurnId?: string },
     changed: () => void): Promise<SharedSessionConnection | undefined>;
 }

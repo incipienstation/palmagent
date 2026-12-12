@@ -93,14 +93,20 @@ export async function sessionCommand(argv: string[], environment: {
     }
   }
   const session = resolveSession(values.agent, values["session-id"], values.cwd, false);
-  const result = await localSessionRequest(socketDir, { ...session, waitPid: values["wait-pid"] ? Number(values["wait-pid"]) : findAgentParent(session.agent) });
-  if (result.task.sessionControl?.owner === "shared" && result.task.sessionControl.connection === "connected") {
-    console.log(`Session connected as ${result.task.taskId}. Continue in Palmagent or this terminal; both use the same Codex session. You can leave the CLI open.`);
-  } else if (result.task.sessionControl?.owner === "shared") {
-    console.log(`Session reconnecting as ${result.task.taskId}. Palmagent is reconnecting to the existing Codex session. Keep this CLI open; browser input will resume after the connection is restored.`);
-    if (result.task.sessionControl.error) console.log(result.task.sessionControl.error);
+  const waitPid = values["wait-pid"] ? Number(values["wait-pid"]) : findAgentParent(session.agent);
+  const { task } = await localSessionRequest(socketDir, { ...session, waitPid }).catch(error => {
+    throw new Error(`Session dispatch failed. Connection and synchronization are unconfirmed. ${error instanceof Error ? error.message : String(error)}`);
+  });
+  const control = task.sessionControl;
+  if (control?.owner === "shared" && control.connection === "connected" && !control.error) {
+    console.log(`Session connected as ${task.taskId}. Continue in Palmagent or this terminal; both use the same Codex session. You can leave the CLI open.`);
+  } else if (control?.owner === "shared") {
+    console.log(`Session reconnecting as ${task.taskId}. Palmagent is reconnecting to the existing Codex session. Keep this CLI open; browser input will resume after the connection is restored.`);
+    if (control.error) console.log(control.error);
+  } else if (control?.owner === "returning") {
+    console.log(`Session queued as ${task.taskId}. Live connection is unavailable. Only saved messages can be previewed while synchronization is pending. Follow-up requires the local writer to exit and synchronization to complete.`);
+    if (control.error) console.log(`Connection error: ${control.error}`);
   } else {
-    console.log(`Session queued as ${result.task.taskId}. Saved messages are available in Palmagent. This CLI session does not expose a shared connection; follow-up becomes available after the local writer exits and synchronization completes.`);
-    if (result.task.sessionControl?.error) console.log(result.task.sessionControl.error);
+    throw new Error(`Session dispatch failed. Task ${task.taskId} exists, but synchronization was not confirmed.`);
   }
 }

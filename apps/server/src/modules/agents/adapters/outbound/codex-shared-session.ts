@@ -199,6 +199,11 @@ class CodexConnection implements SharedSessionConnection {
         const result = await this.rpc("thread/read", { threadId: this.target.sessionId, includeTurns: true });
         turns = result.thread.turns;
       }
+      if (this.target.afterTurnId) {
+        const boundary = turns.findIndex(turn => turn.id === this.target.afterTurnId && turn.status === "completed");
+        if (boundary < 0) throw new Error("The last Palmagent turn is missing from Codex history. Shared synchronization failed.");
+        turns = turns.slice(boundary + 1);
+      }
       for (const turn of turns) {
         if (turn.status === "inProgress") this.turnId = turn.id;
         for (const item of turn.items ?? []) {
