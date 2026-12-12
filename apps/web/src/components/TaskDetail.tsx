@@ -169,10 +169,10 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         <AppBar title={heading} conn={creating ? undefined : conn} conversation={!inPinky}>
           {pinkyEnabled && task?.origin === "pinky" && task.status !== "archived" && task.status !== "cancelled" && <PinkyReminder task={task} />}
           {pinkyEnabled && inPinky && !navigation?.desktopSidebar && <PinkyThreads current={taskId} />}
-          {!inPinky && navigation?.openGame && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
+          {!inPinky && navigation?.openGame && !navigation.desktopSidebar && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
           {!inPinky && navigation?.desktop && <Button variant="ghost" className="rounded-full" title="All tasks, including archived"
             onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo data-icon="inline-start" />All tasks</Button>}
-          {(!creating || inPinky || !navigation?.desktop) && <IconButton className="pointer-events-auto touch-pan-y" aria-label={inPinky ? "New Pinky thread" : "New task"} title={inPinky ? "New Pinky thread" : "New task"} onClick={() => {
+          {!navigation?.desktopSidebar && (inPinky || !creating || !navigation?.desktop) && <IconButton className="pointer-events-auto touch-pan-y" aria-label={inPinky ? "New Pinky thread" : "New task"} title={inPinky ? "New Pinky thread" : "New task"} onClick={() => {
             if (creating) document.getElementById(newChat.composer.id)?.focus();
             else if (inPinky && pinkyEnabled) navigate("/pinky/new");
             else navigate(newTaskPath(task?.origin === "pinky" ? undefined : task?.repoId ?? initialRepoId));

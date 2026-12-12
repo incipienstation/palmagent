@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { Folder, Folders, Plus, Search } from "lucide-react";
 import type { ConnState } from "../hooks/useInbox";
@@ -13,7 +13,8 @@ import { selectedSpaceKey, spaceActivities, spaceActivitySummary, spacePath, spa
 import { AppBar, AppShell } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
 import { NavigationPanel } from "./DesktopNavigation";
-import { NavigationEntry, NavigationLabel, NavigationSearch } from "./NavigationSection";
+import { NavigationEntry, NavigationLabel } from "./NavigationSection";
+import { SearchField } from "./SearchField";
 import { ScrollArea } from "./ui/scroll-area";
 import { useListPosition } from "../hooks/useListPosition";
 import { InboxView } from "./Inbox";
@@ -58,8 +59,8 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
   const picker = <RepoPicker open={adding} repos={[...repos.values()]} onClose={() => setAdding(false)}
     onRegistered={repo => { setAdding(false); setQuery(""); navigate(spacePath(repo.id)); }} onChanged={() => void refresh().catch(() => {})} />;
   if (current) return <>
-    <NavigationPanel>
-      <SpaceNavigation current={current} matches={matches} repos={repos} query={query} setQuery={setQuery}
+    <NavigationPanel onCancel={() => { setQuery(""); searchRef.current?.focus(); }}>
+      <SpaceNavigation search={searchRef} current={current} matches={matches} repos={repos} query={query} setQuery={setQuery}
         activities={activities} pending={pending} error={error} add={add} />
     </NavigationPanel>
     <InboxView key={current} repoId={current} tasks={tasks} conn={conn} loading={loading} onRefresh={onRefresh} />
@@ -116,17 +117,16 @@ function SpaceRow({ repo, activity, loading, qualifier }: { repo: Repo; activity
   </Button>;
 }
 
-function SpaceNavigation({ current, matches, repos, query, setQuery, activities, pending, error, add }: {
-  current: string; matches: Repo[]; repos: Map<string, Repo>; query: string; setQuery(value: string): void;
+function SpaceNavigation({ search, current, matches, repos, query, setQuery, activities, pending, error, add }: {
+  search: RefObject<HTMLInputElement | null>; current: string; matches: Repo[]; repos: Map<string, Repo>; query: string; setQuery(value: string): void;
   activities: Map<string, SpaceActivity>; pending: boolean; error: string; add(): void;
 }) {
-  const search = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const needle = query.trim().toLocaleLowerCase();
   useListPosition(viewport, pending ? undefined : "space-list:" + query);
   return <>
-    <NavigationSearch input={search} label="Search Spaces" placeholder="Search Spaces" clearLabel="Clear Space search"
-      query={query} onChange={setQuery} />
+    <SearchField inputRef={search} label="Search Spaces" placeholder="Search Spaces" clearLabel="Clear Space search"
+      value={query} onChange={setQuery} compact className="mx-3 mb-1 shrink-0" />
     <ScrollArea className="flex-1" contentClassName="p-2 pt-1" viewportProps={{ ref: viewport }}>
       <section aria-label="Spaces list">
         {matches.map(repo => {

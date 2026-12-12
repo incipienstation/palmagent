@@ -1,7 +1,5 @@
-import type { ComponentProps, ReactNode, RefObject } from "react";
+import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Search, X } from "lucide-react";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
 import { Button } from "./ui/button";
 
 export function NavigationSection({ title, children }: { title: string; children: ReactNode }) {
@@ -23,19 +21,30 @@ export function NavigationLabel({ children, detail }: { children: ReactNode; det
   </span>;
 }
 
-export function NavigationSearch({ input, label, placeholder, clearLabel, query, onChange, shortcut }: {
-  input: RefObject<HTMLInputElement | null>; label: string; placeholder: string; clearLabel: string;
-  query: string; onChange(value: string): void; shortcut?: boolean;
-}) {
-  return <InputGroup className="mx-3 mb-1 shrink-0 flex-nowrap gap-2 rounded-xl pr-2 pl-2.5">
-    <InputGroupInput ref={input} type="search" aria-label={label} placeholder={placeholder}
-      value={query} onChange={event => onChange(event.target.value)} className="h-9 text-sm" spellCheck={false}
-      aria-keyshortcuts={shortcut ? "Control+k Meta+k" : undefined} />
-    <InputGroupAddon className="text-muted-foreground"><Search className="size-4" /></InputGroupAddon>
-    {(query || shortcut) && <InputGroupAddon align="inline-end">
-      {query ? <Button variant="ghost" size="icon-sm" aria-label={clearLabel}
-        onClick={() => { onChange(""); input.current?.focus(); }}><X /></Button>
-        : <kbd className="hidden text-xs text-muted-foreground lg:block">{/Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>}
-    </InputGroupAddon>}
-  </InputGroup>;
+// Route portals and in-page lists own their keyboard scope. Ignore nested menu portals and IME conversion.
+export function NavigationList({ onCancel, ...props }: ComponentProps<"div"> & { onCancel?: () => void }) {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const input = event.currentTarget.querySelector<HTMLInputElement>('input[type="search"]');
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !event.currentTarget.contains(target)) return;
+    if (event.key === "Escape" && onCancel) {
+      event.preventDefault();
+      onCancel();
+      return;
+    }
+    if (target !== input && !target.matches("[data-navigation-entry]")) return;
+    const enter = event.key === "Enter" && target === input;
+    if (!enter && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-navigation-entry]:not(:disabled)"));
+    const index = rows.findIndex(row => row === target);
+    const next = event.key === "ArrowUp" ? (index < 0 ? rows.length - 1 : index - 1) : index + 1;
+    const row = rows[next];
+    if (next === -1) input?.focus();
+    row?.focus();
+    if (enter) row?.click();
+  };
+  return <div {...props} onKeyDown={onKeyDown} />;
 }

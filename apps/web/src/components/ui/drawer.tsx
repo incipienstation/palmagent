@@ -50,6 +50,12 @@ function DrawerOverlay({
   );
 }
 
+const ShowClose = React.createContext(false);
+
+function DrawerCloseButton({ label = "Close", ref }: { label?: string; ref?: React.Ref<HTMLButtonElement> }) {
+  return <DrawerClose asChild><IconButton ref={ref} aria-label={label}><X /></IconButton></DrawerClose>;
+}
+
 function DrawerContent({
   className,
   children,
@@ -64,9 +70,8 @@ function DrawerContent({
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         data-side={side}
-        data-close={showClose || undefined}
         className={cn(
-          "responsive-drawer fixed z-50 flex min-h-0 flex-col bg-popover text-sm text-popover-foreground shadow-xl [&[data-close]_[data-slot=drawer-header]]:pr-14",
+          "responsive-drawer fixed z-50 flex min-h-0 flex-col bg-popover text-sm text-popover-foreground shadow-xl",
           side === "left" ? "inset-y-0 left-0 h-app w-[min(88vw,340px)] border-r border-border" : side === "right" ? "inset-y-0 right-0 h-app w-full border-l border-border pt-[var(--safe-top,0px)] pb-[var(--safe-bottom,0px)] sm:max-w-2xl" : "inset-x-0 bottom-0 mx-auto h-auto max-h-[min(90dvh,calc(var(--app-height,100dvh)-16px))] w-full max-w-[720px] rounded-t-[min(var(--radius-4xl),24px)] border border-b-0 border-border pb-[var(--safe-bottom,0px)]",
           side === "bottom" && size === "panel" && "h-[680px]",
           className,
@@ -74,10 +79,7 @@ function DrawerContent({
         {...props}
       >
         {side === "bottom" && <div aria-hidden="true" data-slot="drawer-handle" className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-input sm:hidden" />}
-        {children}
-        {showClose && <DrawerClose asChild>
-          <IconButton className="absolute top-2 right-2" aria-label="Close"><X /></IconButton>
-        </DrawerClose>}
+        <ShowClose.Provider value={showClose}>{children}</ShowClose.Provider>
       </DrawerPrimitive.Content>
     </DrawerPortal>
   );
@@ -119,13 +121,16 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function DrawerTitle({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Title>) {
-  return (
+  const showClose = React.useContext(ShowClose);
+  const title = (
     <DrawerPrimitive.Title
       data-slot="drawer-title"
       className={cn("min-w-0 flex-1 font-heading text-base font-medium text-foreground [overflow-wrap:anywhere]", className)}
       {...props}
     />
   );
+  // Keep the close target in the title row, below the handle or device safe area.
+  return showClose ? <DrawerHeaderRow>{title}<DrawerCloseButton /></DrawerHeaderRow> : title;
 }
 
 function DrawerDescription({
@@ -147,6 +152,7 @@ export {
   DrawerOverlay,
   DrawerTrigger,
   DrawerClose,
+  DrawerCloseButton,
   DrawerContent,
   DrawerHeader,
   DrawerHeaderRow,

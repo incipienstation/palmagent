@@ -6,7 +6,7 @@ import { Pending } from "@/components/ui/spinner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import type { AccountLimits, AgentInstallation, AgentKind, AgentUsage, AgentUsageMetric } from "@palmagent/shared";
-import { Activity, Gauge, RefreshCw, Terminal, type LucideIcon } from "lucide-react";
+import { Activity, Gauge, List, RefreshCw, Terminal, type LucideIcon } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { ScrollArea } from "./ui/scroll-area";
 import { Button, IconButton } from "@/components/ui/button";
@@ -178,7 +178,7 @@ export function UsageView() {
   const refresh = () => { void query.refetch(); void client.invalidateQueries({ queryKey: clientReadKeys.agents() }); };
   return <AppShell className="max-w-xl">
     <NavigationPanel>
-      <NavigationEntry current={!selected} onClick={() => select(undefined)}>All agents</NavigationEntry>
+      <NavigationEntry current={!selected} onClick={() => select(undefined)}><List className="text-muted-foreground" />All agents</NavigationEntry>
       {AGENT_KINDS.map(agent => <NavigationEntry key={agent} current={agent === selected} onClick={() => select(agent)}>
         <Terminal className="text-muted-foreground" />{agentName(agent)}
       </NavigationEntry>)}

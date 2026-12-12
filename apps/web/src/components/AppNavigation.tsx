@@ -142,11 +142,11 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   const showAfterClose = (action: () => void) => { afterClose.current = action; setOpen(false); };
   const inSpaces = route.name === "spaces" || route.name === "space";
   const inTasks = route.name === "inbox" || (desktop && !inPinky && (route.name === "new" || route.name === "task" || route.name === "pinky"));
+  const focusPrompt = () => document.getElementById("dispatch-prompt")?.focus({ preventScroll: true });
   const newTask = () => {
     if (route.name === "new") {
-      const focus = () => document.getElementById("dispatch-prompt")?.focus({ preventScroll: true });
-      if (open) showAfterClose(focus);
-      else focus();
+      if (open) showAfterClose(focusPrompt);
+      else focusPrompt();
       return;
     }
     const space = route.name === "space" ? route.repoId
@@ -154,6 +154,9 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
       : inPinky || active?.origin === "pinky" ? undefined : active?.repoId;
     go(newTaskPath(space));
   };
+  const newAction = inPinky ? {
+    label: "New Pinky thread", onClick: route.name === "pinky" && route.fresh ? focusPrompt : () => go("/pinky/new"),
+  } : inTasks ? { label: "New task", onClick: newTask } : undefined;
   const destinations: Destination[] = [
     { label: "Tasks", icon: ListTodo, active: inTasks, onClick: desktop ? newTask : () => go("/tasks"), attention: !!groups.attention.length },
     ...(pinky ? [{ label: "Pinky", icon: Sparkles, active: inPinky, onClick: () => go("/pinky") }] : []),
@@ -195,7 +198,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
       {desktopSidebar && <DesktopNavigation destinations={destinations} logo={logo} collapseRef={collapseButton} settingsRef={settingsButton}
         onCollapse={() => { switching.cancel(); focusNavigation.current = true; setSidebar("closed"); }}
         onSettings={element => { trigger.current = element; setSettingsOpen(true); }}
-        onNew={inTasks ? newTask : undefined} onArcade={arcadeMode ? event => openGame(event.currentTarget) : undefined}>
+        newAction={newAction} onArcade={arcadeMode ? event => openGame(event.currentTarget) : undefined}>
         {route.name === "inbox" || route.name === "spaces" && (route.all || loading || !repos.size) ? null : route.name === "routines" || route.name === "terminals" || route.name === "usage" ?
           <ScrollArea key={route.name} className="flex-1" contentClassName="p-2 pt-1"><div ref={setTarget} /></ScrollArea>
         : inSpaces ? <div key="spaces" className="flex min-h-0 flex-1 flex-col" ref={setTarget} />

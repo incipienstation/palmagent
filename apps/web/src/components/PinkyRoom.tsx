@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { isClosedTaskStatus, isPinkyHome, taskTitle } from "@palmagent/shared";
+import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, taskTitle } from "@palmagent/shared";
 import { MessagesSquare } from "lucide-react";
 import { useNewChat } from "../hooks/useNewChat";
 import { usePinkyHome, usePinkyThreads } from "../hooks/remote-operations";
 import { navigate } from "../router";
 import { AppBar, AppShell } from "./AppShell";
-import { NavigationEntry } from "./NavigationSection";
+import { compactActivityTime } from "../format";
+import { duplicateLabels } from "../lib/duplicate-labels";
+import { NavigationEntry, NavigationLabel, NavigationList } from "./NavigationSection";
+import { SessionIcon } from "./SessionIcon";
 import { Alert } from "./ui/alert";
 import { Button, IconButton } from "./ui/button";
 import { Pending } from "./ui/spinner";
@@ -41,14 +44,21 @@ export function PinkyThreads({ current }: { current: string }) {
 
 export function PinkyThreadList({ current, onNavigate }: { current?: string; onNavigate(path: string): void }) {
   const threads = usePinkyThreads(true);
-  return <>
-    <NavigationEntry current={!!current && isPinkyHome(current)} onClick={() => onNavigate("/pinky")}>Main chat</NavigationEntry>
+  const recent = (threads.data ?? []).filter(t => !isPinkyHome(t.taskId) || isClosedTaskStatus(t.status))
+    .sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+  const now = Date.now();
+  const details = duplicateLabels(recent, t => t.taskId, taskTitle,
+    t => compactActivityTime(t.lastActivityAt, { now }), t => AGENT_NAMES[t.agent]);
+  return <NavigationList>
+    <NavigationEntry current={!!current && isPinkyHome(current) && !recent.some(t => t.taskId === current)} onClick={() => onNavigate("/pinky")}>
+      <MessagesSquare className="text-muted-foreground" />Main chat
+    </NavigationEntry>
     {threads.isError && <Button variant="outline" onClick={() => void threads.refetch()}>Retry loading threads</Button>}
     {threads.isPending && <Pending>Loading threads…</Pending>}
-    {threads.data?.filter(t => !isPinkyHome(t.taskId) || isClosedTaskStatus(t.status))
-      .sort((a, b) => b.lastActivityAt - a.lastActivityAt).map(t =>
-      <NavigationEntry key={t.taskId} current={current === t.taskId} onClick={() => onNavigate("/pinky/" + encodeURIComponent(t.taskId))}>
-        <span className="truncate">{taskTitle(t)}</span>
-      </NavigationEntry>)}
-  </>;
+    {recent.map(t => <NavigationEntry key={t.taskId} current={current === t.taskId} title={taskTitle(t)}
+      className={details.has(t.taskId) ? "min-h-12" : undefined} onClick={() => onNavigate("/pinky/" + encodeURIComponent(t.taskId))}>
+      <SessionIcon task={t} />
+      <NavigationLabel detail={details.get(t.taskId)}>{taskTitle(t)}</NavigationLabel>
+    </NavigationEntry>)}
+  </NavigationList>;
 }

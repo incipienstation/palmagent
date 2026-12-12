@@ -17,6 +17,11 @@ export function spaceQualifier(repo: Repo, repos: Map<string, Repo>): string | u
   return repo.path;
 }
 
+export function spaceLabel(repoId: string, repos: Map<string, Repo>) {
+  const repo = repos.get(repoId);
+  return repo ? spaceQualifier(repo, repos) ?? repo.name : "Unavailable Space";
+}
+
 export function taskDirectoryFor(task: TaskState, repos: Map<string, Repo>): string {
   return task.worktreePath ?? repos.get(task.repoId)?.path ?? `repo:${task.repoId}`;
 }

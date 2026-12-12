@@ -1,4 +1,6 @@
-import { NavigationEntry } from "./NavigationSection";
+import { NavigationEntry, NavigationLabel } from "./NavigationSection";
+import { duplicateLabels } from "../lib/duplicate-labels";
+import { spaceLabel } from "../space-context";
 import { useAppNavigation } from "./AppNavigation";
 import { NavigationPanel } from "./DesktopNavigation";
 import { Pending } from "@/components/ui/spinner";
@@ -9,7 +11,7 @@ import { useRoutines } from "../hooks/useRoutines";
 import { useActionState } from "../action-state";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AgentKind, Permission, Routine, RoutinePreset, RoutineRun } from "@palmagent/shared";
-import { CalendarClock, CalendarDays, Clock, Folder, SlidersHorizontal, Terminal, MoreHorizontal, Play, Plus, Square, Trash2, X } from "lucide-react";
+import { CalendarClock, CalendarDays, Clock, Folder, List, Pause, SlidersHorizontal, Terminal, MoreHorizontal, Play, Plus, Square, Trash2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { FieldDescription } from "@/components/ui/field";
@@ -116,8 +118,9 @@ function routineTitle(r: Routine) {
   return r.title?.trim() || (r.script?.command ?? r.prompt).trim().split("\n")[0];
 }
 
-function RoutineRow({ r, initiallyExpanded, action, saving, stale, onToggle, onRun, onStop, onDelete }: {
+function RoutineRow({ r, detail, initiallyExpanded, action, saving, stale, onToggle, onRun, onStop, onDelete }: {
   r: Routine;
+  detail?: string;
   initiallyExpanded: boolean;
   action?: "run" | "stop" | "delete";
   saving: boolean;
@@ -142,6 +145,8 @@ function RoutineRow({ r, initiallyExpanded, action, saving, stale, onToggle, onR
   const loadHistory = () => historyQuery.refetch();
   const content = r.script?.command ?? r.prompt;
   const title = routineTitle(r);
+  const name = detail ? title + " · " + detail : title;
+  const schedule = scheduleLabel(r);
   const blocked = busy || saving || stale;
 
   return (
@@ -151,19 +156,20 @@ function RoutineRow({ r, initiallyExpanded, action, saving, stale, onToggle, onR
           <CollapsibleTrigger asChild>
             <SettingsAction icon={r.kind === "script" ? Terminal : CalendarClock}
               className="min-h-14 min-w-0 flex-1 gap-2"
-              id={`routine-row-${r.id}`} aria-describedby={`schedule-${r.id}`} aria-label={`Details and history for ${title}`}>
+              id={`routine-row-${r.id}`} aria-describedby={`schedule-${r.id}`} aria-label={`Details and history for ${name}`}>
               <span className="line-clamp-2">{title}</span>
               <span id={`schedule-${r.id}`} className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                <span className={cn(r.preset === "custom" && "font-mono")}>{scheduleLabel(r)}</span>
+                {detail && <span className="wrap-anywhere">{detail}</span>}
+                {!detail?.split(" · ").includes(schedule) && <span className={cn(r.preset === "custom" && "font-mono")}>{schedule}</span>}
                 {r.enabled && r.preset !== "manual" && r.nextRunAt && <span>{fmtNext(r.nextRunAt)}</span>}
               </span>
             </SettingsAction>
           </CollapsibleTrigger>
           <Switch checked={r.enabled} aria-busy={saving} onCheckedChange={onToggle} disabled={busy || stale}
-            aria-label={`Enabled for ${title}`} />
+            aria-label={`Enabled for ${name}`} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <IconButton aria-label={`Actions for ${title}`}><MoreHorizontal /></IconButton>
+              <IconButton aria-label={`Actions for ${name}`}><MoreHorizontal /></IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuGroup>
@@ -346,16 +352,21 @@ export function RoutinesView() {
   const loading = routines === null && refreshing;
   const isEmpty = routines !== null && routines.length === 0;
   const ordered = routines ? [...routines.filter(r => !createdIds.includes(r.id)), ...createdIds.flatMap(id => routines.filter(r => r.id === id))] : [];
+  const details = duplicateLabels(ordered, r => r.id, routineTitle,
+    r => spaceLabel(r.repoId, repos), scheduleLabel, r => r.kind === "script" ? "Script" : AGENT_NAMES[r.agent]);
   const selected = ordered.find(r => r.id === selection);
   const showRoutine = (id?: string) => { select(id); setShowForm(false); };
 
   return (
     <AppShell className="max-w-xl">
       <NavigationPanel>
-        <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()}>All routines</NavigationEntry>
+        <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()}><List className="text-muted-foreground" />All routines</NavigationEntry>
         {ordered.map(r => <NavigationEntry key={r.id} current={!showForm && selected === r} disabled={busy}
-          title={routineTitle(r)} aria-description={r.enabled ? scheduleLabel(r) : "Paused"} onClick={() => showRoutine(r.id)}>
-          <CalendarClock className="text-muted-foreground" /><span className="truncate">{routineTitle(r)}</span>
+          className={details.has(r.id) ? "min-h-12" : undefined} title={routineTitle(r)}
+          aria-description={r.enabled ? scheduleLabel(r) : "Paused"} onClick={() => showRoutine(r.id)}>
+          {r.kind === "script" ? <Terminal className="text-muted-foreground" /> : <CalendarClock className="text-muted-foreground" />}
+          <NavigationLabel detail={details.get(r.id)}>{routineTitle(r)}</NavigationLabel>
+          {!r.enabled && <Pause aria-hidden="true" className="ml-auto size-3.5 text-muted-foreground" />}
         </NavigationEntry>)}
       </NavigationPanel>
       <AppBar title={showForm ? "New routine" : "Routines"} back={!!selected && !docked && !showForm}
@@ -384,7 +395,7 @@ export function RoutinesView() {
 
         {!!routines?.length && <SettingsCard className={showForm ? "hidden" : undefined}><ul aria-label="Routines" className="divide-y divide-border">
           {(selected ? [selected] : ordered).map(r => (
-            <RoutineRow key={selected ? "selected:" + r.id : r.id} r={r} initiallyExpanded={!!selected}
+            <RoutineRow key={selected ? "selected:" + r.id : r.id} r={r} detail={details.get(r.id)} initiallyExpanded={!!selected}
               action={actions.get(r.id)} saving={saving.has(r.id)} stale={stale.has(r.id)}
               onToggle={() => toggle(r)}
               onRun={() => void run(r.id)}
