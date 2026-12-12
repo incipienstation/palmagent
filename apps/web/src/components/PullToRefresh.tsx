@@ -1,13 +1,12 @@
 import { useUpdateFeedback } from "./UpdateFeedback";
 import { Spinner } from "@/components/ui/spinner";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, Check } from "lucide-react";
 import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 
 import { ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-
-const positions = new Map<string, number>();
+import { useListPosition } from "../hooks/useListPosition";
 
 const THRESHOLD = 64; // px of pull (after damping) needed to trigger a refresh
 const MAX = 96; // max visual pull
@@ -65,20 +64,7 @@ export function PullToRefresh({ onRefresh, scrollKey, className, children }: {
   const status = updating ? "" : refresh.phase === "pending" ? "Refreshing…"
     : refresh.phase === "success" ? "Refreshed" : ready ? "Release to refresh" : "";
 
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (!el || !scrollKey) return;
-    let top = positions.get(scrollKey) ?? 0;
-    el.scrollTop = top;
-    const remember = () => { top = el.scrollTop; };
-    el.addEventListener("scroll", remember, { passive: true });
-    return () => {
-      el.removeEventListener("scroll", remember);
-      positions.delete(scrollKey);
-      positions.set(scrollKey, top);
-      if (positions.size > 50) positions.delete(positions.keys().next().value!);
-    };
-  }, [scrollKey]);
+  useListPosition(scrollRef, scrollKey);
 
   useEffect(() => {
     const el = scrollRef.current;

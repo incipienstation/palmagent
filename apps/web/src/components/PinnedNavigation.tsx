@@ -1,6 +1,5 @@
 import { NavigationEntry, NavigationSection } from "./NavigationSection";
-import { sessionDescription, SessionIcon } from "./SessionIcon";
-import { TaskTitle } from "./TaskTitle";
+import { sessionDescription, SessionIcon, SessionLabel } from "./SessionIcon";
 import { useRef, useState, type DragEvent } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { ArrowDown, ArrowUp, GripVertical, MoreVertical } from "lucide-react";
@@ -11,9 +10,9 @@ import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 
 type Destination = { id: string; placement: "before" | "after" };
-export function PinnedNavigation({ tasks, allPins = tasks, repos, activeId, onNavigate }: {
-  allPins?: TaskState[]; repos?: Map<string, Repo>;
-  tasks: TaskState[]; activeId?: string; onNavigate: (id: string) => void;
+export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activeId, onNavigate }: {
+  allPins: TaskState[]; repos: Map<string, Repo>; drawer?: boolean; details: Map<string, string>;
+  tasks: TaskState[]; activeId?: string; onNavigate: (id: string, keyboard: boolean) => void;
 }) {
   const mutations = useTaskMutations();
   const busy = allPins.some(task => mutations.get(task.taskId)?.pending);
@@ -54,7 +53,7 @@ export function PinnedNavigation({ tasks, allPins = tasks, repos, activeId, onNa
         clearDrag();
         void move(id, target);
       }}>
-      <NavigationEntry current={activeId === task.taskId} className={cn("flex-1", tasks.length > 1 && "cursor-grab")}
+      <NavigationEntry current={activeId === task.taskId} className={cn("flex-1", details.has(task.taskId) && "min-h-12", tasks.length > 1 && "cursor-grab")}
         {...sessionDescription(task, repos, tasks.length > 1)}
         draggable={tasks.length > 1 && !busy}
         onDragStart={event => {
@@ -63,9 +62,9 @@ export function PinnedNavigation({ tasks, allPins = tasks, repos, activeId, onNa
           event.dataTransfer.setData("text/plain", task.taskId);
         }}
         onDragEnd={clearDrag}
-        onClick={() => onNavigate(task.taskId)}>
-        {repos ? <SessionIcon task={task} /> : <GripVertical data-icon="inline-start" />}
-        <span className="truncate"><TaskTitle task={task} /></span>
+        onClick={event => onNavigate(task.taskId, event.detail === 0)}>
+        {drawer ? <GripVertical data-icon="inline-start" /> : <SessionIcon task={task} />}
+        <SessionLabel task={task} detail={details.get(task.taskId)} />
       </NavigationEntry>
       {tasks.length > 1 && <DropdownMenu open={menuTaskId === task.taskId} onOpenChange={open => {
         setMenuTaskId(current => open ? task.taskId : current === task.taskId ? null : current);

@@ -257,9 +257,14 @@ test("desktop search stays above the list and resizing preserves the same query 
   await setup(page, "/#/spaces");
   const search = page.getByRole("searchbox", { name: "Search Spaces" });
   const all = page.getByRole("region", { name: "Spaces list" });
+  const sidebar = page.getByRole("complementary", { name: "Space navigation" });
+  await expect(sidebar.getByRole("region", { name: "Spaces list" })).toBeVisible();
+  await expect(all).toHaveCount(1);
+  await expect(page.getByTestId("inbox-content")).toBeVisible();
   const box = (await search.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual((await all.boundingBox())!.y);
   await search.fill("experiments");
+  await expect(all.getByRole("button")).toHaveCount(1);
   await page.setViewportSize({ width: 360, height: 780 });
   await expect(search).toHaveCount(1);
   await expect(search).toHaveValue("experiments");
@@ -268,6 +273,24 @@ test("desktop search stays above the list and resizing preserves the same query 
   await expect(search).toHaveValue("experiments");
   await expect(search).not.toBeFocused();
   await assertViewportLocked(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(sidebar.getByRole("searchbox")).toHaveValue("experiments");
+  await all.getByRole("button", { name: /experiments/ }).click();
+  await expect(page.getByTestId("inbox-content").getByText("Separate Space task", { exact: true })).toBeVisible();
+  await sidebar.getByRole("button", { name: "All Spaces", exact: true }).click();
+  await expect(sidebar.getByRole("searchbox")).toHaveCount(0);
+  await expect(search).toHaveValue("experiments");
+  await page.goBack();
+  await expect(all.getByRole("button", { name: /experiments/ })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page.getByTestId("inbox-content").getByText("Worktree task", { exact: true })).toBeVisible();
+  await sidebar.getByRole("button", { name: "Tasks", exact: true }).click();
+  await expect(page).toHaveURL(/#\/new\/space\/main$/);
+  await sidebar.getByRole("button", { name: "Collapse navigation" }).click();
+  await page.getByRole("button", { name: "All tasks", exact: true }).click();
+  await page.getByRole("button", { name: "Open Spaces", exact: true }).click();
+  await expect(all).toBeVisible();
+  await expect(page.getByTestId("inbox-content")).toHaveCount(0);
 });
 
 test("Space groups separate same-name Spaces and retain tasks from disconnected Spaces", async ({ page }) => {

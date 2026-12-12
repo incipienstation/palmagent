@@ -1,6 +1,7 @@
 import { needsResponse } from "./lib/task-order";
 import type { Repo, TaskState } from "@palmagent/shared";
 
+export const selectedSpaceKey = "spaces:selected";
 export const spacePath = (repoId: string) => `/spaces/${encodeURIComponent(repoId)}`;
 export const newTaskPath = (repoId?: string) => repoId ? `/new/space/${encodeURIComponent(repoId)}` : "/new";
 
