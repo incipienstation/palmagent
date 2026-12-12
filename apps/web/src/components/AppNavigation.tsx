@@ -11,10 +11,13 @@ import { useStoredPreference } from "../hooks/useStoredPreference";
 import { useUpdateState } from "../update-state";
 import { navigate, useRoute } from "../router";
 import { compareTasks } from "../lib/task-order";
+import { DesktopNavigation, NavigationTarget, type Destination } from "./DesktopNavigation";
+import { SessionNavigation } from "./SessionNavigation";
+import { PinkyThreadList } from "./PinkyRoom";
 import { NavigationEntry, NavigationSection } from "./NavigationSection";
 import { PinnedNavigation } from "./PinnedNavigation";
 import { useRepos } from "../hooks/useRepos";
-import { newTaskPath, spaceActivities, spacePath } from "../space-context";
+import { newTaskPath, spaceActivities, spacePath, spaceQualifier } from "../space-context";
 import { ScrollArea } from "./ui/scroll-area";
 import { Button } from "./ui/button";
 import { NavigationDrawer, NavigationDrawerDescription, NavigationDrawerTitle } from "./NavigationDrawer";
@@ -52,6 +55,7 @@ export function AppNavigation({ tasks, conn, loading, children }: {
   const [desktop, setDesktop] = useState(() => window.matchMedia(desktopQuery).matches);
   const [sidebar, setSidebar] = useStoredPreference(sidebarPreference, readSidebarPreference);
   const desktopSidebar = desktop && sidebar === "open";
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const collapseButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const focusNavigation = useRef(false);
@@ -88,7 +92,7 @@ export function AppNavigation({ tasks, conn, loading, children }: {
       } else setDelivery(current => current?.id === event.id ? event : current);
     });
   }, [arcadeMode]);
-  const { repos } = useRepos();
+  const { repos, loading: loadingSpaces, error: spacesError } = useRepos();
   const [settingsOpen, setSettingsOpen] = useUpdateState("settings:open", false);
   const trigger = useRef<HTMLElement | null>(null);
   const afterClose = useRef<(() => void) | null>(null);
@@ -109,7 +113,7 @@ export function AppNavigation({ tasks, conn, loading, children }: {
   }), [gameOpen, gameTaskId]);
   const pinned = useMemo(() => tasks.filter(task => task.status !== "archived" && task.pinnedAt !== undefined).sort(compareTasks), [tasks]);
   const recent = useMemo(() => tasks.filter(task => task.status !== "archived" && task.pinnedAt === undefined)
-    .sort((a, b) => b.lastActivityAt - a.lastActivityAt).slice(0, 20), [tasks]);
+    .sort(compareTasks), [tasks]);
   const attention = tasks.some(task => needsTaskAttention(task.status));
   const openNavigation = useCallback((element: HTMLButtonElement) => {
     trigger.current = element;
@@ -132,10 +136,13 @@ export function AppNavigation({ tasks, conn, loading, children }: {
   const go = (path: string) => { setOpen(false); navigate(path); };
   const showAfterClose = (action: () => void) => { afterClose.current = action; setOpen(false); };
   const [pinky] = usePinkyPreference();
-  const destinations = [
-    { label: "Tasks", icon: ListTodo, active: route.name === "inbox", onClick: () => go("/"), attention },
-    ...(pinky ? [{ label: "Pinky", icon: Sparkles, active: route.name === "pinky" || (route.name === "task" && !!route.pinky), onClick: () => go("/pinky") }] : []),
-    { label: "Spaces", icon: Folder, active: route.name === "spaces", onClick: () => go("/spaces") },
+  const inPinky = pinky && (route.name === "pinky" || (route.name === "task" && !!route.pinky));
+  const inSpaces = route.name === "spaces" || route.name === "space";
+  const inTasks = route.name === "inbox" || (desktop && !inPinky && (route.name === "new" || route.name === "task" || route.name === "pinky"));
+  const destinations: Destination[] = [
+    { label: "Tasks", icon: ListTodo, active: inTasks, onClick: () => go("/"), attention },
+    ...(pinky ? [{ label: "Pinky", icon: Sparkles, active: inPinky, onClick: () => go("/pinky") }] : []),
+    { label: "Spaces", icon: Folder, active: route.name === "spaces" || (desktop && inSpaces), onClick: () => go("/spaces") },
     { label: "Routines", icon: Clock3, active: route.name === "routines", onClick: () => go("/routines") },
     { label: "Terminals", icon: Terminal, active: route.name === "terminals", onClick: () => go("/terminals") },
     { label: "Agents", icon: BarChart3, active: route.name === "usage", onClick: () => go("/agents") },
@@ -158,10 +165,10 @@ export function AppNavigation({ tasks, conn, loading, children }: {
   const pinnedNavigation = <PinnedNavigation tasks={pinned} activeId={route.name === "task" ? route.id : undefined}
     onNavigate={id => go(`/task/${encodeURIComponent(id)}`)} />;
   const activities = useMemo(() => spaceActivities(tasks), [tasks]);
-  const recentSpaces = useMemo(() => [...repos.values()].sort((a, b) =>
-    (activities.get(b.id)?.latest ?? 0) - (activities.get(a.id)?.latest ?? 0) || a.name.localeCompare(b.name)).slice(0, 6), [repos, activities]);
+  const spaces = useMemo(() => [...repos.values()].sort((a, b) =>
+    (activities.get(b.id)?.latest ?? 0) - (activities.get(a.id)?.latest ?? 0) || a.name.localeCompare(b.name)), [repos, activities]);
   const newTask = () => go(newTaskPath(route.name === "space" ? route.repoId : undefined));
-  const navigationBody = <>
+  const drawerBody = <>
     <ScrollArea className="min-h-0 flex-1" contentClassName="pb-4">
       {navigationLinks}
       <div className="mx-5 border-t border-border" />
@@ -169,42 +176,43 @@ export function AppNavigation({ tasks, conn, loading, children }: {
       <NavigationSection title="Recent tasks">
         {loading && <span role="status" className="px-3 text-xs text-muted-foreground"><Pending>Loading recent tasks</Pending></span>}
         {!loading && recent.length === 0 && <p className="px-3 py-3 text-sm text-muted-foreground">Your tasks will appear here.</p>}
-        {recent.map(task => <NavigationEntry key={task.taskId} current={route.name === "task" && route.id === task.taskId}
+        {recent.slice(0, 20).map(task => <NavigationEntry key={task.taskId} current={route.name === "task" && route.id === task.taskId}
           onClick={() => go(`/task/${encodeURIComponent(task.taskId)}`)}>
           <span className="truncate"><TaskTitle task={task} /></span>
         </NavigationEntry>)}
       </NavigationSection>
-      {desktopSidebar && recentSpaces.length > 0 && <NavigationSection title="Recent Spaces">
-        {recentSpaces.map(repo => <NavigationEntry key={repo.id} current={route.name === "space" && route.repoId === repo.id}
-          onClick={() => go(spacePath(repo.id))}>
-          <span className="truncate">{repo.name}</span>
-        </NavigationEntry>)}
-      </NavigationSection>}
     </ScrollArea>
     <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-[calc(16px+var(--safe-bottom))]">
       <Button className="rounded-full px-5" onClick={newTask}><SquarePen />New task</Button>
-      <Button ref={settingsButton} variant="ghost" size="icon-lg" className="ml-auto" aria-label="Settings" onClick={event => {
-        if (desktopSidebar) {
-          trigger.current = event.currentTarget;
-          setSettingsOpen(true);
-        } else showAfterClose(() => setSettingsOpen(true));
-      }}><Settings /></Button>
+      <Button variant="ghost" size="icon-lg" className="ml-auto" aria-label="Settings"
+        onClick={() => showAfterClose(() => setSettingsOpen(true))}><Settings /></Button>
     </div>
   </>;
-  const brand = <>
-    <span aria-hidden="true" className="size-6 shrink-0 bg-primary" style={{ mask: "url('/logo.svg') center / contain no-repeat" }} />
-    <span>Palmagent</span>
-  </>;
+  const logo = <span aria-hidden="true" className="size-6 shrink-0 bg-primary" style={{ mask: "url('/logo.svg') center / contain no-repeat" }} />;
   return <NavigationContext.Provider value={context}>
     <div className="flex h-full">
-      {desktopSidebar && <aside data-app-navigation aria-label="Space navigation" className="flex h-full w-60 shrink-0 flex-col border-r">
-        <div className="flex shrink-0 items-center gap-2 px-4 pb-4 pt-[calc(12px+var(--safe-top))]">
-          <p className="flex min-w-0 flex-1 items-center gap-2.5 text-lg font-semibold">{brand}</p>
-          <Button ref={collapseButton} variant="ghost" size="icon-lg" aria-label="Collapse navigation" onClick={() => { focusNavigation.current = true; setSidebar("closed"); }}><PanelLeftClose /></Button>
-        </div>
-        {navigationBody}
-      </aside>}
-      <div className="min-w-0 flex-1">{children}</div>
+      {desktopSidebar && <DesktopNavigation destinations={destinations} logo={logo} collapseRef={collapseButton} settingsRef={settingsButton}
+        onCollapse={() => { focusNavigation.current = true; setSidebar("closed"); }}
+        onSettings={element => { trigger.current = element; setSettingsOpen(true); }}
+        onNew={inSpaces || inTasks ? newTask : undefined} onArcade={arcadeMode ? event => openGame(event.currentTarget) : undefined}>
+        {route.name === "routines" || route.name === "terminals" || route.name === "usage" ?
+          <ScrollArea key={route.name} className="flex-1" contentClassName="p-2 pt-1"><div ref={setTarget} /></ScrollArea>
+        : inSpaces ? <ScrollArea key="spaces" className="flex-1" contentClassName="p-2 pt-1">
+          {spaces.map(repo => {
+            const suffix = spaceQualifier(repo, repos);
+            return <NavigationEntry key={repo.id} current={route.name === "space" && route.repoId === repo.id}
+              title={repo.path} onClick={() => go(spacePath(repo.id))}>
+              <Folder className="text-muted-foreground" /><span className="truncate">{repo.name}{suffix && <span className="text-muted-foreground"> · {suffix}</span>}</span>
+              {!!activities.get(repo.id)?.attention && <span className="ml-auto size-2 shrink-0 rounded-full bg-amber" aria-label="Tasks need attention" />}
+            </NavigationEntry>;
+          })}
+          {!spaces.length && <p role="status" className="p-2 text-sm text-muted-foreground">{loadingSpaces ? "Loading Spaces…" : spacesError ? "Couldn’t load Spaces." : "No Spaces yet"}</p>}
+        </ScrollArea> : inPinky ? <ScrollArea key="pinky" className="flex-1" contentClassName="p-2 pt-1">
+          <PinkyThreadList current={route.name === "task" ? route.id : undefined} onNavigate={go} />
+        </ScrollArea> : <SessionNavigation pinned={pinned} recent={recent} repos={repos} loading={loading}
+          activeId={route.name === "task" ? route.id : undefined} />}
+      </DesktopNavigation>}
+      <div className="min-w-0 flex-1"><NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider></div>
     </div>
     {!desktop && <NavigationDrawer open={open} onOpenChange={next => {
       if (next) trigger.current = visibleNavigationTrigger();
@@ -216,11 +224,11 @@ export function AppNavigation({ tasks, conn, loading, children }: {
         else restoreFocus();
       }}>
         <div className="flex shrink-0 items-center gap-2 px-4 pt-[calc(12px+var(--safe-top))] pb-4">
-          <NavigationDrawerTitle className="flex min-w-0 flex-1 items-center gap-2.5 text-lg font-semibold">{brand}</NavigationDrawerTitle>
+          <NavigationDrawerTitle className="flex min-w-0 flex-1 items-center gap-2.5 text-lg font-semibold">{logo}<span>Palmagent</span></NavigationDrawerTitle>
           <Button variant="ghost" size="icon-lg" aria-label="Close navigation" onClick={() => setOpen(false)}><PanelLeftClose /></Button>
         </div>
         <NavigationDrawerDescription className="sr-only">Navigate your tasks, spaces, and settings.</NavigationDrawerDescription>
-        {navigationBody}
+        {drawerBody}
     </NavigationDrawer>}
     <SettingsPage open={settingsOpen} onOpenChange={setSettingsOpen}
       onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }} />

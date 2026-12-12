@@ -1,3 +1,5 @@
+import { NavigationEntry } from "./NavigationSection";
+import { NavigationPanel, useNavigationSelection } from "./DesktopNavigation";
 import { Pending } from "@/components/ui/spinner";
 import { AGENT_NAMES, ROUTINE_POLICY, routineRunReason } from "@palmagent/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -109,8 +111,13 @@ function fmtNext(ms?: number): string {
   return `Next ${fmtTime(ms)}`;
 }
 
-function RoutineRow({ r, action, saving, stale, onToggle, onRun, onStop, onDelete }: {
+function routineTitle(r: Routine) {
+  return r.title?.trim() || (r.script?.command ?? r.prompt).trim().split("\n")[0];
+}
+
+function RoutineRow({ r, initiallyExpanded, action, saving, stale, onToggle, onRun, onStop, onDelete }: {
   r: Routine;
+  initiallyExpanded: boolean;
   action?: "run" | "stop" | "delete";
   saving: boolean;
   stale: boolean;
@@ -120,7 +127,7 @@ function RoutineRow({ r, action, saving, stale, onToggle, onRun, onStop, onDelet
   onDelete: () => void;
 }) {
   const busy = !!action;
-  const [showHistory, setShowHistory] = useState(false);
+  const [showHistory, setShowHistory] = useState(initiallyExpanded);
   const runKind = r.kind === "script" ? "script" : "agent";
   const historyQuery = useQuery({ ...routineRunsQueryOptions(r.id, runKind), enabled: showHistory });
   const history = historyQuery.data ?? null;
@@ -133,7 +140,7 @@ function RoutineRow({ r, action, saving, stale, onToggle, onRun, onStop, onDelet
   const historyError = historyQuery.error ? errMsg(historyQuery.error) : historyLoading ? lastHistoryError : "";
   const loadHistory = () => historyQuery.refetch();
   const content = r.script?.command ?? r.prompt;
-  const title = r.title?.trim() || content.trim().split("\n")[0];
+  const title = routineTitle(r);
   const blocked = busy || saving || stale;
 
   return (
@@ -247,6 +254,7 @@ export function RoutinesView() {
   const repoList = useMemo(() => [...repos.values()], [repos]);
   const [error, setError] = useState("");
   const busy = creating !== null;
+  const [selection, select] = useNavigationSelection<string>();
   const [createdIds, setCreatedIds] = useState<string[]>([]);
   const [showForm, setShowForm] = useActionState(`routine:showForm`, false);
 
@@ -319,6 +327,7 @@ export function RoutinesView() {
         ...(title.trim() ? { title: title.trim() } : {}),
       });
     if (created) {
+      select(undefined);
       createdRow.current = created.id;
       setCreatedIds(ids => [...ids, created.id]);
       // Clear the one-shot fields only — model/effort/permission persist per
@@ -334,9 +343,19 @@ export function RoutinesView() {
 
   const loading = routines === null && refreshing;
   const isEmpty = routines !== null && routines.length === 0;
+  const ordered = routines ? [...routines.filter(r => !createdIds.includes(r.id)), ...createdIds.flatMap(id => routines.filter(r => r.id === id))] : [];
+  const selected = ordered.find(r => r.id === selection);
+  const showRoutine = (id?: string) => { select(id); setShowForm(false); };
 
   return (
     <AppShell className="max-w-xl">
+      <NavigationPanel>
+        <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()}>All routines</NavigationEntry>
+        {ordered.map(r => <NavigationEntry key={r.id} current={!showForm && selected === r} disabled={busy}
+          title={routineTitle(r)} aria-description={r.enabled ? scheduleLabel(r) : "Paused"} onClick={() => showRoutine(r.id)}>
+          <CalendarClock className="text-muted-foreground" /><span className="truncate">{routineTitle(r)}</span>
+        </NavigationEntry>)}
+      </NavigationPanel>
       <AppBar title={showForm ? "New routine" : "Routines"}>
         <Button ref={createToggle} variant="secondary" className="rounded-full" disabled={busy}
           aria-expanded={showForm} onClick={toggleForm}>
@@ -361,8 +380,8 @@ export function RoutinesView() {
           subtitle="Schedule an agent task or a script to run on your cadence." />}
 
         {!!routines?.length && <SettingsCard className={showForm ? "hidden" : undefined}><ul aria-label="Routines" className="divide-y divide-border">
-          {[...routines.filter(r => !createdIds.includes(r.id)), ...createdIds.flatMap(id => routines.filter(r => r.id === id))].map(r => (
-            <RoutineRow key={r.id} r={r}
+          {(selected ? [selected] : ordered).map(r => (
+            <RoutineRow key={selected ? "selected:" + r.id : r.id} r={r} initiallyExpanded={!!selected}
               action={actions.get(r.id)} saving={saving.has(r.id)} stale={stale.has(r.id)}
               onToggle={() => toggle(r)}
               onRun={() => void run(r.id)}
