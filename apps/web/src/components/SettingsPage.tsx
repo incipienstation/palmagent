@@ -2,7 +2,6 @@ import { usePinkyPreference } from "../pinky-preference";
 import { CodingAccounts } from "./CodingAccounts";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Activity, ArrowUpCircle, UsersRound, Sparkles, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { FieldDescription } from "@/components/ui/field";
@@ -87,7 +86,7 @@ function SettingsPanels({ section, link }: {
   const sharing = metrics.status;
   return <>
     <Pane active={section === "general"}>
-      <SettingsPanel aria-label="General settings" className="gap-5">
+      <SettingsPanel aria-label="General settings">
         <SettingsGroup label="Account"><SettingsCard>{link("security", ShieldCheck)}<Separator />{link("accounts", UsersRound)}</SettingsCard></SettingsGroup>
         <SettingsGroup label="On this device">
           <SettingsCard>
@@ -131,7 +130,7 @@ function SettingsPanels({ section, link }: {
         <SettingsCard>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button disabled={signingOut} variant="ghost" size="navigation" className="px-0 font-normal text-destructive"><LogOut className="size-5" />{signingOut ? <Pending>Signing out…</Pending> : "Sign out"}</Button>
+              <SettingsAction icon={LogOut} disabled={signingOut} showChevron={false} className="text-destructive">{signingOut ? <Pending>Signing out…</Pending> : "Sign out"}</SettingsAction>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader><AlertDialogTitle>Sign out?</AlertDialogTitle>

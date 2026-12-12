@@ -15,10 +15,9 @@ import { queryClient } from "../query-client";
 import { clientReadKeys } from "../client-query-keys";
 import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
-import { FieldLabel } from "./ui/field";
 import { Input } from "./ui/input";
 import { Separator } from "./ui/separator";
-import { SettingsAction, SettingsCard, SettingsField, SettingsHelp, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsField, SettingsLabel, SettingsHelp, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
 import { Skeleton } from "./ui/skeleton";
 
 function BaseBranchForm({ repo }: { repo: Repo }) {
@@ -41,7 +40,7 @@ function BaseBranchForm({ repo }: { repo: Repo }) {
   return <form aria-label={`Base branch for ${repo.name}`}
     onSubmit={event => { event.preventDefault(); if (!busy && value.trim() && value.trim() !== repo.defaultBaseRef) save.mutate(value); }}>
     <SettingsField orientation="vertical" data-invalid={save.isError} data-disabled={busy}>
-      <FieldLabel variant="setting" htmlFor={id}>Base branch</FieldLabel>
+      <SettingsLabel htmlFor={id}>Base branch</SettingsLabel>
       <div className="flex items-center gap-2">
         <Input id={id} value={value} disabled={busy} aria-invalid={save.isError}
           onChange={event => { setDraft(event.target.value === repo.defaultBaseRef ? null : event.target.value); save.reset(); }}
@@ -65,7 +64,7 @@ export function SpaceSettingsEditor({ repo, children }: { repo: Repo; children: 
       onOpenAutoFocus={event => { event.preventDefault(); title.current?.focus({ preventScroll: true }); }}>
       <SettingsPageHeader title={repo.name} titleRef={title} backLabel="Back" onBack={() => setOpen(false)} />
       <ScrollArea className="flex-1" contentClassName="mx-auto w-full max-w-xl px-4 pt-1 pb-[calc(1.5rem+var(--safe-bottom))]">
-        <SettingsPanel className="gap-5">
+        <SettingsPanel>
           <p className="px-3 text-sm wrap-anywhere text-muted-foreground">{repo.path}</p>
           {repo.vcs !== "none" && <SettingsCard><BaseBranchForm repo={repo} /></SettingsCard>}
           <SpaceAccounts repoId={repo.id} />

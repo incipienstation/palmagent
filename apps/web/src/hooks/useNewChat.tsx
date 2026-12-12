@@ -32,9 +32,9 @@ import { Button } from "../components/ui/button";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle, DrawerDescription } from "../components/ui/drawer";
 import { Alert } from "../components/ui/alert";
 import { Badge } from "../components/ui/badge";
-import { Field, FieldContent, FieldDescription, FieldLabel } from "../components/ui/field";
+import { FieldDescription } from "../components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Switch } from "../components/ui/switch";
+import { SettingsSwitchRow } from "../components/SettingsLayout";
 
 function skillDraftKey(repoId: string, agent: AgentKind, accountId?: string, scope = "dispatch") {
   const key = `draft:${scope}-skills:${repoId}:${agent}`;
@@ -243,19 +243,24 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     settings: { agent, catalog, model,
       onModelChange: setModel,
       effort, onEffortChange: setEffort, permission, onPermissionChange: setPermission,
-      children: isGit && <Field orientation="horizontal">
-        <FieldContent><FieldLabel htmlFor="dispatch-isolation">Isolated worktree</FieldLabel>
-          <FieldDescription>Run in a separate branch and worktree.</FieldDescription></FieldContent>
-        <Switch id="dispatch-isolation" disabled={locked} checked={isolate} onCheckedChange={setIsolate} aria-label="Isolated worktree" />
-      </Field> },
+      children: isGit && <SettingsSwitchRow label="Isolated worktree" id="dispatch-isolation" aria-describedby="dispatch-isolation-description"
+        disabled={locked} checked={isolate} onCheckedChange={setIsolate}>
+        <FieldDescription id="dispatch-isolation-description">Run in a separate branch and worktree.</FieldDescription>
+      </SettingsSwitchRow> },
   };
-  const workspace = <div className="flex min-h-11 min-w-0 items-center gap-2">
+  const workspace = <div className="flex min-h-11 max-w-full min-w-0 items-center gap-2">
     {!pinky && <Select value={submission?.request.repoId ?? repoId} disabled={locked || !loaded || att.preparing} onValueChange={value => {
       if (value === "__add__") { setPickerOpen(true); return; }
       selectSpace(value);
     }}>
-      <SelectTrigger aria-label="Space" className="min-h-11 min-w-0 w-auto flex-1 justify-start rounded-full bg-transparent px-2">
-        <Folder className="size-4 shrink-0" /><SelectValue placeholder={reposLoading ? <Pending>Loading Spaces</Pending> : "Choose a Space"} />
+      <SelectTrigger aria-label="Space" aria-description={isGit && isolate ? "Isolated worktree" : undefined}
+        className="min-h-11 w-auto min-w-32 flex-1 justify-start rounded-full bg-transparent px-2 py-0">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+          <span className="flex max-w-full min-w-0 items-center gap-1.5">
+            <Folder className="size-4" /><span className="truncate"><SelectValue placeholder={reposLoading ? <Pending>Loading Spaces</Pending> : "Choose a Space"} /></span>
+          </span>
+          {isGit && isolate && <Badge variant="secondary"><GitBranch />Isolated</Badge>}
+        </span>
       </SelectTrigger>
       <SelectContent><SelectGroup>
         <SpaceSelectOptions repos={registered} options={repos} />
@@ -266,7 +271,6 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
       setAgent(next);
       setChoice(id ?? "");
     }} />
-    {isGit && isolate && <Badge variant="secondary"><GitBranch className="size-3" />Isolated</Badge>}
   </div>;
   const notices = <>{accounts.isError && <Alert variant="destructive">Could not load accounts. <Button variant="outline" onClick={() => void accounts.refetch()}>Retry</Button></Alert>}{(error || (!pinky && reposError)) && <Alert variant="destructive">{error || reposError}{reposError && <Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry Spaces</Button>}</Alert>}{!pinky && spaceNotice && !skills.length && <Alert>{spaceNotice}</Alert>}</>;
   const picker = <><RepoPicker open={enabled && !pinky && pickerOpen} repos={[...registered.values()]} onClose={() => setPickerOpen(false)}

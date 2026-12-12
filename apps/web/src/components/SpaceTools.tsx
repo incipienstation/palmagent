@@ -4,7 +4,8 @@ import { MoreHorizontal, Settings, SlidersHorizontal, Terminal, Trash2, X } from
 import { navigate } from "../router";
 import { navigationHash } from "../navigation";
 import { removeRepo, useRepoMutations } from "../repo-mutations";
-import { SettingsAction } from "./SettingsLayout";
+import { Separator } from "./ui/separator";
+import { SettingsAction, SettingsCard } from "./SettingsLayout";
 import { SpaceSettingsEditor } from "./SpaceSettings";
 import { RemoveSpaceDialog } from "./RemoveSpaceDialog";
 import { Pending } from "./ui/spinner";
@@ -111,18 +112,23 @@ export function SpaceDetails({ repo }: { repo: Repo }) {
   return <Drawer open={open} onOpenChange={setOpen}>
     <DrawerTrigger asChild><IconButton aria-label="Space details"><MoreHorizontal /></IconButton></DrawerTrigger>
     <DrawerContent showClose={false} onOpenAutoFocus={event => { event.preventDefault(); close.current?.focus(); }}>
-      <DrawerHeader><DrawerHeaderRow><DrawerTitle className="min-w-0 break-words">{repo.name}</DrawerTitle><IconButton ref={close} aria-label="Close Space details" onClick={() => setOpen(false)}><X /></IconButton></DrawerHeaderRow>
+      <DrawerHeader><DrawerHeaderRow><DrawerTitle className="min-w-0 wrap-anywhere">{repo.name}</DrawerTitle><IconButton ref={close} aria-label="Close Space details" onClick={() => setOpen(false)}><X /></IconButton></DrawerHeaderRow>
         <DrawerDescription className="sr-only">Space information and tools.</DrawerDescription>
       </DrawerHeader>
       <DrawerBody className="flex flex-col gap-4">
-        <Button variant="outline" className="justify-start" onClick={() => { setOpen(false); navigate("/terminals/repo/" + encodeURIComponent(repo.id)); }}><Terminal data-icon="inline-start" />Terminals</Button>
         <div><p className="text-sm font-medium">Connected folder</p><p className="mt-1 break-all text-sm text-muted-foreground">{repo.path}</p>
           {repo.vcs !== "none" && <p className="mt-1 text-sm text-muted-foreground">Includes tasks in all Worktrees.</p>}
         </div>
-        <SpaceSettingsEditor repo={repo}><SettingsAction icon={Settings}>Space settings</SettingsAction></SpaceSettingsEditor>
-        <Button ref={removeButton} variant="destructive" className="justify-start" disabled={removing} onClick={() => setConfirmRemove(true)}>
-          {removing ? <Pending>Removing Space…</Pending> : <><Trash2 data-icon="inline-start" />Remove Space</>}
-        </Button>
+        <SettingsCard>
+          <SettingsAction icon={Terminal} onClick={() => { setOpen(false); navigate("/terminals/repo/" + encodeURIComponent(repo.id)); }}>Terminals</SettingsAction>
+          <Separator />
+          <SpaceSettingsEditor repo={repo}><SettingsAction icon={Settings}>Space settings</SettingsAction></SpaceSettingsEditor>
+        </SettingsCard>
+        <SettingsCard>
+          <SettingsAction ref={removeButton} icon={Trash2} showChevron={false} className="text-destructive" disabled={removing} onClick={() => setConfirmRemove(true)}>
+            {removing ? <Pending>Removing Space…</Pending> : "Remove Space"}
+          </SettingsAction>
+        </SettingsCard>
       </DrawerBody>
       {confirmRemove && <RemoveSpaceDialog repo={repo} onClose={() => setConfirmRemove(false)}
         onConfirm={() => void remove()} returnFocus={() => removeButton.current?.disabled ? close.current : removeButton.current} />}

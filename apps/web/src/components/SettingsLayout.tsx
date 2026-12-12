@@ -17,47 +17,58 @@ export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
 }
 
 export function SettingsPanel({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cn("flex min-w-0 flex-col gap-4", className)} {...props} />;
+  return <section className={cn("flex min-w-0 flex-col gap-5", className)} {...props} />;
 }
 
 export function SettingsCard({ className, ...props }: ComponentProps<typeof FieldGroup>) {
   return <FieldGroup className={cn("gap-0 rounded-2xl bg-card px-3", className)} {...props} />;
 }
 
-export function SettingsField({ className, orientation = "horizontal", ...props }: ComponentProps<typeof Field>) {
-  return <Field orientation={orientation} className={cn(
-    orientation === "horizontal" ? "min-h-12 justify-between py-1.5 has-[>[data-slot=field-content]]:items-center" : "gap-2 py-3",
-    className,
-  )} {...props} />;
-}
-
 const rowStyles = {
   layout: "min-h-12 gap-3",
   icon: "size-5 shrink-0",
   title: "text-base font-normal",
-  detail: "text-right text-sm text-muted-foreground",
+  detail: "min-w-0 text-right text-sm text-muted-foreground",
 };
 
+export function SettingsField({ className, orientation = "horizontal", icon: Icon, children, ...props }: ComponentProps<typeof Field> & { icon?: LucideIcon }) {
+  return <Field orientation={orientation} className={cn(
+    rowStyles.title, "px-px",
+    orientation === "horizontal" ? cn(rowStyles.layout, "justify-between py-1.5 has-[>[data-slot=field-content]]:items-center") : "gap-2 py-3",
+    className,
+  )} {...props}>
+    {Icon && <Icon className={rowStyles.icon} aria-hidden="true" />}
+    {children}
+  </Field>;
+}
+
+export function SettingsLabel({ className, ...props }: ComponentProps<typeof FieldLabel>) {
+  return <FieldLabel className={cn(rowStyles.title, className)} {...props} />;
+}
+
+export function SettingsDetail({ className, ...props }: ComponentProps<"span">) {
+  return <span className={cn(rowStyles.detail, "whitespace-normal wrap-anywhere", className)} {...props} />;
+}
+
 export function SettingsSwitchRow({ icon: Icon, label, id, children, ...props }: {
-  icon: LucideIcon; label: string; id: string;
+  icon?: LucideIcon; label: string; id: string;
 } & ComponentProps<typeof Switch>) {
-  return <SettingsField className={cn(rowStyles.layout, "px-px")}>
-    <Icon className={rowStyles.icon} aria-hidden="true" />
+  return <SettingsField icon={Icon} data-disabled={props.disabled}>
     <FieldContent>
-      <FieldLabel htmlFor={id} variant="setting" className={rowStyles.title}>{label}</FieldLabel>
+      <SettingsLabel htmlFor={id}>{label}</SettingsLabel>
       {children}
     </FieldContent>
     <Switch id={id} {...props} />
   </SettingsField>;
 }
 
-export function SettingsAction({ icon: Icon, children, detail, className, ...props }: ComponentProps<typeof Button> & {
-  icon: LucideIcon; detail?: ReactNode;
+export function SettingsAction({ icon: Icon, children, detail, showChevron = true, className, ...props }: ComponentProps<typeof Button> & {
+  icon: LucideIcon; detail?: ReactNode; showChevron?: boolean;
 }) {
   return <Button type="button" variant="ghost" size="navigation" className={cn(rowStyles.layout, rowStyles.title, "h-auto px-0 py-2", className)} {...props}>
     <Icon className={rowStyles.icon} /><span className="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere">{children}</span>
-    {detail && <span className={cn(rowStyles.detail, "max-w-[48%] whitespace-normal wrap-anywhere")}>{detail}</span>}
-    <ChevronRight className="text-muted-foreground group-aria-expanded/button:rotate-90" />
+    {detail && <SettingsDetail className="max-w-[48%]">{detail}</SettingsDetail>}
+    {showChevron && <ChevronRight className="text-muted-foreground group-aria-expanded/button:rotate-90" />}
   </Button>;
 }
 
@@ -80,12 +91,12 @@ export function SettingsGroup({ label, children }: { label: string; children: Re
 }
 
 export function SettingsSelectRow({ label, icon: Icon, labelContent = label, placeholder, children, ...props }: {
-  label: string; icon: LucideIcon; labelContent?: ReactNode; placeholder?: ReactNode; children: ReactNode;
+  label: string; icon?: LucideIcon; labelContent?: ReactNode; placeholder?: ReactNode; children: ReactNode;
 } & Pick<ComponentProps<typeof Select>, "value" | "onValueChange" | "disabled">) {
   return <Select {...props}>
     <SelectTrigger aria-label={label} className={cn(rowStyles.layout, rowStyles.title, "h-12 rounded-xl bg-transparent px-0")}>
-      <Icon className={rowStyles.icon} /><span className="shrink-0 text-left">{labelContent}</span>
-      <span className={cn(rowStyles.detail, "ml-auto min-w-0")}><SelectValue placeholder={placeholder} /></span>
+      {Icon && <Icon className={rowStyles.icon} />}<span className="shrink-0 text-left">{labelContent}</span>
+      <span className={cn(rowStyles.detail, "ml-auto")}><SelectValue placeholder={placeholder} /></span>
     </SelectTrigger>
     <SelectContent><SelectGroup>{children}</SelectGroup></SelectContent>
   </Select>;

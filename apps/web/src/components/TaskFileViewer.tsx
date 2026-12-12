@@ -19,7 +19,7 @@ function FileContents({ taskId, path, line }: FileReference) {
   const { data, error, download, downloading, failure } = useTaskFile(taskId, path);
   const title = path + (line ? `:${line}` : "");
   const close = <DialogClose asChild>
-    <Button type="button" variant="ghost" size="icon-xs" aria-label="Close" title="Close"><XIcon /></Button>
+    <Button type="button" variant="ghost" size={data?.text && !error ? "icon-xs" : "icon-lg"} aria-label="Close" title="Close"><XIcon /></Button>
   </DialogClose>;
 
   const label = downloading ? "Downloading…" : "Download file";
@@ -39,10 +39,10 @@ function FileContents({ taskId, path, line }: FileReference) {
   }
 
   return <div className="flex flex-col gap-3 p-4">
-    <DialogHeader className="flex-row items-start justify-between">
+    <DialogHeader className="flex-row items-center justify-between">
       <DialogTitle className="break-all">{data?.name ?? title}</DialogTitle>{close}
     </DialogHeader>
-    {error ? <p role="alert">{error.message}</p> : data ? <>
+    {error ? <p role="alert" className="text-sm wrap-anywhere text-destructive">{error.message}</p> : data ? <>
       <p className="text-muted-foreground">{fileType(data.name)} · {formatFileSize(data.size)}</p>
       {data.size === 0 && <p>This file is empty.</p>}
       {action}

@@ -3,9 +3,9 @@ import { useId, useState } from "react";
 import { useTelemetrySettings } from "../hooks/useTelemetrySettings";
 import { Button } from "./ui/button";
 import { Switch } from "./ui/switch";
-import { FieldContent, FieldDescription, FieldLabel } from "./ui/field";
+import { FieldContent, FieldDescription } from "./ui/field";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
-import { SettingsCard, SettingsField, SettingsHelp } from "./SettingsLayout";
+import { SettingsCard, SettingsField, SettingsLabel, SettingsHelp } from "./SettingsLayout";
 
 function SharingDetails() {
   return <SettingsHelp title="What is shared?">
@@ -47,7 +47,7 @@ export function TelemetrySettings({ status, busy, error, request }: ReturnType<t
   return <SettingsCard>
     <SettingsField>
       <FieldContent>
-        <FieldLabel variant="setting" htmlFor={id}>Share performance metrics</FieldLabel>
+        <SettingsLabel htmlFor={id}>Share performance metrics</SettingsLabel>
         <FieldDescription id={`${id}-description`}>
           {status?.pendingDisclosure ? "Review device and performance sharing to continue." : "Server performance and client device categories, kept for up to 180 days."}
         </FieldDescription>

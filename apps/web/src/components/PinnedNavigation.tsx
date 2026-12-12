@@ -1,3 +1,4 @@
+import { NavigationEntry, NavigationSection } from "./NavigationSection";
 import { TaskTitle } from "./TaskTitle";
 import { useRef, useState, type DragEvent } from "react";
 import type { TaskState } from "@palmagent/shared";
@@ -28,8 +29,7 @@ export function PinnedNavigation({ tasks, activeId, onNavigate }: {
     return { id, placement: event.clientY < bounds.top + bounds.height / 2 ? "before" : "after" };
   };
   if (!tasks.length) return null;
-  return <section aria-label="Pinned" className="px-3 pt-4">
-    <h2 className="px-3 pb-2 text-xs font-medium text-muted-foreground">Pinned</h2>
+  return <NavigationSection title="Pinned">
     <div role="status" className="sr-only">{announcement}</div>
     {tasks.map((task, index) => <div key={task.taskId} data-pinned-task={task.taskId}
       className={cn("relative flex min-w-0 items-center rounded-xl",
@@ -52,9 +52,7 @@ export function PinnedNavigation({ tasks, activeId, onNavigate }: {
         clearDrag();
         void move(id, target);
       }}>
-      <Button variant={activeId === task.taskId ? "selected" : "ghost"}
-        className="h-11 min-w-0 flex-1 justify-start rounded-xl px-3 text-sm font-normal"
-        aria-current={activeId === task.taskId ? "page" : undefined}
+      <NavigationEntry current={activeId === task.taskId} className="flex-1"
         aria-description={tasks.length > 1 ? "Drag to reorder, or use the reorder menu." : undefined}
         draggable={tasks.length > 1 && !busy}
         onDragStart={event => {
@@ -65,7 +63,7 @@ export function PinnedNavigation({ tasks, activeId, onNavigate }: {
         onDragEnd={clearDrag}
         onClick={() => onNavigate(task.taskId)}>
         <GripVertical data-icon="inline-start" className="cursor-grab" /><span className="truncate"><TaskTitle task={task} /></span>
-      </Button>
+      </NavigationEntry>
       {tasks.length > 1 && <DropdownMenu open={menuTaskId === task.taskId} onOpenChange={open => {
         setMenuTaskId(current => open ? task.taskId : current === task.taskId ? null : current);
       }}>
@@ -87,5 +85,5 @@ export function PinnedNavigation({ tasks, activeId, onNavigate }: {
         </DropdownMenuContent>}
       </DropdownMenu>}
     </div>)}
-  </section>;
+  </NavigationSection>;
 }

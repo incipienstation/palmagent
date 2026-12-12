@@ -97,7 +97,7 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="field-content"
       className={cn(
-        "group/field-content flex flex-1 flex-col gap-1 leading-snug",
+        "group/field-content flex min-w-0 flex-1 flex-col gap-1 leading-snug wrap-anywhere",
         className
       )}
       {...props}

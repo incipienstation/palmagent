@@ -81,7 +81,7 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
       {running && !streamingText && <WorkingLabel />}
     </ScrollArea>
     <footer className="flex shrink-0 flex-col gap-2 border-t p-3 pb-[calc(12px+var(--safe-bottom))]">
-      {(side.error || snapshot?.error) && <Alert role="alert">{side.error ?? snapshot?.error}</Alert>}
+      {(side.error || snapshot?.error) && <Alert variant="destructive">{side.error ?? snapshot?.error}</Alert>}
       {ended && <div className="flex items-center justify-between gap-2">
         <p role="status" className="text-sm text-muted-foreground">Side chat ended</p>
         <Button variant="outline" disabled={busy || closed} onClick={() => void side.restart()}>New side chat</Button>

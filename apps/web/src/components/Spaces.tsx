@@ -46,7 +46,7 @@ export function SpacesView({ tasks, conn, loading, onRefresh }: { tasks: TaskSta
     <div className="flex min-h-0 flex-1 flex-col">
       <ListSearch inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery} />
       <PullToRefresh className="min-h-0 flex-1" scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
-      <div className="flex flex-col gap-4 px-4 pt-2 pb-4 md:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
         {error && <Alert variant="destructive"><p>{error}</p><Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry</Button></Alert>}
         {pending ? <div aria-label="Loading Spaces" aria-busy="true" className="flex flex-col">
           {[0, 1, 2].map(i => <div key={i} className="flex min-h-14 items-center gap-3 px-2"><Skeleton className="size-8 rounded-lg" /><Skeleton className="h-4 w-1/3" /><Skeleton className="ml-auto h-3 w-8" /></div>)}
@@ -78,7 +78,7 @@ function SpaceRow({ repo, activity, loading, qualifier }: { repo: Repo; activity
   return <Button variant="ghost" className="h-auto min-h-14 w-full justify-start gap-3 rounded-lg px-2 py-2 text-left" onClick={() => navigate(spacePath(repo.id))}>
     <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Folder /></span>
     <span className="flex min-w-0 flex-1 flex-col">
-      <span className="line-clamp-2 whitespace-normal break-words text-[15px] leading-5">{repo.name}</span>
+      <span className="line-clamp-2 whitespace-normal break-words text-[15px] leading-5 md:text-base">{repo.name}</span>
       {qualifier && <span className="truncate text-xs font-normal text-muted-foreground" title={repo.path}>{qualifier}</span>}
       {summary && <span className={cn("whitespace-normal text-xs font-normal text-muted-foreground", activity?.attention && "text-status-approval-fg")}>{summary}</span>}
     </span>

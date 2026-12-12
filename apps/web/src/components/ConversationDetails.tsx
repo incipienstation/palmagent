@@ -12,7 +12,7 @@ export function ConversationContent({ taskId, content, preview, render }: {
   if (query.data) return render(query.data);
   return <div className="mb-3 flex flex-col items-start gap-2">
     {preview}
-    {query.isError && <Alert role="alert">Couldn’t load the full content. Try again after the message finishes updating.</Alert>}
+    {query.isError && <Alert variant="destructive">Couldn’t load the full content. Try again after the message finishes updating.</Alert>}
     <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
       {query.isFetching ? <Pending>Loading content…</Pending> : content.label}
     </Button>

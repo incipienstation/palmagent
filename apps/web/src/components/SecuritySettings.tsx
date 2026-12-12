@@ -13,7 +13,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { SettingsCard, SettingsField, SettingsGroup, SettingsPanel } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel } from "./SettingsLayout";
 
 type Passkey = Awaited<ReturnType<ReturnType<typeof useSecurityOperations>["passkeys"]>>[number];
 type Confirmation = { action: "revoke-sessions" } | { action: "remove-passkey"; passkey: Passkey };
@@ -78,9 +78,9 @@ export function SecuritySettings() {
   if (!enabled) return <p className="text-sm text-muted-foreground">Enable sign-in to manage passkeys and devices.</p>;
   return <SettingsPanel aria-label="Security settings">
     {github && <SettingsGroup label="Sign-in methods">
-      <SettingsCard><SettingsField>
-        <LogIn className="size-5 shrink-0" /><span className="flex-1">GitHub login</span>
-        <span className="text-sm text-muted-foreground">Enabled</span>
+      <SettingsCard><SettingsField icon={LogIn}>
+        <span className="flex-1">GitHub login</span>
+        <SettingsDetail>Enabled</SettingsDetail>
       </SettingsField></SettingsCard>
       <p className="px-3 text-sm text-muted-foreground">Manage login methods on the installation host.</p>
     </SettingsGroup>}
@@ -89,10 +89,9 @@ export function SecuritySettings() {
         <SettingsCard>
           {!passkeys && !error && <p role="status" className="py-3"><Pending>Loading passkeys…</Pending></p>}
           {passkeys?.map(passkey => <div key={passkey.credentialId}>
-            <SettingsField>
-              <Fingerprint className="size-5 shrink-0" />
+            <SettingsField icon={Fingerprint}>
               <FieldContent>
-                <span className="break-words">{passkey.label || "Passkey"}</span>
+                <span>{passkey.label || "Passkey"}</span>
                 <span className="text-xs text-muted-foreground">Added {new Date(passkey.createdAt).toLocaleDateString()}</span>
               </FieldContent>
               <Button variant="outline" size="sm" disabled={busy || passkeys.length < 2}
@@ -100,9 +99,9 @@ export function SecuritySettings() {
             </SettingsField>
             <Separator />
           </div>)}
-          <Button variant="ghost" size="navigation" className="px-0 font-normal" disabled={busy} onClick={() => void run(createLink)}>
-            <Link className="size-5" />Create enrollment link
-          </Button>
+          <SettingsAction icon={Link} showChevron={false} disabled={busy} onClick={() => void run(createLink)}>
+            Create enrollment link
+          </SettingsAction>
           {link && <div className="flex flex-col gap-2 pb-3">
             <p className="text-xs text-muted-foreground">This link grants account access once, for 15 minutes. Share it only with your own device.</p>
             <a className="break-all text-sm underline" href={link.url}>{link.url}</a>
@@ -113,8 +112,8 @@ export function SecuritySettings() {
         <p className="px-3 text-sm text-muted-foreground">Verify your passkey to change access. Sign-in requires your device PIN or biometrics.</p>
       </SettingsGroup>
       <SettingsGroup label="Devices"><SettingsCard>
-        <Button variant="ghost" size="navigation" className="h-auto min-h-12 px-0 font-normal text-destructive" disabled={busy}
-          onClick={() => { setError(undefined); setConfirmation({ action: "revoke-sessions" }); }}><LogOut className="size-5" />Sign out all devices</Button>
+        <SettingsAction icon={LogOut} showChevron={false} className="text-destructive" disabled={busy}
+          onClick={() => { setError(undefined); setConfirmation({ action: "revoke-sessions" }); }}>Sign out all devices</SettingsAction>
       </SettingsCard>
       <p className="px-3 text-sm text-muted-foreground">Ends all sessions, including this one. Running tasks continue.</p>
       </SettingsGroup>
