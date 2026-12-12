@@ -1,0 +1,5 @@
+/* The app shell owns scrolling in production. The catalog scrolls the document. */
+html, body {
+  height: auto;
+  overflow: auto;
+}

@@ -102,8 +102,8 @@ export function ReconnectStatus({ conn, visuallyHidden, className }: { conn: Con
   if (updating || conn !== "reconnecting") return null;
   if (visuallyHidden) return <span role="status" title="Reconnecting…" className="sr-only">Reconnecting…</span>;
   return (
-    <span role="status" title="Reconnecting…" className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium text-amber", className)}>
-      <span aria-hidden className="size-2 shrink-0 motion-safe:animate-pulse rounded-full bg-amber" />
+    <span role="status" title="Reconnecting…" className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium text-warning", className)}>
+      <span aria-hidden className="size-2 shrink-0 motion-safe:animate-pulse rounded-full bg-warning" />
       Reconnecting…
     </span>
   );
@@ -119,7 +119,7 @@ export function ConnPill({ conn, compact }: { conn: ConnState; compact?: boolean
       {conn === "connecting" ? <Spinner className="size-3" /> : <span
         className={cn(
           "size-2 rounded-full",
-          conn === "open" ? "bg-live" : conn === "reconnecting" ? "motion-safe:animate-pulse bg-amber" : "bg-faint",
+          conn === "open" ? "bg-connected" : conn === "reconnecting" ? "motion-safe:animate-pulse bg-warning" : "bg-faint",
         )}
       />}
       <span className={compact && conn === "connecting" ? "sr-only" : undefined}>{label}</span>

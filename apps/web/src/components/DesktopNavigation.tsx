@@ -25,7 +25,7 @@ function RailButton({ label, icon: Icon, active, attention, onClick }: Destinati
       <Button variant={active ? "selected" : "ghost"} size="icon-lg" className="relative rounded-xl" onClick={onClick}
         aria-label={label} aria-current={active ? "page" : undefined} aria-description={attention ? "Tasks need attention" : undefined}>
         <Icon />
-        {attention && <span className="absolute top-1 right-1 size-2 rounded-full bg-amber" />}
+        {attention && <span className="absolute top-1 right-1 size-2 rounded-full bg-warning" />}
       </Button>
     </TooltipTrigger>
     <TooltipContent side="right">{label}</TooltipContent>

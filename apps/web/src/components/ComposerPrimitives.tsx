@@ -93,7 +93,7 @@ export function ComposerAction({ stop, busy, queue, className, ...props }: Omit<
   const SendIcon = queue ? ListPlus : ArrowUp;
   return <Button type="button" variant="ghost" size="icon-lg" className={cn("group shrink-0 active:bg-transparent", className)} {...props}>
     <span data-stop-visual={stop || undefined} data-send-visual={!stop || undefined} aria-hidden="true"
-      className="pointer-events-none flex size-10 items-center justify-center rounded-full border border-primary-active bg-primary text-primary-foreground group-active:bg-primary-active">
+      className="pointer-events-none flex size-10 items-center justify-center rounded-full border border-action-pressed bg-primary text-primary-foreground group-active:bg-action-pressed">
       {stop ? <Square className="size-[18px]" fill="currentColor" /> : busy ? <Loader2 className="size-[18px] motion-safe:animate-spin" /> : <SendIcon className="size-[18px]" />}
     </span>
   </Button>;

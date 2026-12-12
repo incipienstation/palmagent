@@ -17,7 +17,7 @@ interface PrTone {
   urgency: number;
 }
 function prTone(pr: PrRef): PrTone {
-  if (pr.status === "merged") return { dot: "bg-purple", text: "text-purple", label: "merged", urgency: 1 };
+  if (pr.status === "merged") return { dot: "bg-merged", text: "text-merged", label: "merged", urgency: 1 };
   if (pr.status === "closed") return { dot: "bg-faint", text: "text-faint", label: "closed", urgency: 0 };
   if (pr.status === "draft") return { dot: "bg-faint", text: "text-faint", label: "draft", urgency: 0 };
   // open — color by the CI check rollup.
@@ -25,11 +25,11 @@ function prTone(pr: PrRef): PrTone {
     case "failed":
       return { dot: "bg-destructive", text: "text-destructive", label: "checks failed", urgency: 5 };
     case "pending":
-      return { dot: "bg-amber", text: "text-amber", label: "checks running", urgency: 4 };
+      return { dot: "bg-warning", text: "text-warning", label: "checks running", urgency: 4 };
     case "passed":
-      return { dot: "bg-green", text: "text-green", label: "ready to merge", urgency: 3 };
+      return { dot: "bg-success", text: "text-success", label: "ready to merge", urgency: 3 };
     default:
-      return { dot: "bg-blue", text: "text-blue", label: "open", urgency: 2 };
+      return { dot: "bg-info", text: "text-info", label: "open", urgency: 2 };
   }
 }
 const topTone = (prs: PrRef[]): PrTone => prs.map(prTone).reduce((a, b) => (b.urgency > a.urgency ? b : a));

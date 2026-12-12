@@ -7,10 +7,9 @@ const alertVariants = cva("group/alert relative grid w-full gap-0.5 rounded-2xl 
   variants: {
     variant: {
       default: "bg-card text-card-foreground",
-      destructive: "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
-      // Retain the app's status variants for existing non-run notices.
-      info: "bg-status-running-bg border-status-running-bg text-status-running-fg",
-      warning: "bg-status-approval-bg border-status-approval-bg text-status-approval-fg",
+      destructive: "bg-card text-destructive *:data-[slot=alert-description]:text-destructive *:[svg]:text-current",
+      info: "bg-info-subtle border-info-subtle text-info",
+      warning: "bg-warning-subtle border-warning-subtle text-warning",
     },
   },
   defaultVariants: {
