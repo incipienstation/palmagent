@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { ArcadeModeProvider } from "./ArcadeModeProvider";
 import { SendShortcutProvider } from "./SendShortcutProvider";
-import { ShakeToDictateProvider } from "./ShakeToDictateProvider";
+import { VoicePreferencesProvider } from "./VoicePreferencesProvider";
 import { ThemeProvider } from "./ThemeProvider";
 import { setupNavigation } from "./navigation";
 import { Toaster } from "./components/ui/toaster";
@@ -36,12 +36,12 @@ async function boot() {
         <ThemeProvider>
           <ArcadeModeProvider>
               <SendShortcutProvider>
-                <ShakeToDictateProvider>
+                <VoicePreferencesProvider>
                   <TooltipProvider>
                     <App />
                     <Toaster />
                   </TooltipProvider>
-                </ShakeToDictateProvider>
+                </VoicePreferencesProvider>
               </SendShortcutProvider>
           </ArcadeModeProvider>
         </ThemeProvider>

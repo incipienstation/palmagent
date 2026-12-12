@@ -193,7 +193,7 @@ test("maintenance identifies retryable task admission without accepting a new me
   assert.equal(f.db.readMessageState("t"), undefined);
 });
 
-test("voice routes require authentication, reject non-Codex contexts and resolve the native home server-side", async t => {
+test("voice routes require authentication and resolve Codex profiles without switching task accounts", async t => {
   const f = fixture(t);
   const repo = await f.service.createRepo({ path: f.dir });
   const id = "11111111-1111-4111-8111-111111111111";
@@ -201,12 +201,38 @@ test("voice routes require authentication, reject non-Codex contexts and resolve
   f.service.voice!.start = async (home, sdp) => { calls.push(home); assert.equal(sdp, "v=0\r\noffer"); return { id, sdp: "v=0\r\nanswer" }; };
   const now = Date.now(); f.db.createSession("voice-session", now, now + 60_000);
   const headers = { cookie: `${f.settings.cookieName}=voice-session`, "content-type": "application/json" };
-  const payload = (agent: string) => JSON.stringify({ context: { repoId: repo.id, agent }, sdp: "v=0\r\noffer" });
-  assert.equal((await f.app.request("/api/voice", { method: "POST", body: payload("codex") })).status, 401);
-  assert.equal((await f.app.request("/api/voice", { method: "POST", headers, body: payload("claude") })).status, 400);
-  const result = await f.app.request("/api/voice", { method: "POST", headers, body: payload("codex") });
+  const start = (context: object, authenticated = true) => f.app.request("/api/voice", {
+    method: "POST", headers: authenticated ? headers : undefined, body: JSON.stringify({ context, sdp: "v=0\r\noffer" }),
+  });
+  const draft = { repoId: repo.id, agent: "claude", accountId: "local-claude" };
+  assert.equal((await start(draft, false)).status, 401);
+  const result = await start(draft);
   assert.equal(result.status, 200); assert.deepEqual(await result.json(), { id, sdp: "v=0\r\nanswer" });
-  assert.deepEqual(calls, [nativeHome("codex")]);
+
+  const profiles = new LocalAccountProfiles(f.dir);
+  f.service.accountProfiles = profiles;
+  const home = join(f.dir, "voice-profile");
+  mkdirSync(home);
+  profiles.change({ action: "add", agent: "codex", name: "Voice", directory: home });
+  const voiceAccountId = profiles.list().accounts.find(a => a.name === "Voice")!.id;
+  assert.equal((await start(draft)).status, 400);
+  assert.equal((await start({ ...draft, voiceAccountId: "local-claude" })).status, 400);
+  profiles.change({ action: "default", agent: "codex", repoId: repo.id, id: voiceAccountId });
+  for (const agent of ["claude", "codex"] as const) {
+    f.db.insertTask({ taskId: agent, repoId: repo.id, agent, prompt: "fixture", permission: "read-only",
+      status: "idle", worktreePath: f.dir, interrupted: false, createdAt: now, updatedAt: now, lastActivityAt: now,
+      sessionControl: { owner: "palmagent", home: join(f.dir, agent), transcript: "", cursor: 0, prefixHash: "" } });
+  }
+  await f.service.init();
+  assert.equal((await start({ taskId: "claude" })).status, 200);
+  assert.equal((await start({ taskId: "codex", voiceAccountId })).status, 200);
+  assert.equal((await start({ taskId: "codex" })).status, 200);
+  assert.equal((await start({ ...draft, agent: "codex", accountId: "local-codex" })).status, 200);
+  profiles.change({ action: "edit", id: voiceAccountId, name: "Voice", enabled: false });
+  assert.equal((await start({ taskId: "codex", voiceAccountId })).status, 400);
+  assert.equal((await start({ taskId: "claude" })).status, 400);
+  assert.deepEqual(calls, [nativeHome("codex"), home, home, join(f.dir, "codex"), nativeHome("codex")]);
+  assert.equal(f.service.getTask("claude").sessionControl?.home, join(f.dir, "claude"));
   assert.equal((await f.app.request(`/api/voice/${id}/heartbeat`, { method: "POST", headers })).status, 410);
   assert.equal((await f.app.request(`/api/voice/${id}`, { method: "DELETE", headers })).status, 200);
   assert.equal((await f.app.request("/api/voice/not-an-id", { method: "DELETE", headers })).status, 400);

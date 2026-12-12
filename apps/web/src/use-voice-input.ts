@@ -1,26 +1,36 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { SkillContext } from "@palmagent/shared";
+import { taskAccount, type AgentKind, type SkillContext } from "@palmagent/shared";
 import { toast } from "sonner";
 import { vibrate } from "./haptics";
 import { ShakeDetector } from "./shake-detector";
-import { useShakeToDictate } from "./ShakeToDictateProvider";
+import { useVoicePreferences } from "./VoicePreferencesProvider";
+import { useTaskAccounts } from "./hooks/useTaskAccounts";
 import { closeVoiceAudioContext } from "./voice-audio-context";
 import { VoiceInput, VOICE_METER_BARS, type VoiceState } from "./voice-input";
 
-export function useVoiceInput(context: SkillContext | undefined, scope: string, disabled: boolean,
+export function useVoiceInput(context: SkillContext | undefined, agent: AgentKind, repoId: string | undefined,
+  scope: string, disabled: boolean,
   insert: (text: string) => void, canInsert: () => boolean) {
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState("");
   const [meter, setMeter] = useState<number[]>(() => Array(VOICE_METER_BARS).fill(0));
   const session = useRef<VoiceInput | undefined>(undefined);
   const stateRef = useRef<VoiceState>("idle");
-  const { enabled: shakeEnabled, reportSensorUnavailable } = useShakeToDictate();
+  const { account, setAccount, shake: { enabled: shakeEnabled, reportSensorUnavailable } } = useVoicePreferences();
+  const [choosing, setChoosing] = useState(false);
+  const useTaskLogin = account === "auto" && agent === "codex";
+  const accounts = useTaskAccounts(!!context && !useTaskLogin);
+  const selected = account === "auto" ? undefined : account;
+  const needsChoice = !useTaskLogin && (!accounts.data || !taskAccount(accounts.data, "codex", repoId, selected));
+  const loading = !useTaskLogin && accounts.isPending;
   const callbacks = useRef({ insert, canInsert }); callbacks.current = { insert, canInsert };
-  const toggle = useCallback(() => {
-    if (stateRef.current !== "idle") { session.current?.stop(); return; }
-    if (!context || disabled) return;
+  const toggle = useCallback((choice?: string) => {
+    if (stateRef.current !== "idle") { session.current?.stop(); return true; }
+    if (!context || disabled || loading) return false;
     setError("");
-    const voice = new VoiceInput(context, text => callbacks.current.insert(text), next => {
+    if (!choice && needsChoice) { setChoosing(true); return false; }
+    if (choice) { setAccount(choice); setChoosing(false); }
+    const voice = new VoiceInput({ ...context, voiceAccountId: choice ?? selected }, text => callbacks.current.insert(text), next => {
       const previous = stateRef.current;
       stateRef.current = next;
       setState(next);
@@ -28,11 +38,13 @@ export function useVoiceInput(context: SkillContext | undefined, scope: string, 
     }, setError, () => callbacks.current.canInsert(), setMeter);
     session.current = voice;
     void voice.start();
-  }, [context, disabled]);
+    return true;
+  }, [context, disabled, loading, needsChoice, selected, setAccount]);
   const toggleRef = useRef(toggle); toggleRef.current = toggle;
-  const key = JSON.stringify(context);
+  const key = JSON.stringify([context, agent]);
   useLayoutEffect(() => {
     setError("");
+    setChoosing(false);
     const leave = () => session.current?.cancel();
     const pagehide = (event: PageTransitionEvent) => { leave(); if (!event.persisted) closeVoiceAudioContext(); };
     const hide = () => { if (document.hidden) leave(); };
@@ -56,8 +68,8 @@ export function useVoiceInput(context: SkillContext | undefined, scope: string, 
       }
       if (document.visibilityState !== "visible" || !detector.update(event, performance.now())) return;
       const active = stateRef.current !== "idle";
+      if (!toggleRef.current()) return;
       toast(active ? "Finishing voice input…" : "Voice input started");
-      toggleRef.current();
       vibrate(active ? [12, 40, 12] : 24);
     };
     const attach = () => {
@@ -99,6 +111,13 @@ export function useVoiceInput(context: SkillContext | undefined, scope: string, 
       window.removeEventListener("pageshow", resume);
       overlays.disconnect();
     };
-  }, [shakeEnabled, context, disabled, reportSensorUnavailable]);
-  return { state, error, meter, active: state !== "idle", cancel: () => session.current?.cancel(), toggle };
+  }, [shakeEnabled, key, disabled, reportSensorUnavailable]);
+  const expected = selected ?? (repoId && accounts.data?.defaults[repoId]?.codex);
+  const prompt = choosing ? {
+    options: accounts.data?.accounts.filter(a => a.agent === "codex" && a.enabled && a.available) ?? [],
+    unavailable: expected && (accounts.data?.accounts.find(a => a.id === expected)?.name ?? "The selected account"),
+    retry: accounts.isError ? () => void accounts.refetch() : undefined,
+    close: () => setChoosing(false),
+  } : undefined;
+  return { state, error, meter, prompt, loading, active: state !== "idle", cancel: () => session.current?.cancel(), toggle };
 }

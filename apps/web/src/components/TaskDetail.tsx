@@ -284,7 +284,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             onResume={() => void resume()} />}
 
           {(creating || !localOwner && status !== "archived" && status !== "cancelled") && (creating ? <Composer {...newChat.composer} /> : <Composer
-            compact={!!activeReply} skillContext={{ taskId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
+            compact={!!activeReply} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label="Message" value={edit ? editText : compose}
             onChange={edit ? setEditText : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}
             placeholder={reply && !edit ? "Write a reply…" : inPinky && !edit ? "Message Pinky…" : placeholder}

@@ -1,4 +1,4 @@
-import { AGENT_NAMES } from "@palmagent/shared";
+import { AGENT_NAMES, PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { VoiceWaveform } from "./VoiceWaveform";
 import { ComposerAction, ComposerInput, ComposerSurface } from "./ComposerPrimitives";
@@ -15,11 +15,11 @@ import { useUpdateState } from "../update-state";
 import { AttachmentMenu, AttachmentTray, type useImageAttachments } from "./Attachments";
 import { Button } from "./ui/button";
 import { InputGroupAddon } from "./ui/input-group";
-import { Sheet, SheetTrigger } from "./ui/sheet";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
 import { AgentSettingsSheetContent, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
 
 export function Composer({ id, compact, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
-  attachments, settings, description, defaultModelLabel, controls, header, settingsReadOnly, skillContext: requestedSkillContext, skills, onSkillsChange, commandActive, voiceScope = id }: {
+  attachments, settings, description, defaultModelLabel, controls, header, settingsReadOnly, target, skills, onSkillsChange, commandActive, voiceScope = id }: {
   id: string;
   compact?: boolean;
   value: string;
@@ -42,7 +42,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   header?: ReactNode;
   settingsReadOnly?: string;
   voiceScope?: string;
-  skillContext?: SkillContext;
+  target?: { repoId: string; taskId?: string; accountId?: string };
   skills?: SkillSelection[];
   onSkillsChange?: (skills: SkillSelection[]) => void;
   /** A built-in command owns the slash token and submission. */
@@ -57,12 +57,13 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     // dispatch blur in every browser. Reconcile after DOM updates as well.
     if (focused && !textarea.current?.closest(".composer")?.contains(document.activeElement)) setFocused(false);
   });
-  const skillContext = settings.agent === "antigravity" ? undefined : requestedSkillContext;
+  const context: SkillContext | undefined = target && (target.taskId ? { taskId: target.taskId } : { ...target, agent: settings.agent });
+  const skillContext = settings.agent === "antigravity" || context?.repoId === PINKY_WORKSPACE_ID ? undefined : context;
   const composing = useRef(false);
   const catalog = settings.catalog;
   const picker = useSkillPicker({ value, onChange, context: skillContext, onSelect: onSkillsChange, textarea, disabled: disabled || busy || commandActive });
   const latest = useRef({ value, onChange }); latest.current = { value, onChange };
-  const voice = useVoiceInput(settings.agent === "codex" ? skillContext : undefined, voiceScope, !!(disabled || busy), text => {
+  const voice = useVoiceInput(context, settings.agent, target?.repoId, voiceScope, !!(disabled || busy), text => {
     const draft = latest.current.value;
     const next = draft + (draft && !/\s$/.test(draft) ? " " : "") + text;
     latest.current.value = next; latest.current.onChange(next);
@@ -81,7 +82,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   const permission = permissionLabel(settings.agent, settings.permission);
 
   return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerSurface aria-label="Message composer" data-expanded={expanded} data-inline-reply={inlineReply || undefined}
-    data-voice={settings.agent === "codex"} data-voice-active={voice.active}
+    data-voice="true" data-voice-active={voice.active}
     onFocusCapture={event => {
       // React also bubbles focus from portalled menus outside this surface.
       if (event.currentTarget.contains(event.target)) setFocused(true);
@@ -143,11 +144,26 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
           if (document.activeElement === textarea.current) event.preventDefault();
         }} />
       </Sheet>
-      {settings.agent === "codex" && <Button type="button" variant={voice.active ? "secondary" : "ghost"} size="icon-lg"
+      <Button type="button" variant={voice.active ? "secondary" : "ghost"} size="icon-lg"
         className="shrink-0" aria-label={voice.active ? "Stop voice input" : "Start voice input"} title={voice.active ? "Stop voice input" : "Start voice input"}
-        aria-pressed={voice.active} disabled={disabled || busy || !skillContext || voice.state === "stopping"} onClick={() => { setMenuOpen(false); setConfigure(false); picker.close(); voice.toggle(); }}>
+        aria-pressed={voice.active} disabled={disabled || busy || !context || voice.loading || voice.state === "stopping"} onClick={() => { setMenuOpen(false); setConfigure(false); picker.close(); voice.toggle(); }}>
         {voice.state === "stopping" ? <Loader2 className="motion-safe:animate-spin" /> : voice.active ? <Square /> : <Mic />}
-      </Button>}
+      </Button>
+      {voice.prompt && <Sheet open onOpenChange={open => { if (!open) voice.prompt?.close(); }}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Voice input account</SheetTitle>
+            <SheetDescription>Choose a Codex account to start dictation. This device will use it for voice input across all agents.</SheetDescription>
+          </SheetHeader>
+          <SheetBody className="flex flex-col gap-2">
+            {voice.prompt.unavailable && <p className="wrap-anywhere">{voice.prompt.unavailable} is unavailable.</p>}
+            {voice.prompt.options.map(a => <Button key={a.id} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal wrap-anywhere"
+              onClick={() => voice.toggle(a.id)}><Mic />{a.name}</Button>)}
+            {voice.prompt.retry ? <Button onClick={voice.prompt.retry}>Retry loading accounts</Button> :
+              !voice.prompt.options.length && <p>Check your Codex profiles in Settings → Coding accounts.</p>}
+          </SheetBody>
+        </SheetContent>
+      </Sheet>}
       {onStop && <ComposerAction stop aria-label={stopLabel} title={stopping ? "Stopping…" : stopLabel}
         disabled={stopping} onClick={onStop} />}
       {controls ? <fieldset disabled={voice.active} className="min-w-0 shrink-0 disabled:opacity-40">{controls}</fieldset> : !onStop &&

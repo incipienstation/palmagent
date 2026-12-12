@@ -237,7 +237,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     placeholder: pinky ? "Message Pinky…" : "Work with Palmagent", action: "Send now", onSend: () => void submit(), busy,
     sendDisabled: !account || !pinky && !repos.some(repo => repo.id === repoId),
     disabled: !!submission && !busy, attachments: locked ? { ...att, images: [] } : att,
-    skills: locked ? [] : skills, onSkillsChange: setSkills, skillContext: !pinky && repoId && account ? { repoId, agent, accountId: account.id } : undefined,
+    skills: locked ? [] : skills, onSkillsChange: setSkills, target: repoId && account ? { repoId, accountId: account.id } : undefined,
     onStop: busy ? () => { setSubmission(current => current ? { ...current, stop: true } : current); void stopTaskTurn(scope); } : undefined, stopping: !!activity.stopping,
     description: "Saved for this coding tool.", defaultModelLabel: "Model",
     settings: { agent, catalog, model,

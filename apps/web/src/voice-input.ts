@@ -1,4 +1,4 @@
-import type { SkillContext, VoiceClientTimings } from "@palmagent/shared";
+import type { VoiceContext, VoiceClientTimings } from "@palmagent/shared";
 import { api } from "./api";
 import { beginBrowserWork } from "./update-state";
 import { beginVoiceAudioUse, getVoiceAudioContext } from "./voice-audio-context";
@@ -41,7 +41,7 @@ export class VoiceInput {
   private firstVoiceAt?: number;
   private clientTimings: Partial<Omit<VoiceClientTimings, "outcome">> = {};
   private seen = new Set<string>();
-  constructor(private context: SkillContext, private insert: (text: string) => void,
+  constructor(private context: VoiceContext, private insert: (text: string) => void,
     private status: (state: VoiceState) => void, private error: (message: string) => void,
     private canInsert: () => boolean = () => true,
     private meter: (levels: number[]) => void = () => {}) {

@@ -3,13 +3,14 @@ import { assertViewportLocked } from "./_helpers";
 
 async function microphone(page: Page, mode = "ok", delayStart = false) {
   await page.addInitScript(mode => {
-    const state: any = (window as any).voiceTest = { speaking: false, stopped: 0, closed: 0, audioClosed: 0, workletMessages: [] };
+    const state: any = (window as any).voiceTest = { speaking: false, requested: 0, stopped: 0, closed: 0, audioClosed: 0, workletMessages: [] };
     const track = { stop: () => state.stopped++, onended: null };
     const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
     const Motion = class {};
     (Motion as any).requestPermission = () => Promise.resolve("granted");
     Object.defineProperty(window, "DeviceMotionEvent", { configurable: true, value: Motion });
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: () => {
+      state.requested++;
       if (mode === "denied") return Promise.reject(new DOMException("denied", "NotAllowedError"));
       if (mode === "pending") return new Promise(resolve => { state.allow = () => resolve(stream); });
       return Promise.resolve(stream);
@@ -216,8 +217,35 @@ test("settings disappear during dictation and return after it ends", async ({ pa
   await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toHaveValue("Keep my draft");
   await page.getByRole("button", { name: /^Choose account,/ }).click();
   await page.getByRole("radio", { name: "Claude", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Start voice input" })).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toHaveValue("Keep my draft");
+  const started = page.waitForRequest("**/api/voice");
+  await page.getByRole("button", { name: "Start voice input" }).click();
+  expect((await started).postDataJSON().context).toEqual({ repoId: "repo-app", agent: "claude", accountId: "local-claude" });
+  await page.evaluate(() => (window as any).voiceTest.emit("claude", " More words"));
+  await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toHaveValue("Keep my draft More words");
+});
+
+test("dictation asks before microphone access and remembers the selected profile across agents", async ({ page }) => {
+  await microphone(page);
+  await page.route("**/api/settings/accounts", route => route.fulfill({ json: { defaults: {}, writable: true, accounts: [
+    { agent: "codex", id: "local-codex", name: "Personal", enabled: true, available: true },
+    { agent: "codex", id: "work", name: "Work", enabled: true, available: true },
+    { agent: "claude", id: "local-claude", name: "Coding", enabled: true, available: true },
+  ] } }));
+  await page.goto("/#/task/t-idle-rich");
+  const start = page.getByRole("button", { name: "Start voice input" });
+  await start.click();
+  const picker = page.getByRole("dialog", { name: "Voice input account" });
+  await expect(picker).toBeVisible();
+  expect(await page.evaluate(() => (window as any).voiceTest.requested)).toBe(0);
+  const first = page.waitForRequest("**/api/voice");
+  await picker.getByRole("button", { name: "Work" }).click();
+  expect((await first).postDataJSON().context).toEqual({ taskId: "t-idle-rich", voiceAccountId: "work" });
+  await page.getByRole("button", { name: "Cancel voice input" }).click();
+  await page.goto("/#/task/t-idle-interrupted");
+  await page.reload();
+  const second = page.waitForRequest("**/api/voice");
+  await start.click();
+  expect((await second).postDataJSON().context).toEqual({ taskId: "t-idle-interrupted", voiceAccountId: "work" });
 });
 
 test("voice feedback responds to volume and stops, resets, and cancels with recording", async ({ page }) => {
@@ -280,7 +308,7 @@ test("shake opt-in starts and stops dictation in a visible conversation and keep
   const calls = await microphone(page);
   let submissions = 0;
   page.on("request", request => { if (request.method() === "POST" && request.url().endsWith("/messages")) submissions++; });
-  await page.goto("/#/task/t-idle-interrupted");
+  await page.goto("/#/task/t-idle-rich");
   await page.evaluate(() => {
     (window as any).vibrationCalls = [];
     Object.defineProperty(navigator, "vibrate", {
@@ -297,6 +325,8 @@ test("shake opt-in starts and stops dictation in a visible conversation and keep
   const shake = settings.getByRole("switch", { name: "Shake to dictate" });
   await expect(shake).toBeVisible();
   await expect(shake).not.toBeChecked();
+  await settings.getByRole("combobox", { name: "Voice input account" }).click();
+  await page.getByRole("option", { name: "Codex · Local account" }).click();
   await shake.click();
   await expect(shake).toBeChecked();
 
@@ -328,7 +358,9 @@ test("shake opt-in starts and stops dictation in a visible conversation and keep
   expect(calls.starts()).toBe(0);
   expect(await page.evaluate(() => (window as any).vibrationCalls)).toEqual([]);
 
+  const started = page.waitForRequest("**/api/voice");
   await emit([20, 0, -20, 0, 20], true);
+  expect((await started).postDataJSON().context).toEqual({ taskId: "t-idle-rich", voiceAccountId: "local-codex" });
   await expect(page.getByRole("button", { name: "Stop voice input" })).toBeVisible();
   await expect.poll(calls.starts).toBe(1);
   expect(await page.evaluate(() => (window as any).vibrationCalls)).toEqual([24]);
