@@ -98,10 +98,11 @@ for (const model of ["fixture-model-a"]) test(`stale saved Codex selections are 
 });
 
 test("the first message uses an explicit account and switching tools preserves the draft", async ({ page }) => {
+  const workAccount = "Work account for the project with a long name";
   await page.route("**/api/settings/accounts", route => route.fulfill({ json: {
     writable: true, defaults: {}, accounts: [
       { id: "personal", agent: "codex", name: "Personal", enabled: true, available: true },
-      { id: "work", agent: "codex", name: "Work", enabled: true, available: true },
+      { id: "work", agent: "codex", name: workAccount, enabled: true, available: true },
       { id: "claude-work", agent: "claude", name: "Work", enabled: true, available: true },
     ],
   } }));
@@ -112,7 +113,11 @@ test("the first message uses an explicit account and switching tools preserves t
   await picker.click();
   await page.getByRole("radio", { name: "Codex", exact: true }).click();
   await expect(page.getByRole("button", { name: "Send now" })).toBeDisabled();
-  await page.getByRole("button", { name: "Work", exact: true }).click();
+  await page.getByRole("button", { name: workAccount, exact: true }).click();
+  const space = page.getByRole("combobox", { name: "Space", exact: true });
+  await expect(space).toContainText("sample-app");
+  // The account must leave room for the Space name between the folder and dropdown icons.
+  expect(await space.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(prompt).toHaveValue("Review the change");
   const request = page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname === "/api/tasks");
   await page.getByRole("button", { name: "Send now" }).click();

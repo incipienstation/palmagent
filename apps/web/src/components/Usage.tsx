@@ -171,16 +171,16 @@ export function UsageView() {
   }, [query.error, query.isSuccess, query.isFetching]);
   const error = query.error ? errMsg(query.error) : query.isFetching ? lastError : "";
   const refresh = () => { void query.refetch(); void client.invalidateQueries({ queryKey: clientReadKeys.agents() }); };
-  return <AppShell>
+  return <AppShell className="max-w-xl">
     <AppBar title="Agents"><IconButton aria-label="Refresh agents" disabled={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton></AppBar>
-    <ScrollArea className="flex-1" contentClassName="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-1 pb-[calc(var(--safe-bottom)+24px)]">
+    <ScrollArea className="flex-1" contentClassName="flex flex-col gap-5 px-4 pt-1 pb-[calc(var(--safe-bottom)+24px)]">
       {installations.error && <Alert variant="destructive">Couldn’t load agent installations. {errMsg(installations.error)}</Alert>}
       {error && <Alert variant="destructive" className="flex flex-col gap-2" aria-busy={query.isFetching}>
         <p>Couldn't load usage. {error}</p>
         {query.isFetching && <span role="status"><Pending>Retrying usage…</Pending></span>}
         <Button variant="outline" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Retry usage</Button>
       </Alert>}
-      <SettingsPanel className="gap-5">
+      <SettingsPanel>
         {AGENT_KINDS.map(agent => <AgentGroup key={agent} agent={agent}
           installation={installations.data?.installations.find(item => item.agent === agent)}
           loadingInstallation={installations.isPending} canUpdate={installations.data?.canUpdate ?? false} stale={installations.isError}

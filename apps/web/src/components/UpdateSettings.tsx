@@ -4,11 +4,9 @@ import { Check } from "lucide-react";
 import type { UpdateDiscoveryFailure, UpdateReceipt, UpdateSettingsState } from "@palmagent/shared";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { FieldLabel } from "@/components/ui/field";
 import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
 import { SlidingToggleGroup } from "@/components/ui/toggle-group";
-import { SettingsCard, SettingsField, SettingsGroup, SettingsHelp, SettingsPanel } from "./SettingsLayout";
+import { SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsHelp, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "./SettingsLayout";
 import { useUpdateSettings } from "../hooks/useUpdateSettings";
 
 const unavailable: Record<Exclude<UpdateSettingsState["availability"], "available">, string> = {
@@ -96,15 +94,15 @@ export function UpdateSettings({ active }: { active: boolean }) {
         <SettingsCard>
           <SettingsField>
             <span>{stale && status ? "Last seen version" : "Current version"}</span>
-            <span className="min-w-0 break-all text-right text-sm text-muted-foreground" data-testid="current-version">
+            <SettingsDetail data-testid="current-version">
               {status ? status.currentVersion ?? "Development build" : "Unavailable"}
-            </span>
+            </SettingsDetail>
           </SettingsField>
           {settings?.distribution && <>
             <Separator />
             <SettingsField>
               <span>Distribution</span>
-              <span className="text-sm text-muted-foreground">{settings.distribution === "standalone" ? "Standalone" : "npm"}</span>
+              <SettingsDetail>{settings.distribution === "standalone" ? "Standalone" : "npm"}</SettingsDetail>
             </SettingsField>
             {settings.distribution === "npm" && <div className="flex flex-col gap-2 pb-3">
               <Button variant="outline" disabled={disabled || busy || Boolean(pending) || paused}
@@ -133,14 +131,12 @@ export function UpdateSettings({ active }: { active: boolean }) {
         {last && (paused || last.status === "deferred") && <Alert variant={last.status === "failed" ? "warning" : "default"}>{updateMessage(last)}</Alert>}
         <SettingsGroup label="Preferences">
           <SettingsCard>
-            <SettingsField data-disabled={disabled}>
-              <FieldLabel variant="setting" htmlFor={automaticId}>Automatic updates</FieldLabel>
-              <Switch id={automaticId} checked={settings.autoUpdate} disabled={disabled} aria-busy={saving}
-                onCheckedChange={(autoUpdate) => void change({ autoUpdate })} />
-            </SettingsField>
+            <SettingsSwitchRow id={automaticId} label="Automatic updates"
+              checked={settings.autoUpdate} disabled={disabled} aria-busy={saving}
+              onCheckedChange={(autoUpdate) => void change({ autoUpdate })} />
             <Separator />
             <SettingsField data-disabled={disabled} className="flex-wrap">
-              <FieldLabel variant="setting" id={channelId}>Channel</FieldLabel>
+              <SettingsLabel id={channelId}>Channel</SettingsLabel>
               <SlidingToggleGroup
                 aria-labelledby={channelId}
                 value={settings.channel}

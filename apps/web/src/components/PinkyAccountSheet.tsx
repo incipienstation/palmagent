@@ -43,7 +43,7 @@ export function PinkyAccountSheet({ task, onClose, trigger }: {
         {agent !== task.agent && <p className="text-sm text-muted-foreground">{AGENT_NAMES[agent]} will use its default model and {permissionLabel(agent, DEFAULT_PERMISSION[agent])} permissions.</p>}
         {accounts.isError && <Button variant="outline" onClick={() => void accounts.refetch()}>Retry loading accounts</Button>}
         {unavailable && <p role="status">{unavailable}</p>}
-        {error && <Alert role="alert">{error}</Alert>}
+        {error && <Alert variant="destructive">{error}</Alert>}
         <Button disabled={saving || !!unavailable || !account || account.id === currentId} onClick={() => void save()}>Switch for this chat</Button>
       </SheetBody>
     </SheetContent>

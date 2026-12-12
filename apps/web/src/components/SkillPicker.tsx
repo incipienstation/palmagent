@@ -125,7 +125,7 @@ export function SkillMenu({ picker, textarea }: { picker: ReturnType<typeof useS
     onInteractOutside={e => { if (e.target === textarea.current) e.preventDefault(); }}>
     <div className="flex items-center justify-between px-2 py-1 text-xs text-muted-foreground"><span>Skills</span><span>Type / to search</span></div>
     {picker.loading ? <p role="status" className="p-2 text-sm"><Pending>Loading skills…</Pending></p>
-      : picker.error ? <div className="p-2"><p role="alert" className="text-sm">{picker.error}</p><Button type="button" variant="ghost" onClick={picker.retry}>Try again</Button></div>
+      : picker.error ? <div className="p-2"><p role="alert" className="text-sm text-destructive">{picker.error}</p><Button type="button" variant="ghost" onClick={picker.retry}>Try again</Button></div>
       : <ScrollArea className="max-h-[min(16rem,35dvh)]" viewportProps={{ ref: list, id: picker.id, role: "listbox", "aria-label": "Available skills" }}>
         {picker.matches.length === 0 && <p role="status" className="p-2 text-sm text-muted-foreground">No matching skills in this environment.</p>}
         {picker.matches.map((skill, index) => <Button key={skill.id} type="button" role="option" id={`${picker.id}-${index}`}

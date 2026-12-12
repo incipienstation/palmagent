@@ -260,7 +260,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           <MessageRetryStatus scope={creating ? "dispatch" : taskId} />
           {activity.label && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
             <p role="status" className="text-xs text-muted-foreground"><Pending>{activity.label}</Pending></p>}
-          {compaction.error && !creating && <Alert className="flex items-center gap-2" role="alert">
+          {compaction.error && !creating && <Alert variant="destructive" className="flex items-center gap-2">
             <span className="min-w-0 flex-1 break-words text-sm">{compaction.error}</span>
             <Button variant="ghost" size="sm" disabled={!!compaction.unavailable} onClick={compaction.retry}>Retry</Button>
           </Alert>}

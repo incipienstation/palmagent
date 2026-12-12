@@ -4,6 +4,7 @@ import { FileText } from "lucide-react";
 import type { ExecutionRecord } from "@palmagent/shared";
 import { useUpdateState } from "../update-state";
 import { useExecutionRecords, useExecutionRecordContent } from "../hooks/useExecutionRecords";
+import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
 import { Trace, TraceLine, TraceIcon, TraceTitle, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } from "./ui/trace";
@@ -26,7 +27,7 @@ function Records({ taskId }: { taskId: string }) {
   return <div className="flex min-w-0 flex-col gap-3">
     <Button variant="outline" size="sm" className="self-start" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh records</Button>
     {query.isPending && <p role="status"><Pending>Loading execution records…</Pending></p>}
-    {query.isError && <div role="alert"><p>Couldn’t load execution records.</p><Button variant="outline" size="sm" onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch())}>Retry</Button></div>}
+    {query.isError && <Alert variant="destructive" className="flex flex-col items-start gap-2"><p>Couldn’t load execution records.</p><Button variant="outline" size="sm" onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch())}>Retry</Button></Alert>}
     {!query.isPending && !query.isError && !records.size && <p>No execution records yet.</p>}
     <Trace>{[...records.values()].sort((a, b) => b.key - a.key).map(record => <TraceCollapsible key={record.key} open={expanded.has(record.key)} onOpenChange={next => {
       setExpanded(previous => { const keys = new Set(previous); if (next) keys.add(record.key); else keys.delete(record.key); return keys; });
@@ -46,7 +47,7 @@ function RecordBody({ taskId, record }: { taskId: string; record: ExecutionRecor
   return <>
     {body !== undefined && <pre className="min-w-0 whitespace-pre-wrap break-words font-mono text-xs text-foreground [overflow-wrap:anywhere]">{body}</pre>}
     {record.body === undefined && query.isPending && <p role="status"><Pending>Loading record…</Pending></p>}
-    {query.isError && <div role="alert"><p>Couldn’t load this record. Refresh records if it changed.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Retry</Button></div>}
+    {query.isError && <Alert variant="destructive" className="flex flex-col items-start gap-2"><p>Couldn’t load this record. Refresh records if it changed.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Retry</Button></Alert>}
     {query.hasNextPage && <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>{query.isFetchingNextPage && <Spinner />}Load more record content</Button>}
   </>;
 }

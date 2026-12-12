@@ -247,7 +247,7 @@ test("compact rows retain prompt search and PR actions without opening the task"
   const row = page.locator('[data-swipe-surface]').filter({ hasText: task.title! });
   await expect(row).toHaveCount(1);
   await expect(row.getByText(task.prompt, { exact: true })).toHaveCount(0);
-  await expect(row.getByText(task.agent, { exact: true })).toHaveCount(0);
+  await expect(row.getByText(new RegExp(`^${task.agent}$`, "i"))).toHaveCount(0);
   await expect(row.locator("time")).toHaveCount(0);
   const listUrl = page.url();
   const actions = page.getByRole("button", { name: `Actions for ${task.title}` });

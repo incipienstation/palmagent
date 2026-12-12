@@ -9,7 +9,7 @@ import type { AgentKind, Permission, Routine, RoutinePreset, RoutineRun } from "
 import { CalendarClock, CalendarDays, Clock, Folder, SlidersHorizontal, Terminal, MoreHorizontal, Play, Plus, Square, Trash2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { FieldLabel, FieldDescription } from "@/components/ui/field";
+import { FieldDescription } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -34,7 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsSelectRow } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsLabel, SettingsSelectRow } from "./SettingsLayout";
 import { Sheet, SheetTrigger } from "./ui/sheet";
 import { SelectItem } from "./ui/select";
 import { Separator } from "@/components/ui/separator";
@@ -223,9 +223,9 @@ function RoutineRow({ r, action, saving, stale, onToggle, onRun, onStop, onDelet
                 return <div key={run.id} className="min-w-0 border-t border-border py-1">
                   {taskId ? <SettingsAction icon={Clock} detail={time} onClick={() => navigate(`/task/${encodeURIComponent(taskId)}`)}>
                     {status}
-                  </SettingsAction> : <SettingsField>
-                    <span className={cn("text-sm", (run.status === "failed" || run.status === "interrupted") && "text-destructive")}>{status}</span>
-                    <span className="shrink-0 text-sm text-muted-foreground">{time}</span>
+                  </SettingsAction> : <SettingsField icon={Clock}>
+                    <span className={cn("min-w-0 flex-1", (run.status === "failed" || run.status === "interrupted") && "text-destructive")}>{status}</span>
+                    <SettingsDetail className="mr-7 max-w-[48%]">{time}</SettingsDetail>
                   </SettingsField>}
                   {run.note && <p className="break-words text-xs text-muted-foreground">{run.note}</p>}
                   {run.exitCode !== undefined && <p className="text-xs text-muted-foreground">Exit code: {run.exitCode}</p>}
@@ -336,14 +336,14 @@ export function RoutinesView() {
   const isEmpty = routines !== null && routines.length === 0;
 
   return (
-    <AppShell>
+    <AppShell className="max-w-xl">
       <AppBar title={showForm ? "New routine" : "Routines"}>
         <Button ref={createToggle} variant="secondary" className="rounded-full" disabled={busy}
           aria-expanded={showForm} onClick={toggleForm}>
           {showForm ? <><X data-icon="inline-start" />Close</> : <><Plus data-icon="inline-start" />New routine</>}
         </Button>
       </AppBar>
-      <ScrollArea className="flex-1" viewportProps={{ ref: viewport }} contentClassName="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-2 pb-[calc(var(--safe-bottom)+24px)]">
+      <ScrollArea className="flex-1" viewportProps={{ ref: viewport }} contentClassName="flex flex-col gap-5 px-4 pt-1 pb-[calc(var(--safe-bottom)+24px)]">
         {(error || mutationError) && <Alert variant="destructive">{error || mutationError}</Alert>}
         {readError && <Alert variant="destructive"><p>{readError}</p><Button variant="outline" disabled={refreshing} onClick={() => void refresh()}>Retry routines</Button></Alert>}
         {repoError && <Alert variant="destructive"><p>{repoError}</p><Button variant="outline" disabled={reposRefreshing} onClick={() => void refreshRepos().catch(() => {})}>Retry Spaces</Button></Alert>}
@@ -392,7 +392,7 @@ export function RoutinesView() {
                   <Separator />
                   {kind === "agent" ? <>
                     <SettingsField orientation="vertical">
-                      <FieldLabel htmlFor="routine-prompt">Prompt</FieldLabel>
+                      <SettingsLabel htmlFor="routine-prompt">Prompt</SettingsLabel>
                       <Textarea id="routine-prompt" value={prompt} onChange={event => setPrompt(event.target.value)}
                         rows={3} placeholder="What should run on this schedule?" />
                     </SettingsField>
@@ -407,21 +407,21 @@ export function RoutinesView() {
                     </Sheet>
                   </> : <>
                     <SettingsField orientation="vertical">
-                      <FieldLabel htmlFor="routine-command">Script command</FieldLabel>
+                      <SettingsLabel htmlFor="routine-command">Script command</SettingsLabel>
                       <Textarea id="routine-command" value={command} onChange={event => setCommand(event.target.value)} rows={4}
                         className="font-mono" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="node scripts/report.mjs" />
                       <FieldDescription>Runs as the server account using /bin/sh. Git Spaces use an isolated worktree. Folders run in place. Generated files are retained.</FieldDescription>
                     </SettingsField>
                     <Separator />
                     <SettingsField>
-                      <FieldLabel htmlFor="routine-timeout">Timeout (seconds)</FieldLabel>
+                      <SettingsLabel htmlFor="routine-timeout">Timeout (seconds)</SettingsLabel>
                       <Input id="routine-timeout" className="w-24" type="number" min={1} max={ROUTINE_POLICY.maxTimeoutSeconds} required value={timeoutSeconds}
                         onChange={event => setTimeoutSeconds(Number(event.target.value))} />
                     </SettingsField>
                   </>}
                   <Separator />
                   <SettingsField className="[&>[data-slot=field-label]]:flex-none">
-                    <FieldLabel htmlFor="routine-title">Title (optional)</FieldLabel>
+                    <SettingsLabel htmlFor="routine-title">Title (optional)</SettingsLabel>
                     <Input id="routine-title" className="min-w-0 flex-1" value={title} onChange={event => setTitle(event.target.value)} />
                   </SettingsField>
                 </SettingsCard>
@@ -443,7 +443,7 @@ export function RoutinesView() {
                     </SettingsSelectRow>
                   </>}
                   {preset === "custom" && <><Separator /><SettingsField orientation="vertical">
-                    <FieldLabel htmlFor="routine-cron">Cron (m h dom mon dow)</FieldLabel>
+                    <SettingsLabel htmlFor="routine-cron">Cron (m h dom mon dow)</SettingsLabel>
                     <Input id="routine-cron" className="font-mono" value={cron} onChange={event => setCron(event.target.value)}
                       placeholder="0 9 * * *" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
                   </SettingsField></>}

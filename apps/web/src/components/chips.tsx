@@ -1,4 +1,4 @@
-import type { AgentKind, Repo, SessionControl, TaskStatus } from "@palmagent/shared";
+import { AGENT_NAMES, type AgentKind, type Repo, type SessionControl, type TaskStatus } from "@palmagent/shared";
 import { Folder, FolderGit2, GitBranch } from "lucide-react";
 
 import { statusLabel } from "@/lib/status";
@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 // Agent identity is secondary context, independent of task status.
 export function AgentTag({ agent }: { agent: AgentKind }) {
-  return <span className="text-xs font-normal text-muted-foreground">{agent}</span>;
+  return <span className="text-xs font-normal text-muted-foreground">{AGENT_NAMES[agent]}</span>;
 }
 
 // The project (repo) a task belongs to — the card's "where am I" anchor, sat as

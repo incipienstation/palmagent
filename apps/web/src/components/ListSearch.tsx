@@ -15,7 +15,7 @@ export function ListSearch({ inputRef, label, clearLabel, placeholder, value, on
   onChange: (value: string) => void;
 }) {
   useKeyboardDismiss(inputRef);
-  return <form role="search" aria-label={label} className="order-last flex shrink-0 items-center gap-2 px-4 pt-3 pb-[max(12px,var(--safe-bottom))] md:order-first md:px-6 md:py-2"
+  return <form role="search" aria-label={label} className="order-last flex shrink-0 items-center gap-2 px-4 pt-3 pb-[max(12px,var(--safe-bottom))] md:order-first md:py-2"
     onSubmit={event => { event.preventDefault(); inputRef.current?.blur(); }}>
     <InputGroup className="h-12 min-w-0 flex-1 flex-nowrap gap-2 rounded-full pr-1 pl-4" onClick={() => inputRef.current?.focus()}>
       <InputGroupInput ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}

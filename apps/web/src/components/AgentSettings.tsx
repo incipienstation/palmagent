@@ -1,11 +1,12 @@
-import { AGENT_KINDS } from "@palmagent/shared";
 import { useId, type ReactNode } from "react";
-import { permissionAlias, type AgentKind, type ModelCatalogChoice } from "@palmagent/shared";
+import { cn } from "@/lib/utils";
+import { AGENT_KINDS, AGENT_NAMES, permissionAlias, type AgentKind, type ModelCatalogChoice } from "@palmagent/shared";
 import { DEFAULT_OPTION, DEFAULT_PERMISSION, PERMISSIONS } from "../api";
 import { effortChoices, modelChoices, type AgentCatalog } from "../model-catalog";
 import { SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "./ui/sheet";
 import { Button } from "./ui/button";
-import { Field, FieldGroup, FieldLabel } from "./ui/field";
+import { FieldGroup } from "./ui/field";
+import { SettingsField, SettingsLabel } from "./SettingsLayout";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 
@@ -32,7 +33,7 @@ export interface AgentSettingsProps {
   children?: ReactNode;
 }
 
-const row = "grid grid-cols-[5.25rem_minmax(0,1fr)] items-center gap-3";
+const row = "grid grid-cols-[5.25rem_minmax(0,1fr)] min-h-11 items-center gap-3 py-0";
 
 type Choice = ModelCatalogChoice & { description?: string; danger?: boolean };
 
@@ -43,8 +44,8 @@ function SettingSelect({ label, value, choices, onChange }: {
   onChange: (value: string) => void;
 }) {
   const id = useId();
-  return <Field orientation="horizontal" className={row}>
-    <FieldLabel htmlFor={id}>{label}</FieldLabel>
+  return <SettingsField className={row}>
+    <SettingsLabel htmlFor={id}>{label}</SettingsLabel>
     <Select value={value} onValueChange={v => v && onChange(v)}>
       <SelectTrigger id={id} className="min-w-0"><SelectValue /></SelectTrigger>
       <SelectContent align="end" className="max-w-[var(--radix-select-content-available-width)]">
@@ -59,22 +60,29 @@ function SettingSelect({ label, value, choices, onChange }: {
         })}</SelectGroup>
       </SelectContent>
     </Select>
-  </Field>;
+  </SettingsField>;
+}
+
+export function AgentPicker({ label, agent, onChange }: { label: string; agent: AgentKind; onChange(agent: AgentKind): void }) {
+  return <ToggleGroup type="single" aria-label={label} value={agent} onValueChange={value => {
+    const next = AGENT_KINDS.find(item => item === value);
+    if (next) onChange(next);
+  }}>
+    {AGENT_KINDS.map(a => <ToggleGroupItem key={a} value={a}>{AGENT_NAMES[a]}</ToggleGroupItem>)}
+  </ToggleGroup>;
 }
 
 export function AgentSettings({ agent, onAgentChange, catalog, model, onModelChange, effort, onEffortChange,
   permission, onPermissionChange, children }: AgentSettingsProps) {
   return <FieldGroup className="gap-2">
-    {onAgentChange && <Field orientation="horizontal" className={row}>
-      <FieldLabel>Agent</FieldLabel>
-      <ToggleGroup type="single" aria-label="Agent" value={agent} onValueChange={v => v && onAgentChange(v as AgentKind)}>
-        {AGENT_KINDS.map(a => <ToggleGroupItem key={a} value={a}>{a}</ToggleGroupItem>)}
-      </ToggleGroup>
-    </Field>}
+    {onAgentChange && <SettingsField className={cn(row, "@max-xs/field-group:grid-cols-1 @max-xs/field-group:gap-2")}>
+      <span>Agent</span>
+      <AgentPicker label="Agent" agent={agent} onChange={onAgentChange} />
+    </SettingsField>}
     <SettingSelect label="Model" value={model} choices={modelChoices(catalog, model)} onChange={onModelChange} />
     {agent !== "antigravity" && <SettingSelect label="Effort" value={effort} choices={effortChoices(catalog, model, effort)} onChange={onEffortChange} />}
     {permission === "managed"
-      ? <Field orientation="horizontal" className={row}><span>Permission</span><span>Managed in Codex</span></Field>
+      ? <SettingsField className={row}><span>Permission</span><span className="text-sm text-muted-foreground">Managed in Codex</span></SettingsField>
       : <SettingSelect label="Permission" value={selectablePermission(agent, permission)} choices={PERMISSIONS[agent]} onChange={onPermissionChange} />}
     {children}
   </FieldGroup>;

@@ -11,6 +11,7 @@ import { useStoredPreference } from "../hooks/useStoredPreference";
 import { useUpdateState } from "../update-state";
 import { navigate, useRoute } from "../router";
 import { compareTasks } from "../lib/task-order";
+import { NavigationEntry, NavigationSection } from "./NavigationSection";
 import { PinnedNavigation } from "./PinnedNavigation";
 import { useRepos } from "../hooks/useRepos";
 import { newTaskPath, spaceActivities, spacePath } from "../space-context";
@@ -156,23 +157,40 @@ export function AppNavigation({ tasks, conn, loading, children }: {
   );
   const pinnedNavigation = <PinnedNavigation tasks={pinned} activeId={route.name === "task" ? route.id : undefined}
     onNavigate={id => go(`/task/${encodeURIComponent(id)}`)} />;
-  const recentNavigation = (
-        <div className="px-3 py-4">
-          <h2 className="px-3 pb-2 text-xs font-medium text-muted-foreground">Recent tasks</h2>
-          {loading && <span role="status" className="px-3 text-xs text-muted-foreground"><Pending>Loading recent tasks</Pending></span>}
-          {!loading && recent.length === 0 && <p className="px-3 py-3 text-sm text-muted-foreground">Your tasks will appear here.</p>}
-          {recent.map(task => <Button key={task.taskId} variant={route.name === "task" && route.id === task.taskId ? "selected" : "ghost"}
-            className="h-11 w-full justify-start rounded-xl px-3 text-sm font-normal"
-            aria-current={route.name === "task" && route.id === task.taskId ? "page" : undefined}
-            onClick={() => go(`/task/${encodeURIComponent(task.taskId)}`)}>
-            <span className="truncate"><TaskTitle task={task} /></span>
-          </Button>)}
-        </div>
-  );
   const activities = useMemo(() => spaceActivities(tasks), [tasks]);
   const recentSpaces = useMemo(() => [...repos.values()].sort((a, b) =>
     (activities.get(b.id)?.latest ?? 0) - (activities.get(a.id)?.latest ?? 0) || a.name.localeCompare(b.name)).slice(0, 6), [repos, activities]);
   const newTask = () => go(newTaskPath(route.name === "space" ? route.repoId : undefined));
+  const navigationBody = <>
+    <ScrollArea className="min-h-0 flex-1" contentClassName="pb-4">
+      {navigationLinks}
+      <div className="mx-5 border-t border-border" />
+      {pinnedNavigation}
+      <NavigationSection title="Recent tasks">
+        {loading && <span role="status" className="px-3 text-xs text-muted-foreground"><Pending>Loading recent tasks</Pending></span>}
+        {!loading && recent.length === 0 && <p className="px-3 py-3 text-sm text-muted-foreground">Your tasks will appear here.</p>}
+        {recent.map(task => <NavigationEntry key={task.taskId} current={route.name === "task" && route.id === task.taskId}
+          onClick={() => go(`/task/${encodeURIComponent(task.taskId)}`)}>
+          <span className="truncate"><TaskTitle task={task} /></span>
+        </NavigationEntry>)}
+      </NavigationSection>
+      {desktopSidebar && recentSpaces.length > 0 && <NavigationSection title="Recent Spaces">
+        {recentSpaces.map(repo => <NavigationEntry key={repo.id} current={route.name === "space" && route.repoId === repo.id}
+          onClick={() => go(spacePath(repo.id))}>
+          <span className="truncate">{repo.name}</span>
+        </NavigationEntry>)}
+      </NavigationSection>}
+    </ScrollArea>
+    <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-[calc(16px+var(--safe-bottom))]">
+      <Button className="rounded-full px-5" onClick={newTask}><SquarePen />New task</Button>
+      <Button ref={settingsButton} variant="ghost" size="icon-lg" className="ml-auto" aria-label="Settings" onClick={event => {
+        if (desktopSidebar) {
+          trigger.current = event.currentTarget;
+          setSettingsOpen(true);
+        } else showAfterClose(() => setSettingsOpen(true));
+      }}><Settings /></Button>
+    </div>
+  </>;
   const brand = <>
     <span aria-hidden="true" className="size-6 shrink-0 bg-primary" style={{ mask: "url('/logo.svg') center / contain no-repeat" }} />
     <span>Palmagent</span>
@@ -184,16 +202,7 @@ export function AppNavigation({ tasks, conn, loading, children }: {
           <p className="flex min-w-0 flex-1 items-center gap-2.5 text-lg font-semibold">{brand}</p>
           <Button ref={collapseButton} variant="ghost" size="icon-lg" aria-label="Collapse navigation" onClick={() => { focusNavigation.current = true; setSidebar("closed"); }}><PanelLeftClose /></Button>
         </div>
-        <ScrollArea className="min-h-0 flex-1">
-          {navigationLinks}
-          {pinnedNavigation}
-          {recentNavigation}
-          <div className="px-3">
-          <h2 className="px-3 py-3 text-xs text-muted-foreground">Recent Spaces</h2>
-          {recentSpaces.map(repo => <Button key={repo.id} variant={route.name === "space" && route.repoId === repo.id ? "selected" : "ghost"} className="w-full justify-start px-3" aria-current={route.name === "space" && route.repoId === repo.id ? "page" : undefined} onClick={() => go(spacePath(repo.id))}><span className="truncate">{repo.name}</span></Button>)}
-          </div>
-        </ScrollArea>
-        <div className="flex items-center gap-2 p-4 pb-[calc(16px+var(--safe-bottom))]"><Button onClick={newTask}><SquarePen data-icon="inline-start" />New task</Button><Button ref={settingsButton} variant="ghost" size="icon-lg" aria-label="Settings" onClick={event => { trigger.current = event.currentTarget; setSettingsOpen(true); }}><Settings /></Button></div>
+        {navigationBody}
       </aside>}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -206,22 +215,12 @@ export function AppNavigation({ tasks, conn, loading, children }: {
         if (action) action();
         else restoreFocus();
       }}>
-        <div className="flex shrink-0 items-center gap-3 px-5 pt-[calc(12px+var(--safe-top))] pb-4">
-          <NavigationDrawerTitle className="flex min-w-0 flex-1 items-center gap-2.5 text-xl font-semibold tracking-tight text-strong">{brand}</NavigationDrawerTitle>
+        <div className="flex shrink-0 items-center gap-2 px-4 pt-[calc(12px+var(--safe-top))] pb-4">
+          <NavigationDrawerTitle className="flex min-w-0 flex-1 items-center gap-2.5 text-lg font-semibold">{brand}</NavigationDrawerTitle>
           <Button variant="ghost" size="icon-lg" aria-label="Close navigation" onClick={() => setOpen(false)}><PanelLeftClose /></Button>
         </div>
         <NavigationDrawerDescription className="sr-only">Navigate your tasks, spaces, and settings.</NavigationDrawerDescription>
-        <ScrollArea className="flex-1">
-        {navigationLinks}
-
-        <div className="mx-5 border-t border-border" />
-        {pinnedNavigation}
-        {recentNavigation}
-        </ScrollArea>
-        <div className="flex shrink-0 items-center gap-3 px-5 pt-3 pb-[calc(16px+var(--safe-bottom))]">
-          <Button className="rounded-full px-5" onClick={newTask}><SquarePen />New task</Button>
-          <Button variant="ghost" size="icon-lg" className="ml-auto rounded-full" aria-label="Settings" onClick={() => showAfterClose(() => setSettingsOpen(true))}><Settings /></Button>
-        </div>
+        {navigationBody}
     </NavigationDrawer>}
     <SettingsPage open={settingsOpen} onOpenChange={setSettingsOpen}
       onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }} />

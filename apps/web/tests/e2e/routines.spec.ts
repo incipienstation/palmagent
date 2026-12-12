@@ -21,13 +21,13 @@ test.describe("routines", () => {
     const form = page.locator("form");
     const settings = page.getByRole("dialog", { name: "Agent settings" });
     await form.getByRole("button", { name: /Agent settings/ }).click();
-    await settings.getByRole("radio", { name: "claude", exact: true }).click();
+    await settings.getByRole("radio", { name: "Claude", exact: true }).click();
     await settings.getByRole("combobox", { name: "Model", exact: true }).click();
     await page.getByRole("option", { name: "Claude Fixture", exact: true }).click();
     await settings.getByRole("combobox", { name: "Effort", exact: true }).click();
     await expect(page.getByRole("option", { name: "high", exact: true })).toHaveCount(0);
     await page.getByRole("option", { name: "medium", exact: true }).click();
-    await settings.getByRole("radio", { name: "codex", exact: true }).click();
+    await settings.getByRole("radio", { name: "Codex", exact: true }).click();
     await settings.getByRole("combobox", { name: "Model", exact: true }).click();
     await expect(page.getByRole("option", { name: "fixture-model-f", exact: true })).toBeVisible();
     await expect(page.getByRole("option", { name: "fixture-retired", exact: true })).toHaveCount(0);
@@ -58,7 +58,7 @@ test("stale routine preferences cannot submit a retired model or unsupported eff
   const form = page.locator("form");
   await form.getByRole("button", { name: /Agent settings/ }).click();
   const settings = page.getByRole("dialog", { name: "Agent settings" });
-  await settings.getByRole("radio", { name: "codex", exact: true }).click();
+  await settings.getByRole("radio", { name: "Codex", exact: true }).click();
   await expect(settings.getByRole("combobox", { name: "Model", exact: true })).toHaveText("Default");
   await expect(settings.getByRole("combobox", { name: "Effort", exact: true })).toHaveText("Default");
   await settings.getByRole("button", { name: "Done" }).click();
