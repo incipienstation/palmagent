@@ -93,6 +93,15 @@ Antigravity uses the host login. Disabling an account removes it from new choice
 tasks continue with their saved directory; keep its login available for those conversations.
 Scheduled agent routines continue to use the installation's local account.
 
+Use the microphone to dictate into a draft with any coding agent. Codex transcribes the audio
+in a separate session. Review the text and send it when ready. The task keeps its coding account.
+
+In **Settings → On this device → Voice input account**, choose a Codex account to use for all
+dictation on this device, including **Shake to dictate**. **Auto** uses the current Codex task's
+account. For other agents, it uses the Space's Codex default or the only enabled Codex account
+when no default is set. If a choice is needed, select an account before recording starts.
+That choice becomes the device preference. You can return to **Auto** in Settings.
+
 Drafts are saved separately for each Space. Changing the target carries your text
 and attachments; if that Space has a draft, choose which to keep. Skills stay saved
 with their original Space, with a reminder to select Skills for the new target.

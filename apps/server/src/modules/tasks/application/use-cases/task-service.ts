@@ -13,7 +13,7 @@ import { turnFailed, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskUseCases } from "../ports/inbound/task-use-cases.js";
 import { AGENT_KINDS, AGENT_HOOK_STOPPED, isClosedTaskStatus, compactUnavailableReason, type CompactTaskRequest } from "@palmagent/shared";
 import { sanitizeImages } from "../attachments/image-input.js";
-import type { SkillContext, SkillSelection, VoiceClientTimings } from "@palmagent/shared";
+import type { SkillContext, SkillSelection, VoiceClientTimings, VoiceContext } from "@palmagent/shared";
 import { MessageController } from "./message-controller.js";
 import type { SubmitMessage, MessageAction, MessageSettings } from "@palmagent/shared";
 import type {
@@ -259,12 +259,22 @@ export class TaskService implements PrStatusSink {
   }
   stopSideChat(id: string, sessionId: string) { return this.sideChatOperations(id).stop(id, sessionId); }
   endSideChat(id: string, sessionId: string) { return this.sideChatOperations(id).end(id, sessionId); }
-  startVoice(context: SkillContext, sdp: string, signal?: AbortSignal) {
-    const env = this.skillEnvironment(context);
-    if (env.agent !== "codex") throw badRequest("Voice input is available only for Codex.");
+  startVoice(context: VoiceContext, sdp: string, signal?: AbortSignal) {
     if (this.shuttingDown || this.updating) throw new ApplicationError("service_unavailable", "Voice input is unavailable while restarting.");
     if (!this.voice) throw new ApplicationError("service_unavailable", "Voice input is unavailable");
-    return this.voice.start(env.home, sdp, signal);
+    const task = context.taskId ? this.getTask(context.taskId) : undefined;
+    if (task && !task.worktreePath) throw conflict("The task working directory is unavailable.");
+    const repoId = task?.repoId ?? (context.repoId && this.getRepo(context.repoId).id);
+    if (!repoId) throw badRequest("Choose a task or Space for voice input.");
+    // Auto preserves the exact login of an existing Codex session, including legacy profiles.
+    if (!context.voiceAccountId && task?.agent === "codex") {
+      return this.voice.start(task.sessionControl?.home ?? this.nativeSession.home("codex"), sdp, signal);
+    }
+    const selected = context.voiceAccountId ?? (context.agent === "codex" ? context.accountId : undefined);
+    const account = taskAccount(this.listAccounts(), "codex", repoId, selected);
+    if (!account) throw badRequest("Choose an available Codex account in Settings → Voice input account.");
+    const home = this.accountProfiles?.directory(account.id) ?? this.nativeSession.home("codex");
+    return this.voice.start(home, sdp, signal);
   }
   touchVoice(id: string): void {
     if (!this.voice) throw new ApplicationError("service_unavailable", "Voice input is unavailable");

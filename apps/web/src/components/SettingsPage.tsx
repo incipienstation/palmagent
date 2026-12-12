@@ -1,4 +1,5 @@
 import { usePinkyPreference } from "../pinky-preference";
+import { VoiceAccountSetting } from "./VoiceAccountSetting";
 import { CodingAccounts } from "./CodingAccounts";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Activity, ArrowUpCircle, UsersRound, Sparkles, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
@@ -15,7 +16,7 @@ import { useBackLayer } from "../hooks/useBackLayer";
 import { useTelemetrySettings } from "../hooks/useTelemetrySettings";
 import { useArcadeMode } from "../ArcadeModeProvider";
 import { useSendShortcut } from "../SendShortcutProvider";
-import { useShakeToDictate } from "../ShakeToDictateProvider";
+import { useVoicePreferences } from "../VoicePreferencesProvider";
 import { useTheme } from "../ThemeProvider";
 import { useUpdateState } from "../update-state";
 import { PushToggle } from "./PushToggle";
@@ -76,7 +77,7 @@ function SettingsPanels({ section, link }: {
   const { theme, setTheme } = useTheme();
   const { shortcut, setShortcut } = useSendShortcut();
   const { enabled, setEnabled } = useArcadeMode();
-  const shake = useShakeToDictate();
+  const { shake } = useVoicePreferences();
   const { signingOut, signOut } = useSignOut();
   const metrics = useTelemetrySettings();
   const [pinky, setPinky] = usePinkyPreference();
@@ -95,6 +96,8 @@ function SettingsPanels({ section, link }: {
             <PreferenceSelect label="Send message with" icon={CornerDownLeft} value={shortcut} options={{ "modifier-enter": "Cmd/Ctrl + Enter", enter: "Enter" }} onChange={setShortcut}>
               Send <span className="sr-only">message </span>with
             </PreferenceSelect>
+            <VoiceAccountSetting />
+            <Separator />
             <PushToggle />
           </SettingsCard>
         </SettingsGroup>

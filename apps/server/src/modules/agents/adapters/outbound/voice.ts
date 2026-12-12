@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { VoiceClientTimings, VoiceConnection } from "@palmagent/shared";
 import { ApplicationError } from "../../../../kernel/errors.js";
 
-const unavailable = () => new ApplicationError("service_unavailable", "Voice input is unavailable. Check your Codex login and experimental voice support, then try again.");
+const unavailable = () => new ApplicationError("service_unavailable", "Voice input is unavailable. Check voice support and sign in again with the selected Codex account, or change Voice input account in Settings.");
 type VoiceTimingRecord = Record<string, string | number>;
 type VoiceTimingLogger = (record: VoiceTimingRecord) => void;
 const roundedMs = (duration: number) => Math.round(duration * 10) / 10;

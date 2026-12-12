@@ -1,5 +1,5 @@
 import type { AccountLimits, TaskHistoryResponse, TaskHistoryChangesResponse, TaskActivityDetailsResponse, VoiceConnection, MessageQueue, SkillCatalog } from "@palmagent/shared";
-import type { SkillContext, SkillSelection, VoiceClientTimings } from "@palmagent/shared";
+import type { SkillContext, SkillSelection, VoiceClientTimings, VoiceContext } from "@palmagent/shared";
 import type { SubmitMessage, MessageAction } from "@palmagent/shared";
 import type { DispatchSessionRequest, SessionHandoffResponse, AgentKind, AgentUsage, AnswerRequest, CreateRepoRequest, UpdateRepoRequest, CreateTaskRequest, PrRef, Repo, SteerResponse, TaskState, TaskStatus } from "@palmagent/shared";
 
@@ -39,7 +39,7 @@ export interface TaskUseCases {
   sendSideChat(id: string, message: import("@palmagent/shared").SideChatSend): Promise<import("@palmagent/shared").SideChatSnapshot>;
   stopSideChat(id: string, sessionId: string): Promise<import("@palmagent/shared").SideChatSnapshot>;
   endSideChat(id: string, sessionId: string): import("@palmagent/shared").SideChatSnapshot;
-  startVoice(context: SkillContext, sdp: string, signal?: AbortSignal): Promise<VoiceConnection>;
+  startVoice(context: VoiceContext, sdp: string, signal?: AbortSignal): Promise<VoiceConnection>;
   touchVoice(id: string): void;
   stopVoice(id: string, timings?: VoiceClientTimings): void;
   resumeQueue(id: string): MessageQueue;

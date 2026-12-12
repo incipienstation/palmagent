@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { useStoredPreference } from "./hooks/useStoredPreference";
 import { toast } from "sonner";
 import { closeVoiceAudioContext, getVoiceAudioContext, retainVoiceAudioContext } from "./voice-audio-context";
 
+const ACCOUNT_KEY = "pref:voice-account";
 const STORAGE_KEY = "pref:shake-to-dictate";
 type SetupStatus = "idle" | "requesting" | "ready" | "unsupported" | "denied";
 type ShakeToDictateContextValue = {
@@ -12,7 +14,11 @@ type ShakeToDictateContextValue = {
   setEnabled: (enabled: boolean) => Promise<void>;
 };
 
-const Context = createContext<ShakeToDictateContextValue | null>(null);
+const Context = createContext<{
+  account: string;
+  setAccount: (value: string) => void;
+  shake: ShakeToDictateContextValue;
+} | null>(null);
 
 function readInitial(): boolean {
   try { return window.localStorage.getItem(STORAGE_KEY) === "on"; }
@@ -31,7 +37,10 @@ function motionPermissionRequest(): Promise<PermissionState | "granted"> {
   return motion.requestPermission ? motion.requestPermission() : Promise.resolve("granted");
 }
 
-export function ShakeToDictateProvider({ children }: { children: ReactNode }) {
+export function VoicePreferencesProvider({ children }: { children: ReactNode }) {
+  const [account, setAccount] = useStoredPreference(ACCOUNT_KEY, () => {
+    try { return localStorage.getItem(ACCOUNT_KEY) || "auto"; } catch { return "auto"; }
+  });
   const [enabled, setEnabledState] = useState(readInitial);
   const [status, setStatus] = useState<SetupStatus>(() => readInitial() ? "ready" : "idle");
   const [error, setError] = useState("");
@@ -116,11 +125,11 @@ export function ShakeToDictateProvider({ children }: { children: ReactNode }) {
     };
   }, [enabled]);
 
-  return <Context.Provider value={{ enabled, status, error, reportSensorUnavailable, setEnabled }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ account, setAccount, shake: { enabled, status, error, reportSensorUnavailable, setEnabled } }}>{children}</Context.Provider>;
 }
 
-export function useShakeToDictate() {
+export function useVoicePreferences() {
   const value = useContext(Context);
-  if (!value) throw new Error("useShakeToDictate must be used within ShakeToDictateProvider");
+  if (!value) throw new Error("useVoicePreferences must be used within VoicePreferencesProvider");
   return value;
 }

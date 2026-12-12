@@ -2,10 +2,14 @@ import { z } from "zod";
 import { SkillContextSchema } from "./skills.js";
 
 export const VoiceStartSchema = z.object({
-  context: SkillContextSchema,
+  context: SkillContextSchema.safeExtend({
+    // An explicit dictation profile is independent of the coding account.
+    voiceAccountId: z.string().min(1).optional(),
+  }),
   sdp: z.string().min(1).max(65_536).startsWith("v=0"),
 });
 export type VoiceStart = z.infer<typeof VoiceStartSchema>;
+export type VoiceContext = VoiceStart["context"];
 
 const VoiceDurationMsSchema = z.number().finite().min(0).max(10 * 60_000);
 export const VoiceClientTimingsSchema = z.object({
