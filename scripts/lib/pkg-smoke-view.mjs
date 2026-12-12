@@ -146,7 +146,9 @@ export async function smokeRetainedView(pkgDir, scratch, parent, inspect) {
     taskId = active.taskId;
     const readyPath = key => join(root, "control", key + ".ready");
     await until("retained execution before activation", () => existsSync(readyPath("packed-handoff-active")));
-    const oldSession = (await api("tasks/" + taskId)).task.sessionId;
+    // The provider writes its ready marker before the API owner necessarily observes its session.
+    const oldSession = await until("original session visible before activation", async () => (await api("tasks/" + taskId)).task.sessionId);
+    assert.equal(oldSession, JSON.parse(readFileSync(readyPath("packed-handoff-active"), "utf8")).session);
     gateway = spawn(node, [join(release, "update-gateway.js")], { cwd: release, env, stdio: ["ignore", "ignore", "inherit", "ipc"] });
     await new Promise((resolve, reject) => {
       const deadline = setTimeout(() => reject(new Error("Packaged gateway readiness timeout")), 10000);
