@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { installScopedStream, open, send } from "./_scoped-stream";
@@ -9,6 +9,16 @@ const fixture = new URL("../fixtures/blue-video.webm", import.meta.url);
 const bytes = readFileSync(fixture);
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
 
+async function expectBluePreview(preview: Locator) {
+  const pixels = await preview.locator("img").evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    const canvas = document.createElement("canvas"); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d")!; context.drawImage(image, 0, 0);
+    return [...context.getImageData(16, 12, 1, 1).data];
+  });
+  expect(pixels[2]).toBeGreaterThan(200); expect(pixels[0]).toBeLessThan(20);
+}
+
 for (const route of ["new"]) test(`video-only preparation, playback, and failed-send recovery: ${route}`, async ({ page }) => {
   await page.goto(`/#/${route === "new" ? "new/space/repo-app" : route}`);
   await page.getByRole("button", { name: "Add attachments" }).click();
@@ -17,6 +27,7 @@ for (const route of ["new"]) test(`video-only preparation, playback, and failed-
   await (await chooser).setFiles(fileURLToPath(fixture));
   const preview = page.getByRole("button", { name: "Play video: attachment 1", exact: true });
   await expect(preview).toBeVisible();
+  await expectBluePreview(preview);
   await expect(page.getByText("Agents receive sampled frames. Audio is not included.")).toBeVisible();
   await preview.click();
   const player = page.getByRole("dialog").locator("video");
@@ -109,13 +120,7 @@ for (const extension of ["mp4", "mov"]) test(`${extension.toUpperCase()} videos 
   }
   const preview = page.getByRole("button", { name: "Play video: attachment 1", exact: true });
   await expect(preview).toBeVisible();
-  const pixels = await preview.locator("img").evaluate(async (image: HTMLImageElement) => {
-    await image.decode();
-    const canvas = document.createElement("canvas"); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
-    const context = canvas.getContext("2d")!; context.drawImage(image, 0, 0);
-    return [...context.getImageData(16, 12, 1, 1).data];
-  });
-  expect(pixels[2]).toBeGreaterThan(200); expect(pixels[0]).toBeLessThan(20);
+  await expectBluePreview(preview);
   await preview.click();
   const player = page.getByRole("dialog").locator("video");
   await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.duration)).toBe(4);
