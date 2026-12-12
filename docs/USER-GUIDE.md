@@ -256,6 +256,8 @@ session handoff, updates, or installation; users do not need to run its CLI dire
 Turn on **Settings → Experimental → Pinky** on a device, then open **Pinky** in navigation.
 Pinky opens your main chat and can send the first message. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
+While Pinky works, three dots appear in the chat. Its answer and links stay in the conversation.
+For tool activity, open **Task actions → Execution records**.
 Pinky spaces project suggestions at least an hour apart. Scheduled reminders arrive when due.
 
 For Codex, Pinky starts a temporary thread for each turn. New turns stay out of the

@@ -1,5 +1,6 @@
+import { PinkyChatActions } from "./PinkyQuickReply";
 import { ChevronDown, ShieldCheck, Terminal, X } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { PermissionRequest } from "@palmagent/shared";
 import type { TaskActionKind } from "../task-activity";
 import { ScrollArea } from "./ui/scroll-area";
@@ -31,6 +32,9 @@ export function ApprovalRequest({ payload, full, expanded, onToggle, decision }:
   payload: Record<string, unknown>; full: string; expanded?: boolean; onToggle?: () => void; decision?: "approve" | "deny";
 }) {
   const [localOpen, setLocalOpen] = useState(false);
+  if (useContext(PinkyChatActions)) return <p className="mb-2 px-2 text-sm text-muted-foreground">
+    {decision === "approve" ? "Permission granted" : decision === "deny" ? "Permission denied" : "Permission requested"}
+  </p>;
   const Icon = decision === "deny" ? X : ShieldCheck;
   return <Trace className="mb-3 font-sans">
     <TraceCollapsible open={expanded ?? localOpen} onOpenChange={onToggle ?? setLocalOpen}>

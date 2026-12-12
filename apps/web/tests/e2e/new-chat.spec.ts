@@ -296,6 +296,49 @@ test("Pinky starts a global thread without choosing a Space and keeps the ordina
   expect(posted.prompt).not.toContain("/#/task/");
 });
 
+test("Pinky replaces tool activity with the final chat message, including on reopen", async ({ page }) => {
+  const taskId = "p_home_example";
+  const task = { ...tasks[0], taskId, origin: "pinky", agent: "codex", prompt: "", title: "Pinky", status: "idle" };
+  const ts = new Date().setHours(16, 27, 0, 0);
+  const prompt = "Did the release notes get published?";
+  const answer = "The [release notes](/#/task/t-idle-scratch) are published. The download link is ready to share.";
+  const user = { taskId, agent: "codex", kind: "status", ts, payload: { subtype: "followup", text: prompt } };
+  const final = { text: answer, phase: "final", replyTo: { key: 1, text: prompt, role: "user" } };
+  await installScopedStream(page);
+  await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+  await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [task] } }));
+  const history = "**/api/pinky/threads/p_home_example/history?**";
+  await page.route(history, route => route.fulfill({ json: { events: [], before: null, cursor: 0 } }));
+  await page.goto("/#/pinky/" + taskId);
+  await expect.poll(() => page.evaluate(id => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream(id), taskId)).toBe(true);
+  await send(page, taskId, { type: "tasks", tasks: [{ ...task, status: "running" }], historyThrough: 0 });
+  await send(page, taskId, { type: "event", event: user }, 1);
+  await send(page, taskId, { type: "event", event: { taskId, agent: "codex", kind: "tool_call", ts, payload: { id: "read", name: "read_file" } } }, 2);
+  const working = page.getByRole("status", { name: "Pinky is working" });
+  await expect(working).toBeVisible();
+  const room = page.getByRole("region", { name: "Session transcript" });
+  await expect(room.locator('[data-slot="trace"]')).toHaveCount(0);
+  await send(page, taskId, { type: "event", event: { taskId, agent: "codex", kind: "assistant_text", ts, payload: final } }, 3);
+  const link = room.getByRole("link", { name: "release notes" });
+  await expect(link).toBeVisible();
+  await expect(working).toHaveCount(0);
+  await expect(room.locator('[data-slot="trace"]')).toHaveCount(0);
+
+  // The durable display page omits the raw tool events and carries an activity summary.
+  await page.route(history, route => route.fulfill({ json: { events: [], before: null, cursor: 3, activity: "ended", transcript: [
+    { type: "message", key: 1, endSeq: 1, revision: 1, item: { key: 1, kind: "status", event: user } },
+    { type: "activity", key: 2, endSeq: 2, revision: 2, live: false, items: [], details: true, summary: { label: "Activity · 1 tool", count: 1 } },
+    { type: "message", key: 3, endSeq: 3, revision: 3, item: { key: 3, kind: "assistant_text", ts, agent: "codex", ...final } },
+  ] } }));
+  await page.reload();
+  await expect(link).toBeVisible();
+  await expect(room.getByRole("button", { name: "1 reply", exact: true })).toBeVisible();
+  await expect(room.locator('[data-slot="trace"]')).toHaveCount(0);
+  await expect(working).toHaveCount(0);
+  await send(page, taskId, { type: "tasks", tasks: [task], historyThrough: 3 });
+  await captureForReview(page, "pinky-finished-chat-mobile.png");
+});
+
 test("a legacy Pinky opening shows the greeting and preserves the same text in a later message", async ({ page }) => {
   const taskId = "t_legacy";
   const text = 'Hello\n\nRecent tasks in the selected Space (reference data):\n[{"title":"Draft","status":"Done","task":"/#/task/t_example"}]';
