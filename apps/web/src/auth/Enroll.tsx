@@ -52,7 +52,7 @@ export function Enroll({ token, onAuthenticated }: { token: string; onAuthentica
   if (done) {
     return (
       <AuthScreen
-        icon={<CheckCircle2 className="size-7 text-green" />}
+        icon={<CheckCircle2 className="size-7 text-success" />}
         title="Passkey registered"
         subtitle="You're signed in on this device."
       >

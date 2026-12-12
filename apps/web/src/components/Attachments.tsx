@@ -139,6 +139,6 @@ export function AttachmentTray({ images, disabled, onRemove }: {
       </span>)}
     </ScrollArea>
     {images.some(image => image.video) && <p className="py-1 text-xs text-muted-foreground">Agents receive sampled frames. Audio is not included.</p>}
-    {attachmentsWireSize(images) > WIRE_WARN_BYTES && <p className="py-1 text-xs text-amber">Large attachments are close to the upload limit.</p>}
+    {attachmentsWireSize(images) > WIRE_WARN_BYTES && <p className="py-1 text-xs text-warning">Large attachments are close to the upload limit.</p>}
   </div>;
 }

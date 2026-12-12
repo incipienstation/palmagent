@@ -57,9 +57,9 @@ const KIND_CLASS: Record<AgentEventKind, string> = {
   status: "text-faint",
   tool_call: "text-tool-call",
   tool_result: "text-muted-foreground",
-  result: "text-blue",
+  result: "text-info",
   error: "text-destructive",
-  approval_request: "text-amber",
+  approval_request: "text-warning",
   question: "text-question-fg",
 };
 

@@ -15,7 +15,7 @@ const cardVariants = cva(
         interactive: "transition-colors active:bg-accent",
         // Status-tinted left rail + faint tinted bg for awaiting_* surfaces.
         // Consumer injects the rail color via className (e.g.
-        // `border-l-status-input-fg bg-status-input-bg`).
+        // `border-l-status-input bg-status-input-subtle`).
         attention: "border-l-[3px]",
       },
     },

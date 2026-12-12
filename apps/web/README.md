@@ -7,7 +7,7 @@ follow each provider's quota structure.
 
 ## UI stack (shadcn Rhea)
 
-Tailwind CSS v4 (`@tailwindcss/vite`, tokens in `src/index.css`) with
+Tailwind CSS v4 (`@tailwindcss/vite`, [PDS colors](#palmagent-design-system-colors) in `src/design-system/`) with
 **vendored shadcn/ui components** in `src/components/ui/` (Radix primitives +
 `cva`/`tailwind-merge`, `cn()` in `src/lib/utils.ts`, `@/*` path alias,
 `components.json` for the shadcn CLI). The bottom-sheet repo picker is a `vaul`
@@ -365,15 +365,41 @@ guess which text is safe to fold.
 | Update checkpoints | Existing per-tab IndexedDB handoff, consumed after reload |
 | Reading position | Existing bounded page-local navigation state |
 
+## Palmagent Design System colors
+
+Use the Tailwind roles in [index.css](src/index.css) for product UI. For example,
+use `text-warning` for a warning and `text-status-approval` for a task awaiting approval.
+The two currently share a swatch and can change independently. Keep a label or distinct
+icon alongside a status color. Use [statusTone](src/lib/status.ts) for task indicators.
+
+- [palette.css](src/design-system/tokens/palette.css) holds opaque sRGB swatches.
+  The numeric suffix approximates OKLCH lightness as a percentage. Check contrast
+  with the actual foreground and background values.
+- [semantic.css](src/design-system/tokens/semantic.css) maps roles to swatches in
+  each theme and exposes the existing component aliases. Define the foreground
+  and fill together for each state, including hover and press.
+- [contrast.ts](src/design-system/contrast.ts) lists the pairs used by both
+  Storybook and the Settings theme switch browser test. Add new combinations
+  here. Normal text needs 4.5:1 and essential non-text indicators need 3:1.
+  Check the rendered control too, especially for overlays and custom backgrounds.
+
+Run the catalog from the repository root. Open **PDS → Colors → Components** to
+try the controls in both themes and **Contrast** to inspect the resolved pairs.
+
+```sh
+pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --no-open
+```
+
+Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
+
 ## Brand palette
 
-`src/brand.json` owns the Palm Teal palette for light and dark mode. Change its
-semantic color pairs to replace the brand: `primary` / `primary-foreground` for
-filled actions, `primary-active` for pressed actions, `accent` / `accent-foreground`
-for selection and hover. `chrome` supplies browser and installed-app colors;
-keep it aligned with each theme's `--background` in `src/index.css`.
-Vite injects these as `--brand-*` variables before first paint; `src/index.css`
-maps them to the UI's semantic tokens. The page's `theme-color` follows the
+`src/brand.json` owns the Palm Teal palette for light and dark mode. It supplies
+`primary` / `primary-foreground` for filled actions, `primary-active` for pressed
+actions and `accent` / `accent-foreground` for selection. Review the action hover
+swatch in `semantic.css` when changing the brand. Keep `chrome` aligned with
+each theme's `--pds-fill-canvas`. Vite injects the `--brand-*` variables before
+first paint. The page's `theme-color` follows the
 selected theme. The PWA manifest uses `dark.chrome` for both `theme_color` and
 `background_color`: Android can retain these installed-shell colors for the
 navigation bar and launch screen instead of following runtime theme changes.

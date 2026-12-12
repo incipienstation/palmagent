@@ -1,7 +1,7 @@
 import { AGENT_NAMES, type AgentKind, type Repo, type SessionControl, type TaskStatus } from "@palmagent/shared";
 import { Folder, FolderGit2, GitBranch } from "lucide-react";
 
-import { statusLabel } from "@/lib/status";
+import { statusLabel, statusTone } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 // Agent identity is secondary context, independent of task status.
@@ -30,21 +30,10 @@ export function RepoChip({ repo, isolated }: { repo?: Repo; isolated?: boolean }
 }
 
 // Color is limited to a small indicator; the text always communicates state.
-const STATUS_STYLE: Record<TaskStatus, string> = {
-  queued: "bg-amber",
-  running: "bg-live",
-  awaiting_approval: "bg-amber",
-  awaiting_input: "bg-amber",
-  idle: "bg-muted-foreground",
-  failed: "bg-destructive",
-  cancelled: "bg-muted-foreground",
-  archived: "bg-faint",
-};
-
 export function StatusBadge({ status, interrupted, sessionControl }: { status: TaskStatus; interrupted?: boolean; sessionControl?: SessionControl }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-normal text-muted-foreground">
-      <span aria-hidden="true" className={cn("size-1.5 rounded-full", STATUS_STYLE[status])} />
+      <span aria-hidden="true" className={cn("size-1.5 rounded-full bg-current", statusTone[status])} />
       {statusLabel(status, interrupted, sessionControl)}
     </span>
   );

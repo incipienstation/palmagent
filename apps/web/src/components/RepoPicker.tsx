@@ -357,7 +357,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                     title={
                       <>
                         {r.name}
-                        {reg && <span className="ml-2 text-[11px] font-medium text-green">Connected</span>}
+                        {reg && <span className="ml-2 text-[11px] font-medium text-success">Connected</span>}
                       </>
                     }
                     sub={tilde(r.path)}
@@ -462,12 +462,12 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                 </div>
               )}
               {validation && validation.isDir && !validation.isGit && (
-                <div className="text-[13px] text-amber">
+                <div className="text-[13px] text-warning">
                   ⚠ No git here — registers as a plain folder (tasks run in place)
                 </div>
               )}
               {validation && validation.isGit && validation.root && validation.root !== validation.resolved && (
-                <div className="text-[13px] text-amber">⚠ Inside a repo — using its root {tilde(validation.root)}</div>
+                <div className="text-[13px] text-warning">⚠ Inside a repo — using its root {tilde(validation.root)}</div>
               )}
               {validation && !validation.isDir && validation.suggestions.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">
@@ -503,7 +503,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                 <span className="min-w-0 flex-1 truncate">{picked.name}</span>
               </div>
               <PathText>{tilde(picked.path)}</PathText>
-              <div className="mt-0.5 text-[13px] text-green">
+              <div className="mt-0.5 text-[13px] text-success">
                 {validating ? <Pending>Checking selected path…</Pending> : !selectionReady ? "Choose a valid directory to continue." : picked.branch ? `✓ git repo · branch ${picked.branch}` : "✓ plain folder · tasks run in place"}
               </div>
             </div>
