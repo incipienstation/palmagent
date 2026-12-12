@@ -148,26 +148,28 @@ Use **+ → Videos** to attach an MP4, WebM, or MOV video up to 20 MiB. The brow
 must be able to decode it. The original stays available for playback, and the agent
 receives up to eight timestamped frames for visual analysis. Audio is not sent.
 
+### Read a conversation
+
 Conversations open with the latest messages and Trace activity summaries. Scroll
 up to read older pages; your reading position stays in place as they arrive.
-Expand an activity to see its steps, then open a step to read its input and output.
-**Load more steps** loads another page; **Expand loaded steps** opens only the steps
-already listed. New events and completion preserve your disclosure choices.
-While work is active, the latest progress message wraps across lines beneath the
-collapsed activity. That temporary preview disappears when the turn finishes; its
-content remains available in the steps. An active Trace replaces the separate
-**Working…** indicator. Individual tool failures stay on their steps.
-When the provider identifies progress before the first text arrives, it streams
-directly into Trace. Replies and text without an initial classification stay in
-the conversation, even if later metadata calls them progress. Existing histories
-use the same rule after their display records are rebuilt on upgrade; the original
+Expand **Activity** to see its steps, then open a step to read progress commentary
+or inspect a tool's input, output and any failure. **Load more steps** loads another
+page. New events and completion preserve your disclosure choices. An active Trace
+replaces the separate **Working…** indicator.
+
+The provider's first explicit label determines where a message appears. Unlabeled
+text stays in the conversation. If the provider later marks it as progress, it
+moves into Activity. Partial and final answers stay in the conversation. The same
+rule applies when older display records are rebuilt on upgrade. The original
 execution records remain intact.
+
 Very large messages and images offer a separate load button for their full content.
 
-Select a file link in a reply to read the current working copy in the conversation.
-References such as `src/app.ts:42` or `src/app.ts#L42` highlight the specified line.
-The viewer opens UTF-8 text files up to 1 MiB inside the task’s working directory.
-Close it to return to the link.
+Select a file link in a reply to inspect the current copy in the task's working
+directory. The viewer previews UTF-8 text up to 1 MiB and highlights lines in
+references such as `src/app.ts:42` or `src/app.ts#L42`. For other files it shows
+the name, type and size. Choose **Download file** to save a copy. If the file has
+changed, reopen the link to review it again. Close the viewer to return to the link.
 
 The chat uses one display style. Older Compact/Verbose preferences no longer change
 it. Use **Task actions → Execution records** to inspect recorded events, including
@@ -246,10 +248,10 @@ All schedules use the server timezone; the plugin checks it when interpreting na
 
 ## Plugin skills
 
-In the PWA, type `/` or tap the skill button to select an available skill for a message.
-Palmagent plugin skills have a small Palmagent logo; other installed skills use the same
-picker. See [selecting skills](SKILLS.md). Ask the plugin to manage routines, settings,
-session handoff, updates, or installation; users do not need to run its CLI directly.
+In a Codex or Claude Code chat, type `/` or tap the skill button to
+[select a skill](SKILLS.md) for a message. Look for the Palmagent logo in the
+picker. Ask the plugin to manage routines, settings, session handoff, updates or
+installation without running its CLI yourself.
 
 ## Pinky (experimental)
 
@@ -292,9 +294,11 @@ Use **Clear reminder** to cancel it.
 
 ## Pin chats
 
-Choose **Pin** from a chat's **⋮** menu in the task list or conversation. Pinned
-chats appear above **Recent tasks** in navigation and first within each status
-group in the task list. Search and Space filters still apply to the task list.
+Choose **Pin** from a chat's **⋮** menu in the task list or conversation.
+**Pinned** appears above **Recent tasks** in navigation and above the
+[task groups](#spaces) in the list. Search and Space filters still apply.
+In navigation and on desktop **All tasks**, a chat awaiting your response
+moves to **Needs you** until you answer.
 
 Drag a pinned chat to a new position in navigation, or open its **⋮** menu and
 choose **Move up** or **Move down**. These menu actions also work with touch and
@@ -444,9 +448,10 @@ Task or agent routine, choose **antigravity** in the agent picker. The model pic
 lists the variants available through `agy models`. Palmagent uses `agy acp` for
 responses, tool activity, permission requests and follow-up turns in the same
 conversation. Select **Bypass** under **Permission** to have Antigravity approve all tool
-permission requests while this option is selected. Messages sent during a response wait in the Task queue. Use the
-current packaged execution host or the in-process development server. Update the CLI
-on the host with `agy update`.
+permission requests while this option is selected. To follow up during a response,
+choose [Queue](MESSAGES.md#queue-and-editing). Antigravity cannot accept **Send now**
+until the response finishes. Use the current packaged execution host or the
+in-process development server. Update the CLI on the host with `agy update`.
 
 **Update** runs the native CLI updater after confirmation and verifies the
 installed version afterward. It requires Palmagent sign-in and a recognized

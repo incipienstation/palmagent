@@ -2,10 +2,12 @@
 
 Page history is owned by `apps/web/src/navigation.ts`. The hash router subscribes
 there instead of interpreting browser events independently. An in-app Back arrow
-uses the same layer dismissal as browser Back, with a Tasks fallback when a direct
-link has no previous Palmagent page. Plain browser Back can still leave the site.
+uses the same layer dismissal as browser Back. When a direct link has no previous
+Palmagent page, the default fallback is `#/`. The [router](../apps/web/src/router.ts)
+opens the task list there on mobile and the new task composer on desktop.
+Individual screens can specify another fallback. Plain browser Back can still leave the site.
 
-The installed PWA has one exit floor below Tasks. A direct task link gets a Tasks
+The installed PWA has one exit floor below the root page. A direct task link gets a root
 entry first. Existing page entries survive reloads without another floor. Only
 Back at that floor shows the two-second exit hint; page changes and opening a
 layer disarm it. Dismissing or replacing the exit hint also disarms it immediately.
@@ -76,7 +78,7 @@ menu-to-dialog transitions do not accumulate entries.
 | Composer configuration, attachment menus, skill and delivery popovers, queue editor | Dismiss the top surface, retaining drafts |
 | Model/effort/permission/terminal selectors | Dismiss without navigating away |
 | Embedded conversation terminal | Return to the conversation without terminating its shell |
-| Standalone Terminals, Usage, Routines, New task, conversation | Return through page history |
+| Standalone Terminals, Agents (including old Usage links), Routines, New task, conversation | Return through page history |
 | Tooltips, transcript disclosures and ordinary tabs | Remain local controls, not navigation steps |
 | Native browser confirmation and file pickers | Remain browser-owned |
 

@@ -1,7 +1,8 @@
 # Message delivery and recovery
 
-Palmagent owns message ordering. Both agents share Send and Queue controls;
-CLI capabilities never silently turn an explicit Send into a queued prompt.
+Palmagent owns message ordering. In a Task, **Send now** targets the current run
+or starts one when idle. **Queue** schedules a separate run. An explicit Send
+never falls back to Queue. Antigravity rejects Send during an active response.
 The contract is defined in `packages/shared/src/messages.ts`.
 
 ## Ownership
@@ -56,6 +57,10 @@ conversation, the operator can explicitly resume the remaining queue.
 
 ## Queue and editing
 
+Hold the send button or focus it and press **↓** to choose **Queue**, then submit
+the draft. Tap a queued message to read it. Its **…** menu offers **Edit prompt**,
+**Send now** and **Remove from queue**.
+
 Queue entries run individually in FIFO order. Stop or a failed run pauses pending
 messages without deleting them. Resume is explicit while those messages remain;
 sending another prompt does not resume them. A server restart reattaches surviving
@@ -84,7 +89,10 @@ pending question or approval; those retain their separate controls.
 
 Choose **Compact context** from the task menu or usage details, or enter `/compact`.
 Palmagent resumes the same Claude or Codex session with its saved profile. The session
-must be idle or failed, owned by Palmagent, and have no unresolved messages.
+must be idle or failed, owned by Palmagent, and have a session ID, a working
+directory and no active run or unresolved messages. For a shared Codex session,
+compact in the connected client. [Temporary Codex threads in Pinky](USER-GUIDE.md#pinky-experimental)
+build context anew each turn and do not support manual compaction.
 
 The compact endpoint checks the queue revision and saves a receipt for each request ID.
 Retries and restarts reuse the existing operation. Completion requires a successful
