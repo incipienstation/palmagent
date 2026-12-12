@@ -40,7 +40,8 @@ export class InProcessBackend implements RunnerBackend, ProcessBackend {
       const bridge = packaged ? { command: process.execPath, argv: [bundled] } : source ? { command: source, argv: [] } : undefined;
       const executable = findAgentExecutable(agent);
       // Both bridges select a concrete mode. The native integrations can inherit the CLI configuration.
-      const useAcp = args.permission !== CLI_DEFAULT_PERMISSION && supported && !args.operation && !args.reattach;
+      // Only the native Codex transport can confirm temporary thread creation.
+      const useAcp = !args.ephemeral && args.permission !== CLI_DEFAULT_PERMISSION && supported && !args.operation && !args.reattach;
       let handle: RunHandle;
       if (useAcp && bridge && executable) {
         const runner = claude ? claudeAcpRunner(bridge, executable) : codexAcpRunner(bridge, executable);

@@ -228,6 +228,13 @@ Turn on **Settings → Experimental → Pinky** on a device, then open **Pinky**
 Pinky opens your main chat and can send the first message. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
 Pinky spaces project suggestions at least an hour apart. Scheduled reminders arrive when due.
+
+For Codex, Pinky starts a temporary thread for each turn. New turns stay out of the
+saved Codex session list. Older sessions already saved by Codex remain there. Pinky
+keeps the full conversation and supplies up to 12 recent messages, with up to 1,600
+characters from each, alongside your new message. Quote an earlier reply or reattach
+a file if Pinky needs it again. Continue in Pinky to keep this history.
+
 Use **Review for archive** on a merged project suggestion to confirm archiving from the chat.
 Ask for research in any message. **Research an idea** also prepares an editable request.
 

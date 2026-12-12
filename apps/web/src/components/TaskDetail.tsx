@@ -22,7 +22,7 @@ import { MessageRetryStatus } from "./MessageRetryStatus";
 import type { DeliveryControls } from "./MessageDelivery";
 import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { projectConversation, type PinkyReplyTarget, isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
+import { usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
 import { UserRound, Archive, Check, Minimize2, Gamepad2, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
 import { useAppNavigation } from "./AppNavigation";
@@ -198,10 +198,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
               {task?.model && <><dt>Model</dt><dd>{task.model}</dd></>}
               {task?.effort && <><dt>Effort</dt><dd>{task.effort}</dd></>}
               {task && <><dt>Permission</dt><dd>{permissionLabel(task.agent, task.permission)}</dd></>}
-              {task?.sessionId && <><dt>Session</dt><dd>{task.sessionId}</dd></>}
+              {task && usesTemporaryCodexThread(task) ? <><dt>Pinky thread</dt><dd>{task.taskId}</dd></>
+                : task?.sessionId && <><dt>Session</dt><dd>{task.sessionId}</dd></>}
             </dl>
             {!!task?.prs?.length && <section aria-label="Pull requests"><h3 className="text-sm font-semibold">Pull requests</h3><PrList prs={task.prs} /></section>}
-            {task?.sessionId && task.agent !== "antigravity" && <><Separator /><SessionHandoff task={task} /></>}
+            {task?.sessionId && !usesTemporaryCodexThread(task) && task.agent !== "antigravity" && <><Separator /><SessionHandoff task={task} /></>}
           </SheetBody>
         </SheetContent>
       </Sheet>
@@ -374,13 +375,13 @@ function TaskActionsMenu({
           <MessageCircle /><span>{sideChatActive ? "Resume side chat" : "Side chat"}</span>
           {sideChatUnread && <span className="ml-auto text-xs text-muted-foreground">New reply</span>}
         </DropdownMenuItem>}
-        <DropdownMenuItem disabled={!!compactReason} onSelect={onCompact}>
+        {!usesTemporaryCodexThread(task) && <DropdownMenuItem disabled={!!compactReason} onSelect={onCompact}>
           <Minimize2 />
           <span className="flex min-w-0 flex-col">
             <span>Compact context</span>
             {compactReason && <span className="max-w-56 whitespace-normal text-xs text-muted-foreground">{compactReason}</span>}
           </span>
-        </DropdownMenuItem>
+        </DropdownMenuItem>}
         {!task.taskId.startsWith("p_") && <DropdownMenuItem disabled={busy} onSelect={onTerminal}><Terminal />Open terminal</DropdownMenuItem>}
         <DropdownMenuItem onSelect={onRecords}><ListTree />Execution records</DropdownMenuItem>
         <DropdownMenuItem onSelect={onDetails}><Info />Session details</DropdownMenuItem>
