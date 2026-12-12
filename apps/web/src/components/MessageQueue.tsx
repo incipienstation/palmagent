@@ -1,10 +1,11 @@
+import { Ellipsis, List } from "lucide-react";
 import { Pending } from "@/components/ui/spinner";
 import { SkillChips } from "./SkillPicker";
 import { useState } from "react";
 import { messageCaption, type MessageQueue as Queue, type PendingMessage } from "@palmagent/shared";
 import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "./ui/button";
-import { Popover, PopoverAnchor, PopoverContent } from "./ui/popover";
+import { Button, IconButton } from "./ui/button";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { useLongPress } from "../hooks/useLongPress";
 import { cn } from "../lib/utils";
 
@@ -18,16 +19,23 @@ function QueueItem({ message, index, disabled, pending, onEdit, onSend, onDelete
   const summary = caption || message.skills?.[0]?.name || (message.attachments ?? message.images)?.[0]?.file?.name || "";
   const imageCount = message.attachments?.length ?? message.images?.length ?? 0;
   const editing = (message.editingUntil ?? 0) > Date.now();
-  return <Popover open={!!panel} onOpenChange={open => { if (!open) setPanel(null); }}>
+  const status = editing ? "Editing" : message.status === "queued" ? "" : message.status;
+  return <Popover open={!!panel} onOpenChange={open => setPanel(open ? "actions" : null)}>
     <PopoverAnchor asChild>
-      <Button type="button" variant="ghost" className={cn("h-auto min-h-11 w-full justify-start touch-pan-y select-none [-webkit-touch-callout:none]", press.pressing && "scale-[0.98]")}
-        disabled={disabled} aria-label={`Queued message ${index + 1}: ${summary || `${imageCount} attachment(s)`}`} aria-haspopup="dialog" aria-expanded={!!panel} {...press.handlers}>
-        <span className="shrink-0">{index + 1}.</span><span className="truncate">{summary}</span>
-        {imageCount ? <span className="shrink-0">· {imageCount} attachment(s)</span> : null}
-        <span className="ml-auto shrink-0">{pending ? <Pending>{pending}</Pending> : (editing ? "Editing" : message.status === "queued" ? "" : message.status)}</span>
-      </Button>
+      <div className="ml-auto flex w-fit max-w-[85%] items-center rounded-full bg-muted ring-1 ring-inset ring-foreground/15">
+        <Button type="button" variant="ghost" className={cn("min-w-0 shrink justify-start rounded-full pr-0 text-base touch-pan-y select-none [-webkit-touch-callout:none] focus-visible:ring-inset", press.pressing && "scale-[0.98]")}
+          disabled={disabled} aria-label={`Queued message ${index + 1}: ${summary || `${imageCount} attachment(s)`}`} aria-haspopup="dialog" aria-expanded={panel === "detail"} {...press.handlers}>
+          <List className="text-muted-foreground" />
+          {summary && <span className="truncate">{summary}</span>}
+          {imageCount ? <span className="shrink-0 text-xs">{imageCount} attachment(s)</span> : null}
+          {(pending || status) && <span className="shrink-0 text-xs">{pending ? <Pending>{pending}</Pending> : status}</span>}
+        </Button>
+        <PopoverTrigger asChild>
+          <IconButton disabled={disabled} aria-label={`Actions for queued message ${index + 1}`} className="text-muted-foreground focus-visible:ring-inset"><Ellipsis /></IconButton>
+        </PopoverTrigger>
+      </div>
     </PopoverAnchor>
-    <PopoverContent onOpenAutoFocus={press.onOpenAutoFocus} side="top" align="start" className="p-0" aria-label="Queued message">
+    <PopoverContent onOpenAutoFocus={press.onOpenAutoFocus} side="top" align="end" className="p-0" aria-label="Queued message">
       <ScrollArea className="max-h-80" contentClassName="p-2">
       {panel === "detail" ? <div className="flex flex-col gap-2 p-2"><SkillChips skills={message.skills} /><p className="whitespace-pre-wrap break-words">{caption || (imageCount ? `${imageCount} attachment(s)` : "")}</p></div> : <div className="flex flex-col gap-1">
         <Button variant="ghost" disabled={message.status !== "queued" || editing} onClick={() => { setPanel(null); onEdit(); }}>Edit prompt</Button>
@@ -45,14 +53,15 @@ export function MessageQueue({ queue, disabled, resumeDisabled, pending, onEdit,
 }) {
   const [expanded, setExpanded] = useState(true);
   if (!queue.messages.length) return null;
+  const showHeader = queue.paused || queue.messages.length > 1;
   return <section aria-label="Message queue" className="flex flex-col gap-1">
-    <div className="flex items-center gap-2">
+    {showHeader && <div className="flex items-center justify-end gap-2">
       <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {queue.paused ? "Queue paused" : "Queue"} · {queue.messages.length}
       </Button>
       {queue.paused && <Button variant="ghost" size="sm" disabled={disabled || resumeDisabled} onClick={onResume}>Resume queue</Button>}
-    </div>
-    {expanded && <ScrollArea className="max-h-36">
+    </div>}
+    {(!showHeader || expanded) && <ScrollArea className="max-h-36" contentClassName="flex flex-col gap-1">
       {queue.messages.map((m, index) => <QueueItem key={m.id} message={m} index={index} disabled={disabled} pending={pending?.id === m.id ? pending.label : undefined}
         onEdit={() => onEdit(m)} onSend={() => onSend(m)} onDelete={() => onDelete(m)} />)}
     </ScrollArea>}
