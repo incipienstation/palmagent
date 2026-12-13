@@ -7,7 +7,7 @@ import { clientReadKeys } from "../client-query-keys";
 import { refreshClientReads } from "../query-client";
 import { applyTaskChanges, reconcileTasks } from "../task-snapshot";
 import { updatesChanged } from "../update-events";
-import { observeServerVersion } from "../pwa";
+import { checkPwaUpdate, hasServerVersionMismatch, observeServerVersion } from "../pwa";
 import { useEffect, useRef, useState } from "react";
 import type { SseFrame, TaskState } from "@palmagent/shared";
 import { connectSse, type ConnState } from "./sse";
@@ -19,6 +19,13 @@ export interface Inbox {
   conn: ConnState;
   loading: boolean;
   refresh: () => Promise<void>;
+}
+
+let visiting: Promise<unknown> | undefined;
+function visitForUpdates() {
+  if (document.visibilityState === "hidden" || hasServerVersionMismatch()) return;
+  visiting ??= api.updateSettings.action({ action: "visit" })
+    .then(() => updatesChanged()).catch(() => {}).finally(() => { visiting = undefined; });
 }
 
 // The inbox needs fresh task snapshots, including after mobile reconnects.
@@ -54,6 +61,9 @@ export function useInbox(): Inbox {
         }
         if (frame.type === "tasks") {
           observeServerVersion(frame.version);
+          // The first snapshot identifies the server after each reconnect.
+          // Sending the visit at EventSource open can race a version change.
+          if (!seenSnapshot || recoverReads) visitForUpdates();
           const incoming = frame.tasks;
           incoming.forEach(task => { observeTaskMutation(task); observeTaskActivity(task); });
           const next = reconcileTasks(snapshot.current, incoming);
@@ -84,7 +94,12 @@ export function useInbox(): Inbox {
         }
         if (frame.type === "updates") updatesChanged();
       },
-      state => { if (seenSnapshot && state !== "open") recoverReads = true; setConn(state); },
+      state => {
+        if (state === "open") {
+          if (document.visibilityState !== "hidden") void checkPwaUpdate();
+        } else if (seenSnapshot) recoverReads = true;
+        setConn(state);
+      },
     );
     return () => connection.close();
   }, []);

@@ -25,7 +25,8 @@ function coordinateStreams(paused: boolean) {
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 const hidden = () => document.visibilityState === "hidden";
-const needsUpdate = () => activated || (controlled && Boolean(registration?.installing || registration?.waiting)) || Boolean(serverVersion);
+export const hasServerVersionMismatch = () => Boolean(serverVersion);
+const needsUpdate = () => activated || (controlled && Boolean(registration?.installing || registration?.waiting)) || hasServerVersionMismatch();
 
 export type PwaUpdateStage = "checking" | "downloading" | "ready" | "saving" | "applying" | "paused";
 function updateStage(): PwaUpdateStage {
