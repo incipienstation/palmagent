@@ -6,7 +6,6 @@ import { NavigationGestureProvider } from "./NavigationGestureProvider";
 import { TerminalsView } from "./components/Terminals";
 import { AppNavigation } from "./components/AppNavigation";
 import { taskTitle } from "./lib/task-title";
-import { useAccessUpdates } from "./hooks/useAccessUpdates";
 import { AuthGate } from "./auth/AuthGate";
 import { useDocumentTitle } from "./hooks/useDocumentTitle";
 import { useInbox } from "./hooks/useInbox";
@@ -44,7 +43,6 @@ function AppInner() {
   // current view, so the task list stays live everywhere (and we never open more
   // than one /api/stream). The task detail opens its own scoped stream on top.
   const { tasks, conn, loading, refresh } = useInbox();
-  useAccessUpdates(conn);
   const { repos } = useRepos();
 
   // Per-route browser/OS title (page-first + brand suffix). Centralized here so

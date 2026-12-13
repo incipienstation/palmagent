@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { UpdateSettingsStatus } from "@palmagent/shared";
-import { updateSettings } from "../fixtures.mjs";
+import { installInbox, send } from "./_inbox-stream";
+import { tasks, updateSettings } from "../fixtures.mjs";
 import { assertViewportLocked } from "./_helpers";
 
 // These flows start with a previously used Space; first-use selection is covered in spaces.spec.ts.
@@ -188,6 +189,39 @@ test("app access checks once, foreground return checks again, and elapsed time n
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect.poll(() => actions).toEqual(["visit", "visit"]);
+});
+
+test("automatic writes wait for a compatible server after a version change", async ({ page }) => {
+  await installInbox(page, { manualSnapshot: true });
+  const stale = "0.1.0-alpha.999";
+  let current = "";
+  let restored = false;
+  const writes: string[] = [];
+  await page.route("**/api/settings/telemetry", route => {
+    current = route.request().headers()["x-palmagent-version"];
+    return route.fulfill({
+      headers: { "x-palmagent-version": restored ? current : stale },
+      json: { available: true, enabled: true, clientDeviceReporting: true },
+    });
+  });
+  await page.route("**/api/settings/telemetry/client", route => {
+    writes.push("report");
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/settings/updates", route => {
+    writes.push(route.request().postDataJSON().action);
+    return route.fulfill({ json: updateSettings });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Update paused", { exact: true })).toBeVisible();
+  await send(page, { type: "tasks", tasks, version: stale });
+  await expect(page.getByTestId("inbox-content").getByRole("button").last()).toBeVisible();
+  expect(writes).toEqual([]);
+
+  restored = true;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await send(page, { type: "tasks", tasks, version: current });
+  await expect.poll(() => [...writes].sort()).toEqual(["report", "visit"]);
 });
 
 test("Settings checks the registry and requests the displayed update without enabling automatic updates", async ({ page }) => {

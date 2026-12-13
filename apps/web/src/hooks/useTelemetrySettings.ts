@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { TelemetryStatus } from "@palmagent/shared/telemetry";
 import { clientDevice } from "../client-device";
 import { api } from "../api";
+import { hasServerVersionMismatch } from "../pwa";
 import { cacheSession, onCacheSessionReset } from "../query-lifecycle";
 
 let reportedThisPage = false;
@@ -17,7 +18,7 @@ async function request(enabled?: boolean) {
     const status = enabled === undefined ? await api.telemetry.get() : await api.telemetry.change(enabled);
     if (generation === cacheSession()) {
       publish({ status });
-      if (!reportedThisPage && status.available && status.enabled && status.clientDeviceReporting) {
+      if (!reportedThisPage && status.available && status.enabled && status.clientDeviceReporting && !hasServerVersionMismatch()) {
         reportedThisPage = true;
         void api.telemetry.reportClient(clientDevice()).catch(() => {});
       }
