@@ -5,6 +5,7 @@ import { Streamdown, type Components, type ExtraProps, type PluginConfig } from 
 import remarkGfm from "remark-gfm";
 import { imagePathSource, imageSource, localImagePath, isLocalImageLink, markdownUrlTransform, previewSource } from "../image-source";
 import { ImageLinkContext, ImagePreview, ImageTaskContext, ImageMessageContext, ImageWorkspaceContext } from "./ImagePreview";
+import { navigate, taskLinkHash } from "../router";
 import { taskFileLink } from "../task-file-link";
 import { Dialog, DialogTrigger } from "./ui/dialog";
 import { TaskFileViewer } from "./TaskFileViewer";
@@ -44,9 +45,14 @@ function MarkdownLink({ href, children, node }: { href?: string; children?: Reac
     </Dialog></ImageLinkContext.Provider>;
   }
   const target = image ? previewSource(generated ? imagePathSource(generated.path) : href, taskId, generated?.key ?? message) : href;
+  const taskHash = taskLinkHash(target);
   return <><ImageLinkContext.Provider value={true}>
-    <a href={target} target="_blank" rel="noopener noreferrer"
-      className={className}>{children}</a>
+    <a href={target} target={taskHash ? undefined : "_blank"} rel={taskHash ? undefined : "noopener noreferrer"}
+      className={className} onClick={taskHash ? event => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        navigate(taskHash);
+      } : undefined}>{children}</a>
   </ImageLinkContext.Provider>
     {image && !generated && node?.properties.previewImage === true && <ImagePreview src={href} alt={typeof children === "string" ? children : "Linked image"} />}
   </>;
