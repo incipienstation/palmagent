@@ -261,7 +261,17 @@ test("Pinky starts a global thread without choosing a Space and keeps the ordina
   await expect(replyPanel).toBeFocused();
   await expect(replyPanel.getByRole("button", { name: "Send reply" })).toBeInViewport();
   await captureForReview(page, "pinky-reply-thread-desktop.png");
+  await replyPanel.getByRole("link", { name: "Open task", exact: true }).click();
+  await expect(page).toHaveURL(/#\/task\/t-idle-scratch$/);
+  expect(page.context().pages()).toHaveLength(1);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/pinky\/p_home_example$/);
+  await expect(replyPanel).toHaveCount(0);
+  await expect(field).toHaveValue(/Cite the source/);
+  await replies.click();
+  await expect(replyPanel).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(replyPanel).toHaveCount(0);
   await expect(replies).toBeFocused();
   await page.route("**/api/pinky/threads/p_home_example/pinky-account", async route => {
     expect(route.request().postDataJSON()).toEqual({ agent: "claude", accountId: "local-claude", previousAccountId: "local-codex" });

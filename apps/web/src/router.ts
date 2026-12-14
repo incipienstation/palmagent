@@ -59,6 +59,17 @@ function parse(hash: string): Route {
   return { name: "inbox" };
 }
 
+/** Recognize task links in chat without claiming links to another document. */
+export function taskLinkHash(href: string | undefined): string | undefined {
+  if (!href?.includes("#/task/")) return;
+  try {
+    const url = new URL(href, location.href);
+    if (url.origin === location.origin && (url.pathname === "/" || url.pathname === location.pathname)
+      && (!url.search || url.search === location.search) && url.hash.startsWith("#/task/")
+      && parse(url.hash).name === "task") return url.hash;
+  } catch { /* A malformed URL or task ID stays a browser link. */ }
+}
+
 export function useRoute(): Route {
   const hash = useSyncExternalStore(subscribeNavigation, navigationHash, () => "#/");
   // Choose the landing view on entry. Resizing must not tear down a draft or a filtered list.
