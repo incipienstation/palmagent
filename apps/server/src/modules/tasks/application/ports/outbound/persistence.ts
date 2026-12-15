@@ -19,6 +19,9 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   acknowledgePinkyReminder(id: string, at: number, replyToKey?: number): boolean;
   lastAssistantMessageId(id: string): string | undefined;
   hasSessionImport(id: string, source: string): boolean;
+  registerPinkyReminderRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice): void;
+  pinkyReminderRequest(id: string, runId: string, key: number): { timeZone: string | null; endpoint: string | null; at: number | null; topic: string | null } | undefined;
+  recordPinkySchedule(id: string, runId: string, key: number, at: number, topic: string): void;
   pinkyUserMessageKey(id: string, messageId?: string): number | undefined;
   pinkySuggestionReceipts(id: string): { key: string; ts: number }[];
   recentPinkyNotes(id: string, suggestionsOnly?: boolean): { key: number; text: string; ts: number; replyTo?: PinkyReplyTarget }[];

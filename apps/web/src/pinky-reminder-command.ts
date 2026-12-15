@@ -14,7 +14,10 @@ function reminderInput(input: string) {
 }
 
 export function isPinkyReminderCommand(text: string): boolean {
-  return !!reminderInput(text.trim());
+  const input = text.trim();
+  if (slashCommand.test(input)) return true;
+  // Hand incomplete conversational requests to Pinky so it can ask for the missing detail.
+  return !!reminderInput(input) && "at" in parsePinkyReminderCommand(input, Date.now());
 }
 
 type ParsedReminder = { at: number; topic: string; locale: "en" | "ko" } | { error: string };

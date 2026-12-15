@@ -9,6 +9,7 @@ export interface StartArgs {
   ephemeral?: boolean; // One Codex turn, with conversation context supplied by the caller.
   operation?: "compact";
   cwd: string; // the task's worktree path — stable for the task's whole life
+  pinkyTool?: { directory: string; runId: string };
   additionalDirectories?: string[];
   prompt: string;
   skills?: import("@palmagent/shared").SkillSelection[];

@@ -1,3 +1,4 @@
+import { pinkyToolProcess } from "./pinky-tool.js";
 import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { CLI_DEFAULT_PERMISSION, TURN_RESULT_MISSING, codexSandbox, sampledAgentInput } from "@palmagent/shared";
 import type { AgentEventKind, AgentEventPayloads } from "@palmagent/shared";
@@ -40,9 +41,13 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
   const permission = args.permission;
   const inherited = permission === CLI_DEFAULT_PERMISSION;
   const { mode: sandbox, network } = codexSandbox(permission);
+  const pinky = pinkyToolProcess(args);
   const proc = reattach ? backend.attach(taskId, 0) : backend.start({
     turnId: taskId, command: "codex", cwd: args.cwd,
     argv: ["app-server", "--listen", "stdio://",
+      ...(pinky ? ["-c", `mcp_servers.pinky.command=${JSON.stringify(pinky.command)}`,
+        "-c", `mcp_servers.pinky.args=${JSON.stringify(pinky.args)}`,
+        "-c", 'mcp_servers.pinky.tools.schedule_reminder.approval_mode="approve"'] : []),
       ...(inherited ? [] : ["-c", 'approval_policy="never"', "-c", `sandbox_mode=${JSON.stringify(sandbox)}`]),
       ...(args.additionalDirectories?.length ? ["-c", `sandbox_workspace_write.writable_roots=${JSON.stringify(args.additionalDirectories)}`] : []),
       ...(network ? ["-c", "sandbox_workspace_write.network_access=true"] : [])],

@@ -15,6 +15,12 @@ Let the conversation store own a reminder's due time and its source message. Sch
 another reminder for the same message changes its due time. Separate messages can be
 scheduled independently. Keep existing conversation-wide reminders as their own subject.
 
+Give Pinky a scheduling tool scoped to the active conversation turn. After a user supplies
+the subject and time, the agent calls the tool with the current user message as its source.
+The conversation store commits the reminder and a receipt together. Pinky confirms the saved
+time after the tool returns. Replaying the same call returns its receipt even after delivery
+or cancellation. Use the requesting device’s time zone and push subscription when available.
+
 When a reminder comes due, write an assistant message to the conversation and use its
 saved quote to connect it to the original exchange. Use a stable delivery identifier so
 a restart between writing the message and acknowledging the timer can safely retry.

@@ -1,3 +1,4 @@
+import { pinkyToolProcess } from "./pinky-tool.js";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { PassThrough } from "node:stream";
@@ -40,9 +41,11 @@ export const claudeSdkRunner: AgentRunner = {
       abort.signal.throwIfAborted();
       const executable = findAgentExecutable("claude");
       if (!executable) throw new Error("Claude Code executable is unavailable.");
+      const pinky = pinkyToolProcess(args);
       return query({
         prompt: input as AsyncIterable<SDKUserMessage>,
         options: {
+          ...(pinky && { mcpServers: { pinky }, allowedTools: ["mcp__pinky__schedule_reminder"] }),
           additionalDirectories: args.additionalDirectories, pathToClaudeCodeExecutable: executable, cwd: args.cwd, model: args.model, resume: sessionId,
           ...(providerHome ? { env: { ...process.env, CLAUDE_CONFIG_DIR: providerHome } } : {}),
           abortController: abort, canUseTool: permissions.request, includePartialMessages: true,

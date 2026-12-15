@@ -1,6 +1,6 @@
 import { SelectedSkillsSchema } from "./skills.js";
 import { z } from "zod";
-import { InputAttachmentSchema } from "./requests.js";
+import { PinkyDeviceSchema, InputAttachmentSchema } from "./requests.js";
 
 type MessageAttachment = { file?: unknown; video?: unknown };
 
@@ -42,7 +42,7 @@ const messageFields = {
 export const MessageSettingsSchema = z.object({ model: z.string().optional(), effort: z.string().optional(), permission: z.string().optional() });
 export const SubmitMessageSchema = z.object({
   clientMessageId: z.string().uuid(), mode: z.enum(["send", "queue"]),
-  ...messageFields,
+  ...messageFields, pinkyDevice: PinkyDeviceSchema.optional(),
   replyToKey: z.number().int().positive().optional(),
   expectedAccountId: z.string().min(1).optional(), expectedRunId: z.string().nullable(), settings: MessageSettingsSchema.optional(),
 }).refine(hasMessageContent, "Enter a message or select a skill or attachment.");

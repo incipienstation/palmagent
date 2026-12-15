@@ -296,9 +296,10 @@ Open **⋯ → Conversation history** to return to **Main chat**, choose an earl
 or start a new one. Pinky works across registered Spaces and can answer general questions
 with zero Spaces registered. Its chat history lives in Pinky.
 
-Ask “Remind me in 30 minutes to review the draft” or “내일 오전 9시에 초안 확인하라고 알려줘”.
-You can also type `/remind 30m Review the draft` or `/리마인드 내일 09:00 초안 확인`. Pinky confirms the time in the conversation. Dates and clock times use your
-device's timezone. To revisit a message, open its reply arrow and choose **Remind me**.
+Tell Pinky what to remind you about and when. For example, ask “Remind me to review the draft on Sunday.”
+If Pinky asks for a time, reply “At noon.” Pinky saves the reminder and confirms the time in the chat.
+Dates and clock times use the requesting device’s time zone. You can also type `/remind 30m Review the draft`
+or `/리마인드 내일 09:00 초안 확인`. To revisit a message, open its reply arrow and choose **Remind me**.
 Pick a time there or enter a date and time. Each message can have its own reminder.
 
 **⋯ → Reminders** lists the upcoming reminders for this conversation. Select one to change

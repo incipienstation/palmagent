@@ -46,6 +46,12 @@ export function migrateSchema(db: Database.Database) {
         id INTEGER PRIMARY KEY CHECK (id = 1),
         language TEXT NOT NULL CHECK (language IN ('en', 'ko'))
       );
+      CREATE TABLE IF NOT EXISTS pinky_reminder_requests (
+        task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        run_id TEXT NOT NULL, source_key INTEGER NOT NULL, time_zone TEXT,
+        endpoint TEXT, scheduled_at INTEGER, topic TEXT,
+        PRIMARY KEY(task_id, run_id, source_key)
+      );
       CREATE TABLE IF NOT EXISTS pinky_reminders (
         task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
         due_at INTEGER NOT NULL, endpoint TEXT, announced INTEGER NOT NULL DEFAULT 0

@@ -15,6 +15,10 @@ export function pushSupported(): boolean {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
+export async function pinkyDevice() {
+  return { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, endpoint: await pinkyPushEndpoint() };
+}
+
 export async function pinkyPushEndpoint(): Promise<string | undefined> {
   if (!pushSupported() || Notification.permission !== "granted") return;
   try {

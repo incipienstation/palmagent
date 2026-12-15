@@ -1,6 +1,6 @@
 import { usePinkyLanguage } from "../pinky-language";
 import { isPinkyReminderCommand, parsePinkyReminderCommand } from "../pinky-reminder-command";
-import { pinkyPushEndpoint } from "../push";
+import { pinkyDevice } from "../push";
 import { PINKY_WORKSPACE_ID, taskAccount } from "@palmagent/shared";
 import { TaskAccountPicker } from "../components/TaskAccountPicker";
 import { useTaskAccounts } from "./useTaskAccounts";
@@ -219,7 +219,12 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         setSubmission(current => ({ ...next, stop: current?.stop ?? next.stop, status: "unknown", error: "Creation is not confirmed yet. Retry safely to reconnect or finish creating this conversation." }));
         return;
       }
-      if (reminder) reminder.endpoint = await pinkyPushEndpoint();
+      if (pinky && !saved) {
+        const device = await pinkyDevice();
+        if (reminder) reminder.endpoint = device.endpoint;
+        else next.request.pinkyDevice = device;
+        setSubmission(current => ({ ...next, status: "sending", stop: current?.stop }));
+      }
       await checkpointNewChatSubmission(pinky);
       if (generation !== cacheSession()) return;
       created ??= await operations.createTask(next.request);
