@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentUsage, PermissionRequest, PrRef, QuestionRequest, TaskActivityDetailsResponse, TaskHistoryChangesResponse, TaskHistoryResponse, TaskState, TaskStatus } from "@palmagent/shared";
+import type { AgentEvent, AgentUsage, PermissionRequest, PinkyReminder, PinkyReplyTarget, PrRef, QuestionRequest, TaskActivityDetailsResponse, TaskHistoryChangesResponse, TaskHistoryResponse, TaskState, TaskStatus } from "@palmagent/shared";
 import type { EventRow, MessageState } from "../../../domain/models.js";
 
 export interface TaskRepository extends MessageStateRepository, TaskHistoryReader {
@@ -7,13 +7,16 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   getTask(id: string): TaskState | undefined;
   listTasks(status?: TaskStatus): TaskState[];
   savePinkyBinding(task: TaskState): void;
-  setPinkyReminder(id: string, at: number | null, endpoint?: string): void;
-  duePinkyReminders(now: number): { id: string; endpoint: string | null; dueAt: number }[];
-  acknowledgePinkyReminder(id: string, dueAt: number): boolean;
+  pinkyReminderState(id: string): Pick<TaskState, "pinkyReminderAt" | "pinkyReminders">;
+  setPinkyCheckIns(id: string, enabled: boolean): void;
+  setPinkyReminder(id: string, at: number | null, endpoint?: string, replyTo?: PinkyReplyTarget, text?: string): void;
+  duePinkyReminders(now: number): (PinkyReminder & { id: string; endpoint: string | null })[];
+  acknowledgePinkyReminder(id: string, at: number, replyToKey?: number): boolean;
   lastAssistantMessageId(id: string): string | undefined;
   hasSessionImport(id: string, source: string): boolean;
   pinkyUserMessageKey(id: string, messageId?: string): number | undefined;
-  recentPinkyNotes(id: string, suggestionsOnly?: boolean): { text: string; ts: number }[];
+  pinkySuggestionReceipts(id: string): { key: string; ts: number }[];
+  recentPinkyNotes(id: string, suggestionsOnly?: boolean): { key: number; text: string; ts: number; replyTo?: PinkyReplyTarget }[];
   insertTask(task: TaskState): void;
   setSessionControl(id: string, control: TaskState["sessionControl"]): void;
   setTaskPin(id: string, pinned: boolean, now: number): number | undefined;

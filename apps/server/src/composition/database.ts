@@ -63,6 +63,8 @@ export class Db {
   readonly attachmentReferences: SqliteTasks["attachmentReferences"];
   readonly setAttachmentLifecycle: SqliteTasks["setAttachmentLifecycle"];
   readonly deleteAttachment: SqliteTasks["deleteAttachment"];
+  readonly pinkyReminderState: SqliteTasks["pinkyReminderState"];
+  readonly setPinkyCheckIns: SqliteTasks["setPinkyCheckIns"];
   readonly setPinkyReminder: SqliteTasks["setPinkyReminder"];
   readonly duePinkyReminders: SqliteTasks["duePinkyReminders"];
   readonly acknowledgePinkyReminder: SqliteTasks["acknowledgePinkyReminder"];
@@ -70,6 +72,7 @@ export class Db {
   readonly hasSessionImport: SqliteTasks["hasSessionImport"];
   readonly savePinkyBinding: SqliteTasks["savePinkyBinding"];
   readonly pinkyUserMessageKey: SqliteTasks["pinkyUserMessageKey"];
+  readonly pinkySuggestionReceipts: SqliteTasks["pinkySuggestionReceipts"];
   readonly recentPinkyNotes: SqliteTasks["recentPinkyNotes"];
   readonly insertTask: SqliteTasks["insertTask"];
   readonly getTask: SqliteTasks["getTask"];
@@ -177,6 +180,8 @@ export class Db {
     this.attachmentReferences = tasks.attachmentReferences.bind(tasks);
     this.setAttachmentLifecycle = tasks.setAttachmentLifecycle.bind(tasks);
     this.deleteAttachment = tasks.deleteAttachment.bind(tasks);
+    this.pinkyReminderState = tasks.pinkyReminderState.bind(tasks);
+    this.setPinkyCheckIns = tasks.setPinkyCheckIns.bind(tasks);
     this.setPinkyReminder = tasks.setPinkyReminder.bind(tasks);
     this.duePinkyReminders = tasks.duePinkyReminders.bind(tasks);
     this.acknowledgePinkyReminder = tasks.acknowledgePinkyReminder.bind(tasks);
@@ -184,6 +189,7 @@ export class Db {
     this.hasSessionImport = tasks.hasSessionImport.bind(tasks);
     this.savePinkyBinding = tasks.savePinkyBinding.bind(tasks);
     this.pinkyUserMessageKey = tasks.pinkyUserMessageKey.bind(tasks);
+    this.pinkySuggestionReceipts = tasks.pinkySuggestionReceipts.bind(tasks);
     this.recentPinkyNotes = tasks.recentPinkyNotes.bind(tasks);
     this.insertTask = tasks.insertTask.bind(tasks);
     this.getTask = tasks.getTask.bind(tasks);

@@ -15,6 +15,16 @@ export function pushSupported(): boolean {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
+export async function pinkyPushEndpoint(): Promise<string | undefined> {
+  if (!pushSupported() || Notification.permission !== "granted") return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    return (await registration?.pushManager.getSubscription())?.endpoint;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getPushStatus(): Promise<PushStatus> {
   if (!pushSupported()) return "unsupported";
   if (Notification.permission === "denied") return "denied";

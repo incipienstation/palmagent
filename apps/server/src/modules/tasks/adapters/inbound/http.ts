@@ -5,7 +5,7 @@ import { attachmentBody } from "./attachment-body.js";
 import { ConversationStepDetailsQuerySchema, ExecutionRecordsQuerySchema, ConversationDetailsQuerySchema, ConversationContentQuerySchema } from "@palmagent/shared/requests";
 import { FILE_MEDIA_TYPE, AttachmentParamsSchema, SubmitMessageSchema, MessageActionSchema, CompactTaskSchema } from "@palmagent/shared";
 import { Hono } from "hono";
-import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreatePinkyThreadSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, PinkyAccountSchema, PinkyReminderSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
+import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreatePinkyThreadSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, PinkyReminderCommandSchema, PinkyAccountSchema, PinkyReminderSchema, PinkyCheckInsSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query, params } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
 import { TaskFileDownloadQuerySchema, TaskImageQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
@@ -20,7 +20,7 @@ export function taskRoutes({ service, admission, legacyThreads, legacyReceipt }:
       const receipt = admitDuringUpdate(c, admission, { kind: "create", input });
       if (receipt) return receipt;
       const existing = service.createdTask(input) ?? legacyReceipt?.(input);
-      if (existing) return c.json({ task: existing }, 201);
+      if (existing && !input.pinkyReminder) return c.json({ task: existing }, 201);
       const skills = await service.resolveSkills({ repoId: input.repoId, agent: input.agent, accountId: input.accountId }, input.skills);
       return c.json({ task: service.createTask({ ...input, skills }) }, 201);
     })
@@ -124,11 +124,15 @@ export function taskRoutes({ service, admission, legacyThreads, legacyReceipt }:
       const { targetId, placement } = c.req.valid("json");
       return c.json({ tasks: service.movePin(c.req.valid("param").id, targetId, placement) }, 200);
     })
+    .put("/:id/pinky-reminder-command", params(IdParamsSchema), jsonBody(PinkyReminderCommandSchema), c =>
+      c.json({ task: service.schedulePinkyReminder(c.req.valid("param").id, c.req.valid("json")) }, 200))
     .put("/:id/pinky-account", params(IdParamsSchema), jsonBody(PinkyAccountSchema), c =>
       c.json({ task: service.switchPinkyAccount(c.req.valid("param").id, c.req.valid("json")) }, 200))
+    .put("/:id/pinky-check-ins", params(IdParamsSchema), jsonBody(PinkyCheckInsSchema), c =>
+      c.json({ task: service.setPinkyCheckIns(c.req.valid("param").id, c.req.valid("json").enabled) }, 200))
     .put("/:id/pinky-reminder", params(IdParamsSchema), jsonBody(PinkyReminderSchema), (c) => {
-      const { at, endpoint } = c.req.valid("json");
-      return c.json({ task: service.setPinkyReminder(c.req.valid("param").id, at, endpoint) }, 200);
+      const { at, endpoint, replyToKey } = c.req.valid("json");
+      return c.json({ task: service.setPinkyReminder(c.req.valid("param").id, at, endpoint, replyToKey) }, 200);
     })
     .patch("/:id/pin", params(IdParamsSchema), jsonBody(PinTaskSchema), (c) =>
       c.json({ task: service.pin(c.req.valid("param").id, c.req.valid("json").pinned) }, 200))

@@ -228,7 +228,7 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
       let attempted = false, accepted = false;
       return (json.clientRequestId ? request<{ task: TaskState } | AdmissionReceipt>(async signal => {
         if (accepted) return collection["creation-receipts"][":id"].$get({ param: idParam(json.clientRequestId!) }, requestOptions(signal));
-        if (attempted) {
+        if (attempted && !json.pinkyReminder) {
           const found = await conversation(threadId).$get({ param: idParam(threadId) }, requestOptions(signal));
           if (found.status !== 404) return found;
         }
@@ -241,10 +241,14 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
       }, { write: true, messageScope: input.origin === "pinky" ? "pinky" : "dispatch", images: json.images, onAccepted: () => { accepted = true; } }) : write<{ task: TaskState } | AdmissionReceipt>(() => collection.$post({ json }, attachmentOptions(json)))).then(r => r.task);
     },
     moveTaskPin: (id: string, targetId: string, placement: "before" | "after") => write(() => conversation(id)["pin-position"].$patch({ param: idParam(id), json: { targetId, placement } })).then((r) => r.tasks),
+    schedulePinkyReminder: (id: string, json: import("@palmagent/shared").PinkyReminderCommandRequest) => write(() =>
+      conversation(id)["pinky-reminder-command"].$put({ param: idParam(id), json })).then(r => r.task),
     switchPinkyAccount: (id: string, json: import("@palmagent/shared").PinkyAccountRequest) => write(() =>
       conversation(id)["pinky-account"].$put({ param: idParam(id), json })).then(r => r.task),
-    setPinkyReminder: (id: string, at: number | null, endpoint?: string) => write(() =>
-      conversation(id)["pinky-reminder"].$put({ param: idParam(id), json: { at, endpoint } })).then(r => r.task),
+    setPinkyCheckIns: (id: string, enabled: boolean) => write(() =>
+      conversation(id)["pinky-check-ins"].$put({ param: idParam(id), json: { enabled } })).then(r => r.task),
+    setPinkyReminder: (id: string, at: number | null, endpoint?: string, replyToKey?: number) => write(() =>
+      conversation(id)["pinky-reminder"].$put({ param: idParam(id), json: { at, endpoint, replyToKey } })).then(r => r.task),
     pinTask: (id: string, pinned: boolean) => write(() => conversation(id).pin.$patch({ param: idParam(id), json: { pinned } })).then((r) => r.task),
     renameTask: (id: string, json: RenameTaskRequest) => write(() => conversation(id).$patch({ param: idParam(id), json })).then((r) => r.task),
     agentInstallations: (signal?: AbortSignal) => read(() => client.agents.$get({}, requestOptions(signal)), signal),

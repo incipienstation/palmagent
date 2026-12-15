@@ -47,6 +47,16 @@ export function migrateSchema(db: Database.Database) {
         due_at INTEGER NOT NULL, endpoint TEXT, announced INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS idx_pinky_due ON pinky_reminders(due_at) WHERE announced = 0;
+      CREATE TABLE IF NOT EXISTS pinky_message_reminders (
+        task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        source_key INTEGER NOT NULL, reply_json TEXT NOT NULL, due_at INTEGER NOT NULL, endpoint TEXT, reminder_text TEXT,
+        PRIMARY KEY(task_id, source_key)
+      );
+      CREATE INDEX IF NOT EXISTS idx_pinky_message_due ON pinky_message_reminders(due_at);
+      CREATE VIEW IF NOT EXISTS pinky_active_reminders AS
+        SELECT task_id, 0 AS source_key, NULL AS reply_json, due_at, endpoint, NULL AS reminder_text FROM pinky_reminders
+          WHERE announced=0 AND due_at BETWEEN 1 AND 8640000000000000
+        UNION ALL SELECT task_id, source_key, reply_json, due_at, endpoint, reminder_text FROM pinky_message_reminders;
       CREATE TABLE IF NOT EXISTS task_message_state (
         task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
         state TEXT NOT NULL
@@ -60,6 +70,8 @@ export function migrateSchema(db: Database.Database) {
         ts INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_events_task_seq ON events(task_id, seq);
+      CREATE INDEX IF NOT EXISTS idx_pinky_notes ON events(task_id, seq)
+        WHERE kind='assistant_text' AND json_valid(payload_json) AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*';
       CREATE TABLE IF NOT EXISTS session_imports (
         task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
         source_id TEXT NOT NULL,
@@ -159,6 +171,7 @@ export function migrateSchema(db: Database.Database) {
     }).immediate();
     // Additive migrations preserve existing native sessions and task events.
     const taskCols = (db.pragma("table_info(tasks)") as { name: string }[]).map((c) => c.name);
+    if (!taskCols.includes("pinky_check_ins_paused")) db.exec("ALTER TABLE tasks ADD COLUMN pinky_check_ins_paused INTEGER NOT NULL DEFAULT 0");
     if (!taskCols.includes("origin")) db.exec("ALTER TABLE tasks ADD COLUMN origin TEXT");
     if (!taskCols.includes("provider_title")) db.exec("ALTER TABLE tasks ADD COLUMN provider_title TEXT");
     if (!taskCols.includes("pinned_at")) db.exec("ALTER TABLE tasks ADD COLUMN pinned_at INTEGER");

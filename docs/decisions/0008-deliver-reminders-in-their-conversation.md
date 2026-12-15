@@ -1,0 +1,40 @@
+# 0008. Deliver reminders in their conversation
+
+- Date: 2026-12-15
+- Status: Proposed
+
+## Question and constraints
+
+A user can ask for several follow-ups in one Pinky chat. Each follow-up needs its own
+due time and an identifiable subject when the user returns. The selected coding agent
+can change between scheduling and delivery.
+
+## Decision
+
+Let the conversation store own a reminder's due time and its source message. Scheduling
+another reminder for the same message changes its due time. Separate messages can be
+scheduled independently. Keep existing conversation-wide reminders as their own subject.
+
+When a reminder comes due, write an assistant message to the conversation and use its
+saved quote to connect it to the original exchange. Use a stable delivery identifier so
+a restart between writing the message and acknowledging the timer can safely retry.
+Device push is a secondary alert for a device subscribed at scheduling time.
+
+## Options and rationale
+
+A single due time on the room causes unrelated follow-ups to overwrite each other.
+Putting each follow-up into a project task would require choosing a project and would move
+the result away from the original exchange. The conversation's durable message keys and
+existing reply projection let a reminder reuse the same delivery and reading experience.
+
+## Consequences
+
+A pending reminder survives page reloads, provider changes and server restarts. Delivery
+requires the server to be running and can catch up after it restarts. A saved quote allows
+Pinky to show the subject before older messages load. Revisit the schedule identity if
+users need several independent due times for the same source message.
+
+## References
+
+- [Pinky conversation history](0005-separate-assistant-conversations.md)
+- [Pinky in the user guide](../USER-GUIDE.md#pinky-experimental)

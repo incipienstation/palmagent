@@ -28,7 +28,18 @@ export const InputAttachmentSchema = z.object({ mediaType: text, data: text,
 const images = z.array(InputAttachmentSchema).optional(); // decoded limits remain in the service
 export const CreateRepoSchema = z.object({ path: required, name: text.optional(), defaultBaseRef: text.optional() });
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
+const pinkyReminderTime = z.number().int().positive().max(8_640_000_000_000_000);
+export const PinkyReminderCommandSchema = z.object({
+  clientMessageId: z.string().uuid(), text: text.trim().min(1).max(2000), topic: text.trim().min(1).max(2000),
+  at: pinkyReminderTime, locale: z.enum(["en", "ko"]),
+  timeZone: text.min(1).max(100).refine(zone => {
+    try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; }
+    catch { return false; }
+  }, "Choose a valid time zone."), endpoint: text.max(4096).optional(), replyToKey: z.number().int().positive().optional(),
+});
+export type PinkyReminderCommandRequest = z.infer<typeof PinkyReminderCommandSchema>;
 const createConversation = z.object({
+  pinkyReminder: PinkyReminderCommandSchema.omit({ clientMessageId: true, text: true, replyToKey: true }).optional(),
   repoId: required.optional(), agent, accountId: required.optional(), prompt: text, authoredText: z.literal(true).optional(), imageOnly: z.literal(true).optional(), skills: SelectedSkillsSchema, ...settings, title: text.optional(), images,
   origin: z.literal("pinky").optional(),
   clientRequestId: z.string().uuid().optional(), // stable across creation retries
@@ -43,7 +54,11 @@ export const CreateTaskSchema = createConversation.refine(input => input.repoId 
 export const FollowupSchema = z.object({ prompt: text, images, ...settings });
 export const PinkyAccountSchema = z.object({ agent, accountId: required, previousAccountId: required });
 export type PinkyAccountRequest = z.infer<typeof PinkyAccountSchema>;
-export const PinkyReminderSchema = z.object({ at: z.number().int().positive().nullable(), endpoint: z.string().max(4096).optional() });
+export const PinkyCheckInsSchema = z.object({ enabled: z.boolean() });
+export const PinkyReminderSchema = z.object({
+  at: pinkyReminderTime.nullable(), endpoint: z.string().max(4096).optional(),
+  replyToKey: z.number().int().positive().optional(),
+});
 export const PinTaskSchema = z.object({ pinned: z.boolean() });
 export const MoveTaskPinSchema = z.object({ targetId: required, placement: z.enum(["before", "after"]) });
 export const RenameTaskSchema = z.object({ title: text.trim().min(1, "Enter a session name.").max(200, "Use 200 characters or fewer.").regex(/^[^\r\n]*$/, "Use a single line for the session name.") });

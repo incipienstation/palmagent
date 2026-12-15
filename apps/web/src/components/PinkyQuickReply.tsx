@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef, useState } from "react";
 import { isClosedTaskStatus, taskTitle, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import { mutateTask, useTaskMutations } from "../task-mutations";
-import { PinkyReminder } from "./PinkyReminder";
+import { PinkyMessageReminder } from "./PinkyReminder";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import type { PinkyReplyBranch } from "../pinky-replies";
 import { Button } from "./ui/button";
@@ -14,23 +14,29 @@ export const PinkyChatActions = createContext<{
   projects?: TaskState[];
   reply?: (target: PinkyReplyTarget) => void;
   research?: () => void;
+  researchProject?: (target: PinkyReplyTarget) => void;
 } | undefined>(undefined);
 
-export function PinkyQuickReply({ messageId }: { messageId: string }) {
+export function PinkyQuickReply({ messageId, target }: { messageId: string; target?: PinkyReplyTarget }) {
   const chat = useContext(PinkyChatActions);
   const [confirm, setConfirm] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const changes = useTaskMutations();
   if (!chat || chat.insideReplies) return null;
-  const prefix = "pinky-note:merged:";
-  const task = messageId.startsWith(prefix) ? chat.projects?.find(t => t.taskId === messageId.slice(prefix.length)) : undefined;
-  const canArchive = task && !task.origin && task.status === "idle" && !task.pinnedAt && !!task.prs?.length && task.prs.every(pr => pr.status === "merged");
+  const suggestion = /^pinky-note:(merged|quiet):(.+)$/.exec(messageId);
+  const task = suggestion ? chat.projects?.find(t => t.taskId === suggestion[2]) : undefined;
+  const researchProject = suggestion?.[1] === "quiet" && task?.status === "idle" && target && chat.researchProject;
+  const canArchive = suggestion?.[1] === "merged" && task && !task.origin && task.status === "idle" && !task.pinnedAt && !!task.prs?.length && task.prs.every(pr => pr.status === "merged");
   const pending = task && changes.get(task.taskId)?.pending;
+  const welcome = messageId === "pinky-note:welcome" && chat.research;
+  const offerReminder = chat.thread && !isClosedTaskStatus(chat.thread.status) && /^pinky-note:(merged|quiet|awaiting_input|awaiting_approval|decisions):/.test(messageId) ? target : undefined;
+  if (!welcome && !researchProject && !canArchive && task?.status !== "archived" && !offerReminder) return null;
   return <div className="mt-2 flex flex-wrap items-center gap-2">
-    {messageId === "pinky-note:welcome" && chat.research && <Button variant="outline" size="sm" onClick={chat.research}>Research an idea</Button>}
+    {welcome && <Button variant="outline" size="sm" onClick={() => welcome()}>Research an idea</Button>}
+    {researchProject && target && <Button variant="outline" size="sm" onClick={() => researchProject(target)}>Research this project</Button>}
     {canArchive && <Button ref={trigger} variant="outline" size="sm" disabled={pending} onClick={() => setConfirm(true)}>Review for archive</Button>}
     {task?.status === "archived" && <span className="text-sm text-muted-foreground">Archived</span>}
-    {chat.thread && !isClosedTaskStatus(chat.thread.status) && <PinkyReminder task={chat.thread} inline />}
+    {offerReminder && chat.thread && <PinkyMessageReminder task={chat.thread} target={offerReminder} iconOnly={!!(canArchive || researchProject)} />}
     {confirm && canArchive && <ArchiveTaskDialog subject={taskTitle(task)} triggerRef={trigger} disabled={!!pending} onClose={() => setConfirm(false)}
       onArchive={() => { setConfirm(false); void mutateTask(task.taskId, { hidden: true }); }} />}
   </div>;

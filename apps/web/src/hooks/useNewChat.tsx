@@ -1,3 +1,5 @@
+import { isPinkyReminderCommand, parsePinkyReminderCommand } from "../pinky-reminder-command";
+import { pinkyPushEndpoint } from "../push";
 import { PINKY_WORKSPACE_ID, taskAccount } from "@palmagent/shared";
 import { TaskAccountPicker } from "../components/TaskAccountPicker";
 import { useTaskAccounts } from "./useTaskAccounts";
@@ -178,9 +180,17 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     if (!saved && !pinky && !repos.some(repo => repo.id === repoId)) { setError("Choose a Space first."); return; }
     const text = prompt.trim();
     if (!saved && ((!text && !skills.length && !att.images.length) || !account)) return;
+    let reminder: import("@palmagent/shared").CreateTaskRequest["pinkyReminder"];
+    if (pinky && !saved && isPinkyReminderCommand(text)) {
+      if (skills.length || att.images.length) { setError("Remove attachments and skills to schedule this reminder."); return; }
+      const parsed = parsePinkyReminderCommand(text, Date.now());
+      if ("error" in parsed) { setError(parsed.error); return; }
+      reminder = { ...parsed, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+    }
     const next: Submission = saved ?? { draft: prompt, status: "sending", request: {
       clientRequestId: crypto.randomUUID(), repoId, agent, accountId: account?.id, prompt: text, authoredText: true, permission,
       ...(pinky ? { origin: "pinky", title: text.split("\n")[0].slice(0, 160) } as const : {}),
+      ...(reminder ? { pinkyReminder: reminder } : {}),
       ...(skills.length ? { skills } : {}), ...(att.images.length ? { images: att.images } : {}),
       ...(model !== DEFAULT_OPTION ? { model } : {}), ...(effort !== DEFAULT_OPTION ? { effort } : {}),
       ...(isGit && isolate ? { isolate: true } : {}),
@@ -206,10 +216,15 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         setSubmission(current => ({ ...next, stop: current?.stop ?? next.stop, status: "unknown", error: "Creation is not confirmed yet. Retry safely to reconnect or finish creating this conversation." }));
         return;
       }
+      if (reminder) reminder.endpoint = await pinkyPushEndpoint();
       await checkpointNewChatSubmission(pinky);
       if (generation !== cacheSession()) return;
       created ??= await operations.createTask(next.request);
       if (generation !== cacheSession()) return;
+      if (saved && next.request.pinkyReminder) {
+        created = await operations.schedulePinkyReminder(created.taskId, { ...next.request.pinkyReminder,
+          clientMessageId: next.request.clientRequestId, text: next.request.prompt });
+      }
       if (next.stop) await stopTaskTurn(created.taskId, created.messageQueue?.runId);
       gameDelivery({ id: next.request.clientRequestId, taskId: created.taskId, state: "sent" });
       setPrompt(current => current === next.draft ? "" : current);
@@ -240,6 +255,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     pendingHint: busy && slow ? "Preparing conversation…" : undefined,
     recovery: { retry: () => { if (submission) void submit(submission); }, check: () => { if (submission) void submit(submission, true); } } };
   const composer: ComponentProps<typeof Composer> = {
+    commandActive: pinky && isPinkyReminderCommand(prompt),
     id: "dispatch-prompt", label: "Prompt", value: locked ? "" : prompt, onChange: setPrompt,
     placeholder: pinky ? "Message Pinky…" : "Work with Palmagent", action: "Send now", onSend: () => void submit(), busy,
     sendDisabled: !account || !pinky && !repos.some(repo => repo.id === repoId),

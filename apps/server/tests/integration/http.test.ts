@@ -50,7 +50,7 @@ import { createSpaceSettings } from "../../src/modules/spaces/composition.js";
 import { sessionSocket } from "../../src/modules/tasks/adapters/inbound/session-control.js";
 import { startSessionControl } from "../../src/composition/session-control.js";
 import type { HttpDependencies } from "../../src/composition/http-dependencies.js";
-import type { AgentKind, UpdateSettingsState, UpdateSettingsStatus } from "@palmagent/shared";
+import type { AgentKind, TaskState, UpdateSettingsState, UpdateSettingsStatus } from "@palmagent/shared";
 import { MESSAGE_PROTOCOL_HEADER, MESSAGE_PROTOCOL_VERSION } from "@palmagent/shared/http";
 
 function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<HttpDependencies, "updates" | "build" | "modelCatalog" | "agentInstallations" | "telemetry">> & { withPinky?: boolean } = {}, backend: RunnerBackend = new InProcessBackend(), usageReader?: TaskUsageReader, activityReader?: TaskActivityReader, transcriptReader?: TaskTranscriptReader) {
@@ -1932,7 +1932,7 @@ test("Antigravity Tasks route approvals to the waiting ACP turn and resume their
   assert.deepEqual(records.filter(row => row.pid && !row.method).map(row => row.decision), ["once", "deny"]);
 });
 
-test("a Pinky thread retains one reminder across reload, rescheduling and cancellation", async t => {
+test("Pinky delivers conversation and message reminders independently across reload, rescheduling and cancellation", async t => {
   const f = fixture(t, false);
   f.db.insertRepo({ id: "project", name: "Project", path: f.dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
   const task = { taskId: "thread", repoId: "project", agent: "codex" as const, prompt: "Compare the results",
@@ -1942,28 +1942,148 @@ test("a Pinky thread retains one reminder across reload, rescheduling and cancel
   await f.service.init();
   assert.deepEqual(f.service.listTasks().map(task => task.taskId), ["ordinary"]);
   assert.deepEqual(f.service.listPinkyThreads().map(task => task.taskId), ["thread"]);
-  const write = (id: string, at: number | null) => f.app.request("/api/tasks/" + id + "/pinky-reminder", {
-    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ at, endpoint: "device" }),
+  const write = (id: string, at: number | null, replyToKey?: number) => f.app.request("/api/tasks/" + id + "/pinky-reminder", {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ at, endpoint: "device", replyToKey }),
   });
   const due = Date.now() + 3600_000;
   assert.equal((await write("ordinary", due)).status, 409);
+  assert.equal((await write("thread", Number.MAX_SAFE_INTEGER)).status, 400);
+  const subjects = ["Review the draft", "Send the notes"];
+  const sources = f.db.appendAgentEvents("thread", subjects.map((text, i) => ({
+    taskId: "thread", agent: task.agent, ts: i + 2, kind: "assistant_text", payload: { text, phase: "final", messageId: "source-" + i },
+  }))).map(({ seq }, i) => ({ key: seq, role: "assistant", text: subjects[i] }));
+  assert.equal((await write("thread", due, 999)).status, 400);
   assert.equal((await write("thread", due)).status, 200);
   assert.equal((await write("thread", due + 1)).status, 200);
-  assert.equal(f.db.getTask("thread")?.pinkyReminderAt, due + 1);
+  for (const source of sources) assert.equal((await write("thread", due, source.key)).status, 200);
+  const reloaded = new Db(f.db.path);
+  try {
+    assert.deepEqual(reloaded.getTask("thread")?.pinkyReminders, [
+      { at: due, replyTo: sources[0] }, { at: due, replyTo: sources[1] }, { at: due + 1 },
+    ]);
+  } finally { reloaded.close(); }
+  assert.equal((await write("thread", null, sources[1].key)).status, 200);
+  assert.equal((await write("thread", due + 1, sources[0].key)).status, 200);
   const pushed = t.mock.method(f.push, "notify", () => {});
   f.service.deliverPinkyReminders(due);
   assert.equal(pushed.mock.callCount(), 0);
+  // The event and deduplication key survive an interruption before the timer is acknowledged.
+  const interrupted = t.mock.method(f.db, "acknowledgePinkyReminder", () => { throw new Error("interrupted after posting"); });
+  assert.throws(() => f.service.deliverPinkyReminders(due + 1), /interrupted after posting/);
+  interrupted.mock.restore();
   f.service.deliverPinkyReminders(due + 1);
   f.service.deliverPinkyReminders(due + 2);
-  assert.equal(pushed.mock.callCount(), 1);
-  assert.deepEqual(f.db.recentPinkyNotes("thread").map(note => note.text), ["You asked me to bring this conversation back. What would you like to do next?"]);
-  assert.deepEqual(pushed.mock.calls[0].arguments, [
-    { title: "Pinky reminder", body: task.prompt, taskId: "thread", url: "/#/pinky/thread" }, "device",
+  assert.deepEqual(pushed.mock.calls.map(call => call.arguments), [
+    [{ title: "Pinky reminder", body: task.prompt, taskId: "thread", url: "/#/pinky/thread" }, "device"],
+    [{ title: "Pinky reminder", body: subjects[0], taskId: "thread", url: "/#/pinky/thread" }, "device"],
   ]);
+  const notes = f.service.taskHistory("thread").events.map(row => row.event).filter(event =>
+    event.kind === "assistant_text" && event.payload.messageId?.startsWith("pinky-note:reminder:"));
+  assert.deepEqual(notes.map(note => note.kind === "assistant_text" && note.payload.replyTo), [undefined, sources[0]]);
+  assert.equal(f.service.getTask("thread").pinkyReminders, undefined);
+  assert.equal(f.service.getTask("thread").pinkyReminderAt, undefined);
   assert.equal((await write("thread", due)).status, 200);
   assert.equal((await write("thread", null)).status, 200);
-  assert.equal(f.db.getTask("thread")?.pinkyReminderAt, undefined);
   assert.deepEqual(f.db.duePinkyReminders(due), []);
+});
+
+test("Pinky groups outstanding decisions into bounded check-ins and remembers covered tasks after restart", async t => {
+  const f = fixture(t, false);
+  const waiting = (taskId: string, status: "awaiting_input" | "awaiting_approval", activity: number): TaskState => ({
+    taskId, repoId: "project-" + taskId, status, title: "Review " + taskId, agent: "codex" as const, prompt: "",
+    interrupted: false, permission: "read-only", createdAt: 1, updatedAt: activity, lastActivityAt: activity,
+  });
+  const projects: TaskState[] = [];
+  t.mock.method(f.service, "pinkyProjects", () => projects);
+  const path = join(f.dir, "pinky", "threads.sqlite");
+  const open = async () => {
+    const resources = new ResourceScope();
+    const { service } = createPinkyConversations(path, f.service, resources, new ProcessSupervisor(1), new InProcessBackend(), new WorktreeManager(), f.push);
+    await service.init();
+    return { service, resources };
+  };
+  const first = await open();
+  const home = first.service.openPinkyHome({ agent: "codex" });
+  const messages = (service: TaskService) => service.taskHistory(home.taskId).events.flatMap(({ event }) =>
+    event.kind === "assistant_text" ? [event.payload.text] : []);
+  const now = Date.now() + 3_600_000;
+  try {
+    // A populated room stays quiet immediately after a conversation, even with waiting work.
+    projects.push(waiting("first", "awaiting_input", 1));
+    first.service.deliverPinkySuggestion(home.lastActivityAt + 60_000);
+    assert.equal(messages(first.service).length, 1);
+    const old = new Db(path);
+    const legacy = "pinky-note:awaiting_input:first";
+    try {
+      old.importSessionEvents(home, [{ taskId: home.taskId, agent: "codex", kind: "assistant_text", ts: now - 3_600_000,
+        payload: { text: "Review first is waiting for your input.", messageId: legacy, phase: "final" } }], [legacy]);
+    } finally { old.close(); }
+    projects[0].status = "awaiting_approval";
+    projects.push(waiting("a", "awaiting_approval", 4), waiting("b", "awaiting_input", 3),
+      waiting("c", "awaiting_input", 2), waiting("d", "awaiting_approval", 1));
+    projects[1].pendingApproval = { requestId: "initial", tool: "tool" };
+    first.service.deliverPinkySuggestion(now);
+    first.service.deliverPinkySuggestion(now + 1);
+    const notes = messages(first.service);
+    assert.equal(notes.length, 3);
+    assert.deepEqual([...notes[2].matchAll(/\]\(\/#\/task\/([^)]*)\)/g)].map(match => match[1]), ["a", "b", "c"]);
+    assert.match(notes[2], /needs approval/);
+    assert.match(notes[2], /needs your input/);
+    first.service.setPinkyCheckIns(home.taskId, false);
+  } finally { await first.resources.close(); }
+  const reopened = await open();
+  try {
+    reopened.service.deliverPinkySuggestion(now + 3_600_000);
+    assert.equal(messages(reopened.service).length, 3, "paused check-ins stay paused after restart");
+    reopened.service.setPinkyCheckIns(home.taskId, true);
+    reopened.service.deliverPinkySuggestion(now + 2 * 3_600_000);
+    const notes = messages(reopened.service);
+    assert.equal(notes.length, 4);
+    assert.match(notes[3], /\(\/#\/task\/d\)/);
+    projects[1].pendingApproval = { requestId: "next", tool: "tool" };
+    reopened.service.deliverPinkySuggestion(now + 3 * 3_600_000);
+    reopened.service.deliverPinkySuggestion(now + 4 * 3_600_000);
+    const updated = messages(reopened.service);
+    assert.equal(updated.length, 5);
+    assert.match(updated[4], /\(\/#\/task\/a\)/);
+  } finally { await reopened.resources.close(); }
+});
+
+test("a chat reminder survives command replay before and after it fires without starting a provider", async t => {
+  const f = fixture(t, false, { withPinky: true }, { listLive: async () => [], agentRunner: () => { throw new Error("Unexpected provider turn"); } });
+  const service = f.pinky!.service;
+  await service.init();
+  const request = { clientRequestId: "62a33fcc-2d80-440c-a4fb-72d286560fed", agent: "claude",
+    prompt: "/리마인드 30분 후 초안 확인", pinkyReminder: { at: Date.now() + 1_800_000, locale: "ko", topic: "초안 확인", timeZone: "Asia/Seoul" } };
+  const create = () => f.app.request("/api/pinky/threads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request) });
+  const response = await create();
+  assert.equal(response.status, 201);
+  const { task } = await response.json();
+  assert.equal(task.status, "idle");
+  assert.equal(f.db.getTask(task.taskId), undefined);
+  assert.equal((await create()).status, 201);
+  const at = request.pinkyReminder.at;
+  const history = () => service.taskHistory(task.taskId).events.map(row => row.event);
+  const initial = history();
+  assert.deepEqual(initial.map(event => event.kind), ["status", "assistant_text"]);
+  assert.deepEqual(initial[0].payload, { subtype: "dispatch", messageId: "pinky-remind:" + request.clientRequestId,
+    text: request.prompt, authoredText: true });
+  assert.ok(initial[1].kind === "assistant_text");
+  assert.match(initial[1].payload.text, /알려드릴게요/);
+  assert.equal(initial[1].payload.replyTo?.key, task.pinkyReminders[0].replyTo.key);
+  const replay = (overrides: object = {}) => f.app.request("/api/pinky/threads/" + task.taskId + "/pinky-reminder-command", {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientMessageId: request.clientRequestId,
+      ...request.pinkyReminder, text: request.prompt, ...overrides }) });
+  assert.equal((await replay({ clientMessageId: "690b8d49-4b52-4d72-8e08-542427f1e137", replyToKey: 999 })).status, 400);
+  assert.equal((await replay({ topic: "Different subject" })).status, 409);
+  service.deliverPinkyReminders(at);
+  assert.equal((await replay()).status, 200);
+  assert.equal(service.getTask(task.taskId).pinkyReminders, undefined);
+  const delivered = history().slice(initial.length);
+  assert.equal(delivered.length, 1);
+  assert.ok(delivered[0].kind === "assistant_text");
+  assert.match(delivered[0].payload.text, /초안 확인/);
+  assert.deepEqual(delivered[0].payload.replyTo, task.pinkyReminders[0].replyTo);
 });
 
 test("Pinky starts without a Space and reads the current cross-project index on later turns", async t => {
@@ -2049,6 +2169,15 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.equal(home.prompt, "");
   assert.equal((await (await homeRequest()).json()).task.taskId, home.taskId);
   const now = Date.now() + 8 * 86400_000;
+  const setCheckIns = (id: string, enabled: boolean) => f.app.request(`/api/pinky/threads/${id}/pinky-check-ins`, {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }),
+  });
+  assert.equal((await setCheckIns(task.taskId, false)).status, 409);
+  assert.equal((await setCheckIns(home.taskId, false)).status, 200);
+  const cursorWhilePaused = f.pinky!.service.eventCursor(home.taskId);
+  f.pinky!.service.deliverPinkySuggestion(now);
+  assert.equal(f.pinky!.service.eventCursor(home.taskId), cursorWhilePaused);
+  assert.equal((await setCheckIns(home.taskId, true)).status, 200);
   f.pinky!.service.deliverPinkySuggestion(now);
   f.pinky!.service.deliverPinkySuggestion(now + 30_000);
   const notes = f.pinky!.service.taskHistory(home.taskId).events.map(row => row.event).filter(event => event.kind === "assistant_text");
@@ -2120,6 +2249,13 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.match(starts[7].prompt, /quoted reference.*What would you like to pick up today.*Back to the earlier message/s);
   assert.equal((await post(later, homeMessages)).status, 202);
   assert.equal(starts.length, 8);
+  complete();
+  await new Promise(resolve => setImmediate(resolve));
+  const due = Date.now() + 60_000;
+  service.setPinkyReminder(home.taskId, due, undefined, userReply.key);
+  service.deliverPinkyReminders(due);
+  service.followup(home.taskId, "Tell me more about that.");
+  assert.match(starts[8].prompt, /message you wanted to revisit.*"replyTo".*"Yes, pick it up".*Tell me more about that/s);
   complete();
   await new Promise(resolve => setImmediate(resolve));
 });

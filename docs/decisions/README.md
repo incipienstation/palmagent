@@ -15,6 +15,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0005. Give Pinky its own conversation history](0005-separate-assistant-conversations.md) | Proposed |
 | [0006. Allow manual provider changes in Pinky conversations](0006-switch-accounts-in-pinky.md) | Proposed |
 | [0007. Keep Pinky conversation continuity outside Codex history](0007-pinky-codex-history.md) | Proposed |
+| [0008. Deliver reminders in their conversation](0008-deliver-reminders-in-their-conversation.md) | Proposed |
 
 ## Recording a choice
 
