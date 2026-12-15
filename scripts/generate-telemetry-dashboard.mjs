@@ -52,6 +52,14 @@ panel('Client app opens by category', 'short', [['{{category}}',
   'sum by (category) (increase(palmagent_client_opens_total{telemetry_source="$source",category=~"${clientCategory:regex}[.].+"}[$__range]))']],
   'Page opens during the selected time range. Reloads count again. Select one client category at a time.', 'stat');
 
+const imageAttempts = (filter = '', labels = 'service_version') =>
+  `sum by (${labels}) (increase(palmagent_operation_duration_seconds_count{telemetry_source="$source",service_name="palmagent.web",operation="image.capture"${filter}}[$__range]))`;
+panel('Reply image capture success', 'percentunit', [['{{service_version}}',
+  `(${imageAttempts(',outcome="success"')} or 0 * ${imageAttempts()}) / ${imageAttempts()}`]],
+  'Fraction of capture attempts saved across all web hosts in the selected source. A retry is another attempt.', 'stat');
+panel('Reply image capture attempts', 'short', [['{{service_version}} {{outcome}}', imageAttempts('', 'service_version, outcome')]],
+  'Unavailable includes missing files and insufficient session evidence. Rejected covers format and size limits. Errors include storage failures.', 'stat');
+
 export const dashboard = {
   uid: 'palmagent-migration', title: 'Palmagent migration performance', schemaVersion: 40, version: 1, editable: false,
   tags: ['palmagent', 'performance'], timezone: 'browser', refresh: '30s', time: { from: 'now-24h', to: 'now' },

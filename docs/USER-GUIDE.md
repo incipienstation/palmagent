@@ -428,6 +428,13 @@ as a JSON string in a standalone paragraph in the reply:
 visualize{"path":"/absolute/path/to/preview.html"}
 ```
 
+On Linux, Palmagent can also recover a Codex reply image under `/mnt/data/` when
+the same turn returned the exact image bytes as tool output before the reply.
+The link must match the original message in the registered session. This requires
+the source file and local session history to remain available until capture.
+For reliable delivery, especially for animations or files the agent did not inspect,
+use the task workspace, the session output directory or an explicit attachment.
+
 For a temporary image outside the preview directories, the producing session can run
 `palmagent session attach-image --file <path>` (up to 4.5 MiB) and use the printed link.
 

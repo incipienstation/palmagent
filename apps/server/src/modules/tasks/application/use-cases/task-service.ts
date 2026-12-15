@@ -1,3 +1,4 @@
+import type { PerformanceMeasurements } from "../../../../kernel/performance.js";
 import { usesTemporaryCodexThread, pinkyReplyTarget, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
 import type { AccountProfiles } from "../ports/outbound/task-accounts.js";
 import type { RetainedTurns, TaskMetadata, TaskAction } from "../ports/outbound/retained-turns.js";
@@ -54,6 +55,8 @@ function pinkyReplyPrompt(message: import("@palmagent/shared").PendingMessage) {
 // stays behind the injected execution backend — this file never branches on agent kind.
 export class TaskService implements PrStatusSink {
 
+  imageMeasurements?: PerformanceMeasurements;
+  private readonly pendingImages = new Map<string, Promise<{ bytes: Uint8Array; mediaType: string }>>();
   private readonly deliveryReceipts = new ImageDeliveryReceipts();
 
   accountProfiles?: AccountProfiles;
@@ -146,9 +149,49 @@ export class TaskService implements PrStatusSink {
     }
     if (delivered) return this.attachments.read(taskId, delivered);
     if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "Task image reading is unavailable");
-    const image = this.taskPreviews.readImage(task.worktreePath, requestedPath, this.previewSession(task));
-    if (snapshot) this.attachments.savePreview(taskId, snapshot, image.bytes);
-    return image;
+    if (!snapshot || message === undefined) return this.taskPreviews.readImage(task.worktreePath, requestedPath, this.previewSession(task));
+    return this.captureReplyImage(task, message, requestedPath, snapshot);
+  }
+
+  // Workspace captures stay synchronous so cleanup cannot race publication.
+  // A slower provider lookup can also be joined by the first browser request.
+  private async captureReplyImage(task: TaskState, key: number, path: string, snapshot: string) {
+    const pendingKey = JSON.stringify([task.taskId, task.sessionId, snapshot]);
+    const pending = this.pendingImages.get(pendingKey);
+    if (pending) return pending;
+    const finish = this.imageMeasurements?.beginOperation("image.capture", this.pendingImages.size + 1);
+    const session = this.previewSession(task);
+    const cwd = task.worktreePath, previews = this.taskPreviews!;
+    const capture = async () => {
+      let image;
+      try {
+        image = previews.readImage(cwd, path, session);
+      } catch (error) {
+        if (!(error instanceof ApplicationError) || error.code !== "not_found" || !session || !cwd || !previews.readProviderImage) throw error;
+        const id = this.db.replyImageMessageId(task.taskId, key, path);
+        if (!id) throw error;
+        image = await previews.readProviderImage(cwd, path, session, id);
+        const current = this.cache.get(task.taskId);
+        if (this.shuttingDown || !this.db.isOpen || current?.sessionId !== session.sessionId ||
+            current.sessionControl?.home !== session.home || current.worktreePath !== cwd ||
+            this.db.replyImageMessageId(task.taskId, key, path) !== id) throw error;
+        const existing = this.attachments.deliveredImageId(task.taskId, snapshot);
+        if (existing) return this.attachments.read(task.taskId, existing);
+      }
+      this.attachments.savePreview(task.taskId, snapshot, image.bytes);
+      return image;
+    };
+    const result = capture();
+    this.pendingImages.set(pendingKey, result);
+    try {
+      const image = await result;
+      finish?.("success");
+      return image;
+    } catch (error) {
+      finish?.(error instanceof ApplicationError && error.code === "not_found" ? "unavailable"
+        : error instanceof ApplicationError && ["payload_too_large", "unsupported_media_type"].includes(error.code) ? "rejected" : "error");
+      throw error;
+    } finally { this.pendingImages.delete(pendingKey); }
   }
 
   conversationSteps(taskId: string, key: number, after?: number) {
@@ -905,14 +948,12 @@ export class TaskService implements PrStatusSink {
 
   private publishReplyEvents(task: TaskState, rows: EventRow[]): void {
     if (!rows.length) return;
-    const previews = this.taskPreviews;
-    if (previews) {
+    if (this.taskPreviews) {
       const capture = (key: number, path: string) => {
         const snapshot = JSON.stringify([key, path]);
         try {
-          if (this.attachments.deliveredImageId(task.taskId, snapshot)) return;
-          const image = previews.readImage(task.worktreePath, path, this.previewSession(task));
-          this.attachments.savePreview(task.taskId, snapshot, image.bytes);
+          if (receiptFromImagePath(path) || this.attachments.deliveredImageId(task.taskId, snapshot)) return;
+          void this.captureReplyImage(task, key, path, snapshot).catch(() => {});
         } catch { /* The reply remains readable. A later preview can retry the same path. */ }
       };
       for (const { seq, event } of rows) {
