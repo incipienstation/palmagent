@@ -32,16 +32,27 @@ const pinkyLanguage = z.enum(["en", "ko"]);
 export type PinkyLanguage = z.infer<typeof pinkyLanguage>;
 export const PinkyLanguageSettingsSchema = z.object({ language: pinkyLanguage });
 const pinkyReminderTime = z.number().int().positive().max(8_640_000_000_000_000);
+const timeZone = text.min(1).max(100).refine(zone => {
+  try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; }
+  catch { return false; }
+}, "Choose a valid time zone.");
+export const PinkyDeviceSchema = z.object({ timeZone, endpoint: text.max(4096).optional() });
+export type PinkyDevice = z.infer<typeof PinkyDeviceSchema>;
+export const PinkyScheduleSchema = z.object({
+  requestKey: z.number().int().positive().describe("Request key supplied with the user's current Pinky message"),
+  when: z.iso.datetime({ offset: true }).describe("Future ISO 8601 date and time with numeric UTC offset or Z"),
+  topic: text.trim().min(1).max(2000).describe("Message to deliver to the user at the scheduled time"),
+  timeZone: timeZone.optional().describe("IANA time zone if the user requested a zone different from the device"),
+});
+export type PinkySchedule = z.infer<typeof PinkyScheduleSchema>;
 export const PinkyReminderCommandSchema = z.object({
   clientMessageId: z.string().uuid(), text: text.trim().min(1).max(2000), topic: text.trim().min(1).max(2000),
   at: pinkyReminderTime, locale: pinkyLanguage,
-  timeZone: text.min(1).max(100).refine(zone => {
-    try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; }
-    catch { return false; }
-  }, "Choose a valid time zone."), endpoint: text.max(4096).optional(), replyToKey: z.number().int().positive().optional(),
+  timeZone, endpoint: text.max(4096).optional(), replyToKey: z.number().int().positive().optional(),
 });
 export type PinkyReminderCommandRequest = z.infer<typeof PinkyReminderCommandSchema>;
 const createConversation = z.object({
+  pinkyDevice: PinkyDeviceSchema.optional(),
   pinkyReminder: PinkyReminderCommandSchema.omit({ clientMessageId: true, text: true, replyToKey: true }).optional(),
   repoId: required.optional(), agent, accountId: required.optional(), prompt: text, authoredText: z.literal(true).optional(), imageOnly: z.literal(true).optional(), skills: SelectedSkillsSchema, ...settings, title: text.optional(), images,
   origin: z.literal("pinky").optional(),

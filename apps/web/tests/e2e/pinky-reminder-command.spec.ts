@@ -8,12 +8,15 @@ test("Pinky schedules spoken reminder requests in the chat and preserves an inva
   const taskId = "p_home_command";
   const home = { ...tasks[0], taskId, agent: "claude", origin: "pinky", title: "Pinky", status: "idle", prompt: "" };
   const requests: { at: number; topic: string; locale: string; timeZone: string }[] = [];
-  let providerMessages = 0;
+  const providerMessages: { text: string; pinkyDevice: { timeZone: string } }[] = [];
   await installScopedStream(page);
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
   await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [home] } }));
   await page.route("**/api/pinky/threads/*/history?**", route => route.fulfill({ json: { events: [], cursor: 0, before: null } }));
-  await page.route("**/api/pinky/threads/*/messages", route => { providerMessages++; return route.abort(); });
+  await page.route("**/api/pinky/threads/*/messages", route => {
+    providerMessages.push(route.request().postDataJSON());
+    return route.fulfill({ json: { runId: null, revision: 1, paused: false, messages: [] } });
+  });
   await page.route("**/api/pinky/threads/*/pinky-reminder-command", route => {
     requests.push(route.request().postDataJSON());
     return route.fulfill({ json: { task: home } });
@@ -40,5 +43,15 @@ test("Pinky schedules spoken reminder requests in the chat and preserves an inva
     { at: Date.parse("2027-01-16T09:00:00+09:00"), topic: "초안 확인", locale: "ko", timeZone: "Asia/Seoul" },
     { at: now.getTime() + 1_800_000, topic: "review the draft", locale: "en", timeZone: "Asia/Seoul" },
   ]);
-  expect(providerMessages).toBe(0);
+  expect(providerMessages).toHaveLength(0);
+  // Pinky handles the clarification and receives the device's time zone with each message.
+  for (const text of ["Remind me tomorrow at 9", "About returning the books"]) {
+    await field.fill(text);
+    await submit.click();
+    await expect(field).toBeEmpty();
+  }
+  expect(providerMessages).toMatchObject([
+    { text: "Remind me tomorrow at 9", pinkyDevice: { timeZone: "Asia/Seoul" } },
+    { text: "About returning the books", pinkyDevice: { timeZone: "Asia/Seoul" } },
+  ]);
 });

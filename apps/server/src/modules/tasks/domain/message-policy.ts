@@ -23,7 +23,7 @@ export class MessagePolicy {
   snapshot(): MessageQueue {
     const s = this.state;
     return { revision: s.revision, paused: s.paused, runId: s.runId, ...(s.compaction ? { compaction: s.compaction } : {}),
-      messages: s.messages.filter(m => !["delivered", "cancelled"].includes(m.status)).map(({ fingerprint: _, editToken: __, ...m }) => m) };
+      messages: s.messages.filter(m => !["delivered", "cancelled"].includes(m.status)).map(({ fingerprint: _, editToken: __, pinkyDevice: _device, ...m }) => m) };
   }
   beginRun(runId: string, initialMessageId?: string, compactionRequestId?: string, retained = false) {
     const s = this.state;

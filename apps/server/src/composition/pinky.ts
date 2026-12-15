@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { ResourceScope } from "../kernel/resource-scope.js";
 import { Hub } from "../platform/events/hub.js";
@@ -12,10 +13,11 @@ import { Db } from "./database.js";
 type Dependencies = Parameters<typeof createTaskService>;
 
 /** Uses the conversation engine with separate storage, events and attachments. */
-export function createPinkyConversations(path: string, source: TaskService, resources: ResourceScope,
+export function createPinkyConversations(directory: string, source: TaskService, resources: ResourceScope,
   supervisor: Dependencies[2], backend: Dependencies[3], worktrees: Dependencies[4], push: Dependencies[9],
   defaults?: Dependencies[11], previews?: Dependencies[12], limits?: Dependencies[17],
   policy?: Parameters<typeof createAttachmentStorage>[1]) {
+  const path = join(directory, "pinky", "threads.sqlite");
   const db = new Db(path);
   resources.defer(() => db.close());
   if (!db.getRepo(PINKY_WORKSPACE_ID)) db.insertRepo({
@@ -30,6 +32,8 @@ export function createPinkyConversations(path: string, source: TaskService, reso
   // New and legacy Pinky conversations read one preference from the assistant store.
   source.pinkyPreferences = db;
   service.pinkyPreferences = db;
+  source.pinkyToolDirectory = directory;
+  service.pinkyToolDirectory = directory;
   service.pinkySource = source;
   service.accountProfiles = source.accountProfiles;
   resources.onStop(() => service.beginShutdown());

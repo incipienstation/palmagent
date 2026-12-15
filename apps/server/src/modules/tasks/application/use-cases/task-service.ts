@@ -8,7 +8,7 @@ import type { MessageTiming } from "../ports/outbound/message-timing.js";
 import { recoverTaskExecutions } from "./recover-tasks.js";
 import { TaskExecution } from "./task-execution.js";
 import { recentPinkyChat, pinkyReferenceMessages } from "../../domain/pinky-handoff.js";
-import { withPinkyLanguage } from "../../domain/pinky-harness.js";
+import { pinkyReminderInstructions, withPinkyLanguage } from "../../domain/pinky-harness.js";
 import { pinkyText } from "../../domain/pinky-text.js";
 import { taskNotificationText, type TaskNotification } from "../../domain/task-notification.js";
 import { nextPinkySuggestion } from "../../domain/pinky-suggestions.js";
@@ -210,6 +210,7 @@ export class TaskService implements PrStatusSink {
     return this.activityReader.activityDetails(taskId, from, through);
   }
 
+  pinkyToolDirectory?: string;
   pinkyPreferences?: PinkyLanguageStore;
   pinkyLanguage(): PinkyLanguage | undefined { return this.pinkyPreferences?.getPinkyLanguage(); }
   setPinkyLanguage(language: PinkyLanguage, onlyIfUnset = false): void {
@@ -364,6 +365,7 @@ export class TaskService implements PrStatusSink {
       },
       validateSubmission: (id, req) => {
         const task = this.cachedTask(id);
+        if (req.pinkyDevice && task.origin !== "pinky") throw badRequest("Reminder settings belong to a Pinky conversation.");
         if (req.expectedAccountId && req.expectedAccountId !== (task.sessionControl?.accountId ?? "local-" + task.agent))
           throw conflict("The coding account changed. Review the destination and send again.");
         if (task.sessionControl?.owner === "shared" && req.settings?.permission !== undefined) throw conflict("Change the shared session permissions in the local CLI.");
@@ -401,7 +403,7 @@ export class TaskService implements PrStatusSink {
         }
         this.applySettings(task, message.settings?.model, message.settings?.effort, message.settings?.permission);
         this.emitSynthetic(task, { subtype: "followup", replyTo: message.replyTo, text: message.text, authoredText: message.authoredText, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
-        void this.execution.run(task, pinkyReplyPrompt(message), task.sessionId, images, message.id, message.skills);
+        void this.execution.run(task, pinkyReplyPrompt(message), task.sessionId, images, message.id, message.skills, undefined, message.pinkyDevice);
       },
       steer: async (id, message) => {
         const task = this.getTask(id), handle = this.supervisor.get(id);
@@ -412,7 +414,9 @@ export class TaskService implements PrStatusSink {
           const skills = await this.resolveSkills({ taskId: id }, message.skills);
           if (this.supervisor.get(id) !== handle || task.status !== "running") return "rejected";
           const images = this.attachments.load(id, message.attachments) ?? message.images;
-          const prompt = this.activePrompt(task, agentMessageText(pinkyReplyPrompt(message), images, skills));
+          const reminder = task.origin === "pinky" && this.reminderContext(task, this.db.pinkyUserMessageKey(id, message.id), this.messages.state(id).runId, message.pinkyDevice);
+          const text = agentMessageText(pinkyReplyPrompt(message), images, skills);
+          const prompt = this.activePrompt(task, reminder && !text.startsWith("/") ? pinkyReminderInstructions(reminder) + "\n\n" + text : text);
           return handle.send(prompt, images, message.id, skills);
         } catch { return "rejected"; }
       },
@@ -423,7 +427,7 @@ export class TaskService implements PrStatusSink {
         const key = this.db.pinkyUserMessageKey(id, messageId);
         return key ? this.pinkyReply(id, key) : undefined;
       },
-      pinkyContext: (task, before) => {
+      pinkyContext: (task, before, runId, device) => {
         const source = this.pinkySource ?? this;
         const spaces = source.listRepos().map(({ id, name, path }) => ({ id, name, path }));
         const tasks = source.pinkyProjects().map(other => ({
@@ -437,7 +441,7 @@ export class TaskService implements PrStatusSink {
         const history = usesTemporaryCodexThread(task) ? this.db.conversationPage(task.taskId, before).transcript
           : !task.sessionId && boundary ? this.db.conversationPage(task.taskId, boundary + 1).transcript : undefined;
         const recentChat = recentPinkyChat(history, !task.taskId.startsWith("p_"));
-        return { language: this.pinkyLanguage(), index, directories, recentChat,
+        return { language: this.pinkyLanguage(), reminder: this.reminderContext(task, before, runId, device), index, directories, recentChat,
           recentNotes: usesTemporaryCodexThread(task) || recentChat?.length ? undefined :
             pinkyReferenceMessages(this.db.recentPinkyNotes(task.taskId).map(note => ({ ...note, role: "assistant" }))) };
       },
@@ -600,6 +604,45 @@ export class TaskService implements PrStatusSink {
   private pinkyReply(id: string, key: number): PinkyReplyTarget | undefined {
     const row = this.db.conversationPage(id, key + 1).transcript?.at(-1);
     return row?.key === key && row.type === "message" ? pinkyReplyTarget(row.item, !id.startsWith("p_")) : undefined;
+  }
+
+  private reminderContext(task: TaskState, key: number | undefined, runId: string | null, device?: import("@palmagent/shared").PinkyDevice) {
+    if (!this.pinkyToolDirectory || !key || !runId) return;
+    const timeZone = device?.timeZone;
+    this.db.registerPinkyReminderRequest(task.taskId, runId, key, device);
+    const now = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeStyle: "long", timeZone: timeZone ?? "UTC" }).format(Date.now());
+    return { directory: this.pinkyToolDirectory, runId, requestKey: key, timeZone, now };
+  }
+
+  schedulePinkyFromAgent(id: string, runId: string, input: import("@palmagent/shared").PinkySchedule) {
+    this.assertTaskAdmission();
+    const task = this.getTask(id);
+    if (task.origin !== "pinky" || isClosedTaskStatus(task.status) || this.messages.state(id).runId !== runId)
+      throw conflict("This Pinky turn is no longer active.");
+    const request = this.db.pinkyReminderRequest(id, runId, input.requestKey);
+    if (!request) throw badRequest("Use the request key for this message.");
+    const source = this.pinkyReply(id, input.requestKey);
+    if (source?.role !== "user") throw badRequest("The reminder needs a user message in this room.");
+    const at = Date.parse(input.when);
+    const timeZone = input.timeZone ?? request.timeZone;
+    if (!timeZone) throw badRequest("Ask which time zone to use for this reminder.");
+    const when = new Intl.DateTimeFormat(this.pinkyLanguage() ?? "en", { dateStyle: "full", timeStyle: "long", timeZone }).format(at);
+    const receipt = { scheduledAt: new Date(at).toISOString(), timeZone, when, topic: input.topic };
+    if (request.at !== null) {
+      if (request.at === at && input.topic === request.topic) return receipt;
+      throw conflict("This request already scheduled a different reminder.");
+    }
+    if (at <= Date.now()) throw badRequest("Choose a future reminder time.");
+    const local = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit",
+      minute: "2-digit", timeZone, hourCycle: "h23" }).format(at).replace(" ", "T");
+    if (local !== input.when.slice(0, 16)) throw badRequest(`The supplied time and UTC offset do not match ${timeZone} on that date.`);
+    this.db.transaction(() => {
+      this.db.setPinkyReminder(id, at, request.endpoint ?? undefined, source, input.topic);
+      this.db.recordPinkySchedule(id, runId, input.requestKey, at, input.topic);
+    });
+    Object.assign(task, this.db.pinkyReminderState(id));
+    this.broadcastTask(id);
+    return receipt;
   }
 
   schedulePinkyReminder(id: string, input: import("@palmagent/shared").PinkyReminderCommandRequest): TaskState {
@@ -1272,6 +1315,7 @@ export class TaskService implements PrStatusSink {
     const existing = this.createdTask(req);
     if (existing) return existing;
     if (Boolean(this.pinkySource) !== (req.origin === "pinky")) throw badRequest("Use the conversation’s own room.");
+    if (req.pinkyDevice && !this.pinkySource) throw badRequest("Reminder settings belong to a Pinky conversation.");
     const requestedId = req.clientRequestId ? (this.pinkySource ? "p_" : "t_") + req.clientRequestId : undefined;
     this.assertTaskAdmission();
     if (!AGENT_KINDS.includes(req?.agent)) throw badRequest("Unknown task agent");
@@ -1328,7 +1372,7 @@ export class TaskService implements PrStatusSink {
     // otherwise opening a fresh task before its snapshot lands shows no prompt.
     const nImages = images?.length ?? 0;
     this.emitSynthetic(task, { subtype: "dispatch", text: req.prompt, authoredText: req.authoredText, imageOnly: req.imageOnly, skills, attachments, images: nImages || undefined, ...(req.clientRequestId ? { messageId: req.clientRequestId } : {}) });
-    void this.execution.run(task, req.prompt, undefined, images, undefined, skills); // new session
+    void this.execution.run(task, req.prompt, undefined, images, undefined, skills, undefined, req.pinkyDevice); // new session
     return task;
   }
 

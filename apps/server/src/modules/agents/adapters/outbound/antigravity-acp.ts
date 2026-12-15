@@ -1,3 +1,4 @@
+import { pinkyAcpServers } from "./pinky-tool.js";
 import { rasterImage } from "../../../../kernel/raster-image.js";
 import { client, type NewSessionResponse, type ResumeSessionResponse, type PromptResponse } from "@agentclientprotocol/sdk";
 import { CLI_DEFAULT_PERMISSION, TURN_RESULT_MISSING, contextUsageStatus, normalizePermission } from "@palmagent/shared";
@@ -71,7 +72,7 @@ export const antigravityRunner: AgentRunner = {
       try {
         const init = await rpc.request("initialize", { protocolVersion: 1, clientCapabilities: {} }, setup);
         if (init.protocolVersion !== 1) throw new Error("Antigravity requires ACP v1.");
-        const params = { cwd: args.cwd, mcpServers: [] };
+        const params = { cwd: args.cwd, mcpServers: pinkyAcpServers(args) };
         const session = sessionId
           ? await rpc.request<ResumeSessionResponse>("session/resume", { ...params, sessionId }, setup)
           : await rpc.request<NewSessionResponse>("session/new", params, setup);

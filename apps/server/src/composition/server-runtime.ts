@@ -128,7 +128,7 @@ export async function createRuntime(runtimeLease: number) {
     terminalsOwnStore = true;
     resources.defer(() => terminals.close());
     await service.init();
-    const pinky = createPinkyConversations(join(dirname(config.dbPath), "pinky", "threads.sqlite"), service, resources,
+    const pinky = createPinkyConversations(dirname(config.dbPath), service, resources,
       supervisor, backend, worktrees, push, { model: { claude: config.claudeModel, codex: config.codexModel },
         effort: { claude: config.claudeEffort, codex: config.codexEffort } },
       taskPreviews,
