@@ -63,6 +63,7 @@
     "storage.queue",
     "execution.start",
     "event.deliver",
+    "image.capture",
     "daemon.request",
     "daemon.status",
     "daemon.inspect",
