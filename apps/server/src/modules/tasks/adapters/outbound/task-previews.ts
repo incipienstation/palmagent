@@ -5,6 +5,7 @@ import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import type { TaskFileDetails } from "@palmagent/shared";
 import { ApplicationError } from "../../../../kernel/errors.js";
 import { MAX_IMAGE_BYTES, rasterMediaType } from "../../application/attachments/output-images.js";
+import { readCodexReplyImage } from "./codex-reply-images.js";
 import { sessionOutputPath } from "./session-output-directory.js";
 import type { PreviewSession } from "../../application/ports/outbound/attachments.js";
 
@@ -167,5 +168,6 @@ async function openTaskFile(cwd: string | undefined, path: string, label: string
 
 export const taskPreviews = {
   inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile,
+  readProviderImage: readCodexReplyImage,
   readImage: readTaskImage, readVisualization: readTaskVisualization,
 };

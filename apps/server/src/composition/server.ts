@@ -66,6 +66,7 @@ try {
   const requestLoad = { active: 0 };
   const telemetry = createTelemetry("palmagent.web", () => requestLoad.active, build, runtime.config.authEnabled && runtime.config.nodeEnv === "production");
   telemetry.producer.start();
+  runtime.service.imageMeasurements = runtime.pinky.service.imageMeasurements = telemetry.producer;
   resources.defer(() => telemetry.producer.close());
   if (process.env.PALMAGENT_DAEMON_DATA) resources.defer(collectNativeMetrics(runtime.config.dataDir, telemetry.preferencePath, telemetry.producer));
   const view = options.view ? new ViewHost({ ...options.view, staticDir: runtime.config.staticDir,
@@ -95,7 +96,7 @@ try {
   // Recover retained admissions before either control socket accepts new work.
   runtime.start();
   const local = await startSessionControl(dirname(runtime.config.dbPath), runtime.service, runtime.terminals, runtime.routines, viewControl,
-    (id, run, input) => (id.startsWith("p_") ? runtime.pinky.service : runtime.service).schedulePinkyFromAgent(id, run, input));
+    id => id.startsWith("p_") ? runtime.pinky.service : runtime.service);
   resources.defer(() => closeServer(local));
   if (admission) resources.defer(await openHandoffSocket(runtime.config.dataDir, server));
   await new Promise<void>((resolve, reject) => {

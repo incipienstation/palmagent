@@ -1,7 +1,9 @@
 import type { AgentEvent, AgentUsage, PermissionRequest, PinkyLanguage, PinkyReminder, PinkyReplyTarget, PrRef, QuestionRequest, TaskActivityDetailsResponse, TaskHistoryChangesResponse, TaskHistoryResponse, TaskState, TaskStatus } from "@palmagent/shared";
-import type { EventRow, MessageState } from "../../../domain/models.js";
+import type { EventRow, MessageState, PinkyToolRequest } from "../../../domain/models.js";
 
 export interface PinkyLanguageStore {
+  rememberedReplyLanguage(): string | undefined;
+  rememberReplyLanguage(language: string | null, ts: number, room: string, key: number): boolean;
   getPinkyLanguage(): PinkyLanguage | undefined;
   setPinkyLanguage(language: PinkyLanguage, onlyIfUnset: boolean): void;
 }
@@ -19,8 +21,8 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   acknowledgePinkyReminder(id: string, at: number, replyToKey?: number): boolean;
   lastAssistantMessageId(id: string): string | undefined;
   hasSessionImport(id: string, source: string): boolean;
-  registerPinkyReminderRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice): void;
-  pinkyReminderRequest(id: string, runId: string, key: number): { timeZone: string | null; endpoint: string | null; at: number | null; topic: string | null } | undefined;
+  registerPinkyToolRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice): void;
+  pinkyToolRequest(id: string, runId: string, key: number): PinkyToolRequest | undefined;
   recordPinkySchedule(id: string, runId: string, key: number, at: number, topic: string): void;
   pinkyUserMessageKey(id: string, messageId?: string): number | undefined;
   pinkySuggestionReceipts(id: string): { key: string; ts: number }[];
@@ -39,6 +41,7 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   setTaskPendingApproval(id: string, pending: PermissionRequest | undefined, now: number): void;
   setTaskRawSeq(id: string, seq: number): void;
   getTaskRawSeq(id: string): number;
+  replyImageMessageId(taskId: string, key: number, path: string): string | undefined;
   revisedReplyImages(taskId: string, from: number, through: number): { key: number; path: string }[];
   appendAgentEvents(taskId: string, events: AgentEvent[], rawSeq?: number, provider?: import("./event-batches.js").ProviderLine): EventRow[];
   importSessionEvents(task: TaskState, events: AgentEvent[], sourceIds?: string[], supplement?: { events: AgentEvent[]; ids: string[] }): EventRow[];

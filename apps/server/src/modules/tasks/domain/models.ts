@@ -9,6 +9,15 @@ export interface AttachmentRecord extends Attachment {
   expiredAt: number | null;
 }
 
+export interface PinkyToolRequest {
+  sourceText: string | null;
+  sourceTs: number;
+  timeZone: string | null;
+  endpoint: string | null;
+  at: number | null;
+  topic: string | null;
+}
+
 export interface StoredMessage extends PendingMessage {
   pinkyDevice?: import("@palmagent/shared").PinkyDevice;
   fingerprint: string;

@@ -106,6 +106,7 @@ retry deduplication and is never exported into metrics.
 
 | Metric / operation | Measured boundary | Interpretation |
 | --- | --- | --- |
+| `image.capture` | Saving a linked reply image, including a provider lookup when needed | Counts attempts, including retries. Cached previews and explicit delivery receipts skip capture. `unavailable` includes missing or unverified files, `rejected` covers format and size limits, and `error` includes storage failures. |
 | Other `http.*` | Hono request handling to response creation, including awaited work | API groups, not individual URLs; excludes SSE lifetimes and response network transfer |
 | `http.read.usage/transcript/changes/steps/details` | Selected GET handling in Node or Rust, before auth through response creation | Includes auth, validation, reads and encoding; excludes socket transfer and browser rendering |
 | `read.queue.usage/transcript/changes/steps/details` | Direct Rust read-pool admission through acquisition of a worker | Records successful acquisition, immediate rejection, timeout, failure or cancellation; excludes auth/task lookup and worker execution |
@@ -243,6 +244,10 @@ for the retained read path, but it does not measure
 provider execution or prove that script commands themselves became faster.
 
 ### Receiver compatibility
+
+Update the receiver operation allowlist and regenerate the dashboard for `image.capture`.
+The web producer sends these points in a separate batch so an older receiver can still
+accept other operations. Image bytes, paths, digests and session identifiers stay local.
 
 Deploy the additive `palmagent.application` service and `routine.*` operation allowlist from
 `packages/shared/src/telemetry-contract.json` to the receiver before rolling out an instrumented

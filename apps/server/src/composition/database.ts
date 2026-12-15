@@ -63,6 +63,8 @@ export class Db {
   readonly attachmentReferences: SqliteTasks["attachmentReferences"];
   readonly setAttachmentLifecycle: SqliteTasks["setAttachmentLifecycle"];
   readonly deleteAttachment: SqliteTasks["deleteAttachment"];
+  readonly rememberedReplyLanguage: SqliteTasks["rememberedReplyLanguage"];
+  readonly rememberReplyLanguage: SqliteTasks["rememberReplyLanguage"];
   readonly getPinkyLanguage: SqliteTasks["getPinkyLanguage"];
   readonly setPinkyLanguage: SqliteTasks["setPinkyLanguage"];
   readonly pinkyReminderState: SqliteTasks["pinkyReminderState"];
@@ -73,8 +75,8 @@ export class Db {
   readonly lastAssistantMessageId: SqliteTasks["lastAssistantMessageId"];
   readonly hasSessionImport: SqliteTasks["hasSessionImport"];
   readonly savePinkyBinding: SqliteTasks["savePinkyBinding"];
-  readonly registerPinkyReminderRequest: SqliteTasks["registerPinkyReminderRequest"];
-  readonly pinkyReminderRequest: SqliteTasks["pinkyReminderRequest"];
+  readonly registerPinkyToolRequest: SqliteTasks["registerPinkyToolRequest"];
+  readonly pinkyToolRequest: SqliteTasks["pinkyToolRequest"];
   readonly recordPinkySchedule: SqliteTasks["recordPinkySchedule"];
   readonly pinkyUserMessageKey: SqliteTasks["pinkyUserMessageKey"];
   readonly pinkySuggestionReceipts: SqliteTasks["pinkySuggestionReceipts"];
@@ -88,6 +90,7 @@ export class Db {
   readonly setProviderTitle: SqliteTasks["setProviderTitle"];
   readonly setTaskTitle: SqliteTasks["setTaskTitle"];
   readonly selectTaskOwner: (owner: Parameters<SqliteTasks["selectEventWriter"]>[0] & { spaces: SpaceCatalogWriter }) => void;
+  readonly replyImageMessageId: SqliteTasks["replyImageMessageId"];
   readonly revisedReplyImages: SqliteTasks["revisedReplyImages"];
   readonly appendAgentEvents: SqliteTasks["appendAgentEvents"];
   readonly importSessionEvents: SqliteTasks["importSessionEvents"];
@@ -185,6 +188,8 @@ export class Db {
     this.attachmentReferences = tasks.attachmentReferences.bind(tasks);
     this.setAttachmentLifecycle = tasks.setAttachmentLifecycle.bind(tasks);
     this.deleteAttachment = tasks.deleteAttachment.bind(tasks);
+    this.rememberedReplyLanguage = tasks.rememberedReplyLanguage.bind(tasks);
+    this.rememberReplyLanguage = tasks.rememberReplyLanguage.bind(tasks);
     this.getPinkyLanguage = tasks.getPinkyLanguage.bind(tasks);
     this.setPinkyLanguage = tasks.setPinkyLanguage.bind(tasks);
     this.pinkyReminderState = tasks.pinkyReminderState.bind(tasks);
@@ -195,8 +200,8 @@ export class Db {
     this.lastAssistantMessageId = tasks.lastAssistantMessageId.bind(tasks);
     this.hasSessionImport = tasks.hasSessionImport.bind(tasks);
     this.savePinkyBinding = tasks.savePinkyBinding.bind(tasks);
-    this.registerPinkyReminderRequest = tasks.registerPinkyReminderRequest.bind(tasks);
-    this.pinkyReminderRequest = tasks.pinkyReminderRequest.bind(tasks);
+    this.registerPinkyToolRequest = tasks.registerPinkyToolRequest.bind(tasks);
+    this.pinkyToolRequest = tasks.pinkyToolRequest.bind(tasks);
     this.recordPinkySchedule = tasks.recordPinkySchedule.bind(tasks);
     this.pinkyUserMessageKey = tasks.pinkyUserMessageKey.bind(tasks);
     this.pinkySuggestionReceipts = tasks.pinkySuggestionReceipts.bind(tasks);
@@ -210,6 +215,7 @@ export class Db {
     this.setProviderTitle = tasks.setProviderTitle.bind(tasks);
     this.setTaskTitle = tasks.setTaskTitle.bind(tasks);
     this.selectTaskOwner = owner => { tasks.selectEventWriter(owner); this.spaceWriter = owner.spaces; };
+    this.replyImageMessageId = tasks.replyImageMessageId.bind(tasks);
     this.revisedReplyImages = tasks.revisedReplyImages.bind(tasks);
     this.appendAgentEvents = tasks.appendAgentEvents.bind(tasks);
     this.importSessionEvents = tasks.importSessionEvents.bind(tasks);

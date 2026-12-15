@@ -75,6 +75,22 @@ test("no samples before disclosure; retries preserve identity; opt-out clears re
   f.producer.refresh();
   assert.equal(f.producer.active, false);
 });
+test("an older receiver can reject image capture metrics without losing existing operations", async t => {
+  const sent: string[] = [];
+  const f = fixture(t, async (_url, init) => {
+    const body = String(init?.body);
+    sent.push(body);
+    return new Response(null, { status: body.includes("image.capture") ? 400 : 204 });
+  });
+  f.settings.change(true);
+  f.producer.operation("image.capture", .01, "unavailable", 1);
+  f.producer.operation("http.tasks.read", .02, "success", 1);
+  f.producer.flush();
+  await f.producer.send();
+  await f.producer.send();
+  assert.deepEqual(sent.map(body => [body.includes("http.tasks.read"), body.includes("image.capture")]),
+    [[true, false], [false, true]]);
+});
 test("opt-out aborts an in-flight upload; unavailable builds never collect", async t => {
   let signal: AbortSignal | undefined;
   const f = fixture(t, (async (_url, init) => {

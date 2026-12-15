@@ -319,6 +319,21 @@ setAttachmentLifecycle(id: string, unusedSince: number | null, expiredAt: number
 
 deleteAttachment(id: string): void { this.db.prepare("DELETE FROM attachments WHERE id = ?").run(id); }
 
+rememberedReplyLanguage(): string | undefined {
+    const value = this.db.prepare("SELECT language FROM pinky_reply_language WHERE id=1").pluck().get() as string | null | undefined;
+    return value ?? undefined;
+  }
+
+rememberReplyLanguage(language: string | null, ts: number, room: string, key: number): boolean {
+    // A slow turn or replay cannot undo a later correction, including a request to forget.
+    return this.db.prepare(`INSERT INTO pinky_reply_language VALUES (1, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET language=excluded.language,source_ts=excluded.source_ts,
+        source_room=excluded.source_room,source_key=excluded.source_key
+      WHERE (excluded.source_ts, excluded.source_room, excluded.source_key) > (source_ts, source_room, source_key)
+         OR ((excluded.source_ts, excluded.source_room, excluded.source_key) = (source_ts, source_room, source_key)
+             AND excluded.language IS language)`).run(language, ts, room, key).changes > 0;
+  }
+
 getPinkyLanguage(): PinkyLanguage | undefined {
     const row = this.db.prepare("SELECT language FROM pinky_preferences WHERE id=1").get() as { language: PinkyLanguage } | undefined;
     return row?.language;
@@ -389,15 +404,19 @@ hasSessionImport(id: string, source: string) {
     return !!this.db.prepare("SELECT 1 FROM session_imports WHERE task_id=? AND source_id=?").get(id, source);
   }
 
-registerPinkyReminderRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice) {
+registerPinkyToolRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice) {
     this.db.prepare("DELETE FROM pinky_reminder_requests WHERE task_id=? AND run_id<>?").run(id, runId);
     this.db.prepare("INSERT OR IGNORE INTO pinky_reminder_requests(task_id,run_id,source_key,time_zone,endpoint) VALUES (?,?,?,?,?)")
       .run(id, runId, key, device?.timeZone ?? null, device?.endpoint ?? null);
   }
 
-pinkyReminderRequest(id: string, runId: string, key: number) {
-    return this.db.prepare("SELECT time_zone AS timeZone,endpoint,scheduled_at AS at,topic FROM pinky_reminder_requests WHERE task_id=? AND run_id=? AND source_key=?")
-      .get(id, runId, key) as { timeZone: string | null; endpoint: string | null; at: number | null; topic: string | null } | undefined;
+pinkyToolRequest(id: string, runId: string, key: number) {
+    return this.db.prepare(`SELECT r.time_zone AS timeZone, r.endpoint, r.scheduled_at AS at, r.topic,
+      e.ts AS sourceTs, json_extract(e.payload_json, '$.text') AS sourceText
+      FROM pinky_reminder_requests r JOIN events e ON e.task_id=r.task_id AND e.seq=r.source_key
+      WHERE r.task_id=? AND r.run_id=? AND r.source_key=? AND e.kind='status'
+        AND json_extract(e.payload_json, '$.subtype') IN ('dispatch','followup','steer')`)
+      .get(id, runId, key) as import("../../domain/models.js").PinkyToolRequest | undefined;
   }
 
 recordPinkySchedule(id: string, runId: string, key: number, at: number, topic: string) {
@@ -482,6 +501,16 @@ setProviderTitle(id: string, title: string | undefined, firstPrompt?: string) {
 
 setTaskTitle(id: string, title: string, now: number) {
     this.db.prepare("UPDATE tasks SET title = ?, updated_at = ? WHERE id = ?").run(title, now, id);
+  }
+
+// A browser-supplied key must resolve to an actual assistant link before
+// looking for a matching provider item.
+replyImageMessageId(taskId: string, key: number, path: string): string | undefined {
+    const row = this.db.prepare(`SELECT json_extract(body_json, '$.item.messageId') AS id,
+      json_extract(body_json, '$.item.text') AS text FROM conversation_rows
+      WHERE task_id = ? AND seq = ? AND json_extract(body_json, '$.type') = 'message'
+        AND json_extract(body_json, '$.item.kind') = 'assistant_text'`).get(taskId, key) as { id?: string; text: string } | undefined;
+    return row?.id && replyImagePaths(row.text).has(path) ? row.id : undefined;
   }
 
 // Use the complete projected message and its original key even when the link spans

@@ -256,11 +256,11 @@ installation without running its CLI yourself.
 ## Pinky (experimental)
 
 Turn on **Settings → Experimental → Pinky** on a device, then open **Pinky** in navigation.
-Open **Pinky menu (⋯) → Language / 언어** to choose **한국어** or **English**.
-Pinky initially uses the first supported language in your browser preferences, with English
-as the fallback. Your selection applies across Pinky conversations and devices, including
-new replies, project check-ins and reminder notifications. Earlier messages and your drafts
-keep their original wording. You can ask Pinky to answer an individual request in another language.
+Tell Pinky “영어로 답해줘” or “Please reply in Korean” to set your usual reply language across
+conversations, devices, and coding accounts. “Write just this answer in English” or a request
+to translate a document applies to that output. Say “Forget my language preference” to return
+to following the conversation. Pinky’s controls follow your device’s language. Built-in
+project check-ins and reminder notices have Korean and English translations.
 
 Pinky opens your main chat and can send the first message. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
@@ -427,6 +427,13 @@ as a JSON string in a standalone paragraph in the reply:
 ```text
 visualize{"path":"/absolute/path/to/preview.html"}
 ```
+
+On Linux, Palmagent can also recover a Codex reply image under `/mnt/data/` when
+the same turn returned the exact image bytes as tool output before the reply.
+The link must match the original message in the registered session. This requires
+the source file and local session history to remain available until capture.
+For reliable delivery, especially for animations or files the agent did not inspect,
+use the task workspace, the session output directory or an explicit attachment.
 
 For a temporary image outside the preview directories, the producing session can run
 `palmagent session attach-image --file <path>` (up to 4.5 MiB) and use the printed link.
