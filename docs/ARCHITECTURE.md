@@ -233,8 +233,10 @@ preserving the comparison boundary. See [direct-read experiment](performance/dir
 
 ## Pinky Brain preview
 
-The [Pinky decision contract](decisions/0011-pinky-brain.md) runs in isolation from
-the installed chat. Implement `Brain.think(context, signal)` and supply it through
+The optional [Pinky decision contract](decisions/0011-pinky-brain.md) runs in the
+execution host for Pinky text turns. The server drains accepted jobs, reattaches by
+execution ID across compatible updates, and delivers results to the originating room.
+Implement `Brain.think(context, signal)` and supply it through
 `brainFor`. The context, worker queue, scheduler, messenger, tools and journal each
 have their own ports. A worker provider can be selected independently of a Brain.
 

@@ -48,7 +48,7 @@ const timeZone = text.min(1).max(100).refine(zone => {
   try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; }
   catch { return false; }
 }, "Choose a valid time zone.");
-export const PinkyDeviceSchema = z.object({ timeZone, endpoint: text.max(4096).optional() });
+export const PinkyDeviceSchema = z.object({ brain: z.enum(["chat", "codex", "claude"]).optional(), timeZone, endpoint: text.max(4096).optional() });
 export type PinkyDevice = z.infer<typeof PinkyDeviceSchema>;
 export const PinkyScheduleSchema = z.object({
   requestKey: z.number().int().positive().describe("Request key supplied with the user's current Pinky message"),

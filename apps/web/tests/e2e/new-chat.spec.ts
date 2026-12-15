@@ -306,6 +306,12 @@ test("Pinky changes its coding account and opens a conversation without choosing
   });
   const roomMenu = page.getByRole("button", { name: "Pinky menu" });
   await roomMenu.click();
+  await page.getByRole("menuitem", { name: /Pinky Brain/ }).click();
+  const brain = page.getByRole("dialog", { name: "Pinky Brain · Beta" });
+  await brain.getByRole("button", { name: "Codex · Local" }).click();
+  await expect(roomMenu).toBeFocused();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
+  await roomMenu.click();
   await page.getByRole("menuitem", { name: "Model & permissions" }).click();
   const settings = page.getByRole("dialog", { name: "Model & permissions" });
   await expect(settings.getByRole("combobox", { name: "Model" })).toBeVisible();
@@ -346,6 +352,7 @@ test("Pinky changes its coding account and opens a conversation without choosing
   await expect(page).toHaveURL(/#\/pinky\/p_test$/);
   expect(posted.origin).toBe("pinky");
   expect(posted).not.toHaveProperty("repoId");
+  expect(posted.pinkyDevice.brain).toBe("codex");
   expect(posted.prompt).toBe("Research a project idea");
   expect(posted.prompt).not.toContain("/#/task/");
 });

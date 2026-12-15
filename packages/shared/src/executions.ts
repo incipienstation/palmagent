@@ -5,10 +5,16 @@ import { AnswerSchema, InputAttachmentSchema } from "./requests.js";
 
 export const EXECUTION_PROTOCOL = 1;
 export const ExecutionIdSchema = z.string().uuid();
+const PinkyBrainInputSchema = z.object({
+  provider: z.enum(["codex", "claude"]), home: z.string().min(1), model: z.string().optional(),
+  requestKey: z.number().int().positive(), timeZone: z.string().optional(), language: z.string().optional(),
+  index: z.string().min(1), history: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string() })),
+});
+export type PinkyBrainInput = z.infer<typeof PinkyBrainInputSchema>;
 export const ExecutionStartSchema = z.object({
   taskId: z.string().min(1), agent: z.enum(AGENT_KINDS),
   cwd: z.string().min(1), prompt: z.string(), resumeId: z.string().optional(),
-  pinkyTool: z.object({ directory: z.string().min(1), runId: ExecutionIdSchema }).optional(),
+  pinkyTool: z.object({ directory: z.string().min(1), runId: ExecutionIdSchema, brain: PinkyBrainInputSchema.optional() }).optional(),
   additionalDirectories: z.array(z.string()).optional(),
   providerHome: z.string().optional(), permission: z.string().optional(),
   model: z.string().optional(), effort: z.string().optional(),

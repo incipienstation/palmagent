@@ -1,3 +1,4 @@
+import { selectedBrain } from "./pinky-preference";
 import { api } from "./api";
 
 // Client side of Web Push. Subscribe via the registered service worker,
@@ -16,7 +17,7 @@ export function pushSupported(): boolean {
 }
 
 export async function pinkyDevice() {
-  return { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, endpoint: await pinkyPushEndpoint() };
+  return { brain: selectedBrain(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, endpoint: await pinkyPushEndpoint() };
 }
 
 export async function pinkyPushEndpoint(): Promise<string | undefined> {
