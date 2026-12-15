@@ -24,7 +24,7 @@ function observation(event: RawEvent): TurnObservation {
 
 interface TaskExecutionEffects {
   pinkyTurnSource(id: string, messageId?: string): PinkyReplyTarget | undefined;
-  pinkyContext(task: TaskState, before?: number): PinkyContext;
+  pinkyContext(task: TaskState, before: number | undefined, runId: string, device?: import("@palmagent/shared").PinkyDevice): PinkyContext;
   restarting?(taskId: string): boolean;
   startRetained?(task: TaskState, runId: string): void;
   transition(task: TaskState, status: TaskStatus, opts?: { interrupted?: boolean }): void;
@@ -65,7 +65,7 @@ export class TaskExecution {
   }
 
   async run(task: TaskState, prompt: string, resumeId?: string, images?: InputAttachment[], messageId?: string,
-    skills?: SkillSelection[], compactionRequestId?: string): Promise<void> {
+    skills?: SkillSelection[], compactionRequestId?: string, pinkyDevice?: import("@palmagent/shared").PinkyDevice): Promise<void> {
     if (this.closed) return;
     const runId = this.messages.beginRun(task.taskId, messageId, compactionRequestId, this.backend.independent);
     const turn = this.track(task, runId, 0, messageId);
@@ -104,7 +104,7 @@ export class TaskExecution {
     try {
       const agentPrompt = agentMessageText(prompt, images, skills);
       const launch = task.origin === "pinky"
-        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.replyTo?.key), agentPrompt, resumeId)
+        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.replyTo?.key, runId, pinkyDevice), agentPrompt, resumeId)
         : { prompt: agentPrompt, resumeId };
       handle = this.backend.agentRunner(task.agent).start({
         taskId: task.taskId, executionId: this.backend.independent ? runId : undefined, messageId, interactive: true,

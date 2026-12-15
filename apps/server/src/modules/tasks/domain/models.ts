@@ -10,6 +10,7 @@ export interface AttachmentRecord extends Attachment {
 }
 
 export interface StoredMessage extends PendingMessage {
+  pinkyDevice?: import("@palmagent/shared").PinkyDevice;
   fingerprint: string;
   editToken?: string;
 }

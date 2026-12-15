@@ -1,3 +1,6 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { pinkyToolProcess } from "../../src/modules/agents/adapters/outbound/pinky-tool.js";
 import { createPinkyConversations } from "../../src/composition/pinky.js";
 import { ResourceScope } from "../../src/kernel/resource-scope.js";
 import { TURN_CONTROL_HEADER, TURN_CONTROL_VERSION } from "@palmagent/shared/http";
@@ -67,7 +70,7 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
   const repoSettings = createSpaceSettings(join(dir, "state"), settings.repoRoots);
   const modelCatalog = extra.modelCatalog ?? { get: async (agent: AgentKind) => defaultModelCatalog(agent) };
   const resources = new ResourceScope();
-  const pinky = extra.withPinky ? createPinkyConversations(join(dir, "pinky", "threads.sqlite"), service, resources,
+  const pinky = extra.withPinky ? createPinkyConversations(dir, service, resources,
     new ProcessSupervisor(1), backend, new WorktreeManager(), push) : undefined;
   const app = createApp({ hub, service, pinky, spaceCatalog: db, auth, config: settings, settings: repoSettings, shutdown: shutdown.signal,
     push, routines: new RoutineService(db, service, new NodeIdentifierGenerator(), new LocalRoutineScriptRunner(new WorktreeManager()), hub), ...extra, modelCatalog });
@@ -2031,10 +2034,9 @@ test("Pinky groups outstanding decisions into bounded check-ins and remembers co
   });
   const projects: TaskState[] = [];
   t.mock.method(f.service, "pinkyProjects", () => projects);
-  const path = join(f.dir, "pinky", "threads.sqlite");
   const open = async () => {
     const resources = new ResourceScope();
-    const { service } = createPinkyConversations(path, f.service, resources, new ProcessSupervisor(1), new InProcessBackend(), new WorktreeManager(), f.push);
+    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(1), new InProcessBackend(), new WorktreeManager(), f.push);
     await service.init();
     return { service, resources };
   };
@@ -2136,6 +2138,64 @@ test("a chat reminder survives command replay before and after it fires without 
   assert.deepEqual(push.mock.calls.map(call => call.arguments), [
     [{ title: "Pinky 리마인더", body: request.prompt, taskId: task.taskId, url: "/#/pinky/" + task.taskId }, "device"],
   ]);
+});
+
+test("Pinky can clarify a reminder and save it from its next turn through the scheduling tool", async t => {
+  let launch!: import("../../src/modules/agents/domain/execution.js").StartArgs;
+  let finish!: (text: string) => void;
+  const backend: RunnerBackend = { listLive: async () => [], agentRunner: () => ({ agent: "codex", start(args, emit) {
+    launch = args;
+    const done = new Promise<void>(resolve => {
+      finish = text => {
+        emit({ taskId: args.taskId, kind: "assistant_text", payload: { text, phase: "final" } });
+        emit({ taskId: args.taskId, kind: "result", payload: { is_error: false } });
+        resolve();
+      };
+    });
+    return { done, cancel() {}, steer: () => false, interrupt: () => false, approve: () => false, answer: () => false };
+  } }) };
+  const f = fixture(t, false, { withPinky: true }, backend);
+  const pinky = f.pinky!.service;
+  await pinky.init();
+  f.closeListener(await startSessionControl(f.dir, f.service, undefined, undefined, undefined, pinky.schedulePinkyFromAgent.bind(pinky)));
+  const device = { timeZone: "Asia/Seoul", endpoint: "https://push.example.test/device" };
+  const room = pinky.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "일요일에 책을 반납하라고 알려줘", pinkyDevice: device });
+  assert.match(launch.prompt, /schedule_reminder/);
+  assert.equal(room.pinkyReminders, undefined);
+  finish("일요일 몇 시에 알려드릴까요?");
+  await new Promise(resolve => setImmediate(resolve));
+  pinky.submitMessage(room.taskId, { clientMessageId: crypto.randomUUID(), text: "오후 12시에 알려줘", expectedRunId: null, mode: "send", pinkyDevice: device });
+  assert.match(launch.prompt, /일요일에 책을 반납하라고 알려줘.*일요일 몇 시에 알려드릴까요.*오후 12시에 알려줘/s);
+  assert.ok(!launch.prompt.includes(device.endpoint));
+  const requestKey = Number(/Current request key: (\d+)/.exec(launch.prompt)?.[1]);
+  const client = new Client({ name: "test-provider", version: "1" });
+  await client.connect(new StdioClientTransport(pinkyToolProcess(launch)!));
+  try {
+    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ["schedule_reminder"]);
+    const day = new Date(Date.now() + 86_400_000);
+    day.setUTCDate(day.getUTCDate() + (7 - day.getUTCDay()) % 7);
+    const date = day.toISOString().slice(0, 10);
+    const input = { requestKey, when: date + "T12:00:00+09:00", topic: "책 반납할 시간이에요." };
+    const call = (args: typeof input) => client.callTool({ name: "schedule_reminder", arguments: args });
+    assert.equal((await call({ ...input, when: date + "T12:00:00Z" })).isError, true);
+    assert.equal((await call({ ...input, requestKey: requestKey + 100 })).isError, true);
+    const saved = await call(input);
+    assert.ok(!saved.isError);
+    assert.deepEqual((await call(input)).content, saved.content);
+    assert.equal(pinky.getTask(room.taskId).pinkyReminders?.length, 1);
+    const pushes: string[] = [];
+    f.push.notify = (_message, endpoint) => { pushes.push(endpoint!); };
+    pinky.deliverPinkyReminders(Date.parse(input.when));
+    assert.deepEqual(pushes, [device.endpoint]);
+    await call(input);
+    assert.equal(pinky.getTask(room.taskId).pinkyReminders, undefined);
+    const events = pinky.taskHistory(room.taskId).events.map(row => row.event);
+    assert.ok(events.some(event => event.kind === "assistant_text" && event.payload.text === input.topic && event.payload.replyTo?.key === requestKey));
+    assert.deepEqual(f.service.listTasks(), []);
+    finish("일요일 낮 12시에 알려드릴게요.");
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal((await call(input)).isError, true);
+  } finally { await client.close(); }
 });
 
 test("Pinky starts without a Space and reads the current cross-project index on later turns", async t => {

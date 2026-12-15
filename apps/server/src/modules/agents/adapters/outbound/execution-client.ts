@@ -31,7 +31,7 @@ export class ExecutionBackend implements RunnerBackend {
   private open(agent: AgentKind, args: StartArgs, emit: Emit): RunHandle {
     const record = args.reattach ? this.store.latest(args.taskId, false) : this.store.reserve(ExecutionStartSchema.parse({
       taskId: args.taskId, agent, cwd: args.cwd, prompt: args.prompt, images: args.images,
-      additionalDirectories: args.additionalDirectories, resumeId: args.resumeId, providerHome: args.providerHome, permission: args.permission,
+      additionalDirectories: args.additionalDirectories, pinkyTool: args.pinkyTool, resumeId: args.resumeId, providerHome: args.providerHome, permission: args.permission,
       model: args.model, effort: args.effort, messageId: args.messageId, interactive: args.interactive,
       operation: args.operation,
     }), this.releaseDirectory, this.node, args.skills ?? [], args.executionId, args.ephemeral);

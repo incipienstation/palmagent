@@ -389,9 +389,24 @@ hasSessionImport(id: string, source: string) {
     return !!this.db.prepare("SELECT 1 FROM session_imports WHERE task_id=? AND source_id=?").get(id, source);
   }
 
+registerPinkyReminderRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice) {
+    this.db.prepare("DELETE FROM pinky_reminder_requests WHERE task_id=? AND run_id<>?").run(id, runId);
+    this.db.prepare("INSERT OR IGNORE INTO pinky_reminder_requests(task_id,run_id,source_key,time_zone,endpoint) VALUES (?,?,?,?,?)")
+      .run(id, runId, key, device?.timeZone ?? null, device?.endpoint ?? null);
+  }
+
+pinkyReminderRequest(id: string, runId: string, key: number) {
+    return this.db.prepare("SELECT time_zone AS timeZone,endpoint,scheduled_at AS at,topic FROM pinky_reminder_requests WHERE task_id=? AND run_id=? AND source_key=?")
+      .get(id, runId, key) as { timeZone: string | null; endpoint: string | null; at: number | null; topic: string | null } | undefined;
+  }
+
+recordPinkySchedule(id: string, runId: string, key: number, at: number, topic: string) {
+    this.db.prepare("UPDATE pinky_reminder_requests SET scheduled_at=?,topic=? WHERE task_id=? AND run_id=? AND source_key=?").run(at, topic, id, runId, key);
+  }
+
 pinkyUserMessageKey(id: string, messageId?: string): number | undefined {
     const row = this.db.prepare(`SELECT seq FROM events WHERE task_id=? AND kind='status'
-      AND json_extract(payload_json,'$.subtype') IN ('dispatch','followup')
+      AND json_extract(payload_json,'$.subtype') IN ('dispatch','followup','steer')
       AND (? IS NULL OR json_extract(payload_json,'$.messageId')=?) ORDER BY seq DESC LIMIT 1`)
       .get(id, messageId ?? null, messageId ?? null) as { seq: number } | undefined;
     return row?.seq;

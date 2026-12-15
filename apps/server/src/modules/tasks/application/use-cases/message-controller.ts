@@ -13,8 +13,8 @@ interface Host {
   validateSubmission?(id: string, req: SubmitMessage): PendingMessage["replyTo"] | void;
   canStart(id: string): boolean;
   settings(id: string): MessageSettings;
-  start(id: string, message: PendingMessage): void;
-  steer(id: string, message: PendingMessage): Promise<"delivered" | "rejected" | "unknown">;
+  start(id: string, message: StoredMessage): void;
+  steer(id: string, message: StoredMessage): Promise<"delivered" | "rejected" | "unknown">;
   changed(id: string): void;
 }
 
@@ -106,6 +106,7 @@ export class MessageController {
     const canStart = req.mode !== "send" || !!policy.state.runId || this.host.canStart(id);
     policy.assertSubmission(req, canStart);
     const message: StoredMessage = { id: req.clientMessageId, ...(replyTo && { replyTo }), version: 1, mode: req.mode, text: req.text, authoredText: req.authoredText, imageOnly: req.imageOnly,
+      ...(req.pinkyDevice && { pinkyDevice: req.pinkyDevice }),
       attachments: this.attachments.save(id, req.images), skills: req.skills,
       settings: { ...this.host.settings(id), ...req.settings }, status: "queued", fingerprint };
     const receipt = this.apply(id, { kind: "submit", message, canStart, expectedRunId: req.expectedRunId, hasSettings: !!req.settings && Object.keys(req.settings).length > 0 },
@@ -153,7 +154,7 @@ export class MessageController {
     };
     void this.host.steer(id, message).then(settle, () => settle("receiptLost"));
   }
-  private start(id: string, message: PendingMessage) {
+  private start(id: string, message: StoredMessage) {
     try { this.host.start(id, message); }
     catch (error) {
       const reason = error instanceof Error ? error.message : "Unable to start message";

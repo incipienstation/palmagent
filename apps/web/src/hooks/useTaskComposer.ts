@@ -1,6 +1,6 @@
 import { usePinkyLanguage } from "../pinky-language";
 import { isPinkyReminderCommand, parsePinkyReminderCommand } from "../pinky-reminder-command";
-import { pinkyPushEndpoint } from "../push";
+import { pinkyDevice, pinkyPushEndpoint } from "../push";
 import type { PinkyReminderCommandRequest } from "@palmagent/shared";
 import { sameAttachments } from "../images";
 import { gameDelivery } from "../games/play-events";
@@ -192,11 +192,11 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
     const fingerprint = JSON.stringify({ mode: deliveryMode, text, skills, model, effort, permission, expectedAccountId, replyToKey: reply?.key });
     const repeat = submitted?.fingerprint === fingerprint && sameAttachments(images, submitted.request.images);
     const id = repeat ? submitted.id : crypto.randomUUID();
-    const submission = repeat ? submitted.request : request;
     const preview: PendingMessage = { replyTo: reply ?? undefined, id, version: 0, mode: deliveryMode, text, authoredText: true, images, skills, status: deliveryMode === "queue" ? "queued" : "sending" };
     const originalDraft = compose;
     await act(deliveryMode === "queue" ? "enqueue" : "send", async () => {
       if (deliveryMode === "send") gameDelivery({ id, taskId, state: "sending" });
+      const submission = repeat ? submitted.request : { ...request, ...(expectedAccountId && { pinkyDevice: await pinkyDevice() }) };
       setSubmitted({ fingerprint, id, request: submission });
       setCompose(""); setSkills([]); att.clear();
       try {

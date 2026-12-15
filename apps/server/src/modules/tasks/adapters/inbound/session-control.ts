@@ -16,7 +16,7 @@ export function localTerminalDestination(directory: string, id: string) {
   return controlRequest<{ terminal: TerminalDestination | null }>(directory, `/terminals/${id}/continuation`, undefined, { terminal: null });
 }
 
-function controlRequest<T>(dataDir: string, path: string, body?: DispatchSessionRequest, onNotFound?: T): Promise<T> {
+export function controlRequest<T>(dataDir: string, path: string, body?: object, onNotFound?: T): Promise<T> {
   return new Promise((resolve, reject) => {
     const stat = lstatSync(sessionSocket(dataDir));
     if (!stat.isSocket() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0) throw new Error("Session control socket must be private and owned by this account");

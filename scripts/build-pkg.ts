@@ -135,7 +135,7 @@ async function main(): Promise<void> {
     banner: { js: "#!/usr/bin/env node" },
   });
 
-  for (const entry of ["cli", "view", "update-gateway", "execution-host", "execution-launcher", "terminal-host", "terminal-launcher", "routine-host"]) {
+  for (const entry of ["cli", "pinky-reminder-tool", "view", "update-gateway", "execution-host", "execution-launcher", "terminal-host", "terminal-launcher", "routine-host"]) {
     await build({ ...common, entryPoints: [join(SERVER, `src/bootstrap/${entry}.ts`)], outfile: join(OUT, `${entry}.js`) });
   }
   // Package the ACP bridge with the supported Node runtime. It launches the
@@ -215,6 +215,7 @@ async function main(): Promise<void> {
       "cli.js",
       "cli-launcher.js",
       "server.js",
+      "pinky-reminder-tool.js",
       "view.js",
       "update-gateway.js",
       "runner-daemon.js",

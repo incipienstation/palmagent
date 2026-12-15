@@ -73,6 +73,9 @@ export class Db {
   readonly lastAssistantMessageId: SqliteTasks["lastAssistantMessageId"];
   readonly hasSessionImport: SqliteTasks["hasSessionImport"];
   readonly savePinkyBinding: SqliteTasks["savePinkyBinding"];
+  readonly registerPinkyReminderRequest: SqliteTasks["registerPinkyReminderRequest"];
+  readonly pinkyReminderRequest: SqliteTasks["pinkyReminderRequest"];
+  readonly recordPinkySchedule: SqliteTasks["recordPinkySchedule"];
   readonly pinkyUserMessageKey: SqliteTasks["pinkyUserMessageKey"];
   readonly pinkySuggestionReceipts: SqliteTasks["pinkySuggestionReceipts"];
   readonly recentPinkyNotes: SqliteTasks["recentPinkyNotes"];
@@ -192,6 +195,9 @@ export class Db {
     this.lastAssistantMessageId = tasks.lastAssistantMessageId.bind(tasks);
     this.hasSessionImport = tasks.hasSessionImport.bind(tasks);
     this.savePinkyBinding = tasks.savePinkyBinding.bind(tasks);
+    this.registerPinkyReminderRequest = tasks.registerPinkyReminderRequest.bind(tasks);
+    this.pinkyReminderRequest = tasks.pinkyReminderRequest.bind(tasks);
+    this.recordPinkySchedule = tasks.recordPinkySchedule.bind(tasks);
     this.pinkyUserMessageKey = tasks.pinkyUserMessageKey.bind(tasks);
     this.pinkySuggestionReceipts = tasks.pinkySuggestionReceipts.bind(tasks);
     this.recentPinkyNotes = tasks.recentPinkyNotes.bind(tasks);

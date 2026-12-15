@@ -1,3 +1,4 @@
+import { pinkyAcpServers } from "./pinky-tool.js";
 import { rasterImage } from "../../../../kernel/raster-image.js";
 import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { pathToFileURL } from "node:url";
@@ -161,7 +162,7 @@ function start(bridge: AcpBridge, executable: string, args: StartArgs, emit: Emi
       const options = [{ configId: "mode", value: mode }];
       if (args.model) options.push({ configId: "model", value: args.model });
       if (args.effort) options.push({ configId: "reasoning_effort", value: args.effort });
-      const params = { cwd: args.cwd, mcpServers: [], configOptions: options };
+      const params = { cwd: args.cwd, mcpServers: pinkyAcpServers(args), configOptions: options };
       const session = sessionId ? await rpc.request<ResumeSessionResponse>("session/resume", { ...params, sessionId }, setup) : await rpc.request<NewSessionResponse>("session/new", params, setup);
       if (!sessionId && "sessionId" in session && typeof session.sessionId === "string") sessionId = session.sessionId;
       if (!sessionId) throw new Error("Missing Codex thread ID.");
