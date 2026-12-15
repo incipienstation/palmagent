@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type CSSProperties } from "react";
+import { PaletteExplorer } from "./Palette";
+import { Switch } from "../components/ui/switch";
 import { StatusBadge } from "../components/chips";
 import { Alert } from "../components/ui/alert";
 import { Badge } from "../components/ui/badge";
@@ -41,7 +43,11 @@ function Theme({ mode, pairs }: { mode: keyof typeof brand; pairs: boolean }) {
       <div className="mb-3 flex flex-wrap gap-3">
         {(Object.keys(statusTone) as Array<keyof typeof statusTone>).map(status => <StatusBadge key={status} status={status} />)}
       </div>
-      <div className="mb-3 flex gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Switch aria-label="Notifications" />
+        <Switch aria-label="Reminders" defaultChecked />
+      </div>
+      <div className="mb-3 flex flex-wrap gap-2">
         <Badge variant="attention">Needs approval</Badge><Badge variant="input">Needs input</Badge>
       </div>
       <div className="grid gap-2">
@@ -58,5 +64,6 @@ function Catalog({ pairs = false }) {
     <Theme mode="light" pairs={pairs} /><Theme mode="dark" pairs={pairs} />
   </div>;
 }
+export const Palette: Story = { render: () => <PaletteExplorer /> };
 export const Components: Story = { render: () => <Catalog /> };
 export const Contrast: Story = { render: () => <Catalog pairs /> };
