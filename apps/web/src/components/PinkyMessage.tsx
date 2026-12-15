@@ -1,13 +1,131 @@
-import { useContext, type ReactNode } from "react";
-import { Reply } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Copy, Ellipsis, Reply, TextSelect } from "lucide-react";
 import type { PinkyReplyTarget } from "@palmagent/shared";
+import { useLongPress } from "../hooks/useLongPress";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyChatActions } from "./PinkyQuickReply";
-import { IconButton } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { toast } from "./ui/toaster";
 import { cn } from "../lib/utils";
 
-export function PinkyMessage({ self, target, parent, children }: {
-  self?: boolean; target?: PinkyReplyTarget; parent?: PinkyReplyTarget; children: ReactNode;
+const interactive = "a,button,input,textarea,select,video,[role=button],[contenteditable=true]";
+const isMessage = (target: EventTarget, bubble: HTMLElement) =>
+  target instanceof Element && bubble.contains(target) && !target.closest(interactive);
+const bubbleStyle = "min-w-0 rounded-3xl [&_[data-slot=message]]:mb-0 [&_[data-slot=bubble]]:max-w-full";
+
+// Keep the selected bubble visible through the scrim, even when the keyboard resizes the room.
+function MessageBackdrop({ bubble }: { bubble: HTMLElement }) {
+  const cutout = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const viewport = bubble.closest("[data-transcript-root]");
+    const position = () => {
+      const box = bubble.getBoundingClientRect();
+      const visible = viewport?.getBoundingClientRect();
+      const top = Math.max(box.top, visible?.top ?? 0);
+      const bottom = Math.min(box.bottom, visible?.bottom ?? window.innerHeight);
+      if (cutout.current) Object.assign(cutout.current.style, {
+        top: top + "px", left: box.left + "px", width: box.width + "px", height: Math.max(0, bottom - top) + "px",
+      });
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(bubble);
+    if (viewport) observer.observe(viewport);
+    window.addEventListener("scroll", position, true);
+    return () => { observer.disconnect(); window.removeEventListener("scroll", position, true); };
+  }, [bubble]);
+  return createPortal(<div aria-hidden className="fixed inset-0 z-40 touch-none overflow-hidden">
+    <div ref={cutout} className="absolute rounded-3xl shadow-[0_0_0_150vmax_rgb(0_0_0/45%)]" />
+  </div>, document.body);
+}
+
+function PinkyBubble({ target, text, self, children }: {
+  target: PinkyReplyTarget; text?: string; self?: boolean; children: ReactNode;
+}) {
+  const chat = useContext(PinkyChatActions);
+  const ko = usePinkyLanguage() === "ko";
+  const [menu, setMenu] = useState<"hold" | "trigger" | null>(null);
+  const open = !!menu && !!chat?.reply;
+  const [selecting, setSelecting] = useState(false);
+  const bubble = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const transferFocus = useRef(false);
+  const label = ko ? "메시지 메뉴" : "Message actions";
+  const press = useLongPress(() => setMenu("hold"), undefined, !chat?.reply);
+  // An answer can be taller than the screen. Keep enough space for the action list on either side.
+  const anchor = useRef({ getBoundingClientRect() {
+    const box = bubble.current?.getBoundingClientRect();
+    if (!box) return new DOMRect();
+    const space = Math.min(180, window.innerHeight / 2);
+    if (box.top >= space || box.bottom <= window.innerHeight - space) return box;
+    return new DOMRect(box.x, space, box.width, window.innerHeight - 2 * space);
+  } });
+  useLayoutEffect(() => { if (!chat?.reply) setMenu(null); }, [!!chat?.reply]);
+  async function copy() {
+    setMenu(null);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: ko ? "복사했어요" : "Copied", variant: "success" });
+    } catch {
+      toast({ title: ko ? "복사하지 못했어요. 텍스트를 선택해 주세요." : "Couldn’t copy. Select the text to copy it.", variant: "destructive" });
+    }
+  }
+  return <Popover open={open} onOpenChange={value => setMenu(value ? "trigger" : null)}>
+    <PopoverAnchor virtualRef={anchor} />
+    <div ref={bubble} className={cn(bubbleStyle, !self && "bg-muted px-4 py-2.5",
+        chat?.reply && text && "[@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none]",
+        open && "ring-2 ring-primary/40")}
+      onPointerDown={event => {
+        if (chat?.reply && isMessage(event.target, event.currentTarget)) press.handlers.onPointerDown(event);
+      }}
+      onPointerMove={press.handlers.onPointerMove} onPointerUp={press.handlers.onPointerUp}
+      onPointerCancel={press.handlers.onPointerCancel} onPointerLeave={press.handlers.onPointerLeave}
+      onContextMenu={event => {
+        if (!chat?.reply || !isMessage(event.target, event.currentTarget) || window.getSelection()?.toString()) return;
+        if (event.button === 2) { event.preventDefault(); setMenu("trigger"); }
+        else press.handlers.onContextMenu(event);
+      }}>
+      {children}
+    </div>
+    {open && bubble.current && <MessageBackdrop bubble={bubble.current} />}
+    {chat?.reply && <PopoverTrigger asChild>
+      <IconButton ref={trigger} aria-label={`${label}: ${target.text.slice(0, 80)}`} title={label}
+        className="shrink-0 text-muted-foreground [@media(hover:hover)]:opacity-0 group-hover/reply:opacity-100 group-focus-within/reply:opacity-100 aria-expanded:opacity-100">
+        <Ellipsis />
+      </IconButton>
+    </PopoverTrigger>}
+    {open && <PopoverContent align={self ? "end" : "start"} sideOffset={8} collisionPadding={12} aria-label={label} className="max-h-[var(--radix-popover-content-available-height)] w-48 gap-0 overflow-y-auto rounded-3xl border p-1.5 shadow-xl"
+      onOpenAutoFocus={event => { transferFocus.current = false; if (menu === "hold") press.onOpenAutoFocus(event); }}
+      onCloseAutoFocus={event => { if (transferFocus.current) event.preventDefault(); }}>
+      <Button variant="ghost" size="navigation" onClick={() => {
+        transferFocus.current = true;
+        setMenu(null);
+        chat?.reply?.(target);
+      }}><Reply />{ko ? "답장" : "Reply"}</Button>
+      {text && <>
+        <Button variant="ghost" size="navigation" onClick={copy}><Copy />{ko ? "복사" : "Copy"}</Button>
+        <Button variant="ghost" size="navigation" onClick={() => {
+          transferFocus.current = true;
+          setMenu(null);
+          setSelecting(true);
+        }}><TextSelect />{ko ? "텍스트 선택" : "Select text"}</Button>
+      </>}
+    </PopoverContent>}
+    {selecting && <Dialog open onOpenChange={setSelecting}>
+      <DialogContent aria-describedby={undefined} onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}>
+        <DialogHeader><DialogTitle>{ko ? "텍스트 선택" : "Select text"}</DialogTitle></DialogHeader>
+        <DialogBody><p className="whitespace-pre-wrap [overflow-wrap:anywhere] select-text">{text}</p></DialogBody>
+      </DialogContent>
+    </Dialog>}
+  </Popover>;
+}
+
+export function PinkyMessage({ self, target, text, parent, children }: {
+  self?: boolean; target?: PinkyReplyTarget; text?: string; parent?: PinkyReplyTarget; children: ReactNode;
 }) {
   const chat = useContext(PinkyChatActions);
   const ko = usePinkyLanguage() === "ko";
@@ -15,17 +133,15 @@ export function PinkyMessage({ self, target, parent, children }: {
   const branch = target && chat.branches?.get(target.key);
   const count = branch && branch.root.key === target?.key ? branch.rows.length - 1 : 0;
   return <div className={cn("group/reply mb-2 flex min-w-0 flex-col items-start", self && "items-end")}>
-    {parent && !chat.insideReplies && <button type="button" className="flex max-w-[84%] items-center gap-1 truncate px-2 pb-1 text-xs text-muted-foreground"
-      disabled={!chat.openReplies} aria-label={`${ko ? "인용한 메시지 열기" : "Open quoted message"}: ${parent.text.slice(0, 80)}`} onClick={() => chat.openReplies?.(parent)}>
-      <Reply className="size-3 shrink-0" /><span className="truncate">{parent.text}</span>
+    {parent && !chat.insideReplies && (!branch || branch.root.key !== target?.key) && <button type="button" className="flex max-w-[84%] items-center gap-1 truncate px-2 pb-1 text-xs text-muted-foreground"
+      disabled={!chat.openReplies} aria-label={`${ko ? "인용한 메시지 열기" : "Open quoted message"}: ${parent.text.slice(0, 80)}`} onClick={event => chat.openReplies?.(parent, event.currentTarget)}>
+      <Reply className="size-3 shrink-0" /><span className="truncate">{parent.text.split("\n", 1)[0]}</span>
     </button>}
     <div className={cn("flex max-w-[96%] min-w-0 items-end gap-1 sm:max-w-[89%]", self && "flex-row-reverse")}>
-      <div className={cn("min-w-0 [&_[data-slot=message]]:mb-0 [&_[data-slot=bubble]]:max-w-full", !self && "rounded-3xl bg-muted px-4 py-2.5")}>{children}</div>
-      {target && chat.reply && <IconButton aria-label={`${ko ? "메시지에 답장" : "Reply to message"}: ${target.text.slice(0, 80)}`} title={ko ? "메시지에 답장" : "Reply to message"}
-        className="shrink-0 text-muted-foreground [@media(hover:hover)]:opacity-0 group-hover/reply:opacity-100 group-focus-within/reply:opacity-100"
-        onClick={() => chat.reply?.(target)}><Reply /></IconButton>}
+      {target ? <PinkyBubble target={target} text={text} self={self}>{children}</PinkyBubble> :
+        <div className={cn(bubbleStyle, !self && "bg-muted px-4 py-2.5")}>{children}</div>}
     </div>
     {count > 0 && target && <button type="button" className="rounded px-3 py-1 text-xs text-muted-foreground hover:underline"
-      disabled={!chat.openReplies} onClick={() => chat.openReplies?.(target)}>{ko ? `답장 ${count}개` : `${count} ${count === 1 ? "reply" : "replies"}`}</button>}
+      disabled={!chat.openReplies} onClick={event => chat.openReplies?.(target, event.currentTarget)}>{ko ? `답장 ${count}개` : `${count} ${count === 1 ? "reply" : "replies"}`}</button>}
   </div>;
 }

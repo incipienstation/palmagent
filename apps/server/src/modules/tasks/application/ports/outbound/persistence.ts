@@ -20,12 +20,12 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   duePinkyReminders(now: number): (PinkyReminder & { id: string; endpoint: string | null })[];
   acknowledgePinkyReminder(id: string, at: number, replyToKey?: number): boolean;
   lastAssistantMessageId(id: string): string | undefined;
-  pinkyBackgroundReply(id: string, runId: string): { replyTo: PinkyReplyTarget; answered: boolean } | undefined;
+  pinkyBackgroundReply(id: string, runId: string): { replyTo?: PinkyReplyTarget; answered: boolean } | undefined;
   hasSessionImport(id: string, source: string): boolean;
   registerPinkyToolRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice): void;
   pinkyToolRequest(id: string, runId: string, key: number): PinkyToolRequest | undefined;
   recordPinkySchedule(id: string, runId: string, key: number, at: number, topic: string): void;
-  pinkyUserMessageKey(id: string, messageId?: string): number | undefined;
+  pinkyUserMessage(id: string, messageId?: string): { key: number; replyTo?: PinkyReplyTarget } | undefined;
   pinkySuggestionReceipts(id: string): { key: string; ts: number }[];
   recentPinkyNotes(id: string, suggestionsOnly?: boolean): { key: number; text: string; ts: number; replyTo?: PinkyReplyTarget }[];
   insertTask(task: TaskState): void;

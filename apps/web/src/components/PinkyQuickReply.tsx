@@ -10,12 +10,12 @@ import { Button } from "./ui/button";
 export const PinkyChatActions = createContext<{
   insideReplies?: boolean;
   branches?: Map<number, PinkyReplyBranch>;
-  openReplies?: (target: PinkyReplyTarget) => void;
+  openReplies?: (target: PinkyReplyTarget, trigger: HTMLElement) => void;
   thread?: TaskState;
   projects?: TaskState[];
   reply?: (target: PinkyReplyTarget) => void;
   research?: () => void;
-  researchProject?: (target: PinkyReplyTarget) => void;
+  researchProject?: (title: string) => void;
 } | undefined>(undefined);
 
 export function PinkyQuickReply({ messageId, target }: { messageId: string; target?: PinkyReplyTarget }) {
@@ -27,7 +27,7 @@ export function PinkyQuickReply({ messageId, target }: { messageId: string; targ
   if (!chat || chat.insideReplies) return null;
   const suggestion = /^pinky-note:(merged|quiet):(.+)$/.exec(messageId);
   const task = suggestion ? chat.projects?.find(t => t.taskId === suggestion[2]) : undefined;
-  const researchProject = suggestion?.[1] === "quiet" && task?.status === "idle" && target && chat.researchProject;
+  const researchProject = suggestion?.[1] === "quiet" && task?.status === "idle" && chat.researchProject;
   const canArchive = suggestion?.[1] === "merged" && task && !task.origin && task.status === "idle" && !task.pinnedAt && !!task.prs?.length && task.prs.every(pr => pr.status === "merged");
   const pending = task && changes.get(task.taskId)?.pending;
   const welcome = messageId === "pinky-note:welcome" && chat.research;
@@ -35,7 +35,7 @@ export function PinkyQuickReply({ messageId, target }: { messageId: string; targ
   if (!welcome && !researchProject && !canArchive && task?.status !== "archived" && !offerReminder) return null;
   return <div className="mt-2 flex flex-wrap items-center gap-2">
     {welcome && <Button variant="outline" size="sm" onClick={() => welcome()}>{korean ? "아이디어 조사" : "Research an idea"}</Button>}
-    {researchProject && target && <Button variant="outline" size="sm" onClick={() => researchProject(target)}>{korean ? "이 프로젝트 조사" : "Research this project"}</Button>}
+    {researchProject && task && <Button variant="outline" size="sm" onClick={() => researchProject(taskTitle(task))}>{korean ? "이 프로젝트 조사" : "Research this project"}</Button>}
     {canArchive && <Button ref={trigger} variant="outline" size="sm" disabled={pending} onClick={() => setConfirm(true)}>{korean ? "보관 전 검토" : "Review for archive"}</Button>}
     {task?.status === "archived" && <span className="text-sm text-muted-foreground">{korean ? "보관됨" : "Archived"}</span>}
     {offerReminder && chat.thread && <PinkyMessageReminder task={chat.thread} target={offerReminder} iconOnly={!!(canArchive || researchProject)} />}

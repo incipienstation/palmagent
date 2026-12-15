@@ -1,5 +1,5 @@
 import { Fragment, useEffect } from "react";
-import { X } from "lucide-react";
+import { Reply, X } from "lucide-react";
 import { isClosedTaskStatus, type PendingMessage, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import type { PinkyReplyBranch } from "../pinky-replies";
 import type { TaskHistoryControls } from "../task-history-state";
@@ -12,13 +12,29 @@ import { usePinkyLanguage } from "../pinky-language";
 import { PinkyMessageReminder } from "./PinkyReminder";
 import { PinkyMessage } from "./PinkyMessage";
 import { UserBubble } from "./ChatMessage";
+import { DialogTitle } from "./ui/dialog";
 import { IconButton, Button } from "./ui/button";
 import { MessageScroller, MessageScrollerContent, MessageScrollerProvider, MessageScrollerViewport } from "./ui/message-scroller";
 import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
 
-export function PinkyReplyHistory({ task, taskId, worktreePath, legacy, selected, branch, pending, delivery, history, onClose, busy }: {
+export function PinkyReplyPreview({ target, task, busy, onClose }: {
+  target: PinkyReplyTarget; task?: TaskState; busy: boolean; onClose: () => void;
+}) {
+  const ko = usePinkyLanguage() === "ko";
+  return <div className="flex min-w-0 items-center gap-1 rounded-2xl bg-muted py-1 pr-1 pl-3">
+    <Reply className="mr-1 size-4 shrink-0 text-primary" aria-hidden />
+    <div role="status" className="min-w-0 flex-1 border-l-2 border-primary pl-2 text-sm">
+      <div className="text-xs font-medium text-primary">{target.role === "assistant" ? "Pinky" : ko ? "나" : "You"}</div>
+      <p className="truncate">{target.text.split("\n", 1)[0]}</p>
+    </div>
+    {task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={target} iconOnly />}
+    <IconButton aria-label={ko ? "답장 취소" : "Cancel reply"} disabled={busy} onClick={onClose}><X /></IconButton>
+  </div>;
+}
+
+export function PinkyReplyHistory({ task, taskId, worktreePath, legacy, selected, branch, pending, delivery, history, onClose }: {
   task?: TaskState; taskId: string; worktreePath?: string; legacy: boolean; selected: PinkyReplyTarget; branch?: PinkyReplyBranch;
-  pending: PendingMessage[]; delivery: DeliveryControls; history: TaskHistoryControls; onClose: () => void; busy: boolean;
+  pending: PendingMessage[]; delivery: DeliveryControls; history: TaskHistoryControls; onClose: () => void;
 }) {
   const ko = usePinkyLanguage() === "ko";
   const root = branch?.root ?? selected;
@@ -29,13 +45,14 @@ export function PinkyReplyHistory({ task, taskId, worktreePath, legacy, selected
 
   let lastTime: number | undefined;
   return <>
-    <div className="flex shrink-0 items-center justify-end gap-1 px-2 pt-1">
+    <div className="flex shrink-0 items-center gap-1 px-2 pt-1">
+      <DialogTitle className="mr-auto pl-2">{ko ? "답장 기록" : "Reply history"}</DialogTitle>
       {task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={selected} />}
-      <IconButton aria-label={ko ? "답장 닫기" : "Close reply"} disabled={busy} onClick={onClose}><X /></IconButton>
+      <IconButton aria-label={ko ? "답장 기록 닫기" : "Close reply history"} onClick={onClose}><X /></IconButton>
     </div>
     <MessageScrollerProvider defaultScrollPosition="end">
       <MessageScroller className="h-auto min-h-0 shrink">
-        <MessageScrollerViewport aria-label={ko ? "답장 기록" : "Reply history"} className="h-auto">
+        <MessageScrollerViewport className="h-auto">
           <MessageScrollerContent className="min-h-0 gap-0 px-3 pb-2 sm:px-5">
             <LegacyPinkyContext.Provider value={legacy}><ImageTaskContext.Provider value={taskId}><ImageWorkspaceContext.Provider value={worktreePath}><PinkyChatActions.Provider value={{ insideReplies: true }}>
               {missing && <PinkyMessage self={root.role === "user"}>{root.role === "assistant" ? <Markdown>{root.text}</Markdown> : <UserBubble pinky text={root.text} />}</PinkyMessage>}

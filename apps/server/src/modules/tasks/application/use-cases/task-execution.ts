@@ -23,8 +23,8 @@ function observation(event: RawEvent): TurnObservation {
 }
 
 interface TaskExecutionEffects {
-  watchPinkyTurn?(task: TaskState, runId: string, source: PinkyReplyTarget, ready: () => boolean): (() => void) | undefined;
-  pinkyTurnSource(id: string, messageId?: string, recoveringRun?: string): PinkyReplyTarget | undefined;
+  watchPinkyTurn?(task: TaskState, runId: string, source: PinkyReplyTarget | undefined, ready: () => boolean): (() => void) | undefined;
+  pinkyTurnSource(id: string, messageId?: string, recoveringRun?: string): { requestKey: number; replyTo?: PinkyReplyTarget } | undefined;
   pinkyContext(task: TaskState, before: number | undefined, runId: string, device?: import("@palmagent/shared").PinkyDevice): PinkyContext;
   restarting?(taskId: string): boolean;
   startRetained?(task: TaskState, runId: string): void;
@@ -40,6 +40,7 @@ interface ActiveTurn {
   task: TaskState;
   runId: string | null;
   baseline: number;
+  requestKey?: number;
   replyTo?: PinkyReplyTarget;
   cancelWatch?: () => void;
   answering?: boolean;
@@ -108,7 +109,7 @@ export class TaskExecution {
     try {
       const agentPrompt = agentMessageText(prompt, images, skills);
       const launch = task.origin === "pinky"
-        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.replyTo?.key, runId, pinkyDevice), agentPrompt, resumeId)
+        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.requestKey, runId, pinkyDevice), agentPrompt, resumeId)
         : { prompt: agentPrompt, resumeId };
       handle = this.backend.agentRunner(task.agent).start({
         taskId: task.taskId, executionId: this.backend.independent ? runId : undefined, messageId, interactive: true,
@@ -151,7 +152,8 @@ export class TaskExecution {
   }
 
   private track(task: TaskState, runId: string | null, baseline: number, messageId?: string, recoveringRun?: string): ActiveTurn {
-    const turn = { task, runId, baseline, replyTo: task.origin === "pinky" ? this.effects.pinkyTurnSource(task.taskId, messageId, recoveringRun) : undefined, ticket: this.native?.track(task.taskId, runId, baseline), reserved: false, sessionMismatch: false,
+    const source = task.origin === "pinky" ? this.effects.pinkyTurnSource(task.taskId, messageId, recoveringRun) : undefined;
+    const turn = { task, runId, baseline, ...source, ticket: this.native?.track(task.taskId, runId, baseline), reserved: false, sessionMismatch: false,
       evidence: { sawResult: false, lastResultError: false, errored: false } };
     this.turns.set(task.taskId, turn);
     return turn;
@@ -188,7 +190,7 @@ export class TaskExecution {
     }
     if (!disposition || mismatch) observeTurn(turn.evidence, event);
     const replayed = disposition && !mismatch ? disposition === "replay" : rawSeq !== undefined && rawSeq <= turn.baseline;
-    if (turn.replyTo) {
+    if (turn.requestKey !== undefined) {
       if (event.kind === "assistant_text" && event.payload.text.trim()) turn.answering = event.payload.phase !== "progress";
       if (event.kind === "tool_call") turn.answering = false;
     }
@@ -203,7 +205,7 @@ export class TaskExecution {
     this.effects.event(task, event, rawSeq, replayed);
   }
   private onDone(turn: ActiveTurn, handle: RunHandle): void {
-    if (turn.replyTo && turn.runId) {
+    if (turn.requestKey !== undefined && turn.runId) {
       turn.cancelWatch = this.effects.watchPinkyTurn?.(turn.task, turn.runId, turn.replyTo, () =>
         this.current(turn) && turn.task.status === "running" && !turn.answering && !turn.evidence.sawResult && !turn.sessionMismatch);
     }

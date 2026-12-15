@@ -162,19 +162,20 @@ export function ConversationRecord({ taskId, row, onImageLoad, roomMessage = fal
   const chat = useContext(PinkyChatActions);
   const legacy = useContext(LegacyPinkyContext);
   if (row.content) {
-    const content = <ConversationContent taskId={taskId} content={row.content}
+    const item = roomMessage && chat && row.type === "message" ? row.item : undefined;
+    const target = item && pinkyReplyTarget(item, legacy);
+    return <ConversationContent taskId={taskId} content={row.content}
       preview={row.type === "message" && row.item.kind === "assistant_text" && row.item.text ? <p className="whitespace-pre-wrap">{row.item.text}</p> : undefined}
-      render={loaded => <ConversationRecord taskId={taskId} row={loaded} onImageLoad={onImageLoad} />} />;
-    if (!roomMessage || !chat || row.type !== "message") return content;
-    const target = pinkyReplyTarget(row.item, legacy);
-    return <PinkyMessage self={target?.role === "user"} target={target} parent={row.item.kind === "assistant_text" ? row.item.replyTo : readPinkyReply(payload(row.item).replyTo)}>{content}</PinkyMessage>;
+      wrapPreview={item ? placeholder => <PinkyMessage self={target?.role === "user"} target={target}
+        parent={item.kind === "assistant_text" ? item.replyTo : readPinkyReply(payload(item).replyTo)}>{placeholder}</PinkyMessage> : undefined}
+      render={loaded => <ConversationRecord taskId={taskId} row={loaded} onImageLoad={onImageLoad} roomMessage={!!item} />} />;
   }
   if (chat && row.type === "failure") return <RunFailureSummary failure={row} />;
   if (chat && row.type === "activity") return null;
   if (row.type === "message" && row.item.kind === "approval_request" && row.approvalDecision) {
     return <ApprovalRequest payload={payload(row.item)} full={JSON.stringify(payload(row.item), null, 2)} decision={row.approvalDecision} />;
   }
-  if (row.type === "message") return <EventRow item={row.item} live={false} expanded raw toggle={() => {}} onImageLoad={onImageLoad} />;
+  if (row.type === "message") return <EventRow item={row.item} live={false} expanded raw={!roomMessage} toggle={() => {}} onImageLoad={onImageLoad} />;
   return <>{row.items.map(item => <EventRow key={item.key} item={item} live={false} expanded raw toggle={() => {}} onImageLoad={onImageLoad} />)}</>;
 }
 
@@ -206,7 +207,8 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
       const meta = p.queued === true ? "queued" : p.injected === true ? "injected" : undefined;
       const selected = SelectedSkillsSchema.safeParse(p.skills);
       const attachments = AttachmentSchema.array().safeParse(p.attachments);
-      return <PinkyMessage self target={target} parent={readPinkyReply(p.replyTo)}><UserBubble pinky={!!pinky} text={legacyPinky && sub === "dispatch" ? legacyPinkyCaption(text) : text} authoredText={p.authoredText === true} imageOnly={p.imageOnly === true} meta={meta} skills={selected.success ? selected.data : undefined}
+      const caption = legacyPinky && sub === "dispatch" ? legacyPinkyCaption(text) : text;
+      return <PinkyMessage self target={target} text={caption} parent={readPinkyReply(p.replyTo)}><UserBubble pinky={!!pinky} text={caption} authoredText={p.authoredText === true} imageOnly={p.imageOnly === true} meta={meta} skills={selected.success ? selected.data : undefined}
         attachments={attachments.success ? attachments.data : undefined} onImageLoad={onImageLoad} /></PinkyMessage>;
     }
     if (sub === "answer") return <QuestionRecord submission={p} expanded={raw ? undefined : expanded} onToggle={raw ? undefined : () => toggle(item.key)} />;
@@ -237,7 +239,7 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
       width={img.width} height={img.height} onLoad={onImageLoad} /><figcaption className="mt-1 text-xs text-muted-foreground">Session output</figcaption></figure>;
   }
   if (item.kind === "assistant_text") {
-    return <PinkyMessage target={target} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
+    return <PinkyMessage target={target} text={item.text} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
       {item.messageId?.startsWith("pinky-note:") && <PinkyQuickReply messageId={item.messageId} target={target} />}
     </AssistantMessage></ImageMessageContext.Provider></PinkyMessage>;
   }

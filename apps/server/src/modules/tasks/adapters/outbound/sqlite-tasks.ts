@@ -411,9 +411,9 @@ pinkyBackgroundReply(id: string, runId: string) {
     const note = this.db.prepare(`SELECT seq, json_extract(payload_json, '$.replyTo') AS quote FROM events
       WHERE task_id=? AND kind='assistant_text' AND json_valid(payload_json)
       AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*'
-      AND json_extract(payload_json, '$.messageId')=? LIMIT 1`).get(id, source) as { seq: number; quote: string } | undefined;
-    const replyTo = note && readPinkyReply(JSON.parse(note.quote));
-    if (!note || !replyTo) return;
+      AND json_extract(payload_json, '$.messageId')=? LIMIT 1`).get(id, source) as { seq: number; quote: string | null } | undefined;
+    if (!note) return;
+    const replyTo = note.quote === null ? undefined : readPinkyReply(JSON.parse(note.quote));
     const answer = this.db.prepare(`SELECT 1 FROM conversation_rows WHERE task_id=? AND seq>?
       AND json_extract(body_json, '$.type')='message' AND json_extract(body_json, '$.item.kind')='assistant_text'
       AND coalesce(json_extract(body_json, '$.item.messageId'),'') NOT GLOB 'pinky-note:*'
@@ -441,12 +441,13 @@ recordPinkySchedule(id: string, runId: string, key: number, at: number, topic: s
     this.db.prepare("UPDATE pinky_reminder_requests SET scheduled_at=?,topic=? WHERE task_id=? AND run_id=? AND source_key=?").run(at, topic, id, runId, key);
   }
 
-pinkyUserMessageKey(id: string, messageId?: string): number | undefined {
-    const row = this.db.prepare(`SELECT seq FROM events WHERE task_id=? AND kind='status'
+pinkyUserMessage(id: string, messageId?: string) {
+    const row = this.db.prepare(`SELECT seq AS key, json_quote(json_extract(payload_json, '$.replyTo')) AS reply_json
+      FROM events WHERE task_id=? AND kind='status'
       AND json_extract(payload_json,'$.subtype') IN ('dispatch','followup','steer')
       AND (? IS NULL OR json_extract(payload_json,'$.messageId')=?) ORDER BY seq DESC LIMIT 1`)
-      .get(id, messageId ?? null, messageId ?? null) as { seq: number } | undefined;
-    return row?.seq;
+      .get(id, messageId ?? null, messageId ?? null) as { key: number; reply_json: string } | undefined;
+    return row && { key: row.key, replyTo: readPinkyReply(JSON.parse(row.reply_json)) };
   }
 
 pinkySuggestionReceipts(id: string): { key: string; ts: number }[] {

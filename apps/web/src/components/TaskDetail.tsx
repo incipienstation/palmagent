@@ -37,6 +37,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent } from "./ui/dialog";
 import { Button, IconButton } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
@@ -44,7 +45,7 @@ import { useTaskStream } from "../hooks/useTaskStream";
 import { newTaskPath } from "../space-context";
 import { navigate } from "../router";
 import { AppBar, AppShell, ConnPill } from "./AppShell";
-import { PinkyReplyHistory } from "./PinkyReplyHistory";
+import { PinkyReplyPreview, PinkyReplyHistory } from "./PinkyReplyHistory";
 import { isPinkyReminderCommand } from "../pinky-reminder-command";
 import { pinkyReplyBranches } from "../pinky-replies";
 import { Composer } from "./Composer";
@@ -137,29 +138,25 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const branches = useMemo(() => inPinky ? pinkyReplyBranches(transcript ?? projectConversation(log, running), legacyPinky) : undefined,
     [inPinky, transcript, log, running, legacyPinky]);
   const activeReply = inPinky && !edit ? reply : null;
-  const branch = activeReply ? branches?.get(activeReply.key) : undefined;
-  const replyTrigger = useRef<HTMLElement | null>(null);
-  const openReplies = (target: PinkyReplyTarget, composeReply = false) => {
-    replyTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const [viewing, setViewing] = useState<PinkyReplyTarget | null>(null);
+  const branch = viewing ? branches?.get(viewing.key) : undefined;
+  const historyTrigger = useRef<HTMLElement | null>(null);
+  const focusComposer = () => document.getElementById(`task-compose-${taskId}`)?.focus({ preventScroll: true });
+  function selectReply(target: PinkyReplyTarget | null) {
     setReply(target);
-    requestAnimationFrame(() => document.getElementById(composeReply ? `task-compose-${taskId}` : "pinky-reply-history")?.focus({ preventScroll: true }));
-  };
-  const closeReply = () => {
-    setReply(null);
-    requestAnimationFrame(() => (replyTrigger.current?.isConnected ? replyTrigger.current : document.getElementById(`task-compose-${taskId}`))?.focus({ preventScroll: true }));
-  };
-  useBackLayer(!!activeReply && !busy, closeReply);
+    focusComposer();
+  }
+  function openReplies(target: PinkyReplyTarget, trigger: HTMLElement) {
+    historyTrigger.current = trigger;
+    setViewing(target);
+  }
+  useBackLayer(!!activeReply && !busy, () => setReply(null));
   const heading = pinkyRoom ? (ko ? "새 대화" : "New conversation") : inPinky ? (task ? taskTitle(task, "Pinky") : "Pinky") : creating ? "New task" : task ? taskTitle(task) : "Conversation";
   const canResearch = creating ? !newChat.composer.busy && !newChat.composer.value.trim() : !busy && !edit && !compose.trim() && !!composeMode;
-  const researchReply = useRef<number | null>(null);
-  useEffect(() => {
-    if (!reply || reply.key !== researchReply.current) return;
-    researchReply.current = null;
-    setCompose(draft => draft || (ko ? "이 프로젝트에 도움이 될 만한 최근 동향을 조사해 줘. 출처를 알려주고 시도할 만한 작은 실험 하나를 제안해 줘." : "Find a recent development that could help this project. Cite the source and suggest one small experiment I can try."));
-  }, [ko, reply, setCompose]);
-  function researchProject(target: PinkyReplyTarget) {
-    researchReply.current = target.key;
-    openReplies(target, true);
+  function researchProject(title: string) {
+    setCompose(ko ? `“${title}” 프로젝트에 도움이 될 만한 최근 동향을 조사해 줘. 출처를 알려주고 시도할 만한 작은 실험 하나를 제안해 줘.`
+      : `Find a recent development that could help “${title}”. Cite the source and suggest one small experiment I can try.`);
+    focusComposer();
   }
   function research() {
     const request = ko ? "내 프로젝트들을 살펴보고 그중 한 곳에 적용할 만한 최근 동향을 조사해 줘. 출처를 알려주고 현재 작업에 맞는 작은 실험 하나를 제안해 줘." : "Look across my projects and research a recent development relevant to one of them. Cite the source and suggest one small experiment grounded in our current work.";
@@ -256,8 +253,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
 
         <PinkyChatActions.Provider value={inPinky ? { thread: task, projects: pinkyProjects,
           branches, openReplies: !busy && !edit ? openReplies : undefined,
-          reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? target => openReplies(target, true) : undefined,
-          researchProject: !activeReply && !busy && !edit && !localOwner && !!composeMode ? researchProject : undefined,
+          reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? selectReply : undefined,
+          researchProject: !activeReply && canResearch ? researchProject : undefined,
           research: !activeReply && canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
@@ -266,22 +263,24 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           initialTask={showingFirstMessage ? undefined : task}
           delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} /></PinkyChatActions.Provider>
 
+        {viewing && <Dialog open onOpenChange={open => { if (!open) setViewing(null); }}>
+          <DialogContent showClose={false} aria-describedby={undefined} className="max-w-2xl gap-0 p-2 sm:p-3"
+            onCloseAutoFocus={event => { event.preventDefault(); historyTrigger.current?.focus({ preventScroll: true }); }}>
+            <PinkyReplyHistory key={branch?.root.key ?? viewing.key} taskId={taskId} worktreePath={task?.worktreePath} legacy={legacyPinky} task={task} selected={viewing} branch={branch}
+              pending={pendingDeliveries.filter(message => message.replyTo && (branch ? branches?.get(message.replyTo.key) === branch : message.replyTo.key === viewing.key) && !branch?.delivered.has(message.id))}
+              delivery={delivery} history={history} onClose={() => setViewing(null)} />
+          </DialogContent>
+        </Dialog>}
+
         {/* Keep question navigation and the composer above the keyboard. */}
-        {activeReply && <div aria-hidden className="h-16 shrink-0" />}
         <div ref={toastObstacle} role={activeReply ? "region" : undefined} aria-label={activeReply ? (ko ? "메시지에 답장" : "Replying to message") : undefined}
-          id={activeReply ? "pinky-reply-history" : undefined} tabIndex={activeReply ? -1 : undefined}
           onKeyDown={activeReply ? event => {
             if (event.key === "Escape" && !busy && !event.defaultPrevented && !event.nativeEvent.isComposing && event.currentTarget.contains(event.target as Node)) {
               event.preventDefault();
-              closeReply();
+              selectReply(null);
             }
           } : undefined}
-          className={activeReply
-            ? "absolute inset-x-2 bottom-[max(0.4rem,var(--safe-bottom))] z-10 mx-auto flex max-h-[78%] max-w-[54rem] flex-col outline-none rounded-[1.75rem] border bg-background px-2 pb-2 shadow-xl sm:inset-x-3 sm:px-3 sm:pb-3"
-            : "relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md"}>
-          {activeReply && <PinkyReplyHistory key={branch?.root.key ?? activeReply.key} taskId={taskId} worktreePath={task?.worktreePath} legacy={legacyPinky} task={task} selected={activeReply} branch={branch}
-            pending={pendingDeliveries.filter(message => message.replyTo && (branch ? branches?.get(message.replyTo.key) === branch : message.replyTo.key === activeReply.key) && !branch?.delivered.has(message.id))}
-            delivery={delivery} history={history} busy={busy} onClose={closeReply} />}
+          className="relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md">
           <MessageRetryStatus scope={creating ? "dispatch" : taskId} />
           {activity.label && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
             <p role="status" className="text-xs text-muted-foreground"><Pending>{activity.label}</Pending></p>}
@@ -307,6 +306,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             onDelete={m => void queueAction(m, "delete")}
             onResume={() => void resume()} />}
 
+          {activeReply && <PinkyReplyPreview target={activeReply} task={task} busy={busy} onClose={() => selectReply(null)} />}
           {(creating || !localOwner && status !== "archived" && status !== "cancelled") && (creating ? <Composer {...newChat.composer} compact={!!inPinky} /> : <Composer
             compact={!!inPinky} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label={ko ? "메시지" : "Message"} value={edit ? editText : compose}

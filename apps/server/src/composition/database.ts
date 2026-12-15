@@ -79,7 +79,7 @@ export class Db {
   readonly registerPinkyToolRequest: SqliteTasks["registerPinkyToolRequest"];
   readonly pinkyToolRequest: SqliteTasks["pinkyToolRequest"];
   readonly recordPinkySchedule: SqliteTasks["recordPinkySchedule"];
-  readonly pinkyUserMessageKey: SqliteTasks["pinkyUserMessageKey"];
+  readonly pinkyUserMessage: SqliteTasks["pinkyUserMessage"];
   readonly pinkySuggestionReceipts: SqliteTasks["pinkySuggestionReceipts"];
   readonly recentPinkyNotes: SqliteTasks["recentPinkyNotes"];
   readonly insertTask: SqliteTasks["insertTask"];
@@ -205,7 +205,7 @@ export class Db {
     this.registerPinkyToolRequest = tasks.registerPinkyToolRequest.bind(tasks);
     this.pinkyToolRequest = tasks.pinkyToolRequest.bind(tasks);
     this.recordPinkySchedule = tasks.recordPinkySchedule.bind(tasks);
-    this.pinkyUserMessageKey = tasks.pinkyUserMessageKey.bind(tasks);
+    this.pinkyUserMessage = tasks.pinkyUserMessage.bind(tasks);
     this.pinkySuggestionReceipts = tasks.pinkySuggestionReceipts.bind(tasks);
     this.recentPinkyNotes = tasks.recentPinkyNotes.bind(tasks);
     this.insertTask = tasks.insertTask.bind(tasks);

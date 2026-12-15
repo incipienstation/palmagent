@@ -265,7 +265,7 @@ project check-ins and reminder notices have Korean and English translations.
 Pinky opens your main chat and can send the first message. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
 If a request takes a few seconds, Pinky acknowledges it in the conversation. You can leave
-the chat while it works. The result appears under the original request, and devices with
+the chat while it works. The result appears in the chat, and devices with
 notifications enabled receive a completion or failure alert that opens the conversation.
 For tool activity, open **⋯ → Conversation history → Task actions → Execution records**.
 When several tasks need a decision, a single check-in links up to three of them.
@@ -280,14 +280,17 @@ a file if Pinky needs it again. Continue in Pinky to keep this history.
 
 Use **Review for archive** on a merged project suggestion to confirm archiving from the chat.
 Ask for research in any message. **Research an idea** prepares an editable request across
-Spaces. On a quiet project suggestion, **Research this project** opens a reply with a
-draft asking for a recent source and a small experiment. Send it when ready.
+Spaces. On a quiet project suggestion, **Research this project** prepares a message
+that names the project and asks for a recent source and a small experiment.
 
-Select the reply arrow beside a message to open its conversation over the room. The panel
-shows the original message and its replies in order. It stays open as you send messages and
-Pinky answers. Close it to return to your room draft. To reopen the exchange, select the reply
-count under the original message or a quote in the room. Replies sent while Pinky is working
-wait their turn. Reminders and other messages can still arrive in the room.
+Messages go to the chat by default. To quote a message, press and hold its bubble
+or choose **⋯** beside it, then select **Reply**. Check the quote above the input.
+Sending the reply or selecting **×** returns you to your chat draft. If sending fails,
+the reply and its draft stay together for another attempt. Messages sent while Pinky
+is working wait their turn.
+
+Select a quote or the reply count under a message to read the exchange. Opening
+this history leaves your draft and reply target unchanged.
 
 To switch during a Pinky conversation, open **⋯ → Coding agent & account**, select a provider and
 account, then choose **Switch for this chat**. The next turn starts a fresh provider session with recent
@@ -301,7 +304,7 @@ with zero Spaces registered. Its chat history lives in Pinky.
 Tell Pinky what to remind you about and when. For example, ask “Remind me to review the draft on Sunday.”
 If Pinky asks for a time, reply “At noon.” Pinky saves the reminder and confirms the time in the chat.
 Dates and clock times use the requesting device’s time zone. You can also type `/remind 30m Review the draft`
-or `/리마인드 내일 09:00 초안 확인`. To revisit a message, open its reply arrow and choose **Remind me**.
+or `/리마인드 내일 09:00 초안 확인`. To revisit a message, choose **Reply** from its menu and select the bell above the input.
 Pick a time there or enter a date and time. Each message can have its own reminder.
 
 **⋯ → Reminders** lists the upcoming reminders for this conversation. Select one to change

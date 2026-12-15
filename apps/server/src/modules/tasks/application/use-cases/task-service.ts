@@ -461,7 +461,7 @@ export class TaskService implements PrStatusSink {
           const skills = await this.resolveSkills({ taskId: id }, message.skills);
           if (this.supervisor.get(id) !== handle || task.status !== "running") return "rejected";
           const images = this.attachments.load(id, message.attachments) ?? message.images;
-          const tools = task.origin === "pinky" && this.toolContext(task, this.db.pinkyUserMessageKey(id, message.id), this.messages.state(id).runId, message.pinkyDevice);
+          const tools = task.origin === "pinky" && this.toolContext(task, this.db.pinkyUserMessage(id, message.id)?.key, this.messages.state(id).runId, message.pinkyDevice);
           const text = agentMessageText(pinkyReplyPrompt(message), images, skills);
           const prompt = this.activePrompt(task, tools && !text.startsWith("/") ? pinkyToolInstructions(tools) + "\n\n" + text : text);
           return handle.send(prompt, images, message.id, skills);
@@ -482,10 +482,12 @@ export class TaskService implements PrStatusSink {
         return cancel;
       },
       pinkyTurnSource: (id, messageId, recoveringRun) => {
-        const background = recoveringRun && this.db.pinkyBackgroundReply(id, recoveringRun);
-        if (background) return background.replyTo;
-        const key = this.db.pinkyUserMessageKey(id, messageId);
-        return key ? this.pinkyReply(id, key) : undefined;
+        const background = recoveringRun ? this.db.pinkyBackgroundReply(id, recoveringRun) : undefined;
+        if (background?.replyTo) return { requestKey: background.replyTo.key, replyTo: background.replyTo };
+        const request = this.db.pinkyUserMessage(id, messageId);
+        if (!request) return;
+        // Every request bounds history and scopes tools. Only an explicit reply starts a threaded answer.
+        return { requestKey: request.key, replyTo: !background && request.replyTo ? this.pinkyReply(id, request.key) : undefined };
       },
       pinkyContext: (task, before, runId, device) => {
         const source = this.pinkySource ?? this;
@@ -739,7 +741,7 @@ export class TaskService implements PrStatusSink {
     if (task.origin !== "pinky") throw badRequest("Choose a Pinky conversation.");
     const sourceId = "pinky-remind:" + input.clientMessageId;
     const receipt = "reminder:scheduled:" + input.clientMessageId;
-    let sourceKey = this.db.pinkyUserMessageKey(id, sourceId);
+    let sourceKey = this.db.pinkyUserMessage(id, sourceId)?.key;
     const requestMarker = sourceId + ":" + this.ids.digest(JSON.stringify([input.text, input.topic, input.at, input.locale, input.timeZone, input.replyToKey]));
     if (sourceKey !== undefined && !this.db.hasSessionImport(id, requestMarker)) throw conflict("This reminder request ID is already in use.");
     if (this.db.hasSessionImport(id, "pinky-note:" + receipt)) return task;
@@ -760,10 +762,9 @@ export class TaskService implements PrStatusSink {
       this.publishReplyEvents(task, rows);
     }
     if (!sourceKey) throw conflict("The reminder message is unavailable. Try again.");
-    const source = { key: sourceKey, role: "user" as const, text: input.text };
     if (!delivered) this.setPinkyReminder(id, input.at, input.endpoint, sourceKey, input.topic);
     const confirmation = pinkyText[language].confirmReminder(when);
-    this.postPinkyMessage(task, receipt, confirmation, now, source);
+    this.postPinkyMessage(task, receipt, confirmation, now, input.replyToKey === undefined ? undefined : this.pinkyReply(id, sourceKey));
     return task;
   }
 
@@ -1532,8 +1533,11 @@ export class TaskService implements PrStatusSink {
     }
     // No active turn: run the steer as an immediate follow-up if resumable.
     if (task.status === "idle" || task.status === "failed") {
+      const message = { subtype: "steer", injected: false, queued: false, text, attachments, images: nImages || undefined, note: "ran as follow-up" };
+      // Pinky reads the current message from history when starting a turn.
+      if (task.origin === "pinky") this.emitSynthetic(task, message);
       void this.execution.run(task, text, task.sessionId, images);
-      this.emitSynthetic(task, { subtype: "steer", injected: false, queued: false, text, attachments, images: nImages || undefined, note: "ran as follow-up" });
+      if (task.origin !== "pinky") this.emitSynthetic(task, message);
       return { injected: false, queued: false };
     }
     this.emitSynthetic(task, { subtype: "steer", injected: false, queued: false, text, note: `ignored in ${task.status}` });
