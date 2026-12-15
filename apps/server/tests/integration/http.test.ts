@@ -1932,6 +1932,42 @@ test("Antigravity Tasks route approvals to the waiting ACP turn and resume their
   assert.deepEqual(records.filter(row => row.pid && !row.method).map(row => row.decision), ["once", "deny"]);
 });
 
+test("Pinky uses the first supported browser language and shares later changes with background and legacy conversations", async t => {
+  const f = fixture(t, false, { withPinky: true });
+  const service = f.pinky!.service;
+  await service.init();
+  const path = "/api/pinky/language";
+  const get = (language?: string) => f.app.request(path, { headers: language ? { "accept-language": language } : {} });
+  const put = (language: string) => f.app.request(path, { method: "PUT", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ language }) });
+
+  assert.deepEqual(await (await get()).json(), { language: "en" });
+  assert.equal(service.pinkyLanguage(), undefined, "a headerless client leaves browser detection available");
+  const opened = await f.app.request("/api/pinky/home", { method: "POST",
+    headers: { "accept-language": "en;q=0.4, ja-JP, ko-KR;q=0.9", "content-type": "application/json" },
+    body: JSON.stringify({ agent: "codex" }) });
+  assert.equal(opened.status, 200);
+  const { task } = await opened.json();
+  const greeting = service.taskHistory(task.taskId).events.find(({ event }) => event.kind === "assistant_text")?.event;
+  assert.ok(greeting?.kind === "assistant_text" && /[가-힣]/.test(greeting.payload.text), "home uses the language before its first message");
+
+  assert.deepEqual(await (await get("en-US")).json(), { language: "ko" });
+  assert.equal((await put("fr")).status, 400);
+  assert.deepEqual(await (await put("en")).json(), { language: "en" });
+  assert.deepEqual(await (await get("ko-KR")).json(), { language: "en" });
+  assert.equal(f.service.pinkyLanguage(), "en", "legacy threads read the same preference");
+  const restarted = new Db(join(f.dir, "pinky", "threads.sqlite"));
+  try { assert.equal(restarted.getPinkyLanguage(), "en"); }
+  finally { restarted.close(); }
+  assert.equal(f.db.getPinkyLanguage(), undefined, "the preference is owned by Pinky");
+
+  const other = fixture(t, false, { withPinky: true });
+  for (const header of ["fr-CA, ko;q=0", "ko-KR"]) {
+    const response = await other.app.request(path, { headers: { "accept-language": header } });
+    assert.deepEqual(await response.json(), { language: "en" }, "the first browser's English fallback persists");
+  }
+});
+
 test("Pinky delivers conversation and message reminders independently across reload, rescheduling and cancellation", async t => {
   const f = fixture(t, false);
   f.db.insertRepo({ id: "project", name: "Project", path: f.dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
@@ -2018,6 +2054,7 @@ test("Pinky groups outstanding decisions into bounded check-ins and remembers co
       old.importSessionEvents(home, [{ taskId: home.taskId, agent: "codex", kind: "assistant_text", ts: now - 3_600_000,
         payload: { text: "Review first is waiting for your input.", messageId: legacy, phase: "final" } }], [legacy]);
     } finally { old.close(); }
+    first.service.setPinkyLanguage("ko");
     projects[0].status = "awaiting_approval";
     projects.push(waiting("a", "awaiting_approval", 4), waiting("b", "awaiting_input", 3),
       waiting("c", "awaiting_input", 2), waiting("d", "awaiting_approval", 1));
@@ -2027,8 +2064,8 @@ test("Pinky groups outstanding decisions into bounded check-ins and remembers co
     const notes = messages(first.service);
     assert.equal(notes.length, 3);
     assert.deepEqual([...notes[2].matchAll(/\]\(\/#\/task\/([^)]*)\)/g)].map(match => match[1]), ["a", "b", "c"]);
-    assert.match(notes[2], /needs approval/);
-    assert.match(notes[2], /needs your input/);
+    assert.match(notes[2], /승인 필요/);
+    assert.match(notes[2], /답변 필요/);
     first.service.setPinkyCheckIns(home.taskId, false);
   } finally { await first.resources.close(); }
   const reopened = await open();
@@ -2055,6 +2092,7 @@ test("a chat reminder survives command replay before and after it fires without 
   await service.init();
   const request = { clientRequestId: "62a33fcc-2d80-440c-a4fb-72d286560fed", agent: "claude",
     prompt: "/리마인드 30분 후 초안 확인", pinkyReminder: { at: Date.now() + 1_800_000, locale: "ko", topic: "초안 확인", timeZone: "Asia/Seoul" } };
+  service.setPinkyLanguage("en");
   const create = () => f.app.request("/api/pinky/threads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request) });
   const response = await create();
   assert.equal(response.status, 201);
@@ -2069,13 +2107,17 @@ test("a chat reminder survives command replay before and after it fires without 
   assert.deepEqual(initial[0].payload, { subtype: "dispatch", messageId: "pinky-remind:" + request.clientRequestId,
     text: request.prompt, authoredText: true });
   assert.ok(initial[1].kind === "assistant_text");
-  assert.match(initial[1].payload.text, /알려드릴게요/);
+  assert.match(initial[1].payload.text, /I’ll remind you on/);
+  const when = new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric", hour: "numeric",
+    minute: "2-digit", timeZone: "Asia/Seoul", timeZoneName: "short" }).format(at);
+  assert.ok(initial[1].payload.text.includes(when));
   assert.equal(initial[1].payload.replyTo?.key, task.pinkyReminders[0].replyTo.key);
   const replay = (overrides: object = {}) => f.app.request("/api/pinky/threads/" + task.taskId + "/pinky-reminder-command", {
     method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientMessageId: request.clientRequestId,
       ...request.pinkyReminder, text: request.prompt, ...overrides }) });
   assert.equal((await replay({ clientMessageId: "690b8d49-4b52-4d72-8e08-542427f1e137", replyToKey: 999 })).status, 400);
   assert.equal((await replay({ topic: "Different subject" })).status, 409);
+  service.setPinkyLanguage("ko");
   service.deliverPinkyReminders(at);
   assert.equal((await replay()).status, 200);
   assert.equal(service.getTask(task.taskId).pinkyReminders, undefined);
@@ -2084,6 +2126,16 @@ test("a chat reminder survives command replay before and after it fires without 
   assert.ok(delivered[0].kind === "assistant_text");
   assert.match(delivered[0].payload.text, /초안 확인/);
   assert.deepEqual(delivered[0].payload.replyTo, task.pinkyReminders[0].replyTo);
+  const push = t.mock.method(f.push, "notify", () => {});
+  service.setPinkyReminder(task.taskId, at + 1, "device", task.pinkyReminders[0].replyTo.key);
+  service.deliverPinkyReminders(at + 1);
+  const last = history().at(-1);
+  assert.ok(last?.kind === "assistant_text");
+  assert.match(last.payload.text, /다시 보려고 하셨던 메시지/);
+  assert.deepEqual(last.payload.replyTo, task.pinkyReminders[0].replyTo);
+  assert.deepEqual(push.mock.calls.map(call => call.arguments), [
+    [{ title: "Pinky 리마인더", body: request.prompt, taskId: task.taskId, url: "/#/pinky/" + task.taskId }, "device"],
+  ]);
 });
 
 test("Pinky starts without a Space and reads the current cross-project index on later turns", async t => {
@@ -2189,9 +2241,11 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   const missingReply = await post({ clientMessageId: "cf733782-a627-4fa5-8088-4481d0cedfd8", mode: "queue", text: "Wrong source", replyToKey: 999, expectedRunId: null }, homeMessages);
   assert.equal(missingReply.status, 400);
   const sourceKey = f.pinky!.service.taskHistory(home.taskId).events.find(row => row.event.kind === "assistant_text" && row.event.payload.text === notes[0].payload.text)!.seq;
+  f.pinky!.service.setPinkyLanguage("ko");
   const reply = await post({ clientMessageId: "798ecea1-3375-40c9-a557-75b92e2f1415", replyToKey: sourceKey, mode: "queue", text: "Yes, pick it up", expectedRunId: null },
     "/api/pinky/threads/" + home.taskId + "/messages");
   assert.equal(reply.status, 202);
+  assert.match(starts[3].prompt, /Respond in Korean by default/);
   assert.match(starts[3].prompt, /notes.txt.*Yes, pick it up/s);
   assert.match(starts[3].prompt, /quoted reference.*What would you like to pick up today.*Yes, pick it up/s);
   const service = f.pinky!.service;
@@ -2227,7 +2281,9 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.match(starts[4].prompt, /Yes, pick it up.*The draft is ready.*What did we decide/s);
   complete();
   await new Promise(resolve => setImmediate(resolve));
+  service.setPinkyLanguage("en");
   service.followup(home.taskId, "Continue here");
+  assert.match(starts[5].prompt, /Respond in English by default/);
   assert.equal(starts[5].resumeId, "pinky-session-claude");
   assert.equal(starts[5].providerHome, profile);
   assert.doesNotMatch(starts[5].prompt, /Yes, pick it up/);

@@ -1,3 +1,4 @@
+import { usePinkyLanguage } from "../pinky-language";
 import { useContext, useState } from "react";
 import { PinkyChatActions } from "./PinkyQuickReply";
 import { PinkyMessage } from "./PinkyMessage";
@@ -12,6 +13,7 @@ export function QuestionRecord({ questions = [], submission, expanded, onToggle 
   expanded?: boolean;
   onToggle?: () => void;
 }) {
+  const korean = usePinkyLanguage() === "ko";
   const [localOpen, setLocalOpen] = useState(false);
   const answers: QuestionAnswer[] = Array.isArray(submission?.answers) ? submission.answers.slice() : [];
   const response = typeof submission?.response === "string" ? submission.response.trim() : "";
@@ -34,7 +36,7 @@ export function QuestionRecord({ questions = [], submission, expanded, onToggle 
     })}
     {response && <PinkyMessage self><UserBubble pinky text={response} /></PinkyMessage>}
     {submission && !response && !entries.some(({ answer }) => answer?.selected?.length || answer?.notes) &&
-      <p className="mb-2 px-2 text-sm text-muted-foreground">Question skipped</p>}
+      <p className="mb-2 px-2 text-sm text-muted-foreground">{korean ? "질문을 건너뛰었어요" : "Question skipped"}</p>}
   </>;
   const title = entries.length ? `Asked ${entries.length} ${entries.length === 1 ? "question" : "questions"}` : "Question request";
   return <Trace className="mb-3">

@@ -1,6 +1,7 @@
 import { createContext, useContext, useRef, useState } from "react";
 import { isClosedTaskStatus, taskTitle, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import { mutateTask, useTaskMutations } from "../task-mutations";
+import { usePinkyLanguage } from "../pinky-language";
 import { PinkyMessageReminder } from "./PinkyReminder";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import type { PinkyReplyBranch } from "../pinky-replies";
@@ -22,6 +23,7 @@ export function PinkyQuickReply({ messageId, target }: { messageId: string; targ
   const [confirm, setConfirm] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const changes = useTaskMutations();
+  const korean = usePinkyLanguage() === "ko";
   if (!chat || chat.insideReplies) return null;
   const suggestion = /^pinky-note:(merged|quiet):(.+)$/.exec(messageId);
   const task = suggestion ? chat.projects?.find(t => t.taskId === suggestion[2]) : undefined;
@@ -32,10 +34,10 @@ export function PinkyQuickReply({ messageId, target }: { messageId: string; targ
   const offerReminder = chat.thread && !isClosedTaskStatus(chat.thread.status) && /^pinky-note:(merged|quiet|awaiting_input|awaiting_approval|decisions):/.test(messageId) ? target : undefined;
   if (!welcome && !researchProject && !canArchive && task?.status !== "archived" && !offerReminder) return null;
   return <div className="mt-2 flex flex-wrap items-center gap-2">
-    {welcome && <Button variant="outline" size="sm" onClick={() => welcome()}>Research an idea</Button>}
-    {researchProject && target && <Button variant="outline" size="sm" onClick={() => researchProject(target)}>Research this project</Button>}
-    {canArchive && <Button ref={trigger} variant="outline" size="sm" disabled={pending} onClick={() => setConfirm(true)}>Review for archive</Button>}
-    {task?.status === "archived" && <span className="text-sm text-muted-foreground">Archived</span>}
+    {welcome && <Button variant="outline" size="sm" onClick={() => welcome()}>{korean ? "아이디어 조사" : "Research an idea"}</Button>}
+    {researchProject && target && <Button variant="outline" size="sm" onClick={() => researchProject(target)}>{korean ? "이 프로젝트 조사" : "Research this project"}</Button>}
+    {canArchive && <Button ref={trigger} variant="outline" size="sm" disabled={pending} onClick={() => setConfirm(true)}>{korean ? "보관 전 검토" : "Review for archive"}</Button>}
+    {task?.status === "archived" && <span className="text-sm text-muted-foreground">{korean ? "보관됨" : "Archived"}</span>}
     {offerReminder && chat.thread && <PinkyMessageReminder task={chat.thread} target={offerReminder} iconOnly={!!(canArchive || researchProject)} />}
     {confirm && canArchive && <ArchiveTaskDialog subject={taskTitle(task)} triggerRef={trigger} disabled={!!pending} onClose={() => setConfirm(false)}
       onArchive={() => { setConfirm(false); void mutateTask(task.taskId, { hidden: true }); }} />}

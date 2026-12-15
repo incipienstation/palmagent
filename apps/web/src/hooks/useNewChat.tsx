@@ -1,3 +1,4 @@
+import { usePinkyLanguage } from "../pinky-language";
 import { isPinkyReminderCommand, parsePinkyReminderCommand } from "../pinky-reminder-command";
 import { pinkyPushEndpoint } from "../push";
 import { PINKY_WORKSPACE_ID, taskAccount } from "@palmagent/shared";
@@ -58,6 +59,8 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   const [submission, setSubmission] = useNewChatSubmission(pinkyRoom);
   // A pending first message keeps its original drafts and retry identity across navigation.
   const pinky = pinkyRoom;
+  const language = usePinkyLanguage();
+  const ko = pinky && language === "ko";
   const repoId = pinky ? PINKY_WORKSPACE_ID : chosenRepoId;
   const draftRepoId = submission?.request.repoId ?? repoId;
   const scope = pinky ? "pinky" : "dispatch";
@@ -182,8 +185,8 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     if (!saved && ((!text && !skills.length && !att.images.length) || !account)) return;
     let reminder: import("@palmagent/shared").CreateTaskRequest["pinkyReminder"];
     if (pinky && !saved && isPinkyReminderCommand(text)) {
-      if (skills.length || att.images.length) { setError("Remove attachments and skills to schedule this reminder."); return; }
-      const parsed = parsePinkyReminderCommand(text, Date.now());
+      if (skills.length || att.images.length) { setError(ko ? "리마인더를 예약하려면 첨부 파일과 스킬을 제거해 주세요." : "Remove attachments and skills to schedule this reminder."); return; }
+      const parsed = parsePinkyReminderCommand(text, Date.now(), language);
       if ("error" in parsed) { setError(parsed.error); return; }
       reminder = { ...parsed, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
     }
@@ -252,17 +255,17 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
       setPrompt(submission.draft); att.setImages(submission.request.images ?? []); setSkills(submission.request.skills ?? []);
       setSubmission(null);
     }, onResume: () => {},
-    pendingHint: busy && slow ? "Preparing conversation…" : undefined,
+    pendingHint: busy && slow ? (ko ? "대화 준비 중…" : "Preparing conversation…") : undefined,
     recovery: { retry: () => { if (submission) void submit(submission); }, check: () => { if (submission) void submit(submission, true); } } };
   const composer: ComponentProps<typeof Composer> = {
     commandActive: pinky && isPinkyReminderCommand(prompt),
-    id: "dispatch-prompt", label: "Prompt", value: locked ? "" : prompt, onChange: setPrompt,
-    placeholder: pinky ? "Message Pinky…" : "Work with Palmagent", action: "Send now", onSend: () => void submit(), busy,
+    id: "dispatch-prompt", label: ko ? "메시지" : "Prompt", value: locked ? "" : prompt, onChange: setPrompt,
+    placeholder: pinky ? (ko ? "Pinky에게 메시지 보내기…" : "Message Pinky…") : "Work with Palmagent", action: ko ? "보내기" : "Send now", onSend: () => void submit(), busy,
     sendDisabled: !account || !pinky && !repos.some(repo => repo.id === repoId),
     disabled: !!submission && !busy, attachments: locked ? { ...att, images: [] } : att,
     skills: locked ? [] : skills, onSkillsChange: setSkills, target: repoId && account ? { repoId, accountId: account.id } : undefined,
     onStop: busy ? () => { setSubmission(current => current ? { ...current, stop: true } : current); void stopTaskTurn(scope); } : undefined, stopping: !!activity.stopping,
-    description: "Saved for this coding tool.", defaultModelLabel: "Model",
+    description: ko ? "이 코딩 에이전트에 저장됩니다." : "Saved for this coding tool.", defaultModelLabel: ko ? "모델" : "Model",
     settings: { agent, catalog, model,
       onModelChange: setModel,
       effort, onEffortChange: setEffort, permission, onPermissionChange: setPermission,

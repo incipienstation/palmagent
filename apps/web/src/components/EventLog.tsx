@@ -3,6 +3,7 @@ import { AssistantMessage, UserBubble } from "./ChatMessage";
 export { UserBubble } from "./ChatMessage";
 import { PinkyChatActions, PinkyQuickReply } from "./PinkyQuickReply";
 import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
+import { usePinkyLanguage } from "../pinky-language";
 import { PinkyMessage } from "./PinkyMessage";
 import { pinkyReplyTarget, readPinkyReply, legacyPinkyCaption } from "@palmagent/shared";
 import { ConversationContent } from "./ConversationDetails";
@@ -354,6 +355,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   onFollowingChange: (following: boolean) => void;
 } & HistoryControls) {
   const { scrollToEnd } = useMessageScroller();
+  const ko = usePinkyLanguage() === "ko";
   const pinky = !!useContext(PinkyChatActions);
   const virtuoso = useRef<VirtuosoHandle>(null);
   // Keep the measured first row for Trace-led histories and their prepend
@@ -621,7 +623,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
       data-message-key={row.type === "message" ? row.item.key : row.type === "failure" ? row.failure.key : undefined}>
       {row.timeBreak !== undefined && <PinkyTime time={row.timeBreak} />}
       {row.type === "approval" ? <div ref={setApprovalNode}><ApprovalCard {...row.controls} /></div> : row.type === "working" ? pinky
-        ? <div role="status" aria-label="Pinky is working" className="mb-2 w-fit rounded-full bg-muted px-3 py-1 text-muted-foreground"><Ellipsis aria-hidden className="size-6 motion-safe:animate-pulse" /></div>
+        ? <div role="status" aria-label={ko ? "Pinky가 작업 중" : "Pinky is working"} className="mb-2 w-fit rounded-full bg-muted px-3 py-1 text-muted-foreground"><Ellipsis aria-hidden className="size-6 motion-safe:animate-pulse" /></div>
         : <div className="mb-3 py-2"><WorkingLabel /></div> : row.type === "prompt" ? <UserBubble text={row.text} skills={row.skills} authoredText={row.authoredText} /> : row.type === "failure" ?
         <RunFailureSummary failure={row.failure} open={pinky ? undefined : row.open} toggle={() => toggleRow(row.failure.key)}>
           <div className="font-mono text-xs">
@@ -650,17 +652,17 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   />
     {positioned && approvalIndex >= 0 && !approvalVisible && <Button variant="floating" className="absolute bottom-3 left-1/2 -translate-x-1/2"
       onClick={() => virtuoso.current?.scrollIntoView({ index: approvalIndex, align: "center", done: () => viewport.current?.querySelector<HTMLElement>("[data-approval-card]")?.focus({ preventScroll: true }) })}>
-      View approval request
+      {ko ? "승인 요청 보기" : "View approval request"}
     </Button>}
     {positioned && (approvalIndex < 0 || approvalVisible) && <Tooltip>
       <TooltipTrigger asChild>
         <MessageScrollerButton ref={jumpButton} type="button" variant="floating" size="icon"
-          aria-label="Scroll to bottom" hidden={!showJump}
+          aria-label={ko ? "맨 아래로 이동" : "Scroll to bottom"} hidden={!showJump}
           className={cn("absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full after:absolute after:-inset-1 after:rounded-full [&[hidden]]:hidden transition-opacity duration-150 motion-reduce:transition-none",
             scrolling && "pointer-events-none opacity-0 duration-0 focus:pointer-events-auto focus:opacity-100")}
           onMouseDown={event => event.preventDefault()} onClick={event => { event.preventDefault(); jumpToBottom(); }} />
       </TooltipTrigger>
-      <TooltipContent>Scroll to bottom</TooltipContent>
+      <TooltipContent>{ko ? "맨 아래로 이동" : "Scroll to bottom"}</TooltipContent>
     </Tooltip>}
     {!positioned && <div className="pointer-events-none absolute inset-0 bg-background px-4 pt-[calc(80px+var(--safe-top))]" data-transcript-loading>
       <ConversationLoading />
