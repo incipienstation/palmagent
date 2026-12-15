@@ -370,8 +370,18 @@ icon alongside a status color. Use [statusTone](src/lib/status.ts) for task indi
   here. Normal text needs 4.5:1 and essential non-text indicators need 3:1.
   Check the rendered control too, especially for overlays and custom backgrounds.
 
-Run the catalog from the repository root. Open **PDS → Colors → Components** to
-try the controls in both themes and **Contrast** to inspect the resolved pairs.
+Open [Components](https://pds.palmagent.dev/?path=/story/pds-colors--components)
+to try the controls in both themes or [Contrast](https://pds.palmagent.dev/?path=/story/pds-colors--contrast)
+to inspect the resolved pairs. The public catalog uses the stories in this repository.
+Keep examples self-contained and use sample data.
+
+The [Pages workflow](https://github.com/incipienstation/palmagent-pds/actions/workflows/pages.yml)
+checks `develop` twice an hour and rebuilds when catalog inputs change. Check the
+[published source commit](https://pds.palmagent.dev/revision.txt) or select
+**Run workflow** in the publishing repository to refresh immediately.
+The installer and signed updates use a separate Pages site.
+
+To preview local changes, run Storybook from the repository root.
 
 ```sh
 pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --no-open
