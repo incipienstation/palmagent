@@ -1,3 +1,4 @@
+import { PinkyLanguageProvider } from "./pinky-language";
 import { PinkyHome } from "./components/PinkyRoom";
 import { usePinkyPreference } from "./pinky-preference";
 import { UpdateFeedback } from "./components/UpdateFeedback";
@@ -72,7 +73,10 @@ function AppInner() {
     : route.name === "spaces" || route.name === "space" ? <SpacesView repoId={route.name === "space" ? route.repoId : undefined}
         all={route.name === "spaces" && route.all} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />
     : <InboxView sessionSearch={route.name === "inbox" && route.sessionSearch} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />;
-  return <AppNavigation route={route} active={active} loading={loading} tasks={tasks} conn={conn}>{view}<TelemetryDisclosure /></AppNavigation>;
+  const inPinky = route.name === "pinky" || (route.name === "task" && (route.pinky || active?.origin === "pinky"));
+  return <PinkyLanguageProvider active={!!inPinky}>
+    <AppNavigation route={route} active={active} loading={loading} tasks={tasks} conn={conn}>{view}<TelemetryDisclosure /></AppNavigation>
+  </PinkyLanguageProvider>;
 }
 
 export function App() {

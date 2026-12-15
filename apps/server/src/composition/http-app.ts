@@ -7,9 +7,10 @@ import { HOST_INGRESS_REQUIREMENTS } from "@palmagent/shared";
 import { voiceRoutes } from "../modules/agents/adapters/inbound/voice-http.js";
 import { terminalRoutes } from "../modules/terminals/adapters/inbound/http.js";
 import { Hono } from "hono";
+import { parseAccept } from "hono/utils/accept";
 import { authBudget } from "../platform/http/auth-budget.js";
 import { bodyLimit } from "hono/body-limit";
-import { ModelCatalogQuerySchema, PinkyHomeSchema, StreamQuerySchema } from "@palmagent/shared/requests";
+import { ModelCatalogQuerySchema, PinkyHomeSchema, PinkyLanguageSettingsSchema, StreamQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query } from "../platform/http/input.js";
 import { securityHeaders, versionHeader, authenticate, requireCurrentClient, requestAdmission } from "../platform/http/middleware.js";
 import { SkillContextSchema } from "@palmagent/shared";
@@ -27,6 +28,14 @@ import { settingsRoutes } from "../modules/spaces/adapters/inbound/settings-http
 import { staticFiles } from "../platform/http/static.js";
 import { sessionStream } from "../modules/tasks/adapters/inbound/stream.js";
 import type { HttpDependencies } from "./http-dependencies.js";
+
+function initialPinkyLanguage(header: string): import("@palmagent/shared").PinkyLanguage {
+  for (const { type, q } of parseAccept(header)) {
+    const language = type.toLowerCase().split("-")[0];
+    if (q > 0 && (language === "en" || language === "ko")) return language;
+  }
+  return "en";
+}
 
 export const MAX_BODY_BYTES = 1024 * 1024;
 // Only task creation, messages (including queue edits), follow-up and steering
@@ -74,7 +83,22 @@ export function createApp(deps: HttpDependencies, view?: import("hono").Middlewa
     .route("/api/voice", voiceRoutes(deps))
     .route("/api/terminals", terminalRoutes(deps))
     .route("/api/tasks", taskRoutes(deps))
-    .use("/api/pinky/*", async (c, next) => deps.pinky ? next() : c.json({ error: "Pinky unavailable" }, 503))
+    .use("/api/pinky/*", async (c, next) => {
+      if (!deps.pinky) return c.json({ error: "Pinky unavailable" }, 503);
+      const preference = deps.pinky.service;
+      const accepted = c.req.header("Accept-Language");
+      if (accepted?.trim() && !preference.pinkyLanguage()) preference.setPinkyLanguage(initialPinkyLanguage(accepted), true);
+      await next();
+    })
+    .get("/api/pinky/language", c => {
+      c.header("Cache-Control", "no-store");
+      return c.json({ language: deps.pinky!.service.pinkyLanguage() ?? "en" }, 200);
+    })
+    .put("/api/pinky/language", jsonBody(PinkyLanguageSettingsSchema), c => {
+      const settings = c.req.valid("json");
+      deps.pinky!.service.setPinkyLanguage(settings.language);
+      return c.json(settings, 200);
+    })
     .post("/api/pinky/home", jsonBody(PinkyHomeSchema), c => c.json({ task: deps.pinky!.service.openPinkyHome(c.req.valid("json")) }))
     .route("/api/pinky/threads", taskRoutes({ service: deps.pinky?.service ?? service, legacyThreads: () => service.listPinkyThreads(),
       legacyReceipt: input => input.origin === "pinky" && input.repoId !== PINKY_WORKSPACE_ID ? service.createdTask(input) : undefined }))

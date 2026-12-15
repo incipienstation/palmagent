@@ -1,3 +1,5 @@
+import type { PinkyLanguage } from "@palmagent/shared";
+
 const slashCommand = /^\/(remind|리마인드)(?=\s|$)/i;
 const englishRequest = /^remind me\s+(?=in\s+\d|(?:today|tomorrow|(?:on\s+)?\d{4}-\d{2}-\d{2})\s+(?:at\s+)?\d)/i;
 const koreanTime = /^(?:\d+\s*(?:분|시간|일)\s*후(?:에)?\s|(?:오늘|내일|\d{4}-\d{2}-\d{2})\s+(?:오전\s*|오후\s*)?\d)/;
@@ -17,9 +19,9 @@ export function isPinkyReminderCommand(text: string): boolean {
 
 type ParsedReminder = { at: number; topic: string; locale: "en" | "ko" } | { error: string };
 
-export function parsePinkyReminderCommand(text: string, now: number): ParsedReminder {
+export function parsePinkyReminderCommand(text: string, now: number, language?: PinkyLanguage): ParsedReminder {
   const input = reminderInput(text.trim());
-  const ko = input?.locale === "ko";
+  const ko = (language ?? input?.locale) === "ko";
   const syntax = ko
     ? "예: /리마인드 30분 후 초안 확인 또는 /리마인드 내일 09:00 초안 확인"
     : "Try /remind 30m Review the draft or /remind tomorrow 09:00 Review the draft.";

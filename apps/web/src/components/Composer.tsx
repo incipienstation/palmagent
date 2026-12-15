@@ -2,6 +2,7 @@ import { AGENT_NAMES, PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { VoiceWaveform } from "./VoiceWaveform";
 import { ComposerAction, ComposerInput, ComposerSurface } from "./ComposerPrimitives";
+import { usePinkyLanguage } from "../pinky-language";
 import { useVoiceInput } from "../use-voice-input";
 import { Alert } from "./ui/alert";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -48,6 +49,8 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   /** A built-in command owns the slash token and submission. */
   commandActive?: boolean;
 }) {
+  const language = usePinkyLanguage();
+  const ko = compact && language === "ko";
   const [configure, setConfigure] = useUpdateState(`composer:${id}:configure`, false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -80,8 +83,11 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     : modelChoices(catalog, settings.model).find((m) => m.value === settings.model)?.label ?? settings.model;
   const effort = settings.effort === DEFAULT_OPTION ? "" : effortChoices(catalog, settings.model, settings.effort).find((e) => e.value === settings.effort)?.label ?? settings.effort;
   const permission = permissionLabel(settings.agent, settings.permission);
+  const voiceLabel = voice.active
+    ? (ko ? "음성 입력 중지" : "Stop voice input")
+    : (ko ? "음성 입력 시작" : "Start voice input");
 
-  return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerSurface aria-label="Message composer" data-expanded={expanded} data-inline-compose={inlineComposer || undefined}
+  return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerSurface aria-label={ko ? "메시지 입력창" : "Message composer"} data-expanded={expanded} data-inline-compose={inlineComposer || undefined}
     data-voice="true" data-voice-active={voice.active}
     onFocusCapture={event => {
       // React also bubbles focus from portalled menus outside this surface.
@@ -101,7 +107,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
       aria-activedescendant={picker.open && picker.matches.length && !picker.loading ? `${picker.id}-${picker.selected}` : undefined}
       onKeyDown={event => { if (!event.defaultPrevented) picker.keyDown(event); }}
     />
-    {(voice.state === "recording" || voice.state === "stopping") && <span role="status" className="sr-only">{voice.state === "stopping" ? "Finishing transcription…" : "Recording…"}</span>}
+    {(voice.state === "recording" || voice.state === "stopping") && <span role="status" className="sr-only">{voice.state === "stopping" ? (ko ? "음성 변환 마무리 중…" : "Finishing transcription…") : (ko ? "녹음 중…" : "Recording…")}</span>}
     {voice.error && <InputGroupAddon align="block-start" className="px-3">
       <Alert variant="destructive">{voice.error}</Alert>
     </InputGroupAddon>}
@@ -113,10 +119,10 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     </InputGroupAddon>}
     {header && <InputGroupAddon align="block-start" className="px-3">{header}</InputGroupAddon>}
     {attachments.images.length > 0 && <InputGroupAddon align="block-start" className="px-3 pt-2">
-      <AttachmentTray images={attachments.images} disabled={busy} onRemove={attachments.remove} />
+      <AttachmentTray language={compact ? language : undefined} images={attachments.images} disabled={busy} onRemove={attachments.remove} />
     </InputGroupAddon>}
     <InputGroupAddon align="inline-start" className="composer-toolbar order-2 shrink-0">
-      <AttachmentMenu open={menuOpen} onOpenChange={setMenuOpen} disabled={disabled || busy || attachments.preparing}
+      <AttachmentMenu language={compact ? language : undefined} open={menuOpen} onOpenChange={setMenuOpen} disabled={disabled || busy || attachments.preparing}
         preparing={attachments.preparing} onAdd={(files) => void attachments.addFiles(files)}
         voiceActive={voice.active} onCancelVoice={voice.cancel} />
       {!voice.active && skillContext && onSkillsChange && <span className="composer-skill" inert={!expanded}>
@@ -124,7 +130,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
       </span>}
     </InputGroupAddon>
     <InputGroupAddon align="inline-end" className="composer-toolbar composer-actions min-w-0 flex-1 justify-end gap-1">
-      {voice.state === "starting" && <span role="status" className="mr-auto text-xs text-muted-foreground"><Pending>Opening microphone</Pending></span>}
+      {voice.state === "starting" && <span role="status" className="mr-auto text-xs text-muted-foreground"><Pending>{ko ? "마이크 여는 중…" : "Opening microphone"}</Pending></span>}
       {(voice.state === "recording" || voice.state === "stopping") && <VoiceWaveform levels={voice.meter} />}
       <Sheet open={configure && !settingsReadOnly} onOpenChange={setConfigure} repositionInputs={false} autoFocus>
         {!compact && !voice.active && <span className="composer-settings min-w-0" inert={!expanded}><SheetTrigger asChild>
@@ -145,26 +151,26 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
         }} />
       </Sheet>
       <Button type="button" variant={voice.active ? "secondary" : "ghost"} size="icon-lg"
-        className="shrink-0" aria-label={voice.active ? "Stop voice input" : "Start voice input"} title={voice.active ? "Stop voice input" : "Start voice input"}
+        className="shrink-0" aria-label={voiceLabel} title={voiceLabel}
         aria-pressed={voice.active} disabled={disabled || busy || !context || voice.loading || voice.state === "stopping"} onClick={() => { setMenuOpen(false); setConfigure(false); picker.close(); voice.toggle(); }}>
         {voice.state === "stopping" ? <Loader2 className="motion-safe:animate-spin" /> : voice.active ? <Square /> : <Mic />}
       </Button>
       {voice.prompt && <Sheet open onOpenChange={open => { if (!open) voice.prompt?.close(); }}>
         <SheetContent>
           <SheetHeader>
-            <SheetTitle>Voice input account</SheetTitle>
-            <SheetDescription>Choose a Codex account to start dictation. This device will use it for voice input across all agents.</SheetDescription>
+            <SheetTitle>{ko ? "음성 입력 계정" : "Voice input account"}</SheetTitle>
+            <SheetDescription>{ko ? "받아쓰기에 사용할 Codex 계정을 선택하세요. 이 기기의 모든 에이전트에서 음성 입력에 이 계정을 사용합니다." : "Choose a Codex account to start dictation. This device will use it for voice input across all agents."}</SheetDescription>
           </SheetHeader>
           <SheetBody className="flex flex-col gap-2">
-            {voice.prompt.unavailable && <p className="wrap-anywhere">{voice.prompt.unavailable} is unavailable.</p>}
+            {voice.prompt.unavailable && <p className="wrap-anywhere">{ko ? `${voice.prompt.unavailable} 계정을 사용할 수 없어요.` : `${voice.prompt.unavailable} is unavailable.`}</p>}
             {voice.prompt.options.map(a => <Button key={a.id} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal wrap-anywhere"
               onClick={() => voice.toggle(a.id)}><Mic />{a.name}</Button>)}
-            {voice.prompt.retry ? <Button onClick={voice.prompt.retry}>Retry loading accounts</Button> :
-              !voice.prompt.options.length && <p>Check your Codex profiles in Settings → Coding accounts.</p>}
+            {voice.prompt.retry ? <Button onClick={voice.prompt.retry}>{ko ? "계정 다시 불러오기" : "Retry loading accounts"}</Button> :
+              !voice.prompt.options.length && <p>{ko ? "Settings → Coding accounts에서 Codex 프로필을 확인하세요." : "Check your Codex profiles in Settings → Coding accounts."}</p>}
           </SheetBody>
         </SheetContent>
       </Sheet>}
-      {onStop && <ComposerAction stop aria-label={stopLabel} title={stopping ? "Stopping…" : stopLabel}
+      {onStop && <ComposerAction stop aria-label={stopLabel} title={stopping ? (ko ? "중지 중…" : "Stopping…") : stopLabel}
         disabled={stopping} onClick={onStop} />}
       {controls ? <fieldset disabled={voice.active} className="min-w-0 shrink-0 disabled:opacity-40">{controls}</fieldset> : !onStop &&
         <ComposerAction type={onSend ? "button" : "submit"} onClick={onSend} aria-label={action} title={action}
