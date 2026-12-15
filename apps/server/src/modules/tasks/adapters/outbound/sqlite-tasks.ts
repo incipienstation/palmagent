@@ -9,7 +9,7 @@ import Database from "better-sqlite3";
 import { initializeCompactHistory } from "./compact-history.js";
 import { initializeUsageRevision } from "./usage-revision.js";
 import { PrEvidence, type PrEvidenceState } from "./pr-evidence.js";
-import type { AgentEvent, AgentKind, AgentUsage, Permission, PermissionRequest, PinkyReminder, PinkyReplyTarget, PrRef, PushSubscriptionJson, QuestionRequest, TaskState, TaskStatus } from "@palmagent/shared";
+import type { AgentEvent, AgentKind, AgentUsage, Permission, PermissionRequest, PinkyLanguage, PinkyReminder, PinkyReplyTarget, PrRef, PushSubscriptionJson, QuestionRequest, TaskState, TaskStatus } from "@palmagent/shared";
 import { deferActivityEventDetails, HISTORY_PAGE_EVENTS, makePrRef, readPinkyReply } from "@palmagent/shared";
 import type { AttachmentRecord, EventRow, MessageState } from "../../domain/models.js";
 
@@ -318,6 +318,16 @@ setAttachmentLifecycle(id: string, unusedSince: number | null, expiredAt: number
   }
 
 deleteAttachment(id: string): void { this.db.prepare("DELETE FROM attachments WHERE id = ?").run(id); }
+
+getPinkyLanguage(): PinkyLanguage | undefined {
+    const row = this.db.prepare("SELECT language FROM pinky_preferences WHERE id=1").get() as { language: PinkyLanguage } | undefined;
+    return row?.language;
+  }
+
+setPinkyLanguage(language: PinkyLanguage, onlyIfUnset: boolean): void {
+    const onConflict = onlyIfUnset ? "DO NOTHING" : "DO UPDATE SET language=excluded.language";
+    this.db.prepare(`INSERT INTO pinky_preferences (id, language) VALUES (1, ?) ON CONFLICT(id) ${onConflict}`).run(language);
+  }
 
 setPinkyCheckIns(id: string, enabled: boolean): void {
     this.db.prepare("UPDATE tasks SET pinky_check_ins_paused = ? WHERE id = ?").run(enabled ? 0 : 1, id);

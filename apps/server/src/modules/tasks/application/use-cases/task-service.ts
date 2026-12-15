@@ -9,6 +9,9 @@ import type { MessageTiming } from "../ports/outbound/message-timing.js";
 import { recoverTaskExecutions } from "./recover-tasks.js";
 import { TaskExecution } from "./task-execution.js";
 import { recentPinkyChat, pinkyReferenceMessages } from "../../domain/pinky-handoff.js";
+import { withPinkyLanguage } from "../../domain/pinky-harness.js";
+import { pinkyText } from "../../domain/pinky-text.js";
+import { taskNotificationText, type TaskNotification } from "../../domain/task-notification.js";
 import { nextPinkySuggestion } from "../../domain/pinky-suggestions.js";
 import { turnFailed, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskUseCases } from "../ports/inbound/task-use-cases.js";
@@ -18,9 +21,9 @@ import type { SkillContext, SkillSelection, VoiceClientTimings, VoiceContext } f
 import { MessageController } from "./message-controller.js";
 import type { SubmitMessage, MessageAction, MessageSettings } from "@palmagent/shared";
 import type {
-  DispatchSessionRequest, SessionHandoffResponse, AgentKind, AgentUsage, AnswerRequest, CreateRepoRequest, UpdateRepoRequest, CreateTaskRequest, InputAttachment, PrRef, QuestionRequest, Repo, SteerResponse, TaskState, TaskStatus,
+  DispatchSessionRequest, SessionHandoffResponse, AgentKind, AgentUsage, AnswerRequest, CreateRepoRequest, UpdateRepoRequest, CreateTaskRequest, InputAttachment, PrRef, Repo, SteerResponse, TaskState, TaskStatus,
 } from "@palmagent/shared";
-import { isPinkyHome, type PinkyHomeRequest, PINKY_WORKSPACE_ID, DEFAULT_PERMISSION, receiptFromImagePath, taskTitle } from "@palmagent/shared";
+import { isPinkyHome, type PinkyHomeRequest, type PinkyLanguage, PINKY_WORKSPACE_ID, DEFAULT_PERMISSION, receiptFromImagePath, taskTitle } from "@palmagent/shared";
 import { decodeBase64 } from "../../../../kernel/binary.js";
 import { ImageDeliveryReceipts } from "../attachments/image-delivery.js";
 import { extractOutputImages, toolImagePayload } from "../attachments/output-images.js";
@@ -32,7 +35,7 @@ import type { IdentifierGenerator } from "../../../../kernel/identifiers.js";
 import type { NativeSessionOperations } from "../ports/outbound/native-session.js";
 import type { TaskSpaces } from "../ports/outbound/spaces.js";
 import type { TaskPushNotifier } from "../ports/outbound/notifications.js";
-import type { TaskRepository } from "../ports/outbound/persistence.js";
+import type { PinkyLanguageStore, TaskRepository } from "../ports/outbound/persistence.js";
 import type { RawEvent, RunnerBackend } from "../../../agents/api.js";
 import type { SharedSessionConnector, SharedSessionConnection, SharedSessionSnapshot } from "../../../agents/api.js";
 import type { AgentEvent } from "@palmagent/shared";
@@ -250,6 +253,12 @@ export class TaskService implements PrStatusSink {
     return this.activityReader.activityDetails(taskId, from, through);
   }
 
+  pinkyPreferences?: PinkyLanguageStore;
+  pinkyLanguage(): PinkyLanguage | undefined { return this.pinkyPreferences?.getPinkyLanguage(); }
+  setPinkyLanguage(language: PinkyLanguage, onlyIfUnset = false): void {
+    if (!this.pinkyPreferences) throw new ApplicationError("service_unavailable", "Pinky preferences are unavailable.");
+    this.pinkyPreferences.setPinkyLanguage(language, onlyIfUnset);
+  }
   pinkySource?: Pick<TaskService, "listRepos" | "pinkyProjects">;
   pinkyProjects(): TaskState[] { return [...this.cache.values()].filter(task => !task.origin); }
   listPinkyThreads(): TaskState[] { return [...this.cache.values()].filter(task => task.origin === "pinky"); }
@@ -446,7 +455,8 @@ export class TaskService implements PrStatusSink {
           const skills = await this.resolveSkills({ taskId: id }, message.skills);
           if (this.supervisor.get(id) !== handle || task.status !== "running") return "rejected";
           const images = this.attachments.load(id, message.attachments) ?? message.images;
-          return handle.send(agentMessageText(pinkyReplyPrompt(message), images, skills), images, message.id, skills);
+          const prompt = this.activePrompt(task, agentMessageText(pinkyReplyPrompt(message), images, skills));
+          return handle.send(prompt, images, message.id, skills);
         } catch { return "rejected"; }
       },
       changed: id => this.broadcastTask(id),
@@ -470,7 +480,7 @@ export class TaskService implements PrStatusSink {
         const history = usesTemporaryCodexThread(task) ? this.db.conversationPage(task.taskId, before).transcript
           : !task.sessionId && boundary ? this.db.conversationPage(task.taskId, boundary + 1).transcript : undefined;
         const recentChat = recentPinkyChat(history, !task.taskId.startsWith("p_"));
-        return { index, directories, recentChat,
+        return { language: this.pinkyLanguage(), index, directories, recentChat,
           recentNotes: usesTemporaryCodexThread(task) || recentChat?.length ? undefined :
             pinkyReferenceMessages(this.db.recentPinkyNotes(task.taskId).map(note => ({ ...note, role: "assistant" }))) };
       },
@@ -649,7 +659,8 @@ export class TaskService implements PrStatusSink {
     const now = Date.now();
     const delivered = sourceKey !== undefined && this.db.hasSessionImport(id, `pinky-note:reminder:${sourceKey}:${input.at}`);
     if (input.at <= now && !delivered) throw badRequest("Choose a future reminder time.");
-    const when = new Intl.DateTimeFormat(input.locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric",
+    const language = this.pinkyLanguage() ?? input.locale;
+    const when = new Intl.DateTimeFormat(language, { year: "numeric", month: "short", day: "numeric", hour: "numeric",
       minute: "2-digit", timeZone: input.timeZone, timeZoneName: "short" }).format(input.at);
     if (sourceKey === undefined) {
       const replyTo = input.replyToKey === undefined ? undefined : this.pinkyReply(id, input.replyToKey);
@@ -663,7 +674,7 @@ export class TaskService implements PrStatusSink {
     if (!sourceKey) throw conflict("The reminder message is unavailable. Try again.");
     const source = { key: sourceKey, role: "user" as const, text: input.text };
     if (!delivered) this.setPinkyReminder(id, input.at, input.endpoint, sourceKey, input.topic);
-    const confirmation = input.locale === "ko" ? `${when}에 알려드릴게요.` : `I’ll remind you on ${when}.`;
+    const confirmation = pinkyText[language].confirmReminder(when);
     this.postPinkyMessage(task, receipt, confirmation, now, source);
     return task;
   }
@@ -740,25 +751,25 @@ export class TaskService implements PrStatusSink {
     if (populated && now - home.lastActivityAt < 5 * 60_000) return;
     const recent = this.db.recentPinkyNotes(home.taskId, true).at(-1);
     if (recent && now - recent.ts < 3_600_000) return;
-    const suggestion = nextPinkySuggestion(this.pinkySource.pinkyProjects(), now, this.db.pinkySuggestionReceipts(home.taskId));
+    const language = this.pinkyLanguage() ?? "en";
+    const suggestion = nextPinkySuggestion(this.pinkySource.pinkyProjects(), now, this.db.pinkySuggestionReceipts(home.taskId), language);
     if (suggestion) this.postPinkyMessage(home, suggestion.key, suggestion.text, now);
-    else if (!populated) this.postPinkyMessage(home, "welcome",
-      "What would you like to pick up today? I can find unfinished work or research an idea for one of your projects.", now);
+    else if (!populated) this.postPinkyMessage(home, "welcome", pinkyText[language].welcome, now);
   }
 
   deliverPinkyReminders(now: number): void {
     for (const { id, endpoint, at, replyTo, text } of this.db.duePinkyReminders(now)) {
       const task = this.cache.get(id);
       const open = task && !isClosedTaskStatus(task.status);
+      const copy = pinkyText[this.pinkyLanguage() ?? "en"];
       if (open) {
         const key = replyTo ? `reminder:${replyTo.key}:${at}` : `reminder:${at}`;
-        this.postPinkyMessage(task, key, text ?? (replyTo ? "Here’s the message you wanted to revisit." :
-          "You asked me to bring this conversation back. What would you like to do next?"), now, replyTo);
+        this.postPinkyMessage(task, key, text ?? (replyTo ? copy.messageReminder : copy.chatReminder), now, replyTo);
       }
       if (!this.db.acknowledgePinkyReminder(id, at, replyTo?.key) || !task) continue;
       Object.assign(task, this.db.pinkyReminderState(id));
       this.broadcastTask(id);
-      if (open && endpoint) this.push?.notify({ title: "Pinky reminder", body: (text ?? replyTo?.text ?? headline(task)).slice(0, 160),
+      if (open && endpoint) this.push?.notify({ title: copy.reminderTitle, body: (text ?? replyTo?.text ?? headline(task)).slice(0, 160),
         taskId: id, url: `/#/pinky/${encodeURIComponent(id)}` }, endpoint);
     }
   }
@@ -1012,6 +1023,10 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
+  private activePrompt(task: TaskState, prompt: string): string {
+    return task.origin === "pinky" ? withPinkyLanguage(prompt, this.pinkyLanguage()) : prompt;
+  }
+
   private async sendShared(task: TaskState, text: string, images: InputAttachment[] | undefined, messageId: string, selections?: SkillSelection[], settings?: Pick<MessageSettings, "model" | "effort">) {
     const id = task.taskId, connection = this.sharedConnections.get(id);
     if (!connection || !this.sharedConnected(task)) return "rejected" as const;
@@ -1020,7 +1035,8 @@ export class TaskService implements PrStatusSink {
     try {
       const skills = await this.resolveSkills({ taskId: id }, selections);
       submitted = true;
-      return await connection.send(agentMessageText(text, images, skills), images, messageId, skills, settings);
+      const prompt = this.activePrompt(task, agentMessageText(text, images, skills));
+      return await connection.send(prompt, images, messageId, skills, settings);
     } catch { return submitted ? "unknown" as const : "rejected" as const; }
     finally { this.sharedSending.delete(id); if (!this.shuttingDown) void this.refreshShared(task); }
   }
@@ -1140,10 +1156,10 @@ export class TaskService implements PrStatusSink {
     Object.assign(task, { status, interrupted, updatedAt: now, permission: "managed", pendingInput: snapshot.question, pendingApproval: snapshot.approval, model: snapshot.model, effort: snapshot.effort });
     if (!native && snapshot.status === "running" && !this.messages.state(id).runId) this.messages.beginRun(id);
     if (!native && snapshot.status === "idle" && (wasActive || this.messages.state(id).runId)) this.messages.finish(id, !completed, false);
-    if (newQuestion) this.notifyPush(task, "needs your input", firstQuestionText(snapshot.question!));
-    if (newApproval) this.notifyPush(task, "needs approval", "The agent is waiting for your decision.");
+    if (newQuestion) this.notifyPush(task, { kind: "input", question: snapshot.question! });
+    if (newApproval) this.notifyPush(task, { kind: "approval" });
     if (snapshot.status === "idle" && completed) this.messages.pump(id);
-    if (wasActive && snapshot.status === "idle" && completed && !this.messages.state(id).runId) this.notifyPush(task, "finished", "Turn finished — task is idle.");
+    if (wasActive && snapshot.status === "idle" && completed && !this.messages.state(id).runId) this.notifyPush(task, { kind: "finished" });
     if (snapshot.status === "idle") { this.sharedTerminal.delete(id); this.sharedTurns.delete(id); }
   }
 
@@ -1414,7 +1430,7 @@ export class TaskService implements PrStatusSink {
         return { injected: false, queued: true, restarted };
       }
       // Claude: control_request interrupt (true). Codex: no channel (false).
-      if (handle.steer(text, images)) {
+      if (handle.steer(this.activePrompt(task, text), images)) {
         this.emitSynthetic(task, { subtype: "steer", injected: true, text, attachments, images: nImages || undefined });
         return { injected: true, queued: false };
       }
@@ -1634,8 +1650,8 @@ export class TaskService implements PrStatusSink {
           || event.kind === "question" || event.kind === "approval_request";
         Object.assign(task, saved);
         if (changed) this.broadcastTask(task.taskId);
-        if (previous === "running" && event.kind === "question") this.notifyPush(task, "needs your input", firstQuestionText(event.payload));
-        if (previous === "running" && event.kind === "approval_request") this.notifyPush(task, "needs approval", "The agent is waiting for your decision.");
+        if (previous === "running" && event.kind === "question") this.notifyPush(task, { kind: "input", question: event.payload });
+        if (previous === "running" && event.kind === "approval_request") this.notifyPush(task, { kind: "approval" });
       }
       if (event.kind === "result") this.hub.emitReadChange({ type: "read-change", usage: true });
       if (event.kind === "tool_result") this.refreshPrs(task);
@@ -1677,7 +1693,7 @@ export class TaskService implements PrStatusSink {
         this.metadata.setTaskPendingApproval(task.taskId, request, now);
         this.metadata.setTaskStatus(task.taskId, "awaiting_approval", task.interrupted, now);
       });
-      this.notifyPush(task, "needs approval", "The agent is waiting for your decision.");
+      this.notifyPush(task, { kind: "approval" });
     }
     // AskUserQuestion (Claude): the turn is paused waiting for the user to answer.
     // Stash the question on the task (mem + DB) so the inbox/detail can render the
@@ -1690,7 +1706,7 @@ export class TaskService implements PrStatusSink {
         this.metadata.setTaskPendingInput(task.taskId, qr, now);
         this.metadata.setTaskStatus(task.taskId, status, task.interrupted, now);
       });
-      if (wasRunning) this.notifyPush(task, "needs your input", firstQuestionText(qr));
+      if (wasRunning) this.notifyPush(task, { kind: "input", question: qr });
     }
 
     // Commit all images from this source line with the event and replay cursor.
@@ -1790,11 +1806,7 @@ export class TaskService implements PrStatusSink {
     // Notify the phone only when the task actually settles (not when a queued
     // steer immediately chains into the next turn).
     if (!chains && !this.messages.state(task.taskId).runId) {
-      this.notifyPush(
-        task,
-        failed ? "failed" : "finished",
-        failed ? "The turn errored — open to inspect." : task.prUrl ? `Done. PR: ${task.prUrl}` : "Turn finished — task is idle.",
-      );
+      this.notifyPush(task, failed ? { kind: "failed" } : { kind: "finished", prUrl: task.prUrl });
     }
   }
 
@@ -1879,18 +1891,12 @@ export class TaskService implements PrStatusSink {
     if (task) this.hub.emitTaskChanges([this.withMessageQueue(task)], []);
   }
 
-  private notifyPush(task: TaskState, what: string, body: string): void {
-    const title = `${task.agent} ${what}: ${headline(task)}`;
+  private notifyPush(task: TaskState, note: TaskNotification): void {
+    const language = task.origin === "pinky" ? this.pinkyLanguage() : undefined;
+    const { status, body } = taskNotificationText(note, language);
+    const title = `${task.agent} ${status}: ${headline(task)}`;
     this.push?.notify({ title, body, taskId: task.taskId, url: `/#/${task.origin === "pinky" ? "pinky" : "task"}/${task.taskId}` });
   }
-}
-
-// A short push-body for an AskUserQuestion: the first question's text (or count).
-function firstQuestionText(qr: QuestionRequest): string {
-  const first = qr.questions?.[0]?.question?.trim();
-  const extra = (qr.questions?.length ?? 0) > 1 ? ` (+${qr.questions.length - 1} more)` : "";
-  const base = first || "The agent is asking you a question.";
-  return (base.length > 80 ? base.slice(0, 77) + "…" : base) + extra;
 }
 
 function headline(task: TaskState): string {

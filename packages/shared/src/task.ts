@@ -1,3 +1,4 @@
+import type { PinkyLanguage } from "./requests.js";
 import type { AgentKind, PermissionRequest, QuestionRequest } from "./events.js";
 
 // Task lifecycle. `idle` = turn done, no process held, resumable;
@@ -173,12 +174,12 @@ export function usesTemporaryCodexThread(task: TaskState): boolean {
   return task.origin === "pinky" && task.agent === "codex" && (!task.sessionControl || task.sessionControl.owner === "palmagent");
 }
 
-export function pinkySwitchUnavailable(task: TaskState): string | undefined {
-  if (isClosedTaskStatus(task.status)) return "This conversation is closed.";
-  if (task.status !== "idle" && task.status !== "failed") return "Finish or stop the current turn to switch.";
-  if (task.sessionControl && task.sessionControl.owner !== "palmagent") return "Return this session to Pinky to switch.";
+export function pinkySwitchUnavailable(task: TaskState, language: PinkyLanguage = "en"): string | undefined {
+  if (isClosedTaskStatus(task.status)) return language === "ko" ? "종료된 대화예요." : "This conversation is closed.";
+  if (task.status !== "idle" && task.status !== "failed") return language === "ko" ? "진행 중인 응답이 끝나거나 중지한 뒤 변경할 수 있어요." : "Finish or stop the current turn to switch.";
+  if (task.sessionControl && task.sessionControl.owner !== "palmagent") return language === "ko" ? "세션을 Pinky로 돌려보낸 뒤 변경할 수 있어요." : "Return this session to Pinky to switch.";
   if (task.messageQueue?.messages.some(m => m.status !== "delivered" && m.status !== "cancelled"))
-    return "Resolve queued or pending messages before switching.";
+    return language === "ko" ? "대기 중인 메시지를 먼저 처리해 주세요." : "Resolve queued or pending messages before switching.";
 }
 
 // Native transcripts stay with the provider. The cursor is a checked byte

@@ -28,10 +28,13 @@ export const InputAttachmentSchema = z.object({ mediaType: text, data: text,
 const images = z.array(InputAttachmentSchema).optional(); // decoded limits remain in the service
 export const CreateRepoSchema = z.object({ path: required, name: text.optional(), defaultBaseRef: text.optional() });
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
+const pinkyLanguage = z.enum(["en", "ko"]);
+export type PinkyLanguage = z.infer<typeof pinkyLanguage>;
+export const PinkyLanguageSettingsSchema = z.object({ language: pinkyLanguage });
 const pinkyReminderTime = z.number().int().positive().max(8_640_000_000_000_000);
 export const PinkyReminderCommandSchema = z.object({
   clientMessageId: z.string().uuid(), text: text.trim().min(1).max(2000), topic: text.trim().min(1).max(2000),
-  at: pinkyReminderTime, locale: z.enum(["en", "ko"]),
+  at: pinkyReminderTime, locale: pinkyLanguage,
   timeZone: text.min(1).max(100).refine(zone => {
     try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; }
     catch { return false; }

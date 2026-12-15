@@ -256,6 +256,12 @@ installation without running its CLI yourself.
 ## Pinky (experimental)
 
 Turn on **Settings → Experimental → Pinky** on a device, then open **Pinky** in navigation.
+Open **Pinky menu (⋯) → Language / 언어** to choose **한국어** or **English**.
+Pinky initially uses the first supported language in your browser preferences, with English
+as the fallback. Your selection applies across Pinky conversations and devices, including
+new replies, project check-ins and reminder notifications. Earlier messages and your drafts
+keep their original wording. You can ask Pinky to answer an individual request in another language.
+
 Pinky opens your main chat and can send the first message. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
 While Pinky works, three dots appear in the chat. Its answer and links stay in the conversation.

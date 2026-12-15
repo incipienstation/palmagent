@@ -1,5 +1,10 @@
-import type { AgentEvent, AgentUsage, PermissionRequest, PinkyReminder, PinkyReplyTarget, PrRef, QuestionRequest, TaskActivityDetailsResponse, TaskHistoryChangesResponse, TaskHistoryResponse, TaskState, TaskStatus } from "@palmagent/shared";
+import type { AgentEvent, AgentUsage, PermissionRequest, PinkyLanguage, PinkyReminder, PinkyReplyTarget, PrRef, QuestionRequest, TaskActivityDetailsResponse, TaskHistoryChangesResponse, TaskHistoryResponse, TaskState, TaskStatus } from "@palmagent/shared";
 import type { EventRow, MessageState } from "../../../domain/models.js";
+
+export interface PinkyLanguageStore {
+  getPinkyLanguage(): PinkyLanguage | undefined;
+  setPinkyLanguage(language: PinkyLanguage, onlyIfUnset: boolean): void;
+}
 
 export interface TaskRepository extends MessageStateRepository, TaskHistoryReader {
   listMessageStates(): Iterable<[string, MessageState]>;

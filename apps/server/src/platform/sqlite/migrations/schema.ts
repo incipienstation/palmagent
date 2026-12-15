@@ -42,6 +42,10 @@ export function migrateSchema(db: Database.Database) {
         attachment_id TEXT NOT NULL REFERENCES attachments(id) ON DELETE CASCADE,
         UNIQUE(task_id, source_path, attachment_id)
       );
+      CREATE TABLE IF NOT EXISTS pinky_preferences (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        language TEXT NOT NULL CHECK (language IN ('en', 'ko'))
+      );
       CREATE TABLE IF NOT EXISTS pinky_reminders (
         task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
         due_at INTEGER NOT NULL, endpoint TEXT, announced INTEGER NOT NULL DEFAULT 0

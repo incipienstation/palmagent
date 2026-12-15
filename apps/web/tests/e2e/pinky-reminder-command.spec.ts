@@ -27,7 +27,7 @@ test("Pinky schedules spoken reminder requests in the chat and preserves an inva
   const submit = page.getByRole("button", { name: "Send now", exact: true });
   await field.fill("/리마인드 내일 25:00 초안 확인");
   await submit.click();
-  await expect(page.getByText(/예: \/리마인드 30분 후/)).toBeVisible();
+  await expect(page.getByText(/Try \/remind 30m/)).toBeVisible();
   await expect(field).toHaveValue("/리마인드 내일 25:00 초안 확인");
   expect(requests).toHaveLength(0);
   await field.fill("내일 오전 9시에 초안 확인하라고 알려줘");

@@ -1,3 +1,4 @@
+import { usePinkyLanguage } from "../pinky-language";
 import { Questionnaire } from "@shadcn/react/questionnaire";
 import { useMemo } from "react";
 import { Check, Ellipsis } from "lucide-react";
@@ -17,6 +18,7 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
   action?: TaskActionKind;
   onSubmit: (answers: QuestionAnswer[], skip: boolean) => void;
 }) {
+  const ko = usePinkyLanguage() === "ko";
   const prefix = `question:${checkpointKey}`;
   const [selected, setSelected] = useUpdateState<string[][]>(`${prefix}:selected`, () => questions.map(() => []));
   const [notes, setNotes] = useUpdateState<string[]>(`${prefix}:notes`, () => questions.map(() => ""));
@@ -49,18 +51,18 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
     <div className="flex shrink-0 items-center justify-between">
       <Questionnaire.Progress className="text-xs font-medium text-muted-foreground tabular-nums" />
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button type="button" size="icon-sm" variant="ghost" disabled={busy} aria-label="Question request options"><Ellipsis /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button type="button" size="icon-sm" variant="ghost" disabled={busy} aria-label={ko ? "질문 옵션" : "Question request options"}><Ellipsis /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {!last && <DropdownMenuItem disabled={!any} onSelect={submit}>Send answers so far</DropdownMenuItem>}
-          <DropdownMenuItem onSelect={() => onSubmit([], true)}>Skip entire request</DropdownMenuItem>
+          {!last && <DropdownMenuItem disabled={!any} onSelect={submit}>{ko ? "현재까지의 답변 보내기" : "Send answers so far"}</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => onSubmit([], true)}>{ko ? "모든 질문 건너뛰기" : "Skip entire request"}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-    <ScrollArea contentClassName="ps-1 pe-2.5 pb-1" viewportProps={{ "aria-label": "Question and answers", tabIndex: 0 }}>
+    <ScrollArea contentClassName="ps-1 pe-2.5 pb-1" viewportProps={{ "aria-label": ko ? "질문과 답변" : "Question and answers", tabIndex: 0 }}>
       {questions.map((q, i) => <Questionnaire.Item key={i} name={String(i)} multiple={q.multiSelect} className="min-w-0 outline-none">
         <Questionnaire.Title className="text-base leading-snug font-medium text-foreground">{q.question}</Questionnaire.Title>
         <Questionnaire.Description className="mt-2 text-sm text-muted-foreground">
-          {!q.options.length ? "Write your answer below." : q.multiSelect ? "Select all that apply." : "Choose one, or write your own answer."}
+          {!q.options.length ? (ko ? "아래에 답변을 입력해 주세요." : "Write your answer below.") : q.multiSelect ? (ko ? "해당하는 항목을 모두 선택해 주세요." : "Select all that apply.") : (ko ? "하나를 선택하거나 직접 답변해 주세요." : "Choose one, or write your own answer.")}
         </Questionnaire.Description>
         <Questionnaire.Choices className="mt-3 grid gap-2">
           {q.options.map((option, index) => <Questionnaire.Choice key={index} value={option.label} disabled={busy}
@@ -85,7 +87,7 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
               {option.description && <span className="mt-0.5 block text-muted-foreground">{option.description}</span>}
             </Questionnaire.ChoiceLabel>
           </Questionnaire.Choice>)}
-          <Textarea rows={1} aria-label="Written answer or additional context" placeholder="Write an answer or add context…"
+          <Textarea rows={1} aria-label={ko ? "직접 작성한 답변 또는 추가 설명" : "Written answer or additional context"} placeholder={ko ? "답변이나 추가 설명을 입력하세요…" : "Write an answer or add context…"}
             className="field-sizing-content max-h-24 min-h-8 resize-none rounded-xl border-input bg-background py-1" disabled={busy} value={notes[i] ?? ""}
             onChange={event => {
               const value = event.target.value;
@@ -95,15 +97,15 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
       </Questionnaire.Item>)}
     </ScrollArea>
     <div className="flex min-h-11 shrink-0 items-center gap-2 [&_button]:relative [&_button]:h-8 [&_button]:rounded-xl [&_button]:after:absolute [&_button]:after:-inset-y-1.5 [&_button]:after:inset-x-0">
-      <Questionnaire.Previous render={<Button variant="outline" />} aria-label="Previous question" disabled={busy} />
+      <Questionnaire.Previous render={<Button variant="outline" />} aria-label={ko ? "이전 질문" : "Previous question"} disabled={busy}>{ko ? "이전" : undefined}</Questionnaire.Previous>
       <div className="flex-1" />
-      {!last && !answered[current] && <Questionnaire.Skip render={<Button variant="outline" />} disabled={busy} />}
-      <Questionnaire.Next render={<Button />} aria-label="Next question" disabled={busy || !answered[current]}
-        onClick={event => { event.preventDefault(); setPage(current + 1); }} />
+      {!last && !answered[current] && <Questionnaire.Skip render={<Button variant="outline" />} disabled={busy}>{ko ? "건너뛰기" : undefined}</Questionnaire.Skip>}
+      <Questionnaire.Next render={<Button />} aria-label={ko ? "다음 질문" : "Next question"} disabled={busy || !answered[current]}
+        onClick={event => { event.preventDefault(); setPage(current + 1); }}>{ko ? "다음" : undefined}</Questionnaire.Next>
       <Questionnaire.Submit render={<Button />} disabled={busy || !any}>
-        {action === "answer" && <Spinner />}Send answers
+        {action === "answer" && <Spinner />}{ko ? "답변 보내기" : "Send answers"}
       </Questionnaire.Submit>
     </div>
-    {action === "skipQuestion" && <span role="status" className="text-xs text-muted-foreground">Skipping questions…</span>}
+    {action === "skipQuestion" && <span role="status" className="text-xs text-muted-foreground">{ko ? "질문을 건너뛰는 중…" : "Skipping questions…"}</span>}
   </Questionnaire.Root>;
 }

@@ -1,3 +1,4 @@
+import { usePinkyLanguage } from "../pinky-language";
 import { PinkyChatActions } from "./PinkyQuickReply";
 import { ChevronDown, ShieldCheck, Terminal, X } from "lucide-react";
 import { useContext, useState } from "react";
@@ -17,23 +18,26 @@ export interface ApprovalControls {
   onDecision: (decision: "approve" | "deny") => void;
 }
 
-function requestedAction(request: Record<string, unknown>, prompt = false) {
+function requestedAction(request: Record<string, unknown>, prompt = false, ko = false) {
   const input = request.input && typeof request.input === "object" ? request.input as Record<string, unknown> : request;
   const command = Array.isArray(input.command) ? input.command.join(" ") : input.command;
   if (typeof command === "string" && command) {
-    return { command, title: <>{prompt && "Run "}<code className="text-xs whitespace-pre-wrap">{command}</code>{prompt && "?"}</> };
+    return { command, title: <>{prompt && !ko && "Run "}<code className="text-xs whitespace-pre-wrap">{command}</code>{prompt && (ko ? " 실행을 허용할까요?" : "?")}</> };
   }
   const path = [input.file_path, input.path].find(value => typeof value === "string" && value.length);
-  const tool = typeof request.tool === "string" ? request.tool : "Requested action";
+  const tool = typeof request.tool === "string" ? request.tool : (ko ? "요청한 작업" : "Requested action");
   return { title: <>{tool}{typeof path === "string" && <> · <code className="whitespace-pre-wrap">{path}</code></>}</> };
 }
 
 export function ApprovalRequest({ payload, full, expanded, onToggle, decision }: {
   payload: Record<string, unknown>; full: string; expanded?: boolean; onToggle?: () => void; decision?: "approve" | "deny";
 }) {
+  const korean = usePinkyLanguage() === "ko";
   const [localOpen, setLocalOpen] = useState(false);
   if (useContext(PinkyChatActions)) return <p className="mb-2 px-2 text-sm text-muted-foreground">
-    {decision === "approve" ? "Permission granted" : decision === "deny" ? "Permission denied" : "Permission requested"}
+    {decision === "approve" ? (korean ? "권한을 허용했어요" : "Permission granted")
+      : decision === "deny" ? (korean ? "권한을 거부했어요" : "Permission denied")
+      : (korean ? "권한 요청" : "Permission requested")}
   </p>;
   const Icon = decision === "deny" ? X : ShieldCheck;
   return <Trace className="mb-3 font-sans">
@@ -49,31 +53,34 @@ export function ApprovalRequest({ payload, full, expanded, onToggle, decision }:
 }
 
 function RequestDetails({ full, command }: { full: string; command?: string }) {
+  const ko = usePinkyLanguage() === "ko";
   const data = <pre className="p-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{full}</pre>;
-  return <ScrollArea className="max-h-48 rounded-lg bg-muted" viewportProps={{ tabIndex: 0, "aria-label": "Request details", className: "overscroll-auto" }}>
+  return <ScrollArea className="max-h-48 rounded-lg bg-muted" viewportProps={{ tabIndex: 0, "aria-label": ko ? "요청 세부 정보" : "Request details", className: "overscroll-auto" }}>
     {command ? <>
       <pre className="p-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{command}</pre>
-      <details><summary className="w-fit cursor-pointer p-2 text-xs">Request data</summary>{data}</details>
+      <details><summary className="w-fit cursor-pointer p-2 text-xs">{ko ? "요청 데이터" : "Request data"}</summary>{data}</details>
     </> : data}
   </ScrollArea>;
 }
 
 export function ApprovalCard({ busy, action, request, onDecision }: ApprovalControls) {
+  const ko = usePinkyLanguage() === "ko";
+  const permissionNeeded = ko ? "권한이 필요해요" : "Permission needed";
   const [expanded, setExpanded] = useState(false);
   const sending = action === "approve" || action === "deny";
-  const preview = request && requestedAction({ ...request }, true);
+  const preview = request && requestedAction({ ...request }, true, ko);
   return <Collapsible open={expanded} onOpenChange={setExpanded} className="@container">
-    <Item variant="outline" size="xs" data-approval-card aria-label="Permission needed" aria-busy={busy} tabIndex={-1}
+    <Item variant="outline" size="xs" data-approval-card aria-label={permissionNeeded} aria-busy={busy} tabIndex={-1}
       className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] font-sans @lg:grid-cols-[auto_minmax(0,1fr)_auto]">
       <ItemMedia variant="icon" className="self-start"><Terminal aria-hidden /></ItemMedia>
       <ItemContent className="min-w-0">
         <ItemTitle className="w-full whitespace-pre-wrap wrap-anywhere line-clamp-3">
-          {preview?.title ?? "Permission needed"}
+          {preview?.title ?? permissionNeeded}
         </ItemTitle>
         {request?.reason && <ItemDescription className="wrap-anywhere">{request.reason}</ItemDescription>}
         {request && <CollapsibleTrigger asChild>
           <Button type="button" variant="link" size="sm" className="self-start px-0">
-            {expanded ? "Hide details" : preview?.command ? "View full command" : "View full request"}
+            {expanded ? (ko ? "세부 정보 접기" : "Hide details") : preview?.command ? (ko ? "명령 전체 보기" : "View full command") : (ko ? "요청 전체 보기" : "View full request")}
             <ChevronDown data-icon="inline-end" className="group-aria-expanded/button:rotate-180" />
           </Button>
         </CollapsibleTrigger>}
@@ -82,10 +89,10 @@ export function ApprovalCard({ busy, action, request, onDecision }: ApprovalCont
         <RequestDetails command={preview?.command} full={JSON.stringify(request, null, 2)} />
       </CollapsibleContent>}
       <ItemActions className="col-span-full justify-end @lg:col-span-1 @lg:col-start-3 @lg:row-start-1">
-        <Button variant="outline" disabled={busy} onClick={() => onDecision("deny")}>Deny</Button>
-        <Button disabled={busy} onClick={() => onDecision("approve")}>{request?.tool === "permissions" ? "Allow for this turn" : "Allow once"}</Button>
+        <Button variant="outline" disabled={busy} onClick={() => onDecision("deny")}>{ko ? "거부" : "Deny"}</Button>
+        <Button disabled={busy} onClick={() => onDecision("approve")}>{request?.tool === "permissions" ? (ko ? "이번 응답 동안 허용" : "Allow for this turn") : (ko ? "한 번 허용" : "Allow once")}</Button>
       </ItemActions>
-      {sending && <div role="status" className="col-span-full flex items-center gap-2 text-xs text-muted-foreground"><Spinner />{action === "approve" ? "Approving…" : "Denying…"}</div>}
+      {sending && <div role="status" className="col-span-full flex items-center gap-2 text-xs text-muted-foreground"><Spinner />{action === "approve" ? (ko ? "허용 중…" : "Approving…") : (ko ? "거부 중…" : "Denying…")}</div>}
     </Item>
   </Collapsible>;
 }
