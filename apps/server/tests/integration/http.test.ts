@@ -2199,6 +2199,11 @@ test("Pinky remembers a user's reply language across rooms and keeps a late tool
   } finally { await client.close(); }
 });
 
+async function pinkyAnswers(service: TaskService, id: string) {
+  const page = await service.conversationPage(id);
+  return page.transcript!.flatMap(row => row.type === "message" && row.item.kind === "assistant_text" ? [row.item] : []);
+}
+
 test("Pinky acknowledges slow work once and reports its own outcome while a queued request starts", async t => {
   let finish!: (result: { is_error: boolean; result?: string }) => void;
   const backend: RunnerBackend = { listLive: async () => [], agentRunner: () => ({ agent: "codex", start(args, emit) {
@@ -2216,13 +2221,12 @@ test("Pinky acknowledges slow work once and reports its own outcome while a queu
   const pushes = t.mock.method(f.push, "notify", () => {});
   const room = service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Review the draft" });
   const runId = service.getTask(room.taskId).messageQueue!.runId;
-  const messages = () => service.conversationPage(room.taskId).transcript!.flatMap(row =>
-    row.type === "message" && row.item.kind === "assistant_text" ? [row.item] : []);
+  const messages = () => pinkyAnswers(service, room.taskId);
   t.mock.timers.tick(4_999);
-  assert.equal(messages().length, 0);
+  assert.equal((await messages()).length, 0);
   t.mock.timers.tick(10_001);
-  const [ack] = messages();
-  assert.equal(messages().length, 1);
+  const [ack] = await messages();
+  assert.equal((await messages()).length, 1);
   assert.match(ack.text, /마치면/);
   assert.equal(ack.replyTo?.text, "Review the draft");
   assert.equal(pushes.mock.callCount(), 0);
@@ -2231,7 +2235,7 @@ test("Pinky acknowledges slow work once and reports its own outcome while a queu
   finish({ is_error: false, result: "The draft is ready." });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(service.getTask(room.taskId).status, "running");
-  assert.deepEqual(messages().map(m => [m.text, m.replyTo?.key]), [[ack.text, ack.replyTo?.key], ["The draft is ready.", ack.replyTo?.key]]);
+  assert.deepEqual((await messages()).map(m => [m.text, m.replyTo?.key]), [[ack.text, ack.replyTo?.key], ["The draft is ready.", ack.replyTo?.key]]);
   assert.deepEqual(pushes.mock.calls.map(call => call.arguments[0]), [
     { title: "Pinky", tag: "pinky-run:" + runId, body: "요청하신 작업을 마쳤어요.", taskId: room.taskId, url: "/#/pinky/" + room.taskId },
   ]);
@@ -2239,15 +2243,15 @@ test("Pinky acknowledges slow work once and reports its own outcome while a queu
   t.mock.timers.tick(5_000);
   finish({ is_error: true });
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(messages().at(-1)?.text, "요청하신 작업을 마치지 못했어요.");
-  assert.equal(messages().at(-1)?.replyTo?.text, "Check the revision");
-  assert.equal(pushes.mock.calls.at(-1)?.arguments[0].body, messages().at(-1)?.text);
+  assert.equal((await messages()).at(-1)?.text, "요청하신 작업을 마치지 못했어요.");
+  assert.equal((await messages()).at(-1)?.replyTo?.text, "Check the revision");
+  assert.equal(pushes.mock.calls.at(-1)?.arguments[0]?.body, (await messages()).at(-1)?.text);
 
   const quick = service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Hello" });
   finish({ is_error: false, result: "Hi!" });
   await new Promise(resolve => setImmediate(resolve));
   t.mock.timers.tick(5_000);
-  const quickReplies = service.conversationPage(quick.taskId).transcript!.filter(row => row.type === "message" && row.item.kind === "assistant_text");
+  const quickReplies = await pinkyAnswers(service, quick.taskId);
   assert.equal(quickReplies.length, 1);
   assert.deepEqual(f.service.listTasks(), []);
 });
@@ -2274,29 +2278,28 @@ test("Pinky recovers an acknowledged run without repeating its promise or report
   let owner = await open();
   try {
     const room = owner.service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Review the draft" });
-    const notes = () => owner.service.conversationPage(room.taskId).transcript!.flatMap(row =>
-      row.type === "message" && row.item.kind === "assistant_text" ? [row.item.text] : []);
+    const notes = async () => (await pinkyAnswers(owner.service, room.taskId)).map(item => item.text);
     t.mock.timers.tick(5_000);
-    assert.equal(notes().length, 1);
+    assert.equal((await notes()).length, 1);
     await owner.resources.close();
     live = [room.taskId];
     owner = await open();
     t.mock.timers.tick(5_000);
-    assert.equal(notes().length, 1);
+    assert.equal((await notes()).length, 1);
     finish();
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(notes().length, 2);
-    assert.match(notes()[1], /finished/);
+    assert.equal((await notes()).length, 2);
+    assert.match((await notes())[1], /finished/);
     owner.service.submitMessage(room.taskId, { mode: "send", expectedRunId: null, clientMessageId: crypto.randomUUID(), text: "Review the next draft" });
     t.mock.timers.tick(5_000);
     await owner.resources.close();
     live = [];
     owner = await open();
-    assert.match(notes().at(-1)!, /before I could confirm/);
+    assert.match((await notes()).at(-1)!, /before I could confirm/);
     assert.equal(pushes.mock.callCount(), 2);
     await owner.resources.close();
     owner = await open();
-    assert.equal(notes().length, 4);
+    assert.equal((await notes()).length, 4);
     assert.equal(pushes.mock.callCount(), 2);
   } finally { await owner.resources.close(); }
 });
