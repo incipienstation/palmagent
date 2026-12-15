@@ -1,6 +1,6 @@
 import { createContext, useContext, type MouseEventHandler, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
-import { Gamepad2, PanelLeftClose, Settings, SquarePen, type LucideIcon } from "lucide-react";
+import { Gamepad2, PanelLeftClose, PanelLeftOpen, Settings, SquarePen, type LucideIcon } from "lucide-react";
 import { NavigationList } from "./NavigationSection";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
@@ -32,18 +32,22 @@ function RailButton({ label, icon: Icon, active, attention, onClick }: Destinati
   </Tooltip>;
 }
 
-export function DesktopNavigation({ destinations, logo, collapseRef, settingsRef, onCollapse, onSettings, newAction, onArcade, children }: {
-  destinations: Destination[]; logo: ReactNode; collapseRef: Ref<HTMLButtonElement>; settingsRef: Ref<HTMLButtonElement>;
-  onCollapse(): void; onSettings(trigger: HTMLButtonElement): void;
+export function DesktopNavigation({ destinations, logo, expanded, toggleRef, settingsRef, onToggle, onSettings, newAction, onArcade, children }: {
+  destinations: Destination[]; logo: ReactNode; expanded: boolean; toggleRef: Ref<HTMLButtonElement>; settingsRef: Ref<HTMLButtonElement>;
+  onToggle(): void; onSettings(trigger: HTMLButtonElement): void;
   newAction?: { label: string; onClick(): void }; onArcade?: MouseEventHandler<HTMLButtonElement>; children: ReactNode;
 }) {
   const title = destinations.find(item => item.active)?.label ?? "Tasks";
-  const collapse = <Button ref={collapseRef} variant="ghost" size="icon" className="rounded-xl" aria-label="Collapse navigation"
-    title="Collapse navigation" onClick={onCollapse}><PanelLeftClose className="size-4.5" /></Button>;
+  const panel = expanded && children;
+  const collapsed = children && !expanded;
+  const label = expanded ? "Collapse navigation" : "Open navigation";
+  const ToggleIcon = expanded ? PanelLeftClose : PanelLeftOpen;
+  const toggle = <Button ref={toggleRef} variant="ghost" size="icon" className="rounded-xl" aria-label={label}
+    title={label} aria-expanded={expanded} onClick={onToggle}><ToggleIcon className="size-4.5" /></Button>;
   return <aside data-app-navigation aria-label="Space navigation"
-    className={cn("group/dock flex h-full shrink-0 bg-card/45 pt-[var(--safe-top)] pb-[var(--safe-bottom)]", children && "w-66 border-r lg:w-80")}>
+    className={cn("group/dock flex h-full shrink-0 bg-card/45 pt-[var(--safe-top)] pb-[var(--safe-bottom)]", panel && "w-66 border-r lg:w-80")}>
     <div className="flex w-14 shrink-0 flex-col items-center border-r">
-      <div className="flex h-14 shrink-0 items-center" title={children ? "Palmagent" : undefined}>{children ? logo : collapse}</div>
+      <div className="flex h-14 shrink-0 items-center" title={collapsed ? undefined : "Palmagent"}>{collapsed ? toggle : logo}</div>
       <ScrollArea className="w-full flex-1">
         <nav aria-label="Main navigation" className="flex flex-col items-center gap-1 py-1">
           {destinations.map(item => <RailButton key={item.label} {...item} />)}
@@ -53,15 +57,15 @@ export function DesktopNavigation({ destinations, logo, collapseRef, settingsRef
       <Button ref={settingsRef} variant="ghost" size="icon-lg" className="my-2 rounded-xl" title="Settings" aria-label="Settings"
         onClick={event => onSettings(event.currentTarget)}><Settings /></Button>
     </div>
-    {children && <div className="flex min-w-0 flex-1 flex-col">
+    {panel && <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex h-14 shrink-0 items-center gap-1 pr-2 pl-4">
         <span className="min-w-0 flex-1 truncate text-base font-semibold">{title}</span>
         {newAction && <Button variant="ghost" size="icon" className="rounded-xl"
           aria-label={newAction.label} title={newAction.label}
           onClick={newAction.onClick}><SquarePen className="size-4.5" /></Button>}
-        {collapse}
+        {toggle}
       </div>
-      {children}
+      {panel}
     </div>}
   </aside>;
 }

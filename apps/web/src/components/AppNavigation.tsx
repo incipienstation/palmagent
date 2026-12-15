@@ -58,7 +58,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   const switching = useSessionSwitching(desktop && !inPinky && (route.name === "new" || route.name === "task"), sidebar === "open", activeId);
   const desktopSidebar = desktop && (sidebar === "open" || switching.temporary);
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  const collapseButton = useRef<HTMLButtonElement>(null);
+  const toggleButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const focusNavigation = useRef(false);
   useLayoutEffect(() => {
@@ -75,7 +75,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   useLayoutEffect(() => {
     if (!focusNavigation.current) return;
     focusNavigation.current = false;
-    const target = desktopSidebar ? collapseButton.current : visibleNavigationTrigger();
+    const target = desktop ? toggleButton.current ?? settingsButton.current : visibleNavigationTrigger();
     target?.focus({ preventScroll: true });
   }, [desktop, desktopSidebar]);
   const { enabled: arcadeMode } = useArcadeMode();
@@ -120,11 +120,8 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   const sessions = { ...groups, activeId, repos, loading };
   const openNavigation = useCallback((element: HTMLButtonElement) => {
     trigger.current = element;
-    if (desktop) {
-      focusNavigation.current = true;
-      setSidebar("open");
-    } else setOpen(true);
-  }, [desktop, setSidebar]);
+    setOpen(true);
+  }, []);
   const openGame = useCallback((element: HTMLButtonElement) => {
     trigger.current = element;
     newGameConversation.current = false;
@@ -134,8 +131,8 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
     openNavigation, desktop, desktopSidebar, spacesPath, openGame: arcadeMode ? openGame : undefined,
   }), [openNavigation, desktop, desktopSidebar, spacesPath, arcadeMode, openGame]);
   const restoreFocus = () => {
-    const desktopTarget = trigger.current?.getAttribute("aria-label") === "Settings" ? settingsButton.current : collapseButton.current;
-    const target = trigger.current?.getClientRects().length ? trigger.current : desktopSidebar ? desktopTarget : visibleNavigationTrigger();
+    const desktopTarget = trigger.current?.getAttribute("aria-label") === "Settings" ? settingsButton.current : toggleButton.current ?? settingsButton.current;
+    const target = trigger.current?.getClientRects().length ? trigger.current : desktop ? desktopTarget : visibleNavigationTrigger();
     target?.focus();
   };
   const go = (path: string) => { setOpen(false); navigate(path); };
@@ -193,8 +190,12 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   const logo = <span aria-hidden="true" className="size-6 shrink-0 bg-primary" style={{ mask: "url('/logo.svg') center / contain no-repeat" }} />;
   return <NavigationContext.Provider value={context}>
     <div className="flex h-full">
-      {desktopSidebar && <DesktopNavigation destinations={destinations} logo={logo} collapseRef={collapseButton} settingsRef={settingsButton}
-        onCollapse={() => { switching.cancel(); focusNavigation.current = true; setSidebar("closed"); }}
+      {desktop && <DesktopNavigation destinations={destinations} logo={logo} expanded={desktopSidebar} toggleRef={toggleButton} settingsRef={settingsButton}
+        onToggle={() => {
+          if (desktopSidebar) switching.cancel();
+          focusNavigation.current = true;
+          setSidebar(desktopSidebar ? "closed" : "open");
+        }}
         onSettings={element => { trigger.current = element; setSettingsOpen(true); }}
         newAction={newAction} onArcade={arcadeMode ? event => openGame(event.currentTarget) : undefined}>
         {route.name === "inbox" || route.name === "spaces" && (route.all || loading || !repos.size) ? null : route.name === "routines" || route.name === "terminals" || route.name === "usage" ?
