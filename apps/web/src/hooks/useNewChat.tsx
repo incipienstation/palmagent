@@ -1,5 +1,6 @@
 import { usePinkyLanguage } from "../pinky-language";
 import { isPinkyReminderCommand, parsePinkyReminderCommand } from "../pinky-reminder-command";
+import { selectedBrain } from "../pinky-preference";
 import { pinkyDevice } from "../push";
 import { PINKY_WORKSPACE_ID, taskAccount } from "@palmagent/shared";
 import { TaskAccountPicker } from "../components/TaskAccountPicker";
@@ -220,7 +221,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         return;
       }
       if (pinky && !saved) {
-        const device = await pinkyDevice();
+        const device = await pinkyDevice(selectedBrain());
         if (reminder) reminder.endpoint = device.endpoint;
         else next.request.pinkyDevice = device;
         setSubmission(current => ({ ...next, status: "sending", stop: current?.stop }));
