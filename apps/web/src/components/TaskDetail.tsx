@@ -196,7 +196,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             settingsDisabled={creating ? !!(newChat.composer.busy || newChat.composer.disabled) : !!(settingsReadOnly || !composeMode || busy)}
             busy={creating ? !!newChat.composer.busy : busy} />
         </PinkyRoomHeader> : <AppBar title={heading} conn={creating ? undefined : conn} conversation>
-          {navigation?.openGame && !navigation.desktopSidebar && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
+          {navigation?.openGame && !navigation.desktop && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
           {navigation?.desktop && <Button variant="ghost" className="rounded-full" title="All tasks, including archived"
             onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo data-icon="inline-start" />All tasks</Button>}
           {!navigation?.desktopSidebar && (!creating || !navigation?.desktop) && <IconButton className="pointer-events-auto touch-pan-y" aria-label="New task" title="New task" onClick={() => {

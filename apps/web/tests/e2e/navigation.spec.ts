@@ -133,9 +133,14 @@ test.describe("desktop navigation", () => {
     expect(actions.x).toBeGreaterThan(bounds.x + bounds.width / 2);
     await captureForReview(page, "desktop-navigation-open.png");
     await sidebar.getByRole("button", { name: "Collapse navigation" }).click();
-    const menu = page.getByRole("button", { name: "Open navigation" });
+    const menu = sidebar.getByRole("button", { name: "Open navigation" });
+    const sessions = sidebar.getByRole("searchbox", { name: "Search sessions" });
     await expect(menu).toBeFocused();
-    await expect(sidebar).toHaveCount(0);
+    await expect(sessions).toHaveCount(0);
+    await expect(sidebar.getByRole("button", { name: "Tasks", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(sidebar.getByRole("button", { name: "Settings" })).toBeInViewport();
+    expect((await sidebar.boundingBox())!.width).toBeLessThan(rail.width);
+    await captureForReview(page, "desktop-navigation-collapsed.png");
     await expect(page.getByRole("button", { name: "New task", exact: true })).toBeVisible();
     await menu.press("Enter");
     await expect(sidebar.getByRole("button", { name: "Collapse navigation" })).toBeFocused();
@@ -163,10 +168,14 @@ test.describe("desktop navigation", () => {
     await sidebar.getByRole("button", { name: "Collapse navigation" }).click();
     await page.reload();
     await expect(menu).toBeVisible();
-    await expect(sidebar).toHaveCount(0);
+    await expect(sessions).toHaveCount(0);
+    await sidebar.getByRole("button", { name: "Agents", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Agents", exact: true })).toBeVisible();
+    await expect(menu).toBeVisible();
+    await sidebar.getByRole("button", { name: "Tasks", exact: true }).click();
     await menu.click();
     await page.reload();
-    await expect(sidebar).toBeVisible();
+    await expect(sessions).toBeVisible();
     await assertViewportLocked(page);
     await page.setViewportSize({ width: 1024, height: 320 });
     for (const name of ["Collapse navigation", "New task", "Settings"]) {
@@ -248,7 +257,7 @@ test.describe("desktop navigation", () => {
     await expect.poll(() => viewport.evaluate(el => el.scrollTop)).toBe(500);
     await search.press("Escape");
     await expect(message).toBeFocused();
-    await expect(dock).toHaveCount(0);
+    await expect(search).toHaveCount(0);
     await page.getByRole("button", { name: "Open navigation" }).click();
     await message.press("Control+k");
     await expect(search).toBeFocused();
@@ -264,7 +273,7 @@ test.describe("desktop navigation", () => {
     await message.press("Control+k");
     await search.fill("QA harness");
     await search.press("Enter");
-    await expect(dock).toHaveCount(0);
+    await expect(search).toHaveCount(0);
     await expect(message).toBeFocused();
     await expect(message).toHaveValue("Keep this draft");
   });
@@ -283,8 +292,8 @@ test.describe("desktop navigation", () => {
     await expect(page.getByRole("dialog", { name: "Palmagent", exact: true })).toBeVisible();
     await page.setViewportSize({ width: 768, height: 900 });
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(sidebar).toHaveCount(0);
-    await expect(menu).toBeFocused();
+    await expect(sidebar.getByRole("button", { name: "Open navigation" })).toBeFocused();
+    await expect(sidebar.getByRole("searchbox")).toHaveCount(0);
     await expect(message).toHaveValue(draft);
     await message.press("End");
     await message.pressSequentially(" and editing");
