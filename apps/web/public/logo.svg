@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PalmAgent">
-  <style>:root { color: #0f766e; } @media (prefers-color-scheme: dark) { :root { color: #5eead4; } }</style>
+  <style>:root { color: #0f766e; } @media (prefers-color-scheme: dark) { :root { color: #75e2cf; } }</style>
   <g fill="currentColor">
     <rect x="10.5" y="22.5" width="7" height="24.5" rx="3.5"/>
     <rect x="19.5" y="15.5" width="7" height="31.5" rx="3.5"/>

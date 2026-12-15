@@ -37,8 +37,14 @@ const strength: Record<Tone, number> = {
   38: 0.52, 32: 0.32, 28: 0.26, 24: 0.21, 20: 0.17, 17: 0.13,
 };
 
-const tealChroma: Partial<Record<Tone, number>> = {
-  93: 0.057, 88: 0.109, 80: 0.128, 47: 0.078, 38: 0.059,
+// Keep bright teals in balance with neighboring hues on dark surfaces.
+// Steps 91 and 85 come from the shared brand colors above.
+const tealAdjustments: Partial<Record<Tone, { lightness?: number; chroma: number }>> = {
+  93: { lightness: 92.5, chroma: 0.043 },
+  88: { lightness: 86.73, chroma: 0.087 },
+  80: { lightness: 79.1, chroma: 0.115 },
+  47: { chroma: 0.078 },
+  38: { chroma: 0.059 },
 };
 
 // Reduce only chroma until the swatch fits sRGB. Clipping the output RGB
@@ -63,9 +69,10 @@ function swatch(family: Family, tone: Tone) {
   let targetLightness: number = tone;
   let targetChroma = families[family].peak * strength[tone];
   if (family === "teal") {
-    // Fill the intervals between the more saturated brand highlights.
     if (tone >= 80) hue = 181;
-    targetChroma = tealChroma[tone] ?? targetChroma;
+    const adjustment = tealAdjustments[tone];
+    targetLightness = adjustment?.lightness ?? tone;
+    targetChroma = adjustment?.chroma ?? targetChroma;
   }
   if (family === "amber") {
     // Keep tints airy, move brown-looking ink toward orange, and lift gold

@@ -8,11 +8,11 @@
     "chrome": "#ffffff"
   },
   "dark": {
-    "primary": "#5eead4",
+    "primary": "#75e2cf",
     "primary-foreground": "#042f2e",
-    "primary-active": "#99f6e4",
+    "primary-active": "#acede0",
     "accent": "#123b37",
-    "accent-foreground": "#99f6e4",
+    "accent-foreground": "#acede0",
     "chrome": "#101010"
   }
 }
