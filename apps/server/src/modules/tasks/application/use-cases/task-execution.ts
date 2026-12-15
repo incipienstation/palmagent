@@ -23,7 +23,8 @@ function observation(event: RawEvent): TurnObservation {
 }
 
 interface TaskExecutionEffects {
-  pinkyTurnSource(id: string, messageId?: string): PinkyReplyTarget | undefined;
+  watchPinkyTurn?(task: TaskState, runId: string, source: PinkyReplyTarget, ready: () => boolean): (() => void) | undefined;
+  pinkyTurnSource(id: string, messageId?: string, recoveringRun?: string): PinkyReplyTarget | undefined;
   pinkyContext(task: TaskState, before: number | undefined, runId: string, device?: import("@palmagent/shared").PinkyDevice): PinkyContext;
   restarting?(taskId: string): boolean;
   startRetained?(task: TaskState, runId: string): void;
@@ -40,6 +41,8 @@ interface ActiveTurn {
   runId: string | null;
   baseline: number;
   replyTo?: PinkyReplyTarget;
+  cancelWatch?: () => void;
+  answering?: boolean;
   previousText?: boolean;
   previousMessageId?: string;
   evidence: TurnEvidence;
@@ -60,6 +63,7 @@ export class TaskExecution {
 
   close(): void {
     this.closed = true;
+    for (const turn of this.turns.values()) turn.cancelWatch?.();
     this.turns.clear();
     // View shutdown must not settle a retained execution or consume its replay.
   }
@@ -128,7 +132,7 @@ export class TaskExecution {
   reattach(task: TaskState): void {
     if (this.closed) return;
     const state = this.messages.state(task.taskId);
-    const turn = this.track(task, state.runId, this.db.getTaskRawSeq(task.taskId), state.initialMessageId);
+    const turn = this.track(task, state.runId, this.db.getTaskRawSeq(task.taskId), state.initialMessageId, state.runId ?? undefined);
     let handle: RunHandle;
     try {
       handle = this.backend.agentRunner(task.agent).start({
@@ -146,8 +150,8 @@ export class TaskExecution {
     this.onDone(turn, handle);
   }
 
-  private track(task: TaskState, runId: string | null, baseline: number, messageId?: string): ActiveTurn {
-    const turn = { task, runId, baseline, replyTo: task.origin === "pinky" ? this.effects.pinkyTurnSource(task.taskId, messageId) : undefined, ticket: this.native?.track(task.taskId, runId, baseline), reserved: false, sessionMismatch: false,
+  private track(task: TaskState, runId: string | null, baseline: number, messageId?: string, recoveringRun?: string): ActiveTurn {
+    const turn = { task, runId, baseline, replyTo: task.origin === "pinky" ? this.effects.pinkyTurnSource(task.taskId, messageId, recoveringRun) : undefined, ticket: this.native?.track(task.taskId, runId, baseline), reserved: false, sessionMismatch: false,
       evidence: { sawResult: false, lastResultError: false, errored: false } };
     this.turns.set(task.taskId, turn);
     return turn;
@@ -184,6 +188,10 @@ export class TaskExecution {
     }
     if (!disposition || mismatch) observeTurn(turn.evidence, event);
     const replayed = disposition && !mismatch ? disposition === "replay" : rawSeq !== undefined && rawSeq <= turn.baseline;
+    if (turn.replyTo) {
+      if (event.kind === "assistant_text" && event.payload.text.trim()) turn.answering = event.payload.phase !== "progress";
+      if (event.kind === "tool_call") turn.answering = false;
+    }
     if (turn.replyTo && (event.kind === "assistant_text" || event.kind === "result") && event.payload && typeof event.payload === "object") {
       // Consecutive text deltas are folded into one bubble; keep the quote on its first delta.
       const id = event.kind === "assistant_text" ? event.payload.messageId : undefined;
@@ -195,7 +203,12 @@ export class TaskExecution {
     this.effects.event(task, event, rawSeq, replayed);
   }
   private onDone(turn: ActiveTurn, handle: RunHandle): void {
+    if (turn.replyTo && turn.runId) {
+      turn.cancelWatch = this.effects.watchPinkyTurn?.(turn.task, turn.runId, turn.replyTo, () =>
+        this.current(turn) && turn.task.status === "running" && !turn.answering && !turn.evidence.sawResult && !turn.sessionMismatch);
+    }
     const finish = () => {
+      turn.cancelWatch?.();
       if (!this.current(turn) || this.supervisor.get(turn.task.taskId) !== handle) return;
       this.turns.delete(turn.task.taskId);
       this.supervisor.release(turn.task.taskId);

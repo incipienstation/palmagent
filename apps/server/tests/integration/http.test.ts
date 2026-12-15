@@ -2199,6 +2199,108 @@ test("Pinky remembers a user's reply language across rooms and keeps a late tool
   } finally { await client.close(); }
 });
 
+test("Pinky acknowledges slow work once and reports its own outcome while a queued request starts", async t => {
+  let finish!: (result: { is_error: boolean; result?: string }) => void;
+  const backend: RunnerBackend = { listLive: async () => [], agentRunner: () => ({ agent: "codex", start(args, emit) {
+    const done = new Promise<void>(resolve => { finish = result => {
+      emit({ taskId: args.taskId, kind: "result", payload: result });
+      resolve();
+    }; });
+    return { done, cancel() {}, steer: () => false, interrupt: () => false, approve: () => false, answer: () => false };
+  } }) };
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture(t, false, { withPinky: true }, backend);
+  const service = f.pinky!.service;
+  await service.init();
+  service.setPinkyLanguage("ko");
+  const pushes = t.mock.method(f.push, "notify", () => {});
+  const room = service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Review the draft" });
+  const runId = service.getTask(room.taskId).messageQueue!.runId;
+  const messages = () => service.conversationPage(room.taskId).transcript!.flatMap(row =>
+    row.type === "message" && row.item.kind === "assistant_text" ? [row.item] : []);
+  t.mock.timers.tick(4_999);
+  assert.equal(messages().length, 0);
+  t.mock.timers.tick(10_001);
+  const [ack] = messages();
+  assert.equal(messages().length, 1);
+  assert.match(ack.text, /마치면/);
+  assert.equal(ack.replyTo?.text, "Review the draft");
+  assert.equal(pushes.mock.callCount(), 0);
+
+  service.submitMessage(room.taskId, { mode: "queue", expectedRunId: service.getTask(room.taskId).messageQueue!.runId, clientMessageId: crypto.randomUUID(), text: "Check the revision" });
+  finish({ is_error: false, result: "The draft is ready." });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(service.getTask(room.taskId).status, "running");
+  assert.deepEqual(messages().map(m => [m.text, m.replyTo?.key]), [[ack.text, ack.replyTo?.key], ["The draft is ready.", ack.replyTo?.key]]);
+  assert.deepEqual(pushes.mock.calls.map(call => call.arguments[0]), [
+    { title: "Pinky", tag: "pinky-run:" + runId, body: "요청하신 작업을 마쳤어요.", taskId: room.taskId, url: "/#/pinky/" + room.taskId },
+  ]);
+
+  t.mock.timers.tick(5_000);
+  finish({ is_error: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(messages().at(-1)?.text, "요청하신 작업을 마치지 못했어요.");
+  assert.equal(messages().at(-1)?.replyTo?.text, "Check the revision");
+  assert.equal(pushes.mock.calls.at(-1)?.arguments[0].body, messages().at(-1)?.text);
+
+  const quick = service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Hello" });
+  finish({ is_error: false, result: "Hi!" });
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(5_000);
+  const quickReplies = service.conversationPage(quick.taskId).transcript!.filter(row => row.type === "message" && row.item.kind === "assistant_text");
+  assert.equal(quickReplies.length, 1);
+  assert.deepEqual(f.service.listTasks(), []);
+});
+
+test("Pinky recovers an acknowledged run without repeating its promise or reporting a lost run as finished", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = fixture(t, false);
+  const pushes = t.mock.method(f.push, "notify", () => {});
+  let live: string[] = [];
+  let finish!: () => void;
+  const backend: RunnerBackend = { listLive: async () => live, agentRunner: () => ({ agent: "codex", start(args, emit) {
+    const done = new Promise<void>(resolve => { finish = () => {
+      emit({ taskId: args.taskId, kind: "result", payload: { is_error: false } }, 1);
+      resolve();
+    }; });
+    return { done, cancel() {}, steer: () => false, interrupt: () => false, approve: () => false, answer: () => false };
+  } }) };
+  const open = async () => {
+    const resources = new ResourceScope();
+    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(1), backend, new WorktreeManager(), f.push);
+    await service.init();
+    return { service, resources };
+  };
+  let owner = await open();
+  try {
+    const room = owner.service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Review the draft" });
+    const notes = () => owner.service.conversationPage(room.taskId).transcript!.flatMap(row =>
+      row.type === "message" && row.item.kind === "assistant_text" ? [row.item.text] : []);
+    t.mock.timers.tick(5_000);
+    assert.equal(notes().length, 1);
+    await owner.resources.close();
+    live = [room.taskId];
+    owner = await open();
+    t.mock.timers.tick(5_000);
+    assert.equal(notes().length, 1);
+    finish();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(notes().length, 2);
+    assert.match(notes()[1], /finished/);
+    owner.service.submitMessage(room.taskId, { mode: "send", expectedRunId: null, clientMessageId: crypto.randomUUID(), text: "Review the next draft" });
+    t.mock.timers.tick(5_000);
+    await owner.resources.close();
+    live = [];
+    owner = await open();
+    assert.match(notes().at(-1)!, /before I could confirm/);
+    assert.equal(pushes.mock.callCount(), 2);
+    await owner.resources.close();
+    owner = await open();
+    assert.equal(notes().length, 4);
+    assert.equal(pushes.mock.callCount(), 2);
+  } finally { await owner.resources.close(); }
+});
+
 test("Pinky can clarify a reminder and save it from its next turn through the scheduling tool", async t => {
   let launch!: import("../../src/modules/agents/domain/execution.js").StartArgs;
   let finish!: (text: string) => void;

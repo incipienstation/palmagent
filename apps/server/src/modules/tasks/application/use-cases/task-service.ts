@@ -470,7 +470,20 @@ export class TaskService implements PrStatusSink {
       changed: id => this.broadcastTask(id),
     }, attachments, ids, timing, retainedTurns);
     this.execution = new TaskExecution(db, supervisor, backend, this.messages, {
-      pinkyTurnSource: (id, messageId) => {
+      watchPinkyTurn: (task, runId, source, ready) => {
+        const key = "working:" + runId;
+        if (this.db.hasSessionImport(task.taskId, "pinky-note:" + key)) return;
+        const cancel = this.timing.every(5_000, () => {
+          if (!ready() || this.stopping.has(task.taskId) || this.steerRestart.has(task.taskId)) return;
+          const copy = pinkyText[this.pinkyLanguage() ?? "en"];
+          this.postPinkyMessage(task, key, copy.working, this.timing.now(), source);
+          cancel();
+        });
+        return cancel;
+      },
+      pinkyTurnSource: (id, messageId, recoveringRun) => {
+        const background = recoveringRun && this.db.pinkyBackgroundReply(id, recoveringRun);
+        if (background) return background.replyTo;
         const key = this.db.pinkyUserMessageKey(id, messageId);
         return key ? this.pinkyReply(id, key) : undefined;
       },
@@ -586,7 +599,19 @@ export class TaskService implements PrStatusSink {
   private async recoverExecutions() {
     if (!this.retainedTurns) return recoverTaskExecutions(this.db, this.backend, this.cache, {
       reattach: task => this.execution.reattach(task),
-      recoverMessages: (id, live) => this.messages.recover(id, live),
+      recoverMessages: (id, live) => {
+        const task = this.cache.get(id);
+        if (!live && task?.origin === "pinky" && task.interrupted && !this.stopping.has(id)) {
+          const runId = this.messages.state(id).runId;
+          const background = runId && this.db.pinkyBackgroundReply(id, runId);
+          if (runId && background) {
+            const text = pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
+            if (this.postPinkyMessage(task, "outcome:" + runId, text, this.timing.now(), background.replyTo))
+              this.notifyPinkyOutcome(id, runId, text);
+          }
+        }
+        this.messages.recover(id, live);
+      },
       now: () => this.timing.now(),
     });
     try {
@@ -788,15 +813,16 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
-  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget): void {
+  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget): boolean {
     const messageId = "pinky-note:" + key;
-    if (this.db.hasSessionImport(task.taskId, messageId)) return;
+    if (this.db.hasSessionImport(task.taskId, messageId)) return false;
     const rows = this.db.importSessionEvents(task, [{ kind: "assistant_text", agent: task.agent, taskId: task.taskId,
       ts: now, payload: { text, phase: "final", messageId, ...(replyTo && { replyTo }) } }], [messageId]);
-    if (!rows.length) return;
+    if (!rows.length) return false;
     task.lastActivityAt = now;
     this.publishReplyEvents(task, rows);
     this.broadcastTask(task.taskId);
+    return true;
   }
 
   setPinkyCheckIns(id: string, enabled: boolean): TaskState {
@@ -1836,13 +1862,22 @@ export class TaskService implements PrStatusSink {
       this.messages.finish(task.taskId, true, false, "Context compaction was stopped.");
       return;
     }
-    const compacting = this.messages.state(task.taskId).compaction?.status === "running";
+    const state = this.messages.state(task.taskId);
+    const compacting = state.compaction?.status === "running";
+    const background = task.origin === "pinky" && state.runId && !steerRestart
+      ? this.db.pinkyBackgroundReply(task.taskId, state.runId) : undefined;
     const failed = evidence.failed ?? turnFailed(evidence, compacting, steerRestart);
     const now = Date.now(), status = failed ? "failed" : "idle";
     if (compacting && !failed) this.db.prepareConversation(task.taskId);
+    const outcomeKind = failed ? "failed" : evidence.sawResult || background?.answered ? "finished" : "unconfirmed";
+    const outcome = background && pinkyText[this.pinkyLanguage() ?? "en"][outcomeKind];
     const commit = () => {
       this.metadata.setTaskStatus(task.taskId, status, task.interrupted, now);
       this.messages.finish(task.taskId, failed, false, evidence.failureMessage, false);
+      if (background && outcome && (failed || !background.answered)) return this.db.appendAgentEvents(task.taskId, [{
+        taskId: task.taskId, agent: task.agent, kind: "assistant_text", ts: now,
+        payload: { text: outcome, phase: "final", messageId: "pinky-note:outcome:" + state.runId, replyTo: background.replyTo },
+      }]);
       return compacting && !failed ? this.db.appendAgentEvents(task.taskId, [{
         taskId: task.taskId, agent: task.agent, kind: "status", sessionId: task.sessionId,
         payload: { subtype: "context_compacted" }, ts: now,
@@ -1867,9 +1902,10 @@ export class TaskService implements PrStatusSink {
       );
     }
     if (!chains && !failed) this.messages.pump(task.taskId);
-    // Notify the phone only when the task actually settles (not when a queued
-    // steer immediately chains into the next turn).
-    if (!chains && !this.messages.state(task.taskId).runId) {
+    // A promised follow-up belongs to this run even if the room is busy again.
+    if (outcome && state.runId) {
+      this.notifyPinkyOutcome(task.taskId, state.runId, outcome);
+    } else if (!chains && !this.messages.state(task.taskId).runId) {
       this.notifyPush(task, failed ? { kind: "failed" } : { kind: "finished", prUrl: task.prUrl });
     }
   }
@@ -1953,6 +1989,10 @@ export class TaskService implements PrStatusSink {
   private broadcastTask(id: string): void {
     const task = this.cache.get(id);
     if (task) this.hub.emitTaskChanges([this.withMessageQueue(task)], []);
+  }
+
+  private notifyPinkyOutcome(taskId: string, runId: string, body: string): void {
+    this.push?.notify({ title: "Pinky", body, taskId, tag: "pinky-run:" + runId, url: `/#/pinky/${encodeURIComponent(taskId)}` });
   }
 
   private notifyPush(task: TaskState, note: TaskNotification): void {
