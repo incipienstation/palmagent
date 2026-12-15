@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, taskTitle, type TaskState } from "@palmagent/shared";
-import { Bell, Ellipsis, History, Languages, Menu, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { Bell, Ellipsis, History, Menu, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useNewChat } from "../hooks/useNewChat";
 import { usePinkyHome, usePinkyThreads } from "../hooks/remote-operations";
 import { navigate } from "../router";
@@ -9,7 +9,6 @@ import { useAppNavigation } from "./AppNavigation";
 import type { ConnState } from "../hooks/useInbox";
 import { AgentSettingsSheetContent, type AgentSettingsProps } from "./AgentSettings";
 import { usePinkyLanguage } from "../pinky-language";
-import { PinkyLanguageSheet } from "./PinkyLanguageSheet";
 import { PinkyAccountSheet } from "./PinkyAccountSheet";
 import { PinkyReminder } from "./PinkyReminder";
 import { PinkyCheckIns } from "./PinkyCheckIns";
@@ -63,7 +62,7 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
 }) {
   const ko = usePinkyLanguage() === "ko";
   const leavingHistory = useRef(false);
-  const [panel, setPanel] = useState<"history" | "account" | "settings" | "reminders" | "language" | null>(null);
+  const [panel, setPanel] = useState<"history" | "account" | "settings" | "reminders" | null>(null);
   const close = () => setPanel(null);
   const restoreFocus = (event: Event) => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); };
   const go = (path: string) => { close(); navigate(path); };
@@ -76,7 +75,6 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
         {task && !closed && isPinkyHome(task.taskId) && <PinkyCheckIns task={task} />}
         <DropdownMenuItem onSelect={() => setPanel("history")}><History />{ko ? "대화 기록" : "Conversation history"}</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => setPanel("language")}><Languages />{ko ? "언어" : "Language"}</DropdownMenuItem>
         <DropdownMenuItem disabled={busy || closed || !task && !draftAccount} onSelect={() => setPanel("account")}><UserRound />{ko ? "코딩 에이전트 및 계정" : "Coding agent & account"}</DropdownMenuItem>
         <DropdownMenuItem disabled={settingsDisabled} onSelect={() => setPanel("settings")}><SlidersHorizontal />{ko ? "모델 및 권한" : "Model & permissions"}</DropdownMenuItem>
       </DropdownMenuContent>
@@ -96,7 +94,6 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
         </SheetBody>
       </SheetContent>
     </Sheet>
-    {panel === "language" && <PinkyLanguageSheet trigger={trigger} onClose={close} />}
     {task && panel === "reminders" && <PinkyReminder task={task} open onOpenChange={open => { if (!open) close(); }} trigger={trigger} />}
     {task && panel === "account" && <PinkyAccountSheet task={task} trigger={trigger} onClose={close} />}
     {!task && <Sheet open={panel === "account"} onOpenChange={open => { if (!open) close(); }}>

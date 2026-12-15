@@ -30,6 +30,14 @@ export const CreateRepoSchema = z.object({ path: required, name: text.optional()
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
 const pinkyLanguage = z.enum(["en", "ko"]);
 export type PinkyLanguage = z.infer<typeof pinkyLanguage>;
+export const PinkyRememberLanguageSchema = z.object({
+  requestKey: z.number().int().positive(),
+  language: z.string().max(35).regex(/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i)
+    .refine(tag => { try { return !!Intl.getCanonicalLocales(tag)[0]; } catch { return false; } })
+    .nullable().describe("Preferred reply language as a BCP 47 tag, or null to forget the preference"),
+  evidence: z.string().trim().min(1).max(500).describe("Exact words in the current user message requesting this general preference or reset"),
+});
+export type PinkyRememberLanguage = z.infer<typeof PinkyRememberLanguageSchema>;
 export const PinkyLanguageSettingsSchema = z.object({ language: pinkyLanguage });
 const pinkyReminderTime = z.number().int().positive().max(8_640_000_000_000_000);
 const timeZone = text.min(1).max(100).refine(zone => {

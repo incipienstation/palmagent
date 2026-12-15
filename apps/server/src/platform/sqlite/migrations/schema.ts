@@ -46,6 +46,12 @@ export function migrateSchema(db: Database.Database) {
         id INTEGER PRIMARY KEY CHECK (id = 1),
         language TEXT NOT NULL CHECK (language IN ('en', 'ko'))
       );
+      CREATE TABLE IF NOT EXISTS pinky_reply_language (
+        id INTEGER PRIMARY KEY CHECK (id = 1), language TEXT,
+        source_ts INTEGER NOT NULL, source_room TEXT NOT NULL, source_key INTEGER NOT NULL
+      );
+      INSERT OR IGNORE INTO pinky_reply_language (id, language, source_ts, source_room, source_key)
+        VALUES (1, (SELECT language FROM pinky_preferences WHERE id=1), 0, '', 0);
       CREATE TABLE IF NOT EXISTS pinky_reminder_requests (
         task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
         run_id TEXT NOT NULL, source_key INTEGER NOT NULL, time_zone TEXT,

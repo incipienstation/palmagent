@@ -95,7 +95,7 @@ try {
   // Recover retained admissions before either control socket accepts new work.
   runtime.start();
   const local = await startSessionControl(dirname(runtime.config.dbPath), runtime.service, runtime.terminals, runtime.routines, viewControl,
-    (id, run, input) => (id.startsWith("p_") ? runtime.pinky.service : runtime.service).schedulePinkyFromAgent(id, run, input));
+    id => id.startsWith("p_") ? runtime.pinky.service : runtime.service);
   resources.defer(() => closeServer(local));
   if (admission) resources.defer(await openHandoffSocket(runtime.config.dataDir, server));
   await new Promise<void>((resolve, reject) => {
