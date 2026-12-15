@@ -1,5 +1,7 @@
-/* The app shell owns scrolling in production. The catalog scrolls the document. */
+/* Let the preview document scroll. A second scroll container on body would
+   trap swipes because the app shell disables scroll chaining. */
 html, body {
   height: auto;
-  overflow: auto;
+  overflow: visible;
+  overscroll-behavior: auto;
 }
