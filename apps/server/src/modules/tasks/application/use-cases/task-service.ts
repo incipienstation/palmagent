@@ -7,8 +7,8 @@ import type { TaskUsageReader } from "../ports/outbound/usage.js";
 import type { MessageTiming } from "../ports/outbound/message-timing.js";
 import { recoverTaskExecutions } from "./recover-tasks.js";
 import { TaskExecution } from "./task-execution.js";
-import { recentPinkyChat } from "../../domain/pinky-handoff.js";
-import { pinkySuggestions, suggestionText } from "../../domain/pinky-suggestions.js";
+import { recentPinkyChat, pinkyReferenceMessages } from "../../domain/pinky-handoff.js";
+import { nextPinkySuggestion } from "../../domain/pinky-suggestions.js";
 import { turnFailed, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskUseCases } from "../ports/inbound/task-use-cases.js";
 import { AGENT_KINDS, AGENT_HOOK_STOPPED, isClosedTaskStatus, compactUnavailableReason, type CompactTaskRequest } from "@palmagent/shared";
@@ -428,7 +428,8 @@ export class TaskService implements PrStatusSink {
           : !task.sessionId && boundary ? this.db.conversationPage(task.taskId, boundary + 1).transcript : undefined;
         const recentChat = recentPinkyChat(history, !task.taskId.startsWith("p_"));
         return { index, directories, recentChat,
-          recentNotes: usesTemporaryCodexThread(task) ? undefined : this.db.recentPinkyNotes(task.taskId).map(note => note.text) };
+          recentNotes: usesTemporaryCodexThread(task) || recentChat?.length ? undefined :
+            pinkyReferenceMessages(this.db.recentPinkyNotes(task.taskId).map(note => ({ ...note, role: "assistant" }))) };
       },
       restarting: id => this.steerRestart.has(id),
       startRetained: retainedTurns && ((task, runId) => {
@@ -591,6 +592,39 @@ export class TaskService implements PrStatusSink {
     return row?.key === key && row.type === "message" ? pinkyReplyTarget(row.item, !id.startsWith("p_")) : undefined;
   }
 
+  schedulePinkyReminder(id: string, input: import("@palmagent/shared").PinkyReminderCommandRequest): TaskState {
+    this.assertTaskAdmission();
+    const task = this.getTask(id);
+    if (task.origin !== "pinky") throw badRequest("Choose a Pinky conversation.");
+    const sourceId = "pinky-remind:" + input.clientMessageId;
+    const receipt = "reminder:scheduled:" + input.clientMessageId;
+    let sourceKey = this.db.pinkyUserMessageKey(id, sourceId);
+    const requestMarker = sourceId + ":" + this.ids.digest(JSON.stringify([input.text, input.topic, input.at, input.locale, input.timeZone, input.replyToKey]));
+    if (sourceKey !== undefined && !this.db.hasSessionImport(id, requestMarker)) throw conflict("This reminder request ID is already in use.");
+    if (this.db.hasSessionImport(id, "pinky-note:" + receipt)) return task;
+    if (isClosedTaskStatus(task.status)) throw conflict("Choose an open Pinky conversation.");
+    const now = Date.now();
+    const delivered = sourceKey !== undefined && this.db.hasSessionImport(id, `pinky-note:reminder:${sourceKey}:${input.at}`);
+    if (input.at <= now && !delivered) throw badRequest("Choose a future reminder time.");
+    const when = new Intl.DateTimeFormat(input.locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric",
+      minute: "2-digit", timeZone: input.timeZone, timeZoneName: "short" }).format(input.at);
+    if (sourceKey === undefined) {
+      const replyTo = input.replyToKey === undefined ? undefined : this.pinkyReply(id, input.replyToKey);
+      if (input.replyToKey !== undefined && !replyTo) throw badRequest("Choose a message in this Pinky conversation.");
+      const subtype = task.prompt === input.text && !this.db.eventCursor(id) ? "dispatch" : "followup";
+      const rows = this.db.importSessionEvents(task, [{ kind: "status", taskId: id, agent: task.agent, ts: now,
+        payload: { subtype, messageId: sourceId, text: input.text, authoredText: true, replyTo } }], [requestMarker]);
+      sourceKey = rows[0]?.seq;
+      this.publishReplyEvents(task, rows);
+    }
+    if (!sourceKey) throw conflict("The reminder message is unavailable. Try again.");
+    const source = { key: sourceKey, role: "user" as const, text: input.text };
+    if (!delivered) this.setPinkyReminder(id, input.at, input.endpoint, sourceKey, input.topic);
+    const confirmation = input.locale === "ko" ? `${when}에 알려드릴게요.` : `I’ll remind you on ${when}.`;
+    this.postPinkyMessage(task, receipt, confirmation, now, source);
+    return task;
+  }
+
   switchPinkyAccount(id: string, input: import("@palmagent/shared").PinkyAccountRequest): TaskState {
     this.assertTaskAdmission();
     const task = this.getTask(id);
@@ -624,45 +658,65 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
-  setPinkyReminder(id: string, at: number | null, endpoint?: string): TaskState {
+  setPinkyReminder(id: string, at: number | null, endpoint?: string, replyToKey?: number, text?: string): TaskState {
     const task = this.getTask(id);
     if (task.origin !== "pinky" || isClosedTaskStatus(task.status)) throw conflict("Choose an open Pinky thread.");
     if (at !== null && at <= Date.now()) throw badRequest("Choose a future reminder time.");
-    this.db.setPinkyReminder(id, at, endpoint);
-    task.pinkyReminderAt = at ?? undefined;
+    const replyTo = replyToKey === undefined ? undefined :
+      task.pinkyReminders?.find(reminder => reminder.replyTo?.key === replyToKey)?.replyTo ?? this.pinkyReply(id, replyToKey);
+    if (replyToKey !== undefined && !replyTo) throw badRequest("Choose a message in this Pinky conversation.");
+    this.db.setPinkyReminder(id, at, endpoint, replyTo, text);
+    Object.assign(task, this.db.pinkyReminderState(id));
     this.broadcastTask(id);
     return task;
   }
 
-  private postPinkyMessage(task: TaskState, key: string, text: string, now: number): void {
+  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget): void {
     const messageId = "pinky-note:" + key;
     if (this.db.hasSessionImport(task.taskId, messageId)) return;
     const rows = this.db.importSessionEvents(task, [{ kind: "assistant_text", agent: task.agent, taskId: task.taskId,
-      ts: now, payload: { text, phase: "final", messageId } }], [messageId]);
+      ts: now, payload: { text, phase: "final", messageId, ...(replyTo && { replyTo }) } }], [messageId]);
     if (!rows.length) return;
     task.lastActivityAt = now;
     this.publishReplyEvents(task, rows);
     this.broadcastTask(task.taskId);
   }
 
+  setPinkyCheckIns(id: string, enabled: boolean): TaskState {
+    const task = this.getTask(id);
+    if (task.origin !== "pinky" || !isPinkyHome(id) || isClosedTaskStatus(task.status)) throw conflict("Choose the open Pinky main chat.");
+    this.db.setPinkyCheckIns(id, enabled);
+    task.pinkyCheckInsPaused = enabled ? undefined : true;
+    this.broadcastTask(id);
+    return task;
+  }
+
   deliverPinkySuggestion(now: number, home = this.listPinkyThreads().find(t => isPinkyHome(t.taskId) && !isClosedTaskStatus(t.status))): void {
-    if (!this.pinkySource || !home || home.status !== "idle" || this.updating) return;
+    if (!this.pinkySource || !home || home.status !== "idle" || home.pinkyCheckInsPaused || this.updating) return;
+    const populated = this.db.eventCursor(home.taskId) > 0;
+    if (populated && now - home.lastActivityAt < 5 * 60_000) return;
     const recent = this.db.recentPinkyNotes(home.taskId, true).at(-1);
     if (recent && now - recent.ts < 3_600_000) return;
-    const suggestion = pinkySuggestions(this.pinkySource.pinkyProjects(), now)
-      .find(item => !this.db.hasSessionImport(home.taskId, "pinky-note:" + item.key));
-    if (suggestion) this.postPinkyMessage(home, suggestion.key, suggestionText(suggestion), now);
-    else if (!this.db.eventCursor(home.taskId)) this.postPinkyMessage(home, "welcome",
+    const suggestion = nextPinkySuggestion(this.pinkySource.pinkyProjects(), now, this.db.pinkySuggestionReceipts(home.taskId));
+    if (suggestion) this.postPinkyMessage(home, suggestion.key, suggestion.text, now);
+    else if (!populated) this.postPinkyMessage(home, "welcome",
       "What would you like to pick up today? I can find unfinished work or research an idea for one of your projects.", now);
   }
 
   deliverPinkyReminders(now: number): void {
-    for (const { id, endpoint, dueAt } of this.db.duePinkyReminders(now)) {
+    for (const { id, endpoint, at, replyTo, text } of this.db.duePinkyReminders(now)) {
       const task = this.cache.get(id);
-      if (task && !isClosedTaskStatus(task.status)) this.postPinkyMessage(task, "reminder:" + dueAt,
-        "You asked me to bring this conversation back. What would you like to do next?", now);
-      if (!this.db.acknowledgePinkyReminder(id, dueAt) || !task || isClosedTaskStatus(task.status)) continue;
-      if (endpoint) this.push?.notify({ title: "Pinky reminder", body: headline(task), taskId: id, url: `/#/pinky/${encodeURIComponent(id)}` }, endpoint);
+      const open = task && !isClosedTaskStatus(task.status);
+      if (open) {
+        const key = replyTo ? `reminder:${replyTo.key}:${at}` : `reminder:${at}`;
+        this.postPinkyMessage(task, key, text ?? (replyTo ? "Here’s the message you wanted to revisit." :
+          "You asked me to bring this conversation back. What would you like to do next?"), now, replyTo);
+      }
+      if (!this.db.acknowledgePinkyReminder(id, at, replyTo?.key) || !task) continue;
+      Object.assign(task, this.db.pinkyReminderState(id));
+      this.broadcastTask(id);
+      if (open && endpoint) this.push?.notify({ title: "Pinky reminder", body: (text ?? replyTo?.text ?? headline(task)).slice(0, 160),
+        taskId: id, url: `/#/pinky/${encodeURIComponent(id)}` }, endpoint);
     }
   }
 
@@ -1188,7 +1242,15 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
-  createTask(req: CreateTaskRequest): TaskState { return this.createConversation(req); }
+  createTask(req: CreateTaskRequest): TaskState {
+    if (!req.pinkyReminder) return this.createConversation(req);
+    if (!this.pinkySource || req.origin !== "pinky" || !req.clientRequestId || !req.prompt.trim() || req.prompt.length > 2000 || req.skills?.length || req.images?.length)
+      throw badRequest("Send this reminder as a Pinky message.");
+    const existing = this.createdTask(req);
+    if (!existing && req.pinkyReminder.at <= Date.now()) throw badRequest("Choose a future reminder time.");
+    const task = existing ?? this.createConversation(req, "p_" + req.clientRequestId);
+    return this.schedulePinkyReminder(task.taskId, { ...req.pinkyReminder, text: req.prompt, clientMessageId: req.clientRequestId });
+  }
 
   private createConversation(req: CreateTaskRequest, homeId?: string): TaskState {
     const existing = this.createdTask(req);

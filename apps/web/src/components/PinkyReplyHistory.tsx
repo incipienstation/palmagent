@@ -1,6 +1,6 @@
 import { Fragment, useEffect } from "react";
 import { X } from "lucide-react";
-import type { PendingMessage, PinkyReplyTarget } from "@palmagent/shared";
+import { isClosedTaskStatus, type PendingMessage, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import type { PinkyReplyBranch } from "../pinky-replies";
 import type { TaskHistoryControls } from "../task-history-state";
 import { ConversationRecord, LegacyPinkyContext } from "./EventLog";
@@ -8,14 +8,15 @@ import { ImageTaskContext, ImageWorkspaceContext } from "./ImagePreview";
 import { Markdown } from "./Markdown";
 import { MessageDelivery, type DeliveryControls } from "./MessageDelivery";
 import { PinkyChatActions } from "./PinkyQuickReply";
+import { PinkyMessageReminder } from "./PinkyReminder";
 import { PinkyMessage } from "./PinkyMessage";
 import { UserBubble } from "./ChatMessage";
 import { IconButton, Button } from "./ui/button";
 import { MessageScroller, MessageScrollerContent, MessageScrollerProvider, MessageScrollerViewport } from "./ui/message-scroller";
 import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
 
-export function PinkyReplyHistory({ taskId, worktreePath, legacy, selected, branch, pending, delivery, history, onClose, busy }: {
-  taskId: string; worktreePath?: string; legacy: boolean; selected: PinkyReplyTarget; branch?: PinkyReplyBranch;
+export function PinkyReplyHistory({ task, taskId, worktreePath, legacy, selected, branch, pending, delivery, history, onClose, busy }: {
+  task?: TaskState; taskId: string; worktreePath?: string; legacy: boolean; selected: PinkyReplyTarget; branch?: PinkyReplyBranch;
   pending: PendingMessage[]; delivery: DeliveryControls; history: TaskHistoryControls; onClose: () => void; busy: boolean;
 }) {
   const root = branch?.root ?? selected;
@@ -26,7 +27,8 @@ export function PinkyReplyHistory({ taskId, worktreePath, legacy, selected, bran
 
   let lastTime: number | undefined;
   return <>
-    <div className="flex shrink-0 justify-end px-2 pt-1">
+    <div className="flex shrink-0 items-center justify-end gap-1 px-2 pt-1">
+      {task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={selected} />}
       <IconButton aria-label="Close reply" disabled={busy} onClick={onClose}><X /></IconButton>
     </div>
     <MessageScrollerProvider defaultScrollPosition="end">

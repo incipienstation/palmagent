@@ -1,3 +1,6 @@
+import { isPinkyReminderCommand, parsePinkyReminderCommand } from "../pinky-reminder-command";
+import { pinkyPushEndpoint } from "../push";
+import type { PinkyReminderCommandRequest } from "@palmagent/shared";
 import { sameAttachments } from "../images";
 import { gameDelivery } from "../games/play-events";
 import { isActiveTaskStatus, messageCaption } from "@palmagent/shared";
@@ -66,6 +69,7 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
   const [edit, setEdit] = useActionState<{ id: string; version: number; token: string; expired?: boolean } | null>(`queue-edit:${taskId}`, null);
   const [editText, setEditText] = useDraft(`draft:queue-edit:${taskId}`);
   const [submitted, setSubmitted] = useActionState<{ fingerprint: string; id: string; request: Omit<SubmitMessage, "clientMessageId"> } | null>(`message-request:${draftScope}`, null);
+  const [reminderRequest, setReminderRequest] = useActionState<PinkyReminderCommandRequest | null>(`pinky-remind:${draftScope}`, null);
   const queueOverride = activity.queue;
   const setQueueOverride = (value: MessageQueue) => acceptMessageQueue(taskId, value);
   const remoteQueue = task?.messageQueue;
@@ -143,6 +147,28 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
     if (edit) { await endEdit(true); return; }
     const text = compose.trim();
     if ((!text && !att.images.length && !skills.length) || !composeMode) return;
+    if (task?.origin === "pinky" && isPinkyReminderCommand(text)) {
+      await act("send", async () => {
+        if (att.images.length || skills.length) throw new Error("Remove attachments and skills to schedule this reminder.");
+        let request = reminderRequest;
+        if (!request || request.text !== text || request.replyToKey !== reply?.key) {
+          const parsed = parsePinkyReminderCommand(text, Date.now());
+          if ("error" in parsed) throw new Error(parsed.error);
+          request = { ...parsed, text, clientMessageId: crypto.randomUUID(), replyToKey: reply?.key,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, endpoint: await pinkyPushEndpoint() };
+          setReminderRequest(request);
+        }
+        try {
+          await taskOperations.schedulePinkyReminder(request);
+        } catch (error) {
+          if (error instanceof ApiError && error.status >= 400 && error.status < 500) setReminderRequest(null);
+          throw error;
+        }
+        setReminderRequest(null);
+        setCompose(current => current.trim() === text ? "" : current);
+      });
+      return;
+    }
     const images = att.images.length ? att.images : undefined;
     // Send an override only when it differs from the task's current setting.
     // Picking "default" (DEFAULT_OPTION) sends "" — reset to the agent's default.

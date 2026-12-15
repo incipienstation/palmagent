@@ -124,13 +124,22 @@ export function makePrRef(url: string): PrRef | null {
   return p ? { url, number: p.number, repo: p.repo, status: "open", checks: "unknown" } : null;
 }
 
+export interface PinkyReminder {
+  at: number;
+  text?: string;
+  replyTo?: import("./pinky-reply.js").PinkyReplyTarget;
+}
+
 // The durable unit of work. A task outlives any single process: a child exists
 // only while a turn runs; between turns the task sits `idle` and resumes by
 // `sessionId` off the CLI's local transcript (no external session store).
 export interface TaskState {
   /** Threads started in the experimental Pinky room. */
   origin?: "pinky";
+  /** The conversation-wide reminder, also included in pinkyReminders. */
   pinkyReminderAt?: number;
+  pinkyReminders?: PinkyReminder[];
+  pinkyCheckInsPaused?: boolean;
   taskId: string;
   pinnedAt?: number; // mutable pin ordering key; absent when unpinned
   contextUsage?: import("./context-usage.js").ContextUsage;

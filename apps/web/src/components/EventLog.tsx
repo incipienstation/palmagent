@@ -237,7 +237,7 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
   }
   if (item.kind === "assistant_text") {
     return <PinkyMessage target={target} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
-      {item.messageId?.startsWith("pinky-note:") && <PinkyQuickReply messageId={item.messageId} />}
+      {item.messageId?.startsWith("pinky-note:") && <PinkyQuickReply messageId={item.messageId} target={target} />}
     </AssistantMessage></ImageMessageContext.Provider></PinkyMessage>;
   }
 

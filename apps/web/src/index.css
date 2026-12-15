@@ -251,24 +251,24 @@
   visibility: hidden;
   pointer-events: none;
 }
-/* Keep reply actions beside a naturally wrapping draft in the floating panel. */
-.composer[data-inline-reply="true"] {
+/* Keep room and reply actions beside a naturally wrapping draft. */
+.composer[data-inline-compose="true"] {
   flex-wrap: nowrap;
   border-color: var(--border);
   background: var(--background);
 }
-.composer[data-inline-reply="true"] .composer-entry {
+.composer[data-inline-compose="true"] .composer-entry {
   order: 2;
   flex: 1;
   min-width: 0;
 }
-.composer[data-inline-reply="true"] .composer-toolbar {
+.composer[data-inline-compose="true"] .composer-toolbar {
   order: 1;
   margin-top: 0;
   flex: none;
 }
-.composer[data-inline-reply="true"] .composer-actions { order: 3; }
-.composer[data-expanded="false"][data-inline-reply="true"] .composer-input {
+.composer[data-inline-compose="true"] .composer-actions { order: 3; }
+.composer[data-expanded="false"][data-inline-compose="true"] .composer-input {
   field-sizing: content;
   height: auto;
   min-height: 44px;

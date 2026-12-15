@@ -35,8 +35,8 @@ opens a new task composer. Select a chat in the sidebar to resume it, or choose
 **All tasks** to use filters, browse by Space, or find archived tasks.
 
 Use **↑** and **↓** to move through a sidebar list and **Enter** to select a row.
-The compose button sits above the list in **Tasks** and **Pinky**. With the
-sidebar closed, use the compose button in the conversation header.
+In **Tasks**, the compose button sits above the list or in the header when the sidebar
+is closed. In **Pinky**, open **⋯ → Conversation history → New conversation**.
 
 Questions and approvals you can answer appear under **Needs you**. A pinned chat
 moves there temporarily and returns to its saved position once answered.
@@ -259,8 +259,10 @@ Turn on **Settings → Experimental → Pinky** on a device, then open **Pinky**
 Pinky opens your main chat and can send the first message. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
 While Pinky works, three dots appear in the chat. Its answer and links stay in the conversation.
-For tool activity, open **Task actions → Execution records**.
-Pinky spaces project suggestions at least an hour apart. Scheduled reminders arrive when due.
+For tool activity, open **⋯ → Conversation history → Task actions → Execution records**.
+When several tasks need a decision, a single check-in links up to three of them.
+Pinky spaces project suggestions at least an hour apart. Toggle **⋯ → Project check-ins**
+in your main chat to pause or resume suggestions for that room. Scheduled reminders still arrive.
 
 For Codex, Pinky starts a temporary thread for each turn. New turns stay out of the
 saved Codex session list. Older sessions already saved by Codex remain there. Pinky
@@ -269,7 +271,9 @@ characters from each, alongside your new message. Quote an earlier reply or reat
 a file if Pinky needs it again. Continue in Pinky to keep this history.
 
 Use **Review for archive** on a merged project suggestion to confirm archiving from the chat.
-Ask for research in any message. **Research an idea** also prepares an editable request.
+Ask for research in any message. **Research an idea** prepares an editable request across
+Spaces. On a quiet project suggestion, **Research this project** opens a reply with a
+draft asking for a recent source and a small experiment. Send it when ready.
 
 Select the reply arrow beside a message to open its conversation over the room. The panel
 shows the original message and its replies in order. It stays open as you send messages and
@@ -277,20 +281,26 @@ Pinky answers. Close it to return to your room draft. To reopen the exchange, se
 count under the original message or a quote in the room. Replies sent while Pinky is working
 wait their turn. Reminders and other messages can still arrive in the room.
 
-To switch during a Pinky conversation, open **⋮ → Coding agent & account**, select a provider and
+To switch during a Pinky conversation, open **⋯ → Coding agent & account**, select a provider and
 account, then choose **Switch for this chat**. The next turn starts a fresh provider session with recent
 chat text. The thread keeps its full history and reminders. Finish or stop any active turn and resolve
 pending messages before switching.
 
-Use **New Pinky thread** to start a separate topic. To reopen an earlier conversation or
-return to **Main chat**, select it in the desktop sidebar or open **Pinky threads**
-when the sidebar is hidden. Pinky works across your registered Spaces and can
-also answer general questions with no Spaces registered. Its chat history lives in Pinky.
+Open **⋯ → Conversation history** to return to **Main chat**, choose an earlier conversation,
+or start a new one. Pinky works across registered Spaces and can answer general questions
+with zero Spaces registered. Its chat history lives in Pinky.
 
-Choose **Remind me** on a message from Pinky or use **Thread reminder** at the top of the chat. When it arrives, Pinky sends a message in that
-same conversation, including while the app is closed. A device with an active push
-subscription at scheduling time also receives a notification that opens the thread.
-Use **Clear reminder** to cancel it.
+Ask “Remind me in 30 minutes to review the draft” or “내일 오전 9시에 초안 확인하라고 알려줘”.
+You can also type `/remind 30m Review the draft` or `/리마인드 내일 09:00 초안 확인`. Pinky confirms the time in the conversation. Dates and clock times use your
+device's timezone. To revisit a message, open its reply arrow and choose **Remind me**.
+Pick a time there or enter a date and time. Each message can have its own reminder.
+
+**⋯ → Reminders** lists the upcoming reminders for this conversation. Select one to change
+its time or clear it. **Add chat reminder** schedules a follow-up for the whole conversation.
+When due, Pinky posts in the chat, with the original message quoted for a message reminder.
+A device with an active push subscription at scheduling time also receives an alert that
+opens the conversation. Delivery continues while the app is closed and resumes when the
+server comes back online.
 
 ## Pin chats
 

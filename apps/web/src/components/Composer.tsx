@@ -71,17 +71,17 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   const hasDraft = !!value.trim() || attachments.images.length > 0 || !!skills?.length;
   const compactVoice = voice.active && !hasDraft;
   const cannotSend = voice.active || disabled || busy || sendDisabled || attachments.preparing || !hasDraft;
-  const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || menuOpen || attachments.preparing;
-  const inlineReply = compact && !needsToolbar && !skills?.length && !attachments.images.length
+  const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || (!compact && menuOpen) || attachments.preparing;
+  const inlineComposer = compact && !needsToolbar && !skills?.length && !attachments.images.length
     && (!hasDraft || CSS.supports("field-sizing", "content"));
-  const expanded = !inlineReply && (hasDraft || focused || needsToolbar);
+  const expanded = !inlineComposer && (hasDraft || focused || needsToolbar);
   const model = settings.model === DEFAULT_OPTION
     ? defaultModelLabel ?? AGENT_NAMES[settings.agent]
     : modelChoices(catalog, settings.model).find((m) => m.value === settings.model)?.label ?? settings.model;
   const effort = settings.effort === DEFAULT_OPTION ? "" : effortChoices(catalog, settings.model, settings.effort).find((e) => e.value === settings.effort)?.label ?? settings.effort;
   const permission = permissionLabel(settings.agent, settings.permission);
 
-  return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerSurface aria-label="Message composer" data-expanded={expanded} data-inline-reply={inlineReply || undefined}
+  return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerSurface aria-label="Message composer" data-expanded={expanded} data-inline-compose={inlineComposer || undefined}
     data-voice="true" data-voice-active={voice.active}
     onFocusCapture={event => {
       // React also bubbles focus from portalled menus outside this surface.
@@ -127,7 +127,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
       {voice.state === "starting" && <span role="status" className="mr-auto text-xs text-muted-foreground"><Pending>Opening microphone</Pending></span>}
       {(voice.state === "recording" || voice.state === "stopping") && <VoiceWaveform levels={voice.meter} />}
       <Sheet open={configure && !settingsReadOnly} onOpenChange={setConfigure} repositionInputs={false} autoFocus>
-        {!voice.active && <span className="composer-settings min-w-0" inert={!expanded}><SheetTrigger asChild>
+        {!compact && !voice.active && <span className="composer-settings min-w-0" inert={!expanded}><SheetTrigger asChild>
           <Button type="button" variant="ghost"
             disabled={disabled || busy || !!settingsReadOnly}
             aria-label={settingsReadOnly ? "Current task settings" : "Configure task settings"}

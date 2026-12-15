@@ -7,8 +7,10 @@ import { api, setOnUnauthorized } from "../api";
 /** Feature use cases consumed by views; transport details remain in api-client. */
 export function useTaskOperations(taskId: string) {
   return useMemo(() => ({
+    schedulePinkyReminder: (input: import("@palmagent/shared").PinkyReminderCommandRequest) => api.schedulePinkyReminder(taskId, input),
     switchPinkyAccount: (input: import("@palmagent/shared").PinkyAccountRequest) => api.switchPinkyAccount(taskId, input),
-    setPinkyReminder: (at: number | null, endpoint?: string) => api.setPinkyReminder(taskId, at, endpoint),
+    setPinkyCheckIns: (enabled: boolean) => api.setPinkyCheckIns(taskId, enabled),
+    setPinkyReminder: (at: number | null, endpoint?: string, replyToKey?: number) => api.setPinkyReminder(taskId, at, endpoint, replyToKey),
     handoff: () => api.handoff(taskId),
     messageAction: (messageId: string, input: MessageAction) => api.messageAction(taskId, messageId, input),
     submitMessage: (input: SubmitMessage) => api.submitMessage(taskId, input),
@@ -22,7 +24,8 @@ export function useTaskOperations(taskId: string) {
 }
 
 export function useDispatchOperations() {
-  return useMemo(() => ({ createTask: (input: CreateTaskRequest) => api.createTask(input), getTask: (id: string) => api.getTask(id) }), []);
+  return useMemo(() => ({ createTask: (input: CreateTaskRequest) => api.createTask(input),
+    schedulePinkyReminder: api.schedulePinkyReminder, getTask: (id: string) => api.getTask(id) }), []);
 }
 
 export function useSpaceOperations() {

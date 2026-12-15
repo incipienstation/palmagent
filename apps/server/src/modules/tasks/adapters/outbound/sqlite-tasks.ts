@@ -9,8 +9,8 @@ import Database from "better-sqlite3";
 import { initializeCompactHistory } from "./compact-history.js";
 import { initializeUsageRevision } from "./usage-revision.js";
 import { PrEvidence, type PrEvidenceState } from "./pr-evidence.js";
-import type { AgentEvent, AgentKind, AgentUsage, Permission, PermissionRequest, PrRef, PushSubscriptionJson, QuestionRequest, TaskState, TaskStatus } from "@palmagent/shared";
-import { deferActivityEventDetails, HISTORY_PAGE_EVENTS, makePrRef } from "@palmagent/shared";
+import type { AgentEvent, AgentKind, AgentUsage, Permission, PermissionRequest, PinkyReminder, PinkyReplyTarget, PrRef, PushSubscriptionJson, QuestionRequest, TaskState, TaskStatus } from "@palmagent/shared";
+import { deferActivityEventDetails, HISTORY_PAGE_EVENTS, makePrRef, readPinkyReply } from "@palmagent/shared";
 import type { AttachmentRecord, EventRow, MessageState } from "../../domain/models.js";
 
 type TaskRow = {
@@ -19,7 +19,7 @@ type TaskRow = {
   worktree_path: string | null; permission: string; model: string | null; effort: string | null;
   session_control: string | null;
   origin?: string | null;
-  reminder_at?: number | null;
+  pinky_check_ins_paused: number;
   skills_json: string | null;
   context_usage_json?: string | null;
   pr_url: string | null; pr_urls: string | null; pending_input: string | null; pending_approval: string | null;
@@ -51,7 +51,7 @@ function rowToTask(r: TaskRow): TaskState {
   return {
     taskId: r.id,
     contextUsage: r.context_usage_json ? JSON.parse(r.context_usage_json) : undefined,
-    pinkyReminderAt: r.reminder_at ?? undefined,
+    ...(r.pinky_check_ins_paused === 1 && { pinkyCheckInsPaused: true }),
     origin: r.origin === "pinky" ? "pinky" : undefined,
     pinnedAt: r.pinned_at ?? undefined,
     repoId: r.repo_id,
@@ -83,6 +83,7 @@ export function taskToRow(t: TaskState) {
   return {
     id: t.taskId,
     origin: t.origin ?? null,
+    pinky_check_ins_paused: t.pinkyCheckInsPaused ? 1 : 0,
     pinned_at: t.pinnedAt ?? null,
     repo_id: t.repoId,
     agent: t.agent,
@@ -318,6 +319,10 @@ setAttachmentLifecycle(id: string, unusedSince: number | null, expiredAt: number
 
 deleteAttachment(id: string): void { this.db.prepare("DELETE FROM attachments WHERE id = ?").run(id); }
 
+setPinkyCheckIns(id: string, enabled: boolean): void {
+    this.db.prepare("UPDATE tasks SET pinky_check_ins_paused = ? WHERE id = ?").run(enabled ? 0 : 1, id);
+  }
+
 savePinkyBinding(task: TaskState): void {
     this.db.transaction(() => {
       this.db.prepare(`UPDATE tasks SET agent=?, session_control=?, session_id=NULL, last_raw_seq=0,
@@ -328,19 +333,37 @@ savePinkyBinding(task: TaskState): void {
     })();
   }
 
-setPinkyReminder(id: string, at: number | null, endpoint?: string) {
-    if (at === null) this.db.prepare("DELETE FROM pinky_reminders WHERE task_id = ?").run(id);
+pinkyReminderState(id: string): Pick<TaskState, "pinkyReminderAt" | "pinkyReminders"> {
+    const rows = this.db.prepare(`SELECT due_at AS at, reply_json, reminder_text FROM pinky_active_reminders
+      WHERE task_id=? ORDER BY due_at, source_key`).all(id) as { at: number; reply_json: string | null; reminder_text: string | null }[];
+    const reminders: PinkyReminder[] = rows.map(({ at, reply_json, reminder_text }) => ({ at,
+      ...(reply_json && { replyTo: JSON.parse(reply_json) as PinkyReplyTarget }), ...(reminder_text && { text: reminder_text }) }));
+    return { pinkyReminderAt: reminders.find(r => !r.replyTo)?.at, pinkyReminders: reminders.length ? reminders : undefined };
+  }
+
+setPinkyReminder(id: string, at: number | null, endpoint?: string, replyTo?: PinkyReplyTarget, text?: string) {
+    if (replyTo) {
+      if (at === null) this.db.prepare("DELETE FROM pinky_message_reminders WHERE task_id=? AND source_key=?").run(id, replyTo.key);
+      else this.db.prepare(`INSERT INTO pinky_message_reminders(task_id, source_key, reply_json, due_at, endpoint, reminder_text) VALUES (?,?,?,?,?,?)
+        ON CONFLICT(task_id, source_key) DO UPDATE SET due_at=excluded.due_at, endpoint=excluded.endpoint,
+        reminder_text=COALESCE(excluded.reminder_text, pinky_message_reminders.reminder_text)`)
+        .run(id, replyTo.key, JSON.stringify(replyTo), at, endpoint ?? null, text ?? null);
+    } else if (at === null) this.db.prepare("DELETE FROM pinky_reminders WHERE task_id=?").run(id);
     else this.db.prepare(`INSERT INTO pinky_reminders(task_id, due_at, endpoint) VALUES (?, ?, ?)
       ON CONFLICT(task_id) DO UPDATE SET due_at=excluded.due_at, endpoint=excluded.endpoint, announced=0`).run(id, at, endpoint ?? null);
   }
 
 duePinkyReminders(now: number) {
-    return this.db.prepare("SELECT task_id AS id, endpoint, due_at AS dueAt FROM pinky_reminders WHERE announced=0 AND due_at<=?")
-      .all(now) as { id: string; endpoint: string | null; dueAt: number }[];
+    const rows = this.db.prepare(`SELECT task_id AS id, endpoint, due_at AS at, reply_json, reminder_text
+      FROM pinky_active_reminders WHERE due_at<=? ORDER BY due_at, task_id, source_key`).all(now) as
+      { id: string; endpoint: string | null; at: number; reply_json: string | null; reminder_text: string | null }[];
+    return rows.map(({ reply_json, reminder_text, ...row }) => ({ ...row, text: reminder_text ?? undefined, replyTo: reply_json ? JSON.parse(reply_json) as PinkyReplyTarget : undefined }));
   }
 
-acknowledgePinkyReminder(id: string, dueAt: number) {
-    return this.db.prepare("UPDATE pinky_reminders SET announced=1 WHERE task_id=? AND due_at=? AND announced=0").run(id, dueAt).changes > 0;
+acknowledgePinkyReminder(id: string, at: number, replyToKey?: number) {
+    if (replyToKey !== undefined) return this.db.prepare("DELETE FROM pinky_message_reminders WHERE task_id=? AND source_key=? AND due_at=?")
+      .run(id, replyToKey, at).changes > 0;
+    return this.db.prepare("UPDATE pinky_reminders SET announced=1 WHERE task_id=? AND due_at=? AND announced=0").run(id, at).changes > 0;
   }
 
 lastAssistantMessageId(id: string): string | undefined {
@@ -364,33 +387,48 @@ pinkyUserMessageKey(id: string, messageId?: string): number | undefined {
     return row?.seq;
   }
 
-recentPinkyNotes(id: string, suggestionsOnly = false): { text: string; ts: number }[] {
-    const rows = this.db.prepare(`SELECT json_extract(payload_json, '$.text') AS text, ts FROM events WHERE task_id=? AND kind='assistant_text'
+pinkySuggestionReceipts(id: string): { key: string; ts: number }[] {
+    const rows = this.db.prepare(`SELECT json_extract(payload_json, '$.messageId') AS note, ts FROM events
+      WHERE task_id=? AND kind='assistant_text' AND json_valid(payload_json) AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*'
+      AND (note GLOB 'pinky-note:awaiting_*' OR note GLOB 'pinky-note:decisions:*'
+      OR note GLOB 'pinky-note:merged:*' OR note GLOB 'pinky-note:quiet:*') ORDER BY seq`).all(id) as { note: string; ts: number }[];
+    return rows.map(({ note, ts }) => ({ key: note.slice("pinky-note:".length), ts }));
+  }
+
+recentPinkyNotes(id: string, suggestionsOnly = false) {
+    const rows = this.db.prepare(`SELECT seq AS key, json_extract(payload_json, '$.text') AS text, ts,
+      json_quote(json_extract(payload_json, '$.replyTo')) AS reply_json FROM events WHERE task_id=? AND kind='assistant_text' AND json_valid(payload_json)
       AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*'
       ${suggestionsOnly ? "AND json_extract(payload_json, '$.messageId') != 'pinky-note:welcome' AND json_extract(payload_json, '$.messageId') NOT GLOB 'pinky-note:reminder:*'" : ""}
-      ORDER BY seq DESC LIMIT ?`).all(id, suggestionsOnly ? 1 : 4) as { text: string; ts: number }[];
-    return rows.reverse();
+      ORDER BY seq DESC LIMIT ?`).all(id, suggestionsOnly ? 1 : 4) as { key: number; text: string; ts: number; reply_json: string }[];
+    return rows.reverse().map(({ reply_json, ...note }) => ({ ...note, replyTo: readPinkyReply(JSON.parse(reply_json)) }));
   }
 
 insertTask(t: TaskState) {
     this.db.prepare(
-      `INSERT INTO tasks (id, repo_id, agent, origin, title, provider_title, pinned_at, prompt, status, interrupted, session_id,
+      `INSERT INTO tasks (id, repo_id, agent, origin, pinky_check_ins_paused, title, provider_title, pinned_at, prompt, status, interrupted, session_id,
          branch, worktree_path, permission, model, effort, pr_url, pr_urls, pending_input, pending_approval, session_control, skills_json, created_at, updated_at, last_activity_at)
-       VALUES (@id, @repo_id, @agent, @origin, @title, @provider_title, @pinned_at, @prompt, @status, @interrupted, @session_id,
+       VALUES (@id, @repo_id, @agent, @origin, @pinky_check_ins_paused, @title, @provider_title, @pinned_at, @prompt, @status, @interrupted, @session_id,
          @branch, @worktree_path, @permission, @model, @effort, @pr_url, @pr_urls, @pending_input, @pending_approval, @session_control, @skills_json, @created_at, @updated_at, @last_activity_at)`,
     ).run(taskToRow(t));
   }
 
+private readTask(row: TaskRow): TaskState {
+    const task = rowToTask(row);
+    if (task.origin === "pinky") Object.assign(task, this.pinkyReminderState(task.taskId));
+    return task;
+  }
+
 getTask(id: string): TaskState | undefined {
-    const row = this.db.prepare(`SELECT t.*, c.context_usage_json, r.due_at AS reminder_at FROM tasks t LEFT JOIN task_context_usage c ON c.task_id = t.id LEFT JOIN pinky_reminders r ON r.task_id = t.id WHERE t.id = ?`).get(id) as TaskRow | undefined;
-    return row && rowToTask(row);
+    const row = this.db.prepare(`SELECT t.*, c.context_usage_json FROM tasks t LEFT JOIN task_context_usage c ON c.task_id = t.id WHERE t.id = ?`).get(id) as TaskRow | undefined;
+    return row && this.readTask(row);
   }
 
 listTasks(status?: TaskStatus): TaskState[] {
     const rows = status
-      ? this.db.prepare(`SELECT t.*, c.context_usage_json, r.due_at AS reminder_at FROM tasks t LEFT JOIN task_context_usage c ON c.task_id = t.id LEFT JOIN pinky_reminders r ON r.task_id = t.id WHERE status = ? ORDER BY created_at`).all(status)
-      : this.db.prepare(`SELECT t.*, c.context_usage_json, r.due_at AS reminder_at FROM tasks t LEFT JOIN task_context_usage c ON c.task_id = t.id LEFT JOIN pinky_reminders r ON r.task_id = t.id ORDER BY created_at`).all();
-    return (rows as TaskRow[]).map(rowToTask);
+      ? this.db.prepare(`SELECT t.*, c.context_usage_json FROM tasks t LEFT JOIN task_context_usage c ON c.task_id = t.id WHERE status = ? ORDER BY created_at`).all(status)
+      : this.db.prepare(`SELECT t.*, c.context_usage_json FROM tasks t LEFT JOIN task_context_usage c ON c.task_id = t.id ORDER BY created_at`).all();
+    return (rows as TaskRow[]).map(row => this.readTask(row));
   }
 
 setSessionControl(id: string, control: TaskState["sessionControl"]) {

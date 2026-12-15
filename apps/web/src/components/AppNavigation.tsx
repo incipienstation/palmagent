@@ -154,9 +154,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
       : inPinky || active?.origin === "pinky" ? undefined : active?.repoId;
     go(newTaskPath(space));
   };
-  const newAction = inPinky ? {
-    label: "New Pinky thread", onClick: route.name === "pinky" && route.fresh ? focusPrompt : () => go("/pinky/new"),
-  } : inTasks ? { label: "New task", onClick: newTask } : undefined;
+  const newAction = inTasks ? { label: "New task", onClick: newTask } : undefined;
   const destinations: Destination[] = [
     { label: "Tasks", icon: ListTodo, active: inTasks, onClick: desktop ? newTask : () => go("/tasks"), attention: !!groups.attention.length },
     ...(pinky ? [{ label: "Pinky", icon: Sparkles, active: inPinky, onClick: () => go("/pinky") }] : []),
