@@ -359,9 +359,12 @@ use `text-warning` for a warning and `text-status-approval` for a task awaiting 
 The two currently share a swatch and can change independently. Keep a label or distinct
 icon alongside a status color. Use [statusTone](src/lib/status.ts) for task indicators.
 
-- [palette.css](src/design-system/tokens/palette.css) holds opaque sRGB swatches.
-  The numeric suffix approximates OKLCH lightness as a percentage. Check contrast
-  with the actual foreground and background values.
+- [palette.ts](src/design-system/tokens/palette.ts) defines eight color families
+  with the same 20 lightness targets. Each suffix is a target OKLCH lightness
+  percentage. The [Tailwind plugin](src/design-system/tokens/palette-plugin.ts)
+  emits opaque sRGB swatches at build time. Out-of-gamut colors lose chroma
+  while retaining the chosen lightness and hue before rounding to 8-bit sRGB.
+  The build checks that each family still progresses from light to dark.
 - [semantic.css](src/design-system/tokens/semantic.css) maps roles to swatches in
   each theme and exposes the existing component aliases. Define the foreground
   and fill together for each state, including hover and press.
@@ -369,6 +372,17 @@ icon alongside a status color. Use [statusTone](src/lib/status.ts) for task indi
   Storybook and the Settings theme switch browser test. Add new combinations
   here. Normal text needs 4.5:1 and essential non-text indicators need 3:1.
   Check the rendered control too, especially for overlays and custom backgrounds.
+
+Open [Palette](https://pds.palmagent.dev/?path=/story/pds-colors--palette)
+to select a swatch with a tap or arrow keys. The inspector reports the actual
+hex value and OKLCH coordinates after rounding. Toggle the backdrop to check
+a color against both themes.
+
+For new status pairs, start with text 51 on fill 96 in light mode and text 80
+on fill 32 in dark mode. Check both the rendered controls and their contrast.
+Amber has lighter tints, warmer text in light mode and a golden hue on dark
+surfaces to distinguish approval from failure. Keep optical corrections in
+the scale so every role using that step benefits.
 
 Open [Components](https://pds.palmagent.dev/?path=/story/pds-colors--components)
 to try the controls in both themes or [Contrast](https://pds.palmagent.dev/?path=/story/pds-colors--contrast)
@@ -393,9 +407,10 @@ Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
 `src/brand.json` owns the Palm Teal palette for light and dark mode. It supplies
 `primary` / `primary-foreground` for filled actions, `primary-active` for pressed
-actions and `accent` / `accent-foreground` for selection. Review the action hover
-swatch in `semantic.css` when changing the brand. Keep `chrome` aligned with
-each theme's `--pds-fill-canvas`. Vite injects the `--brand-*` variables before
+actions and `accent` / `accent-foreground` for selection. The teal scale uses these
+values as fixed anchors. When changing them, check the neighboring steps in
+`palette.ts` and the hover and pressed states in both themes. Each theme's
+`chrome` supplies its `--pds-fill-canvas`. Vite injects the `--brand-*` variables before
 first paint. The page's `theme-color` follows the
 selected theme. The PWA manifest uses `dark.chrome` for both `theme_color` and
 `background_color`: Android can retain these installed-shell colors for the

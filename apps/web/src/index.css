@@ -1,8 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "./design-system/tokens/palette.css";
 @import "./design-system/tokens/semantic.css";
+@plugin "./design-system/tokens/palette-plugin.ts";
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/cjk/dist/*.js";
 @source "../node_modules/@streamdown/math/dist/*.js";
@@ -85,6 +85,7 @@
   --color-question-fg: var(--pds-text-question);
   --color-question-active: var(--pds-fill-action);
   --color-question-active-bg: var(--pds-fill-selected);
+  --color-switch-off: var(--pds-fill-switch-off);
   --color-switch-thumb: var(--pds-fill-switch-thumb);
 
   --radius-sm: calc(var(--radius) - 4px);
