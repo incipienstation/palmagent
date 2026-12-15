@@ -459,6 +459,16 @@ setTaskTitle(id: string, title: string, now: number) {
     this.db.prepare("UPDATE tasks SET title = ?, updated_at = ? WHERE id = ?").run(title, now, id);
   }
 
+// A browser-supplied key must resolve to an actual assistant link before
+// looking for a matching provider item.
+replyImageMessageId(taskId: string, key: number, path: string): string | undefined {
+    const row = this.db.prepare(`SELECT json_extract(body_json, '$.item.messageId') AS id,
+      json_extract(body_json, '$.item.text') AS text FROM conversation_rows
+      WHERE task_id = ? AND seq = ? AND json_extract(body_json, '$.type') = 'message'
+        AND json_extract(body_json, '$.item.kind') = 'assistant_text'`).get(taskId, key) as { id?: string; text: string } | undefined;
+    return row?.id && replyImagePaths(row.text).has(path) ? row.id : undefined;
+  }
+
 // Use the complete projected message and its original key even when the link spans
 // several provider deltas or the visible reply was synthesized from a result.
 revisedReplyImages(taskId: string, from: number, through: number) {

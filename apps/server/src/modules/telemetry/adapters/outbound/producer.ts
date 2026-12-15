@@ -107,7 +107,10 @@ export class TelemetryProducer implements PerformanceMeasurements {
     const end = Date.now(), start = this.started;
     const points = this.aggregate.drain(); this.started = end;
     if (this.active && end >= start && end - start <= 600_000) {
-      this.enqueue(this.options.resource, points, start, end);
+      // An older receiver can reject a new operation. Isolate it so the rest
+      // of the batch still reaches the existing dashboards during rollout.
+      this.enqueue(this.options.resource, points.filter(p => p.attributes.operation !== "image.capture"), start, end);
+      this.enqueue(this.options.resource, points.filter(p => p.attributes.operation === "image.capture"), start, end);
       const opens: ClientOpenPoint[] = Array.from(this.clientOpens, ([category, sum]) => ({
         name: "palmagent.client.opens", attributes: { category }, sum,
       }));

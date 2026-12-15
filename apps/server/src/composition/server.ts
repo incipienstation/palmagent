@@ -66,6 +66,7 @@ try {
   const requestLoad = { active: 0 };
   const telemetry = createTelemetry("palmagent.web", () => requestLoad.active, build, runtime.config.authEnabled && runtime.config.nodeEnv === "production");
   telemetry.producer.start();
+  runtime.service.imageMeasurements = runtime.pinky.service.imageMeasurements = telemetry.producer;
   resources.defer(() => telemetry.producer.close());
   if (process.env.PALMAGENT_DAEMON_DATA) resources.defer(collectNativeMetrics(runtime.config.dataDir, telemetry.preferencePath, telemetry.producer));
   const view = options.view ? new ViewHost({ ...options.view, staticDir: runtime.config.staticDir,
