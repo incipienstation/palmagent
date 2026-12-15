@@ -60,7 +60,7 @@ self.addEventListener("push", (event: PushEvent) => {
       icon: "/icon-192.png",
       // Android uses the alpha silhouette here; an app-icon background becomes a solid square.
       badge: "/notification-badge.png",
-      tag: payload.taskId ?? BRANDING.packageName, // collapse repeat updates per task
+      tag: payload.tag ?? payload.taskId ?? BRANDING.packageName,
       data: { url: payload.url ?? "/" },
     }),
   );

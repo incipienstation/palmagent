@@ -404,6 +404,24 @@ hasSessionImport(id: string, source: string) {
     return !!this.db.prepare("SELECT 1 FROM session_imports WHERE task_id=? AND source_id=?").get(id, source);
   }
 
+// Use the visible transcript so result-only answers and streamed replies count the same way.
+pinkyBackgroundReply(id: string, runId: string) {
+    const source = "pinky-note:working:" + runId;
+    if (!this.hasSessionImport(id, source)) return;
+    const note = this.db.prepare(`SELECT seq, json_extract(payload_json, '$.replyTo') AS quote FROM events
+      WHERE task_id=? AND kind='assistant_text' AND json_valid(payload_json)
+      AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*'
+      AND json_extract(payload_json, '$.messageId')=? LIMIT 1`).get(id, source) as { seq: number; quote: string } | undefined;
+    const replyTo = note && readPinkyReply(JSON.parse(note.quote));
+    if (!note || !replyTo) return;
+    const answer = this.db.prepare(`SELECT 1 FROM conversation_rows WHERE task_id=? AND seq>?
+      AND json_extract(body_json, '$.type')='message' AND json_extract(body_json, '$.item.kind')='assistant_text'
+      AND coalesce(json_extract(body_json, '$.item.messageId'),'') NOT GLOB 'pinky-note:*'
+      AND coalesce(json_extract(body_json, '$.item.phase'),'final')='final'
+      AND length(trim(json_extract(body_json, '$.item.text')))>0 LIMIT 1`).get(id, note.seq);
+    return { replyTo, answered: !!answer };
+  }
+
 registerPinkyToolRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice) {
     this.db.prepare("DELETE FROM pinky_reminder_requests WHERE task_id=? AND run_id<>?").run(id, runId);
     this.db.prepare("INSERT OR IGNORE INTO pinky_reminder_requests(task_id,run_id,source_key,time_zone,endpoint) VALUES (?,?,?,?,?)")

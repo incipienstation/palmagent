@@ -123,6 +123,7 @@ export type { PushSubscribeRequest } from "./requests.js";
 export type { PushUnsubscribeRequest } from "./requests.js";
 // The payload a push message carries (sw.ts shows it as a notification).
 export interface PushPayload {
+  tag?: string; // Independent notifications in the same conversation.
   title: string;
   body: string;
   taskId?: string;
