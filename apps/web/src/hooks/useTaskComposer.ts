@@ -1,3 +1,4 @@
+import { usePinkyLanguage } from "../pinky-language";
 import { isPinkyReminderCommand, parsePinkyReminderCommand } from "../pinky-reminder-command";
 import { pinkyPushEndpoint } from "../push";
 import type { PinkyReminderCommandRequest } from "@palmagent/shared";
@@ -24,6 +25,7 @@ function errMsg(error: unknown) { return error instanceof Error ? error.message 
 
 /** Owns message retries, edit leases, optimistic previews and draft rollback. */
 export function useTaskComposer(taskId: string, task?: TaskState) {
+  const language = usePinkyLanguage();
   const taskOperations = useTaskOperations(taskId);
   const catalog = useAgentCatalog(task?.agent ?? "codex", taskId, !!task, task?.origin === "pinky" ? task.sessionControl?.accountId : undefined);
   // Per-task draft, persisted so a deploy refresh never drops an unsent steer/follow-up.
@@ -149,10 +151,10 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
     if ((!text && !att.images.length && !skills.length) || !composeMode) return;
     if (task?.origin === "pinky" && isPinkyReminderCommand(text)) {
       await act("send", async () => {
-        if (att.images.length || skills.length) throw new Error("Remove attachments and skills to schedule this reminder.");
+        if (att.images.length || skills.length) throw new Error(language === "ko" ? "리마인더를 예약하려면 첨부 파일과 스킬을 제거해 주세요." : "Remove attachments and skills to schedule this reminder.");
         let request = reminderRequest;
         if (!request || request.text !== text || request.replyToKey !== reply?.key) {
-          const parsed = parsePinkyReminderCommand(text, Date.now());
+          const parsed = parsePinkyReminderCommand(text, Date.now(), language);
           if ("error" in parsed) throw new Error(parsed.error);
           request = { ...parsed, text, clientMessageId: crypto.randomUUID(), replyToKey: reply?.key,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, endpoint: await pinkyPushEndpoint() };

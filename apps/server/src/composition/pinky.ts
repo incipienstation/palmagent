@@ -27,6 +27,9 @@ export function createPinkyConversations(path: string, source: TaskService, reso
   const service = createTaskService(db, hub, supervisor, backend, worktrees, attachments,
     new LocalRepositoryPaths(), new LocalNativeSessionAdapter(path), new NodeIdentifierGenerator(),
     push, () => source.updating, defaults, previews, undefined, undefined, source.voice, source.skillCatalog, limits);
+  // New and legacy Pinky conversations read one preference from the assistant store.
+  source.pinkyPreferences = db;
+  service.pinkyPreferences = db;
   service.pinkySource = source;
   service.accountProfiles = source.accountProfiles;
   resources.onStop(() => service.beginShutdown());

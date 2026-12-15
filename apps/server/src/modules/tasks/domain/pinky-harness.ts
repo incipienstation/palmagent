@@ -1,10 +1,17 @@
-import { usesTemporaryCodexThread, type TaskState } from "@palmagent/shared";
+import { usesTemporaryCodexThread, type PinkyLanguage, type TaskState } from "@palmagent/shared";
 
 export interface PinkyContext {
+  language?: PinkyLanguage;
   index: string;
   directories: string[];
   recentChat?: { role: string; text: string }[];
   recentNotes?: { role: string; text: string }[];
+}
+
+export function withPinkyLanguage(prompt: string, language?: PinkyLanguage): string {
+  if (!language || prompt.trimStart().startsWith("/")) return prompt;
+  const name = language === "ko" ? "Korean" : "English";
+  return `Respond in ${name} by default. Honor an explicit request for a different language in a reply or deliverable.\n\n` + prompt;
 }
 
 // The conversation and workspace belong to Pinky. Provider credentials stay in the
@@ -21,6 +28,6 @@ export function pinkyTurn(task: TaskState, context: PinkyContext, prompt: string
   return {
     ...(temporary ? { ephemeral: true } : { resumeId }),
     additionalDirectories: context.directories,
-    prompt: prompt.trimStart().startsWith("/") ? prompt : instructions + "\n\n" + prompt,
+    prompt: prompt.trimStart().startsWith("/") ? prompt : withPinkyLanguage(instructions + "\n\n" + prompt, context.language),
   };
 }

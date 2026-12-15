@@ -1,4 +1,5 @@
 import { PinkyChatActions, PinkyQuickReply } from "./PinkyQuickReply";
+import { usePinkyLanguage } from "../pinky-language";
 import { PinkyRoomHeader, PinkyRoomMenu } from "./PinkyRoom";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { Pending } from "@/components/ui/spinner";
@@ -86,7 +87,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
       navigate("/pinky/" + encodeURIComponent(task.taskId), { replace: true, preserveLayers: true });
     }
   }, [task?.origin, task?.taskId]);
+  const language = usePinkyLanguage();
   const inPinky = pinkyRoom || pinkyThread || task?.origin === "pinky";
+  const ko = inPinky && language === "ko";
   const headerTrigger = inPinky ? roomMenuTrigger : taskActionsTrigger;
   const side = useSideChat(taskId, !inPinky && !creating && task?.agent === "codex");
   const closeSide = () => {
@@ -146,20 +149,20 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     requestAnimationFrame(() => (replyTrigger.current?.isConnected ? replyTrigger.current : document.getElementById(`task-compose-${taskId}`))?.focus({ preventScroll: true }));
   };
   useBackLayer(!!activeReply && !busy, closeReply);
-  const heading = pinkyRoom ? "New conversation" : inPinky ? (task ? taskTitle(task, "Pinky") : "Pinky") : creating ? "New task" : task ? taskTitle(task) : "Conversation";
+  const heading = pinkyRoom ? (ko ? "새 대화" : "New conversation") : inPinky ? (task ? taskTitle(task, "Pinky") : "Pinky") : creating ? "New task" : task ? taskTitle(task) : "Conversation";
   const canResearch = creating ? !newChat.composer.busy && !newChat.composer.value.trim() : !busy && !edit && !compose.trim() && !!composeMode;
   const researchReply = useRef<number | null>(null);
   useEffect(() => {
     if (!reply || reply.key !== researchReply.current) return;
     researchReply.current = null;
-    setCompose(draft => draft || "Find a recent development that could help this project. Cite the source and suggest one small experiment I can try.");
-  }, [reply, setCompose]);
+    setCompose(draft => draft || (ko ? "이 프로젝트에 도움이 될 만한 최근 동향을 조사해 줘. 출처를 알려주고 시도할 만한 작은 실험 하나를 제안해 줘." : "Find a recent development that could help this project. Cite the source and suggest one small experiment I can try."));
+  }, [ko, reply, setCompose]);
   function researchProject(target: PinkyReplyTarget) {
     researchReply.current = target.key;
     openReplies(target, true);
   }
   function research() {
-    const request = "Look across my projects and research a recent development relevant to one of them. Cite the source and suggest one small experiment grounded in our current work.";
+    const request = ko ? "내 프로젝트들을 살펴보고 그중 한 곳에 적용할 만한 최근 동향을 조사해 줘. 출처를 알려주고 현재 작업에 맞는 작은 실험 하나를 제안해 줘." : "Look across my projects and research a recent development relevant to one of them. Cite the source and suggest one small experiment grounded in our current work.";
     if (creating) newChat.composer.onChange(request); else setCompose(request);
     document.getElementById(creating ? newChat.composer.id : `task-compose-${taskId}`)?.focus();
   }
@@ -172,7 +175,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
 
   const settings = { catalog, agent: task?.agent ?? "claude", model: displayedModel, onModelChange: setModel,
     effort: displayedEffort, onEffortChange: setEffort, permission, onPermissionChange: setPermission };
-  const description = deliveryMode === "queue" ? "Applies to this queued message." : "Applies to your next message while idle.";
+  const description = deliveryMode === "queue"
+    ? (ko ? "대기 중인 이 메시지에 적용됩니다." : "Applies to this queued message.")
+    : (ko ? "작업이 끝난 뒤 보낼 다음 메시지에 적용됩니다." : "Applies to your next message while idle.");
   const taskActions = (leaveHistory?: () => void) => task && <TaskActionsMenu task={task} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { leaveHistory?.(); side.hide(); setTerminalOpen(true); }}
     onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread} sideChatOpen={side.open}
     onDetails={() => { leaveHistory?.(); setDetailsOpen(true); }} onRecords={() => { leaveHistory?.(); setRecordsOpen(true); }}
@@ -181,7 +186,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     onArchive={() => { void mutateTask(taskId, { hidden: true }); navigate(task.origin === "pinky" ? "/pinky" : "/"); }} />;
 
   return (
-    <div className={terminalOpen || side.open ? "mx-auto flex h-full max-w-[1600px]" : "h-full"}>
+    <div lang={inPinky ? language : undefined} className={terminalOpen || side.open ? "mx-auto flex h-full max-w-[1600px]" : "h-full"}>
     <div className={side.open ? "hidden min-w-0 flex-1 lg:block" : terminalOpen ? "hidden min-w-0 flex-1 md:block" : "h-full w-full"}>
     <AppShell className={inPinky ? "max-w-[55rem]" : undefined}>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
@@ -256,14 +261,14 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           research: !activeReply && canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
-          empty={creating ? <div className="text-center"><p className="font-sans text-lg text-muted-foreground">{inPinky ? "What’s on your mind?" : "What should we work on?"}</p>
+          empty={creating ? <div className="text-center"><p className="font-sans text-lg text-muted-foreground">{inPinky ? (ko ? "무엇을 도와드릴까요?" : "What’s on your mind?") : "What should we work on?"}</p>
             {inPinky && <PinkyQuickReply messageId="pinky-note:welcome" />}</div> : undefined}
           initialTask={showingFirstMessage ? undefined : task}
           delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} /></PinkyChatActions.Provider>
 
         {/* Keep question navigation and the composer above the keyboard. */}
         {activeReply && <div aria-hidden className="h-16 shrink-0" />}
-        <div ref={toastObstacle} role={activeReply ? "region" : undefined} aria-label={activeReply ? "Replying to message" : undefined}
+        <div ref={toastObstacle} role={activeReply ? "region" : undefined} aria-label={activeReply ? (ko ? "메시지에 답장" : "Replying to message") : undefined}
           id={activeReply ? "pinky-reply-history" : undefined} tabIndex={activeReply ? -1 : undefined}
           onKeyDown={activeReply ? event => {
             if (event.key === "Escape" && !busy && !event.defaultPrevented && !event.nativeEvent.isComposing && event.currentTarget.contains(event.target as Node)) {
@@ -304,11 +309,12 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
 
           {(creating || !localOwner && status !== "archived" && status !== "cancelled") && (creating ? <Composer {...newChat.composer} compact={!!inPinky} /> : <Composer
             compact={!!inPinky} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
-            voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label="Message" value={edit ? editText : compose}
+            voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label={ko ? "메시지" : "Message"} value={edit ? editText : compose}
             onChange={edit ? setEditText : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}
-            placeholder={reply && !edit ? "Write a reply…" : inPinky && !edit ? "Message Pinky…" : placeholder}
+            placeholder={reply && !edit ? (ko ? "답장 쓰기…" : "Write a reply…") : inPinky && !edit ? (ko ? "Pinky에게 메시지 보내기…" : "Message Pinky…") : placeholder}
             onStop={primaryAction === "stop" ? () => void stopTaskTurn(taskId, confirmedQueue?.runId) : undefined} stopping={!!activity.stopping}
-            stopLabel={compaction.running ? "Stop compaction" : "Stop"} action={reply ? "Send reply" : "Send now"} settingsReadOnly={settingsReadOnly}
+            stopLabel={compaction.running ? (ko ? "컨텍스트 압축 중지" : "Stop compaction") : (ko ? "중지" : "Stop")}
+            action={reply ? (ko ? "답장 보내기" : "Send reply") : (ko ? "보내기" : "Send now")} settingsReadOnly={settingsReadOnly}
             onSend={submit} sendDisabled={!!reply && !composeMode || !!edit && (edit.expired || (!editText.trim() && !editSkills.length && !att.images.length))}
             commandActive={!edit && (inPinky && isPinkyReminderCommand(compose) || !reply && (compose.trim() === "/compact" || !inPinky && task?.agent === "codex" && !!sideChatCommand(compose)))}
             header={edit && <div className="flex w-full items-center gap-2">
@@ -371,17 +377,18 @@ function TaskActionsMenu({
   sideChatUnread: boolean;
   sideChatOpen: boolean;
 }) {
+  const ko = usePinkyLanguage() === "ko";
   const mutationPending = useTaskMutations().get(task.taskId)?.pending;
   const [confirm, setConfirm] = useState<"cancel" | "archive" | null>(null);
 
   return (
     <>
-      <SessionActionsMenu task={task} label={task.origin === "pinky" ? "Manage conversation" : undefined} renameDisabled={busy} triggerRef={triggerRef} restoreFocus={!sideChatOpen && !confirm} notification={sideChatUnread ? "Side chat has a new reply" : undefined} lifecycle={<>
+      <SessionActionsMenu task={task} label={task.origin === "pinky" ? (ko ? "대화 관리" : "Manage conversation") : undefined} renameDisabled={busy} triggerRef={triggerRef} restoreFocus={!sideChatOpen && !confirm} notification={sideChatUnread ? "Side chat has a new reply" : undefined} lifecycle={<>
         <DropdownMenuItem disabled={busy || !canArchive || mutationPending} onSelect={() => setConfirm("archive")}>
-          <Archive />Archive
+          <Archive />{ko ? "보관" : "Archive"}
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" disabled={busy || !canCancel || mutationPending} onSelect={() => setConfirm("cancel")}>
-          <Trash2 />Cancel…
+          <Trash2 />{ko ? "취소…" : "Cancel…"}
         </DropdownMenuItem>
       </>}>
         {task.origin !== "pinky" && task.agent === "codex" && <DropdownMenuItem disabled={!task.sessionId || ["archived", "cancelled"].includes(task.status)} onSelect={onSideChat}>
@@ -391,13 +398,13 @@ function TaskActionsMenu({
         {!usesTemporaryCodexThread(task) && <DropdownMenuItem disabled={!!compactReason} onSelect={onCompact}>
           <Minimize2 />
           <span className="flex min-w-0 flex-col">
-            <span>Compact context</span>
+            <span>{ko ? "컨텍스트 압축" : "Compact context"}</span>
             {compactReason && <span className="max-w-56 whitespace-normal text-xs text-muted-foreground">{compactReason}</span>}
           </span>
         </DropdownMenuItem>}
-        {!task.taskId.startsWith("p_") && <DropdownMenuItem disabled={busy} onSelect={onTerminal}><Terminal />Open terminal</DropdownMenuItem>}
-        <DropdownMenuItem onSelect={onRecords}><ListTree />Execution records</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onDetails}><Info />Session details</DropdownMenuItem>
+        {!task.taskId.startsWith("p_") && <DropdownMenuItem disabled={busy} onSelect={onTerminal}><Terminal />{ko ? "터미널 열기" : "Open terminal"}</DropdownMenuItem>}
+        <DropdownMenuItem onSelect={onRecords}><ListTree />{ko ? "실행 기록" : "Execution records"}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onDetails}><Info />{ko ? "세션 정보" : "Session details"}</DropdownMenuItem>
       </SessionActionsMenu>
 
       <AlertDialog open={confirm === "cancel"} onOpenChange={(o) => !o && setConfirm(null)}>

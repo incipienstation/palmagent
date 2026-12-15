@@ -2,6 +2,7 @@ import type { AgentKind, SkillContext } from "@palmagent/shared";
 
 export const clientReadKeys = {
   all: ["client-read"] as const,
+  pinkyLanguage: () => [...clientReadKeys.all, "pinky-language"] as const,
   repos: () => [...clientReadKeys.all, "repos"] as const,
   modelCatalog: () => [...clientReadKeys.all, "model-catalog"] as const,
   agents: () => [...clientReadKeys.all, "agents"] as const,

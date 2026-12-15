@@ -179,6 +179,7 @@ const server = createServer(async (req, res) => {
   if (pathname.startsWith("/api/")) {
     // ---- GET reads ----
     if (m === "GET") {
+      if (pathname === "/api/pinky/language") return json(res, 200, { language: "en" });
       if (pathname === "/api/auth/me")
         return json(res, 200, { authenticated: true, required: false, credentialCount: 1 });
       if (pathname === "/api/health") return json(res, 200, { ok: true, runId: process.env.E2E_RUN_ID });

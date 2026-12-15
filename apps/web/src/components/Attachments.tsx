@@ -3,7 +3,7 @@ import { INPUT_IMAGE_POLICY } from "@palmagent/shared";
 import { useActionState } from "../action-state";
 import { beginBrowserWork } from "../update-state";
 import { useCallback, useRef, type ClipboardEvent } from "react";
-import type { InputAttachment } from "@palmagent/shared";
+import type { InputAttachment, PinkyLanguage } from "@palmagent/shared";
 import { Camera, ImagePlus, Loader2, Plus, X, Video, FilePlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -76,11 +76,14 @@ export function useImageAttachments(onError: (msg: string) => void, key = `image
   return { images, preparing, addFiles, onPaste, remove, clear, setImages };
 }
 
-export function AttachmentMenu({ open, onOpenChange, disabled, preparing, onAdd, voiceActive, onCancelVoice }: {
+export function AttachmentMenu({ language, open, onOpenChange, disabled, preparing, onAdd, voiceActive, onCancelVoice }: {
   open: boolean; onOpenChange: (open: boolean) => void; disabled?: boolean; preparing?: boolean;
-  onAdd: (files: File[]) => void;
+  language?: PinkyLanguage; onAdd: (files: File[]) => void;
   voiceActive?: boolean; onCancelVoice?: () => void;
 }) {
+  const ko = language === "ko";
+  const actionLabel = voiceActive ? (ko ? "음성 입력 취소" : "Cancel voice input")
+    : preparing ? (ko ? "첨부 준비 중" : "Preparing attachments") : (ko ? "첨부 추가" : "Add attachments");
   const photos = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const videos = useRef<HTMLInputElement>(null);
@@ -94,8 +97,7 @@ export function AttachmentMenu({ open, onOpenChange, disabled, preparing, onAdd,
     <DropdownMenu open={open && !voiceActive} onOpenChange={next => onOpenChange(voiceActive ? false : next)}>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="ghost" size="icon-lg" className="shrink-0"
-          aria-label={voiceActive ? "Cancel voice input" : preparing ? "Preparing attachments" : "Add attachments"}
-          title={voiceActive ? "Cancel voice input" : preparing ? "Preparing attachments" : "Add attachments"}
+          aria-label={actionLabel} title={actionLabel}
           aria-haspopup={voiceActive ? undefined : "menu"} aria-expanded={voiceActive ? undefined : open}
           disabled={!voiceActive && disabled}
           onClick={() => { if (voiceActive) onCancelVoice?.(); }}>
@@ -106,31 +108,32 @@ export function AttachmentMenu({ open, onOpenChange, disabled, preparing, onAdd,
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" collisionPadding={12} className="w-56 max-w-[calc(100vw-24px)] rounded-3xl p-2"><DropdownMenuGroup>
         <DropdownMenuItem size="lg" onSelect={() => camera.current?.click()}>
-          <Camera /> Camera
+          <Camera /> {ko ? "카메라" : "Camera"}
         </DropdownMenuItem>
         <DropdownMenuItem size="lg" onSelect={() => photos.current?.click()}>
-          <ImagePlus /> Photos
+          <ImagePlus /> {ko ? "사진" : "Photos"}
         </DropdownMenuItem>
         <DropdownMenuItem size="lg" onSelect={() => videos.current?.click()}>
-          <Video /> Videos
+          <Video /> {ko ? "동영상" : "Videos"}
         </DropdownMenuItem>
         <DropdownMenuItem size="lg" onSelect={() => files.current?.click()}>
-          <FilePlus /> Files
+          <FilePlus /> {ko ? "파일" : "Files"}
         </DropdownMenuItem>
       </DropdownMenuGroup></DropdownMenuContent>
     </DropdownMenu>
-    <input ref={files} aria-label="Attach files" type="file" multiple hidden disabled={disabled} onChange={pick} />
-    <input ref={photos} aria-label="Attach photos" type="file" accept="image/*" multiple hidden disabled={disabled} onChange={pick} />
-    <input ref={videos} aria-label="Attach videos" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" multiple hidden disabled={disabled} onChange={pick} />
-    <input ref={camera} aria-label="Take a photo" type="file" accept="image/*" capture="environment" hidden disabled={disabled} onChange={pick} />
+    <input ref={files} aria-label={ko ? "파일 첨부" : "Attach files"} type="file" multiple hidden disabled={disabled} onChange={pick} />
+    <input ref={photos} aria-label={ko ? "사진 첨부" : "Attach photos"} type="file" accept="image/*" multiple hidden disabled={disabled} onChange={pick} />
+    <input ref={videos} aria-label={ko ? "동영상 첨부" : "Attach videos"} type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" multiple hidden disabled={disabled} onChange={pick} />
+    <input ref={camera} aria-label={ko ? "사진 촬영" : "Take a photo"} type="file" accept="image/*" capture="environment" hidden disabled={disabled} onChange={pick} />
   </>;
 }
 
-export function AttachmentTray({ images, disabled, onRemove }: {
-  images: InputAttachment[]; disabled?: boolean; onRemove: (i: number) => void;
+export function AttachmentTray({ language, images, disabled, onRemove }: {
+  language?: PinkyLanguage; images: InputAttachment[]; disabled?: boolean; onRemove: (i: number) => void;
 }) {
+  const ko = language === "ko";
   return <div className="min-w-0 w-full">
-    <ScrollArea orientation="horizontal" contentClassName="flex w-max min-w-full gap-2 py-1" viewportProps={{ "aria-label": "Attachments" }}>
+    <ScrollArea orientation="horizontal" contentClassName="flex w-max min-w-full gap-2 py-1" viewportProps={{ "aria-label": ko ? "첨부" : "Attachments" }}>
       {images.map((img, i) => <span className={cn("relative inline-flex shrink-0", (img.file || img.video) && "pr-2 pt-2")} key={i}>
         {img.file ? <FileAttachment name={img.file.name} size={attachmentSize(img)} /> : img.video ? <VideoPreview src={attachmentPreviewUrl(img)} poster={attachmentPreviewUrl(img.video.frames[0].image)} label={`attachment ${i + 1}`} compact />
           : <img className="aspect-5/4 w-[min(36vw,9rem)] rounded-2xl object-cover" src={attachmentPreviewUrl(img)} alt={`attachment ${i + 1}`} />}
@@ -138,7 +141,7 @@ export function AttachmentTray({ images, disabled, onRemove }: {
           aria-label={img.file ? `Remove file ${img.file.name}` : `Remove ${img.video ? "video" : "image"} ${i + 1}`} disabled={disabled} onClick={() => onRemove(i)}><X /></Button>
       </span>)}
     </ScrollArea>
-    {images.some(image => image.video) && <p className="py-1 text-xs text-muted-foreground">Agents receive sampled frames. Audio is not included.</p>}
-    {attachmentsWireSize(images) > WIRE_WARN_BYTES && <p className="py-1 text-xs text-warning">Large attachments are close to the upload limit.</p>}
+    {images.some(image => image.video) && <p className="py-1 text-xs text-muted-foreground">{ko ? "에이전트는 동영상에서 추출한 프레임을 받습니다. 오디오는 포함되지 않습니다." : "Agents receive sampled frames. Audio is not included."}</p>}
+    {attachmentsWireSize(images) > WIRE_WARN_BYTES && <p className="py-1 text-xs text-warning">{ko ? "첨부 용량이 업로드 한도에 가까워요." : "Large attachments are close to the upload limit."}</p>}
   </div>;
 }

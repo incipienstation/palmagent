@@ -63,6 +63,8 @@ export class Db {
   readonly attachmentReferences: SqliteTasks["attachmentReferences"];
   readonly setAttachmentLifecycle: SqliteTasks["setAttachmentLifecycle"];
   readonly deleteAttachment: SqliteTasks["deleteAttachment"];
+  readonly getPinkyLanguage: SqliteTasks["getPinkyLanguage"];
+  readonly setPinkyLanguage: SqliteTasks["setPinkyLanguage"];
   readonly pinkyReminderState: SqliteTasks["pinkyReminderState"];
   readonly setPinkyCheckIns: SqliteTasks["setPinkyCheckIns"];
   readonly setPinkyReminder: SqliteTasks["setPinkyReminder"];
@@ -180,6 +182,8 @@ export class Db {
     this.attachmentReferences = tasks.attachmentReferences.bind(tasks);
     this.setAttachmentLifecycle = tasks.setAttachmentLifecycle.bind(tasks);
     this.deleteAttachment = tasks.deleteAttachment.bind(tasks);
+    this.getPinkyLanguage = tasks.getPinkyLanguage.bind(tasks);
+    this.setPinkyLanguage = tasks.setPinkyLanguage.bind(tasks);
     this.pinkyReminderState = tasks.pinkyReminderState.bind(tasks);
     this.setPinkyCheckIns = tasks.setPinkyCheckIns.bind(tasks);
     this.setPinkyReminder = tasks.setPinkyReminder.bind(tasks);

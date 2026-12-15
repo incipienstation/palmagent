@@ -31,6 +31,8 @@ export interface TaskUseCases {
   taskHistory(taskId: string, before?: number, includeActivityDetails?: boolean): TaskHistoryResponse;
   taskHistoryChanges(taskId: string, after: number, through?: number, includeActivityDetails?: boolean): TaskHistoryChangesResponse;
   taskActivityDetails(taskId: string, from: number, through: number): TaskActivityDetailsResponse | Promise<TaskActivityDetailsResponse>;
+  pinkyLanguage(): import("@palmagent/shared").PinkyLanguage | undefined;
+  setPinkyLanguage(language: import("@palmagent/shared").PinkyLanguage, onlyIfUnset?: boolean): void;
   openPinkyHome(input: import("@palmagent/shared").PinkyHomeRequest): TaskState;
   listPinkyThreads(): TaskState[];
   beginShutdown(): void;
