@@ -37,6 +37,8 @@ import { createAttachmentStorage } from "../../src/composition/attachments.js";
 import { taskPreviews } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
 import { Hub } from "../../src/platform/events/hub.js";
 import type { RunnerBackend } from "../../src/modules/agents/api.js";
+import { ExecutionBackend } from "../../src/modules/agents/adapters/outbound/execution-client.js";
+import { ExecutionStore } from "../../src/modules/agents/adapters/outbound/execution-store.js";
 import { InProcessBackend } from "../../src/modules/agents/adapters/outbound/inproc-backend.js";
 import { PushService } from "../../src/modules/tasks/adapters/outbound/web-push.js";
 import { RoutineService } from "../../src/modules/routines/application/use-cases/routine-service.js";
@@ -2204,7 +2206,7 @@ async function pinkyAnswers(service: TaskService, id: string) {
   return page.transcript!.flatMap(row => row.type === "message" && row.item.kind === "assistant_text" ? [row.item] : []);
 }
 
-test("Pinky acknowledges slow work once and reports its own outcome while a queued request starts", async t => {
+test("Pinky only acknowledges a model-selected background run and reports its outcome while another request starts", async t => {
   let finish!: (result: { is_error: boolean; result?: string }) => void;
   const backend: RunnerBackend = { listLive: async () => [], agentRunner: () => ({ agent: "codex", start(args, emit) {
     const done = new Promise<void>(resolve => { finish = result => {
@@ -2222,12 +2224,12 @@ test("Pinky acknowledges slow work once and reports its own outcome while a queu
   const room = service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Review the draft" });
   const runId = service.getTask(room.taskId).messageQueue!.runId;
   const messages = () => pinkyAnswers(service, room.taskId);
-  t.mock.timers.tick(4_999);
-  assert.equal((await messages()).length, 0);
-  t.mock.timers.tick(10_001);
+  const acknowledgment = "초안을 검토하고 수정할 곳을 정리해서 알려드릴게요.";
+  service.beginPinkyBackgroundWork(room.taskId, runId!, { message: acknowledgment });
+  service.beginPinkyBackgroundWork(room.taskId, runId!, { message: acknowledgment });
   const [ack] = await messages();
   assert.equal((await messages()).length, 1);
-  assert.match(ack.text, /마치면/);
+  assert.equal(ack.text, acknowledgment);
   assert.equal(ack.replyTo?.text, "Review the draft");
   assert.equal(pushes.mock.callCount(), 0);
 
@@ -2240,24 +2242,71 @@ test("Pinky acknowledges slow work once and reports its own outcome while a queu
     { title: "Pinky", tag: "pinky-run:" + runId, body: "요청하신 작업을 마쳤어요.", taskId: room.taskId, url: "/#/pinky/" + room.taskId },
   ]);
 
-  t.mock.timers.tick(5_000);
+  assert.throws(() => service.beginPinkyBackgroundWork(room.taskId, runId!, { message: acknowledgment }));
+  service.beginPinkyBackgroundWork(room.taskId, service.getTask(room.taskId).messageQueue!.runId!, { message: "수정본을 확인할게요." });
   finish({ is_error: true });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal((await messages()).at(-1)?.text, "요청하신 작업을 마치지 못했어요.");
   assert.equal((await messages()).at(-1)?.replyTo?.text, "Check the revision");
   assert.equal(pushes.mock.calls.at(-1)?.arguments[0]?.body, (await messages()).at(-1)?.text);
 
-  const quick = service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Hello" });
-  finish({ is_error: false, result: "Hi!" });
+  const quick = service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "How far did the review get?" });
+  t.mock.timers.tick(120_000);
+  assert.equal((await pinkyAnswers(service, quick.taskId)).length, 0);
+  finish({ is_error: false, result: "The draft review is complete." });
   await new Promise(resolve => setImmediate(resolve));
   t.mock.timers.tick(5_000);
   const quickReplies = await pinkyAnswers(service, quick.taskId);
   assert.equal(quickReplies.length, 1);
+  assert.equal(pushes.mock.callCount(), 2);
   assert.deepEqual(f.service.listTasks(), []);
 });
 
+test("Pinky journals its model decision and final answer while the application is offline", async t => {
+  const f = fixture(t, false);
+  const directory = join(f.dir, "executions");
+  const pushes = t.mock.method(f.push, "notify", () => {});
+  const open = async (release: string) => {
+    const resources = new ResourceScope();
+    const backend = new ExecutionBackend(directory, release, process.execPath, 1, () => {});
+    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(1), backend, new WorktreeManager(), f.push);
+    await service.init();
+    return { service, backend, close: async () => { await resources.close(); backend.close(); } };
+  };
+  const initial = await open("release-one");
+  const room = initial.service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Review the two drafts" });
+  const run = initial.backend.store.latest(room.taskId)!;
+  assert.ok(initial.backend.store.claim(run.id));
+  await initial.close();
+
+  const tool = new Client({ name: "test-provider", version: "1" });
+  await tool.connect(new StdioClientTransport(pinkyToolProcess({ ...run.args, pinkyTool: { ...run.args.pinkyTool!, journalDirectory: directory } })!));
+  const message = "I’ll compare both drafts and send you the recommended edits.";
+  const decide = () => tool.callTool({ name: "begin_background_work", arguments: { message } });
+  const journal = new ExecutionStore(directory);
+  try {
+    assert.ok(!(await decide()).isError);
+    assert.ok(!(await decide()).isError);
+    assert.throws(() => journal.recordPinkyBackground("another-room", run.id, message));
+    journal.append(run.id, { taskId: room.taskId, kind: "result", payload: { is_error: false, result: "The second draft fixes the missing date." } });
+    journal.finish(run.id);
+    assert.equal((await decide()).isError, true);
+  } finally { await tool.close(); journal.close(); }
+
+  const replacement = await open("release-two");
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(replacement.service.getTask(room.taskId).status, "idle");
+    assert.deepEqual((await pinkyAnswers(replacement.service, room.taskId)).map(m => [m.text, m.replyTo?.text]), [
+      [message, room.prompt], ["The second draft fixes the missing date.", room.prompt],
+    ]);
+    assert.equal(pushes.mock.callCount(), 1);
+    assert.equal(replacement.backend.store.latest(room.taskId)!.release, "release-one");
+    assert.deepEqual(f.service.listTasks(), []);
+  } finally { await replacement.close(); }
+});
+
 test("Pinky recovers an acknowledged run without repeating its promise or reporting a lost run as finished", async t => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
   const f = fixture(t, false);
   const pushes = t.mock.method(f.push, "notify", () => {});
   let live: string[] = [];
@@ -2279,19 +2328,18 @@ test("Pinky recovers an acknowledged run without repeating its promise or report
   try {
     const room = owner.service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "Review the draft" });
     const notes = async () => (await pinkyAnswers(owner.service, room.taskId)).map(item => item.text);
-    t.mock.timers.tick(5_000);
+    owner.service.beginPinkyBackgroundWork(room.taskId, owner.service.getTask(room.taskId).messageQueue!.runId!, { message: "I’ll review the draft and report back." });
     assert.equal((await notes()).length, 1);
     await owner.resources.close();
     live = [room.taskId];
     owner = await open();
-    t.mock.timers.tick(5_000);
     assert.equal((await notes()).length, 1);
     finish();
     await new Promise(resolve => setImmediate(resolve));
     assert.equal((await notes()).length, 2);
-    assert.match((await notes())[1], /finished/);
+    assert.match((await notes())[1], /before I could confirm/);
     owner.service.submitMessage(room.taskId, { mode: "send", expectedRunId: null, clientMessageId: crypto.randomUUID(), text: "Review the next draft" });
-    t.mock.timers.tick(5_000);
+    owner.service.beginPinkyBackgroundWork(room.taskId, owner.service.getTask(room.taskId).messageQueue!.runId!, { message: "I’ll check the revision." });
     await owner.resources.close();
     live = [];
     owner = await open();
@@ -2335,7 +2383,7 @@ test("Pinky can clarify a reminder and save it from its next turn through the sc
   const client = new Client({ name: "test-provider", version: "1" });
   await client.connect(new StdioClientTransport(pinkyToolProcess(launch)!));
   try {
-    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name).sort(), ["remember_reply_language", "schedule_reminder"]);
+    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name).sort(), ["begin_background_work", "remember_reply_language", "schedule_reminder"]);
     const day = new Date(Date.now() + 86_400_000);
     day.setUTCDate(day.getUTCDate() + (7 - day.getUTCDay()) % 7);
     const date = day.toISOString().slice(0, 10);

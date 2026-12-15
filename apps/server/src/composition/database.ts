@@ -77,6 +77,7 @@ export class Db {
   readonly hasSessionImport: SqliteTasks["hasSessionImport"];
   readonly savePinkyBinding: SqliteTasks["savePinkyBinding"];
   readonly registerPinkyToolRequest: SqliteTasks["registerPinkyToolRequest"];
+  readonly pinkyRunSourceKey: SqliteTasks["pinkyRunSourceKey"];
   readonly pinkyToolRequest: SqliteTasks["pinkyToolRequest"];
   readonly recordPinkySchedule: SqliteTasks["recordPinkySchedule"];
   readonly pinkyUserMessageKey: SqliteTasks["pinkyUserMessageKey"];
@@ -203,6 +204,7 @@ export class Db {
     this.hasSessionImport = tasks.hasSessionImport.bind(tasks);
     this.savePinkyBinding = tasks.savePinkyBinding.bind(tasks);
     this.registerPinkyToolRequest = tasks.registerPinkyToolRequest.bind(tasks);
+    this.pinkyRunSourceKey = tasks.pinkyRunSourceKey.bind(tasks);
     this.pinkyToolRequest = tasks.pinkyToolRequest.bind(tasks);
     this.recordPinkySchedule = tasks.recordPinkySchedule.bind(tasks);
     this.pinkyUserMessageKey = tasks.pinkyUserMessageKey.bind(tasks);
