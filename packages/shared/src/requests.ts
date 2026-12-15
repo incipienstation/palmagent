@@ -30,6 +30,10 @@ export const CreateRepoSchema = z.object({ path: required, name: text.optional()
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
 const pinkyLanguage = z.enum(["en", "ko"]);
 export type PinkyLanguage = z.infer<typeof pinkyLanguage>;
+export const PinkyBackgroundSchema = z.object({
+  message: text.trim().min(1).max(1200).describe("Your brief acknowledgment describing the actual work and when you will follow up"),
+});
+export type PinkyBackground = z.infer<typeof PinkyBackgroundSchema>;
 export const PinkyRememberLanguageSchema = z.object({
   requestKey: z.number().int().positive(),
   language: z.string().max(35).regex(/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i)

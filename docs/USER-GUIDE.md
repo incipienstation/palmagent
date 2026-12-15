@@ -264,9 +264,10 @@ project check-ins and reminder notices have Korean and English translations.
 
 Pinky opens your main chat and can send the first message. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
-If a request takes a few seconds, Pinky acknowledges it in the conversation. You can leave
-the chat while it works. The result appears under the original request, and devices with
-notifications enabled receive a completion or failure alert that opens the conversation.
+Pinky can answer a status question directly or take on work and tell you what it will do.
+When Pinky promises a follow-up, you can leave the chat. Its result appears under the original
+request, and devices with notifications enabled receive an alert. On installations with independent
+executions, a compatible application update keeps the running agent and its pending follow-up.
 For tool activity, open **⋯ → Conversation history → Task actions → Execution records**.
 When several tasks need a decision, a single check-in links up to three of them.
 Pinky spaces project suggestions at least an hour apart. Toggle **⋯ → Project check-ins**

@@ -209,6 +209,17 @@ export class ExecutionStore {
         .run(process.pid, identity, compact ?? null, id).changes === 1;
     }).immediate();
   }
+  recordPinkyBackground(taskId: string, runId: string, message: string) {
+    return this.db.transaction(() => {
+      const run = this.get(runId, false);
+      if (run.taskId !== taskId || run.args.pinkyTool?.runId !== runId || run.state !== "running")
+        throw new Error("This Pinky execution is no longer active.");
+      this.db.exec("CREATE TABLE IF NOT EXISTS pinky_background_receipts (execution TEXT PRIMARY KEY)");
+      if (this.db.prepare("INSERT OR IGNORE INTO pinky_background_receipts VALUES (?)").run(runId).changes)
+        this.append(runId, { taskId, kind: "status", payload: { subtype: "pinky_background", runId, message } });
+      return { recorded: true };
+    }).immediate();
+  }
   append(id: string, event: RawEvent): number {
     const body = JSON.stringify(event);
     return this.db.transaction(() => {

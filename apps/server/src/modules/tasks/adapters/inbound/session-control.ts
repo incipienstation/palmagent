@@ -26,11 +26,11 @@ export function controlRequest<T>(dataDir: string, path: string, body?: object, 
       res.on("error", reject);
       res.on("end", () => {
         if (res.statusCode === 404 && onNotFound !== undefined) { resolve(onNotFound); return; }
-        try { const value = JSON.parse(text); if (res.statusCode !== 200) reject(new Error(value.error ?? "Session dispatch failed")); else resolve(value); }
+        try { const value = JSON.parse(text); if (res.statusCode !== 200) reject(Object.assign(new Error(value.error ?? "Session dispatch failed"), { code: value.code })); else resolve(value); }
         catch (error) { reject(error); }
       });
     });
-    req.on("timeout", () => req.destroy(new Error("Local session control timed out")));
+    req.on("timeout", () => req.destroy(Object.assign(new Error("Local session control timed out"), { code: "ETIMEDOUT" })));
     req.on("error", reject);
     req.end(body && JSON.stringify(body));
   });

@@ -428,6 +428,11 @@ registerPinkyToolRequest(id: string, runId: string, key: number, device?: import
       .run(id, runId, key, device?.timeZone ?? null, device?.endpoint ?? null);
   }
 
+pinkyRunSourceKey(id: string, runId: string) {
+    return this.db.prepare("SELECT source_key FROM pinky_reminder_requests WHERE task_id=? AND run_id=? ORDER BY source_key LIMIT 1")
+      .pluck().get(id, runId) as number | undefined;
+  }
+
 pinkyToolRequest(id: string, runId: string, key: number) {
     return this.db.prepare(`SELECT r.time_zone AS timeZone, r.endpoint, r.scheduled_at AS at, r.topic,
       e.ts AS sourceTs, json_extract(e.payload_json, '$.text') AS sourceText
