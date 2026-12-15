@@ -9,7 +9,7 @@ import type { MessageTiming } from "../ports/outbound/message-timing.js";
 import { recoverTaskExecutions } from "./recover-tasks.js";
 import { TaskExecution } from "./task-execution.js";
 import { recentPinkyChat, pinkyReferenceMessages } from "../../domain/pinky-handoff.js";
-import { pinkyReminderInstructions, withPinkyLanguage } from "../../domain/pinky-harness.js";
+import { pinkyToolInstructions, withPinkyLanguage } from "../../domain/pinky-harness.js";
 import { pinkyText } from "../../domain/pinky-text.js";
 import { taskNotificationText, type TaskNotification } from "../../domain/task-notification.js";
 import { nextPinkySuggestion } from "../../domain/pinky-suggestions.js";
@@ -255,10 +255,14 @@ export class TaskService implements PrStatusSink {
 
   pinkyToolDirectory?: string;
   pinkyPreferences?: PinkyLanguageStore;
-  pinkyLanguage(): PinkyLanguage | undefined { return this.pinkyPreferences?.getPinkyLanguage(); }
+  pinkyLanguage(): PinkyLanguage | undefined {
+    const base = this.pinkyPreferences?.rememberedReplyLanguage()?.split("-")[0];
+    return base === "en" || base === "ko" ? base : this.pinkyPreferences?.getPinkyLanguage();
+  }
   setPinkyLanguage(language: PinkyLanguage, onlyIfUnset = false): void {
     if (!this.pinkyPreferences) throw new ApplicationError("service_unavailable", "Pinky preferences are unavailable.");
-    this.pinkyPreferences.setPinkyLanguage(language, onlyIfUnset);
+    if (onlyIfUnset) this.pinkyPreferences.setPinkyLanguage(language, true);
+    else this.pinkyPreferences.rememberReplyLanguage(language, Date.now(), "legacy-settings", 0);
   }
   pinkySource?: Pick<TaskService, "listRepos" | "pinkyProjects">;
   pinkyProjects(): TaskState[] { return [...this.cache.values()].filter(task => !task.origin); }
@@ -457,9 +461,9 @@ export class TaskService implements PrStatusSink {
           const skills = await this.resolveSkills({ taskId: id }, message.skills);
           if (this.supervisor.get(id) !== handle || task.status !== "running") return "rejected";
           const images = this.attachments.load(id, message.attachments) ?? message.images;
-          const reminder = task.origin === "pinky" && this.reminderContext(task, this.db.pinkyUserMessageKey(id, message.id), this.messages.state(id).runId, message.pinkyDevice);
+          const tools = task.origin === "pinky" && this.toolContext(task, this.db.pinkyUserMessageKey(id, message.id), this.messages.state(id).runId, message.pinkyDevice);
           const text = agentMessageText(pinkyReplyPrompt(message), images, skills);
-          const prompt = this.activePrompt(task, reminder && !text.startsWith("/") ? pinkyReminderInstructions(reminder) + "\n\n" + text : text);
+          const prompt = this.activePrompt(task, tools && !text.startsWith("/") ? pinkyToolInstructions(tools) + "\n\n" + text : text);
           return handle.send(prompt, images, message.id, skills);
         } catch { return "rejected"; }
       },
@@ -484,7 +488,7 @@ export class TaskService implements PrStatusSink {
         const history = usesTemporaryCodexThread(task) ? this.db.conversationPage(task.taskId, before).transcript
           : !task.sessionId && boundary ? this.db.conversationPage(task.taskId, boundary + 1).transcript : undefined;
         const recentChat = recentPinkyChat(history, !task.taskId.startsWith("p_"));
-        return { language: this.pinkyLanguage(), reminder: this.reminderContext(task, before, runId, device), index, directories, recentChat,
+        return { language: this.pinkyPreferences?.rememberedReplyLanguage(), tools: this.toolContext(task, before, runId, device), index, directories, recentChat,
           recentNotes: usesTemporaryCodexThread(task) || recentChat?.length ? undefined :
             pinkyReferenceMessages(this.db.recentPinkyNotes(task.taskId).map(note => ({ ...note, role: "assistant" }))) };
       },
@@ -649,21 +653,37 @@ export class TaskService implements PrStatusSink {
     return row?.key === key && row.type === "message" ? pinkyReplyTarget(row.item, !id.startsWith("p_")) : undefined;
   }
 
-  private reminderContext(task: TaskState, key: number | undefined, runId: string | null, device?: import("@palmagent/shared").PinkyDevice) {
+  private toolContext(task: TaskState, key: number | undefined, runId: string | null, device?: import("@palmagent/shared").PinkyDevice) {
     if (!this.pinkyToolDirectory || !key || !runId) return;
     const timeZone = device?.timeZone;
-    this.db.registerPinkyReminderRequest(task.taskId, runId, key, device);
+    this.db.registerPinkyToolRequest(task.taskId, runId, key, device);
     const now = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeStyle: "long", timeZone: timeZone ?? "UTC" }).format(Date.now());
     return { directory: this.pinkyToolDirectory, runId, requestKey: key, timeZone, now };
   }
 
-  schedulePinkyFromAgent(id: string, runId: string, input: import("@palmagent/shared").PinkySchedule) {
+  private activePinkyToolRequest(id: string, runId: string, key: number) {
     this.assertTaskAdmission();
     const task = this.getTask(id);
     if (task.origin !== "pinky" || isClosedTaskStatus(task.status) || this.messages.state(id).runId !== runId)
       throw conflict("This Pinky turn is no longer active.");
-    const request = this.db.pinkyReminderRequest(id, runId, input.requestKey);
+    const request = this.db.pinkyToolRequest(id, runId, key);
     if (!request) throw badRequest("Use the request key for this message.");
+    return { task, request };
+  }
+
+  rememberPinkyLanguage(id: string, runId: string, input: import("@palmagent/shared").PinkyRememberLanguage) {
+    const { request } = this.activePinkyToolRequest(id, runId, input.requestKey);
+    if (!request.sourceText?.includes(input.evidence))
+      throw badRequest("Quote the language preference from the current user's own words.");
+    const language = input.language === null ? null : Intl.getCanonicalLocales(input.language)[0]!;
+    if (!this.pinkyPreferences) throw new ApplicationError("service_unavailable", "Pinky memory is unavailable.");
+    if (!this.pinkyPreferences.rememberReplyLanguage(language, request.sourceTs, id, input.requestKey))
+      throw conflict("A newer language preference has already been saved.");
+    return { language };
+  }
+
+  schedulePinkyFromAgent(id: string, runId: string, input: import("@palmagent/shared").PinkySchedule) {
+    const { task, request } = this.activePinkyToolRequest(id, runId, input.requestKey);
     const source = this.pinkyReply(id, input.requestKey);
     if (source?.role !== "user") throw badRequest("The reminder needs a user message in this room.");
     const at = Date.parse(input.when);
@@ -1067,7 +1087,7 @@ export class TaskService implements PrStatusSink {
   }
 
   private activePrompt(task: TaskState, prompt: string): string {
-    return task.origin === "pinky" ? withPinkyLanguage(prompt, this.pinkyLanguage()) : prompt;
+    return task.origin === "pinky" ? withPinkyLanguage(prompt, this.pinkyPreferences?.rememberedReplyLanguage()) : prompt;
   }
 
   private async sendShared(task: TaskState, text: string, images: InputAttachment[] | undefined, messageId: string, selections?: SkillSelection[], settings?: Pick<MessageSettings, "model" | "effort">) {

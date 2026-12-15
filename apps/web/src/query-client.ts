@@ -40,7 +40,6 @@ onClientReadInvalidation((source, scopes) => {
   const queryKeys: QueryKey[] = scopes.map((scope): QueryKey => {
     switch (scope) {
       case "agents": return clientReadKeys.agents();
-      case "pinkyLanguage": return clientReadKeys.pinkyLanguage();
       case "repos": return clientReadKeys.repos();
       case "modelCatalog": return clientReadKeys.modelCatalog();
       case "usage": return clientReadKeys.usage();

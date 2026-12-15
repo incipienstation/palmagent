@@ -7,14 +7,14 @@ import type { RoutineUseCases } from "../modules/routines/api.js";
 import { routineRoutes } from "../modules/routines/adapters/inbound/http.js";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { DispatchSessionSchema, PinkyScheduleSchema } from "@palmagent/shared/requests";
+import { DispatchSessionSchema, PinkyRememberLanguageSchema, PinkyScheduleSchema } from "@palmagent/shared/requests";
 import { jsonBody } from "../platform/http/input.js";
 import { handleError } from "../platform/http/errors.js";
 import type { TaskService } from "../modules/tasks/application/use-cases/task-service.js";
 
 // A separate app: never mount this capability on the browser's TCP listener.
 export function createSessionApp(service: Pick<TaskService, "dispatchSession">, terminals?: TerminalService, routines?: RoutineUseCases, view?: import("../modules/installation/api.js").ViewControl,
-  scheduleReminder?: TaskService["schedulePinkyFromAgent"]) {
+  pinkyService?: (id: string) => Pick<TaskService, "schedulePinkyFromAgent" | "rememberPinkyLanguage">) {
   const app = new Hono();
   app.onError(handleError);
   app.notFound((c) => c.json({ error: "not found" }, 404));
@@ -30,10 +30,14 @@ export function createSessionApp(service: Pick<TaskService, "dispatchSession">, 
     app.route("/routines", routineRoutes({ routines }));
     app.get("/routine-spaces", c => c.json(routines.context()));
   }
-  if (scheduleReminder) {
+  if (pinkyService) {
     app.post("/pinky/reminder", jsonBody(z.object({ taskId: z.string().min(1), runId: z.string().uuid(), input: PinkyScheduleSchema })), c => {
       const { taskId, runId, input } = c.req.valid("json");
-      return c.json(scheduleReminder(taskId, runId, input));
+      return c.json(pinkyService(taskId).schedulePinkyFromAgent(taskId, runId, input));
+    });
+    app.post("/pinky/reply-language", jsonBody(z.object({ taskId: z.string().min(1), runId: z.string().uuid(), input: PinkyRememberLanguageSchema })), c => {
+      const { taskId, runId, input } = c.req.valid("json");
+      return c.json(pinkyService(taskId).rememberPinkyLanguage(taskId, runId, input));
     });
   }
   if (view) {

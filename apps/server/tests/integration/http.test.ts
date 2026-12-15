@@ -1960,9 +1960,23 @@ test("Pinky uses the first supported browser language and shares later changes w
   assert.deepEqual(await (await get("ko-KR")).json(), { language: "en" });
   assert.equal(f.service.pinkyLanguage(), "en", "legacy threads read the same preference");
   const restarted = new Db(join(f.dir, "pinky", "threads.sqlite"));
-  try { assert.equal(restarted.getPinkyLanguage(), "en"); }
+  try { assert.equal(restarted.rememberedReplyLanguage(), "en"); }
   finally { restarted.close(); }
   assert.equal(f.db.getPinkyLanguage(), undefined, "the preference is owned by Pinky");
+
+  // Pre-memory versions stored manual selection and browser detection in the same row.
+  const legacyPath = join(f.dir, "legacy-language.sqlite");
+  const legacy = new Database(legacyPath);
+  legacy.exec("CREATE TABLE pinky_preferences(id INTEGER PRIMARY KEY, language TEXT); INSERT INTO pinky_preferences VALUES (1, 'ko')");
+  legacy.close();
+  const upgraded = new Db(legacyPath);
+  try {
+    assert.equal(upgraded.rememberedReplyLanguage(), "ko");
+    upgraded.rememberReplyLanguage(null, 1, "test-room", 1);
+  } finally { upgraded.close(); }
+  const reopened = new Db(legacyPath);
+  try { assert.equal(reopened.rememberedReplyLanguage(), undefined, "forget survives reopening a migrated database"); }
+  finally { reopened.close(); }
 
   const other = fixture(t, false, { withPinky: true });
   for (const header of ["fr-CA, ko;q=0", "ko-KR"]) {
@@ -2140,6 +2154,51 @@ test("a chat reminder survives command replay before and after it fires without 
   ]);
 });
 
+test("Pinky remembers a user's reply language across rooms and keeps a late tool retry from undoing a correction", async t => {
+  const launches = new Map<string, import("../../src/modules/agents/domain/execution.js").StartArgs>();
+  const backend: RunnerBackend = { independent: true, listLive: async () => [], agentRunner: agent => ({ agent, start(args) {
+    launches.set(args.taskId, args);
+    return { done: new Promise<void>(() => {}), cancel() {}, steer: () => false, interrupt: () => false,
+      approve: () => false, answer: () => false };
+  } }) };
+  const f = fixture(t, false, { withPinky: true }, backend);
+  const pinky = f.pinky!.service;
+  await pinky.init();
+  f.closeListener(await startSessionControl(f.dir, f.service, undefined, undefined, undefined, () => pinky));
+  pinky.setPinkyLanguage("ko", true); // initial browser, before any user preference
+  const room = (prompt: string) => {
+    const task = pinky.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt });
+    const launch = launches.get(task.taskId)!;
+    return { id: task.taskId, prompt: launch.prompt, run: launch.pinkyTool!.runId,
+      key: Number(/Current request key: (\d+)/.exec(launch.prompt)?.[1]), launch };
+  };
+  const first = room("Please reply in English.");
+  assert.match(first.prompt, /No reply language is saved/);
+  const client = new Client({ name: "test-provider", version: "1" });
+  await client.connect(new StdioClientTransport(pinkyToolProcess(first.launch)!));
+  try {
+    const save = (evidence: string) => client.callTool({ name: "remember_reply_language",
+      arguments: { requestKey: first.key, language: "en", evidence } });
+    assert.equal((await save("from the project notes")).isError, true);
+    assert.ok(!(await save("reply in English")).isError);
+    assert.ok(!(await save("reply in English")).isError);
+    const next = room("앞으로 한국어로 답해줘");
+    assert.match(next.prompt, /Respond in English by default/);
+    assert.throws(() => pinky.rememberPinkyLanguage(next.id, first.run, { requestKey: next.key, language: "ko", evidence: "한국어로 답해줘" }));
+    pinky.rememberPinkyLanguage(next.id, next.run, { requestKey: next.key, language: "ko", evidence: "한국어로 답해줘" });
+    const restarted = new Db(join(f.dir, "pinky", "threads.sqlite"));
+    try { assert.equal(restarted.rememberedReplyLanguage(), "ko"); }
+    finally { restarted.close(); }
+    assert.equal((await save("reply in English")).isError, true);
+    const clear = room("Forget my reply language.");
+    assert.match(clear.prompt, /Respond in Korean by default/);
+    pinky.rememberPinkyLanguage(clear.id, clear.run, { requestKey: clear.key, language: null, evidence: "Forget my reply language" });
+    assert.match(room("안녕").prompt, /No reply language is saved/);
+    assert.equal((await save("reply in English")).isError, true);
+    assert.equal(f.db.rememberedReplyLanguage(), undefined);
+  } finally { await client.close(); }
+});
+
 test("Pinky can clarify a reminder and save it from its next turn through the scheduling tool", async t => {
   let launch!: import("../../src/modules/agents/domain/execution.js").StartArgs;
   let finish!: (text: string) => void;
@@ -2157,7 +2216,7 @@ test("Pinky can clarify a reminder and save it from its next turn through the sc
   const f = fixture(t, false, { withPinky: true }, backend);
   const pinky = f.pinky!.service;
   await pinky.init();
-  f.closeListener(await startSessionControl(f.dir, f.service, undefined, undefined, undefined, pinky.schedulePinkyFromAgent.bind(pinky)));
+  f.closeListener(await startSessionControl(f.dir, f.service, undefined, undefined, undefined, () => pinky));
   const device = { timeZone: "Asia/Seoul", endpoint: "https://push.example.test/device" };
   const room = pinky.createTask({ origin: "pinky", repoId: "pinky-global", agent: "codex", prompt: "일요일에 책을 반납하라고 알려줘", pinkyDevice: device });
   assert.match(launch.prompt, /schedule_reminder/);
@@ -2171,7 +2230,7 @@ test("Pinky can clarify a reminder and save it from its next turn through the sc
   const client = new Client({ name: "test-provider", version: "1" });
   await client.connect(new StdioClientTransport(pinkyToolProcess(launch)!));
   try {
-    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ["schedule_reminder"]);
+    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name).sort(), ["remember_reply_language", "schedule_reminder"]);
     const day = new Date(Date.now() + 86_400_000);
     day.setUTCDate(day.getUTCDate() + (7 - day.getUTCDay()) % 7);
     const date = day.toISOString().slice(0, 10);

@@ -45,7 +45,7 @@ export const claudeSdkRunner: AgentRunner = {
       return query({
         prompt: input as AsyncIterable<SDKUserMessage>,
         options: {
-          ...(pinky && { mcpServers: { pinky }, allowedTools: ["mcp__pinky__schedule_reminder"] }),
+          ...(pinky && { mcpServers: { pinky }, allowedTools: ["mcp__pinky__schedule_reminder", "mcp__pinky__remember_reply_language"] }),
           additionalDirectories: args.additionalDirectories, pathToClaudeCodeExecutable: executable, cwd: args.cwd, model: args.model, resume: sessionId,
           ...(providerHome ? { env: { ...process.env, CLAUDE_CONFIG_DIR: providerHome } } : {}),
           abortController: abort, canUseTool: permissions.request, includePartialMessages: true,
