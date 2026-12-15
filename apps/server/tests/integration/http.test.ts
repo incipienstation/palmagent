@@ -2050,7 +2050,7 @@ test("Pinky groups outstanding decisions into bounded check-ins and remembers co
     projects.push(waiting("first", "awaiting_input", 1));
     first.service.deliverPinkySuggestion(home.lastActivityAt + 60_000);
     assert.equal(messages(first.service).length, 1);
-    const old = new Db(path);
+    const old = new Db(join(f.dir, "pinky", "threads.sqlite"));
     const legacy = "pinky-note:awaiting_input:first";
     try {
       old.importSessionEvents(home, [{ taskId: home.taskId, agent: "codex", kind: "assistant_text", ts: now - 3_600_000,
