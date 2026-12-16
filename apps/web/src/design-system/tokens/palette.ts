@@ -1,10 +1,10 @@
 import Color from "colorjs.io";
 import brand from "../../brand.json" with { type: "json" };
 
-// Steps are nominal OKLCH lightness percentages. Denser stops near the ends
-// separate surfaces and control states in both themes.
-export const tones = [98, 96, 93, 91, 88, 85, 80, 72, 68, 63, 56, 51, 47, 44, 38, 32, 28, 24, 20, 17] as const;
+// Steps are stable token names. Each theme orders them from subtle to strong.
+export const tones = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 type Tone = typeof tones[number];
+type Mode = keyof typeof brand;
 
 const families = {
   gray:   { hue: 0,   peak: 0 },
@@ -19,27 +19,55 @@ const families = {
 type Family = keyof typeof families;
 const familyNames = Object.keys(families) as Family[];
 
-// Keep the shared brand anchors exact across CSS, app icons and browser chrome.
-const anchors: Partial<Record<Family, Partial<Record<Tone, string>>>> = {
-  gray: { 17: brand.dark.chrome },
-  teal: {
-    96: brand.light.accent, 91: brand.dark["primary-active"], 85: brand.dark.primary,
-    51: brand.light.primary, 44: brand.light["primary-active"],
-    32: brand.dark.accent, 28: brand.dark["primary-foreground"],
+// Each stop sets the OKLCH lightness percentage and the fraction of peak
+// chroma. Gray needs its own targets for surfaces, borders and text.
+type Scale = Record<Tone, [lightness: number, strength: number, gray: number]>;
+const scales: Record<Mode, Scale> = {
+  light: {
+    50:  [96, 0.135, 96],
+    100: [93, 0.23, 93],
+    200: [88, 0.45, 91],
+    300: [80, 0.68, 88],
+    400: [72, 0.85, 85],
+    500: [63, 1, 63],
+    600: [51, 0.90, 51],
+    700: [47, 0.82, 47],
+    800: [44, 0.74, 38],
+    900: [32, 0.32, 24],
+    950: [20, 0.17, 20],
+  },
+  dark: {
+    50:  [28, 0.26, 17],
+    100: [32, 0.32, 24],
+    200: [38, 0.52, 28],
+    300: [44, 0.74, 32],
+    400: [56, 0.98, 38],
+    500: [68, 0.92, 56],
+    600: [72, 0.85, 68],
+    700: [80, 0.68, 72],
+    800: [85, 0.55, 91],
+    900: [88, 0.45, 93],
+    950: [91, 0.32, 96],
   },
 };
 
-// Relative chroma tapers toward pale backgrounds and dark ink. A fixed
-// fraction of maximum display chroma would make near-white yellow too vivid.
-const strength: Record<Tone, number> = {
-  98: 0.065, 96: 0.135, 93: 0.23, 91: 0.32, 88: 0.45, 85: 0.55, 80: 0.68,
-  72: 0.85, 68: 0.92, 63: 1, 56: 0.98, 51: 0.90, 47: 0.82, 44: 0.74,
-  38: 0.52, 32: 0.32, 28: 0.26, 24: 0.21, 20: 0.17, 17: 0.13,
+// Share exact brand colors with app icons, browser chrome and control states.
+const anchors: Record<Mode, Partial<Record<Family, Partial<Record<Tone, string>>>>> = {
+  light: {
+    teal: { 50: brand.light.accent, 600: brand.light.primary, 800: brand.light["primary-active"] },
+  },
+  dark: {
+    gray: { 50: brand.dark.chrome },
+    teal: {
+      50: brand.dark["primary-foreground"], 100: brand.dark.accent,
+      800: brand.dark.primary, 950: brand.dark["primary-active"],
+    },
+  },
 };
 
 // Keep bright teals in balance with neighboring hues on dark surfaces.
-// Steps 91 and 85 come from the shared brand colors above.
-const tealAdjustments: Partial<Record<Tone, { lightness?: number; chroma: number }>> = {
+// Corrections follow the lightness target wherever it occurs in either mode.
+const tealAdjustments: Partial<Record<number, { lightness?: number; chroma: number }>> = {
   93: { lightness: 92.5, chroma: 0.043 },
   88: { lightness: 86.73, chroma: 0.087 },
   80: { lightness: 79.1, chroma: 0.115 },
@@ -64,26 +92,37 @@ function fit(lightness: number, chroma: number, hue: number) {
   return color.to("srgb").toString({ format: "hex", collapse: false });
 }
 
-function swatch(family: Family, tone: Tone) {
+function swatch(mode: Mode, family: Family, tone: Tone) {
+  const [level, strength, gray] = scales[mode][tone];
   let hue: number = families[family].hue;
-  let targetLightness: number = tone;
-  let targetChroma = families[family].peak * strength[tone];
+  let targetLightness = family === "gray" ? gray : level;
+  let targetChroma = families[family].peak * strength;
+  if (family === "red" && mode === "light" && tone === 200) {
+    // Keep the pressed danger fill distinct from hover at the existing contrast.
+    targetLightness = 91;
+    targetChroma = families.red.peak * 0.32;
+  }
+  if (family === "slate" && mode === "dark" && tone === 950) {
+    // The switch thumb uses an almost white slate in dark mode.
+    targetLightness = 96;
+    targetChroma = families.slate.peak * 0.135;
+  }
   if (family === "teal") {
-    if (tone >= 80) hue = 181;
-    const adjustment = tealAdjustments[tone];
-    targetLightness = adjustment?.lightness ?? tone;
+    if (level >= 80) hue = 181;
+    const adjustment = tealAdjustments[level];
+    targetLightness = adjustment?.lightness ?? level;
     targetChroma = adjustment?.chroma ?? targetChroma;
   }
   if (family === "amber") {
     // Keep tints airy, move brown-looking ink toward orange, and lift gold
     // text on dark surfaces. Preserve enough headroom for normal-size text.
     // Dark fills stay golden to distinguish them from failure red.
-    hue = tone < 51 ? Math.min(76, 57 + (51 - tone)) : Math.min(86, tone + 6);
-    if (tone >= 91) { targetLightness += 0.5; targetChroma *= 0.93; }
-    if (tone === 80) { targetLightness += 1.5; targetChroma *= 1.18; }
-    if (tone === 51) targetLightness += 1;
+    hue = level < 51 ? Math.min(76, 57 + (51 - level)) : Math.min(86, level + 6);
+    if (level >= 91) { targetLightness += 0.5; targetChroma *= 0.93; }
+    if (level === 80) { targetLightness += 1.5; targetChroma *= 1.18; }
+    if (level === 51) targetLightness += 1;
   }
-  const anchor = anchors[family]?.[tone];
+  const anchor = anchors[mode][family]?.[tone];
   const hex = anchor ?? fit(targetLightness / 100, targetChroma, hue);
   const [lightness, chroma, angle] = new Color(hex).to("oklch").coords;
   return {
@@ -92,12 +131,18 @@ function swatch(family: Family, tone: Tone) {
   };
 }
 
-export const palette = familyNames.map(family => {
-  const steps = tones.map(tone => swatch(family, tone));
-  for (const [i, step] of steps.entries()) {
-    if (i && step.lightness >= steps[i - 1].lightness) {
-      throw new Error(`${step.name} must be darker than ${steps[i - 1].name}`);
+function buildPalette(mode: Mode) {
+  return familyNames.map(family => {
+    const steps = tones.map(tone => swatch(mode, family, tone));
+    for (const [i, step] of steps.entries()) {
+      if (!i) continue;
+      const delta = step.lightness - steps[i - 1].lightness;
+      if (mode === "light" ? delta >= 0 : delta <= 0) {
+        throw new Error(`${step.name} breaks the ${mode} lightness scale`);
+      }
     }
-  }
-  return steps;
-});
+    return steps;
+  });
+}
+
+export const palettes = { light: buildPalette("light"), dark: buildPalette("dark") };

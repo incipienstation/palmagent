@@ -2,114 +2,114 @@
   color-scheme: light;
 
   /* Surfaces and text */
-  --pds-fill-surface: var(--pds-gray-96);
+  --pds-fill-surface: var(--pds-gray-50);
   --pds-fill-elevated: var(--pds-fill-canvas);
-  --pds-fill-secondary: var(--pds-gray-93);
-  --pds-text-default: var(--pds-gray-24);
-  --pds-text-strong: var(--pds-gray-20);
-  --pds-text-muted: var(--pds-gray-47);
-  --pds-text-faint: var(--pds-gray-51);
-  --pds-border-default: var(--pds-gray-91);
-  --pds-border-input: var(--pds-gray-85);
-  --pds-fill-switch-off: var(--pds-gray-63);
+  --pds-fill-secondary: var(--pds-gray-100);
+  --pds-text-default: var(--pds-gray-900);
+  --pds-text-strong: var(--pds-gray-950);
+  --pds-text-muted: var(--pds-gray-700);
+  --pds-text-faint: var(--pds-gray-600);
+  --pds-border-default: var(--pds-gray-200);
+  --pds-border-input: var(--pds-gray-400);
+  --pds-fill-switch-off: var(--pds-gray-500);
   --pds-fill-switch-thumb: var(--pds-fill-canvas);
-  --pds-border-question: var(--pds-gray-88);
-  --pds-text-question: var(--pds-gray-38);
+  --pds-border-question: var(--pds-gray-300);
+  --pds-text-question: var(--pds-gray-800);
 
   /* Actions */
-  --pds-fill-action-hover: var(--pds-teal-47);
-  --pds-text-danger: var(--pds-red-51);
-  --pds-fill-danger-subtle: var(--pds-red-96);
-  --pds-text-on-danger-subtle: var(--pds-red-51);
-  --pds-fill-danger-subtle-hover: var(--pds-red-93);
-  --pds-text-on-danger-subtle-hover: var(--pds-red-47);
-  --pds-fill-danger-subtle-pressed: var(--pds-red-91);
-  --pds-text-on-danger-subtle-pressed: var(--pds-red-44);
+  --pds-fill-action-hover: var(--pds-teal-700);
+  --pds-text-danger: var(--pds-red-600);
+  --pds-fill-danger-subtle: var(--pds-red-50);
+  --pds-text-on-danger-subtle: var(--pds-red-600);
+  --pds-fill-danger-subtle-hover: var(--pds-red-100);
+  --pds-text-on-danger-subtle-hover: var(--pds-red-700);
+  --pds-fill-danger-subtle-pressed: var(--pds-red-200);
+  --pds-text-on-danger-subtle-pressed: var(--pds-red-800);
 
   /* Task status */
-  --pds-fill-queued-subtle: var(--pds-slate-96);
-  --pds-text-on-queued-subtle: var(--pds-slate-51);
-  --pds-fill-running-subtle: var(--pds-blue-96);
-  --pds-text-on-running-subtle: var(--pds-blue-51);
-  --pds-fill-approval-subtle: var(--pds-amber-96);
-  --pds-text-on-approval-subtle: var(--pds-amber-51);
-  --pds-fill-input-subtle: var(--pds-purple-96);
-  --pds-text-on-input-subtle: var(--pds-purple-51);
-  --pds-fill-idle-subtle: var(--pds-slate-96);
-  --pds-text-on-idle-subtle: var(--pds-slate-51);
-  --pds-fill-cancelled-subtle: var(--pds-slate-96);
-  --pds-text-on-cancelled-subtle: var(--pds-slate-51);
-  --pds-fill-failed-subtle: var(--pds-red-96);
-  --pds-text-on-failed-subtle: var(--pds-red-51);
-  --pds-fill-archived-subtle: var(--pds-slate-96);
-  --pds-text-on-archived-subtle: var(--pds-slate-51);
+  --pds-fill-queued-subtle: var(--pds-slate-50);
+  --pds-text-on-queued-subtle: var(--pds-slate-600);
+  --pds-fill-running-subtle: var(--pds-blue-50);
+  --pds-text-on-running-subtle: var(--pds-blue-600);
+  --pds-fill-approval-subtle: var(--pds-amber-50);
+  --pds-text-on-approval-subtle: var(--pds-amber-600);
+  --pds-fill-input-subtle: var(--pds-purple-50);
+  --pds-text-on-input-subtle: var(--pds-purple-600);
+  --pds-fill-idle-subtle: var(--pds-slate-50);
+  --pds-text-on-idle-subtle: var(--pds-slate-600);
+  --pds-fill-cancelled-subtle: var(--pds-slate-50);
+  --pds-text-on-cancelled-subtle: var(--pds-slate-600);
+  --pds-fill-failed-subtle: var(--pds-red-50);
+  --pds-text-on-failed-subtle: var(--pds-red-600);
+  --pds-fill-archived-subtle: var(--pds-slate-50);
+  --pds-text-on-archived-subtle: var(--pds-slate-600);
 
   /* Notifications and supporting information */
-  --pds-fill-info-subtle: var(--pds-blue-96);
-  --pds-text-on-info-subtle: var(--pds-blue-51);
-  --pds-fill-warning-subtle: var(--pds-amber-96);
-  --pds-text-on-warning-subtle: var(--pds-amber-51);
-  --pds-icon-connected: var(--pds-green-51);
-  --pds-text-success: var(--pds-green-51);
-  --pds-text-merged: var(--pds-purple-51);
-  --pds-text-tool-call: var(--pds-amber-51);
+  --pds-fill-info-subtle: var(--pds-blue-50);
+  --pds-text-on-info-subtle: var(--pds-blue-600);
+  --pds-fill-warning-subtle: var(--pds-amber-50);
+  --pds-text-on-warning-subtle: var(--pds-amber-600);
+  --pds-icon-connected: var(--pds-green-600);
+  --pds-text-success: var(--pds-green-600);
+  --pds-text-merged: var(--pds-purple-600);
+  --pds-text-tool-call: var(--pds-amber-600);
 }
 
 .dark {
   color-scheme: dark;
 
   /* Surfaces and text */
-  --pds-fill-surface: var(--pds-gray-24);
-  --pds-fill-elevated: var(--pds-gray-28);
-  --pds-fill-secondary: var(--pds-gray-28);
-  --pds-text-default: var(--pds-gray-93);
-  --pds-text-strong: var(--pds-gray-96);
-  --pds-text-muted: var(--pds-gray-72);
-  --pds-text-faint: var(--pds-gray-68);
-  --pds-border-default: var(--pds-gray-32);
-  --pds-border-input: var(--pds-gray-38);
-  --pds-fill-switch-off: var(--pds-gray-56);
-  --pds-fill-switch-thumb: var(--pds-slate-96);
-  --pds-border-question: var(--pds-gray-38);
-  --pds-text-question: var(--pds-gray-91);
+  --pds-fill-surface: var(--pds-gray-100);
+  --pds-fill-elevated: var(--pds-gray-200);
+  --pds-fill-secondary: var(--pds-gray-200);
+  --pds-text-default: var(--pds-gray-900);
+  --pds-text-strong: var(--pds-gray-950);
+  --pds-text-muted: var(--pds-gray-700);
+  --pds-text-faint: var(--pds-gray-600);
+  --pds-border-default: var(--pds-gray-300);
+  --pds-border-input: var(--pds-gray-400);
+  --pds-fill-switch-off: var(--pds-gray-500);
+  --pds-fill-switch-thumb: var(--pds-slate-950);
+  --pds-border-question: var(--pds-gray-400);
+  --pds-text-question: var(--pds-gray-800);
 
   /* Actions */
-  --pds-fill-action-hover: var(--pds-teal-88);
-  --pds-text-danger: var(--pds-red-72);
-  --pds-fill-danger-subtle: var(--pds-red-32);
-  --pds-text-on-danger-subtle: var(--pds-red-80);
-  --pds-fill-danger-subtle-hover: var(--pds-red-38);
-  --pds-text-on-danger-subtle-hover: var(--pds-red-85);
-  --pds-fill-danger-subtle-pressed: var(--pds-red-44);
-  --pds-text-on-danger-subtle-pressed: var(--pds-red-91);
+  --pds-fill-action-hover: var(--pds-teal-900);
+  --pds-text-danger: var(--pds-red-600);
+  --pds-fill-danger-subtle: var(--pds-red-100);
+  --pds-text-on-danger-subtle: var(--pds-red-700);
+  --pds-fill-danger-subtle-hover: var(--pds-red-200);
+  --pds-text-on-danger-subtle-hover: var(--pds-red-800);
+  --pds-fill-danger-subtle-pressed: var(--pds-red-300);
+  --pds-text-on-danger-subtle-pressed: var(--pds-red-950);
 
   /* Task status */
-  --pds-fill-queued-subtle: var(--pds-slate-32);
-  --pds-text-on-queued-subtle: var(--pds-slate-80);
-  --pds-fill-running-subtle: var(--pds-blue-32);
-  --pds-text-on-running-subtle: var(--pds-blue-80);
-  --pds-fill-approval-subtle: var(--pds-amber-32);
-  --pds-text-on-approval-subtle: var(--pds-amber-80);
-  --pds-fill-input-subtle: var(--pds-purple-32);
-  --pds-text-on-input-subtle: var(--pds-purple-80);
-  --pds-fill-idle-subtle: var(--pds-slate-32);
-  --pds-text-on-idle-subtle: var(--pds-slate-80);
-  --pds-fill-cancelled-subtle: var(--pds-slate-32);
-  --pds-text-on-cancelled-subtle: var(--pds-slate-80);
-  --pds-fill-failed-subtle: var(--pds-red-32);
-  --pds-text-on-failed-subtle: var(--pds-red-80);
-  --pds-fill-archived-subtle: var(--pds-slate-32);
-  --pds-text-on-archived-subtle: var(--pds-slate-80);
+  --pds-fill-queued-subtle: var(--pds-slate-100);
+  --pds-text-on-queued-subtle: var(--pds-slate-700);
+  --pds-fill-running-subtle: var(--pds-blue-100);
+  --pds-text-on-running-subtle: var(--pds-blue-700);
+  --pds-fill-approval-subtle: var(--pds-amber-100);
+  --pds-text-on-approval-subtle: var(--pds-amber-700);
+  --pds-fill-input-subtle: var(--pds-purple-100);
+  --pds-text-on-input-subtle: var(--pds-purple-700);
+  --pds-fill-idle-subtle: var(--pds-slate-100);
+  --pds-text-on-idle-subtle: var(--pds-slate-700);
+  --pds-fill-cancelled-subtle: var(--pds-slate-100);
+  --pds-text-on-cancelled-subtle: var(--pds-slate-700);
+  --pds-fill-failed-subtle: var(--pds-red-100);
+  --pds-text-on-failed-subtle: var(--pds-red-700);
+  --pds-fill-archived-subtle: var(--pds-slate-100);
+  --pds-text-on-archived-subtle: var(--pds-slate-700);
 
   /* Notifications and supporting information */
-  --pds-fill-info-subtle: var(--pds-blue-32);
-  --pds-text-on-info-subtle: var(--pds-blue-80);
-  --pds-fill-warning-subtle: var(--pds-amber-32);
-  --pds-text-on-warning-subtle: var(--pds-amber-80);
-  --pds-icon-connected: var(--pds-green-68);
-  --pds-text-success: var(--pds-green-80);
-  --pds-text-merged: var(--pds-purple-80);
-  --pds-text-tool-call: var(--pds-amber-80);
+  --pds-fill-info-subtle: var(--pds-blue-100);
+  --pds-text-on-info-subtle: var(--pds-blue-700);
+  --pds-fill-warning-subtle: var(--pds-amber-100);
+  --pds-text-on-warning-subtle: var(--pds-amber-700);
+  --pds-icon-connected: var(--pds-green-500);
+  --pds-text-success: var(--pds-green-700);
+  --pds-text-merged: var(--pds-purple-700);
+  --pds-text-tool-call: var(--pds-amber-700);
 }
 
 /* Also resolve aliases on nested theme roots, including the catalog previews. */
