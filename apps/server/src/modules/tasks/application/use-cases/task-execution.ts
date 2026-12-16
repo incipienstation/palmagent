@@ -23,7 +23,6 @@ function observation(event: RawEvent): TurnObservation {
 }
 
 interface TaskExecutionEffects {
-  watchPinkyTurn?(task: TaskState, runId: string, source: PinkyReplyTarget | undefined, ready: () => boolean): (() => void) | undefined;
   pinkyTurnSource(id: string, messageId?: string, recoveringRun?: string): { requestKey: number; replyTo?: PinkyReplyTarget } | undefined;
   pinkyContext(task: TaskState, before: number | undefined, runId: string, device?: import("@palmagent/shared").PinkyDevice): PinkyContext;
   restarting?(taskId: string): boolean;
@@ -42,8 +41,6 @@ interface ActiveTurn {
   baseline: number;
   requestKey?: number;
   replyTo?: PinkyReplyTarget;
-  cancelWatch?: () => void;
-  answering?: boolean;
   previousText?: boolean;
   previousMessageId?: string;
   evidence: TurnEvidence;
@@ -64,7 +61,6 @@ export class TaskExecution {
 
   close(): void {
     this.closed = true;
-    for (const turn of this.turns.values()) turn.cancelWatch?.();
     this.turns.clear();
     // View shutdown must not settle a retained execution or consume its replay.
   }
@@ -108,8 +104,10 @@ export class TaskExecution {
     let handle: RunHandle;
     try {
       const agentPrompt = agentMessageText(prompt, images, skills);
+      const device = pinkyDevice?.brain && (images?.length || skills?.length || prompt.trimStart().startsWith("/"))
+        ? { ...pinkyDevice, brain: undefined } : pinkyDevice;
       const launch = task.origin === "pinky"
-        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.requestKey, runId, pinkyDevice), agentPrompt, resumeId)
+        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.requestKey, runId, device), agentPrompt, resumeId)
         : { prompt: agentPrompt, resumeId };
       handle = this.backend.agentRunner(task.agent).start({
         taskId: task.taskId, executionId: this.backend.independent ? runId : undefined, messageId, interactive: true,
@@ -190,10 +188,6 @@ export class TaskExecution {
     }
     if (!disposition || mismatch) observeTurn(turn.evidence, event);
     const replayed = disposition && !mismatch ? disposition === "replay" : rawSeq !== undefined && rawSeq <= turn.baseline;
-    if (turn.requestKey !== undefined) {
-      if (event.kind === "assistant_text" && event.payload.text.trim()) turn.answering = event.payload.phase !== "progress";
-      if (event.kind === "tool_call") turn.answering = false;
-    }
     if (turn.replyTo && (event.kind === "assistant_text" || event.kind === "result") && event.payload && typeof event.payload === "object") {
       // Consecutive text deltas are folded into one bubble; keep the quote on its first delta.
       const id = event.kind === "assistant_text" ? event.payload.messageId : undefined;
@@ -205,12 +199,7 @@ export class TaskExecution {
     this.effects.event(task, event, rawSeq, replayed);
   }
   private onDone(turn: ActiveTurn, handle: RunHandle): void {
-    if (turn.requestKey !== undefined && turn.runId) {
-      turn.cancelWatch = this.effects.watchPinkyTurn?.(turn.task, turn.runId, turn.replyTo, () =>
-        this.current(turn) && turn.task.status === "running" && !turn.answering && !turn.evidence.sawResult && !turn.sessionMismatch);
-    }
     const finish = () => {
-      turn.cancelWatch?.();
       if (!this.current(turn) || this.supervisor.get(turn.task.taskId) !== handle) return;
       this.turns.delete(turn.task.taskId);
       this.supervisor.release(turn.task.taskId);

@@ -17,6 +17,8 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0007. Keep Pinky conversation continuity outside Codex history](0007-pinky-codex-history.md) | Proposed |
 | [0008. Deliver reminders in their conversation](0008-deliver-reminders-in-their-conversation.md) | Proposed |
 | [0009. Remember Pinky’s reply language across conversations](0009-remember-pinky-reply-language.md) | Proposed |
+| [0010. Let the Pinky agent choose how to deliver a reply](0010-pinky-agent-delivery.md) | Proposed |
+| [0011. Keep Pinky decisions independent of the inference provider](0011-pinky-brain.md) | Proposed |
 
 ## Recording a choice
 

@@ -428,6 +428,11 @@ registerPinkyToolRequest(id: string, runId: string, key: number, device?: import
       .run(id, runId, key, device?.timeZone ?? null, device?.endpoint ?? null);
   }
 
+pinkyRunSourceKey(id: string, runId: string) {
+    return this.db.prepare("SELECT source_key FROM pinky_reminder_requests WHERE task_id=? AND run_id=? ORDER BY source_key LIMIT 1")
+      .pluck().get(id, runId) as number | undefined;
+  }
+
 pinkyToolRequest(id: string, runId: string, key: number) {
     return this.db.prepare(`SELECT r.time_zone AS timeZone, r.endpoint, r.scheduled_at AS at, r.topic,
       e.ts AS sourceTs, json_extract(e.payload_json, '$.text') AS sourceText
@@ -441,13 +446,12 @@ recordPinkySchedule(id: string, runId: string, key: number, at: number, topic: s
     this.db.prepare("UPDATE pinky_reminder_requests SET scheduled_at=?,topic=? WHERE task_id=? AND run_id=? AND source_key=?").run(at, topic, id, runId, key);
   }
 
-pinkyUserMessage(id: string, messageId?: string) {
-    const row = this.db.prepare(`SELECT seq AS key, json_quote(json_extract(payload_json, '$.replyTo')) AS reply_json
-      FROM events WHERE task_id=? AND kind='status'
+pinkyUserMessageKey(id: string, messageId?: string): number | undefined {
+    const row = this.db.prepare(`SELECT seq FROM events WHERE task_id=? AND kind='status'
       AND json_extract(payload_json,'$.subtype') IN ('dispatch','followup','steer')
       AND (? IS NULL OR json_extract(payload_json,'$.messageId')=?) ORDER BY seq DESC LIMIT 1`)
-      .get(id, messageId ?? null, messageId ?? null) as { key: number; reply_json: string } | undefined;
-    return row && { key: row.key, replyTo: readPinkyReply(JSON.parse(row.reply_json)) };
+      .get(id, messageId ?? null, messageId ?? null) as { seq: number } | undefined;
+    return row?.seq;
   }
 
 pinkySuggestionReceipts(id: string): { key: string; ts: number }[] {

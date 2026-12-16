@@ -1,5 +1,5 @@
 import type { PerformanceMeasurements } from "../../../../kernel/performance.js";
-import { usesTemporaryCodexThread, pinkyReplyTarget, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
+import { usesTemporaryCodexThread, pinkyReplyTarget, readPinkyReply, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
 import type { AccountProfiles } from "../ports/outbound/task-accounts.js";
 import type { RetainedTurns, TaskMetadata, TaskAction } from "../ports/outbound/retained-turns.js";
 import type { TaskTranscriptReader } from "../ports/outbound/transcript.js";
@@ -461,7 +461,7 @@ export class TaskService implements PrStatusSink {
           const skills = await this.resolveSkills({ taskId: id }, message.skills);
           if (this.supervisor.get(id) !== handle || task.status !== "running") return "rejected";
           const images = this.attachments.load(id, message.attachments) ?? message.images;
-          const tools = task.origin === "pinky" && this.toolContext(task, this.db.pinkyUserMessage(id, message.id)?.key, this.messages.state(id).runId, message.pinkyDevice);
+          const tools = task.origin === "pinky" && this.toolContext(task, this.db.pinkyUserMessageKey(id, message.id), this.messages.state(id).runId, message.pinkyDevice);
           const text = agentMessageText(pinkyReplyPrompt(message), images, skills);
           const prompt = this.activePrompt(task, tools && !text.startsWith("/") ? pinkyToolInstructions(tools) + "\n\n" + text : text);
           return handle.send(prompt, images, message.id, skills);
@@ -470,24 +470,12 @@ export class TaskService implements PrStatusSink {
       changed: id => this.broadcastTask(id),
     }, attachments, ids, timing, retainedTurns);
     this.execution = new TaskExecution(db, supervisor, backend, this.messages, {
-      watchPinkyTurn: (task, runId, source, ready) => {
-        const key = "working:" + runId;
-        if (this.db.hasSessionImport(task.taskId, "pinky-note:" + key)) return;
-        const cancel = this.timing.every(5_000, () => {
-          if (!ready() || this.stopping.has(task.taskId) || this.steerRestart.has(task.taskId)) return;
-          const copy = pinkyText[this.pinkyLanguage() ?? "en"];
-          this.postPinkyMessage(task, key, copy.working, this.timing.now(), source);
-          cancel();
-        });
-        return cancel;
-      },
       pinkyTurnSource: (id, messageId, recoveringRun) => {
         const background = recoveringRun ? this.db.pinkyBackgroundReply(id, recoveringRun) : undefined;
-        if (background?.replyTo) return { requestKey: background.replyTo.key, replyTo: background.replyTo };
-        const request = this.db.pinkyUserMessage(id, messageId);
-        if (!request) return;
-        // Every request bounds history and scopes tools. Only an explicit reply starts a threaded answer.
-        return { requestKey: request.key, replyTo: !background && request.replyTo ? this.pinkyReply(id, request.key) : undefined };
+        const key = (recoveringRun ? this.db.pinkyRunSourceKey(id, recoveringRun) : undefined) ?? this.db.pinkyUserMessageKey(id, messageId);
+        if (!key) return;
+        // History and tools need every request key. Only an explicit reply carries a quote.
+        return { requestKey: key, replyTo: background ? background.replyTo : this.pinkyReply(id, key, true) };
       },
       pinkyContext: (task, before, runId, device) => {
         const source = this.pinkySource ?? this;
@@ -500,10 +488,17 @@ export class TaskService implements PrStatusSink {
         const directories = spaces.map(space => space.path);
         if (task.repoId !== PINKY_WORKSPACE_ID) directories.push(this.nativeSession.pinkyWorkspace(task.taskId));
         const boundary = task.sessionControl?.pinkySwitch?.through;
-        const history = usesTemporaryCodexThread(task) ? this.db.conversationPage(task.taskId, before).transcript
+        const selected = this.pinkySource && device?.brain;
+        const provider = selected === "chat" ? task.agent : selected;
+        if (provider === "antigravity") throw badRequest("Choose Codex or Claude for Pinky Brain.");
+        const brain = provider ? { provider, home: selected === "chat" && task.sessionControl?.home
+          ? task.sessionControl.home : this.nativeSession.home(provider), model: selected === "chat" ? task.model : undefined } : undefined;
+        const history = brain || usesTemporaryCodexThread(task) ? this.db.conversationPage(task.taskId, before).transcript
           : !task.sessionId && boundary ? this.db.conversationPage(task.taskId, boundary + 1).transcript : undefined;
         const recentChat = recentPinkyChat(history, !task.taskId.startsWith("p_"));
-        return { language: this.pinkyPreferences?.rememberedReplyLanguage(), tools: this.toolContext(task, before, runId, device), index, directories, recentChat,
+        const tools = this.toolContext(task, before, runId, device);
+        if (brain && !tools) throw conflict("Pinky Brain requires a current message.");
+        return { brain, language: this.pinkyPreferences?.rememberedReplyLanguage(), tools, index, directories, recentChat,
           recentNotes: usesTemporaryCodexThread(task) || recentChat?.length ? undefined :
             pinkyReferenceMessages(this.db.recentPinkyNotes(task.taskId).map(note => ({ ...note, role: "assistant" }))) };
       },
@@ -675,9 +670,11 @@ export class TaskService implements PrStatusSink {
     }
   }
 
-  private pinkyReply(id: string, key: number): PinkyReplyTarget | undefined {
+  private pinkyReply(id: string, key: number, explicitOnly = false): PinkyReplyTarget | undefined {
     const row = this.db.conversationPage(id, key + 1).transcript?.at(-1);
-    return row?.key === key && row.type === "message" ? pinkyReplyTarget(row.item, !id.startsWith("p_")) : undefined;
+    if (row?.key !== key || row.type !== "message") return;
+    if (explicitOnly && (row.item.kind !== "status" || !readPinkyReply((row.item.event.payload as Record<string, unknown>)?.replyTo))) return;
+    return pinkyReplyTarget(row.item, !id.startsWith("p_"));
   }
 
   private toolContext(task: TaskState, key: number | undefined, runId: string | null, device?: import("@palmagent/shared").PinkyDevice) {
@@ -696,6 +693,16 @@ export class TaskService implements PrStatusSink {
     const request = this.db.pinkyToolRequest(id, runId, key);
     if (!request) throw badRequest("Use the request key for this message.");
     return { task, request };
+  }
+
+  beginPinkyBackgroundWork(id: string, runId: string, input: import("@palmagent/shared").PinkyBackground) {
+    const task = this.cachedTask(id);
+    if (task.origin !== "pinky" || isClosedTaskStatus(task.status) || this.messages.state(id).runId !== runId || this.stopping.has(id))
+      throw conflict("This Pinky turn is no longer active.");
+    const key = this.db.pinkyRunSourceKey(id, runId);
+    if (!key) throw conflict("This run has no message in the conversation.");
+    this.postPinkyMessage(task, "working:" + runId, input.message, this.timing.now(), this.pinkyReply(id, key, true));
+    return { recorded: true };
   }
 
   rememberPinkyLanguage(id: string, runId: string, input: import("@palmagent/shared").PinkyRememberLanguage) {
@@ -741,7 +748,7 @@ export class TaskService implements PrStatusSink {
     if (task.origin !== "pinky") throw badRequest("Choose a Pinky conversation.");
     const sourceId = "pinky-remind:" + input.clientMessageId;
     const receipt = "reminder:scheduled:" + input.clientMessageId;
-    let sourceKey = this.db.pinkyUserMessage(id, sourceId)?.key;
+    let sourceKey = this.db.pinkyUserMessageKey(id, sourceId);
     const requestMarker = sourceId + ":" + this.ids.digest(JSON.stringify([input.text, input.topic, input.at, input.locale, input.timeZone, input.replyToKey]));
     if (sourceKey !== undefined && !this.db.hasSessionImport(id, requestMarker)) throw conflict("This reminder request ID is already in use.");
     if (this.db.hasSessionImport(id, "pinky-note:" + receipt)) return task;
@@ -1716,7 +1723,11 @@ export class TaskService implements PrStatusSink {
   // Persist task effects only for lines beyond the recovery baseline.
   private onRaw(task: TaskState, raw: RawEvent, rawSeq: number | undefined, replayed: boolean): void {
     if (this.shuttingDown) return;
-    const status = raw.kind === "status" ? raw.payload as { subtype?: string; providerTitle?: string | null } | null : undefined;
+    const status = raw.kind === "status" ? raw.payload as { subtype?: string; providerTitle?: string | null; runId?: string; message?: string } | null : undefined;
+    if (!replayed && task.origin === "pinky" && status?.subtype === "pinky_background" && typeof status.message === "string"
+      && typeof status.runId === "string" && this.messages.state(task.taskId).runId === status.runId && !isClosedTaskStatus(task.status) && !this.stopping.has(task.taskId)) {
+      this.beginPinkyBackgroundWork(task.taskId, status.runId, { message: status.message });
+    }
     if (!replayed && !usesTemporaryCodexThread(task) && status?.providerTitle !== undefined && (typeof status.providerTitle === "string" || status.providerTitle === null)) {
       this.pendingTitleReads.delete(task.taskId);
       this.observeProviderTitle(task, status.providerTitle);
@@ -1873,7 +1884,7 @@ export class TaskService implements PrStatusSink {
     const failed = evidence.failed ?? turnFailed(evidence, compacting, steerRestart);
     const now = Date.now(), status = failed ? "failed" : "idle";
     if (compacting && !failed) this.db.prepareConversation(task.taskId);
-    const outcomeKind = failed ? "failed" : evidence.sawResult || background?.answered ? "finished" : "unconfirmed";
+    const outcomeKind = failed ? "failed" : background?.answered ? "finished" : "unconfirmed";
     const outcome = background && pinkyText[this.pinkyLanguage() ?? "en"][outcomeKind];
     const commit = () => {
       this.metadata.setTaskStatus(task.taskId, status, task.interrupted, now);
@@ -1909,7 +1920,7 @@ export class TaskService implements PrStatusSink {
     // A promised follow-up belongs to this run even if the room is busy again.
     if (outcome && state.runId) {
       this.notifyPinkyOutcome(task.taskId, state.runId, outcome);
-    } else if (!chains && !this.messages.state(task.taskId).runId) {
+    } else if ((task.origin !== "pinky" || failed) && !chains && !this.messages.state(task.taskId).runId) {
       this.notifyPush(task, failed ? { kind: "failed" } : { kind: "finished", prUrl: task.prUrl });
     }
   }
@@ -1993,6 +2004,14 @@ export class TaskService implements PrStatusSink {
   private broadcastTask(id: string): void {
     const task = this.cache.get(id);
     if (task) this.hub.emitTaskChanges([this.withMessageQueue(task)], []);
+  }
+
+  deliverPinkyWorker(id: string, runId: string, sourceKey: number, text?: string) {
+    const task = this.cache.get(id);
+    if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return;
+    const body = text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
+    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey, true)))
+      this.notifyPinkyOutcome(id, runId, body);
   }
 
   private notifyPinkyOutcome(taskId: string, runId: string, body: string): void {

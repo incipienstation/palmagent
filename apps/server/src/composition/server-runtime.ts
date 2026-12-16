@@ -172,7 +172,7 @@ export async function createRuntime(runtimeLease: number) {
       db, hub, service, pinky, auth, push, routines, modelCatalog, config, terminals, terminalTickets: new TerminalTickets(),
       spaceCatalog: { getRepoByPath: db.getRepoByPath, discoveredRepoIds: retainedTurns?.spaces.discoveredRepoIds ?? db.discoveredRepoIds },
       start() {
-        routines.start(); github?.start(); terminals.start();
+        routines.start(); github?.start(); terminals.start(); pinky.workers.start();
         const deliver = () => {
           try { service.deliverPinkyReminders(Date.now()); pinky.service.deliverPinkyReminders(Date.now()); pinky.service.deliverPinkySuggestion(Date.now()); }
           catch (error) { console.error("[reminders] Could not check due reminders", error); }

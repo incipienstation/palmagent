@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, taskTitle, type TaskState } from "@palmagent/shared";
-import { Bell, Ellipsis, History, Menu, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { usePinkyBrain } from "../pinky-preference";
+import { Bell, Brain, Check, Ellipsis, History, Menu, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useNewChat } from "../hooks/useNewChat";
 import { usePinkyHome, usePinkyThreads } from "../hooks/remote-operations";
 import { navigate } from "../router";
@@ -44,7 +45,7 @@ export function PinkyRoomHeader({ title, conn, children }: { title: string; conn
   const navigation = useAppNavigation();
   const ko = usePinkyLanguage() === "ko";
   return <header className="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-3 pt-[calc(.375rem+var(--safe-top))] pb-1">
-    {navigation && !navigation.desktopSidebar && <IconButton aria-label={ko ? "탐색 메뉴 열기" : "Open navigation"} onClick={event => navigation.openNavigation(event.currentTarget)}><Menu /></IconButton>}
+    {navigation && !navigation.desktop && <IconButton aria-label={ko ? "탐색 메뉴 열기" : "Open navigation"} onClick={event => navigation.openNavigation(event.currentTarget)}><Menu /></IconButton>}
     <div className="col-start-2 row-start-1 flex min-w-0 flex-col items-center">
       <h1 className="flex min-w-0 max-w-full items-center gap-2 text-base font-semibold">
         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Sparkles aria-hidden className="size-4" /></span>
@@ -61,8 +62,15 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
   trigger: RefObject<HTMLButtonElement | null>; draftAccount?: ReactNode; manage?: (leaveHistory: () => void) => ReactNode;
 }) {
   const ko = usePinkyLanguage() === "ko";
+  const [brain, selectBrain] = usePinkyBrain();
+  const brainOptions = [
+    ["off", ko ? "끄기" : "Off"],
+    ["chat", ko ? "채팅 계정 사용" : "Use chat account"],
+    ["codex", "Codex · Local"],
+    ["claude", "Claude · Local"],
+  ] as const;
   const leavingHistory = useRef(false);
-  const [panel, setPanel] = useState<"history" | "account" | "settings" | "reminders" | null>(null);
+  const [panel, setPanel] = useState<"history" | "account" | "settings" | "reminders" | "brain" | null>(null);
   const close = () => setPanel(null);
   const restoreFocus = (event: Event) => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); };
   const go = (path: string) => { close(); navigate(path); };
@@ -75,6 +83,9 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
         {task && !closed && isPinkyHome(task.taskId) && <PinkyCheckIns task={task} />}
         <DropdownMenuItem onSelect={() => setPanel("history")}><History />{ko ? "대화 기록" : "Conversation history"}</DropdownMenuItem>
         <DropdownMenuSeparator />
+        {(!task || task.taskId.startsWith("p_")) && <DropdownMenuItem disabled={busy || closed} onSelect={() => setPanel("brain")}>
+          <Brain />Pinky Brain<span className="ml-auto text-xs text-muted-foreground">{brainOptions.find(([id]) => id === brain)?.[1]}</span>
+        </DropdownMenuItem>}
         <DropdownMenuItem disabled={busy || closed || !task && !draftAccount} onSelect={() => setPanel("account")}><UserRound />{ko ? "코딩 에이전트 및 계정" : "Coding agent & account"}</DropdownMenuItem>
         <DropdownMenuItem disabled={settingsDisabled} onSelect={() => setPanel("settings")}><SlidersHorizontal />{ko ? "모델 및 권한" : "Model & permissions"}</DropdownMenuItem>
       </DropdownMenuContent>
@@ -101,6 +112,19 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
         <SheetHeader><SheetTitle>{ko ? "코딩 에이전트 및 계정" : "Coding agent & account"}</SheetTitle></SheetHeader><SheetBody>{draftAccount}</SheetBody>
       </SheetContent>
     </Sheet>}
+    <Sheet open={panel === "brain"} onOpenChange={open => { if (!open) close(); }}>
+      <SheetContent aria-describedby={undefined} onCloseAutoFocus={restoreFocus}>
+        <SheetHeader><SheetTitle>Pinky Brain · Beta</SheetTitle></SheetHeader>
+        <SheetBody>
+          <p className="mb-3 text-sm text-muted-foreground">{ko
+            ? "이 기기의 Pinky 텍스트 대화에 적용돼요. 선택한 계정에 최근 대화가 전달돼요. 긴 작업은 채팅의 코딩 에이전트가 처리해요."
+            : "Applies to Pinky text chats on this device. The selected account receives recent messages. The chat’s coding agent handles long jobs."}</p>
+          {brainOptions.map(([id, label]) => <Button key={id} variant="ghost" className="w-full justify-between"
+            disabled={id === "chat" && settings.agent === "antigravity"} aria-pressed={brain === id}
+            onClick={() => { selectBrain(id); close(); }}>{label}{brain === id && <Check />}</Button>)}
+        </SheetBody>
+      </SheetContent>
+    </Sheet>
     <Sheet open={panel === "settings"} onOpenChange={open => { if (!open) close(); }} autoFocus>
       <AgentSettingsSheetContent title={ko ? "모델 및 권한" : "Model & permissions"} settings={settings} description={description} onCloseAutoFocus={restoreFocus} />
     </Sheet>

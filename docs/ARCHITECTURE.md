@@ -10,6 +10,7 @@ packages or deployment units. Their internal structure follows the same rules.
 apps/server/src/
   modules/
     tasks/          # Task state, message queues, session ownership, history, attachments
+    pinky/          # Assistant decisions, tool receipts and deferred work
     spaces/         # Space registration, discovery, validation and preferences
     routines/       # Scheduling policy and routine execution history
     terminals/      # Terminal admission, recovery and worktree retention
@@ -229,3 +230,30 @@ mounts private application control routes. A strict projection repository reject
 Node repairs retained dirtiness before enabling it. The Tasks worker commits subsequent event
 batches and projection changes in one transaction. The ingress sends all unselected routes directly to Node,
 preserving the comparison boundary. See [direct-read experiment](performance/direct-task-reads/README.md).
+
+## Pinky Brain preview
+
+The optional [Pinky decision contract](decisions/0011-pinky-brain.md) runs in the
+execution host for Pinky text turns. The server drains accepted jobs, reattaches by
+execution ID across compatible updates, and delivers results to the originating room.
+Implement `Brain.think(context, signal)` and supply it through
+`brainFor`. The context, worker queue, scheduler, messenger, tools and journal each
+have their own ports. A worker provider can be selected independently of a Brain.
+
+Run the offline contract tests from the repository root.
+
+```sh
+pnpm --filter @palmagent/server exec node --import tsx --test tests/modules/pinky/agent.test.ts
+```
+
+For a live inference preview, pass the installed CLI names in turn order. Each
+nonempty input line is one message. Selection cycles through the supplied CLIs.
+Each receives up to twelve prior visible messages, so use sample text appropriate
+for every selected account. Each CLI uses its own authentication and usage limits.
+The preview prints proposals, simulates delivery and removes its temporary journal
+on normal exit. It never starts workers or posts to the live conversation.
+
+```sh
+printf '%s\n' 'Call the sample project Garden.' 'What is its name?' |
+  pnpm --filter @palmagent/server exec tsx scripts/pinky-brain.ts codex claude
+```

@@ -1,4 +1,4 @@
-import { useActionState } from "./action-state";
+import { peekActionState, useActionState } from "./action-state";
 
 const key = "pref:pinky";
 
@@ -10,4 +10,27 @@ export function usePinkyPreference(): [boolean, (enabled: boolean) => void] {
     try { localStorage.setItem(key, next ? "on" : "off"); } catch { /* Keep the in-tab choice. */ }
     setEnabled(next);
   }];
+}
+
+const brainKey = "pref:pinky-brain";
+type Selection = "off" | "chat" | "codex" | "claude";
+function savedBrain(): Selection {
+  try {
+    const value = localStorage.getItem(brainKey);
+    if (value === "chat" || value === "codex" || value === "claude") return value;
+  } catch { /* Storage can be unavailable on this device. */ }
+  return "off";
+}
+
+export function usePinkyBrain(): [Selection, (selection: Selection) => void] {
+  const [selection, set] = useActionState<Selection>(brainKey, savedBrain);
+  return [selection, next => {
+    try { localStorage.setItem(brainKey, next); } catch { /* Keep the in-tab choice. */ }
+    set(next);
+  }];
+}
+
+export function selectedBrain() {
+  const selection = peekActionState<Selection>(brainKey) ?? savedBrain();
+  return selection === "off" ? undefined : selection;
 }

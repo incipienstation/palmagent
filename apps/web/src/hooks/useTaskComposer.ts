@@ -1,5 +1,6 @@
 import { usePinkyLanguage } from "../pinky-language";
 import { isPinkyReminderCommand, parsePinkyReminderCommand } from "../pinky-reminder-command";
+import { selectedBrain } from "../pinky-preference";
 import { pinkyDevice, pinkyPushEndpoint } from "../push";
 import type { PinkyReminderCommandRequest } from "@palmagent/shared";
 import { sameAttachments } from "../images";
@@ -197,7 +198,7 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
     const originalDraft = compose;
     await act(deliveryMode === "queue" ? "enqueue" : "send", async () => {
       if (deliveryMode === "send") gameDelivery({ id, taskId, state: "sending" });
-      const submission = repeat ? submitted.request : { ...request, ...(expectedAccountId && { pinkyDevice: await pinkyDevice() }) };
+      const submission = repeat ? submitted.request : { ...request, ...(expectedAccountId && { pinkyDevice: await pinkyDevice(selectedBrain()) }) };
       setSubmitted({ fingerprint, id, request: submission });
       setCompose(""); setSkills([]); att.clear();
       try {

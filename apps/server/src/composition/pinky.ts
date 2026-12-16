@@ -1,3 +1,5 @@
+import { createPinkyWorkers } from "./pinky-workers.js";
+import { startBrain } from "./pinky-brain.js";
 import { join } from "node:path";
 import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { ResourceScope } from "../kernel/resource-scope.js";
@@ -26,7 +28,14 @@ export function createPinkyConversations(directory: string, source: TaskService,
   const hub = new Hub();
   const attachments = createAttachmentStorage(db, policy);
   resources.defer(() => attachments.close());
-  const service = createTaskService(db, hub, supervisor, backend, worktrees, attachments,
+  // Managed installs admit the turn to the retained host. Local development
+  // uses the same Brain in process without claiming restart survival.
+  const runner: Dependencies[3] = backend.independent ? backend : {
+    listLive: () => backend.listLive(), release: id => backend.release?.(id),
+    agentRunner: agent => ({ agent, start: (args, emit) => args.pinkyTool?.brain
+      ? startBrain(agent, args, emit) : backend.agentRunner(agent).start(args, emit) }),
+  };
+  const service = createTaskService(db, hub, supervisor, runner, worktrees, attachments,
     new LocalRepositoryPaths(), new LocalNativeSessionAdapter(path), new NodeIdentifierGenerator(),
     push, () => source.updating, defaults, previews, undefined, undefined, source.voice, source.skillCatalog, limits);
   // New and legacy Pinky conversations read one preference from the assistant store.
@@ -37,5 +46,5 @@ export function createPinkyConversations(directory: string, source: TaskService,
   service.pinkySource = source;
   service.accountProfiles = source.accountProfiles;
   resources.onStop(() => service.beginShutdown());
-  return { service, hub };
+  return { service, hub, workers: createPinkyWorkers(directory, service, backend, resources) };
 }

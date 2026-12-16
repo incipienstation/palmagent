@@ -264,13 +264,23 @@ project check-ins and reminder notices have Korean and English translations.
 
 Pinky opens your main chat and can send the first message. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
-If a request takes a few seconds, Pinky acknowledges it in the conversation. You can leave
-the chat while it works. The result appears in the chat, and devices with
-notifications enabled receive a completion or failure alert that opens the conversation.
+Pinky can answer a status question directly or take on work and tell you what it will do.
+When Pinky promises a follow-up, you can leave the chat. Its result appears in the
+chat, and devices with notifications enabled receive an alert. On installations with independent
+executions, a compatible application update keeps the running agent and its pending follow-up.
 For tool activity, open **⋯ → Conversation history → Task actions → Execution records**.
 When several tasks need a decision, a single check-in links up to three of them.
 Pinky spaces project suggestions at least an hour apart. Toggle **⋯ → Project check-ins**
 in your main chat to pause or resume suggestions for that room. Scheduled reminders still arrive.
+
+To try **Pinky Brain** in a new or main chat, open **⋯ → Pinky Brain**. Choose **Use chat account**
+to follow the current Codex or Claude account and model, or select a local CLI login separately.
+This device setting starts off. For text messages, the chosen Brain receives recent conversation
+context and can look up Space and task titles, save reminders and remember your reply language.
+The chat’s coding account handles delegated work with its current permissions. You can keep
+chatting while it runs. If the worker needs approval or clarification it stops and reports the
+blocker. Changing the selection affects future messages. Choose **Off** to return to the usual
+chat path. Attachments, skills and slash commands always use that path.
 
 For Codex, Pinky starts a temporary thread for each turn. New turns stay out of the
 saved Codex session list. Older sessions already saved by Codex remain there. Pinky

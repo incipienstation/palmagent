@@ -6,6 +6,30 @@ An entry does not mean a version has been published.
 
 ## Unreleased
 
+## 0.2.0-alpha.159
+
+### Changed
+
+- Product maintenance update. See the [source changes](https://github.com/incipienstation/palmagent/compare/ffa8dade7585fcbf4b07762a0b22066edfaedd85...158a7dbbfbb4539f2632d39b5eda73fd84b145ce) for details.
+
+## 0.2.0-alpha.158
+
+### Changed
+
+- Product maintenance update. See the [source changes](https://github.com/incipienstation/palmagent/compare/342ef507752825ef265b82e84a079b30dd8a6da4...4c585bc980621b49b2f811ab0c3d36aa34becf4c) for details.
+
+## 0.2.0-alpha.157
+
+### Changed
+
+- Product maintenance update. See the [source changes](https://github.com/incipienstation/palmagent/compare/ec1a9fa678724c0ccb31f3623264d48c9a9fcd92...6208c94507070b984a8734cce5d54704b81c467e) for details.
+
+## 0.2.0-alpha.156
+
+### Changed
+
+- Product maintenance update. See the [source changes](https://github.com/incipienstation/palmagent/compare/7197a7a1fd5a85e8209bba687ba869b0133dba50...32a783f69164fcdbad4c7acb5ce02d8218f7eede) for details.
+
 ## 0.2.0-alpha.155
 
 ### Changed
