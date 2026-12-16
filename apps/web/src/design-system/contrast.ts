@@ -11,6 +11,7 @@ function pair(ink: string, fill: string, minimum = 4.5): ColorPair {
 export const colorPairs = [
   ...["canvas", "surface", "elevated", "secondary"].flatMap(surface => [
     ...["default", "muted", "strong", "faint"].map(text => pair("text-" + text, "fill-" + surface)),
+    pair("indicator-selected", "fill-" + surface, 3),
     pair("ring-focus", "fill-" + surface, 3),
     pair("icon-connected", "fill-" + surface, 3),
   ]),
@@ -28,6 +29,7 @@ export const colorPairs = [
   pair("text-danger", "fill-secondary"),
   pair("text-danger", "fill-danger-subtle"),
   pair("text-on-selected", "fill-selected"),
+  pair("indicator-selected", "fill-selected", 3),
   pair("ring-focus", "fill-selected", 3),
   ...["danger", "success", "merged", "tool-call", "question"].flatMap(role => [
     pair("text-" + role, "fill-canvas"), pair("text-" + role, "fill-surface"),

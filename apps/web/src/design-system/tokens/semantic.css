@@ -120,6 +120,7 @@
   --pds-fill-action-pressed: var(--brand-primary-active);
   --pds-fill-selected: var(--brand-accent);
   --pds-text-on-selected: var(--brand-accent-foreground);
+  --pds-indicator-selected: var(--pds-teal-600);
   --pds-ring-focus: var(--brand-primary);
 
   /* Existing primitive and embedded renderer contracts. */

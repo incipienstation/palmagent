@@ -46,7 +46,7 @@ export function CodeBlockToolbar({ source, filename, language, wrap, onWrap, dow
       <CodeBlockTitle title={title}><FileCodeIcon />{title}</CodeBlockTitle>
       <CodeBlockActions>
         <Button type="button" variant="ghost" size="icon-xs" aria-label="Wrap lines" title="Wrap lines"
-          aria-pressed={wrap} className="aria-pressed:bg-accent" onClick={onWrap}><WrapTextIcon /></Button>
+          aria-pressed={wrap} className="aria-pressed:bg-accent aria-pressed:border-indicator aria-pressed:inset-ring aria-pressed:inset-ring-indicator" onClick={onWrap}><WrapTextIcon /></Button>
         {downloadAction ?? <Button type="button" variant="ghost" size="icon-xs" aria-label="Download code" title="Download code"
           onClick={download}><DownloadIcon /></Button>}
         <Button type="button" variant="ghost" size="icon-xs" aria-label={copied ? "Code copied" : "Copy code"} title="Copy code"
