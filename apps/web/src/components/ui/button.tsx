@@ -3,12 +3,12 @@ import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
-import { controlState, controlSize, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { controlSize, controlState, elevation, indicator, motion, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 
 // Sizes run taller than stock shadcn: this is a phone-first app, so the
 // default hit target is 44px.
 const buttonVariants = cva(
-  cn(controlState.feedback, controlState.invalid, radius.control, typeStyle.control, "group/button inline-flex shrink-0 items-center justify-center gap-1.5 border border-transparent bg-clip-padding whitespace-nowrap transition-colors duration-(--pds-duration-feedback) outline-none select-none focus-visible:control-focus active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 motion-reduce:transition-none motion-reduce:active:translate-y-0"),
+  cn(controlState.focus, motion.feedback, controlState.feedback, controlState.invalid, radius.control, typeStyle.control, "group/button inline-flex shrink-0 items-center justify-center gap-1.5 border border-transparent bg-clip-padding whitespace-nowrap transition-colors select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--pds-icon-inline) motion-reduce:transition-none motion-reduce:active:translate-y-0"),
   {
     variants: {
       variant: {
@@ -17,22 +17,22 @@ const buttonVariants = cva(
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary active:bg-accent",
         destructive: "bg-danger-subtle text-on-danger-subtle hover:bg-danger-subtle-hover hover:text-on-danger-subtle-hover active:bg-danger-subtle-pressed active:text-on-danger-subtle-pressed",
         outline: "border-border bg-background text-foreground hover:bg-muted aria-expanded:bg-muted active:bg-accent",
-        floating: "border border-border bg-background/70 text-foreground shadow-sm hover:bg-background/85 active:bg-background/90",
+        floating: cn(elevation.raised, "border border-border bg-background/70 text-foreground hover:bg-background/85 active:bg-background/90"),
         ghost: "text-foreground hover:bg-muted aria-expanded:bg-muted active:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
         default: cn(controlSize.button, spacing.inset, "has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5"),
         item: cn(radius.row, "h-auto w-full min-w-0 justify-start border-0 p-0 focus-visible:inset-focus [&_svg:not([class*='size-'])]:size-(--pds-item-icon)"),
-        title: "h-11 min-w-0 justify-start px-0 text-[17px]",
-        navigation: cn(spacing.row, spacing.inset, radius.row, "h-12 w-full justify-start border-transparent text-base font-medium [&_svg[data-icon='inline-start']]:size-5"),
-        xs: "h-6 gap-1 px-2.5 text-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-9 gap-1 px-3 text-sm",
-        lg: "h-12 px-4",
-        icon: "size-10",
-        "icon-lg": cn(controlSize.touch, radius.pill, "p-0 [&_svg:not([class*='size-'])]:size-5"),
-        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8 rounded-full text-[13px]",
+        title: cn(controlSize.button, typeStyle.title, "min-w-0 justify-start px-0"),
+        navigation: cn(controlSize.large, spacing.row, spacing.inset, radius.row, typeStyle.heading, "w-full justify-start border-transparent [&_svg[data-icon='inline-start']]:size-(--pds-icon-row)"),
+        xs: cn(controlSize.mini, spacing.related, typeStyle.caption, "px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3"),
+        sm: cn(controlSize.compact, spacing.related, spacing.inset),
+        lg: cn(controlSize.large, "px-4"),
+        icon: controlSize.icon,
+        "icon-lg": cn(controlSize.touch, radius.pill, "p-0 [&_svg:not([class*='size-'])]:size-(--pds-icon-row)"),
+        "icon-xs": "size-(--pds-control-mini) [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": cn(controlSize.compactIcon, radius.pill, typeStyle.caption),
       },
     },
     defaultVariants: {
@@ -51,7 +51,7 @@ const Button = React.forwardRef<
   return (
     <Comp ref={ref} data-slot="button" data-variant={variant} data-size={size} className={cn(
       buttonVariants({ variant, size }),
-      variant === "selected" && (size?.startsWith("icon") ? "selection-line" : "selection-edge"),
+      variant === "selected" && (size?.startsWith("icon") ? indicator.line : indicator.edge),
       className,
     )} {...props} />
   );

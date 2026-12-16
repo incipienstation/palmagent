@@ -4,7 +4,7 @@ import { Select as SelectPrimitive } from "radix-ui";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { controlState, controlSize, radius, spacing } from "@/design-system/tokens/foundations";
+import { controlSize, controlState, elevation, motion, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 
 function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
   const { depth, ...back } = useBackDismiss(props);
@@ -28,8 +28,8 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        controlSize.button, radius.control, spacing.inset,
-        controlState.feedback, controlState.invalid, "flex w-full items-center justify-between gap-1.5 border border-transparent bg-input/50 py-2 text-sm text-foreground whitespace-nowrap outline-none transition-colors focus-visible:control-focus disabled:pointer-events-none data-[placeholder]:text-faint [&>[data-slot=select-value]]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        controlSize.button, radius.control, spacing.inset, typeStyle.detail, motion.feedback, controlState.focus,
+        controlState.feedback, controlState.invalid, "flex w-full items-center justify-between gap-1.5 border border-transparent bg-input/50 py-2 text-foreground whitespace-nowrap transition-colors disabled:pointer-events-none data-[placeholder]:text-faint [&>[data-slot=select-value]]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       {...props}
@@ -53,7 +53,8 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[8rem] overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-(--pds-elevation-overlay) ring-1 ring-foreground/5 dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          radius.overlay, elevation.overlay, motion.reveal,
+          "relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[8rem] overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1 w-full min-w-[var(--radix-select-trigger-width)]",
           className,
@@ -93,7 +94,8 @@ function SelectItem({
       className={cn(
         // min-h-11: thumb-sized rows — the native <select> popup this replaces
         // was the main "janky UI" complaint.
-        "relative flex min-h-11 w-full cursor-default items-center gap-2 rounded-xl py-1.5 pr-9 pl-2 text-sm outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-40",
+        controlSize.target, radius.row, typeStyle.detail, spacing.compact,
+        "relative flex w-full cursor-default items-center py-1.5 pr-9 pl-2 outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-40",
         className,
       )}
       {...props}

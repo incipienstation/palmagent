@@ -7,13 +7,13 @@ import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "
 import { Switch } from "./ui/switch";
 import { Item, itemLayout } from "@/design-system/primitives/Item";
 import { Icon, Stack, Surface, Text } from "@/design-system/primitives/layout";
-import { radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { controlSize, iconSize, motion, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
   title: string; titleRef: Ref<HTMLHeadingElement>; backLabel: string; onBack(): void;
 }) {
-  return <header className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-3 pt-[var(--safe-top)]">
+  return <header className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[var(--pds-control-height)_minmax(0,1fr)_var(--pds-control-height)] items-center px-3 pt-[var(--safe-top)]">
     <IconButton aria-label={backLabel} onClick={onBack}><ArrowLeft /></IconButton>
     <DialogTitle ref={titleRef} tabIndex={-1} className={cn(typeStyle.title, "py-4 text-center outline-none")}>
       <span className="line-clamp-2 wrap-anywhere">{title}</span>
@@ -81,9 +81,10 @@ export function SettingsAction({ icon, children, detail, showChevron = true, cla
 }
 
 export function SettingsHelp({ title, children }: { title: string; children: ReactNode }) {
-  return <details className="group text-xs text-muted-foreground">
-    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md outline-none focus-visible:control-focus [&::-webkit-details-marker]:hidden">
-      <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden="true" />
+  return <details className={cn(typeStyle.note, "group text-muted-foreground")}>
+    <summary className={cn(controlSize.target, spacing.compact, radius.small,
+      "flex cursor-pointer list-none items-center outline-none focus-visible:control-focus [&::-webkit-details-marker]:hidden")}>
+      <ChevronRight className={cn(iconSize.inline, motion.slide, "transition-transform group-open:rotate-90")} aria-hidden="true" />
       {title}
     </summary>
     <div className="flex flex-col gap-2 pb-2 pl-6">{children}</div>

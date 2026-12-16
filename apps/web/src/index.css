@@ -16,47 +16,7 @@
    the OS preference. Keying both off `.dark` makes the manual theme toggle authoritative. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Keep selection visible without changing the layout or covering the focus outline. */
-@utility selection-edge {
-  position: relative;
-  &::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    inset-inline-start: 0.1875rem;
-    top: 25%;
-    height: 50%;
-    border-inline-start: var(--pds-selection-width) solid var(--pds-indicator-selected);
-    border-radius: 9999px;
-  }
-}
-
-@utility selection-line {
-  position: relative;
-  &::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    bottom: 0.1875rem;
-    left: calc(50% - 0.5rem);
-    width: 1rem;
-    border-bottom: var(--pds-selection-width) solid var(--pds-indicator-selected);
-    border-radius: 9999px;
-  }
-}
-
-@utility control-focus {
-  outline: var(--pds-focus-width) solid var(--ring);
-  outline-offset: var(--pds-focus-offset);
-}
-
-@utility inset-focus {
-  outline: var(--pds-focus-width) solid var(--ring);
-  outline-offset: calc(-1 * var(--pds-focus-width));
-}
-
 :root {
-  --radius: 0.625rem;
   --scrollbar-size: 0.625rem;
   --scrollbar-thumb: color-mix(in srgb, var(--muted-foreground) 80%, var(--background));
   --safe-top: env(safe-area-inset-top, 0px);
@@ -129,14 +89,14 @@
   --color-switch-off: var(--pds-fill-switch-off);
   --color-switch-thumb: var(--pds-fill-switch-thumb);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  /* Rhea surfaces use the extended radius scale; Tailwind spacing stays unchanged. */
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Existing rounded utilities share the same scale as PDS surfaces and controls. */
+  --radius-sm: --spacing(1.5);
+  --radius-md: var(--pds-radius-small);
+  --radius-lg: var(--pds-radius-row);
+  --radius-xl: var(--pds-radius-control);
+  --radius-2xl: var(--pds-radius-surface);
+  --radius-3xl: var(--pds-radius-overlay);
+  --radius-4xl: var(--pds-radius-panel);
   --font-heading: var(--font-sans);
 
   --font-sans:
@@ -509,7 +469,7 @@
     margin: 0;
     padding-bottom: 0;
     border-bottom-width: 1px;
-    border-radius: min(var(--radius-4xl), 24px);
+    border-radius: var(--pds-radius-panel);
     translate: -50% -50%;
     transform: none !important;
     animation: none !important;

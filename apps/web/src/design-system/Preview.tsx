@@ -4,7 +4,7 @@ import { Switch } from "../components/ui/switch";
 import { cn } from "../lib/utils";
 import { spacing, typeStyle } from "./tokens/foundations";
 
-export function Preview({ title, children, dark: controlled }: { title: string; children: ReactNode; dark?: boolean }) {
+export function Preview({ title, children, wide, dark: controlled }: { title: string; children: ReactNode; wide?: boolean; dark?: boolean }) {
   const [mode, setDark] = useState(false);
   const dark = controlled ?? mode;
   // Include portalled menus in the preview and restore the iframe on story changes.
@@ -16,10 +16,10 @@ export function Preview({ title, children, dark: controlled }: { title: string; 
   }, [dark]);
   const tokens = Object.entries(brand[dark ? "dark" : "light"])
     .map(([key, value]) => `--brand-${key}: ${value}`).join(";");
-  return <main className={cn("mx-auto flex max-w-xl flex-col px-4 py-5 text-foreground", spacing.section)}>
+  return <main className={cn("mx-auto flex flex-col px-4 py-5 text-foreground", wide ? "max-w-4xl" : "max-w-xl", spacing.section)}>
     <style>{`:root { ${tokens} }`}</style>
     <header className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className={typeStyle.title}>{title}</h1>
+      <h1 className={wide ? typeStyle.page : typeStyle.title}>{title}</h1>
       {controlled === undefined && <label className={cn("flex items-center", spacing.compact, typeStyle.control)}>
         Dark mode <Switch checked={dark} onCheckedChange={setDark} />
       </label>}

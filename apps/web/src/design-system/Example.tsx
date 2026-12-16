@@ -3,6 +3,8 @@ import { NavigationGestureProvider } from "../NavigationGestureProvider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Switch } from "../components/ui/switch";
 import { Inline, Stack, Text } from "./primitives/layout";
+import { cn } from "../lib/utils";
+import { radius, typeStyle } from "./tokens/foundations";
 import { Preview } from "./Preview";
 
 export function Choice<const T extends string>({ label, options, value, change }: {
@@ -29,7 +31,7 @@ export function Flag({ label, value, change }: { label: string; value: boolean; 
 export function Reference({ code, properties }: { code: string; properties: Record<string, string> }) {
   return <section className="grid min-w-0 gap-3">
     <h2 className="text-sm font-semibold">Usage</h2>
-    <pre className="rounded-xl bg-card p-4 text-sm whitespace-pre-wrap wrap-anywhere"><code>{code}</code></pre>
+    <pre className={cn(radius.surface, typeStyle.code, "bg-card p-4 whitespace-pre-wrap wrap-anywhere")}><code>{code}</code></pre>
     <h2 className="mt-2 text-sm font-semibold">Props</h2>
     <dl className="divide-y text-sm">
       {Object.entries(properties).map(([name, description]) => <div key={name}

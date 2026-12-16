@@ -1,177 +1,241 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Folder } from "lucide-react";
-import { SettingsCard, SettingsGroup } from "../components/SettingsLayout";
-import { cn } from "../lib/utils";
-import { Item } from "./primitives/Item";
+import { Folder, Inbox, Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { Switch } from "../components/ui/switch";
-import { DensityPicker } from "./DensityPicker";
+import { Input } from "../components/ui/input";
+import { cn } from "../lib/utils";
+import { Flag } from "./Example";
 import { Preview } from "./Preview";
-import { controlSize, iconSize, radius, spacing, typeStyle, type Density as DensityValue } from "./tokens/foundations";
+import { Item } from "./primitives/Item";
+import { Inline, Stack, Surface, Text } from "./primitives/layout";
+import { controlSize, densities, elevation, iconSize, indicator, motion, radius, spacing, typeStyle } from "./tokens/foundations";
 
 const meta = { title: "PDS/Foundations", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-type Measure = (style: CSSStyleDeclaration, name: string) => string;
-
-function Sample({ name, classes, measure, children }: {
-  name: string; classes: string; measure: Measure; children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [value, setValue] = useState("");
-  // Read the rendered size so the catalog tracks browser text scaling and theme changes.
-  useLayoutEffect(() => {
-    const sample = ref.current?.firstElementChild;
-    if (!sample) return;
-    const observer = new ResizeObserver(() => setValue(measure(getComputedStyle(sample), name)));
-    observer.observe(sample);
-    return () => observer.disconnect();
-  }, [measure, name]);
-  return <div className={cn("flex flex-wrap items-center justify-between py-3", spacing.compact)}>
-    <div title={classes}>
-      <div className={cn(typeStyle.control, "capitalize")}>{name}</div>
-      <div className={cn(typeStyle.caption, "text-muted-foreground tabular-nums")}>{value}</div>
-    </div>
-    <div ref={ref} className="flex">{children}</div>
-  </div>;
-}
-
-function Scale({ title, roles, sample, measure }: {
-  title: string; roles: Record<string, string>; sample: (classes: string, name: string) => ReactNode; measure: Measure;
-}) {
-  return <SettingsGroup label={title}>
-    <SettingsCard divided>
-      {Object.entries(roles).map(([name, classes]) =>
-        <Sample key={name} name={name} classes={classes} measure={measure}>{sample(classes, name)}</Sample>)}
-    </SettingsCard>
-  </SettingsGroup>;
-}
-
-const TypographyScale = () => <Scale title="Typography" roles={typeStyle}
-      measure={s => `${s.fontSize} / ${s.lineHeight} · ${s.fontWeight}`}
-      sample={style => <span className={style}>New task</span>} />;
-
-export const Typography: Story = {
-  render: () => <Preview title="Typography">
-    <p className="text-sm text-muted-foreground">Choose the role by reading order. Values show font size, line height and weight at your current text scale.</p>
-    <TypographyScale />
-  </Preview>,
-};
-
-const SpacingScale = () => <Scale title="Spacing" roles={spacing}
-      measure={(s, name) => name === "inset" ? s.paddingInlineStart : s.columnGap}
-      sample={(style, name) => <div className={cn("flex bg-accent", style)} aria-hidden>
-        <span className="size-5 bg-primary" />
-        {name !== "inset" && <span className="size-5 bg-primary" />}
-      </div>} />;
-
-export const Spacing: Story = {
-  render: () => <Preview title="Spacing">
-    <p className="text-sm text-muted-foreground">Use related for a label and hint, row for adjacent controls and section between groups. Inset controls the space inside an edge.</p>
-    <SpacingScale />
-  </Preview>,
-};
-
-const RadiusScale = () => <Scale title="Corner radius" roles={radius}
-      measure={(s, name) => name === "pill" ? "Full" : s.borderRadius}
-      sample={style => <div className={cn("h-12 w-20 border-2 border-indicator bg-accent", style)} />} />;
-
-export const Radius: Story = {
-  render: () => <Preview title="Radius">
-    <p className="text-sm text-muted-foreground">Use row for an item inside a surface, control for standalone actions and pill for circular controls.</p>
-    <RadiusScale />
-  </Preview>,
-};
-
-const IconScale = () => <Scale title="Icons" roles={iconSize} measure={s => s.width}
-      sample={style => <Folder className={style} aria-hidden />} />;
-
-export const Icon: Story = {
-  render: () => <Preview title="Icon">
-    <p className="text-sm text-muted-foreground">Use inline beside text, row beside a label and action for a prominent standalone glyph.</p>
-    <IconScale />
-  </Preview>,
-};
-
-const SizeScale = () => <Scale title="Control sizes" roles={controlSize}
-      measure={(s, name) => name === "row" ? `Min. ${s.minHeight}` : name === "touch" ? `${s.width} × ${s.height}` : s.height}
-      sample={(style, name) => <div className={cn("grid place-items-center border border-dashed border-indicator bg-accent", style,
-        name === "touch" ? radius.pill : "w-20 rounded-xl")}><Folder className={iconSize.row} aria-hidden /></div>} />;
-
-export const Size: Story = {
-  render: () => <Preview title="Size">
-    <p className="text-sm text-muted-foreground">Control dimensions set the initial hit area. Rows grow with content and inherit density from their list.</p>
-    <SizeScale />
-  </Preview>,
-};
-
-export const Overview: Story = {
-  render: () => <Preview title="Foundations">
-    <TypographyScale /><SpacingScale /><RadiusScale /><IconScale /><SizeScale />
-  </Preview>,
-};
-
-function DensityScale() {
-  const [density, setDensity] = useState<DensityValue>("default");
-  return <Preview title="Density">
-    <p className="text-sm text-muted-foreground">Use compact for scanning sessions, default for mixed lists and comfortable for settings. Touch screens retain a 44px minimum at the default text scale.</p>
-    <DensityPicker value={density} onChange={setDensity} />
-    <section className="rounded-2xl bg-card" data-pds-density={density}>
-      <Item start={<Folder />} label="Workspace" />
-      <Item start={<Folder />} label="Workspace" description="Shared notes and drafts" />
-    </section>
-    <div data-pds-density={density}>
-      <Scale title="Minimum row height" roles={{ [density]: controlSize.row }}
-        sample={style => <div className={cn(style, "w-16 rounded-xl bg-accent border border-indicator")} />}
-        measure={s => s.minHeight} />
-    </div>
+function Page({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
+  return <Preview title={title} wide>
+    <p className={cn(typeStyle.detail, "max-w-prose text-muted-foreground")}>{intro}</p>
+    {children}
   </Preview>;
 }
 
+type Measure = (style: CSSStyleDeclaration, sample: Element) => string;
+
+function Specimen({ token, hint, measure, children }: {
+  token: string; hint: string; measure?: Measure; children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [value, setValue] = useState("");
+  useLayoutEffect(() => {
+    const sample = ref.current?.firstElementChild;
+    if (!sample || !measure) return;
+    const read = () => setValue(measure(getComputedStyle(sample), sample));
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(sample);
+    // Changing motion preferences does not resize the sample.
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    media.addEventListener("change", read);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", read);
+    };
+  }, [measure]);
+  return <div className="grid min-w-0 items-center gap-3 py-4 sm:grid-cols-[2fr_3fr] sm:gap-6">
+    <Stack gap="related">
+      <code className={cn(typeStyle.code, "wrap-anywhere")}>{token}</code>
+      <Text variant="detail" muted>{hint}</Text>
+      {value && <Text variant="caption" className="tabular-nums">{value}</Text>}
+    </Stack>
+    <div className="flex min-w-0 items-center wrap-anywhere" ref={ref}>{children}</div>
+  </div>;
+}
+
+function Scale<K extends string>({ name, roles, hints, measure, sample }: {
+  name: string; roles: Record<K, string>; hints: Record<NoInfer<K>, string>;
+  measure?: (style: CSSStyleDeclaration, key: K, sample: Element) => string;
+  sample: (style: string, key: K) => ReactNode;
+}) {
+  return <Surface asChild className="divide-y px-4">
+    <section aria-label={name}>
+      {(Object.keys(roles) as K[]).map(key => <Specimen key={key} token={name + "." + key} hint={hints[key]}
+        measure={measure && ((style, element) => measure(style, key, element))}>
+        {sample(roles[key], key)}
+      </Specimen>)}
+    </section>
+  </Surface>;
+}
+
+function TypeScale() {
+  const [text, setText] = useState("Project notes");
+  return <Page title="Typography" intro="Choose a role by reading order. Each sample reports font size, line height and weight at the current text scale.">
+    <Stack asChild gap="related">
+      <label><Text variant="control">Sample text</Text>
+        <Input value={text} placeholder="Project notes" onChange={e => setText(e.target.value)} />
+      </label>
+    </Stack>
+    <Scale name="typeStyle" roles={typeStyle}
+      hints={{ page: "Page heading", title: "Screen or sheet title", heading: "Section or dialog title",
+        body: "Reading text and settings labels", control: "Button or tab label", detail: "Supporting text or list value",
+        caption: "Short category label", note: "Secondary row description", code: "Code or token name" }}
+      measure={s => [s.fontSize, s.lineHeight, s.fontWeight].join(" · ")}
+      sample={style => <span className={cn("min-w-0 whitespace-pre-wrap", style)}>{text || "Project notes"}</span>} />
+  </Page>;
+}
+export const Typography: Story = { render: () => <TypeScale /> };
+
+export const Spacing: Story = {
+  render: () => <Page title="Spacing" intro="Set gaps on the parent. The tinted space between bars shows a gap. Inset adds space on both outer edges.">
+    <Scale name="spacing" roles={spacing}
+      hints={{ tight: "Two lines of a row", related: "Label and hint", compact: "Adjacent controls", row: "Icon and label",
+        group: "Contents of a panel", section: "Separate groups", inset: "Horizontal padding" }}
+      measure={(s, key) => key === "inset" ? s.paddingInlineStart : s.columnGap}
+      sample={(style, key) => <div className={cn("flex w-full max-w-48 bg-accent", style)} aria-hidden>
+        <span className="h-7 flex-1 rounded-sm bg-primary" />
+        {key !== "inset" && <span className="h-7 flex-1 rounded-sm bg-primary" />}
+      </div>} />
+  </Page>,
+};
+
+export const Radius: Story = {
+  render: () => <Page title="Radius" intro="Use a smaller radius for nested elements. Reserve fully rounded edges for circular controls and short chips.">
+    <Scale name="radius" roles={radius}
+      hints={{ small: "Nested selection", row: "List row", control: "Button or field", surface: "Grouped content",
+        overlay: "Menu or picker", panel: "Dialog or sheet", pill: "Chip or icon button" }}
+      measure={(s, key) => key === "pill" ? "Full" : s.borderTopLeftRadius}
+      sample={style => <div className={cn("h-16 w-36 border-2 border-indicator bg-accent", style)} />} />
+  </Page>,
+};
+
+export const Icon: Story = {
+  render: () => <Page title="Icon" intro="Match the glyph to the surrounding text. Give standalone actions a separate hit area and an accessible name.">
+    <Scale name="iconSize" roles={iconSize}
+      hints={{ inline: "Alongside text", row: "Leading row icon", action: "Prominent action" }}
+      measure={s => s.width}
+      sample={style => <><Folder className={style} aria-hidden /><Inbox className={cn(style, "mx-4")} aria-hidden /><Plus className={style} aria-hidden /></>} />
+  </Page>,
+};
+
+function isSquare(key: keyof typeof controlSize) {
+  return key === "touch" || key === "icon" || key === "compactIcon";
+}
+
+export const Size: Story = {
+  render: () => <Page title="Size" intro="Use the default button or touch target for primary actions. Minimum heights let long labels wrap without clipping.">
+    <Scale name="controlSize" roles={controlSize}
+      hints={{ mini: "Small inline action", compact: "Dense toolbar", button: "Default field or action",
+        large: "Prominent action", compactIcon: "Compact icon button", icon: "Toolbar icon button",
+        touch: "Standalone icon button", target: "Flexible control", row: "Density-aware list item" }}
+      measure={(s, key) => key === "row" || key === "target" ? "Min. " + s.minHeight : isSquare(key) ? s.width + " × " + s.height : s.height}
+      sample={(style, key) => <div className={cn("grid place-items-center border border-dashed border-indicator bg-accent", style,
+        isSquare(key) ? radius.pill : [radius.control, "w-32"])}><Plus className={iconSize.inline} aria-hidden /></div>} />
+  </Page>,
+};
+
+function DensityScale() {
+  const [details, setDetails] = useState(false);
+  const hints = { compact: "Navigation and session lists", default: "General lists", comfortable: "Settings and preferences" };
+  return <Page title="Density" intro="Compare the same item at each density. Compact rows keep a 44px minimum at the default text scale on touch screens.">
+    <Flag label="Show descriptions" value={details} change={setDetails} />
+    <section className="divide-y">
+      {densities.map(density => <Specimen key={density} token={'density="' + density + '"'} hint={hints[density]}
+        measure={(_, surface) => {
+          const item = getComputedStyle(surface.querySelector("[data-slot=item]")!);
+          const icon = getComputedStyle(surface.querySelector("svg")!);
+          return "Min. " + item.minHeight + " · gap " + item.columnGap + " · inset " + item.paddingInlineStart + " · icon " + icon.width;
+        }}>
+        <Surface density={density} className="flex w-full">
+          <Item start={<Folder />} label="Workspace" description={details && "Shared notes and drafts"} />
+        </Surface>
+      </Specimen>)}
+    </section>
+  </Page>;
+}
 export const Density: Story = { render: () => <DensityScale /> };
 
 function MotionScale() {
   const [on, setOn] = useState(true);
-  return <Preview title="Motion">
-    <p className="text-sm text-muted-foreground">Use feedback for a color change and slide for a change of position. Both durations drop to zero when the device requests reduced motion.</p>
-    <label className="flex items-center justify-between">Preview transition<Switch checked={on} onCheckedChange={setOn} /></label>
-    <Scale title="Transition duration" roles={{ feedback: "transition-colors duration-(--pds-duration-feedback)", slide: "transition-transform duration-(--pds-duration-slide)" }}
-      measure={style => style.transitionDuration}
-      sample={(style, name) => <div className="w-20 rounded-full bg-accent p-1">
-        <div className={cn("size-6 rounded-full bg-primary", style, name === "slide" && on && "translate-x-12",
-          name === "feedback" && !on && "bg-muted-foreground")} />
-      </div>} />
-  </Preview>;
+  return <Page title="Motion" intro="Toggle the examples together. Durations follow the device’s reduced motion preference.">
+    <Flag label="Preview transition" value={on} change={setOn} />
+    <Scale name="motion" roles={motion}
+      hints={{ feedback: "State or color change", slide: "Change of position", reveal: "Menu or dialog appearance" }}
+      measure={s => Math.round(parseFloat(s.transitionDuration) * 1000) + "ms"}
+      sample={(style, key) => <div className={cn(style, "h-9 w-24", radius.pill,
+        key === "slide" && ["w-9 bg-primary transition-transform", on && "translate-x-20"],
+        key === "feedback" && ["transition-colors", on ? "bg-primary" : "bg-muted-foreground"],
+        key === "reveal" && ["bg-primary transition-opacity", !on && "opacity-20"])} />} />
+  </Page>;
 }
-
 export const Motion: Story = { render: () => <MotionScale /> };
 
 export const Elevation: Story = {
-  render: () => <Preview title="Elevation">
-    <p className="text-sm text-muted-foreground">Group related content on a surface. Reserve the overlay shadow for temporary menus and pickers above it.</p>
-    <section className="flex flex-col gap-6 rounded-2xl bg-card p-5 text-sm">
-      <div>Surface<div className="text-muted-foreground">--pds-fill-surface</div></div>
-      <div className="rounded-2xl bg-popover p-4 shadow-(--pds-elevation-overlay)">
-        Overlay<div className="text-muted-foreground wrap-anywhere">--pds-elevation-overlay</div>
-      </div>
-    </section>
-  </Preview>,
+  render: () => <Page title="Elevation" intro="Use the lowest elevation that separates a surface from its surroundings. Compare the same surface in both themes.">
+    <Scale name="elevation" roles={elevation}
+      hints={{ flat: "Inline content", raised: "Floating controls", overlay: "Menu or picker", panel: "Modal dialog or drawer" }}
+      sample={style => <div className={cn(style, radius.control, "my-2 h-16 w-full max-w-48 border bg-popover")} />} />
+  </Page>,
 };
 
 function InteractionScale() {
   const [active, setActive] = useState("Tasks");
-  return <Preview title="Interaction">
-    <p className="text-sm text-muted-foreground">Selection persists when keyboard focus moves. Hover and press feedback lasts only while the pointer is interacting.</p>
-    <SettingsGroup label="Selection and focus">
+  return <Page title="Interaction" intro="Selection persists when focus moves. Use Tab to move focus and Space to change the selection.">
+    <Inline wrap>
       {["Tasks", "Spaces"].map(label => <Button key={label} variant={active === label ? "selected" : "ghost"}
         aria-pressed={active === label} onClick={() => setActive(label)}>{label}</Button>)}
       <Button disabled>Unavailable</Button>
-    </SettingsGroup>
-    <Scale title="Indicators" roles={{ focus: "control-focus", selection: "selection-edge" }}
-      measure={(style, name) => name === "focus" ? style.outlineWidth : style.getPropertyValue("--pds-selection-width")}
-      sample={style => <div className={cn(style, "h-10 w-20 rounded-xl bg-accent")} />} />
-  </Preview>;
+    </Inline>
+    <Scale name="indicator" roles={indicator}
+      hints={{ focus: "Focus outside a control", inset: "Focus within a clipped row", edge: "Selected list row", line: "Selected tab or icon" }}
+      measure={(s, key, el) => {
+        if (key === "focus" || key === "inset") return s.outlineWidth + " · offset " + s.outlineOffset;
+        const marker = getComputedStyle(el, "::after");
+        return key === "edge" ? marker.borderInlineStartWidth : marker.borderBottomWidth;
+      }}
+      sample={style => <div className={cn(style, radius.row, controlSize.button, "grid w-32 place-items-center bg-accent text-accent-foreground")}>
+        <Text variant="control">Tasks</Text>
+      </div>} />
+  </Page>;
 }
 export const Interaction: Story = { render: () => <InteractionScale /> };
+
+function OverviewPage() {
+  const [enabled, setEnabled] = useState(true);
+  return <Page title="Foundations" intro="Start with a role. Shared components apply the same scales to typography, layout and interaction.">
+    <section className={cn(spacing.group, "grid sm:grid-cols-2")}>
+      <Stack gap="compact">
+        <Text variant="heading">Typography</Text>
+        <Surface className={cn(spacing.related, "grid flex-1 p-4")}>
+          <Text variant="title">Project notes</Text>
+          <Text>Review the new sidebar</Text>
+          <Text variant="detail" muted>Updated today</Text>
+        </Surface>
+      </Stack>
+      <Stack gap="compact">
+        <Text variant="heading">Icon, size and density</Text>
+        <Surface density="comfortable">
+          <Item as="div" start={<Folder />} label="Workspace" description="Shared notes and drafts" />
+          <Item as="div" start={<Inbox />} label="Inbox" value="3 tasks" />
+        </Surface>
+      </Stack>
+      <Stack>
+        <Text variant="heading">Spacing, radius and elevation</Text>
+        <Surface className="p-4">
+          <Stack gap="row" className={cn(radius.overlay, elevation.overlay, "border bg-popover p-4")}>
+            <Text variant="control">New task</Text>
+            <Text variant="detail" muted>Choose a workspace</Text>
+          </Stack>
+        </Surface>
+      </Stack>
+      <Stack>
+        <Text variant="heading">Motion and interaction</Text>
+        <Surface className="flex flex-1 flex-col justify-center gap-3 p-4">
+          <Flag label="Notifications" value={enabled} change={setEnabled} />
+          <Text variant="detail" muted>{enabled ? "Notify me when a task finishes." : "Notifications are paused."}</Text>
+        </Surface>
+      </Stack>
+    </section>
+  </Page>;
+}
+export const Overview: Story = { render: () => <OverviewPage /> };

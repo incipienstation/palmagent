@@ -1,4 +1,4 @@
-import { controlState } from "@/design-system/tokens/foundations";
+import { controlSize, controlState, motion, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 import * as React from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 
@@ -14,7 +14,7 @@ function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimi
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "inline-flex w-full items-center justify-center gap-1 rounded-2xl bg-muted p-[3px] text-muted-foreground",
+        radius.surface, spacing.related, "inline-flex w-full items-center justify-center bg-muted p-[3px] text-muted-foreground",
         className,
       )}
       {...props}
@@ -27,7 +27,8 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        controlState.feedback, "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:inset-focus data-[state=active]:selection-line disabled:pointer-events-none data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm",
+        controlSize.target, controlState.feedback, controlState.inset, motion.feedback, radius.control, spacing.inset, typeStyle.control,
+        "inline-flex flex-1 items-center justify-center gap-1.5 py-1.5 whitespace-nowrap transition-colors data-[state=active]:selection-line disabled:pointer-events-none data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-(--pds-elevation-raised)",
         className,
       )}
       {...props}

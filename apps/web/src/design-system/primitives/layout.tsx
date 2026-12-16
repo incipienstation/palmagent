@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { Slot } from "radix-ui";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { iconSize, radius, spacing, typeStyle, type Density } from "../tokens/foundations";
+import { gaps, iconSize, radius, typeStyle, type Density } from "../tokens/foundations";
 
 export function Text({ variant = "body", muted, className, ...props }: ComponentProps<"span"> & {
   variant?: keyof typeof typeStyle; muted?: boolean;
@@ -17,12 +17,13 @@ export function Icon({ icon: Glyph, size = "row", className, ...props }: Omit<Co
 }
 
 type LayoutProps = ComponentProps<"div"> & { asChild?: boolean; density?: Density };
-type FlowProps = LayoutProps & { gap?: Exclude<keyof typeof spacing, "inset"> | "none" };
+export type Gap = keyof typeof gaps | "none";
+type FlowProps = LayoutProps & { gap?: Gap };
 
 function Flow({ inline, gap = "compact", asChild, density, className, ...props }: FlowProps & { inline?: boolean }) {
   const Component = asChild ? Slot.Root : "div";
   return <Component data-pds-density={density} className={cn("flex min-w-0", inline ? "items-center" : "flex-col",
-    gap === "none" ? "gap-0" : spacing[gap], className)} {...props} />;
+    gap === "none" ? "gap-0" : gaps[gap], className)} {...props} />;
 }
 
 export function Stack(props: FlowProps) {
