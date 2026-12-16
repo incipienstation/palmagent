@@ -4,7 +4,7 @@ import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
-import { controlSize, elevation, indicator, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { controlSize, elevation, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 
 // Desktop sizes share a scale. Touch devices expand the targets in layout.css.
 const buttonVariants = cva(
@@ -13,7 +13,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-action-hover active:bg-action-pressed",
-        selected: "bg-accent text-accent-foreground active:bg-primary/15",
+        selected: "font-semibold bg-accent text-accent-foreground active:bg-primary/15",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary active:bg-accent",
         destructive: "bg-danger-subtle text-on-danger-subtle hover:bg-danger-subtle-hover hover:text-on-danger-subtle-hover active:bg-danger-subtle-pressed active:text-on-danger-subtle-pressed",
         outline: "border-border bg-background text-foreground hover:bg-muted aria-expanded:bg-muted active:bg-accent",
@@ -50,22 +50,19 @@ const Button = React.forwardRef<
 >(({ className, variant = "default", size = "default", shape, asChild = false, ...props }, ref) => {
   const Comp = asChild ? Slot.Root : "button";
   return (
-    <Comp ref={ref} data-slot="button" data-variant={variant} data-size={size} className={cn(
-      buttonVariants({ variant, size, shape }),
-      variant === "selected" && (size?.startsWith("icon") ? indicator.line : indicator.edge),
-      className,
-    )} {...props} />
+    <Comp ref={ref} data-slot="button" data-variant={variant} data-size={size} className={cn(buttonVariants({ variant, size, shape }), className)} {...props} />
   );
 });
 Button.displayName = "Button";
 
 const iconSizes = { xs: "icon-xs", sm: "icon-sm", default: "icon", lg: "icon-lg" } as const;
 
-function IconButton({ size = "lg", ...props }: Omit<React.ComponentProps<typeof Button>, "size"> & {
+function IconButton({ size = "lg", className, ...props }: Omit<React.ComponentProps<typeof Button>, "size"> & {
   "aria-label": string;
   size?: keyof typeof iconSizes;
 }) {
-  return <Button type="button" variant="ghost" size={iconSizes[size]} shape="pill" {...props} />;
+  return <Button type="button" variant="ghost" size={iconSizes[size]} shape="pill"
+    className={cn("data-[variant=selected]:[&_svg]:stroke-[2.5]", className)} {...props} />;
 }
 
 export { Button, IconButton, buttonVariants };

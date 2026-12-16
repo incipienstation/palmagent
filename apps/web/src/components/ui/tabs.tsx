@@ -28,7 +28,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
       data-slot="tabs-trigger"
       className={cn(
         controlSize.target, controlState.feedback, controlState.inset, motion.feedback, radius.nested, spacing.inset, typeStyle.control,
-        "inline-flex flex-1 items-center justify-center gap-1.5 py-1.5 whitespace-nowrap transition-colors data-[state=active]:selection-line disabled:pointer-events-none data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-(--pds-elevation-raised)",
+        "inline-flex flex-1 items-center justify-center gap-1.5 py-1.5 whitespace-nowrap transition-colors data-[state=active]:font-semibold disabled:pointer-events-none data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-(--pds-elevation-raised)",
         className,
       )}
       {...props}

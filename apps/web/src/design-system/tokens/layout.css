@@ -26,7 +26,6 @@
 
   --pds-focus-width: 2px;
   --pds-focus-offset: 2px;
-  --pds-selection-width: 0.1875rem;
   --pds-duration-feedback: var(--pds-time-fast);
   --pds-duration-slide: var(--pds-time-medium);
   --pds-duration-reveal: var(--pds-time-fast);
@@ -97,35 +96,6 @@
     --pds-duration-slide: 0ms;
     --pds-duration-reveal: 0ms;
     --pds-duration-panel: 0ms;
-  }
-}
-
-/* Keep selection visible without changing the layout or covering the focus outline. */
-@utility selection-edge {
-  position: relative;
-  &::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    inset-inline-start: 0.1875rem;
-    top: 25%;
-    height: 50%;
-    border-inline-start: var(--pds-selection-width) solid var(--pds-indicator-selected);
-    border-radius: 9999px;
-  }
-}
-
-@utility selection-line {
-  position: relative;
-  &::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    bottom: 0.1875rem;
-    left: calc(50% - 0.5rem);
-    width: 1rem;
-    border-bottom: var(--pds-selection-width) solid var(--pds-indicator-selected);
-    border-radius: 9999px;
   }
 }
 

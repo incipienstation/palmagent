@@ -237,12 +237,8 @@ function InteractionScale() {
       <Button disabled>Unavailable</Button>
     </Inline>
     <Scale name="indicator" roles={indicator}
-      hints={{ focus: "Focus outside a control", inset: "Focus within a clipped row", edge: "Selected list row", line: "Selected tab or icon" }}
-      measure={(s, key, el) => {
-        if (key === "focus" || key === "inset") return s.outlineWidth + " · offset " + s.outlineOffset;
-        const marker = getComputedStyle(el, "::after");
-        return key === "edge" ? marker.borderInlineStartWidth : marker.borderBottomWidth;
-      }}
+      hints={{ focus: "Focus outside a control", inset: "Focus within a clipped row" }}
+      measure={s => s.outlineWidth + " · offset " + s.outlineOffset}
       sample={style => <div className={cn(style, radius.row, controlSize.button, "grid w-32 place-items-center bg-accent text-accent-foreground")}>
         <Text variant="control">Tasks</Text>
       </div>} />

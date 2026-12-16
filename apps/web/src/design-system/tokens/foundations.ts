@@ -80,8 +80,6 @@ export const elevation = {
 export const indicator = {
   focus: "control-focus",
   inset: "inset-focus",
-  edge: "selection-edge",
-  line: "selection-line",
 } as const;
 
 // Preserve native disabled and busy semantics. The caller decides when to block input.
