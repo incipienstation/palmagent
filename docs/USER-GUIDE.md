@@ -66,7 +66,8 @@ and Settings there.
 
 ## Spaces
 
-On a phone, open **Tasks** and choose **Status** or **Space** above the list.
+On a phone, open **Tasks** and choose **Status** or **Space** just above the search field.
+The switch and bottom bar hide while the on-screen keyboard is open.
 Both views show **Pinned** first in your saved pin order. Each task appears once.
 Status groups the remaining tasks by state, starting with **Needs input** and
 **Needs approval**. Each row shows the task title and Space. Space view groups

@@ -100,7 +100,12 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   await groups.last().getByRole("button", { name: /^New task in/ }).click({ trial: true });
   const lastActions = groups.last().getByRole("button", { name: /^Actions for / }).last();
   await lastActions.focus();
-  await expect(lastActions).toBeInViewport();
+  await expect(lastActions).toBeInViewport({ ratio: 1 });
+  const last = (await lastActions.boundingBox())!;
+  const grouping = (await page.getByRole("radio", { name: "Space", exact: true }).boundingBox())!;
+  const search = (await page.getByRole("searchbox", { name: "Search tasks" }).boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(grouping.y);
+  expect(grouping.y + grouping.height).toBeLessThanOrEqual(search.y);
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Pin", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");

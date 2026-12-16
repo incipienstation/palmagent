@@ -450,7 +450,8 @@
 
 /* The bottom bar owns the safe area unless a nested panel takes the full screen. */
 .app-view:has(> [data-fullscreen-panel]) + .mobile-navigation,
-[data-keyboard-open] .mobile-navigation { display: none; }
+[data-keyboard-open] .mobile-navigation,
+[data-keyboard-open] .task-grouping { display: none; }
 .app-view:has(+ .mobile-navigation):not(:has(> [data-fullscreen-panel])) { --safe-bottom: 0px; }
 
 /* Navigation's opening gesture belongs to this edge surface, below all modals. */
