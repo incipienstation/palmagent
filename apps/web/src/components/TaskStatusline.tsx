@@ -47,10 +47,10 @@ export function TaskStatusline({ task, compactionLabel, compactReason, onCompact
   const accountLabel = !report ? failed ? "Limits unavailable" : <Pending>Checking limits…</Pending>
     : report.state !== "ready" ? report.state === "error" ? "Limits unavailable" : "Limits not reported"
     : accountTitle;
-  return <section aria-label="Session usage" className="min-w-0">
+  return <section aria-label="Session usage" className="w-fit max-w-full min-w-0">
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button ref={triggerRef} variant="ghost" className="h-auto min-h-6 w-full justify-start rounded-xl px-1 py-0" aria-label="Usage details" aria-describedby={summaryId}>
+        <Button ref={triggerRef} variant="ghost" className="h-auto min-h-6 w-full justify-start rounded-2xl border-border bg-background px-2 py-0.5 shadow-xs hover:bg-muted" aria-label="Usage details" aria-describedby={summaryId}>
           <span id={summaryId} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-xs font-normal text-muted-foreground">
             <span className="flex flex-wrap items-center gap-x-2">
               {task.sessionControl?.accountName && <span className="max-w-full truncate" title="Account fixed for this task">

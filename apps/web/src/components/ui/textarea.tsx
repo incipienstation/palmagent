@@ -1,4 +1,4 @@
-import { field } from "@/design-system/controls";
+import { field, floatingField } from "@/design-system/controls";
 import { controlSize } from "@/design-system/tokens/foundations";
 import * as React from "react";
 
@@ -12,7 +12,7 @@ function Textarea({ className, variant = "default", ...props }: React.ComponentP
       data-slot="textarea"
       className={cn(
         field, "flex", variant === "reply"
-          ? cn(controlSize.target, "field-sizing-content max-h-28 resize-none py-1")
+          ? cn(controlSize.target, floatingField, "field-sizing-content max-h-28 resize-none px-4 py-1.5")
           : "min-h-24 resize-y py-2",
         className,
       )}

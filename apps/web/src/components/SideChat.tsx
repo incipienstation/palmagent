@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, MoreVertical, Plus } from "lucide-react";
 import type { TaskState } from "@palmagent/shared";
 import type { useSideChat } from "../hooks/useSideChat";
 import { useBlockNavigationGestures } from "../NavigationGestureProvider";
+import { useFloatingDock } from "../hooks/useFloatingDock";
 import { useBackLayer } from "../hooks/useBackLayer";
 import { Button } from "./ui/button";
 import { Alert } from "./ui/alert";
@@ -33,13 +34,15 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
     const frame = requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, [side.open]);
-  useLayoutEffect(() => {
-    if (side.open && stick.current && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;
-  }, [side.open, snapshot?.revision]);
+  const follow = useCallback(() => {
+    if (stick.current && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;
+  }, []);
+  useLayoutEffect(() => { if (side.open) follow(); }, [side.open, snapshot?.revision, follow]);
   const running = snapshot?.status === "running";
   const lastMessage = snapshot?.messages.at(-1);
   const streamingText = lastMessage?.role === "assistant" && !!lastMessage.text;
   const ended = snapshot?.status === "ended";
+  const dock = useFloatingDock(side.open && !ended && snapshot ? "bottom" : null, follow);
   const ready = snapshot?.status === "idle";
   const cannotSend = !ready || busy || !draft.trim() || task.status === "archived" || task.status === "cancelled";
   const send = () => { stick.current = true; void side.send(); };
@@ -63,7 +66,8 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
         </DropdownMenuGroup></DropdownMenuContent>
       </DropdownMenu>
     </header>
-    <ScrollArea className="flex-1" contentClassName="flex flex-col px-4 py-3" viewportProps={{
+    <ScrollArea className="dock-scroll flex-1" contentClassName="flex flex-col px-4 pt-3 pb-[calc(0.75rem+var(--dock-bottom,0px))]" viewportProps={{
+      className: "scroll-pb-(--dock-bottom)",
       ref: viewport, "aria-label": "Side conversation", onScroll: event => {
         const el = event.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
       },
@@ -80,7 +84,7 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
         </AssistantMessage>)}</ImageTaskContext.Provider>
       {running && !streamingText && <WorkingLabel />}
     </ScrollArea>
-    <footer className="flex shrink-0 flex-col gap-2 border-t p-3 pb-[calc(12px+var(--safe-bottom))]">
+    <footer ref={dock} className="floating-dock flex-col gap-2 p-3 pb-[calc(12px+var(--safe-bottom))]">
       {(side.error || snapshot?.error) && <Alert variant="destructive">{side.error ?? snapshot?.error}</Alert>}
       {ended && <div className="flex items-center justify-between gap-2">
         <p role="status" className="text-sm text-muted-foreground">Side chat ended</p>

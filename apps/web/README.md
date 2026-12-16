@@ -507,6 +507,11 @@ Views choose a role and supply layout constraints such as width.
   Put native editing props and the ref on the control. An error replaces the
   hint and is announced when it appears. Use `variant="settings"` on the field
   inside a settings card and `variant="reply"` on a growing reply textarea.
+- Use `SearchField` for search and `ComposerSurface` for messages. Both use
+  `floatingField` for a rounded surface that keeps its corner radius as text wraps.
+  When controls float over a list, use `useFloatingDock` on a sibling of the
+  scroll area. Reserve the measured height at the scroll boundary and keep
+  the gaps transparent so the conversation or list remains visible.
 - Use a regular `SelectTrigger` in forms and `variant="toolbar"` in a toolbar.
   Use `SettingsSelectRow` for preferences. It keeps the label separate from
   the current value and makes the row clickable even when the value wraps.
