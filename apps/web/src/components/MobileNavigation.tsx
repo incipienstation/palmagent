@@ -31,7 +31,7 @@ export function MobileNavigation({ route, pinky, attention, open, onOpen }: {
     if (!pinky) paths.current.pinky = "/pinky";
   }, [current, route, pinky]);
   const select = (tab: keyof typeof paths.current) => {
-    if (tab !== current) navigate(paths.current[tab]);
+    if (tab !== current) navigate(paths.current[tab], { resumeReading: true });
     else if ((tab === "tasks" && route.name !== "inbox") || (tab === "spaces" && route.name === "space")) navigate("/" + tab);
   };
   return <nav data-app-navigation ref={obstacle} aria-label="Quick navigation"

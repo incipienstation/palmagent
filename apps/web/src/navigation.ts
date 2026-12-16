@@ -6,13 +6,17 @@ import { disarmExit, hasExitHint, isStandalone, showExitHint, watchNativeBack } 
 // Only page entries survive navigation. Forward never replays a dismissed action.
 type Entry = { version: 1; session: string; index: number; depth: number; hash: string; kind: "page" | "layer" | "floor" };
 type Layer = { dismiss: () => void; priority: number; order: number };
-type Destination = { hash: string; replace?: boolean; preserveLayers?: boolean };
+type NavigationOptions = { replace?: boolean; preserveLayers?: boolean; resumeReading?: boolean };
+type Destination = NavigationOptions & { hash: string };
 const key = "__palmagentNavigation";
 const layers = new Set<Layer>();
 const listeners = new Set<() => void>();
 let current: Entry;
 let layerCover: Entry | undefined;
 let visibleHash = "#/";
+// Only an explicit tab return resumes a paused transcript. History navigation
+// and fresh task links continue to open at the latest message.
+let resumeReading = false;
 let standalone = false;
 let suspended = false;
 let stopNativeBack: (() => void) | undefined;
@@ -46,9 +50,10 @@ function write(entry: Entry, replace = false) {
   lastIndex = replace ? Math.max(lastIndex, entry.index) : entry.index;
   try { sessionStorage.setItem(endKey, JSON.stringify({ session: entry.session, index: lastIndex })); } catch { /* optional across reloads */ }
 }
-function publish() {
+function publish(resume = false) {
   if (visibleHash === current.hash) return;
   visibleHash = current.hash;
+  resumeReading = resume;
   listeners.forEach(listener => listener());
   // PWA checkpoint invalidation also observes hash changes made with pushState.
   window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -145,7 +150,7 @@ function reconcile() {
     if (next.hash !== current.hash) {
       write({ ...current, kind: "page", hash: next.hash,
         index: current.index + (next.replace ? 0 : 1), depth: current.depth + (next.replace ? 0 : 1) }, next.replace);
-      publish();
+      publish(next.resumeReading);
     }
     if (next.preserveLayers) schedule();
     return;
@@ -267,8 +272,9 @@ export const subscribeNavigation = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 export const navigationHash = () => visibleHash;
-export function navigate(path: string, opts?: { replace?: boolean; preserveLayers?: boolean }) {
-  destination = { hash: path.startsWith("#") ? path : `#${path}`, replace: opts?.replace, preserveLayers: opts?.replace && opts.preserveLayers };
+export const shouldResumeReading = () => resumeReading;
+export function navigate(path: string, opts?: NavigationOptions) {
+  destination = { ...opts, hash: path.startsWith("#") ? path : `#${path}`, preserveLayers: opts?.replace && opts.preserveLayers };
   schedule();
 }
 export function goBack() { goBackTo("/"); }

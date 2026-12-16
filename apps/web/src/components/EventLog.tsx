@@ -47,6 +47,7 @@ import { attachmentUrl, projectConversation } from "@palmagent/shared";
 import { ApprovalCard, ApprovalRequest, type ApprovalControls } from "./ApprovalCard";
 import { payload } from "../transcript";
 import type { TaskHistoryControls } from "../task-history-state";
+import { shouldResumeReading } from "../navigation";
 import { desktopQuery } from "../router";
 import { queryClient, taskHistoryKey } from "../task-history-query";
 import { useHistoryPrefetch } from "../hooks/useHistoryPrefetch";
@@ -376,7 +377,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     return first?.type === "message" && first.item.kind === "assistant_text" && first.item.text.length > 4000 ? 80 : undefined;
   });
   const [saved] = useState(() => {
-    const history = cachedHistory(taskId);
+    const history = shouldResumeReading() && cachedHistory(taskId);
     return readUpdateSnapshot<ReadingPosition>(`scroll:${location.hash}`) ?? (history ? mobilePositions.get(history) : undefined);
   });
   const initialized = useRef(!!saved);
