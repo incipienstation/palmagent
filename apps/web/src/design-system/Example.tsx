@@ -10,7 +10,7 @@ import { Preview } from "./Preview";
 export function Choice<const T extends string>({ label, options, value, change }: {
   label: string; options: readonly T[]; value: T; change(value: NoInfer<T>): void;
 }) {
-  return <Inline wrap className="justify-between">
+  return <Inline wrap justify="between">
     <Text variant="control">{label}</Text>
     <Select value={value} onValueChange={next => {
       const match = options.find(option => option === next);
@@ -23,7 +23,7 @@ export function Choice<const T extends string>({ label, options, value, change }
 }
 
 export function Flag({ label, value, change }: { label: string; value: boolean; change(value: boolean): void }) {
-  return <Inline asChild className="justify-between">
+  return <Inline asChild justify="between">
     <label><Text variant="control">{label}</Text><Switch checked={value} onCheckedChange={change} /></label>
   </Inline>;
 }

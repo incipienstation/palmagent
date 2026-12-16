@@ -1,3 +1,4 @@
+import { Inline, Stack, Text } from "@/design-system/primitives/layout";
 import { createContext, useContext, type MouseEventHandler, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Gamepad2, PanelLeftClose, PanelLeftOpen, Settings, SquarePen, type LucideIcon } from "lucide-react";
@@ -49,22 +50,22 @@ export function DesktopNavigation({ destinations, logo, expanded, toggleRef, set
     <div className="flex w-14 shrink-0 flex-col items-center border-r">
       <div className="flex h-14 shrink-0 items-center" title={collapsed ? undefined : "Palmagent"}>{collapsed ? toggle : logo}</div>
       <ScrollArea className="w-full flex-1">
-        <nav aria-label="Main navigation" className="flex flex-col items-center gap-1 py-1">
+        <Stack asChild align="center" gap="related" className="py-1"><nav aria-label="Main navigation">
           {destinations.map(item => <RailButton key={item.label} {...item} />)}
           {onArcade && <RailButton label="Arcade" icon={Gamepad2} active={false} onClick={onArcade} />}
-        </nav>
+        </nav></Stack>
       </ScrollArea>
       <Button ref={settingsRef} variant="ghost" size="icon-lg" className="my-2 rounded-xl" title="Settings" aria-label="Settings"
         onClick={event => onSettings(event.currentTarget)}><Settings /></Button>
     </div>
     {panel && <div className="flex min-w-0 flex-1 flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-1 pr-2 pl-4">
-        <span className="min-w-0 flex-1 truncate text-base font-semibold">{title}</span>
+      <Inline gap="related" className="h-14 shrink-0 pr-2 pl-4">
+        <Text variant="reading" weight="semibold" lines={1} className="flex-1">{title}</Text>
         {newAction && <Button variant="ghost" size="icon" className="rounded-xl"
           aria-label={newAction.label} title={newAction.label}
           onClick={newAction.onClick}><SquarePen className="size-4.5" /></Button>}
         {toggle}
-      </div>
+      </Inline>
       {panel}
     </div>}
   </aside>;

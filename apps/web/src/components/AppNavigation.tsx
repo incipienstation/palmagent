@@ -1,3 +1,4 @@
+import { Stack } from "@/design-system/primitives/layout";
 import { MobileNavigation } from "./MobileNavigation";
 import { usePinkyPreference } from "../pinky-preference";
 import { onConversationNotification } from "../conversation-notifications";
@@ -189,7 +190,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   </>;
   const logo = <span aria-hidden="true" className="size-6 shrink-0 bg-primary" style={{ mask: "url('/logo.svg') center / contain no-repeat" }} />;
   return <NavigationContext.Provider value={context}>
-    <div className="flex h-full flex-col md:flex-row">
+    <Stack horizontalAt="md" gap="none" className="h-full">
       {desktop && <DesktopNavigation destinations={destinations} logo={logo} expanded={desktopSidebar} toggleRef={toggleButton} settingsRef={settingsButton}
         onToggle={() => {
           if (desktopSidebar) switching.cancel();
@@ -207,7 +208,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
       </DesktopNavigation>}
       <div className="app-view min-h-0 min-w-0 flex-1"><NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider></div>
       {!desktop && <MobileNavigation route={route} pinky={pinky} attention={!!groups.attention.length} open={open} onOpen={openNavigation} />}
-    </div>
+    </Stack>
     {!desktop && <NavigationDrawer open={open} onOpenChange={next => {
       if (next) trigger.current = visibleNavigationTrigger();
       setOpen(next);

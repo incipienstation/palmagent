@@ -166,7 +166,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
             aria-description={active && terminalName(active)}>
             <SelectValue placeholder={loaded ? "No terminal yet" : "Select terminal"}>
               {active && labels.has(active.id)
-                ? <ItemContent label={active.title} description={labels.get(active.id)} truncate />
+                ? <ItemContent label={active.title} description={labels.get(active.id)} labelLines={1} descriptionLines={1} />
                 : undefined}
             </SelectValue>
           </SelectTrigger>

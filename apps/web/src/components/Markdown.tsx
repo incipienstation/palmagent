@@ -1,3 +1,5 @@
+import { Text } from "@/design-system/primitives/layout";
+import { Divider } from "@/design-system/primitives/Divider";
 import { ScrollArea } from "./ui/scroll-area";
 import { createContext, memo, useContext, useEffect, useState, type ReactNode } from "react";
 import { cjk } from "@streamdown/cjk";
@@ -67,12 +69,12 @@ function MarkdownLink({ href, children, node }: { href?: string; children?: Reac
 // the object identity is stable across renders (keeps the memo below effective).
 const COMPONENTS = {
   img: MarkdownImage,
-  h1: ({ children }) => <h1 className="mt-3 mb-1.5 text-[17px] font-semibold text-strong">{children}</h1>,
-  h2: ({ children }) => <h2 className="mt-3 mb-1.5 text-[16px] font-semibold text-strong">{children}</h2>,
-  h3: ({ children }) => <h3 className="mt-2.5 mb-1 text-[15px] font-semibold text-strong">{children}</h3>,
-  h4: ({ children }) => <h4 className="mt-2.5 mb-1 text-[14px] font-semibold text-strong">{children}</h4>,
-  h5: ({ children }) => <h5 className="mt-2 mb-1 text-[13px] font-semibold text-strong">{children}</h5>,
-  h6: ({ children }) => <h6 className="mt-2 mb-1 text-[13px] font-semibold text-faint">{children}</h6>,
+  h1: ({ children }) => <Text asChild variant="title" tone="strong" weight="semibold" className="mt-3 mb-1.5"><h1>{children}</h1></Text>,
+  h2: ({ children }) => <Text asChild variant="heading" tone="strong" weight="semibold" className="mt-3 mb-1.5"><h2>{children}</h2></Text>,
+  h3: ({ children }) => <Text asChild variant="reading" tone="strong" weight="semibold" className="mt-2.5 mb-1"><h3>{children}</h3></Text>,
+  h4: ({ children }) => <Text asChild variant="body" tone="strong" weight="semibold" className="mt-2.5 mb-1"><h4>{children}</h4></Text>,
+  h5: ({ children }) => <Text asChild variant="caption" tone="strong" weight="semibold" className="mt-2 mb-1"><h5>{children}</h5></Text>,
+  h6: ({ children }) => <Text asChild variant="caption" tone="muted" weight="semibold" className="mt-2 mb-1"><h6>{children}</h6></Text>,
   p: ({ children, node }) => typeof node?.properties.visualizePath === "string"
     ? <VisualizationPreview path={node.properties.visualizePath} />
     : <p className="my-2 leading-[22px]">{children}</p>,
@@ -85,13 +87,13 @@ const COMPONENTS = {
   blockquote: ({ children }) => (
     <blockquote className="my-2 border-l-2 border-border pl-3 text-muted-foreground">{children}</blockquote>
   ),
-  hr: () => <hr className="my-3 border-border" />,
+  hr: () => <Divider decorative={false} className="my-3" />,
   // Inline code: a quiet pill. Block code is handled by `pre`, which strips this
   // pill chrome off its child `<code>` so a fenced block reads as one slab.
   code: ({ children }) => (
-    <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12.5px] text-strong [overflow-wrap:anywhere]">
-      {children}
-    </code>
+    <Text asChild variant="code" tone="strong" className="rounded bg-muted px-1 py-0.5 wrap-anywhere">
+      <code>{children}</code>
+    </Text>
   ),
   pre: ({ children, node }) => {
     const code = node?.children[0];
@@ -104,16 +106,18 @@ const COMPONENTS = {
       const filename = /(?:^|\s)(?:title|filename)="([^"]+)"/.exec(meta)?.[1];
       return <CodeBlock source={source} language={language} filename={filename} />;
     }
-    return <ScrollArea orientation="horizontal" className="my-2 rounded-md bg-muted" contentClassName="w-max min-w-full" viewportProps={{ tabIndex: 0, "aria-label": "Code" }}><pre className="rounded-md bg-muted p-3 font-mono text-[12.5px] leading-[18px] text-strong [&>code]:bg-transparent [&>code]:p-0">
-      {children}
-    </pre></ScrollArea>;
+    return <ScrollArea orientation="horizontal" className="my-2 rounded-md bg-muted" contentClassName="w-max min-w-full" viewportProps={{ tabIndex: 0, "aria-label": "Code" }}>
+      <Text asChild variant="code" tone="strong" className="p-3 [&>code]:bg-transparent [&>code]:p-0">
+        <pre>{children}</pre>
+      </Text>
+    </ScrollArea>;
   },
   // GFM table: use the shared horizontal scroll area so a wide table scrolls *inside*
   // the pane on a phone, never widening the document (the mobile overflow
   // contract the e2e harness asserts).
   table: ({ children }) => (
     <ScrollArea orientation="horizontal" className="my-2" viewportProps={{ tabIndex: 0, "aria-label": "Table" }}>
-      <table className="w-full border-collapse text-[13px]">{children}</table>
+      <Text asChild variant="detail"><table className="w-full border-collapse">{children}</table></Text>
     </ScrollArea>
   ),
   th: ({ children }) => (

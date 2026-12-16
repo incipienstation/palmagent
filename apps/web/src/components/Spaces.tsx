@@ -5,8 +5,9 @@ import type { ConnState } from "../hooks/useInbox";
 import { useRepos } from "../hooks/useRepos";
 import { useActionState } from "../action-state";
 import { useUpdateState } from "../update-state";
-import { compactActivityTime } from "../format";
-import { cn } from "../lib/utils";
+import { Divider } from "@/design-system/primitives/Divider";
+import { Stack, Text } from "@/design-system/primitives/layout";
+import { SpaceRow } from "./SpaceRow";
 import { goBackTo, navigate } from "../router";
 import { selectedSpaceKey, spaceActivities, spaceActivitySummary, spacePath, spaceQualifier, type SpaceActivity } from "../space-context";
 
@@ -82,9 +83,9 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
             {needle && <p role="status" className="px-2 pb-1 text-xs text-muted-foreground">
               {matches.length} {matches.length === 1 ? "match" : "matches"}
             </p>}
-            <ul className="divide-y divide-border/60">
+            <ul data-pds-density="comfortable" className="divide-y divide-border/60">
               {matches.map(repo => <li key={repo.id}><SpaceRow repo={repo} activity={activities.get(repo.id)} loading={loading}
-                qualifier={spaceDetail(repo, repos, needle)} /></li>)}
+                onSelect={() => navigate(spacePath(repo.id))} qualifier={spaceDetail(repo, repos, needle)} /></li>)}
             </ul>
           </section>}
           {!matches.length && !error && <EmptyState icon={needle ? Search : Folder} title={needle ? "No Spaces found" : "Connect your first Space"}
@@ -100,21 +101,6 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
 
 function spaceDetail(repo: Repo, repos: Map<string, Repo>, needle: string) {
   return spaceQualifier(repo, repos) ?? (needle && !repo.name.toLocaleLowerCase().includes(needle) ? repo.path : undefined);
-}
-
-function SpaceRow({ repo, activity, loading, qualifier }: { repo: Repo; activity?: SpaceActivity; loading: boolean; qualifier?: string }) {
-  const summary = loading ? "" : spaceActivitySummary(activity);
-  const latest = activity?.latest;
-  return <Button variant="ghost" className="h-auto min-h-14 w-full justify-start gap-3 rounded-lg px-2 py-2 text-left" onClick={() => navigate(spacePath(repo.id))}>
-    <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Folder /></span>
-    <span className="flex min-w-0 flex-1 flex-col">
-      <span className="line-clamp-2 whitespace-normal break-words text-[15px] leading-5 md:text-base">{repo.name}</span>
-      {qualifier && <span className="truncate text-xs font-normal text-muted-foreground" title={repo.path}>{qualifier}</span>}
-      {summary && <span className={cn("whitespace-normal text-xs font-normal text-muted-foreground", activity?.attention && "text-warning")}>{summary}</span>}
-    </span>
-    {loading ? <Skeleton className="h-3 w-8" aria-label="Loading recent activity" /> : latest ? <time className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground"
-      dateTime={new Date(latest).toISOString()} title={new Date(latest).toLocaleString()}><span className="sr-only">Last active </span>{compactActivityTime(latest, { ago: true })}</time> : null}
-  </Button>;
 }
 
 function SpaceNavigation({ search, current, matches, repos, query, setQuery, activities, pending, error, add }: {
@@ -138,14 +124,15 @@ function SpaceNavigation({ search, current, matches, repos, query, setQuery, act
             {repo.name}
           </NavigationEntry>;
         })}
-        {!matches.length && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+        {!matches.length && <Text asChild tone="muted" className="px-3 py-2"><p role="status">
           {pending ? "Loading Spaces…" : error ? "Couldn’t load Spaces." : query.trim() ? "No Spaces found" : "No Spaces yet"}
-        </p>}
+        </p></Text>}
       </section>
     </ScrollArea>
-    <div className="flex shrink-0 flex-col border-t p-2">
+    <Divider inset="row" />
+    <Stack gap="none" className="shrink-0 p-2">
       <Button variant="ghost" size="sm" className="justify-start" onClick={() => navigate("/all-spaces")}><Folders />All Spaces</Button>
       <Button variant="ghost" size="sm" className="justify-start" onClick={add}><Plus />Add Space</Button>
-    </div>
+    </Stack>
   </>;
 }

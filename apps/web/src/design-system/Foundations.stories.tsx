@@ -49,7 +49,7 @@ function Specimen({ token, hint, measure, children }: {
   return <div className="grid min-w-0 items-center gap-3 py-4 sm:grid-cols-[2fr_3fr] sm:gap-6">
     <Stack gap="related">
       <code className={cn(typeStyle.code, "wrap-anywhere")}>{token}</code>
-      <Text variant="detail" muted>{hint}</Text>
+      <Text variant="detail" tone="muted">{hint}</Text>
       {value && <Text variant="caption" className="tabular-nums">{value}</Text>}
     </Stack>
     <div className="flex min-w-0 items-center wrap-anywhere" ref={ref}>{children}</div>
@@ -259,7 +259,7 @@ function OverviewPage() {
         <Surface className={cn(spacing.related, "grid flex-1 p-4")}>
           <Text variant="title">Project notes</Text>
           <Text>Review the new sidebar</Text>
-          <Text variant="detail" muted>Updated today</Text>
+          <Text variant="detail" tone="muted">Updated today</Text>
         </Surface>
       </Stack>
       <Stack gap="compact">
@@ -274,7 +274,7 @@ function OverviewPage() {
         <Surface className="nested-surface">
           <Stack gap="row" className={cn(radius.nested, elevation.overlay, "border bg-popover p-4")}>
             <Text variant="control">New task</Text>
-            <Text variant="detail" muted>Choose a workspace</Text>
+            <Text variant="detail" tone="muted">Choose a workspace</Text>
           </Stack>
         </Surface>
       </Stack>
@@ -282,7 +282,7 @@ function OverviewPage() {
         <Text variant="heading">Motion and interaction</Text>
         <Surface className="flex flex-1 flex-col justify-center gap-3 p-4">
           <Flag label="Notifications" value={enabled} change={setEnabled} />
-          <Text variant="detail" muted>{enabled ? "Notify me when a task finishes." : "Notifications are paused."}</Text>
+          <Text variant="detail" tone="muted">{enabled ? "Notify me when a task finishes." : "Notifications are paused."}</Text>
         </Surface>
       </Stack>
     </section>

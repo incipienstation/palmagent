@@ -1,3 +1,5 @@
+import { Icon, Inline, Stack, Text } from "@/design-system/primitives/layout";
+import { Item } from "@/design-system/primitives/Item";
 import { Pending } from "@/components/ui/spinner";
 import { useRequestScope } from "../hooks/request-scope";
 import { useBackLayer } from "../hooks/useBackLayer";
@@ -6,7 +8,7 @@ import { toast } from "./ui/toaster";
 import { readUpdateSnapshot, useUpdateState } from "../update-state";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DiscoveredRepo, FsListResponse, Repo, ValidateRepoPathResponse } from "@palmagent/shared";
-import { ArrowUp, ChevronLeft, Ellipsis, Folder, FolderSearch, GitBranch, Keyboard, RefreshCw, Trash2 } from "lucide-react";
+import { type LucideIcon, ArrowUp, ChevronLeft, Ellipsis, Folder, FolderSearch, GitBranch, Keyboard, RefreshCw, Trash2 } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, IconButton } from "@/components/ui/button";
@@ -73,47 +75,34 @@ function tilde(p: string): string {
   return p.replace(/^\/(home|Users)\/[^/]+/, "~");
 }
 
-// Truncates the head, keeps the leaf — the distinguishing part of a path.
-// direction:rtl puts the ellipsis on the left; unicode-bidi:plaintext keeps
-// the characters in logical order (otherwise the leading "~/" jumps to the end).
+// Put the ellipsis before the visible suffix. Isolate the path so ~/ stays at the start.
 function PathText({ children }: { children: ReactNode }) {
-  return (
-    <div className="overflow-hidden font-mono text-xs text-ellipsis whitespace-nowrap text-muted-foreground [direction:rtl] [unicode-bidi:plaintext] text-left">
-      {children}
-    </div>
-  );
+  return <Text variant="note" tone="muted" lines={1} dir="rtl" className="text-left font-mono">
+    <bdi dir="ltr">{children}</bdi>
+  </Text>;
 }
 
 function Row(props: {
-  icon: ReactNode;
+  icon: LucideIcon;
   title: ReactNode;
   sub?: ReactNode;
+  connected?: boolean;
   onPress: () => void;
   disabled?: boolean;
   selected?: boolean;
   trailing?: ReactNode;
 }) {
-  return (
-    <div className={cn("flex items-center gap-1 border-b border-border pr-2.5", props.selected && "selection-edge bg-accent")}>
-      <button
-        type="button"
-        className="min-h-14 min-w-0 flex-1 px-4 py-2 text-left focus-visible:inset-focus active:bg-accent disabled:opacity-55"
-        onClick={props.onPress}
-        disabled={props.disabled}
-        role="option"
-        aria-selected={props.selected ?? false}
-      >
-        <div className="flex items-center gap-2 font-semibold text-strong">
-          <span aria-hidden="true" className="shrink-0 text-muted-foreground [&>svg]:size-4">
-            {props.icon}
-          </span>
-          <span className="min-w-0 flex-1 truncate">{props.title}</span>
-        </div>
-        {props.sub && <PathText>{props.sub}</PathText>}
-      </button>
-      {props.trailing}
-    </div>
-  );
+  return <Inline gap="related" density="comfortable"
+    className={cn("border-b pr-2.5", props.selected && "selection-edge bg-accent")}>
+    <button type="button" className="min-w-0 flex-1 focus-visible:inset-focus active:bg-accent disabled:opacity-55"
+      onClick={props.onPress} disabled={props.disabled} role="option" aria-selected={props.selected ?? false}>
+      <Item start={<Icon icon={props.icon} tone="muted" />}
+        label={<Text weight="semibold" tone="strong">{props.title}</Text>} labelLines={1}
+        description={props.sub && <PathText>{props.sub}</PathText>}
+        value={props.connected ? <Text variant="caption" tone="success">Connected</Text> : undefined} />
+    </button>
+    {props.trailing}
+  </Inline>;
 }
 
 function SpaceActions({ repo, onRequestRemove }: {
@@ -353,13 +342,9 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                 return (
                   <Row
                     key={r.path}
-                    icon={<GitBranch />}
-                    title={
-                      <>
-                        {r.name}
-                        {reg && <span className="ml-2 text-[11px] font-medium text-success">Connected</span>}
-                      </>
-                    }
+                    icon={GitBranch}
+                    title={r.name}
+                    connected={!!reg}
                     sub={tilde(r.path)}
                     disabled={busy}
                     selected={picked?.path === r.path}
@@ -383,8 +368,8 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                   No folders match — try Browse or a manual path.
                 </div>
               )}
-              <Row icon={<FolderSearch />} title="Browse folders…" onPress={() => void openBrowse()} />
-              <Row icon={<Keyboard />} title="Enter a path manually…" onPress={() => setMode("manual")} />
+              <Row icon={FolderSearch} title="Browse folders…" onPress={() => void openBrowse()} />
+              <Row icon={Keyboard} title="Enter a path manually…" onPress={() => setMode("manual")} />
             </>
           )}
 
@@ -394,10 +379,10 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
               <div className="px-4 pt-2.5 pb-1 font-mono text-xs break-all text-muted-foreground">
                 {tilde(browse?.path ?? "")}
               </div>
-              {browse?.parent && <Row icon={<ArrowUp />} title="Up" onPress={() => void openBrowse(browse.parent)} />}
+              {browse?.parent && <Row icon={ArrowUp} title="Up" onPress={() => void openBrowse(browse.parent)} />}
               {browse?.root && (
                 <Row
-                  icon={<GitBranch />}
+                  icon={GitBranch}
                   title="Select this folder"
                   sub={tilde(browse.root)}
                   onPress={() => void pickPath(browse.root ?? "")}
@@ -405,7 +390,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
               )}
               {browse && !browse.root && (
                 <Row
-                  icon={<Folder />}
+                  icon={Folder}
                   title="Select this folder"
                   sub={`${tilde(browse.path)} · no git — tasks run in place`}
                   onPress={() => void pickPath(browse.path)}
@@ -414,7 +399,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
               {browse?.entries.map((e) => (
                 <Row
                   key={e.path}
-                  icon={e.isGitRepo ? <GitBranch /> : <Folder />}
+                  icon={e.isGitRepo ? GitBranch : Folder}
                   title={e.name}
                   sub={e.isGitRepo ? "git repository · tap row to browse inside" : undefined}
                   onPress={() => void openBrowse(e.path)}
@@ -455,58 +440,50 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                 spellCheck={false}
                 autoFocus
               />
-              <div role="status" className="min-h-5 text-[13px] text-muted-foreground">{validating ? <Pending>Checking…</Pending> : ""}</div>
+              <Text role="status" tone="muted" className="min-h-5">{validating ? <Pending>Checking…</Pending> : ""}</Text>
               {validation && !validation.isDir && (
-                <div className="text-[13px] text-destructive">
+                <Text tone="danger" className="wrap-anywhere">
                   ✗ {validation.exists ? "Not a directory" : "No such directory"} — {tilde(validation.resolved)}
-                </div>
+                </Text>
               )}
               {validation && validation.isDir && !validation.isGit && (
-                <div className="text-[13px] text-warning">
+                <Text tone="warning" className="wrap-anywhere">
                   ⚠ No git here — registers as a plain folder (tasks run in place)
-                </div>
+                </Text>
               )}
               {validation && validation.isGit && validation.root && validation.root !== validation.resolved && (
-                <div className="text-[13px] text-warning">⚠ Inside a repo — using its root {tilde(validation.root)}</div>
+                <Text tone="warning" className="wrap-anywhere">⚠ Inside a repo — using its root {tilde(validation.root)}</Text>
               )}
               {validation && !validation.isDir && validation.suggestions.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">
-                  Did you mean:
+                <Inline wrap>
+                  <Text tone="muted">Did you mean?</Text>
                   {validation.suggestions.map((s) => (
                     <Button
                       key={s}
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="rounded-full font-mono font-normal text-primary"
+                      className="max-w-full rounded-full font-mono font-normal text-primary"
                       onClick={() => {
                         setManualPath(s);
                         void pickPath(s);
                       }}
                     >
-                      {tilde(s)}
+                      <PathText>{tilde(s)}</PathText>
                     </Button>
                   ))}
-                </div>
+                </Inline>
               )}
             </div>
           )}
           </div>
-          {picked && <div ref={selectionRef} className="flex flex-col gap-3 px-4 pt-4">
-            <div>
-              <div className="flex items-center gap-2 font-semibold text-strong">
-                {picked.branch ? (
-                  <GitBranch aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                ) : (
-                  <Folder aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                )}
-                <span className="min-w-0 flex-1 truncate">{picked.name}</span>
-              </div>
-              <PathText>{tilde(picked.path)}</PathText>
-              <div className="mt-0.5 text-[13px] text-success">
+          {picked && <Stack gap="row" ref={selectionRef} className="px-4 pt-4">
+            <Item as="div" inset={false} align="start" start={<Icon icon={picked.branch ? GitBranch : Folder} tone="muted" />}
+              label={<Text weight="semibold" tone="strong">{picked.name}</Text>} labelLines={1}
+              description={<PathText>{tilde(picked.path)}</PathText>}
+              status={<Text role="status" tone={validating ? "muted" : selectionReady ? "success" : "warning"}>
                 {validating ? <Pending>Checking selected path…</Pending> : !selectionReady ? "Choose a valid directory to continue." : picked.branch ? `✓ git repo · branch ${picked.branch}` : "✓ plain folder · tasks run in place"}
-              </div>
-            </div>
+              </Text>} />
             {picked.branch && !registeredByPath.has(picked.path) && <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="register-base-branch">Base branch (optional)</FieldLabel>
@@ -515,7 +492,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                 <FieldDescription>Starting point for isolated tasks and routines. Leave blank to detect the remote default, with a local fallback.</FieldDescription>
               </Field>
             </FieldGroup>}
-          </div>}
+          </Stack>}
         </DrawerBody>
 
         {picked && (
