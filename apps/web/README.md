@@ -432,8 +432,24 @@ The static build fails if a registered page is missing.
 ### Using PDS in the app
 
 [Foundations](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
-shows the rendered type, spacing, corner radii, icon sizes and control dimensions.
-Use the role classes in `src/design-system/tokens/foundations.ts` with `cn()`.
+shows how roles work together. The [layout tokens](src/design-system/tokens/layout.css)
+define dimensions, density overrides, motion, shadows and focus indicators.
+The [role map](src/design-system/tokens/foundations.ts) combines these values
+with the rem-based type scale. Pass complete role classes to `cn()` and place
+local overrides last.
+
+| Decision | Roles | Example |
+| --- | --- | --- |
+| [Typography](https://pds.palmagent.dev/?path=/story/pds-foundations--typography) | `typeStyle` | Use `heading` for a dialog title and `body` for reading text. |
+| Spacing and radius | `spacing`, `radius` | Use `spacing.row` between an icon and label, `radius.control` on a field. |
+| Icons and targets | `iconSize`, `controlSize` | Pair a row glyph with a separate touch target. Use `target` for controls that grow with their label. |
+| [Density](https://pds.palmagent.dev/?path=/story/pds-foundations--density) | `density` prop | Set it once on the parent to change the item gap, inset, padding, icon and minimum height. |
+| [Motion](https://pds.palmagent.dev/?path=/story/pds-foundations--motion) | `motion` | Pair `feedback` with a color transition, `slide` with movement and `reveal` with a menu animation. Durations follow reduced motion preferences. |
+| Elevation | `elevation` | Use `raised` for a floating control, `overlay` for a menu and `panel` for a dialog. |
+| Interaction | `controlState`, `indicator` | Keep keyboard focus visible on selected controls. Use inset focus inside a clipping parent. |
+
+Add a role with its use case in the corresponding Foundation story. Inspect
+the rendered sample at enlarged text sizes and in both themes.
 
 Compose [layout primitives](https://pds.palmagent.dev/?path=/story/pds-primitives--layout)
 from `src/design-system/primitives`. Use `Stack` for vertical groups, `Inline` for

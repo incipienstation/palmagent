@@ -9,7 +9,7 @@ import { Item as Row } from "./primitives/Item";
 import { DensityPicker } from "./DensityPicker";
 import { Choice, Example, Flag } from "./Example";
 import { Preview } from "./Preview";
-import { iconSize, typeStyle, type Density } from "./tokens/foundations";
+import { gaps, iconSize, typeStyle, type Density } from "./tokens/foundations";
 
 function Playground() {
   const [density, setDensity] = useState<Density>("default");
@@ -65,14 +65,17 @@ export const Layout: StoryObj<typeof meta> = { render: () => <Playground /> };
 
 type Story = StoryObj<typeof meta>;
 
+const typeOptions = Object.keys(typeStyle) as (keyof typeof typeStyle)[];
+const gapOptions = ["none", ...Object.keys(gaps)] as LayoutUI.Gap[];
+
 function TypeExample() {
   const [variant, setVariant] = useState<keyof typeof typeStyle>("title");
   const [muted, setMuted] = useState(false);
   return <Example title="Text" usage="Keep labels and supporting copy consistent. Use a heading element for document structure."
-    controls={<><Choice label="Variant" options={["title", "body", "control", "detail", "caption"]} value={variant} change={setVariant} />
+    controls={<><Choice label="Variant" options={typeOptions} value={variant} change={setVariant} />
       <Flag label="Muted" value={muted} change={setMuted} /></>}
     code={`<Text variant="${variant}"${muted ? " muted" : ""}>Project notes</Text>`}
-    properties={{ variant: "Title, body, control, detail or caption. Body is the default.", muted: "Use secondary ink for supporting text." }}>
+    properties={{ variant: "Choose a reading role. Body is the default.", muted: "Use secondary ink for supporting text." }}>
     <LayoutUI.Text variant={variant} muted={muted}>Project notes</LayoutUI.Text>
   </Example>;
 }
@@ -88,14 +91,14 @@ function IconExample() {
 }
 
 function FlowExample({ inline = false }: { inline?: boolean }) {
-  const [gap, setGap] = useState<"none" | "related" | "compact" | "row" | "section">("compact");
+  const [gap, setGap] = useState<LayoutUI.Gap>("compact");
   const name = inline ? "Inline" : "Stack";
   const children = ["Design", "Research", "Development"].map(label =>
     <LayoutUI.Surface key={label} className="p-3 text-sm">{label}</LayoutUI.Surface>);
   return <Example title={name} usage={inline ? "Group peers horizontally. Let them wrap on a narrow screen." : "Set vertical rhythm once for a group of related controls."}
-    controls={<Choice label="Gap" options={["none", "related", "compact", "row", "section"]} value={gap} change={setGap} />}
+    controls={<Choice label="Gap" options={gapOptions} value={gap} change={setGap} />}
     code={`<${name} gap="${gap}"${inline ? " wrap" : ""}>{children}</${name}>`}
-    properties={{ gap: "None, related, compact, row or section.", density: "Row density inherited by child items.",
+    properties={{ gap: "Space between siblings. Compact is the default.", density: "Row density inherited by child items.",
       asChild: "Apply the flow to one existing element.", ...(inline ? { wrap: "Allow multiple lines." } : {}) }}>
     {inline ? <LayoutUI.Inline wrap gap={gap}>{children}</LayoutUI.Inline> : <LayoutUI.Stack gap={gap}>{children}</LayoutUI.Stack>}
   </Example>;

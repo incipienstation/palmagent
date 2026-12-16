@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { controlSize, typeStyle } from "../tokens/foundations";
+import { controlSize, spacing, typeStyle } from "../tokens/foundations";
 import { Text } from "./layout";
 
 export type ItemProps = {
@@ -27,12 +27,12 @@ export function Item({ start, label, description, value, end, truncate, inset = 
 }
 
 export function ItemContent({ label, description, value, truncate, as: Box = "span" }: Omit<ItemProps, "start" | "end" | "inset">) {
-  return <Box className="flex min-w-0 flex-1 flex-col gap-0.5">
-    <Box className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-(--pds-item-gap) gap-y-0.5">
+  return <Box className={cn(spacing.tight, "flex min-w-0 flex-1 flex-col")}>
+    <Box className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-(--pds-item-gap) gap-y-(--pds-space-tight)">
       <Box className={cn("min-w-0", truncate ? "truncate" : "whitespace-normal wrap-anywhere")}>{label}</Box>
       {value != null && <Text variant="detail" muted className="min-w-0 whitespace-normal wrap-anywhere">{value}</Text>}
     </Box>
-    {description && <Box className={cn(typeStyle.caption, "text-muted-foreground font-normal",
+    {description && <Box className={cn(typeStyle.note, "text-muted-foreground",
       truncate ? "truncate" : "whitespace-normal wrap-anywhere")}>{description}</Box>}
   </Box>;
 }
