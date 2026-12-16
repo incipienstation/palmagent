@@ -103,8 +103,10 @@ export class TaskExecution {
     let handle: RunHandle;
     try {
       const agentPrompt = agentMessageText(prompt, images, skills);
+      const device = pinkyDevice?.brain && (images?.length || skills?.length || prompt.trimStart().startsWith("/"))
+        ? { ...pinkyDevice, brain: undefined } : pinkyDevice;
       const launch = task.origin === "pinky"
-        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.replyTo?.key, runId, pinkyDevice), agentPrompt, resumeId)
+        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.replyTo?.key, runId, device), agentPrompt, resumeId)
         : { prompt: agentPrompt, resumeId };
       handle = this.backend.agentRunner(task.agent).start({
         taskId: task.taskId, executionId: this.backend.independent ? runId : undefined, messageId, interactive: true,

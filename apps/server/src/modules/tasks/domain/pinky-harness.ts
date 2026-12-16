@@ -1,6 +1,7 @@
 import { usesTemporaryCodexThread, type TaskState } from "@palmagent/shared";
 
 export interface PinkyContext {
+  brain?: { provider: "codex" | "claude"; home: string; model?: string };
   language?: string;
   tools?: { requestKey: number; directory: string; runId: string; now: string; timeZone?: string };
   index: string;
@@ -34,6 +35,15 @@ export function pinkyToolInstructions(context: NonNullable<PinkyContext["tools"]
 // selected profile. Rebuild temporary turns from visible messages, never tool logs.
 export function pinkyTurn(task: TaskState, context: PinkyContext, prompt: string, resumeId?: string) {
   const temporary = usesTemporaryCodexThread(task);
+  if (context.brain && context.tools) {
+    const { directory, runId, requestKey, timeZone } = context.tools;
+    const history = (context.recentChat ?? []).map(({ role, text }) => ({
+      role: role === "user" ? "user" as const : "assistant" as const, text,
+    }));
+    return { prompt, ephemeral: temporary, additionalDirectories: context.directories,
+      pinkyTool: { directory, runId, brain: { ...context.brain, requestKey, timeZone, history,
+        language: context.language, index: context.index } } };
+  }
   const instructions = [
     "You are Pinky, a general-purpose personal assistant across all registered Palmagent Spaces. Answer general questions directly.",
     context.tools && pinkyToolInstructions(context.tools),

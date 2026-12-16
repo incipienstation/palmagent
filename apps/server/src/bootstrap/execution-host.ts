@@ -1,3 +1,4 @@
+import { startBrain } from "../composition/pinky-brain.js";
 import { createTelemetry } from "../composition/telemetry.js";
 import { createHostReadiness } from "../platform/process/host-readiness.js";
 import { readFileSync } from "node:fs";
@@ -99,9 +100,11 @@ async function finish(lost = false) {
 try {
   emit({ taskId: record.taskId, kind: "status", payload: { subtype: "execution_started" } });
   const launchFinished = telemetry.producer.beginOperation("execution.start", 1);
-  handle = backend.agentRunner(record.args.agent).start({ ...record.args,
+  const args = { ...record.args,
     ...(record.args.pinkyTool && { pinkyTool: { ...record.args.pinkyTool, journalDirectory: store.directory } }),
-    skills: record.skills, ephemeral: record.ephemeral }, emit);
+    skills: record.skills, ephemeral: record.ephemeral };
+  handle = args.pinkyTool?.brain ? startBrain(record.args.agent, args, emit)
+    : backend.agentRunner(record.args.agent).start(args, emit);
   dispose = watchExecutions(store.directory, () => { void drain().catch(fatal); }, id);
   launchFinished("success");
   telemetry.producer.flush();

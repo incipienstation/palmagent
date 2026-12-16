@@ -38,10 +38,15 @@ Workers, messages and timers must deduplicate by room and event ID. A crash betw
 an external effect and its receipt can repeat delivery. Recovery retries unfinished
 turns and leaves failed deliveries pending. Aborting an attempt leaves it recoverable.
 
-The developer preview uses temporary storage and simulated delivery. The chat
-continues to use ADR 0010. Before connecting the preview to live conversations,
-verify account binding across restarts, worker and notification deduplication,
-approval handling, and compatibility with updates while work is running.
+The standalone developer preview uses temporary storage and simulated delivery.
+In a Pinky room, opt-in text messages use a retained execution for the decision
+loop. The server resolves the account from the device choice, binds the chat's
+worker settings at admission and owns a durable job queue. After a compatible
+application update the new server attaches to the same execution and replays its
+events. A missing execution produces an uncertain outcome. Workers stop when
+interactive approval or clarification is required. Room delivery deduplicates by
+the original run ID. The default path, attachments, skills and commands use ADR 0010.
+Existing reminder delivery still owns scheduled wakeups.
 
 ## References
 

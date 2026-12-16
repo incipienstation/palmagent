@@ -1,6 +1,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { pinkyToolProcess } from "../../src/modules/agents/adapters/outbound/pinky-tool.js";
+import { startBrain } from "../../src/composition/pinky-brain.js";
+import { createPinkyWorkers } from "../../src/composition/pinky-workers.js";
 import { createPinkyConversations } from "../../src/composition/pinky.js";
 import { ResourceScope } from "../../src/kernel/resource-scope.js";
 import { TURN_CONTROL_HEADER, TURN_CONTROL_VERSION } from "@palmagent/shared/http";
@@ -2260,6 +2262,61 @@ test("Pinky only acknowledges a model-selected background run and reports its ou
   assert.equal(quickReplies.length, 1);
   assert.equal(pushes.mock.callCount(), 2);
   assert.deepEqual(f.service.listTasks(), []);
+});
+
+test("Pinky Brain releases the room and reports a retained worker once after an update", async t => {
+  const f = fixture(t, false);
+  const directory = join(f.dir, "executions");
+  const pushes = t.mock.method(f.push, "notify", () => {});
+  const open = async (release: string) => {
+    const resources = new ResourceScope();
+    const backend = new ExecutionBackend(directory, release, process.execPath, 2, () => {});
+    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(2), backend, new WorktreeManager(), f.push);
+    await service.init();
+    const workers = createPinkyWorkers(f.dir, service, backend, resources, input => ({
+      async think({ event }) {
+        if (input.provider !== "codex" || event.type !== "worker_result") throw new Error("Unexpected event");
+        return { type: "reply", message: event.outcome + " · " + event.summary };
+      },
+    }));
+    return { service, workers, backend, close: async () => { await resources.close(); backend.close(); } };
+  };
+  const initial = await open("release-one");
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const room = initial.service.createTask({ origin: "pinky", repoId: "pinky-global", agent: "claude",
+    prompt: "Compare drafts", pinkyDevice: { brain: "codex", timeZone: "UTC" } });
+  const store = initial.backend.store;
+  const run = store.latest(room.taskId)!;
+  assert.ok(store.claim(run.id));
+  assert.equal(run.args.pinkyTool?.brain?.provider, "codex");
+  await startBrain(run.args.agent, run.args, event => store.append(run.id, event), () => ({
+    async think() { return { type: "delegate", assignment: "Compare", acknowledgment: "I’ll check both drafts." }; },
+  })).done;
+  store.finish(run.id);
+  for (let i = 0; i < 100 && room.status !== "idle"; i++) await new Promise(resolve => setTimeout(resolve, 20));
+  initial.workers.drain();
+  const job = store.list().find(r => r.taskId.startsWith("pinky-worker-"))!;
+  assert.equal(job.args.agent, "claude");
+  assert.ok(store.claim(job.id));
+  await initial.close();
+  assert.equal(room.status, "idle");
+
+  const journal = new ExecutionStore(directory);
+  try {
+    journal.append(job.id, { taskId: job.taskId, kind: "result", payload: { is_error: false, result: "Draft B fixes the date." } });
+    journal.finish(job.id);
+  } finally { journal.close(); }
+
+  const replacement = await open("release-two");
+  try {
+    for (let i = 0; i < 3; i++) { replacement.workers.drain(); await tick(); }
+    const messages = await pinkyAnswers(replacement.service, room.taskId);
+    assert.deepEqual(messages.map(m => m.text), ["I’ll check both drafts.", "completed · Draft B fixes the date."]);
+    assert.equal(messages.at(-1)?.replyTo?.text, room.prompt);
+    assert.equal(pushes.mock.callCount(), 1);
+    assert.equal(replacement.backend.store.list().length, 2);
+    assert.deepEqual(f.service.listTasks(), []);
+  } finally { await replacement.close(); }
 });
 
 test("Pinky journals its model decision and final answer while the application is offline", async t => {

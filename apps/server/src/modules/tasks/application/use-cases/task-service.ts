@@ -487,10 +487,17 @@ export class TaskService implements PrStatusSink {
         const directories = spaces.map(space => space.path);
         if (task.repoId !== PINKY_WORKSPACE_ID) directories.push(this.nativeSession.pinkyWorkspace(task.taskId));
         const boundary = task.sessionControl?.pinkySwitch?.through;
-        const history = usesTemporaryCodexThread(task) ? this.db.conversationPage(task.taskId, before).transcript
+        const selected = this.pinkySource && device?.brain;
+        const provider = selected === "chat" ? task.agent : selected;
+        if (provider === "antigravity") throw badRequest("Choose Codex or Claude for Pinky Brain.");
+        const brain = provider ? { provider, home: selected === "chat" && task.sessionControl?.home
+          ? task.sessionControl.home : this.nativeSession.home(provider), model: selected === "chat" ? task.model : undefined } : undefined;
+        const history = brain || usesTemporaryCodexThread(task) ? this.db.conversationPage(task.taskId, before).transcript
           : !task.sessionId && boundary ? this.db.conversationPage(task.taskId, boundary + 1).transcript : undefined;
         const recentChat = recentPinkyChat(history, !task.taskId.startsWith("p_"));
-        return { language: this.pinkyPreferences?.rememberedReplyLanguage(), tools: this.toolContext(task, before, runId, device), index, directories, recentChat,
+        const tools = this.toolContext(task, before, runId, device);
+        if (brain && !tools) throw conflict("Pinky Brain requires a current message.");
+        return { brain, language: this.pinkyPreferences?.rememberedReplyLanguage(), tools, index, directories, recentChat,
           recentNotes: usesTemporaryCodexThread(task) || recentChat?.length ? undefined :
             pinkyReferenceMessages(this.db.recentPinkyNotes(task.taskId).map(note => ({ ...note, role: "assistant" }))) };
       },
@@ -1993,6 +2000,14 @@ export class TaskService implements PrStatusSink {
   private broadcastTask(id: string): void {
     const task = this.cache.get(id);
     if (task) this.hub.emitTaskChanges([this.withMessageQueue(task)], []);
+  }
+
+  deliverPinkyWorker(id: string, runId: string, sourceKey: number, text?: string) {
+    const task = this.cache.get(id);
+    if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return;
+    const body = text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
+    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey)))
+      this.notifyPinkyOutcome(id, runId, body);
   }
 
   private notifyPinkyOutcome(taskId: string, runId: string, body: string): void {
