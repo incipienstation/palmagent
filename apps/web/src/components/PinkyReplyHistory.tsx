@@ -1,13 +1,14 @@
 import { Fragment, useEffect } from "react";
 import { Reply, X } from "lucide-react";
 import { isClosedTaskStatus, type PendingMessage, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
-import type { PinkyReplyBranch } from "../pinky-replies";
+import type { ActivityControls } from "./PinkyActivity";
+import type { pinkyConversation, PinkyReplyBranch } from "../pinky-replies";
 import type { TaskHistoryControls } from "../task-history-state";
 import { ConversationRecord, LegacyPinkyContext } from "./EventLog";
 import { ImageTaskContext, ImageWorkspaceContext } from "./ImagePreview";
 import { Markdown } from "./Markdown";
 import { MessageDelivery, type DeliveryControls } from "./MessageDelivery";
-import { PinkyChatActions } from "./PinkyChatActions";
+import { PinkyChatActions, type ChoosePinkyOption } from "./PinkyChatActions";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyMessageReminder } from "./PinkyReminder";
 import { PinkyMessage } from "./PinkyMessage";
@@ -32,8 +33,9 @@ export function PinkyReplyPreview({ target, task, busy, onClose }: {
   </div>;
 }
 
-export function PinkyReplyHistory({ task, taskId, worktreePath, legacy, selected, branch, pending, delivery, history, onClose }: {
+export function PinkyReplyHistory({ task, taskId, worktreePath, legacy, selected, branch, choose, decisions, conversation, pending, delivery, history, onClose }: {
   task?: TaskState; taskId: string; worktreePath?: string; legacy: boolean; selected: PinkyReplyTarget; branch?: PinkyReplyBranch;
+  choose?: ChoosePinkyOption; decisions: ActivityControls; conversation?: ReturnType<typeof pinkyConversation>;
   pending: PendingMessage[]; delivery: DeliveryControls; history: TaskHistoryControls; onClose: () => void;
 }) {
   const ko = usePinkyLanguage() === "ko";
@@ -54,7 +56,7 @@ export function PinkyReplyHistory({ task, taskId, worktreePath, legacy, selected
       <MessageScroller className="h-auto min-h-0 shrink">
         <MessageScrollerViewport className="h-auto">
           <MessageScrollerContent className="min-h-0 gap-0 px-3 pb-2 sm:px-5">
-            <LegacyPinkyContext.Provider value={legacy}><ImageTaskContext.Provider value={taskId}><ImageWorkspaceContext.Provider value={worktreePath}><PinkyChatActions.Provider value={{ insideReplies: true }}>
+            <LegacyPinkyContext.Provider value={legacy}><ImageTaskContext.Provider value={taskId}><ImageWorkspaceContext.Provider value={worktreePath}><PinkyChatActions.Provider value={{ insideReplies: true, choose, decisions, conversation }}>
               {missing && <PinkyMessage self={root.role === "user"}>{root.role === "assistant" ? <Markdown>{root.text}</Markdown> : <UserBubble pinky text={root.text} />}</PinkyMessage>}
               {missing && history.earlier.status === "error" && <Button variant="ghost" onClick={history.loadEarlier}>{ko ? "이전 답장 다시 불러오기" : "Retry loading earlier replies"}</Button>}
               {branch?.rows.map(row => {

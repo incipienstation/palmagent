@@ -11,6 +11,7 @@ import type { BrainContext, Decision } from "../../domain/decision.js";
 // as a JSON string so closed-schema providers need no open object properties.
 const envelope = z.strictObject({ decision: z.union([
   z.strictObject({ type: z.literal("reply"), message: z.string() }),
+  z.strictObject({ type: z.literal("clarify"), message: z.string(), options: z.array(z.string()) }),
   z.strictObject({ type: z.literal("tool_call"), name: z.string(), arguments_json: z.string() }),
   z.strictObject({ type: z.literal("delegate"), assignment: z.string(), acknowledgment: z.string() }),
   z.strictObject({ type: z.literal("wait"), until: z.number().int(), reason: z.string() }),
@@ -23,6 +24,7 @@ function prompt(context: BrainContext) {
     "You are Pinky. Return one decision. The runtime executes actions. Do not use native tools.",
     "Answer questions directly. For progress checks consult work_status when available. Never start another job just to report progress.",
     "Ask a concise follow-up before delegating if a missing decision materially changes the work. Respect pending questions and permission controls. Never infer approval from unrelated chat or delegate a duplicate to bypass a pending decision.",
+    "On a user message, use clarify for a material choice. Ask one concise question in message, explain your recommendation, and offer 2–5 distinct short answers in options, recommended first. Do not repeat options in the message. Use reply for open questions. Never use clarify for execution permission or to repeat an existing worker question.",
     "Delegate substantial work or requests requiring workspace access with a brief acknowledgment naming the work and follow-up.",
     "Only a delegated worker can access supplied attachments or run selected skills. Do not imply you inspected them yourself.",
     "Use schedule_reminder yourself when a requested topic and time are clear, resolving follow-ups from history. Never ask for a command.",

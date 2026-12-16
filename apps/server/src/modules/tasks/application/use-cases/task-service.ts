@@ -22,7 +22,7 @@ import type { SubmitMessage, MessageAction, MessageSettings } from "@palmagent/s
 import type {
   DispatchSessionRequest, SessionHandoffResponse, AgentKind, AgentUsage, AnswerRequest, CreateRepoRequest, UpdateRepoRequest, CreateTaskRequest, InputAttachment, PrRef, Repo, SteerResponse, TaskState, TaskStatus,
 } from "@palmagent/shared";
-import { isPinkyHome, type PinkyHomeRequest, type PinkyLanguage, PINKY_WORKSPACE_ID, DEFAULT_PERMISSION, receiptFromImagePath, taskTitle } from "@palmagent/shared";
+import { isPinkyHome, type PinkyChoice, type PinkyHomeRequest, type PinkyLanguage, PINKY_WORKSPACE_ID, DEFAULT_PERMISSION, receiptFromImagePath, taskTitle } from "@palmagent/shared";
 import { decodeBase64 } from "../../../../kernel/binary.js";
 import { ImageDeliveryReceipts } from "../attachments/image-delivery.js";
 import { extractOutputImages, toolImagePayload } from "../attachments/output-images.js";
@@ -2006,13 +2006,13 @@ export class TaskService implements PrStatusSink {
     return seq || -1;
   }
 
-  recordPinkyResponse(id: string, key: string, text: string, replyKey?: number) {
+  recordPinkyResponse(id: string, key: string, text: string, replyKey?: number, pinkyChoice?: PinkyChoice) {
     const task = this.cache.get(id);
     const messageId = "pinky-response:" + key;
     if (!task || task.origin !== "pinky" || this.db.hasSessionImport(id, messageId)) return;
     const now = this.timing.now();
     const rows = this.db.importSessionEvents(task, [{ kind: "status", taskId: id, agent: task.agent, ts: now,
-      payload: { subtype: "followup", messageId, text, authoredText: true,
+      payload: { subtype: "followup", messageId, text, authoredText: true, pinkyChoice,
         replyTo: replyKey ? this.pinkyReply(id, replyKey) : undefined } }], [messageId]);
     task.lastActivityAt = now;
     this.publishReplyEvents(task, rows);

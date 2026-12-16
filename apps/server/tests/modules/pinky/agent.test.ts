@@ -124,14 +124,22 @@ const schema = codex ? fs.readFileSync(args[args.indexOf("--output-schema")+1], 
 if (!JSON.parse(schema).properties.decision || !input.includes("Review the draft") || args.join().includes("Review the draft")) process.exit(1);
 if (codex ? !args.includes("--ephemeral") || process.env.CODEX_HOME !== "one" :
     !args.includes("--no-session-persistence") || process.env.CLAUDE_CONFIG_DIR !== "two") process.exit(2);
-const value = { decision: { type: "reply", message: codex ? "First" : "Second" } };
+const value = { decision: codex ? { type: "clarify", message: "Which draft?", options: ["First", "Second"] }
+  : { type: "reply", message: "Second" } };
 console.log(JSON.stringify(codex ? value : { subtype: "success", structured_output: value }));
 `, { mode: 0o700 });
+  let choices: string[] | undefined;
+  const post = ports.messages.post;
+  ports.messages.post = async (turn, message, options) => {
+    if (options) choices = options;
+    await post(turn, message);
+  };
   let selected: Brain = new CodexBrain({ executable, home: "one" });
   ports.brainFor = () => selected;
   const agent = new PinkyAgent(ports);
   await agent.run(turn, signal);
   selected = new ClaudeBrain({ executable, home: "two" });
   await agent.run({ ...turn, eventId: "second" }, signal);
-  assert.deepEqual(deliveries, ["chat First", "chat Second"]);
+  assert.deepEqual(choices, ["First", "Second"]);
+  assert.deepEqual(deliveries, ["chat Which draft?", "chat Second"]);
 });

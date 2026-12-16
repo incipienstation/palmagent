@@ -1,4 +1,4 @@
-import { PinkyDecisionButton } from "./PinkyActivity";
+import { PinkyDecision } from "./PinkyDecision";
 import { useContext, useRef, useState } from "react";
 import { isClosedTaskStatus, taskTitle, type PinkyReplyTarget } from "@palmagent/shared";
 import { mutateTask, useTaskMutations } from "../task-mutations";
@@ -14,9 +14,13 @@ export function PinkyQuickReply({ messageId, target }: { messageId: string; targ
   const trigger = useRef<HTMLButtonElement>(null);
   const changes = useTaskMutations();
   const korean = usePinkyLanguage() === "ko";
-  if (!chat || chat.insideReplies) return null;
-  if (chat.decisions && messageId.startsWith("pinky-note:decision:"))
-    return <PinkyDecisionButton controls={chat.decisions} id={messageId.slice("pinky-note:decision:".length)} target={target} reply={chat.reply} />;
+  if (!chat) return null;
+  if (chat.decisions && messageId.startsWith("pinky-note:decision:")) {
+    const id = messageId.slice("pinky-note:decision:".length);
+    return <PinkyDecision key={id} controls={chat.decisions} prompt={chat.decisions.find(id)}
+      choice={chat.conversation?.choices.get(id)} reply={target && chat.reply ? () => chat.reply?.(target) : undefined} />;
+  }
+  if (chat.insideReplies) return null;
   const suggestion = /^pinky-note:(merged|quiet):(.+)$/.exec(messageId);
   const task = suggestion ? chat.projects?.find(t => t.taskId === suggestion[2]) : undefined;
   const researchProject = suggestion?.[1] === "quiet" && task?.status === "idle" && chat.researchProject;

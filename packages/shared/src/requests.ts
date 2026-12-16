@@ -231,6 +231,13 @@ export const PinkyActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("stop"), id: required }),
 ]);
 export type PinkyAction = z.infer<typeof PinkyActionSchema>;
+// A chat receipt never retains a worker's tool input or assignment.
+export const PinkyChoiceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("question"), options: z.array(z.string()), selected: z.array(z.string()) }),
+  z.object({ kind: z.literal("review"), allow: z.boolean() }),
+  z.object({ kind: z.literal("permission"), allow: z.boolean(), turn: z.boolean() }),
+]);
+export type PinkyChoice = z.infer<typeof PinkyChoiceSchema>;
 export type PinkyPrompt = { id: string } & (
   | { kind: "question"; questions: import("./events.js").AskQuestion[] }
   | { kind: "permission"; tool: string; reason?: string; details?: string }

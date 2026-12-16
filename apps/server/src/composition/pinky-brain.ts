@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -100,8 +101,10 @@ export function startBrain(agent: AgentKind, args: StartArgs, emit: (event: RawE
             permission: args.permission, model: args.model, effort: args.effort, providerHome: args.providerHome,
             directories: args.additionalDirectories, images: args.images, skills: args.skills });
         } },
-        messages: { async post(_turn, text) {
-          emit({ taskId, kind: "assistant_text", payload: { text, phase: "final", messageId: "brain:" + runId } });
+        messages: { async post(_turn, text, options) {
+          // One submission identity per question, shared across devices and retries.
+          const pinkyOptions = options && { answerId: randomUUID(), labels: options };
+          emit({ taskId, kind: "assistant_text", payload: { text, phase: "final", messageId: "brain:" + runId, pinkyOptions } });
         } },
         scheduler: { async schedule() { throw new Error("Unexpected timer for a chat message"); } },
       });
