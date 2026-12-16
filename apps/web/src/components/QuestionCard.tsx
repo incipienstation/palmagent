@@ -27,6 +27,7 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
   const items = useMemo(() => questions.map((q, i) => ({
     name: String(i), choices: q.options.map(option => ({ value: option.label })),
   })), [questions]);
+  const progress = ko ? `질문 ${current + 1} / ${questions.length}` : undefined;
   const last = current === questions.length - 1;
   const answers = questions.map((q, i) => ({
     questionId: q.id, question: q.question, selected: selected[i] ?? [], notes: notes[i]?.trim() || undefined,
@@ -49,7 +50,8 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
     }}
     className="flex max-h-[min(435px,60dvh)] min-h-0 flex-col gap-3 border-t bg-background px-1 py-2 font-sans">
     <div className="flex shrink-0 items-center justify-between">
-      <Questionnaire.Progress className="text-xs font-medium text-muted-foreground tabular-nums" />
+      <Questionnaire.Progress className="text-xs font-medium text-muted-foreground tabular-nums"
+        {...(ko && { "aria-label": "질문 진행 상황", "aria-valuetext": progress })}>{progress}</Questionnaire.Progress>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button type="button" size="icon-sm" variant="ghost" disabled={busy} aria-label={ko ? "질문 옵션" : "Question request options"}><Ellipsis /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">

@@ -45,6 +45,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
   const proc = reattach ? backend.attach(taskId, 0) : backend.start({
     turnId: taskId, command: "codex", cwd: args.cwd,
     argv: ["app-server", "--listen", "stdio://",
+      ...(taskId.startsWith("pinky-worker-") ? ["-c", "features.default_mode_request_user_input=true"] : []),
       ...(pinky ? ["-c", `mcp_servers.pinky.command=${JSON.stringify(pinky.command)}`,
         "-c", `mcp_servers.pinky.args=${JSON.stringify(pinky.args)}`,
         "-c", 'mcp_servers.pinky.tools.schedule_reminder.approval_mode="approve"',

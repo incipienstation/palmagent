@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { CreateTaskRequest, MessageAction, SubmitMessage } from "@palmagent/shared";
 import type { CreateTerminalRequest } from "@palmagent/shared/terminals";
@@ -80,6 +80,23 @@ export function usePinkyHome(settings: import("@palmagent/shared").PinkyHomeRequ
     queryKey: ["pinky", "open-home", settings], queryFn: () => api.openPinkyHome(settings!),
     enabled: enabled && !!settings, retry: false, gcTime: 0, staleTime: Infinity,
   });
+}
+
+export function usePinkyActivity(id: string, enabled: boolean) {
+  const client = useQueryClient();
+  const queryKey = ["pinky", "activity", id];
+  const query = useQuery({ queryKey, enabled, retry: false, gcTime: 0,
+    queryFn: ({signal}) => api.pinkyActivity(id, signal),
+    refetchInterval: q => q.state.data?.jobs.some(job => job.state !== "done") ? 3000 : 12000 });
+  const action = useMutation({
+    mutationFn: (input: import("@palmagent/shared").PinkyAction) => api.pinkyAction(id, input),
+    onSuccess: async data => {
+      await client.cancelQueries({queryKey});
+      client.setQueryData(queryKey, data);
+    },
+    onError: () => client.invalidateQueries({queryKey}),
+  });
+  return { query, action };
 }
 
 export function usePinkyThreads(enabled: boolean) {

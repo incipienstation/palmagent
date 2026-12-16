@@ -261,6 +261,7 @@ export class TaskService implements PrStatusSink {
   }
 
   pinkyToolDirectory?: string;
+  hasPinkyWork?: (room: string) => boolean;
   pinkyPreferences?: PinkyLanguageStore;
   pinkyLanguage(): PinkyLanguage | undefined {
     const base = this.pinkyPreferences?.rememberedReplyLanguage()?.split("-")[0];
@@ -816,7 +817,7 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
-  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget): boolean {
+  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget): number | false {
     const messageId = "pinky-note:" + key;
     if (this.db.hasSessionImport(task.taskId, messageId)) return false;
     const rows = this.db.importSessionEvents(task, [{ kind: "assistant_text", agent: task.agent, taskId: task.taskId,
@@ -825,7 +826,7 @@ export class TaskService implements PrStatusSink {
     task.lastActivityAt = now;
     this.publishReplyEvents(task, rows);
     this.broadcastTask(task.taskId);
-    return true;
+    return rows[0].seq;
   }
 
   setPinkyCheckIns(id: string, enabled: boolean): TaskState {
@@ -1674,6 +1675,7 @@ export class TaskService implements PrStatusSink {
 
   cancel(id: string): TaskState | Promise<TaskState> {
     const task = this.getTask(id);
+    if (task.origin === "pinky" && this.hasPinkyWork?.(id)) throw conflict("Finish or stop work in Pinky Activity first.");
     if (this.retainedTurns) return this.applyNativeControl(task, "cancel");
     this.assertSessionOwnership(task);
     if (task.sessionControl?.owner === "shared") return this.stopShared(task, true);
@@ -1693,6 +1695,7 @@ export class TaskService implements PrStatusSink {
 
   archive(id: string): TaskState {
     const task = this.getTask(id);
+    if (task.origin === "pinky" && this.hasPinkyWork?.(id)) throw conflict("Finish or stop work in Pinky Activity first.");
     if (this.retainedTurns) return this.applyNativeControl(task, "archive") as TaskState;
     this.assertSessionOwnership(task);
     if (task.sessionControl?.owner === "shared") {
@@ -1993,6 +1996,27 @@ export class TaskService implements PrStatusSink {
   private broadcastTask(id: string): void {
     const task = this.cache.get(id);
     if (task) this.hub.emitTaskChanges([this.withMessageQueue(task)], []);
+  }
+
+  deliverPinkyDecision(id: string, key: string, sourceKey: number, text: string) {
+    const task = this.cache.get(id);
+    if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return false;
+    const seq = this.postPinkyMessage(task, "decision:" + key, text, this.timing.now(), this.pinkyReply(id, sourceKey));
+    if (seq) this.notifyPinkyOutcome(id, key, text);
+    return seq || -1;
+  }
+
+  recordPinkyResponse(id: string, key: string, text: string, replyKey?: number) {
+    const task = this.cache.get(id);
+    const messageId = "pinky-response:" + key;
+    if (!task || task.origin !== "pinky" || this.db.hasSessionImport(id, messageId)) return;
+    const now = this.timing.now();
+    const rows = this.db.importSessionEvents(task, [{ kind: "status", taskId: id, agent: task.agent, ts: now,
+      payload: { subtype: "followup", messageId, text, authoredText: true,
+        replyTo: replyKey ? this.pinkyReply(id, replyKey) : undefined } }], [messageId]);
+    task.lastActivityAt = now;
+    this.publishReplyEvents(task, rows);
+    this.broadcastTask(id);
   }
 
   deliverPinkyWorker(id: string, runId: string, sourceKey: number, text?: string) {
