@@ -360,11 +360,12 @@ The two currently share a swatch and can change independently. Keep a label or d
 icon alongside a status color. Use [statusTone](src/lib/status.ts) for task indicators.
 
 - [palette.ts](src/design-system/tokens/palette.ts) defines eight color families
-  with the same 20 lightness targets. Each suffix is a target OKLCH lightness
-  percentage. The [Tailwind plugin](src/design-system/tokens/palette-plugin.ts)
+  with 11 steps per theme. The suffixes run from 50 (subtle) to 950 (strong).
+  Lightness decreases in light mode and increases in dark mode. Gray has
+  dedicated targets for surfaces, borders and text. The [Tailwind plugin](src/design-system/tokens/palette-plugin.ts)
   emits opaque sRGB swatches at build time. Out-of-gamut colors lose chroma
   while retaining the chosen lightness and hue before rounding to 8-bit sRGB.
-  The build checks that each family still progresses from light to dark.
+  The build checks the lightness order of each family in both themes.
 - [semantic.css](src/design-system/tokens/semantic.css) maps roles to swatches in
   each theme and exposes the existing component aliases. Define the foreground
   and fill together for each state, including hover and press.
@@ -375,11 +376,11 @@ icon alongside a status color. Use [statusTone](src/lib/status.ts) for task indi
 
 Open [Palette](https://pds.palmagent.dev/?path=/story/pds-colors--palette)
 to select a swatch with a tap or arrow keys. The inspector reports the actual
-hex value and OKLCH coordinates after rounding. Toggle the backdrop to check
-a color against both themes.
+hex value and OKLCH coordinates after rounding. Switch between Light and Dark
+to compare the same step across themes.
 
-For new status pairs, start with text 51 on fill 96 in light mode and text 80
-on fill 32 in dark mode. Check both the rendered controls and their contrast.
+For new status pairs, start with text 600 on fill 50 in light mode and text 700
+on fill 100 in dark mode. Check both the rendered controls and their contrast.
 Amber has lighter tints, warmer text in light mode and a golden hue on dark
 surfaces to distinguish approval from failure. Keep optical corrections in
 the scale so every role using that step benefits.
