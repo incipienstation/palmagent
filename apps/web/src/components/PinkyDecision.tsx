@@ -64,9 +64,9 @@ function Questions({ prompt: { id, questions }, controls, reply }: {
           edit(i, { selected: selected.includes(label) ? selected.filter(value => value !== label)
             : q.multiSelect ? [...selected, label] : [label] });
         }} />}
-        {!quick && <Textarea rows={1} className="max-h-28 min-h-10 rounded-xl" disabled={busy}
+        {!quick && <Textarea rows={1} className="field-sizing-content max-h-28 min-h-10 min-w-0 resize-none rounded-xl" disabled={busy}
           aria-label={ko ? "직접 작성한 답변 또는 추가 설명" : "Written answer or additional context"}
-          placeholder={ko ? "직접 답변하거나 설명을 추가하세요…" : "Write an answer or add context…"}
+          placeholder={ko ? "답변 또는 추가 설명…" : "Answer or add context…"}
           value={notes ?? ""} onChange={event => edit(i, {notes: event.target.value})} />}
       </div>;
     })}
