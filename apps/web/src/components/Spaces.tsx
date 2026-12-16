@@ -69,7 +69,7 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
   </>;
   return <AppShell>
     <AppBar title={desktop && all ? "All Spaces" : "Spaces"} back={!!desktop && all} onBack={() => goBackTo("/spaces")} conn={conn}>
-      <Button variant="secondary" className="rounded-full" onClick={add}><Plus data-icon="inline-start" />Add Space</Button>
+      <Button variant="secondary" shape="pill" onClick={add}><Plus data-icon="inline-start" />Add Space</Button>
     </AppBar>
     <div className="flex min-h-0 flex-1 flex-col">
       <ListSearch inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery} />

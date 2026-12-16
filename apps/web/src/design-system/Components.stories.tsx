@@ -1,8 +1,10 @@
 import { ActionExample, BadgeExample, FieldExample, ListExample, OptionsExample, OverlayExample, SelectExample, SwitchExample } from "./ControlExamples";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Folder, ListTodo } from "lucide-react";
 import { NavigationEntry, NavigationList } from "../components/NavigationSection";
+import { FormField } from "../components/ui/field";
+import { SearchField } from "../components/SearchField";
 import { SettingsGroup } from "../components/SettingsLayout";
 import { Button as Action } from "../components/ui/button";
 import { CodeBlock, CodeBlockContent } from "../components/ui/code-block";
@@ -21,6 +23,8 @@ type Story = StoryObj<typeof meta>;
 const source = 'const task = { title: "Review changes", status: "Running", space: "Workspace" };';
 
 function ControlStates() {
+  const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
   const [current, setCurrent] = useState("Tasks");
   const [view, setView] = useState("Open");
   const [wrap, setWrap] = useState(false);
@@ -29,7 +33,9 @@ function ControlStates() {
   return <Preview title="Control states">
     <SettingsGroup label="Navigation">
       <NavigationList className="grid gap-1">
-        {[{ label: "Tasks", Icon: ListTodo }, { label: "Spaces", Icon: Folder }].map(({ label, Icon }) =>
+        <SearchField inputRef={search} compact label="Search views" clearLabel="Clear search" placeholder="Search views" value={query} onChange={setQuery} />
+        {[{ label: "Tasks", Icon: ListTodo }, { label: "Spaces", Icon: Folder }]
+          .filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase())).map(({ label, Icon }) =>
           <NavigationEntry key={label} current={current === label} start={<Icon aria-hidden />} onClick={() => setCurrent(label)}>
             {label}
           </NavigationEntry>)}
@@ -50,11 +56,9 @@ function ControlStates() {
       </CodeBlock>
     </SettingsGroup>
     <SettingsGroup label="Validation">
-      <TextInput value={title} onChange={event => { setTitle(event.target.value); setAction(""); }} aria-label="Task title"
-        placeholder="Task title" aria-invalid={!title.trim()} aria-describedby="title-feedback" />
-      <p id="title-feedback" className={typeStyle.detail}>
-        {title.trim() ? "Ready to save" : "Enter a task title."}
-      </p>
+      <FormField label="Task title" description="Ready to save" error={!title.trim() && "Enter a task title."}>
+        <TextInput value={title} onChange={event => { setTitle(event.target.value); setAction(""); }} placeholder="Task title" />
+      </FormField>
     </SettingsGroup>
     <SettingsGroup label="Actions">
       <Inline wrap>

@@ -5,9 +5,9 @@ import { AGENT_KINDS, AGENT_NAMES, type AgentKind, type TaskAccount, type TaskAc
 import { useChangeAccount, useTaskAccounts } from "../hooks/useTaskAccounts";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { FieldDescription } from "./ui/field";
+import { FormField } from "./ui/field";
 import { SelectItem } from "./ui/select";
-import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsLabel, SettingsPanel, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
 import { Alert } from "./ui/alert";
 
 function AccountForm({ agent, account, close }: { agent: AgentKind; account?: TaskAccount; close(): void }) {
@@ -22,16 +22,14 @@ function AccountForm({ agent, account, close }: { agent: AgentKind; account?: Ta
       : agent !== "antigravity" ? { action: "add", agent, name, directory } : undefined;
     if (edit) save.mutate(edit, { onSuccess: close });
   }}>
-    <SettingsField orientation="vertical">
-      <SettingsLabel htmlFor={id + "-name"}>Account name</SettingsLabel>
-      <Input id={id + "-name"} autoFocus required maxLength={80} value={name} onChange={e => setName(e.target.value)} />
-    </SettingsField>
+    <FormField variant="settings" label="Account name" id={id + "-name"}>
+      <Input autoFocus required maxLength={80} value={name} onChange={e => setName(e.target.value)} />
+    </FormField>
     {account ? <SettingsSwitchRow label="Use for new tasks" id={id + "-enabled"} checked={enabled} onCheckedChange={setEnabled} /> :
-      <SettingsField orientation="vertical">
-        <SettingsLabel htmlFor={id + "-directory"}>Login profile directory</SettingsLabel>
-        <Input id={id + "-directory"} aria-describedby={id + "-hint"} required value={directory} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={e => setDirectory(e.target.value)} />
-        <FieldDescription id={id + "-hint"}>Use the directory you signed in with on this host ({agent === "codex" ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"}).</FieldDescription>
-      </SettingsField>}
+      <FormField variant="settings" label="Login profile directory" id={id + "-directory"}
+        description={`Use the directory you signed in with on this host (${agent === "codex" ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"}).`}>
+        <Input required value={directory} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={e => setDirectory(e.target.value)} />
+      </FormField>}
     {save.error && <Alert variant="destructive">{save.error.message}</Alert>}
     <div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" disabled={save.isPending} onClick={close}>Cancel</Button><Button type="submit" disabled={save.isPending}>Save</Button></div>
   </form>;

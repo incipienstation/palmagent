@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
-import { Field, FieldError, FieldGroup, FieldLabel } from "./ui/field";
+import { FieldGroup, FormField } from "./ui/field";
 import { Input } from "./ui/input";
 
 export function RenameDialog({ entity, title, onChange, valid, fieldError, error, busy, maxLength, onSave, onCancel, restoreFocus }: {
@@ -54,23 +54,17 @@ export function RenameDialog({ entity, title, onChange, valid, fieldError, error
         <DialogHeader><DialogTitle>Rename {entity.toLowerCase()}</DialogTitle></DialogHeader>
         <form ref={form} className="flex min-h-0 flex-col gap-4" onSubmit={(event) => { event.preventDefault(); if (valid && !busy) onSave(); }}>
           <DialogBody className="-mx-1 -mb-1" contentClassName="px-1 pb-1"><FieldGroup>
-            <Field data-invalid={!!fieldError || undefined}>
-              <FieldLabel htmlFor={id}>{entity} name</FieldLabel>
+            <FormField id={id} label={entity + " name"} error={fieldError} disabled={busy}>
               <Input
-                id={id}
                 name="title"
                 value={title}
-                aria-invalid={!!fieldError || undefined}
-                aria-describedby={fieldError ? `${id}-error` : undefined}
                 maxLength={maxLength}
-                disabled={busy}
                 onChange={(event) => onChange(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
                 }}
               />
-              {fieldError && <FieldError id={`${id}-error`}>{fieldError}</FieldError>}
-            </Field>
+            </FormField>
           </FieldGroup>{error && <Alert variant="destructive">{error}</Alert>}</DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>

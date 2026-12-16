@@ -1,15 +1,19 @@
-import { controlState, motion, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { field } from "@/design-system/controls";
+import { controlSize } from "@/design-system/tokens/foundations";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+function Textarea({ className, variant = "default", ...props }: React.ComponentProps<"textarea"> & {
+  variant?: "default" | "reply";
+}) {
   return (
     <textarea
       data-slot="textarea"
       className={cn(
-        radius.control, spacing.inset, typeStyle.field, motion.feedback, controlState.focus,
-        controlState.feedback, controlState.invalid, "flex min-h-24 w-full resize-y border border-transparent bg-input/50 py-2 transition-[color,box-shadow] placeholder:text-muted-foreground disabled:cursor-not-allowed",
+        field, "flex", variant === "reply"
+          ? cn(controlSize.target, "field-sizing-content max-h-28 resize-none py-1")
+          : "min-h-24 resize-y py-2",
         className,
       )}
       {...props}

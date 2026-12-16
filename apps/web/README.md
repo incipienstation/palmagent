@@ -492,6 +492,28 @@ in Storybook.
   The [Space example](https://pds.palmagent.dev/?path=/story/pds-product--space)
   uses the same row as the app.
 
+### Controls and forms
+
+Start with [control states](https://pds.palmagent.dev/?path=/story/pds-components--states)
+and the [form example](https://pds.palmagent.dev/?path=/story/pds-patterns--form).
+Keep shared focus, validation, disabled and field styles in `src/design-system/controls.ts`.
+Views choose a role and supply layout constraints such as width.
+
+- Use `Button` for text actions and `IconButton` with an accessible name for
+  icon actions. Choose `shape="control"` in forms and toolbars, or `shape="pill"`
+  for rounded actions. Use a size prop to change the target.
+- Wrap one `Input` or `Textarea` in `FormField`. Put the label, optional id,
+  disabled state, description, error and optional sibling action on the field.
+  Put native editing props and the ref on the control. An error replaces the
+  hint and is announced when it appears. Use `variant="settings"` on the field
+  inside a settings card and `variant="reply"` on a growing reply textarea.
+- Use a regular `SelectTrigger` in forms and `variant="toolbar"` in a toolbar.
+  Use `SettingsSelectRow` for preferences. It keeps the label separate from
+  the current value and makes the row clickable even when the value wraps.
+- Use `SettingsSwitchRow` for a labeled preference. Its `description` and
+  `error` props link the switch to supporting text. Use the standalone
+  `Switch` beside an independent action, with its own accessible name.
+
 Fixed desktop actions use 28, 32 and 36px heights. Choose a density for
 variable-height rows on their parent list or surface. Compact and default
 rows start at 28 and 32px. Both have a 44px minimum on touch devices.

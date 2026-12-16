@@ -138,7 +138,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
             disabled={disabled || busy || !!settingsReadOnly}
             aria-label={settingsReadOnly ? "Current task settings" : "Configure task settings"}
             title={settingsReadOnly ? `${model}${effort ? ` · ${effort}` : ""} · ${permission} — ${settingsReadOnly}` : `${model}${effort ? ` · ${effort}` : ""} · ${permission}`}
-            className="max-w-full min-w-0 gap-1 rounded-full px-2">
+            shape="pill" className="max-w-full min-w-0 gap-1 px-2">
             <span className="truncate">{model}</span>
             {effort && <span className="shrink-0 font-normal text-muted-foreground"> · {effort}</span>}
             <span className="hidden shrink-0 font-normal text-muted-foreground sm:inline"> · {permission}</span>

@@ -215,7 +215,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             <span className="shrink-0">{AGENT_NAMES[task.agent]}</span>
           </>}>
           {navigation?.openGame && !navigation.desktop && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
-          {navigation?.desktop && <Button variant="ghost" className="rounded-full" title="All tasks, including archived"
+          {navigation?.desktop && <Button variant="ghost" shape="pill" title="All tasks, including archived"
             onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo data-icon="inline-start" />All tasks</Button>}
           {!navigation?.desktopSidebar && (!creating || !navigation?.desktop) && <IconButton className="pointer-events-auto touch-pan-y" aria-label="New task" title="New task" onClick={() => {
             if (creating) document.getElementById(newChat.composer.id)?.focus();

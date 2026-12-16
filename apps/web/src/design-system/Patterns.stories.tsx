@@ -1,8 +1,8 @@
+import { FormField } from "../components/ui/field";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import { Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, ShieldCheck, Sparkles } from "lucide-react";
 import { SettingsAction, SettingsCard, SettingsGroup, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
-import { FieldDescription } from "../components/ui/field";
 import { SelectItem } from "../components/ui/select";
 import { NavigationEntry, NavigationList, NavigationSection } from "../components/NavigationSection";
 import { SearchField } from "../components/SearchField";
@@ -90,16 +90,14 @@ function SettingsRows() {
     </SettingsGroup>
     <SettingsGroup label="Experimental">
       <SettingsCard divided>
-        <SettingsSwitchRow id="pinky" label="Pinky" icon={Sparkles} defaultChecked>
-          <FieldDescription>A room for project reminders and agent threads.</FieldDescription>
-        </SettingsSwitchRow>
-        <SettingsSwitchRow id="arcade" label="Arcade mode" icon={Gamepad2}>
-          <FieldDescription>Auto-open games</FieldDescription>
-        </SettingsSwitchRow>
+        <SettingsSwitchRow id="pinky" label="Pinky" icon={Sparkles} defaultChecked
+          description="A room for project reminders and agent threads." />
+        <SettingsSwitchRow id="arcade" label="Arcade mode" icon={Gamepad2}
+          description="Auto-open games" />
       </SettingsCard>
     </SettingsGroup>
     <Reference code={'<SettingsCard divided>\n  <SettingsSwitchRow id="push" label="Push notifications" />\n</SettingsCard>'}
-      properties={{ divided: "Separate neighboring settings.", label: "Visible setting name.", id: "Links a switch to its label.", icon: "Optional leading Lucide icon.", children: "Add a short explanation when the effect is unclear." }} />
+      properties={{ divided: "Separate neighboring settings.", label: "Visible setting name.", id: "Links a switch to its label.", icon: "Optional leading Lucide icon.", description: "Explain the effect of a preference.", error: "Announce a failed change." }} />
   </Preview>;
 }
 
@@ -126,15 +124,13 @@ function FormExample() {
   const [sent, setSent] = useState(false);
   const invalid = sent && !name.trim();
   return <Example title="Form" usage="Keep the draft when validation fails. Describe the correction beside the field."
-    code={'<form onSubmit={save}>\n  <label htmlFor="name">Name</label>\n  <Input id="name" aria-invalid={invalid} />\n  <Button type="submit">Save</Button>\n</form>'}
-    properties={{ onSubmit: "Handle the keyboard and submit button together.", "aria-describedby": "Reference nearby help or error text.", "aria-invalid": "Expose an invalid entry after submission." }}>
+    code={'<form onSubmit={save}>\n  <FormField label="Workspace name" error={error} description={hint}>\n    <Input value={name} onChange={edit} />\n  </FormField>\n  <Button type="submit">Save</Button>\n</form>'}
+    properties={{ onSubmit: "Handle the keyboard and submit button together.", error: "FormField links the error to the control and marks it invalid.", description: "Show help or a confirmation when there is no error." }}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); setSent(true); }}>
-      <label htmlFor="name">Workspace name</label>
-      <Input id="name" value={name} aria-invalid={invalid} aria-describedby="result"
-        onChange={e => { setName(e.target.value); setSent(false); }} />
-      <output id="result" className={invalid ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
-        {invalid ? "Enter a workspace name." : sent ? "Saved in this preview" : "Use a short, recognizable name."}
-      </output>
+      <FormField label="Workspace name" error={invalid && "Enter a workspace name."}
+        description={sent ? <output>Saved in this preview</output> : "Use a short, recognizable name."}>
+        <Input value={name} onChange={e => { setName(e.target.value); setSent(false); }} />
+      </FormField>
       <Button type="submit">Save</Button>
     </form>
   </Example>;

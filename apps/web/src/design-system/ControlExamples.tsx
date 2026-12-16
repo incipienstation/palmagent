@@ -3,8 +3,9 @@ import { Check, Ellipsis, Folder, Plus, Star } from "lucide-react";
 import { Button, IconButton } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Switch } from "../components/ui/switch";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { FormField } from "../components/ui/field";
+import { SettingsCard, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
 import { Badge } from "../components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group";
@@ -13,37 +14,40 @@ import { Drawer, DrawerTrigger, DrawerContent, DrawerHeader, DrawerTitle, Drawer
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../components/ui/dropdown-menu";
 import { Choice, Example, Flag } from "./Example";
 import { Item } from "./primitives/Item";
-import { Inline, Surface } from "./primitives/layout";
+import { Inline, Surface, Text } from "./primitives/layout";
 import { DensityPicker } from "./DensityPicker";
 import type { Density } from "./tokens/foundations";
 
 const buttonVariants = ["default", "secondary", "outline", "ghost", "destructive", "floating", "link"] as const;
 export function ActionExample({ icon = false }: { icon?: boolean }) {
   const [variant, setVariant] = useState<typeof buttonVariants[number]>(icon ? "ghost" : "default");
-  const [size, setSize] = useState<"xs" | "sm" | "default" | "lg">("default");
+  const [size, setSize] = useState<"xs" | "sm" | "default" | "lg">(icon ? "lg" : "default");
   const [disabled, setDisabled] = useState(false);
+  const [shape, setShape] = useState<"control" | "pill">(icon ? "pill" : "control");
   const [count, setCount] = useState(0);
   const [favorite, setFavorite] = useState(false);
   return <Example title={icon ? "IconButton" : "Button"}
     usage={icon ? "Use a familiar glyph for a frequent action. Keep the accessible name stable when toggling." : "Use one filled action per group. Keep secondary actions quieter and label destructive actions explicitly."}
     controls={<>
       <Choice label="Variant" options={buttonVariants} value={variant} change={setVariant} />
-      {!icon && <Choice label="Size" options={["xs", "sm", "default", "lg"]} value={size} change={setSize} />}
+      <Choice label="Size" options={["xs", "sm", "default", "lg"]} value={size} change={setSize} />
+      <Choice label="Shape" options={["control", "pill"]} value={shape} change={setShape} />
       <Flag label="Disabled" value={disabled} change={setDisabled} />
     </>}
-    code={icon ? `<IconButton aria-label="Favorite" variant="${variant}" aria-pressed={favorite} onClick={toggle}><Star /></IconButton>` :
-      `<Button variant="${variant}" size="${size}" onClick={${variant === "destructive" ? "remove" : "save"}}>${variant === "destructive" ? "Remove" : "Save"}</Button>`}
+    code={icon ? `<IconButton aria-label="Favorite" variant="${variant}" shape="${shape}" size="${size}"${disabled ? " disabled" : ""} aria-pressed={favorite} onClick={toggle}><Star /></IconButton>` :
+      `<Button variant="${variant}" size="${size}" shape="${shape}"${disabled ? " disabled" : ""} onClick={${variant === "destructive" ? "remove" : "save"}}>${variant === "destructive" ? "Remove" : "Save"}</Button>`}
     properties={{ variant: "Default, secondary, outline, ghost, floating, link or destructive. Selected is reserved for persistent selection.",
-      ...(icon ? { "aria-label": "Required name for assistive technology.", "aria-pressed": "On or off for a toggle." } :
-        { size: "Use default for touch. Reserve compact sizes for dense tools." }),
+      size: "Use compact sizes for dense tools. Coarse pointers expand to the touch target.",
+      shape: "Control for forms and toolbars, pill for rounded actions.",
+      ...(icon ? { "aria-label": "Required name for assistive technology.", "aria-pressed": "On or off for a toggle." } : {}),
       disabled: "Prevents activation.", onClick: "Handles pointer and keyboard activation." }}>
     <Inline wrap>
-      {icon ? <IconButton aria-label="Favorite" variant={variant} disabled={disabled} aria-pressed={favorite}
+      {icon ? <IconButton aria-label="Favorite" size={size} shape={shape} variant={variant} disabled={disabled} aria-pressed={favorite}
         onClick={() => setFavorite(!favorite)}><Star className={favorite ? "fill-current" : ""} /></IconButton>
-        : <Button size={size} variant={variant} disabled={disabled} onClick={() => setCount(count + 1)}>
+        : <Button size={size} shape={shape} variant={variant} disabled={disabled} onClick={() => setCount(count + 1)}>
           {variant === "destructive" ? "Remove" : "Save"}
         </Button>}
-      <output className="text-sm text-muted-foreground">{icon ? (favorite ? "Favorite" : "Off") : `Activations · ${count}`}</output>
+      <Text asChild tone="muted" tabular><output>{icon ? (favorite ? "Favorite" : "Off") : `Activations · ${count}`}</output></Text>
     </Inline>
   </Example>;
 }
@@ -53,46 +57,74 @@ export function FieldExample({ multiline = false }: { multiline?: boolean }) {
   const [required, setRequired] = useState(false);
   const [disabled, setDisabled] = useState(false);
   const invalid = required && !value.trim() && !disabled;
-  const Field = multiline ? Textarea : Input;
+  const [reply, setReply] = useState(false);
+  const [settings, setSettings] = useState(false);
   const name = multiline ? "Textarea" : "Input";
-  return <Example title={name} usage={multiline ? "Give longer notes their own lines. Preserve line breaks while editing." : "Keep the field label visible when a value replaces its placeholder."}
-    controls={<><Flag label="Required" value={required} change={setRequired} /><Flag label="Disabled" value={disabled} change={setDisabled} /></>}
-    code={`<${name} id="entry" value={value} onChange={e => setValue(e.target.value)} aria-invalid={invalid} aria-describedby="hint" />`}
-    properties={{ value: "Current text.", onChange: "Update the draft on every edit.", required: "Mark a required value.", "aria-invalid": "Pair invalid styling with an explanation.", disabled: "Prevent editing." }}>
-    <label htmlFor="entry" className="text-sm font-medium">{multiline ? "Description" : "Task title"}</label>
-    <Field id="entry" value={value} required={required} disabled={disabled} aria-invalid={invalid} aria-describedby="hint"
-      placeholder={multiline ? "Describe the change" : "Review changes"} onChange={event => setValue(event.target.value)} />
-    <p id="hint" className={invalid ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
-      {invalid ? "Enter a value to continue." : `${value.length} characters`}
-    </p>
+  const label = multiline ? "Description" : "Task title";
+  const input = { value, required, placeholder: multiline ? "Describe the change" : "Review changes" };
+  const content = <FormField label={label} variant={settings ? "settings" : "default"}
+    description={`${value.length} characters`} disabled={disabled} error={invalid && "Enter a value to continue."}>
+    {multiline ? <Textarea {...input} variant={reply ? "reply" : "default"} rows={reply ? 1 : 3}
+      onChange={event => setValue(event.target.value)} /> :
+      <Input {...input} onChange={event => setValue(event.target.value)} />}
+  </FormField>;
+  return <Example title={name} usage={multiline ? "Use a growing reply field for short messages or a resizable area for longer notes." : "Keep the label visible. The field associates feedback with the input as the value changes."}
+    controls={<>
+      <Flag label="Settings card" value={settings} change={setSettings} />
+      {multiline && <Flag label="Short reply" value={reply} change={setReply} />}
+      <Flag label="Required" value={required} change={setRequired} />
+      <Flag label="Disabled" value={disabled} change={setDisabled} />
+    </>}
+    code={`${settings ? "<SettingsCard>\n" : ""}<FormField label="${label}"${settings ? ' variant="settings"' : ""}${disabled ? " disabled" : ""} description={hint} error={error}>\n  <${name}${multiline && reply ? ' variant="reply" rows={1}' : ""}${required ? " required" : ""} value={value} onChange={e => setValue(e.target.value)} />\n</FormField>${settings ? "\n</SettingsCard>" : ""}`}
+    properties={{ label: "FormField connects the label and control with a stable id.", description: "Helpful context when valid.", error: "Replaces the hint and marks the field invalid.",
+      action: "Optional sibling button.", disabled: "Apply to FormField to dim the label and disable the control.", required: "Use native validation on the input.",
+      ...(multiline ? { variant: "Reply grows with its content up to a maximum height." } : {}), onChange: "Update the draft on every edit." }}>
+    {settings ? <SettingsCard>{content}</SettingsCard> : content}
   </Example>;
 }
 
 export function SelectExample() {
   const [value, setValue] = useState("System");
   const [disabled, setDisabled] = useState(false);
-  return <Example title="Select" usage="Choose one option from a list. Keep the current value visible when the list closes."
-    controls={<Flag label="Disabled" value={disabled} change={setDisabled} />}
-    code={'<Select value={value} onValueChange={setValue}>\n  <SelectTrigger aria-label="Theme"><SelectValue /></SelectTrigger>\n  <SelectContent><SelectItem value="Light">Light</SelectItem></SelectContent>\n</Select>'}
-    properties={{ value: "Selected item key.", onValueChange: "Receives the next key.", disabled: "Locks the trigger.", children: "Pair a trigger with a content portal and named items." }}>
-    <Select value={value} onValueChange={setValue} disabled={disabled}>
-      <SelectTrigger aria-label="Theme preference"><SelectValue /></SelectTrigger>
-      <SelectContent>{["System", "Light", "Dark"].map(mode => <SelectItem key={mode} value={mode}>{mode}</SelectItem>)}</SelectContent>
-    </Select>
-    <output className="text-sm">Preference · {value}</output>
+  const [variant, setVariant] = useState<"field" | "row" | "toolbar">("field");
+  const options = ["System", "Light", "Dark"].map(mode => <SelectItem key={mode} value={mode}>{mode}</SelectItem>);
+  const props = { value, onValueChange: setValue, disabled };
+  return <Example title="Select" usage="Use a field for a form, a full row for preferences and a compact trigger inside a toolbar."
+    controls={<>
+      <Choice label="Variant" options={["field", "row", "toolbar"]} value={variant} change={setVariant} />
+      <Flag label="Disabled" value={disabled} change={setDisabled} />
+    </>}
+    code={variant === "row" ? `<SettingsCard>\n  <SettingsSelectRow label="Theme preference" value={value} onValueChange={setValue}${disabled ? " disabled" : ""}>{options}</SettingsSelectRow>\n</SettingsCard>` :
+      `<Select value={value} onValueChange={setValue}${disabled ? " disabled" : ""}>\n  <SelectTrigger variant="${variant}" aria-label="Theme preference"><SelectValue /></SelectTrigger>\n  <SelectContent><SelectGroup>{options}</SelectGroup></SelectContent>\n</Select>`}
+    properties={{ variant: "SelectTrigger uses field by default. SettingsSelectRow composes the row with a label and a value.",
+      value: "Selected item key.", onValueChange: "Receives the next key.", disabled: "Locks the trigger." }}>
+    {variant === "row" ? <SettingsCard><SettingsSelectRow label="Theme preference" {...props}>{options}</SettingsSelectRow></SettingsCard> :
+      <Select {...props}>
+        <SelectTrigger variant={variant} aria-label="Theme preference"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectGroup>{options}</SelectGroup></SelectContent>
+      </Select>}
+    <Text asChild tone="muted"><output>Preference · {value}</output></Text>
   </Example>;
 }
 
 export function SwitchExample() {
   const [checked, setChecked] = useState(true);
   const [disabled, setDisabled] = useState(false);
-  return <Example title="Switch" usage="Use for an immediate on or off preference. Let the label activate the same control."
-    controls={<Flag label="Disabled" value={disabled} change={setDisabled} />}
-    code={'<Switch id="notify" checked={checked} onCheckedChange={setChecked} />'}
-    properties={{ checked: "Current boolean value.", onCheckedChange: "Receives the new value.", id: "Connects to the visible label.", disabled: "Prevents changes." }}>
-    <Inline className="justify-between"><label htmlFor="notify">Notifications</label>
-      <Switch id="notify" checked={checked} onCheckedChange={setChecked} disabled={disabled} />
-    </Inline>
+  const [detail, setDetail] = useState(true);
+  const [error, setError] = useState(false);
+  const description = "Notify me when a task finishes.";
+  const failure = "Could not save. Try again.";
+  return <Example title="Switch" usage="Use a single switch for an immediate preference. The entire row activates the same control."
+    controls={<>
+      <Flag label="Description" value={detail} change={setDetail} />
+      <Flag label="Error" value={error} change={setError} />
+      <Flag label="Disabled" value={disabled} change={setDisabled} />
+    </>}
+    code={`<SettingsSwitchRow id="notify" label="Notifications"${detail ? ` description="${description}"` : ""}${error ? ` error="${failure}"` : ""}${disabled ? " disabled" : ""} checked={checked} onCheckedChange={setChecked} />`}
+    properties={{ checked: "Current boolean value.", onCheckedChange: "Receives the new value.", id: "Connects the switch to its label.",
+      description: "Additional context linked to the switch.", error: "Announce failures without losing the explanation.", disabled: "Prevents changes." }}>
+    <SettingsCard><SettingsSwitchRow id="notify" label="Notifications" description={detail && description}
+      error={error && failure} checked={checked} onCheckedChange={setChecked} disabled={disabled} /></SettingsCard>
   </Example>;
 }
 

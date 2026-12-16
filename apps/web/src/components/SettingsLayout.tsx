@@ -1,8 +1,9 @@
+import { preferenceRow } from "@/design-system/controls";
 import { Children, useId, type ComponentProps, type ReactNode, type Ref } from "react";
-import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
 import { DialogTitle } from "@/components/ui/dialog";
 import { Button, IconButton } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "./ui/select";
 import { Switch } from "./ui/switch";
 import { Item, itemLayout } from "@/design-system/primitives/Item";
@@ -58,15 +59,18 @@ export function SettingsDetail({ className, ...props }: ComponentProps<"span">) 
   return <span className={cn(rowStyles.detail, "whitespace-normal wrap-anywhere", className)} {...props} />;
 }
 
-export function SettingsSwitchRow({ icon, label, id, children, ...props }: {
-  icon?: LucideIcon; label: string; id: string;
-} & ComponentProps<typeof Switch>) {
-  return <Field orientation="horizontal" data-disabled={props.disabled}
-    className={cn("relative px-px", radius.row, !props.disabled && "hover:bg-foreground/5")}>
+export function SettingsSwitchRow({ icon, label, id, description, error, className, ...props }: {
+  icon?: LucideIcon; label: string; id: string; description?: ReactNode; error?: ReactNode;
+} & Omit<ComponentProps<typeof Switch>, "children" | "aria-describedby">) {
+  const hint = description ? id + "-description" : undefined;
+  const failure = error ? id + "-error" : undefined;
+  return <Field orientation="horizontal" data-disabled={props.disabled} className={preferenceRow}>
     <Item as="div" inset={false} start={icon && <Icon icon={icon} />}
       label={<SettingsLabel htmlFor={id} className="cursor-pointer after:absolute after:inset-0">{label}</SettingsLabel>}
-      description={children}
-      end={<Switch id={id} className="relative" {...props} />} />
+      description={description && <FieldDescription id={hint}>{description}</FieldDescription>}
+      status={error && <FieldError id={failure}>{error}</FieldError>}
+      end={<Switch id={id} className={cn("any-pointer-coarse:-my-(--pds-item-padding)", className)}
+        aria-describedby={[hint, failure].filter(Boolean).join(" ") || undefined} {...props} />} />
   </Field>;
 }
 
@@ -74,7 +78,7 @@ export function SettingsAction({ icon, children, detail, showChevron = true, cla
   icon: LucideIcon; detail?: ReactNode; showChevron?: boolean;
 }) {
   return <Button type="button" variant="ghost" size="item"
-    className={cn(rowStyles.title, "px-px hover:bg-foreground/5", className)} {...props}>
+    className={cn(preferenceRow, className)} {...props}>
     <Item inset={false} start={<Icon icon={icon} />} label={children} value={detail}
       end={showChevron && <Icon icon={ChevronRight} size="inline" tone="muted" className="group-aria-expanded/button:rotate-90" />} />
   </Button>;
@@ -101,15 +105,20 @@ export function SettingsGroup({ label, children }: { label: string; children: Re
   </Stack>;
 }
 
-export function SettingsSelectRow({ label, icon, labelContent = label, valueLabel, placeholder, children, ...props }: {
+export function SettingsSelectRow({ label, icon, labelContent = label, valueLabel, placeholder, children, align, ...props }: {
   label: string; icon?: LucideIcon; labelContent?: ReactNode; valueLabel?: ReactNode; placeholder?: ReactNode; children: ReactNode;
+  align?: ComponentProps<typeof SelectContent>["align"];
 } & Pick<ComponentProps<typeof Select>, "value" | "onValueChange" | "disabled">) {
+  const id = useId();
   return <Select {...props}>
-    <SelectTrigger aria-label={label} className={cn(rowStyles.title, radius.row,
-      "h-auto gap-(--pds-item-gap) border-0 bg-transparent px-px py-0 hover:bg-foreground/5 focus-visible:inset-focus")}>
-      <Item inset={false} start={icon && <Icon icon={icon} />} label={labelContent}
-        value={<SelectValue placeholder={placeholder}>{valueLabel}</SelectValue>} />
-    </SelectTrigger>
-    <SelectContent><SelectGroup>{children}</SelectGroup></SelectContent>
+    <Field orientation="horizontal" data-disabled={props.disabled} className={preferenceRow}>
+      <Item as="div" inset={false} start={icon && <Icon icon={icon} />}
+        label={<SettingsLabel htmlFor={id}>{labelContent}</SettingsLabel>}
+        value={<SelectTrigger variant="row" id={id} aria-label={label}>
+          <Text variant="detail" className="min-w-0"><SelectValue placeholder={placeholder}>{valueLabel}</SelectValue></Text>
+        </SelectTrigger>}
+        end={<Icon icon={ChevronDown} size="inline" tone="muted" className="pointer-events-none" />} />
+    </Field>
+    <SelectContent align={align}><SelectGroup>{children}</SelectGroup></SelectContent>
   </Select>;
 }

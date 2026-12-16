@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { IconButton } from "@/components/ui/button";
-import { typeStyle } from "@/design-system/tokens/foundations";
+import { radius, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 import type { ConnState } from "../hooks/useInbox";
 import { goBack } from "../router";
@@ -22,6 +22,12 @@ export function AppShell({
 }
 
 // Standard focused views preserve Back; conversations use a compact floating toolbar.
+function HeaderActions({ children, className }: { children: ReactNode; className?: string }) {
+  return <div role="group" aria-label="Header actions" className={cn(radius.pill,
+    "pointer-events-auto relative z-10 inline-flex items-center border border-border bg-card/85 backdrop-blur-md [&_button]:touch-pan-y",
+    className)}>{children}</div>;
+}
+
 export function AppBar({
   title,
   back,
@@ -65,12 +71,12 @@ export function AppBar({
           <h1 className="truncate text-sm font-semibold leading-tight text-strong">{title}</h1>
           {subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">{subtitle}</div>}
         </div>
-        {children && <div role="group" aria-label="Header actions" className="relative z-10 ml-auto inline-flex shrink-0 items-center rounded-full border border-border bg-card/85 backdrop-blur-md pointer-events-auto [&_button]:touch-pan-y">{children}</div>}
+        {children && <HeaderActions className="ml-auto shrink-0">{children}</HeaderActions>}
         {conn && <ReconnectStatus conn={conn} visuallyHidden />}
       </> : compactHeader ? <>
         {back && <IconButton className={floatingButton} onClick={onBack ?? (() => goBack())} aria-label={backLabel}><ChevronLeft /></IconButton>}
         <h1 className="sr-only">{title}</h1>
-        {children && <div role="group" aria-label="Header actions" className="relative z-10 inline-flex min-w-0 flex-1 items-center rounded-full border border-border bg-card/85 backdrop-blur-md pointer-events-auto [&_button]:touch-pan-y">{children}</div>}
+        {children && <HeaderActions className="min-w-0 flex-1">{children}</HeaderActions>}
         {conn && <ReconnectStatus conn={conn} visuallyHidden />}
       </> : <>
         {back && (
@@ -83,9 +89,7 @@ export function AppBar({
           {conn && <ReconnectStatus conn={conn} />}
         </h1>
         {back && children ? (
-          <div role="group" aria-label="Header actions" className="-my-px inline-flex shrink-0 items-center gap-0 rounded-full border border-border bg-card/90 backdrop-blur-md pointer-events-auto">
-            {children}
-          </div>
+          <HeaderActions className="-my-px shrink-0">{children}</HeaderActions>
         ) : children}
       </>}
     </header>

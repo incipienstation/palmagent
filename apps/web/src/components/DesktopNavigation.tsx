@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { Gamepad2, PanelLeftClose, PanelLeftOpen, Settings, SquarePen, type LucideIcon } from "lucide-react";
 import { NavigationList } from "./NavigationSection";
 import { cn } from "../lib/utils";
-import { Button } from "./ui/button";
+import { IconButton } from "./ui/button";
 import { ScrollArea } from "./ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
@@ -23,11 +23,11 @@ export function NavigationPanel({ children, onCancel }: { children: ReactNode; o
 function RailButton({ label, icon: Icon, active, attention, onClick }: Destination) {
   return <Tooltip>
     <TooltipTrigger asChild>
-      <Button variant={active ? "selected" : "ghost"} size="icon-lg" className="relative rounded-xl" onClick={onClick}
+      <IconButton variant={active ? "selected" : "ghost"} shape="control" className="relative" onClick={onClick}
         aria-label={label} aria-current={active ? "page" : undefined} aria-description={attention ? "Tasks need attention" : undefined}>
         <Icon />
         {attention && <span className="absolute top-1 right-1 size-2 rounded-full bg-warning" />}
-      </Button>
+      </IconButton>
     </TooltipTrigger>
     <TooltipContent side="right">{label}</TooltipContent>
   </Tooltip>;
@@ -43,8 +43,8 @@ export function DesktopNavigation({ destinations, logo, expanded, toggleRef, set
   const collapsed = children && !expanded;
   const label = expanded ? "Collapse navigation" : "Open navigation";
   const ToggleIcon = expanded ? PanelLeftClose : PanelLeftOpen;
-  const toggle = <Button ref={toggleRef} variant="ghost" size="icon" className="rounded-xl" aria-label={label}
-    title={label} aria-expanded={expanded} onClick={onToggle}><ToggleIcon className="size-4.5" /></Button>;
+  const toggle = <IconButton ref={toggleRef} size="default" shape="control" aria-label={label}
+    title={label} aria-expanded={expanded} onClick={onToggle}><ToggleIcon /></IconButton>;
   return <aside data-pds-density="compact" data-app-navigation aria-label="Space navigation"
     className={cn("group/dock flex h-full shrink-0 bg-card/60 pt-[var(--safe-top)] pb-[var(--safe-bottom)]", panel && "w-72 border-r lg:w-84")}>
     <div className="flex w-14 shrink-0 flex-col items-center border-r">
@@ -55,15 +55,15 @@ export function DesktopNavigation({ destinations, logo, expanded, toggleRef, set
           {onArcade && <RailButton label="Arcade" icon={Gamepad2} active={false} onClick={onArcade} />}
         </nav></Stack>
       </ScrollArea>
-      <Button ref={settingsRef} variant="ghost" size="icon-lg" className="my-2 rounded-xl" title="Settings" aria-label="Settings"
-        onClick={event => onSettings(event.currentTarget)}><Settings /></Button>
+      <IconButton ref={settingsRef} shape="control" className="my-2" title="Settings" aria-label="Settings"
+        onClick={event => onSettings(event.currentTarget)}><Settings /></IconButton>
     </div>
     {panel && <div className="flex min-w-0 flex-1 flex-col">
       <Inline gap="related" className="h-14 shrink-0 pr-2 pl-4">
         <Text variant="reading" weight="semibold" lines={1} className="flex-1">{title}</Text>
-        {newAction && <Button variant="ghost" size="icon" className="rounded-xl"
+        {newAction && <IconButton size="default" shape="control"
           aria-label={newAction.label} title={newAction.label}
-          onClick={newAction.onClick}><SquarePen className="size-4.5" /></Button>}
+          onClick={newAction.onClick}><SquarePen /></IconButton>}
         {toggle}
       </Inline>
       {panel}

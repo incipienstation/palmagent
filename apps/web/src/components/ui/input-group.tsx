@@ -1,4 +1,5 @@
-import { controlSize, controlState, motion, radius, typeStyle } from "@/design-system/tokens/foundations";
+import { fieldFrame, fieldText } from "@/design-system/controls";
+import { controlSize, controlState, motion, typeStyle } from "@/design-system/tokens/foundations";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -6,7 +7,8 @@ import { cn } from "@/lib/utils";
 // controls visual order without remounting the textarea when focus changes.
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="input-group" role="group" className={cn(
-    radius.control, motion.feedback, "flex min-w-0 flex-wrap items-center border border-transparent bg-input/50 transition-[color,box-shadow] has-[[data-slot=input-group-control]:focus-visible]:control-focus",
+    fieldFrame, motion.feedback, "flex flex-wrap items-center transition-[border-color,box-shadow] has-[[data-slot=input-group-control]:focus-visible]:control-focus",
+    "has-[[data-slot=input-group-control][aria-invalid=true]]:border-destructive",
     className,
   )} {...props} />;
 }
@@ -26,7 +28,7 @@ function InputGroupAddon({ align = "inline-start", className, ...props }: React.
 
 const InputGroupInput = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, ...props }, ref) => <input ref={ref} data-slot="input-group-control" className={cn(
-    controlSize.button, typeStyle.reading, controlState.feedback, "min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none",
+    controlSize.target, fieldText, controlState.feedback, "flex-1 border-0 bg-transparent outline-none [&::-webkit-search-cancel-button]:appearance-none",
     className,
   )} {...props} />,
 );

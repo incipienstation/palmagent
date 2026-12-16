@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { NavigationGestureProvider } from "../NavigationGestureProvider";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Switch } from "../components/ui/switch";
 import { Inline, Stack, Text } from "./primitives/layout";
 import { cn } from "../lib/utils";
@@ -17,7 +17,7 @@ export function Choice<const T extends string>({ label, options, value, change }
       if (match) change(match);
     }}>
       <SelectTrigger aria-label={label} className="w-fit min-w-36 max-w-full"><SelectValue /></SelectTrigger>
-      <SelectContent>{options.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
+      <SelectContent><SelectGroup>{options.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectGroup></SelectContent>
     </Select>
   </Inline>;
 }

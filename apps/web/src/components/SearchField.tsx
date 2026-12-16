@@ -1,7 +1,9 @@
+import { Icon } from "@/design-system/primitives/layout";
+import { controlSize, radius, spacing } from "@/design-system/tokens/foundations";
 import type { RefObject } from "react";
 import { CircleX, Search } from "lucide-react";
 import { cn } from "../lib/utils";
-import { Button } from "./ui/button";
+import { IconButton } from "./ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
 
 export type SearchFieldProps = {
@@ -16,10 +18,11 @@ export type SearchFieldProps = {
 export function SearchField({ inputRef, label, clearLabel, placeholder, value, onChange, compact, shortcut, className }: SearchFieldProps & {
   compact?: boolean; shortcut?: boolean; className?: string;
 }) {
-  return <InputGroup className={cn("flex-nowrap gap-2", compact ? "rounded-xl pr-2 pl-2.5" : "h-12 rounded-full pr-1 pl-4", className)}
+  return <InputGroup className={cn("flex-nowrap", spacing.compact,
+    compact ? cn(controlSize.large, "pr-1 pl-2.5") : cn(radius.pill, "min-h-12 pr-1 pl-4"), className)}
     onClick={() => inputRef.current?.focus()}>
     <InputGroupInput data-blur-on-dismiss ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
-      onChange={event => onChange(event.target.value)} className={compact ? "h-9 text-sm" : undefined}
+      onChange={event => onChange(event.target.value)} className={compact ? undefined : "text-base"}
       inputMode="search" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
       aria-keyshortcuts={shortcut ? "Control+k Meta+k" : undefined}
       onKeyDown={event => {
@@ -30,12 +33,12 @@ export function SearchField({ inputRef, label, clearLabel, placeholder, value, o
           inputRef.current?.blur();
         }
       }} />
-    <InputGroupAddon className="text-muted-foreground"><Search aria-hidden="true" className={compact ? "size-4" : "size-5"} /></InputGroupAddon>
+    <InputGroupAddon><Icon icon={Search} tone="muted" size={compact ? "inline" : "row"} /></InputGroupAddon>
     {value ? <InputGroupAddon align="inline-end">
-      <Button type="button" variant="ghost" size={compact ? "icon-sm" : "icon-lg"} aria-label={clearLabel}
+      <IconButton size={compact ? "sm" : "lg"} aria-label={clearLabel}
         onPointerDown={event => event.preventDefault()} onClick={() => { onChange(""); inputRef.current?.focus(); }}>
         <CircleX />
-      </Button>
+      </IconButton>
     </InputGroupAddon> : shortcut && <InputGroupAddon align="inline-end" className="hidden text-xs text-muted-foreground lg:flex">
       <kbd>{/Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>
     </InputGroupAddon>}

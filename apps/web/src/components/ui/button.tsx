@@ -1,13 +1,14 @@
+import { control } from "@/design-system/controls";
 import * as React from "react";
 import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
-import { controlSize, controlState, elevation, indicator, motion, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { controlSize, elevation, indicator, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 
 // Desktop sizes share a scale. Touch devices expand the targets in layout.css.
 const buttonVariants = cva(
-  cn(controlState.focus, motion.feedback, controlState.feedback, controlState.invalid, radius.control, typeStyle.control, "group/button inline-flex shrink-0 items-center justify-center gap-1.5 border border-transparent bg-clip-padding whitespace-nowrap transition-colors select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--pds-icon-inline) motion-reduce:transition-none motion-reduce:active:translate-y-0"),
+  cn(control, radius.control, typeStyle.control, "group/button inline-flex shrink-0 items-center justify-center gap-(--pds-space-compact) border border-transparent bg-clip-padding whitespace-nowrap select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--pds-icon-inline) motion-reduce:transition-none motion-reduce:active:translate-y-0"),
   {
     variants: {
       variant: {
@@ -30,9 +31,10 @@ const buttonVariants = cva(
         lg: cn(controlSize.large, "px-4"),
         icon: controlSize.icon,
         "icon-lg": cn(controlSize.touch, radius.pill, "p-0 [&_svg:not([class*='size-'])]:size-(--pds-icon-row)"),
-        "icon-xs": "size-(--pds-control-compact) [&_svg:not([class*='size-'])]:size-3",
+        "icon-xs": cn(controlSize.compactIcon, "[&_svg:not([class*='size-'])]:size-3"),
         "icon-sm": cn(controlSize.compactIcon, radius.pill, typeStyle.caption),
       },
+      shape: { control: radius.control, pill: radius.pill },
     },
     defaultVariants: {
       variant: "default",
@@ -45,11 +47,11 @@ const buttonVariants = cva(
 const Button = React.forwardRef<
   HTMLButtonElement,
   React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean }
->(({ className, variant = "default", size = "default", asChild = false, ...props }, ref) => {
+>(({ className, variant = "default", size = "default", shape, asChild = false, ...props }, ref) => {
   const Comp = asChild ? Slot.Root : "button";
   return (
     <Comp ref={ref} data-slot="button" data-variant={variant} data-size={size} className={cn(
-      buttonVariants({ variant, size }),
+      buttonVariants({ variant, size, shape }),
       variant === "selected" && (size?.startsWith("icon") ? indicator.line : indicator.edge),
       className,
     )} {...props} />
@@ -57,8 +59,13 @@ const Button = React.forwardRef<
 });
 Button.displayName = "Button";
 
-function IconButton(props: Omit<React.ComponentProps<typeof Button>, "size"> & { "aria-label": string }) {
-  return <Button type="button" variant="ghost" size="icon-lg" {...props} />;
+const iconSizes = { xs: "icon-xs", sm: "icon-sm", default: "icon", lg: "icon-lg" } as const;
+
+function IconButton({ size = "lg", ...props }: Omit<React.ComponentProps<typeof Button>, "size"> & {
+  "aria-label": string;
+  size?: keyof typeof iconSizes;
+}) {
+  return <Button type="button" variant="ghost" size={iconSizes[size]} shape="pill" {...props} />;
 }
 
 export { Button, IconButton, buttonVariants };

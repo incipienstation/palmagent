@@ -2,19 +2,19 @@ import { useLayoutEffect, useRef } from "react";
 import { Folder, LayoutGrid, ListTodo, Sparkles, type LucideIcon } from "lucide-react";
 import { navigate, type Route } from "../router";
 import { useToastObstacle } from "../hooks/useToastObstacle";
-import { Button } from "./ui/button";
+import { IconButton } from "./ui/button";
 
 function Destination({ label, icon: Icon, active, attention, expanded, onClick, title = label }: {
   label: string; icon: LucideIcon; active: boolean; attention?: boolean; title?: string; expanded?: boolean;
   onClick: (element: HTMLButtonElement) => void;
 }) {
-  return <Button type="button" variant={active ? "selected" : "ghost"} size="icon-lg"
-    className="relative w-16 max-w-full rounded-full" title={title} aria-label={label}
+  return <IconButton variant={active ? "selected" : "ghost"}
+    className="relative w-16 max-w-full" title={title} aria-label={label}
     aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : "dialog"} aria-current={active ? "page" : undefined} aria-description={attention ? "Tasks need attention" : undefined}
     onClick={event => onClick(event.currentTarget)}>
-    <Icon className="size-[22px]" strokeWidth={active ? 2.5 : 2} />
+    <Icon strokeWidth={active ? 2.5 : 2} />
     {attention && <span className="absolute top-1.5 left-[calc(50%+9px)] size-2 rounded-full bg-warning" />}
-  </Button>;
+  </IconButton>;
 }
 
 export function MobileNavigation({ route, pinky, attention, open, onOpen }: {

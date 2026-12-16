@@ -36,7 +36,6 @@ import { Button } from "../components/ui/button";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle, DrawerDescription } from "../components/ui/drawer";
 import { Alert } from "../components/ui/alert";
 import { Badge } from "../components/ui/badge";
-import { FieldDescription } from "../components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { SettingsSwitchRow } from "../components/SettingsLayout";
 
@@ -275,10 +274,9 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     settings: { agent, catalog, model,
       onModelChange: setModel,
       effort, onEffortChange: setEffort, permission, onPermissionChange: setPermission,
-      children: isGit && <SettingsSwitchRow label="Isolated worktree" id="dispatch-isolation" aria-describedby="dispatch-isolation-description"
-        disabled={locked} checked={isolate} onCheckedChange={setIsolate}>
-        <FieldDescription id="dispatch-isolation-description">Run in a separate branch and worktree.</FieldDescription>
-      </SettingsSwitchRow> },
+      children: isGit && <SettingsSwitchRow label="Isolated worktree" id="dispatch-isolation"
+        disabled={locked} checked={isolate} onCheckedChange={setIsolate}
+        description="Run in a separate branch and worktree." /> },
   };
   const workspace = <div className="flex min-h-11 max-w-full min-w-0 items-center gap-2">
     {!pinky && <Select value={submission?.request.repoId ?? repoId} disabled={locked || !loaded || att.preparing} onValueChange={value => {

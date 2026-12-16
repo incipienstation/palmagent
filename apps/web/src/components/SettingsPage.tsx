@@ -5,7 +5,6 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Activity, ArrowUpCircle, UsersRound, Sparkles, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { FieldDescription } from "@/components/ui/field";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SelectItem } from "@/components/ui/select";
 import { Pending } from "@/components/ui/spinner";
@@ -109,20 +108,16 @@ function SettingsPanels({ section, link }: {
         <SettingsGroup label="Experimental">
           <SettingsCard divided>
             <SettingsSwitchRow icon={Sparkles} label="Pinky" id={pinkyId}
-              checked={pinky} onCheckedChange={setPinky} aria-describedby={pinkyId + "-description"}>
-              <FieldDescription id={pinkyId + "-description"}>A room for project reminders and agent threads.</FieldDescription>
-            </SettingsSwitchRow>
+              checked={pinky} onCheckedChange={setPinky}
+              description="A room for project reminders and agent threads." />
             <SettingsSwitchRow icon={Gamepad2} label="Arcade mode" id={arcadeId}
-              checked={enabled} onCheckedChange={setEnabled} aria-describedby={arcadeId + "-description"}>
-              <FieldDescription id={arcadeId + "-description"}>Auto-open games</FieldDescription>
-            </SettingsSwitchRow>
+              checked={enabled} onCheckedChange={setEnabled}
+              description="Auto-open games" />
             <SettingsSwitchRow icon={AudioLines} label="Shake to dictate" id={shakeId}
               checked={shake.enabled} disabled={shake.status === "requesting"}
               onCheckedChange={value => void shake.setEnabled(value)}
-              aria-describedby={shakeId + "-description" + (shake.error ? " " + shakeId + "-error" : "")} aria-busy={shake.status === "requesting"}>
-              <FieldDescription id={shakeId + "-description"}>{shake.enabled ? "Shake again to stop dictation." : "Requires motion and microphone access."}</FieldDescription>
-              {shake.error && <p id={shakeId + "-error"} role="status" className="text-xs text-destructive">{shake.error}</p>}
-            </SettingsSwitchRow>
+              description={shake.enabled ? "Shake again to stop dictation." : "Requires motion and microphone access."}
+              error={shake.error} aria-busy={shake.status === "requesting"} />
           </SettingsCard>
         </SettingsGroup>
         <SettingsCard>

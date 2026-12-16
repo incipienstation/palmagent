@@ -1,14 +1,12 @@
 import { usePinkyLanguage } from "../pinky-language";
-import { useId, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
 import { AGENT_KINDS, AGENT_NAMES, permissionAlias, type AgentKind, type ModelCatalogChoice, type PinkyLanguage } from "@palmagent/shared";
 import { DEFAULT_OPTION, DEFAULT_PERMISSION, PERMISSIONS } from "../api";
 import { effortChoices, modelChoices, type AgentCatalog } from "../model-catalog";
 import { SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "./ui/sheet";
 import { Button } from "./ui/button";
-import { FieldGroup } from "./ui/field";
-import { SettingsField, SettingsLabel } from "./SettingsLayout";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { SettingsCard, SettingsField, SettingsSelectRow, SettingsDetail } from "./SettingsLayout";
+import { SelectItem } from "./ui/select";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 
 export function selectablePermission(agent: AgentKind, value: string): string {
@@ -50,8 +48,6 @@ export interface AgentSettingsProps {
   children?: ReactNode;
 }
 
-const row = "grid grid-cols-[5.25rem_minmax(0,1fr)] min-h-11 items-center gap-3 py-0";
-
 type Choice = ModelCatalogChoice & { description?: string; danger?: boolean };
 
 function SettingSelect({ label, value, choices, onChange }: {
@@ -60,23 +56,16 @@ function SettingSelect({ label, value, choices, onChange }: {
   choices: Choice[];
   onChange: (value: string) => void;
 }) {
-  const id = useId();
   const korean = usePinkyLanguage() === "ko";
-  return <SettingsField className={row}>
-    <SettingsLabel htmlFor={id}>{label}</SettingsLabel>
-    <Select value={value} onValueChange={v => v && onChange(v)}>
-      <SelectTrigger id={id} className="min-w-0"><SelectValue /></SelectTrigger>
-      <SelectContent align="end" className="max-w-[var(--radix-select-content-available-width)]">
-        <SelectGroup>{choices.map(choice => {
-          const name = choice.value === DEFAULT_OPTION ? (korean ? "기본값" : "Default") : choice.label;
-          return <SelectItem key={choice.value} value={choice.value} textValue={name}
-            className="wrap-anywhere" description={choice.description}>
-            {name}{choice.danger && <span className="text-destructive"> · {korean ? "높은 위험" : "High risk"}</span>}
-          </SelectItem>;
-        })}</SelectGroup>
-      </SelectContent>
-    </Select>
-  </SettingsField>;
+  return <SettingsSelectRow label={label} align="end" value={value} onValueChange={v => v && onChange(v)}>
+    {choices.map(choice => {
+      const name = choice.value === DEFAULT_OPTION ? (korean ? "기본값" : "Default") : choice.label;
+      return <SelectItem key={choice.value} value={choice.value} textValue={name}
+        className="wrap-anywhere" description={choice.description}>
+        {name}{choice.danger && <span className="text-destructive"> · {korean ? "높은 위험" : "High risk"}</span>}
+      </SelectItem>;
+    })}
+  </SettingsSelectRow>;
 }
 
 export function AgentPicker({ label, agent, onChange }: { label: string; agent: AgentKind; onChange(agent: AgentKind): void }) {
@@ -97,18 +86,18 @@ export function AgentSettings({ agent, onAgentChange, catalog, model, onModelCha
     return { ...option, label: copy[0], description: agent === "claude" && option.value === "plan"
       ? "파일을 변경하지 않고 살펴본 뒤 수정안을 제안합니다." : copy[1] };
   }) : PERMISSIONS[agent];
-  return <FieldGroup className="gap-2">
-    {onAgentChange && <SettingsField className={cn(row, "@max-xs/field-group:grid-cols-1 @max-xs/field-group:gap-2")}>
+  return <SettingsCard divided>
+    {onAgentChange && <SettingsField className="flex-wrap">
       <span>{korean ? "에이전트" : "Agent"}</span>
       <AgentPicker label={korean ? "에이전트" : "Agent"} agent={agent} onChange={onAgentChange} />
     </SettingsField>}
     <SettingSelect label={korean ? "모델" : "Model"} value={model} choices={modelChoices(catalog, model)} onChange={onModelChange} />
     {agent !== "antigravity" && <SettingSelect label={korean ? "추론 강도" : "Effort"} value={effort} choices={effortChoices(catalog, model, effort)} onChange={onEffortChange} />}
     {permission === "managed"
-      ? <SettingsField className={row}><span>{korean ? "권한" : "Permission"}</span><span className="text-sm text-muted-foreground">{korean ? "Codex에서 관리" : "Managed in Codex"}</span></SettingsField>
+      ? <SettingsField><span>{korean ? "권한" : "Permission"}</span><SettingsDetail>{korean ? "Codex에서 관리" : "Managed in Codex"}</SettingsDetail></SettingsField>
       : <SettingSelect label={korean ? "권한" : "Permission"} value={selectablePermission(agent, permission)} choices={permissions} onChange={onPermissionChange} />}
     {children}
-  </FieldGroup>;
+  </SettingsCard>;
 }
 
 export function AgentSettingsSheetContent({ settings, title = "Configure", description, onCloseAutoFocus }: {
