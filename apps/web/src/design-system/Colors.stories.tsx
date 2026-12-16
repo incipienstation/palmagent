@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type CSSProperties } from "react";
 import { PaletteExplorer } from "./Palette";
+import { ColorCurves } from "./ColorCurves";
 import { Switch } from "../components/ui/switch";
 import { StatusBadge } from "../components/chips";
 import { Alert } from "../components/ui/alert";
@@ -65,5 +66,6 @@ function Catalog({ pairs = false }) {
   </div>;
 }
 export const Palette: Story = { render: () => <PaletteExplorer /> };
+export const Curves: Story = { render: () => <ColorCurves /> };
 export const Components: Story = { render: () => <Catalog /> };
 export const Contrast: Story = { render: () => <Catalog pairs /> };

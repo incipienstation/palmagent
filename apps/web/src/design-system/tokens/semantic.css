@@ -9,11 +9,11 @@
   --pds-text-strong: var(--pds-gray-950);
   --pds-text-muted: var(--pds-gray-700);
   --pds-text-faint: var(--pds-gray-600);
-  --pds-border-default: var(--pds-gray-200);
-  --pds-border-input: var(--pds-gray-400);
+  --pds-border-default: var(--pds-gray-100);
+  --pds-border-input: var(--pds-gray-200);
   --pds-fill-switch-off: var(--pds-gray-500);
   --pds-fill-switch-thumb: var(--pds-fill-canvas);
-  --pds-border-question: var(--pds-gray-300);
+  --pds-border-question: var(--pds-gray-200);
   --pds-text-question: var(--pds-gray-800);
 
   /* Actions */
@@ -59,23 +59,23 @@
   color-scheme: dark;
 
   /* Surfaces and text */
-  --pds-fill-surface: var(--pds-gray-100);
-  --pds-fill-elevated: var(--pds-gray-200);
-  --pds-fill-secondary: var(--pds-gray-200);
+  --pds-fill-surface: var(--pds-gray-50);
+  --pds-fill-elevated: var(--pds-gray-100);
+  --pds-fill-secondary: var(--pds-gray-100);
   --pds-text-default: var(--pds-gray-900);
   --pds-text-strong: var(--pds-gray-950);
   --pds-text-muted: var(--pds-gray-700);
   --pds-text-faint: var(--pds-gray-600);
-  --pds-border-default: var(--pds-gray-300);
-  --pds-border-input: var(--pds-gray-400);
+  --pds-border-default: var(--pds-gray-200);
+  --pds-border-input: var(--pds-gray-300);
   --pds-fill-switch-off: var(--pds-gray-500);
   --pds-fill-switch-thumb: var(--pds-slate-950);
-  --pds-border-question: var(--pds-gray-400);
+  --pds-border-question: var(--pds-gray-300);
   --pds-text-question: var(--pds-gray-800);
 
   /* Actions */
   --pds-fill-action-hover: var(--pds-teal-900);
-  --pds-text-danger: var(--pds-red-600);
+  --pds-text-danger: var(--pds-red-700);
   --pds-fill-danger-subtle: var(--pds-red-100);
   --pds-text-on-danger-subtle: var(--pds-red-700);
   --pds-fill-danger-subtle-hover: var(--pds-red-200);
@@ -106,7 +106,7 @@
   --pds-text-on-info-subtle: var(--pds-blue-700);
   --pds-fill-warning-subtle: var(--pds-amber-100);
   --pds-text-on-warning-subtle: var(--pds-amber-700);
-  --pds-icon-connected: var(--pds-green-500);
+  --pds-icon-connected: var(--pds-green-600);
   --pds-text-success: var(--pds-green-700);
   --pds-text-merged: var(--pds-purple-700);
   --pds-text-tool-call: var(--pds-amber-700);
