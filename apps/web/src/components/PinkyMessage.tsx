@@ -94,7 +94,7 @@ function PinkyBubble({ target, text, self, children }: {
     {open && bubble.current && <MessageBackdrop bubble={bubble.current} />}
     {chat?.reply && <PopoverTrigger asChild>
       <IconButton ref={trigger} aria-label={`${label}: ${target.text.slice(0, 80)}`} title={label}
-        className="shrink-0 text-muted-foreground [@media(hover:hover)]:opacity-0 group-hover/reply:opacity-100 group-focus-within/reply:opacity-100 aria-expanded:opacity-100">
+        className="pointer-events-none text-muted-foreground opacity-0 group-hover/reply:pointer-events-auto group-hover/reply:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100">
         <Ellipsis />
       </IconButton>
     </PopoverTrigger>}
@@ -132,12 +132,12 @@ export function PinkyMessage({ self, target, text, parent, children }: {
   if (!chat) return children;
   const branch = target && chat.conversation?.branches.get(target.key);
   const count = branch && branch.root.key === target?.key ? branch.rows.length - 1 : 0;
-  return <div className={cn("group/reply mb-2 flex min-w-0 flex-col items-start", self && "items-end")}>
+  return <div className={cn("mb-2 flex min-w-0 flex-col items-start", self && "items-end")}>
     {parent && !chat.insideReplies && (!branch || branch.root.key !== target?.key) && <button type="button" className="flex max-w-[84%] items-center gap-1 truncate px-2 pb-1 text-xs text-muted-foreground"
       disabled={!chat.openReplies} aria-label={`${ko ? "인용한 메시지 열기" : "Open quoted message"}: ${parent.text.slice(0, 80)}`} onClick={event => chat.openReplies?.(parent, event.currentTarget)}>
       <Reply className="size-3 shrink-0" /><span className="truncate">{parent.text.split("\n", 1)[0]}</span>
     </button>}
-    <div className={cn("flex max-w-[96%] min-w-0 items-end gap-1 sm:max-w-[89%]", self && "flex-row-reverse")}>
+    <div className={cn("group/reply flex max-w-[96%] min-w-0 items-end gap-1 sm:max-w-[89%]", self && "flex-row-reverse")}>
       {target ? <PinkyBubble target={target} text={text} self={self}>{children}</PinkyBubble> :
         <div className={cn(bubbleStyle, !self && "bg-muted px-4 py-2.5")}>{children}</div>}
     </div>

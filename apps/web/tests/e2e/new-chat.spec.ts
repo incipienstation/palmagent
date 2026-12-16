@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { tasks } from "../fixtures.mjs";
 import { captureForReview, assertViewportLocked } from "./_helpers";
-import { installScopedStream, send } from "./_session-stream";
+import { installScopedStream, send, type Harness } from "./_session-stream";
 
 test.use({ serviceWorkers: "block" });
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
@@ -195,6 +195,31 @@ async function mockPinkyHome(page: Page) {
   return home;
 }
 
+test.describe("Pinky with a mouse", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+  test("message actions appear on hover and remain reachable from the bubble", async ({ page }) => {
+    const home = await mockPinkyHome(page);
+    await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+    await page.goto("/#/pinky/" + home.taskId);
+    await expect.poll(() => page.evaluate(id => (window as unknown as Harness).hasScopedStream(id), home.taskId)).toBe(true);
+    await send(page, home.taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
+    const text = "Ready for review";
+    await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", kind: "assistant_text",
+      ts: Date.now(), payload: { text, phase: "final" } } }, 1);
+    const menu = page.getByRole("button", { name: "Message actions: " + text });
+    await expect(menu).toHaveCSS("opacity", "0");
+    const bubble = page.getByText(text, { exact: true });
+    await bubble.hover();
+    await expect(menu).toHaveCSS("opacity", "1");
+    await page.mouse.move(0, 0);
+    await expect(menu).toHaveCSS("opacity", "0");
+    await bubble.hover();
+    await menu.click();
+    await expect(page.getByRole("dialog", { name: "Message actions" })).toBeVisible();
+  });
+});
+
 test("Pinky keeps room and reply drafts across task navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.emulateMedia({ colorScheme: "light" });
@@ -235,6 +260,9 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   await expect(replyPanel).toHaveCount(0);
 
   const bubble = page.getByText(/has been quiet for a week/);
+  const menu = page.getByRole("button", { name: /^Message actions: “Draft release notes/ });
+  await expect(menu).toHaveCSS("opacity", "0");
+  await expect(menu).toHaveCSS("pointer-events", "none");
   await bubble.tap();
   const actions = page.getByRole("dialog", { name: "Message actions" });
   await expect(actions).toHaveCount(0);
@@ -254,8 +282,10 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   await field.fill("What is left to review?");
   await page.getByRole("button", { name: "Cancel reply" }).click();
   await expect(field).toHaveValue(draft);
-  const menu = page.getByRole("button", { name: /^Message actions: “Draft release notes/ });
-  await menu.press("Enter");
+  await field.press("Shift+Tab");
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Enter");
   await expect(actions.getByRole("button", { name: "Reply", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(field).toHaveValue("What is left to review?");
