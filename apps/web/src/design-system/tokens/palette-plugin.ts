@@ -1,7 +1,11 @@
 import plugin from "tailwindcss/plugin";
-import { palette } from "./palette";
+import { palettes } from "./palette.ts";
 
-// Compute at build time. Only opaque sRGB values reach the application.
+// Emit opaque sRGB values for the app and for nested theme previews.
+function variables(palette: typeof palettes.light) {
+  return Object.fromEntries(palette.flat().map(({ name, hex }) => [name, hex]));
+}
+
 export default plugin(({ addBase }) => {
-  addBase({ ":root": Object.fromEntries(palette.flat().map(({ name, hex }) => [name, hex])) });
+  addBase({ ":root, .light": variables(palettes.light), ".dark": variables(palettes.dark) });
 });

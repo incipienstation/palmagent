@@ -52,12 +52,21 @@ Choose **Search all tasks** to include archived tasks. Returning to the sidebar
 keeps your search and reading position. With the search cleared, **All tasks**
 opens your usual list with its own filters.
 
-On a phone, the navigation drawer shows **Needs you** above pins and recent
-tasks, including questions and approvals from older chats.
+## Switch views on a phone
+
+Use the bottom bar to switch between **Tasks**, **Pinky** (when enabled) and
+**Spaces**. Return to a tab to pick up where you left off. Tap **Tasks** in a
+conversation or **Spaces** inside a Space to return to its list. A dot on
+**Tasks** means a task needs your response.
+
+Tap the grid icon or swipe from the left edge to open the navigation drawer.
+It shows **Needs you** above pins and recent tasks, including questions and
+approvals from older chats. You can also open Routines, Terminals, Agents
+and Settings there.
 
 ## Spaces
 
-On a phone, open **Tasks** and choose **Status** or **Space** below the list.
+On a phone, open **Tasks** and choose **Status** or **Space** above the list.
 Both views show **Pinned** first in your saved pin order. Each task appears once.
 Status groups the remaining tasks by state, starting with **Needs input** and
 **Needs approval**. Each row shows the task title and Space. Space view groups
@@ -273,14 +282,18 @@ When several tasks need a decision, a single check-in links up to three of them.
 Pinky spaces project suggestions at least an hour apart. Toggle **⋯ → Project check-ins**
 in your main chat to pause or resume suggestions for that room. Scheduled reminders still arrive.
 
-To try **Pinky Brain** in a new or main chat, open **⋯ → Pinky Brain**. Choose **Use chat account**
-to follow the current Codex or Claude account and model, or select a local CLI login separately.
-This device setting starts off. For text messages, the chosen Brain receives recent conversation
-context and can look up Space and task titles, save reminders and remember your reply language.
-The chat’s coding account handles delegated work with its current permissions. You can keep
-chatting while it runs. If the worker needs approval or clarification it stops and reports the
-blocker. Changing the selection affects future messages. Choose **Off** to return to the usual
-chat path. Attachments, skills and slash commands always use that path.
+**Pinky Brain** handles every new chat message, including in existing conversations. It uses
+the chat’s Codex or Claude account and model by default. Open **⋯ → Pinky Brain** to choose
+a separate local CLI login on this device. With Antigravity as the coding agent, select a
+local Codex or Claude login for Brain. Existing local login choices carry over. A previous
+**Off** setting becomes **Use chat account**. There is no need to restart the conversation.
+
+Brain receives recent messages, can look up Space and task titles, and can save reminders
+and reply language preferences. It sees the names of attachments and selected skills.
+When it delegates, the chat’s coding agent receives the original inputs and works with
+the permissions in effect when you sent the request. You can keep chatting while it runs.
+If the worker needs approval or clarification it stops and reports the blocker. Switching
+accounts affects future requests.
 
 For Codex, Pinky starts a temporary thread for each turn. New turns stay out of the
 saved Codex session list. Older sessions already saved by Codex remain there. Pinky

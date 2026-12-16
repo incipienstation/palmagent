@@ -47,6 +47,9 @@ import { attachmentUrl, projectConversation } from "@palmagent/shared";
 import { ApprovalCard, ApprovalRequest, type ApprovalControls } from "./ApprovalCard";
 import { payload } from "../transcript";
 import type { TaskHistoryControls } from "../task-history-state";
+import { shouldResumeReading } from "../navigation";
+import { desktopQuery } from "../router";
+import { queryClient, taskHistoryKey } from "../task-history-query";
 import { useHistoryPrefetch } from "../hooks/useHistoryPrefetch";
 
 // Kind → foreground token (dual-theme; no inline hex). assistant prose floats in
@@ -347,6 +350,14 @@ function activityRowKey(activity: Activity, historyFloor?: number): string {
   return `activity-${stableMember ?? activity.key}`;
 }
 
+type ReadingPosition = { state: StateSnapshot; following: boolean; first: number };
+// A position belongs to the same cached history and expires with it.
+const mobilePositions = new WeakMap<object, ReadingPosition>();
+function cachedHistory(taskId?: string) {
+  if (!taskId || matchMedia(desktopQuery).matches) return;
+  return queryClient.getQueryCache().find({ queryKey: taskHistoryKey(taskId), exact: true });
+}
+
 // Keep the existing Radix viewport/scrollbar, with Virtuoso measuring dynamic
 // rows inside it. Whole-message page boundaries keep existing row keys stable.
 function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled, toggle, toggleStep, toggleActivity, following, onFollowingChange, delivery, ...context }: {
@@ -367,8 +378,11 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     const first = rows.find(row => row.type !== "prompt");
     return first?.type === "message" && first.item.kind === "assistant_text" && first.item.text.length > 4000 ? 80 : undefined;
   });
-  const saved = useRef(readUpdateSnapshot<{ state: StateSnapshot; following: boolean; first: number }>(`scroll:${location.hash}`));
-  const initialized = useRef(!!saved.current);
+  const [saved] = useState(() => {
+    const history = shouldResumeReading() && cachedHistory(taskId);
+    return readUpdateSnapshot<ReadingPosition>(`scroll:${location.hash}`) ?? (history ? mobilePositions.get(history) : undefined);
+  });
+  const initialized = useRef(!!saved);
   const [positioned, setPositioned] = useState(false);
   const [showJump, setShowJump] = useState(false);
   const approvalIndex = rows.findIndex(row => row.type === "approval");
@@ -392,12 +406,20 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     }, 200);
   }, []);
   const jumpButton = useRef<HTMLButtonElement>(null);
-  useUpdateSnapshot(`scroll:${location.hash}`, () => {
+  const snapshot = useCallback(() => {
     let state: StateSnapshot | undefined;
     virtuoso.current?.getState((value) => { state = value; });
     return state ? { state, following: following.current, first: indexing.current.first } : undefined;
-  });
-  useLayoutEffect(() => { if (saved.current) following.current = saved.current.following; }, [following]);
+  }, [following]);
+  useUpdateSnapshot(`scroll:${location.hash}`, snapshot);
+  useLayoutEffect(() => { if (saved) following.current = saved.following; }, [following, saved]);
+  useLayoutEffect(() => () => {
+    const history = cachedHistory(taskId);
+    if (!history) return;
+    const position = !following.current && snapshot();
+    if (position) mobilePositions.set(history, position);
+    else mobilePositions.delete(history);
+  }, [taskId, following, snapshot]);
 
   const restoring = useRef(false);
   const viewport = useRef<HTMLElement | null>(null);
@@ -548,7 +570,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     observer.observe(el);
     return () => observer.disconnect();
   }, [followBottom]);
-  const indexing = useRef({ rows, first: saved.current?.first ?? 1_000_000_000 });
+  const indexing = useRef({ rows, first: saved?.first ?? 1_000_000_000 });
   const previous = indexing.current;
   if (rows !== previous.rows) {
     if (rows[0].seq < previous.rows[0].seq) {
@@ -610,7 +632,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     itemSize={rowSize}
     defaultItemHeight={initialItemHeight}
     skipAnimationFrameInResizeObserver
-    {...(saved.current ? { restoreStateFrom: saved.current.state } : { initialTopMostItemIndex: { index: "LAST" as const, align: "end" as const } })}
+    {...(saved ? { restoreStateFrom: saved.state } : { initialTopMostItemIndex: { index: "LAST" as const, align: "end" as const } })}
     followOutput={false}
     totalListHeightChanged={followBottom}
     atBottomThreshold={80}

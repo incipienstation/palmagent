@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { ArrowUp, ListPlus, Loader2, Square } from "lucide-react";
 import { useSendShortcut } from "../SendShortcutProvider";
-import { useKeyboardDismiss } from "../hooks/useKeyboardDismiss";
 import { useFadingPlaceholder } from "../hooks/useFadingPlaceholder";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
@@ -27,7 +26,6 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
   const composing = externalComposing ?? localComposing;
   const { shortcut } = useSendShortcut();
   const hint = useFadingPlaceholder(placeholder, value.length === 0 && !compactVoice);
-  useKeyboardDismiss(textarea);
   useLayoutEffect(() => {
     const el = textarea.current;
     if (!el || compactVoice) return;
@@ -66,7 +64,7 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
   }, [value, expanded, compactVoice]);
 
   return <div className="composer-entry relative order-1 basis-full" hidden={compactVoice}>
-    <InputGroupTextarea {...props} ref={textarea} value={value} rows={1}
+    <InputGroupTextarea data-blur-on-dismiss {...props} ref={textarea} value={value} rows={1}
       aria-keyshortcuts={shortcut === "enter" ? "Enter Meta+Enter Control+Enter" : "Meta+Enter Control+Enter"}
       onCompositionStart={() => { composing.current = true; }}
       onCompositionEnd={() => { composing.current = false; }}

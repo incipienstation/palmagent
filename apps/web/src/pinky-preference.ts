@@ -13,13 +13,14 @@ export function usePinkyPreference(): [boolean, (enabled: boolean) => void] {
 }
 
 const brainKey = "pref:pinky-brain";
-type Selection = "off" | "chat" | "codex" | "claude";
+type Selection = NonNullable<import("@palmagent/shared").PinkyDevice["brain"]>;
 function savedBrain(): Selection {
   try {
     const value = localStorage.getItem(brainKey);
     if (value === "chat" || value === "codex" || value === "claude") return value;
+    if (value === "off") localStorage.removeItem(brainKey);
   } catch { /* Storage can be unavailable on this device. */ }
-  return "off";
+  return "chat";
 }
 
 export function usePinkyBrain(): [Selection, (selection: Selection) => void] {
@@ -31,6 +32,5 @@ export function usePinkyBrain(): [Selection, (selection: Selection) => void] {
 }
 
 export function selectedBrain() {
-  const selection = peekActionState<Selection>(brainKey) ?? savedBrain();
-  return selection === "off" ? undefined : selection;
+  return peekActionState<Selection>(brainKey) ?? savedBrain();
 }

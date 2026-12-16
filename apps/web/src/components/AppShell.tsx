@@ -1,12 +1,11 @@
 import { Spinner } from "@/components/ui/spinner";
 import type { ReactNode } from "react";
-import { ChevronLeft, Menu } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 
 import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ConnState } from "../hooks/useInbox";
 import { goBack } from "../router";
-import { useAppNavigation } from "./AppNavigation";
 import { useUpdateFeedback } from "./UpdateFeedback";
 
 export function AppShell({
@@ -29,6 +28,7 @@ export function AppBar({
   onBack,
   conn,
   conversation,
+  subtitle,
   transparent,
   compactHeader,
   className,
@@ -42,6 +42,7 @@ export function AppBar({
   conn?: ConnState;
   /** Minimal navigation and task actions over a scrolling conversation. */
   conversation?: boolean;
+  subtitle?: ReactNode;
   /** Static translucent header that overlays its view content. */
   transparent?: boolean;
   /** Let the header action replace the visible title on narrow views. */
@@ -49,10 +50,8 @@ export function AppBar({
   className?: string;
   children?: ReactNode;
 }) {
-  const navigation = useAppNavigation();
   const floating = conversation || transparent;
   const floatingButton = "pointer-events-auto relative z-10 touch-pan-y border-border bg-card/85 backdrop-blur-md";
-  const menu = navigation && <IconButton className={cn(navigation.desktop && "hidden", floating && floatingButton)} aria-label="Open navigation" onClick={(event) => navigation.openNavigation(event.currentTarget)}><Menu /></IconButton>;
   return (
     <header
       className={cn("sticky top-0 z-10 flex items-center gap-2 px-3 pt-[calc(10px+var(--safe-top))] pb-2.5", floating ? "isolate justify-between pointer-events-none" : "bg-background/95 backdrop-blur-md md:px-4 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[var(--safe-top)] before:bg-background before:content-['']", className)}
@@ -60,18 +59,19 @@ export function AppBar({
     >
       {floating && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[calc(96px+var(--safe-top))] bg-linear-to-b from-background/70 via-background/35 to-transparent" />}
       {conversation ? <>
-        {menu}
-        <h1 className="sr-only">{title}</h1>
+        <IconButton className={cn(floatingButton, "md:hidden")} onClick={onBack ?? goBack} aria-label={backLabel}><ChevronLeft /></IconButton>
+        <div className="relative z-10 flex h-11 min-w-0 max-w-fit flex-col justify-center rounded-full border border-border bg-card/90 px-3 backdrop-blur-md md:sr-only">
+          <h1 className="truncate text-sm font-semibold leading-tight text-strong">{title}</h1>
+          {subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">{subtitle}</div>}
+        </div>
         {children && <div role="group" aria-label="Header actions" className="relative z-10 ml-auto inline-flex shrink-0 items-center rounded-full border border-border bg-card/85 backdrop-blur-md pointer-events-auto [&_button]:touch-pan-y">{children}</div>}
         {conn && <ReconnectStatus conn={conn} visuallyHidden />}
       </> : compactHeader ? <>
         {back && <IconButton className={floatingButton} onClick={onBack ?? (() => goBack())} aria-label={backLabel}><ChevronLeft /></IconButton>}
         <h1 className="sr-only">{title}</h1>
         {children && <div role="group" aria-label="Header actions" className="relative z-10 inline-flex min-w-0 flex-1 items-center rounded-full border border-border bg-card/85 backdrop-blur-md pointer-events-auto [&_button]:touch-pan-y">{children}</div>}
-        {menu}
         {conn && <ReconnectStatus conn={conn} visuallyHidden />}
       </> : <>
-        {!back && menu}
         {back && (
           <IconButton className={cn("-ml-1.5", floating && floatingButton)} onClick={onBack ?? (() => goBack())} aria-label={backLabel}>
             <ChevronLeft />
@@ -81,17 +81,11 @@ export function AppBar({
           <span className="min-w-0 truncate">{title}</span>
           {conn && <ReconnectStatus conn={conn} />}
         </h1>
-        {back && children && menu ? (
-          <div role="group" aria-label="Header actions" className="-my-px inline-flex shrink-0 items-center rounded-full border border-border bg-card/90 backdrop-blur-md pointer-events-auto [&_button]:touch-pan-y">
+        {back && children ? (
+          <div role="group" aria-label="Header actions" className="-my-px inline-flex shrink-0 items-center gap-0 rounded-full border border-border bg-card/90 backdrop-blur-md pointer-events-auto">
             {children}
-            {menu}
           </div>
-        ) : (
-          <>
-            {children}
-            {back && menu}
-          </>
-        )}
+        ) : children}
       </>}
     </header>
   );
