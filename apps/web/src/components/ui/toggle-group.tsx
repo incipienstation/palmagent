@@ -204,17 +204,17 @@ function SlidingToggleGroup<T extends string>({
         endDrag(false);
       }}
       className={cn(
-        "relative inline-grid auto-cols-fr grid-flow-col items-stretch rounded-xl bg-border p-1 select-none touch-pan-y dark:bg-background/80",
+        "relative inline-grid auto-cols-fr grid-flow-col items-stretch nested-surface bg-border select-none touch-pan-y dark:bg-background/80",
         disabled && "opacity-40",
         className,
       )}
       {...props}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-1">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-(--pds-inset)">
         <div
           data-slot="toggle-group-thumb"
           className={cn(
-            radius.small, "selection-line h-full bg-background shadow-xs ring-1 ring-border/60 dark:bg-secondary dark:ring-input/80",
+            radius.nested, "selection-line h-full bg-background shadow-xs ring-1 ring-border/60 dark:bg-secondary dark:ring-input/80",
             dragIndex === null && cn(motion.slide, "motion-safe:transition-transform"),
           )}
           style={{
@@ -230,7 +230,7 @@ function SlidingToggleGroup<T extends string>({
           data-slot="toggle-group-item"
           data-variant="sliding"
           className={cn(
-            radius.small, spacing.inset, typeStyle.control, controlSize.compact, controlState.inset, motion.feedback,
+            radius.nested, spacing.inset, typeStyle.control, controlSize.compact, controlState.inset, motion.feedback,
             "relative z-10 flex items-center justify-center whitespace-nowrap transition-colors disabled:pointer-events-none",
             visualIndex === index ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
           )}

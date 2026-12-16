@@ -432,11 +432,30 @@ The static build fails if a registered page is missing.
 ### Using PDS in the app
 
 [Foundations](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
-shows how roles work together. The [layout tokens](src/design-system/tokens/layout.css)
-define dimensions, density overrides, motion, shadows and focus indicators.
-The [role map](src/design-system/tokens/foundations.ts) combines these values
-with the rem-based type scale. Pass complete role classes to `cn()` and place
-local overrides last.
+shows how the same roles work together in the app and Storybook.
+
+1. Set the type base, ratio, spacing unit, corner multiplier, timing and
+   touch minimum in [the foundation configuration](src/design-system/tokens/scales.ts).
+   The [Tailwind plugin](src/design-system/tokens/scale-plugin.ts) emits the
+   generated scales during both builds. Lengths use rem.
+2. Map scale steps to [layout tokens](src/design-system/tokens/layout.css).
+   The [role map](src/design-system/tokens/foundations.ts) supplies complete
+   utilities to primitives and components. Pass local overrides last to `cn()`.
+3. Compose product patterns from those components. Keep product data and actions
+   in the calling screen.
+
+The default type scale starts at 14px, advances by a factor of 1.2 for headings
+and rounds line heights to a 4px grid. Use `reading` for 16px settings labels.
+Editable fields use that larger size on touch devices. Try the ratio slider in
+[Typography](https://pds.palmagent.dev/?path=/story/pds-foundations--typography)
+to compare your own text at different scales.
+
+[Radius](https://pds.palmagent.dev/?path=/story/pds-foundations--radius)
+has four finite steps (4, 8, 12 and 28px) and a pill shape. Use
+`nested-surface` on a group and `radius.nested` on its inset children.
+The group owns both padding and the outer radius. Override `--pds-inset` or
+`--pds-outer` on that group so the inner radius follows automatically.
+The default menu has a 12px curve, 4px padding and an 8px inner curve.
 
 | Decision | Roles | Example |
 | --- | --- | --- |
@@ -444,7 +463,7 @@ local overrides last.
 | Spacing and radius | `spacing`, `radius` | Use `spacing.row` between an icon and label, `radius.control` on a field. |
 | Icons and targets | `iconSize`, `controlSize` | Pair a row glyph with a separate touch target. Use `target` for controls that grow with their label. |
 | [Density](https://pds.palmagent.dev/?path=/story/pds-foundations--density) | `density` prop | Set it once on the parent to change the item gap, inset, padding, icon and minimum height. |
-| [Motion](https://pds.palmagent.dev/?path=/story/pds-foundations--motion) | `motion` | Pair `feedback` with a color transition, `slide` with movement and `reveal` with a menu animation. Durations follow reduced motion preferences. |
+| [Motion](https://pds.palmagent.dev/?path=/story/pds-foundations--motion) | `motion` | Pair `feedback` with a color transition, `slide` with movement, `reveal` with a menu animation and `panel` with large drawer movements. Durations follow reduced motion preferences. |
 | Elevation | `elevation` | Use `raised` for a floating control, `overlay` for a menu and `panel` for a dialog. |
 | Interaction | `controlState`, `indicator` | Keep keyboard focus visible on selected controls. Use inset focus inside a clipping parent. |
 
@@ -458,16 +477,22 @@ Use `Text` and `Icon` for shared roles. `Item` arranges a label with optional
 start and end content, a secondary description and a value. Its host supplies
 the interaction and accessible name. Keep interactive siblings outside buttons.
 
-Set density on a list or surface. Compact desktop rows start at 36px, default
-rows at 44px and comfortable settings rows at 52px with the default text scale.
-Compact rows retain a 44px minimum on touch devices. Content can increase
-the height. Try duplicate titles and keyboard search in the
+Fixed desktop actions use 28, 32 and 36px heights. Choose a density for
+variable-height rows on their parent list or surface. Compact and default
+rows start at 28 and 32px. Both have a 44px minimum on touch devices.
+Comfortable settings rows start at 52px. Padding, wrapped text and
+descriptions can increase the height. Try duplicate titles and keyboard search in the
 [session sidebar](https://pds.palmagent.dev/?path=/story/pds-patterns--sidebar).
+
+Shadow depth describes a surface. Stacking follows the layer tokens.
+Menus, dialogs and drawers share a portal layer so a picker inside an open
+dialog can appear above it. Toasts and tooltips have higher layers.
+Try the nested picker in [Elevation](https://pds.palmagent.dev/?path=/story/pds-foundations--elevation).
 
 Shared controls live in `src/components/ui`. Product screens supply content
 and behavior through patterns such as `NavigationEntry` and `SettingsSwitchRow`.
 Pass the description to the row so the pattern can lay out both lines.
-Keep labels on the body style across [Settings](https://pds.palmagent.dev/?path=/story/pds-patterns--settings)
+Keep labels on the reading style across [Settings](https://pds.palmagent.dev/?path=/story/pds-patterns--settings)
 actions, selects and switches. Let long values wrap and rows grow with text size.
 
 [Control states](https://pds.palmagent.dev/?path=/story/pds-components--states)
