@@ -5,6 +5,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Field, FieldContent, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "./ui/select";
 import { Switch } from "./ui/switch";
+import { controlSize, iconSize, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
@@ -12,26 +13,28 @@ export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
 }) {
   return <header className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-3 pt-[var(--safe-top)]">
     <IconButton aria-label={backLabel} onClick={onBack}><ArrowLeft /></IconButton>
-    <DialogTitle ref={titleRef} tabIndex={-1} className="truncate py-4 text-center text-lg font-semibold outline-none">{title}</DialogTitle>
+    <DialogTitle ref={titleRef} tabIndex={-1} className={cn(typeStyle.title, "py-4 text-center outline-none")}>
+      <span className="line-clamp-2 wrap-anywhere">{title}</span>
+    </DialogTitle>
   </header>;
 }
 
 export function SettingsPanel({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cn("flex min-w-0 flex-col gap-5", className)} {...props} />;
+  return <section className={cn("flex min-w-0 flex-col", spacing.section, className)} {...props} />;
 }
 
 export function SettingsCard({ className, divided, children, ...props }: ComponentProps<typeof FieldGroup> & { divided?: boolean }) {
-  return <FieldGroup className={cn("gap-0 rounded-2xl bg-card px-3", className)} {...props}>
+  return <FieldGroup className={cn("gap-0 bg-card", radius.surface, spacing.inset, className)} {...props}>
     {divided ? Children.map(children, row =>
       <div className="min-w-0 empty:hidden [&:not(:empty)~div]:border-t">{row}</div>) : children}
   </FieldGroup>;
 }
 
 const rowStyles = {
-  layout: "min-h-12 gap-3",
-  icon: "size-5 shrink-0",
-  title: "text-base font-normal",
-  detail: "min-w-0 text-right text-sm text-muted-foreground",
+  layout: cn(controlSize.row, spacing.row),
+  icon: cn(iconSize.row, "shrink-0"),
+  title: typeStyle.body,
+  detail: cn(typeStyle.detail, "min-w-0 text-right text-muted-foreground"),
 };
 
 export function SettingsField({ className, orientation = "horizontal", icon: Icon, children, ...props }: ComponentProps<typeof Field> & { icon?: LucideIcon }) {
@@ -46,7 +49,7 @@ export function SettingsField({ className, orientation = "horizontal", icon: Ico
 }
 
 export function SettingsLabel({ className, ...props }: ComponentProps<typeof FieldLabel>) {
-  return <FieldLabel className={cn(rowStyles.title, className)} {...props} />;
+  return <FieldLabel className={cn(rowStyles.title, "wrap-anywhere", className)} {...props} />;
 }
 
 export function SettingsDetail({ className, ...props }: ComponentProps<"span">) {
@@ -57,7 +60,7 @@ export function SettingsSwitchRow({ icon: Icon, label, id, children, ...props }:
   icon?: LucideIcon; label: string; id: string;
 } & ComponentProps<typeof Switch>) {
   return <SettingsField icon={Icon} data-disabled={props.disabled}>
-    <FieldContent>
+    <FieldContent className={spacing.related}>
       <SettingsLabel htmlFor={id}>{label}</SettingsLabel>
       {children}
     </FieldContent>
@@ -71,7 +74,7 @@ export function SettingsAction({ icon: Icon, children, detail, showChevron = tru
   return <Button type="button" variant="ghost" size="navigation" className={cn(rowStyles.layout, rowStyles.title, "h-auto px-0 py-2", className)} {...props}>
     <Icon className={rowStyles.icon} /><span className="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere">{children}</span>
     {detail && <SettingsDetail className="max-w-[48%]">{detail}</SettingsDetail>}
-    {showChevron && <ChevronRight className="text-muted-foreground group-aria-expanded/button:rotate-90" />}
+    {showChevron && <ChevronRight aria-hidden className={cn(iconSize.inline, "text-muted-foreground group-aria-expanded/button:rotate-90")} />}
   </Button>;
 }
 
@@ -88,7 +91,7 @@ export function SettingsHelp({ title, children }: { title: string; children: Rea
 export function SettingsGroup({ label, children }: { label: string; children: ReactNode }) {
   const id = useId();
   return <section aria-labelledby={id} className="flex flex-col gap-1.5">
-    <h3 id={id} className="px-3 text-sm font-medium text-muted-foreground">{label}</h3>
+    <h3 id={id} className={cn(spacing.inset, typeStyle.control, "text-muted-foreground")}>{label}</h3>
     {children}
   </section>;
 }
@@ -97,9 +100,13 @@ export function SettingsSelectRow({ label, icon: Icon, labelContent = label, val
   label: string; icon?: LucideIcon; labelContent?: ReactNode; valueLabel?: ReactNode; placeholder?: ReactNode; children: ReactNode;
 } & Pick<ComponentProps<typeof Select>, "value" | "onValueChange" | "disabled">) {
   return <Select {...props}>
-    <SelectTrigger aria-label={label} className={cn(rowStyles.layout, rowStyles.title, "h-12 rounded-xl bg-transparent px-0")}>
-      {Icon && <Icon className={rowStyles.icon} />}<span className="shrink-0 text-left">{labelContent}</span>
-      <span className={cn(rowStyles.detail, "ml-auto")}><SelectValue placeholder={placeholder}>{valueLabel}</SelectValue></span>
+    <SelectTrigger aria-label={label} className={cn(rowStyles.layout, rowStyles.title, radius.row,
+      "h-auto bg-transparent px-0 [&>span]:overflow-visible [&>span]:whitespace-normal")}>
+      {Icon && <Icon className={rowStyles.icon} aria-hidden />}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 wrap-anywhere">
+        <span className="min-w-0 text-left">{labelContent}</span>
+        <span className={cn(rowStyles.detail, "ml-auto")}><SelectValue placeholder={placeholder}>{valueLabel}</SelectValue></span>
+      </span>
     </SelectTrigger>
     <SelectContent><SelectGroup>{children}</SelectGroup></SelectContent>
   </Select>;

@@ -411,6 +411,20 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
+## PDS 0.2 foundations and controls
+
+[Foundations](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
+shows the rendered type, spacing, corner radii, icon sizes and control dimensions.
+Use the role classes in `src/design-system/tokens/foundations.ts` with `cn()`.
+Keep labels on the body style across [Settings](https://pds.palmagent.dev/?path=/story/pds-components--settings)
+actions, selects and switches. Let long values wrap and rows grow with text size.
+
+[Control states](https://pds.palmagent.dev/?path=/story/pds-components--states)
+demonstrates navigation, selection, line wrapping and action hierarchy.
+Reserve a filled primary button for the main action in a group. Pair selected
+fills with a visible marker using `--pds-indicator-selected`. Keyboard focus
+uses a separate outline so it remains visible on a selected control.
+
 ## Brand palette
 
 `src/brand.json` owns the Palm Teal palette for light and dark mode. It supplies
