@@ -1,6 +1,6 @@
 import { usePinkyLanguage } from "../pinky-language";
 import { useContext, useState } from "react";
-import { PinkyChatActions } from "./PinkyQuickReply";
+import { PinkyChatActions } from "./PinkyChatActions";
 import { PinkyMessage } from "./PinkyMessage";
 import { UserBubble } from "./ChatMessage";
 import { CircleHelp } from "lucide-react";

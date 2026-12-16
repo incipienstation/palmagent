@@ -1,7 +1,8 @@
 import { Pending } from "@/components/ui/spinner";
 import { AssistantMessage, UserBubble } from "./ChatMessage";
 export { UserBubble } from "./ChatMessage";
-import { PinkyChatActions, PinkyQuickReply } from "./PinkyQuickReply";
+import { PinkyChatActions } from "./PinkyChatActions";
+import { PinkyQuickReply } from "./PinkyQuickReply";
 import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyMessage } from "./PinkyMessage";

@@ -1,4 +1,5 @@
-import { PinkyChatActions, PinkyQuickReply } from "./PinkyQuickReply";
+import { PinkyChatActions } from "./PinkyChatActions";
+import { PinkyQuickReply } from "./PinkyQuickReply";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyRoomHeader, PinkyRoomMenu } from "./PinkyRoom";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";

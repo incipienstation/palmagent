@@ -7,7 +7,7 @@ import { ConversationRecord, LegacyPinkyContext } from "./EventLog";
 import { ImageTaskContext, ImageWorkspaceContext } from "./ImagePreview";
 import { Markdown } from "./Markdown";
 import { MessageDelivery, type DeliveryControls } from "./MessageDelivery";
-import { PinkyChatActions } from "./PinkyQuickReply";
+import { PinkyChatActions } from "./PinkyChatActions";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyMessageReminder } from "./PinkyReminder";
 import { PinkyMessage } from "./PinkyMessage";
