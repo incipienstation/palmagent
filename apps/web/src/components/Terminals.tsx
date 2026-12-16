@@ -1,4 +1,5 @@
-import { NavigationEntry, NavigationLabel } from "./NavigationSection";
+import { ItemContent } from "@/design-system/primitives/Item";
+import { NavigationEntry } from "./NavigationSection";
 import { useAppNavigation } from "./AppNavigation";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { spaceLabel } from "../space-context";
@@ -142,10 +143,9 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     {!onClose && <NavigationPanel>
       {terminals.map(t => <NavigationEntry key={t.id} current={selected === t.id}
         disabled={busy} onClick={() => setSelected(t.id)} title={t.title} aria-description={terminalStateLabels[t.state]}
-        className={labels.has(t.id) ? "min-h-12" : undefined}>
-        <TerminalIcon className="text-muted-foreground" />
-        <NavigationLabel detail={labels.get(t.id)}>{t.title}</NavigationLabel>
-        {t.state !== "running" && <span className="ml-auto text-xs text-muted-foreground">{terminalStateLabels[t.state]}</span>}
+        start={<TerminalIcon />} description={labels.get(t.id)}
+        end={t.state !== "running" && <span className="text-xs text-muted-foreground">{terminalStateLabels[t.state]}</span>}>
+        {t.title}
       </NavigationEntry>)}
       {!terminals.length && <p role="status" className="p-2 text-sm text-muted-foreground">
         {loaded ? "No terminals" : error ? "Couldn’t load terminals." : "Loading terminals…"}
@@ -166,7 +166,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
             aria-description={active && terminalName(active)}>
             <SelectValue placeholder={loaded ? "No terminal yet" : "Select terminal"}>
               {active && labels.has(active.id)
-                ? <NavigationLabel detail={labels.get(active.id)}>{active.title}</NavigationLabel>
+                ? <ItemContent label={active.title} description={labels.get(active.id)} truncate />
                 : undefined}
             </SelectValue>
           </SelectTrigger>

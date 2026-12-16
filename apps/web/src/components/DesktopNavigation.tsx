@@ -44,8 +44,8 @@ export function DesktopNavigation({ destinations, logo, expanded, toggleRef, set
   const ToggleIcon = expanded ? PanelLeftClose : PanelLeftOpen;
   const toggle = <Button ref={toggleRef} variant="ghost" size="icon" className="rounded-xl" aria-label={label}
     title={label} aria-expanded={expanded} onClick={onToggle}><ToggleIcon className="size-4.5" /></Button>;
-  return <aside data-app-navigation aria-label="Space navigation"
-    className={cn("group/dock flex h-full shrink-0 bg-card/45 pt-[var(--safe-top)] pb-[var(--safe-bottom)]", panel && "w-66 border-r lg:w-80")}>
+  return <aside data-pds-density="compact" data-app-navigation aria-label="Space navigation"
+    className={cn("group/dock flex h-full shrink-0 bg-card/60 pt-[var(--safe-top)] pb-[var(--safe-bottom)]", panel && "w-72 border-r lg:w-84")}>
     <div className="flex w-14 shrink-0 flex-col items-center border-r">
       <div className="flex h-14 shrink-0 items-center" title={collapsed ? undefined : "Palmagent"}>{collapsed ? toggle : logo}</div>
       <ScrollArea className="w-full flex-1">

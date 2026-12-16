@@ -2,7 +2,7 @@ import * as React from "react";
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
-import { controlSize, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { controlState, controlSize, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 
 // Keep existing enum pickers segmented; settings opt into the shadcn outline style.
 type GroupVariant = "segmented" | "pills" | "outline" | "floating";
@@ -45,7 +45,7 @@ function ToggleGroupItem({
       className={cn(
         controlSize.button, typeStyle.control,
         itemVariant === "list" ? "data-[state=on]:selection-edge" : "data-[state=on]:selection-line",
-        "flex items-center justify-center outline-none transition-colors focus-visible:inset-focus disabled:pointer-events-none disabled:opacity-40",
+        controlState.feedback, "flex items-center justify-center outline-none transition-colors focus-visible:inset-focus disabled:pointer-events-none",
         itemVariant === "floating"
           ? "min-w-16 rounded-full px-3 text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
           : itemVariant === "outline"
@@ -215,7 +215,7 @@ function SlidingToggleGroup<T extends string>({
           data-slot="toggle-group-thumb"
           className={cn(
             radius.small, "selection-line h-full bg-background shadow-xs ring-1 ring-border/60 dark:bg-secondary dark:ring-input/80",
-            dragIndex === null && "motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out",
+            dragIndex === null && "motion-safe:transition-transform motion-safe:duration-(--pds-duration-slide) motion-safe:ease-out",
           )}
           style={{
             width: `${100 / count}%`,

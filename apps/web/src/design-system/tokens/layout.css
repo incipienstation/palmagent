@@ -1,0 +1,51 @@
+:root {
+  --pds-space-related: --spacing(1);
+  --pds-space-compact: --spacing(2);
+  --pds-space-row: --spacing(3);
+  --pds-space-inset: --spacing(3);
+  --pds-space-section: --spacing(5);
+  --pds-control-height: --spacing(11);
+  --pds-focus-width: 2px;
+  --pds-focus-offset: 2px;
+  --pds-selection-width: 0.1875rem;
+  --pds-duration-feedback: 150ms;
+  --pds-duration-slide: 200ms;
+  --pds-elevation-overlay: var(--shadow-lg);
+}
+
+/* Scope density to the list, including rows mounted into a sidebar portal. */
+:root, [data-pds-density="default"] {
+  --pds-item-height: var(--pds-control-height);
+  --pds-item-gap: --spacing(2.5);
+  --pds-item-inset: var(--pds-space-inset);
+  --pds-item-padding: --spacing(2);
+  --pds-item-icon: --spacing(4.5);
+}
+
+[data-pds-density="compact"] {
+  --pds-item-height: --spacing(9);
+  --pds-item-gap: var(--pds-space-compact);
+  --pds-item-inset: --spacing(2.5);
+  --pds-item-padding: --spacing(1.5);
+  --pds-item-icon: --spacing(4);
+}
+
+[data-pds-density="comfortable"] {
+  --pds-item-height: --spacing(13);
+  --pds-item-gap: var(--pds-space-row);
+  --pds-item-inset: --spacing(4);
+  --pds-item-padding: --spacing(2.5);
+  --pds-item-icon: --spacing(5);
+}
+
+/* Compact rows still need room for touch on hybrid devices. */
+@media (any-pointer: coarse) {
+  [data-pds-density="compact"] { --pds-item-height: var(--pds-control-height); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --pds-duration-feedback: 0ms;
+    --pds-duration-slide: 0ms;
+  }
+}

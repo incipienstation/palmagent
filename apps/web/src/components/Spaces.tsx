@@ -13,7 +13,7 @@ import { selectedSpaceKey, spaceActivities, spaceActivitySummary, spacePath, spa
 import { AppBar, AppShell } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
 import { NavigationPanel } from "./DesktopNavigation";
-import { NavigationEntry, NavigationLabel } from "./NavigationSection";
+import { NavigationEntry } from "./NavigationSection";
 import { SearchField } from "./SearchField";
 import { ScrollArea } from "./ui/scroll-area";
 import { useListPosition } from "../hooks/useListPosition";
@@ -132,11 +132,10 @@ function SpaceNavigation({ search, current, matches, repos, query, setQuery, act
         {matches.map(repo => {
           const activity = activities.get(repo.id);
           const suffix = spaceDetail(repo, repos, needle);
-          return <NavigationEntry key={repo.id} current={current === repo.id} title={repo.path} className={suffix ? "min-h-12" : undefined}
+          return <NavigationEntry key={repo.id} current={current === repo.id} title={repo.path} description={suffix}
+            start={<Folder />} end={!!activity?.attention && <span className="size-2 rounded-full bg-warning" aria-label="Tasks need attention" />}
             aria-description={spaceActivitySummary(activity)} onClick={() => { if (current !== repo.id) navigate(spacePath(repo.id)); }}>
-            <Folder className="text-muted-foreground" />
-            <NavigationLabel detail={suffix}>{repo.name}</NavigationLabel>
-            {!!activity?.attention && <span className="ml-auto size-2 shrink-0 rounded-full bg-warning" aria-label="Tasks need attention" />}
+            {repo.name}
           </NavigationEntry>;
         })}
         {!matches.length && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">

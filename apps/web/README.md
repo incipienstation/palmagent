@@ -411,11 +411,28 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.2 foundations and controls
+## PDS 0.3 foundations, primitives and patterns
 
 [Foundations](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
 shows the rendered type, spacing, corner radii, icon sizes and control dimensions.
 Use the role classes in `src/design-system/tokens/foundations.ts` with `cn()`.
+
+Compose [layout primitives](https://pds.palmagent.dev/?path=/story/pds-primitives--layout)
+from `src/design-system/primitives`. Use `Stack` for vertical groups, `Inline` for
+horizontal groups, `Surface` for a card, and `Divider` between sections.
+Use `Text` and `Icon` for shared roles. `Item` arranges a label with optional
+start and end content, a secondary description and a value. Its host supplies
+the interaction and accessible name. Keep interactive siblings outside buttons.
+
+Set density on a list or surface. Compact desktop rows start at 36px, default
+rows at 44px and comfortable settings rows at 52px with the default text scale.
+Compact rows retain a 44px minimum on touch devices. Content can increase
+the height. Try duplicate titles and keyboard search in the
+[session sidebar](https://pds.palmagent.dev/?path=/story/pds-patterns--sidebar).
+
+Shared controls live in `src/components/ui`. Product screens supply content
+and behavior through patterns such as `NavigationEntry` and `SettingsSwitchRow`.
+Pass the description to the row so the pattern can lay out both lines.
 Keep labels on the body style across [Settings](https://pds.palmagent.dev/?path=/story/pds-components--settings)
 actions, selects and switches. Let long values wrap and rows grow with text size.
 

@@ -8,6 +8,8 @@ import { CodeBlock, CodeBlockContent } from "../components/ui/code-block";
 import { CodeBlockToolbar } from "../components/CodeBlockToolbar";
 import { FieldDescription } from "../components/ui/field";
 import { SelectItem } from "../components/ui/select";
+import { Inline } from "./primitives/layout";
+import { Input } from "../components/ui/input";
 import { Pending } from "../components/ui/spinner";
 import { SlidingToggleGroup, ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group";
 import { Preview } from "./Preview";
@@ -23,13 +25,14 @@ function ControlStates() {
   const [current, setCurrent] = useState("Tasks");
   const [view, setView] = useState("Open");
   const [wrap, setWrap] = useState(false);
+  const [title, setTitle] = useState("Review changes");
   const [action, setAction] = useState("");
   return <Preview title="Control states">
     <SettingsGroup label="Navigation">
       <NavigationList className="grid gap-1">
         {[{ label: "Tasks", Icon: ListTodo }, { label: "Spaces", Icon: Folder }].map(({ label, Icon }) =>
-          <NavigationEntry key={label} current={current === label} onClick={() => setCurrent(label)}>
-            <Icon aria-hidden />{label}
+          <NavigationEntry key={label} current={current === label} start={<Icon aria-hidden />} onClick={() => setCurrent(label)}>
+            {label}
           </NavigationEntry>)}
       </NavigationList>
     </SettingsGroup>
@@ -47,13 +50,20 @@ function ControlStates() {
         <CodeBlockContent wrap={wrap}>{source}</CodeBlockContent>
       </CodeBlock>
     </SettingsGroup>
+    <SettingsGroup label="Validation">
+      <Input value={title} onChange={event => { setTitle(event.target.value); setAction(""); }} aria-label="Task title"
+        placeholder="Task title" aria-invalid={!title.trim()} aria-describedby="title-feedback" />
+      <p id="title-feedback" className={typeStyle.detail}>
+        {title.trim() ? "Ready to save" : "Enter a task title."}
+      </p>
+    </SettingsGroup>
     <SettingsGroup label="Actions">
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setAction("Saved")}>Save</Button>
+      <Inline wrap>
+        <Button disabled={!title.trim()} onClick={() => setAction("Saved")}>Save</Button>
         <Button variant="secondary" onClick={() => setAction("Cancelled")}>Cancel</Button>
         <Button variant="destructive" onClick={() => setAction("Removed")}>Remove</Button>
-        <Button variant="outline" disabled><Pending>Saving</Pending></Button>
-      </div>
+        <Button variant="outline" disabled aria-busy><Pending>Saving</Pending></Button>
+      </Inline>
       <output className={typeStyle.detail}>{action}</output>
     </SettingsGroup>
   </Preview>;

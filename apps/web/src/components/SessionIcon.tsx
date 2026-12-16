@@ -2,8 +2,6 @@ import { AGENT_NAMES, taskTitle, type Repo, type TaskState } from "@palmagent/sh
 import { CircleAlert, Clock3, LoaderCircle, MessageSquare, MessageSquareDot, MessageSquareText } from "lucide-react";
 import { compactActivityTime } from "../format";
 import { statusLabel, statusTone } from "../lib/status";
-import { NavigationLabel } from "./NavigationSection";
-import { TaskTitle } from "./TaskTitle";
 import { spaceLabel } from "../space-context";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { cn } from "../lib/utils";
@@ -35,8 +33,4 @@ export function sessionQualifiers(tasks: TaskState[], repos: Map<string, Repo>) 
   return duplicateLabels(tasks, task => task.taskId, taskTitle,
     task => spaceLabel(task.repoId, repos), task => AGENT_NAMES[task.agent],
     task => compactActivityTime(task.lastActivityAt, { now }));
-}
-
-export function SessionLabel({ task, detail }: { task: TaskState; detail?: string }) {
-  return <NavigationLabel detail={detail}><TaskTitle task={task} /></NavigationLabel>;
 }

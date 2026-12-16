@@ -1,5 +1,6 @@
 import { NavigationEntry, NavigationSection } from "./NavigationSection";
-import { sessionDescription, SessionIcon, SessionLabel } from "./SessionIcon";
+import { sessionDescription, SessionIcon } from "./SessionIcon";
+import { TaskTitle } from "./TaskTitle";
 import { useRef, useState, type DragEvent } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { ArrowDown, ArrowUp, GripVertical, MoreVertical } from "lucide-react";
@@ -53,7 +54,9 @@ export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activ
         clearDrag();
         void move(id, target);
       }}>
-      <NavigationEntry current={activeId === task.taskId} className={cn("flex-1", details.has(task.taskId) && "min-h-12", tasks.length > 1 && "cursor-grab")}
+      <NavigationEntry current={activeId === task.taskId} description={details.get(task.taskId)}
+        start={drawer ? <GripVertical /> : <SessionIcon task={task} />}
+        className={cn("flex-1", tasks.length > 1 && "cursor-grab")}
         {...sessionDescription(task, repos, tasks.length > 1)}
         draggable={tasks.length > 1 && !busy}
         onDragStart={event => {
@@ -63,8 +66,7 @@ export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activ
         }}
         onDragEnd={clearDrag}
         onClick={event => onNavigate(task.taskId, event.detail === 0)}>
-        {drawer ? <GripVertical data-icon="inline-start" /> : <SessionIcon task={task} />}
-        <SessionLabel task={task} detail={details.get(task.taskId)} />
+        <TaskTitle task={task} />
       </NavigationEntry>
       {tasks.length > 1 && <DropdownMenu open={menuTaskId === task.taskId} onOpenChange={open => {
         setMenuTaskId(current => open ? task.taskId : current === task.taskId ? null : current);

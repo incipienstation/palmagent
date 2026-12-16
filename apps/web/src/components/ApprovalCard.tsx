@@ -7,7 +7,7 @@ import type { TaskActionKind } from "../task-activity";
 import { ScrollArea } from "./ui/scroll-area";
 import { Button } from "./ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
-import { Item, ItemMedia, ItemContent, ItemTitle, ItemDescription, ItemActions } from "./ui/item";
+import { Icon, Inline, Stack, Surface, Text } from "@/design-system/primitives/layout";
 import { Trace, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent, TraceLine, TraceTitle, TraceIcon } from "./ui/trace";
 import { Spinner } from "./ui/spinner";
 
@@ -70,29 +70,29 @@ export function ApprovalCard({ busy, action, request, onDecision }: ApprovalCont
   const sending = action === "approve" || action === "deny";
   const preview = request && requestedAction({ ...request }, true, ko);
   return <Collapsible open={expanded} onOpenChange={setExpanded} className="@container">
-    <Item variant="outline" size="xs" data-approval-card aria-label={permissionNeeded} aria-busy={busy} tabIndex={-1}
-      className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] font-sans @lg:grid-cols-[auto_minmax(0,1fr)_auto]">
-      <ItemMedia variant="icon" className="self-start"><Terminal aria-hidden /></ItemMedia>
-      <ItemContent className="min-w-0">
-        <ItemTitle className="w-full whitespace-pre-wrap wrap-anywhere line-clamp-3">
+    <Surface data-approval-card aria-label={permissionNeeded} aria-busy={busy} tabIndex={-1}
+      className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border bg-transparent px-2.5 py-2 font-sans text-sm outline-none focus-visible:control-focus @lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <Icon icon={Terminal} size="inline" className="mt-0.5 self-start" />
+      <Stack gap="related">
+        <Text variant="control" className="line-clamp-3 whitespace-pre-wrap wrap-anywhere">
           {preview?.title ?? permissionNeeded}
-        </ItemTitle>
-        {request?.reason && <ItemDescription className="wrap-anywhere">{request.reason}</ItemDescription>}
+        </Text>
+        {request?.reason && <Text variant="detail" muted className="line-clamp-2 wrap-anywhere">{request.reason}</Text>}
         {request && <CollapsibleTrigger asChild>
           <Button type="button" variant="link" size="sm" className="self-start px-0">
             {expanded ? (ko ? "세부 정보 접기" : "Hide details") : preview?.command ? (ko ? "명령 전체 보기" : "View full command") : (ko ? "요청 전체 보기" : "View full request")}
             <ChevronDown data-icon="inline-end" className="group-aria-expanded/button:rotate-180" />
           </Button>
         </CollapsibleTrigger>}
-      </ItemContent>
+      </Stack>
       {request && <CollapsibleContent className="col-span-full min-w-0 @lg:row-start-2">
         <RequestDetails command={preview?.command} full={JSON.stringify(request, null, 2)} />
       </CollapsibleContent>}
-      <ItemActions className="col-span-full justify-end @lg:col-span-1 @lg:col-start-3 @lg:row-start-1">
+      <Inline wrap className="col-span-full justify-end @lg:col-span-1 @lg:col-start-3 @lg:row-start-1">
         <Button variant="outline" disabled={busy} onClick={() => onDecision("deny")}>{ko ? "거부" : "Deny"}</Button>
         <Button disabled={busy} onClick={() => onDecision("approve")}>{request?.tool === "permissions" ? (ko ? "이번 응답 동안 허용" : "Allow for this turn") : (ko ? "한 번 허용" : "Allow once")}</Button>
-      </ItemActions>
+      </Inline>
       {sending && <div role="status" className="col-span-full flex items-center gap-2 text-xs text-muted-foreground"><Spinner />{action === "approve" ? (ko ? "허용 중…" : "Approving…") : (ko ? "거부 중…" : "Denying…")}</div>}
-    </Item>
+    </Surface>
   </Collapsible>;
 }
