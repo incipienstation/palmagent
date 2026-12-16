@@ -27,7 +27,7 @@ test("a message reminder returns to its source and can be cleared from the room"
   await send(page, taskId, { type: "event", event: { taskId, agent: "codex", kind: "assistant_text", ts: Date.now(),
     payload: { text: source.text, phase: "final" } } }, 1);
   await page.getByLabel("Message", { exact: true }).fill("Keep my room draft");
-  await page.getByRole("button", { name: "Message actions: " + source.text }).click();
+  await page.getByRole("button", { name: "Message actions: " + source.text }).press("Enter");
   await page.getByRole("button", { name: "Reply", exact: true }).click();
   const panel = page.getByRole("region", { name: "Replying to message" });
   await panel.getByRole("button", { name: "Remind me" }).click();
