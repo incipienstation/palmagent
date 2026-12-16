@@ -13,6 +13,30 @@
 // behavior `dvh` gave us.
 
 let raf = 0;
+let width = 0;
+let baseline = 0;
+let keyboard = false;
+
+// Android can resize both viewports. Safari can resize only the visual one.
+// Track occlusion separately from focus so hardware keyboards keep the tabs.
+function measureKeyboard(height: number) {
+  const input = document.activeElement;
+  if (Math.abs(window.innerWidth - width) > 1 || (window.visualViewport?.scale ?? 1) !== 1) {
+    width = window.innerWidth;
+    baseline = height;
+    keyboard = false;
+  } else {
+    baseline = Math.max(baseline, height);
+    const occluded = baseline - height;
+    if (keyboard && occluded < 80) {
+      keyboard = false;
+      if (input instanceof HTMLElement && input.hasAttribute("data-blur-on-dismiss")) input.blur();
+    } else if (occluded > 150 && input?.matches("textarea, input, [contenteditable=true]")) {
+      keyboard = true;
+    }
+  }
+  document.documentElement.toggleAttribute("data-keyboard-open", keyboard);
+}
 
 function apply() {
   // Safari keeps the layout viewport tall when the keyboard opens. Use the
@@ -21,6 +45,7 @@ function apply() {
   const viewport = window.visualViewport;
   const height = viewport && viewport.scale === 1 ? Math.min(window.innerHeight, viewport.height) : window.innerHeight;
   document.documentElement.style.setProperty("--app-height", `${height}px`);
+  if (window.matchMedia("(pointer: coarse)").matches) measureKeyboard(height);
   const keyboardInset = viewport && viewport.scale === 1 ? Math.max(0, window.innerHeight - height - viewport.offsetTop) : 0;
   document.documentElement.style.setProperty("--keyboard-inset", `${keyboardInset}px`);
 }
@@ -36,6 +61,7 @@ function schedule() {
 export function initViewportHeight(): void {
   schedule();
   window.addEventListener("resize", schedule);
+  window.addEventListener("focusin", schedule);
   window.addEventListener("orientationchange", schedule);
   // bfcache restore (back/forward) re-shows the page without re-running modules.
   window.addEventListener("pageshow", schedule);

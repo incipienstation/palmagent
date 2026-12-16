@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, taskTitle, type TaskState } from "@palmagent/shared";
 import { usePinkyBrain } from "../pinky-preference";
-import { Bell, Brain, Check, Ellipsis, History, Menu, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { Bell, Brain, Check, Ellipsis, History, ChevronLeft, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useNewChat } from "../hooks/useNewChat";
 import { usePinkyHome, usePinkyThreads } from "../hooks/remote-operations";
-import { navigate } from "../router";
+import { goBack, navigate } from "../router";
 import { AppShell, ReconnectStatus } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
 import type { ConnState } from "../hooks/useInbox";
@@ -45,7 +45,7 @@ export function PinkyRoomHeader({ title, conn, children }: { title: string; conn
   const navigation = useAppNavigation();
   const ko = usePinkyLanguage() === "ko";
   return <header className="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-3 pt-[calc(.375rem+var(--safe-top))] pb-1">
-    {navigation && !navigation.desktop && <IconButton aria-label={ko ? "탐색 메뉴 열기" : "Open navigation"} onClick={event => navigation.openNavigation(event.currentTarget)}><Menu /></IconButton>}
+    {navigation && !navigation.desktop && <IconButton aria-label={ko ? "뒤로" : "Back"} onClick={goBack}><ChevronLeft /></IconButton>}
     <div className="col-start-2 row-start-1 flex min-w-0 flex-col items-center">
       <h1 className="flex min-w-0 max-w-full items-center gap-2 text-base font-semibold">
         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Sparkles aria-hidden className="size-4" /></span>

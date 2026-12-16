@@ -378,8 +378,14 @@ export const InboxView = memo(function InboxView({
         <AppBar title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={mobileHome ? undefined : conn}>
+          {mobileHome && <ToggleGroup type="single" variant="floating" aria-label="Group tasks by"
+            className="border-transparent bg-muted p-0 shadow-none" value={grouping}
+            onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
+            <ToggleGroupItem value="status">Status</ToggleGroupItem>
+            <ToggleGroupItem value="space">Space</ToggleGroupItem>
+          </ToggleGroup>}
           {!loading && <TaskFilters {...filters} />}
-          {space ? <SpaceDetails key={space.id} repo={space} /> : <IconButton aria-label="Open Spaces" onClick={openSpaces}><Folder /></IconButton>}
+          {space ? <SpaceDetails key={space.id} repo={space} /> : desktop && <IconButton aria-label="Open Spaces" onClick={openSpaces}><Folder /></IconButton>}
         </AppBar>
         {mobileHome && <ReconnectStatus conn={conn} className="px-4 pb-2" />}
         {archiving && <p role="status" className="px-4 py-2 text-xs text-muted-foreground"><Pending>Archiving task…</Pending></p>}
@@ -387,13 +393,12 @@ export const InboxView = memo(function InboxView({
         <ListSearch inputRef={searchInput} label="Search tasks" clearLabel="Clear task search"
           placeholder={repoId ? `Search tasks in ${selectedName}…` : "Search all tasks…"} value={query} onChange={setQuery} action={
             <Button type="button" size="icon-lg" className="size-12 shrink-0 rounded-full"
-              ref={desktop || mobileHome ? undefined : toastObstacle} aria-label="Dispatch new task" title="New task" onClick={newTask}
+              ref={desktop ? undefined : toastObstacle} aria-label="Dispatch new task" title="New task" onClick={newTask}
               disabled={!!repoId && (!space || reposLoading)}><Plus /></Button>
           } />
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <PullToRefresh scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined} className={cn("min-h-0 min-w-0 flex-1 [&_[data-radix-scroll-area-viewport]]:scroll-pt-14",
-          mobileHome && "[&_[data-radix-scroll-area-viewport]]:scroll-pb-16")} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
-          <div data-testid="inbox-content" className={mobileHome ? "pb-16" : "pb-4"}>
+        <PullToRefresh scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined} className="min-h-0 min-w-0 flex-1 [&_[data-radix-scroll-area-viewport]]:scroll-pt-14" onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
+          <div data-testid="inbox-content" className="pb-4">
             {reposError && <Alert variant="destructive" className="mx-4 mt-3 w-auto">{reposError}<Button variant="outline" onClick={() => void refresh().catch(() => {})}>Retry</Button></Alert>}
             {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
             {!loading && (search || statusFilter !== "all" || (repoId && directory !== "all")) && <div className="flex flex-col gap-2 px-4 pt-2">
@@ -424,12 +429,6 @@ export const InboxView = memo(function InboxView({
             )}
           </div>
         </PullToRefresh>
-        {mobileHome && <ToggleGroup ref={toastObstacle} type="single" variant="floating" aria-label="Group tasks by"
-          className="absolute bottom-0 left-1/2 z-20 -translate-x-1/2" value={grouping}
-          onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
-          <ToggleGroupItem value="status">Status</ToggleGroupItem>
-          <ToggleGroupItem value="space">Space</ToggleGroupItem>
-        </ToggleGroup>}
         </div>
         </div>
       </AppShell>

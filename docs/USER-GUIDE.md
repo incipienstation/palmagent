@@ -52,12 +52,21 @@ Choose **Search all tasks** to include archived tasks. Returning to the sidebar
 keeps your search and reading position. With the search cleared, **All tasks**
 opens your usual list with its own filters.
 
-On a phone, the navigation drawer shows **Needs you** above pins and recent
-tasks, including questions and approvals from older chats.
+## Switch views on a phone
+
+Use the bottom bar to switch between **Tasks**, **Pinky** (when enabled) and
+**Spaces**. Return to a tab to pick up where you left off. Tap **Tasks** in a
+conversation or **Spaces** inside a Space to return to its list. A dot on
+**Tasks** means a task needs your response.
+
+Tap the grid icon or swipe from the left edge to open the navigation drawer.
+It shows **Needs you** above pins and recent tasks, including questions and
+approvals from older chats. You can also open Routines, Terminals, Agents
+and Settings there.
 
 ## Spaces
 
-On a phone, open **Tasks** and choose **Status** or **Space** below the list.
+On a phone, open **Tasks** and choose **Status** or **Space** above the list.
 Both views show **Pinned** first in your saved pin order. Each task appears once.
 Status groups the remaining tasks by state, starting with **Needs input** and
 **Needs approval**. Each row shows the task title and Space. Space view groups
