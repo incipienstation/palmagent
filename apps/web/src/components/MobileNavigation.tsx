@@ -12,7 +12,7 @@ function Destination({ label, icon: Icon, active, attention, expanded, onClick, 
     className="relative w-16 max-w-full" title={title} aria-label={label}
     aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : "dialog"} aria-current={active ? "page" : undefined} aria-description={attention ? "Tasks need attention" : undefined}
     onClick={event => onClick(event.currentTarget)}>
-    <Icon strokeWidth={active ? 2.5 : 2} />
+    <Icon />
     {attention && <span className="absolute top-1.5 left-[calc(50%+9px)] size-2 rounded-full bg-warning" />}
   </IconButton>;
 }

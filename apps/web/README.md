@@ -534,9 +534,11 @@ actions, selects and switches. Let long values wrap and rows grow with text size
 
 [Control states](https://pds.palmagent.dev/?path=/story/pds-components--states)
 demonstrates navigation, selection, line wrapping and action hierarchy.
-Reserve a filled primary button for the main action in a group. Pair selected
-fills with a visible marker using `--pds-indicator-selected`. Keyboard focus
-uses a separate outline so it remains visible on a selected control.
+Reserve a filled primary button for the main action in a group. Show the current
+destination with the selected fill and a heavier label or icon. In a sliding
+control, the thumb shows the current choice. Avoid adding a stripe or
+underline to an already highlighted option. Keep the keyboard focus outline
+visible independently of selection.
 
 ## Brand palette
 

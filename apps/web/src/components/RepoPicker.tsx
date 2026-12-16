@@ -92,11 +92,11 @@ function Row(props: {
   trailing?: ReactNode;
 }) {
   return <Inline gap="related" density="comfortable"
-    className={cn("border-b pr-2.5", props.selected && "selection-edge bg-accent")}>
+    className={cn("border-b pr-2.5", props.selected && "bg-accent")}>
     <button type="button" className="min-w-0 flex-1 focus-visible:inset-focus active:bg-accent disabled:opacity-55"
       onClick={props.onPress} disabled={props.disabled} role="option" aria-selected={props.selected ?? false}>
       <Item start={<Icon icon={props.icon} tone="muted" />}
-        label={<Text weight="semibold" tone="strong">{props.title}</Text>} labelLines={1}
+        label={<Text weight={props.selected === false ? "medium" : "semibold"} tone="strong">{props.title}</Text>} labelLines={1}
         description={props.sub && <PathText>{props.sub}</PathText>}
         value={props.connected ? <Text variant="caption" tone="success">Connected</Text> : undefined} />
     </button>

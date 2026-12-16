@@ -15,7 +15,7 @@ export function SpaceRow({ repo, activity, loading, qualifier, onSelect, current
     aria-current={current} className="px-2">
     <Item inset={false}
       start={<Surface asChild radius="row" padding="compact"><span><Icon icon={Folder} tone="muted" /></span></Surface>}
-      label={<Text variant="reading" weight="medium">{repo.name}</Text>} labelLines={2}
+      label={<Text variant="reading" weight={current ? "semibold" : "medium"}>{repo.name}</Text>} labelLines={2}
       description={qualifier && <span title={repo.path}>{qualifier}</span>} descriptionLines={1}
       status={loading ? <span role="status" aria-label="Loading recent activity" className="block h-3 w-8 animate-pulse rounded-full bg-muted motion-reduce:animate-none" /> :
         <Inline asChild wrap justify="between" gap="related">
