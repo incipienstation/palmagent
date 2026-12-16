@@ -1,5 +1,6 @@
+import { floatingField } from "@/design-system/controls";
 import { Icon } from "@/design-system/primitives/layout";
-import { controlSize, radius, spacing } from "@/design-system/tokens/foundations";
+import { controlSize, spacing } from "@/design-system/tokens/foundations";
 import type { RefObject } from "react";
 import { CircleX, Search } from "lucide-react";
 import { cn } from "../lib/utils";
@@ -18,8 +19,8 @@ export type SearchFieldProps = {
 export function SearchField({ inputRef, label, clearLabel, placeholder, value, onChange, compact, shortcut, className }: SearchFieldProps & {
   compact?: boolean; shortcut?: boolean; className?: string;
 }) {
-  return <InputGroup className={cn("flex-nowrap", spacing.compact,
-    compact ? cn(controlSize.large, "pr-1 pl-2.5") : cn(radius.pill, "min-h-12 pr-1 pl-4"), className)}
+  return <InputGroup className={cn(floatingField, "flex-nowrap", spacing.compact,
+    compact ? cn(controlSize.large, "pr-1 pl-2.5") : "min-h-12 pr-1 pl-4", className)}
     onClick={() => inputRef.current?.focus()}>
     <InputGroupInput data-blur-on-dismiss ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
       onChange={event => onChange(event.target.value)} className={compact ? undefined : "text-base"}

@@ -47,6 +47,14 @@ test("returning to latest preserves the draft and resumes streaming follow", asy
   await event(page, "t-idle-rich", 3, "Continuing at the bottom\n\n".repeat(12));
   await expectBottom(page);
   await expect(button(page)).toBeHidden();
+  // A scroll position at the end can still leave the last line behind a growing draft.
+  await input.fill("Multiline draft\n".repeat(8));
+  const last = page.getByText("Continuing at the bottom", { exact: true }).last();
+  await expect.poll(async () => {
+    const line = (await last.boundingBox())!;
+    const usage = (await page.getByRole("region", { name: "Session usage" }).boundingBox())!;
+    return line.y + line.height <= usage.y;
+  }).toBe(true);
 });
 
 test("switching mobile tabs resumes the conversation draft and reading position", async ({ page }) => {

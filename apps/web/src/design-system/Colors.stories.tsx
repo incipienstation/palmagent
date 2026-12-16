@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { PaletteExplorer } from "./Palette";
 import { ColorCurves } from "./ColorCurves";
 import { Switch } from "../components/ui/switch";
@@ -9,7 +9,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { statusTone } from "../lib/status";
 import { Preview } from "./Preview";
-import { Input } from "../components/ui/input";
+import { SearchField } from "../components/SearchField";
 import brand from "../brand.json";
 import { colorPairs, contrast, type ColorPair } from "./contrast";
 
@@ -73,12 +73,13 @@ export const Components: Story = { name: "Applied colors", render: () => <Catalo
 export const Contrast: Story = { render: () => <Catalog pairs /> };
 
 function SemanticColors() {
+  const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const roles = [...new Set(colorPairs.flatMap(pair => [pair.ink, pair.fill]))].sort()
     .filter(name => name.includes(query.trim().toLowerCase()));
   return <Preview title="Semantic colors">
     <p className="text-sm text-muted-foreground">Choose a role by purpose. These are the colors used by the contrast checks, resolved for the selected theme.</p>
-    <Input type="search" placeholder="Find a role" aria-label="Find a role" value={query} onChange={e => setQuery(e.target.value)} />
+    <SearchField compact inputRef={search} label="Find a role" placeholder="Find a role" clearLabel="Clear role search" value={query} onChange={setQuery} />
     <section className="divide-y">
       {roles.map(role => <div key={role} className="flex items-center gap-3 py-2">
         <span className="size-9 shrink-0 rounded-xl border" style={{ background: "var(--pds-" + role + ")" }} />

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { ArrowUp, ListPlus, Loader2, Square } from "lucide-react";
+import { floatingField } from "@/design-system/controls";
 import { useSendShortcut } from "../SendShortcutProvider";
 import { useFadingPlaceholder } from "../hooks/useFadingPlaceholder";
 import { cn } from "../lib/utils";
@@ -8,7 +9,7 @@ import { InputGroup, InputGroupTextarea } from "./ui/input-group";
 import { ComposerScrollbar } from "./ComposerScrollbar";
 
 export function ComposerSurface({ className, pending, ...props }: ComponentProps<typeof InputGroup> & { pending?: boolean }) {
-  return <InputGroup className={cn("composer overflow-clip rounded-3xl p-1", pending && "composer-pending", className)} {...props} />;
+  return <InputGroup className={cn(floatingField, "composer overflow-clip p-1", pending && "composer-pending", className)} {...props} />;
 }
 
 /** Shared native input behavior for task and side-chat composers. */

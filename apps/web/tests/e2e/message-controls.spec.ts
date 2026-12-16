@@ -211,7 +211,11 @@ test("touch release keeps queued-message actions open and editing preserves the 
   await page.getByRole("radio", { name: "Queue", exact: true }).tap();
   await page.getByRole("button", { name: "Add to queue" }).tap();
   await page.getByRole("textbox").fill("Ordinary mobile draft");
-  await touchHold(page, page.getByRole("button", { name: /Queued message 1:/ }));
+  // Raw touch events use fixed coordinates. Wait for the queued row to be
+  // enabled and stable after the draft changes the composer height.
+  const queued = page.getByRole("button", { name: /Queued message 1:/ });
+  await queued.tap({ trial: true });
+  await touchHold(page, queued);
   const edit = page.getByRole("button", { name: "Edit prompt", exact: true });
   await expect(edit).toBeVisible();
   await expect(page.getByRole("textbox")).toBeFocused();

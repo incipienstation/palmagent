@@ -55,7 +55,7 @@ export function MessageQueue({ queue, disabled, resumeDisabled, pending, onEdit,
   if (!queue.messages.length) return null;
   const showHeader = queue.paused || queue.messages.length > 1;
   return <section aria-label="Message queue" className="flex flex-col gap-1">
-    {showHeader && <div className="flex items-center justify-end gap-2">
+    {showHeader && <div className="flex w-fit max-w-full items-center gap-2 self-end rounded-full bg-background">
       <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {queue.paused ? "Queue paused" : "Queue"} · {queue.messages.length}
       </Button>

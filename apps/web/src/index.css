@@ -205,6 +205,28 @@
   padding-block: 0.125rem;
 }
 
+/* Let content scroll through the spaces between controls. Keep the first
+   and last rows clear of the dock at rest and during keyboard navigation. */
+.floating-dock {
+  position: relative;
+  display: flex;
+  flex: none;
+  margin-block: calc(-1 * var(--dock-bottom, 0px)) calc(-1 * var(--dock-top, 0px));
+  pointer-events: none;
+}
+.floating-dock > * { pointer-events: auto; }
+
+.dock-scroll {
+  mask-image: linear-gradient(transparent, black var(--dock-top, 0px), black calc(100% - var(--dock-bottom, 0px)), transparent);
+}
+.list-refresh.dock-scroll .list-refresh-content {
+  padding-block: var(--dock-top, 0px) var(--dock-bottom, 0px);
+}
+.list-refresh.dock-scroll > [data-radix-scroll-area-viewport] {
+  scroll-padding-block: calc(var(--dock-top, 0px) + var(--sticky-height, 0px))
+    calc(var(--dock-bottom, 0px) + var(--grouping-height, 0px));
+}
+
 /* The toolbar overlaps the empty input's row, then slides below it on focus.
    Both stay in flow so the transcript follows the actual animated height.
    Keep the textarea mounted and animate padding rather than reordering it. */

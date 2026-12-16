@@ -72,8 +72,8 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
       <Button variant="secondary" shape="pill" onClick={add}><Plus data-icon="inline-start" />Add Space</Button>
     </AppBar>
     <div className="flex min-h-0 flex-1 flex-col">
-      <ListSearch inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery} />
-      <PullToRefresh className="min-h-0 flex-1" scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
+      <ListSearch desktop={!!desktop} inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery} />
+      <PullToRefresh className="dock-scroll min-h-0 flex-1" scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
       <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
         {error && <Alert variant="destructive"><p>{error}</p><Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry</Button></Alert>}
         {pending ? <div aria-label="Loading Spaces" aria-busy="true" className="flex flex-col">

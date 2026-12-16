@@ -317,7 +317,7 @@ const TranscriptScroller = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElem
     return <ScrollAreaPrimitive.Viewport asChild>
       <MessageScrollerViewport {...props} ref={ref} aria-label="Session transcript"
         preserveScrollOnPrepend={false}
-        className="h-full w-full text-[13px] [overflow-anchor:none]"
+        className="h-full w-full scroll-pb-(--dock-bottom) text-[13px] [overflow-anchor:none]"
         onScroll={(event) => {
           context.onScrollPosition?.(event.currentTarget);
           onScroll?.(event);
@@ -338,7 +338,7 @@ const TranscriptList = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>
       className="block min-h-0 gap-0" />;
   },
 );
-const VIRTUAL_COMPONENTS = { Scroller: TranscriptScroller, List: TranscriptList, Header: HistoryHeader, Footer: () => <div className="h-2" /> };
+const VIRTUAL_COMPONENTS = { Scroller: TranscriptScroller, List: TranscriptList, Header: HistoryHeader, Footer: () => <div className="h-[calc(0.5rem+var(--dock-bottom,0px))]" /> };
 const rowKey = (_index: number, item: TranscriptRow) => item.key;
 // Preserve fractional line heights; rounding each row accumulates drift across
 // a prepended page and disagrees with the browser's actual layout.
@@ -677,7 +677,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
         </div>}
     </div>}
   />
-    {positioned && approvalIndex >= 0 && !approvalVisible && <Button variant="floating" className="absolute bottom-3 left-1/2 -translate-x-1/2"
+    {positioned && approvalIndex >= 0 && !approvalVisible && <Button variant="floating" className="absolute bottom-[calc(0.75rem+var(--dock-bottom,0px))] left-1/2 -translate-x-1/2"
       onClick={() => virtuoso.current?.scrollIntoView({ index: approvalIndex, align: "center", done: () => viewport.current?.querySelector<HTMLElement>("[data-approval-card]")?.focus({ preventScroll: true }) })}>
       {ko ? "승인 요청 보기" : "View approval request"}
     </Button>}
@@ -685,7 +685,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
       <TooltipTrigger asChild>
         <MessageScrollerButton ref={jumpButton} type="button" variant="floating" size="icon"
           aria-label={ko ? "맨 아래로 이동" : "Scroll to bottom"} hidden={!showJump}
-          className={cn("absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full after:absolute after:-inset-1 after:rounded-full [&[hidden]]:hidden transition-opacity duration-150 motion-reduce:transition-none",
+          className={cn("data-[direction=end]:bottom-[calc(0.75rem+var(--dock-bottom,0px))] rounded-full after:absolute after:-inset-1 after:rounded-full [&[hidden]]:hidden transition-opacity duration-150 motion-reduce:transition-none",
             scrolling && "pointer-events-none opacity-0 duration-0 focus:pointer-events-auto focus:opacity-100")}
           onMouseDown={event => event.preventDefault()} onClick={event => { event.preventDefault(); jumpToBottom(); }} />
       </TooltipTrigger>
@@ -826,11 +826,11 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
     {/* Following is driven after Virtuoso's measurements, and pauses for Trace
         disclosures. Keep the controller's independent automatic follower off. */}
     <MessageScrollerProvider autoScroll={false} defaultScrollPosition="start" scrollEdgeThreshold={80}>
-      <MessageScroller>
+      <MessageScroller className="dock-scroll">
     {!showInitialState && rows.length > 0 ? <VirtualTranscript rows={rows} running={live} sourceLog={log}
       taskId={taskId} liveKey={live && (!transcript || history.activity === "output") ? log.at(-1)?.key : undefined} toggled={toggled} toggle={toggle} toggleStep={toggleStep} toggleActivity={toggleActivity} following={following} onFollowingChange={onFollowingChange} delivery={delivery} history={history} /> : !showInitialState && empty ?
       <div role="region" aria-label="Session transcript" className="flex h-full items-center justify-center px-4 pt-[calc(64px+var(--safe-top))]">{empty}</div> :
-      <ScrollAreaPrimitive.Viewport aria-label="Session transcript" className="h-full w-full px-4 text-[13px]">
+      <ScrollAreaPrimitive.Viewport aria-label="Session transcript" className="h-full w-full px-4 pb-(--dock-bottom) text-[13px]">
         <HistoryHeader context={{ history }} />
         {history.initial.status === "loading" ? <ConversationLoading /> : !initialPending && <div className="mb-1.5 text-faint">
           {log.length ? "No messages in this view." : "No messages yet."}
