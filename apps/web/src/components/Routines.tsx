@@ -1,4 +1,4 @@
-import { NavigationEntry, NavigationLabel } from "./NavigationSection";
+import { NavigationEntry } from "./NavigationSection";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { spaceLabel } from "../space-context";
 import { useAppNavigation } from "./AppNavigation";
@@ -360,13 +360,13 @@ export function RoutinesView() {
   return (
     <AppShell className="max-w-xl">
       <NavigationPanel>
-        <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()}><List className="text-muted-foreground" />All routines</NavigationEntry>
+        <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()} start={<List />}>All routines</NavigationEntry>
         {ordered.map(r => <NavigationEntry key={r.id} current={!showForm && selected === r} disabled={busy}
-          className={details.has(r.id) ? "min-h-12" : undefined} title={routineTitle(r)}
+          description={details.get(r.id)} title={routineTitle(r)}
+          start={r.kind === "script" ? <Terminal /> : <CalendarClock />}
+          end={!r.enabled && <Pause aria-hidden className="size-3.5 text-muted-foreground" />}
           aria-description={r.enabled ? scheduleLabel(r) : "Paused"} onClick={() => showRoutine(r.id)}>
-          {r.kind === "script" ? <Terminal className="text-muted-foreground" /> : <CalendarClock className="text-muted-foreground" />}
-          <NavigationLabel detail={details.get(r.id)}>{routineTitle(r)}</NavigationLabel>
-          {!r.enabled && <Pause aria-hidden="true" className="ml-auto size-3.5 text-muted-foreground" />}
+          {routineTitle(r)}
         </NavigationEntry>)}
       </NavigationPanel>
       <AppBar title={showForm ? "New routine" : "Routines"} back={!!selected && !docked && !showForm}

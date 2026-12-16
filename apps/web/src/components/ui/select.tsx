@@ -4,7 +4,7 @@ import { Select as SelectPrimitive } from "radix-ui";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { controlSize, radius, spacing } from "@/design-system/tokens/foundations";
+import { controlState, controlSize, radius, spacing } from "@/design-system/tokens/foundations";
 
 function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
   const { depth, ...back } = useBackDismiss(props);
@@ -29,7 +29,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       className={cn(
         controlSize.button, radius.control, spacing.inset,
-        "flex w-full items-center justify-between gap-1.5 border border-transparent bg-input/50 py-2 text-sm text-foreground whitespace-nowrap outline-none transition-colors focus-visible:control-focus aria-invalid:border-destructive aria-invalid:ring-destructive/20 disabled:pointer-events-none disabled:opacity-40 data-[placeholder]:text-faint [&>span]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        controlState.feedback, controlState.invalid, "flex w-full items-center justify-between gap-1.5 border border-transparent bg-input/50 py-2 text-sm text-foreground whitespace-nowrap outline-none transition-colors focus-visible:control-focus disabled:pointer-events-none data-[placeholder]:text-faint [&>[data-slot=select-value]]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       {...props}
@@ -53,7 +53,7 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[8rem] overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/5 dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          "relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[8rem] overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-(--pds-elevation-overlay) ring-1 ring-foreground/5 dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1 w-full min-w-[var(--radix-select-trigger-width)]",
           className,

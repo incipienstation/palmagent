@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./design-system/tokens/semantic.css";
+@import "./design-system/tokens/layout.css";
 @plugin "./design-system/tokens/palette-plugin.ts";
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/cjk/dist/*.js";
@@ -25,7 +26,7 @@
     inset-inline-start: 0.1875rem;
     top: 25%;
     height: 50%;
-    border-inline-start: 0.1875rem solid var(--pds-indicator-selected);
+    border-inline-start: var(--pds-selection-width) solid var(--pds-indicator-selected);
     border-radius: 9999px;
   }
 }
@@ -39,19 +40,19 @@
     bottom: 0.1875rem;
     left: calc(50% - 0.5rem);
     width: 1rem;
-    border-bottom: 0.1875rem solid var(--pds-indicator-selected);
+    border-bottom: var(--pds-selection-width) solid var(--pds-indicator-selected);
     border-radius: 9999px;
   }
 }
 
 @utility control-focus {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline: var(--pds-focus-width) solid var(--ring);
+  outline-offset: var(--pds-focus-offset);
 }
 
 @utility inset-focus {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
+  outline: var(--pds-focus-width) solid var(--ring);
+  outline-offset: calc(-1 * var(--pds-focus-width));
 }
 
 :root {

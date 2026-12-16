@@ -1,3 +1,4 @@
+import { FieldDescription } from "./ui/field";
 import { Pending } from "@/components/ui/spinner";
 import { useEffect, useId, useSyncExternalStore } from "react";
 
@@ -24,7 +25,7 @@ export function PushToggle() {
     <SettingsSwitchRow icon={Bell} label="Push notifications" id={id}
       checked={checked} disabled={requestingPermission} onCheckedChange={setPushPreference}
       aria-describedby={description ? descriptionId : undefined} aria-busy={pending}>
-      {description && <p id={descriptionId} role="status" className="text-xs text-muted-foreground">{requestingPermission ? <Pending>{description}</Pending> : description}</p>}
+      {description && <FieldDescription id={descriptionId} role="status">{requestingPermission ? <Pending>{description}</Pending> : description}</FieldDescription>}
     </SettingsSwitchRow>
   );
 }

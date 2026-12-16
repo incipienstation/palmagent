@@ -5,7 +5,8 @@ import { useActionState } from "../action-state";
 import { openAllTasks, sessionQueryKey } from "../session-search";
 import { useListPosition } from "../hooks/useListPosition";
 import { compareTasks, matchesTask, needsResponse } from "../lib/task-order";
-import { sessionDescription, sessionQualifiers, SessionIcon, SessionLabel } from "./SessionIcon";
+import { sessionDescription, sessionQualifiers, SessionIcon } from "./SessionIcon";
+import { TaskTitle } from "./TaskTitle";
 import { navigate } from "../router";
 import { NavigationEntry, NavigationList, NavigationSection } from "./NavigationSection";
 import { SearchField } from "./SearchField";
@@ -85,11 +86,11 @@ function SessionRows({ attention, pinned, recent, activeId, repos, loading, onNa
   const visible = matches.slice(0, limit);
   const selected = activeId && !needle && !drawer ? recent.find(task => task.taskId === activeId) : undefined;
   const entries = (tasks: TaskState[]) => tasks.map(task => (
-    <NavigationEntry key={task.taskId} current={task.taskId === activeId} className={details.has(task.taskId) ? "min-h-12" : undefined}
+    <NavigationEntry key={task.taskId} current={task.taskId === activeId} description={details.get(task.taskId)}
+      start={(!drawer || needsResponse(task)) && <SessionIcon task={task} />}
+      end={task.pinnedAt !== undefined && <Pin className="size-3.5 text-muted-foreground" aria-hidden />}
       {...sessionDescription(task, repos)} onClick={event => onNavigate(task.taskId, event.detail === 0)}>
-      {(!drawer || needsResponse(task)) && <SessionIcon task={task} />}
-      <SessionLabel task={task} detail={details.get(task.taskId)} />
-      {task.pinnedAt !== undefined && <Pin className="ml-auto size-3.5 text-muted-foreground" aria-hidden="true" />}
+      <TaskTitle task={task} />
     </NavigationEntry>
   ));
   return <>

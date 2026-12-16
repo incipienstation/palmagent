@@ -9,11 +9,11 @@ export const typeStyle = {
 } as const;
 
 export const spacing = {
-  related: "gap-1",
-  compact: "gap-2",
-  row: "gap-3",
-  section: "gap-5",
-  inset: "px-3",
+  related: "gap-(--pds-space-related)",
+  compact: "gap-(--pds-space-compact)",
+  row: "gap-(--pds-space-row)",
+  section: "gap-(--pds-space-section)",
+  inset: "px-(--pds-space-inset)",
 } as const;
 
 export const radius = {
@@ -31,7 +31,16 @@ export const iconSize = {
 } as const;
 
 export const controlSize = {
-  button: "h-11",
-  touch: "size-11",
-  row: "min-h-12",
+  button: "h-(--pds-control-height)",
+  touch: "size-(--pds-control-height)",
+  row: "min-h-(--pds-item-height)",
+} as const;
+
+export const densities = ["compact", "default", "comfortable"] as const;
+export type Density = typeof densities[number];
+
+// Preserve native disabled and busy semantics. The caller decides when to block input.
+export const controlState = {
+  feedback: "disabled:opacity-50 aria-disabled:opacity-50 aria-busy:cursor-progress",
+  invalid: "aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
 } as const;

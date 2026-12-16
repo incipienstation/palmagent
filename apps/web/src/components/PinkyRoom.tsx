@@ -16,7 +16,7 @@ import { PinkyCheckIns } from "./PinkyCheckIns";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { compactActivityTime } from "../format";
 import { duplicateLabels } from "../lib/duplicate-labels";
-import { NavigationEntry, NavigationLabel, NavigationList } from "./NavigationSection";
+import { NavigationEntry, NavigationList } from "./NavigationSection";
 import { SessionIcon } from "./SessionIcon";
 import { Alert } from "./ui/alert";
 import { Button, IconButton } from "./ui/button";
@@ -142,15 +142,14 @@ export function PinkyThreadList({ current, onNavigate }: { current?: string; onN
   const details = duplicateLabels(recent, t => t.taskId, taskTitle,
     t => compactActivityTime(t.lastActivityAt, { now }), t => AGENT_NAMES[t.agent]);
   return <NavigationList>
-    <NavigationEntry current={!!current && isPinkyHome(current) && !recent.some(t => t.taskId === current)} onClick={() => onNavigate("/pinky")}>
-      <MessagesSquare className="text-muted-foreground" />{ko ? "기본 대화" : "Main chat"}
+    <NavigationEntry current={!!current && isPinkyHome(current) && !recent.some(t => t.taskId === current)} start={<MessagesSquare />} onClick={() => onNavigate("/pinky")}>
+      {ko ? "기본 대화" : "Main chat"}
     </NavigationEntry>
     {threads.isError && <Button variant="outline" onClick={() => void threads.refetch()}>{ko ? "대화 다시 불러오기" : "Retry loading threads"}</Button>}
     {threads.isPending && <Pending>{ko ? "대화 불러오는 중…" : "Loading threads…"}</Pending>}
     {recent.map(t => <NavigationEntry key={t.taskId} current={current === t.taskId} title={taskTitle(t)}
-      className={details.has(t.taskId) ? "min-h-12" : undefined} onClick={() => onNavigate("/pinky/" + encodeURIComponent(t.taskId))}>
-      <SessionIcon task={t} />
-      <NavigationLabel detail={details.get(t.taskId)}>{taskTitle(t)}</NavigationLabel>
+      description={details.get(t.taskId)} start={<SessionIcon task={t} />} onClick={() => onNavigate("/pinky/" + encodeURIComponent(t.taskId))}>
+      {taskTitle(t)}
     </NavigationEntry>)}
   </NavigationList>;
 }

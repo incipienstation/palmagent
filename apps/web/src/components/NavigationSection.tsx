@@ -1,30 +1,30 @@
 import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
-import { controlSize, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { Item, type ItemProps } from "@/design-system/primitives/Item";
+import { Text } from "@/design-system/primitives/layout";
+import { type Density, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 
 export function NavigationSection({ title, children }: { title: string; children: ReactNode }) {
   return <section aria-label={title} className="px-3 pt-4 group-data-app-navigation/dock:px-2 group-data-app-navigation/dock:pt-3">
-    <h2 className={cn(typeStyle.caption, spacing.inset, "pb-2 text-muted-foreground")}>{title}</h2>
+    <h2 className="px-(--pds-item-inset) pb-1.5"><Text variant="caption" muted className="font-semibold">{title}</Text></h2>
     {children}
   </section>;
 }
 
-export function NavigationEntry({ current, className, ...props }: ComponentProps<typeof Button> & { current: boolean }) {
-  return <Button data-navigation-entry="" variant={current ? "selected" : "ghost"} aria-current={current ? "page" : undefined}
-    className={cn(controlSize.button, radius.row, spacing.inset, typeStyle.detail,
-      "w-full min-w-0 justify-start group-data-app-navigation/dock:h-9 group-data-app-navigation/dock:gap-2.5 group-data-app-navigation/dock:px-2.5", className)} {...props} />;
-}
+type EntryProps = Omit<ComponentProps<typeof Button>, "variant" | "size" | "asChild"> &
+  Pick<ItemProps, "start" | "description" | "end"> & { current: boolean };
 
-export function NavigationLabel({ children, detail }: { children: ReactNode; detail?: string }) {
-  return <span className="flex min-w-0 flex-col text-left">
-    <span className="truncate">{children}</span>
-    {detail && <span className="truncate text-xs text-muted-foreground">{detail}</span>}
-  </span>;
+export function NavigationEntry({ current, start, description, end, children, className, ...props }: EntryProps) {
+  return <Button data-navigation-entry="" type="button" size="item"
+    variant={current ? "selected" : "ghost"} aria-current={current ? "page" : undefined}
+    className={cn(typeStyle.detail, current && "font-semibold", className)} {...props}>
+    <Item start={start} label={children} description={description} end={end} truncate />
+  </Button>;
 }
 
 // Route portals and in-page lists own their keyboard scope. Ignore nested menu portals and IME conversion.
-export function NavigationList({ onCancel, ...props }: ComponentProps<"div"> & { onCancel?: () => void }) {
+export function NavigationList({ onCancel, density, ...props }: ComponentProps<"div"> & { density?: Density; onCancel?: () => void }) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -48,5 +48,5 @@ export function NavigationList({ onCancel, ...props }: ComponentProps<"div"> & {
     row?.focus();
     if (enter) row?.click();
   };
-  return <div {...props} onKeyDown={onKeyDown} />;
+  return <div data-pds-density={density} {...props} onKeyDown={onKeyDown} />;
 }

@@ -1,3 +1,4 @@
+import { controlState } from "@/design-system/tokens/foundations";
 import * as React from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 
@@ -26,7 +27,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:inset-focus data-[state=active]:selection-line disabled:pointer-events-none disabled:opacity-40 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm",
+        controlState.feedback, "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 py-1.5 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:inset-focus data-[state=active]:selection-line disabled:pointer-events-none data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm",
         className,
       )}
       {...props}
