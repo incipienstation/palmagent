@@ -6,6 +6,12 @@ An entry does not mean a version has been published.
 
 ## Unreleased
 
+## 0.2.0-alpha.172
+
+### Changed
+
+- Product maintenance update. See the [source changes](https://github.com/incipienstation/palmagent/compare/22ae231fc482714768e465b32a231460e0f39e9d...e4281c35e141ec0a5cdcede1aaba88b617fd8f0a) for details.
+
 ## 0.2.0-alpha.171
 
 ### Changed
