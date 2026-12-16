@@ -1,4 +1,4 @@
 import { addons } from "storybook/manager-api";
 
-// The color stories have their own controls. Leave room for the whole scale.
+// Controls and usage references live with the examples, including on phones.
 addons.setConfig({ layout: { showPanel: false } });

@@ -1,5 +1,5 @@
 import { usePinkyLanguage } from "../pinky-language";
-import { PinkyChatActions } from "./PinkyQuickReply";
+import { PinkyChatActions } from "./PinkyChatActions";
 import { ChevronDown, ShieldCheck, Terminal, X } from "lucide-react";
 import { useContext, useState } from "react";
 import type { PermissionRequest } from "@palmagent/shared";

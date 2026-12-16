@@ -4,7 +4,7 @@ import { Copy, Ellipsis, Reply, TextSelect } from "lucide-react";
 import type { PinkyReplyTarget } from "@palmagent/shared";
 import { useLongPress } from "../hooks/useLongPress";
 import { usePinkyLanguage } from "../pinky-language";
-import { PinkyChatActions } from "./PinkyQuickReply";
+import { PinkyChatActions } from "./PinkyChatActions";
 import { Button, IconButton } from "./ui/button";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui/popover";

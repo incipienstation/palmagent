@@ -392,7 +392,7 @@ Amber uses softer tints, warmer text in light mode and a golden hue on dark
 surfaces to distinguish approval from failure. Keep optical corrections in
 the scale so every role using that step benefits.
 
-Open [Components](https://pds.palmagent.dev/?path=/story/pds-colors--components)
+Open [Applied colors](https://pds.palmagent.dev/?path=/story/pds-colors--components)
 to try the controls in both themes or [Contrast](https://pds.palmagent.dev/?path=/story/pds-colors--contrast)
 to inspect the resolved pairs. The public catalog uses the stories in this repository.
 Keep examples self-contained and use sample data.
@@ -411,7 +411,25 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.3 foundations, primitives and patterns
+## PDS 0.3 catalog
+
+Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
+
+- **Foundations** covers color roles, scales and interaction states. Search
+  [Semantic](https://pds.palmagent.dev/?path=/story/pds-colors--semantic) for a foreground or fill.
+- **Primitives** documents layout and content building blocks such as
+  [Item](https://pds.palmagent.dev/?path=/story/pds-primitives--item).
+- **Components** shows individual controls. Try variants, review props and
+  inspect the usage example on the [Button](https://pds.palmagent.dev/?path=/story/pds-components--button) page.
+- **Patterns** shows how controls work together in settings, navigation, empty states,
+  [forms](https://pds.palmagent.dev/?path=/story/pds-patterns--form) and feedback.
+- **Product** uses local sample data for [Task](https://pds.palmagent.dev/?path=/story/pds-product--task),
+  Space, Pinky and Routine examples.
+
+Register new pages in [the catalog](.storybook/catalog.ts) in sidebar order.
+The static build fails if a registered page is missing.
+
+### Using PDS in the app
 
 [Foundations](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
 shows the rendered type, spacing, corner radii, icon sizes and control dimensions.
@@ -433,7 +451,7 @@ the height. Try duplicate titles and keyboard search in the
 Shared controls live in `src/components/ui`. Product screens supply content
 and behavior through patterns such as `NavigationEntry` and `SettingsSwitchRow`.
 Pass the description to the row so the pattern can lay out both lines.
-Keep labels on the body style across [Settings](https://pds.palmagent.dev/?path=/story/pds-components--settings)
+Keep labels on the body style across [Settings](https://pds.palmagent.dev/?path=/story/pds-patterns--settings)
 actions, selects and switches. Let long values wrap and rows grow with text size.
 
 [Control states](https://pds.palmagent.dev/?path=/story/pds-components--states)

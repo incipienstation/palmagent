@@ -1,17 +1,16 @@
+import { ActionExample, BadgeExample, FieldExample, ListExample, OptionsExample, OverlayExample, SelectExample, SwitchExample } from "./ControlExamples";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { Bell, CornerDownLeft, Folder, Gamepad2, ListTodo, Moon, ShieldCheck, Sparkles } from "lucide-react";
+import { Folder, ListTodo } from "lucide-react";
 import { NavigationEntry, NavigationList } from "../components/NavigationSection";
-import { SettingsAction, SettingsCard, SettingsGroup, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
-import { Button } from "../components/ui/button";
+import { SettingsGroup } from "../components/SettingsLayout";
+import { Button as Action } from "../components/ui/button";
 import { CodeBlock, CodeBlockContent } from "../components/ui/code-block";
 import { CodeBlockToolbar } from "../components/CodeBlockToolbar";
-import { FieldDescription } from "../components/ui/field";
-import { SelectItem } from "../components/ui/select";
 import { Inline } from "./primitives/layout";
-import { Input } from "../components/ui/input";
+import { Input as TextInput } from "../components/ui/input";
 import { Pending } from "../components/ui/spinner";
-import { SlidingToggleGroup, ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group";
+import { SlidingToggleGroup, ToggleGroup as Group, ToggleGroupItem } from "../components/ui/toggle-group";
 import { Preview } from "./Preview";
 import { typeStyle } from "./tokens/foundations";
 
@@ -37,10 +36,10 @@ function ControlStates() {
       </NavigationList>
     </SettingsGroup>
     <SettingsGroup label="Selection">
-      <ToggleGroup type="single" aria-label="Group by" defaultValue="status">
+      <Group type="single" aria-label="Group by" defaultValue="status">
         <ToggleGroupItem value="status">Status</ToggleGroupItem>
         <ToggleGroupItem value="space">Space</ToggleGroupItem>
-      </ToggleGroup>
+      </Group>
       <SlidingToggleGroup aria-label="View" value={view} onValueChange={setView}
         options={["Open", "Closed"].map(label => ({ value: label, label }))} />
     </SettingsGroup>
@@ -51,7 +50,7 @@ function ControlStates() {
       </CodeBlock>
     </SettingsGroup>
     <SettingsGroup label="Validation">
-      <Input value={title} onChange={event => { setTitle(event.target.value); setAction(""); }} aria-label="Task title"
+      <TextInput value={title} onChange={event => { setTitle(event.target.value); setAction(""); }} aria-label="Task title"
         placeholder="Task title" aria-invalid={!title.trim()} aria-describedby="title-feedback" />
       <p id="title-feedback" className={typeStyle.detail}>
         {title.trim() ? "Ready to save" : "Enter a task title."}
@@ -59,52 +58,29 @@ function ControlStates() {
     </SettingsGroup>
     <SettingsGroup label="Actions">
       <Inline wrap>
-        <Button disabled={!title.trim()} onClick={() => setAction("Saved")}>Save</Button>
-        <Button variant="secondary" onClick={() => setAction("Cancelled")}>Cancel</Button>
-        <Button variant="destructive" onClick={() => setAction("Removed")}>Remove</Button>
-        <Button variant="outline" disabled aria-busy><Pending>Saving</Pending></Button>
+        <Action disabled={!title.trim()} onClick={() => setAction("Saved")}>Save</Action>
+        <Action variant="secondary" onClick={() => setAction("Cancelled")}>Cancel</Action>
+        <Action variant="destructive" onClick={() => setAction("Removed")}>Remove</Action>
+        <Action variant="outline" disabled aria-busy><Pending>Saving</Pending></Action>
       </Inline>
       <output className={typeStyle.detail}>{action}</output>
     </SettingsGroup>
   </Preview>;
 }
 
-function SettingsRows() {
-  const [appearance, setAppearance] = useState("light");
-  const [shortcut, setShortcut] = useState("modified");
-  const [expanded, setExpanded] = useState(false);
-  return <Preview title="Settings" dark={appearance === "dark"}>
-    <SettingsGroup label="Account">
-      <SettingsCard divided>
-        <SettingsAction icon={ShieldCheck} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Security</SettingsAction>
-        {expanded && <SettingsSwitchRow id="alerts" label="Sign-in alerts" defaultChecked />}
-      </SettingsCard>
-    </SettingsGroup>
-    <SettingsGroup label="On this device">
-      <SettingsCard divided>
-        <SettingsSelectRow label="Appearance" icon={Moon} value={appearance} onValueChange={setAppearance}>
-          <SelectItem value="light">Light</SelectItem>
-          <SelectItem value="dark">Dark</SelectItem>
-        </SettingsSelectRow>
-        <SettingsSelectRow label="Send with" icon={CornerDownLeft} value={shortcut} onValueChange={setShortcut}>
-          <SelectItem value="enter">Enter</SelectItem>
-          <SelectItem value="modified">Cmd/Ctrl + Enter</SelectItem>
-        </SettingsSelectRow>
-        <SettingsSwitchRow id="push" label="Push notifications" icon={Bell} defaultChecked />
-      </SettingsCard>
-    </SettingsGroup>
-    <SettingsGroup label="Experimental">
-      <SettingsCard divided>
-        <SettingsSwitchRow id="pinky" label="Pinky" icon={Sparkles} defaultChecked>
-          <FieldDescription>A room for project reminders and agent threads.</FieldDescription>
-        </SettingsSwitchRow>
-        <SettingsSwitchRow id="arcade" label="Arcade mode" icon={Gamepad2}>
-          <FieldDescription>Auto-open games</FieldDescription>
-        </SettingsSwitchRow>
-      </SettingsCard>
-    </SettingsGroup>
-  </Preview>;
-}
-
 export const States: Story = { render: () => <ControlStates /> };
-export const Settings: Story = { render: () => <SettingsRows /> };
+
+export const Button: Story = { name: "Button", render: () => <ActionExample /> };
+export const IconButton: Story = { name: "IconButton", render: () => <ActionExample icon /> };
+export const Input: Story = { name: "Input", render: () => <FieldExample /> };
+export const Textarea: Story = { render: () => <FieldExample multiline /> };
+export const Select: Story = { render: () => <SelectExample /> };
+export const Switch: Story = { render: () => <SwitchExample /> };
+export const Badge: Story = { render: () => <BadgeExample /> };
+export const List: Story = { render: () => <ListExample /> };
+export const ListItem: Story = { name: "ListItem", render: () => <ListExample single /> };
+export const Tabs: Story = { render: () => <OptionsExample tabs /> };
+export const ToggleGroup: Story = { name: "ToggleGroup", render: () => <OptionsExample /> };
+export const Dialog: Story = { render: () => <OverlayExample kind="Dialog" /> };
+export const Drawer: Story = { render: () => <OverlayExample kind="Drawer" /> };
+export const Menu: Story = { render: () => <OverlayExample kind="Menu" /> };

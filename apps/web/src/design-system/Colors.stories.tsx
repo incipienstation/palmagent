@@ -8,10 +8,12 @@ import { Alert } from "../components/ui/alert";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { statusTone } from "../lib/status";
+import { Preview } from "./Preview";
+import { Input } from "../components/ui/input";
 import brand from "../brand.json";
 import { colorPairs, contrast, type ColorPair } from "./contrast";
 
-const meta = { title: "PDS/Colors", parameters: { layout: "fullscreen" } } satisfies Meta;
+const meta = { title: "PDS/Foundations/Color", id: "pds-colors", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -67,5 +69,24 @@ function Catalog({ pairs = false }) {
 }
 export const Palette: Story = { render: () => <PaletteExplorer /> };
 export const Curves: Story = { render: () => <ColorCurves /> };
-export const Components: Story = { render: () => <Catalog /> };
+export const Components: Story = { name: "Applied colors", render: () => <Catalog /> };
 export const Contrast: Story = { render: () => <Catalog pairs /> };
+
+function SemanticColors() {
+  const [query, setQuery] = useState("");
+  const roles = [...new Set(colorPairs.flatMap(pair => [pair.ink, pair.fill]))].sort()
+    .filter(name => name.includes(query.trim().toLowerCase()));
+  return <Preview title="Semantic colors">
+    <p className="text-sm text-muted-foreground">Choose a role by purpose. These are the colors used by the contrast checks, resolved for the selected theme.</p>
+    <Input type="search" placeholder="Find a role" aria-label="Find a role" value={query} onChange={e => setQuery(e.target.value)} />
+    <section className="divide-y">
+      {roles.map(role => <div key={role} className="flex items-center gap-3 py-2">
+        <span className="size-9 shrink-0 rounded-xl border" style={{ background: "var(--pds-" + role + ")" }} />
+        <code className="min-w-0 flex-1 text-xs wrap-anywhere">--pds-{role}</code>
+      </div>)}
+      {!roles.length && <p role="status">No matching roles</p>}
+    </section>
+  </Preview>;
+}
+
+export const Semantic: Story = { render: () => <SemanticColors /> };
