@@ -215,13 +215,26 @@ test("a pre-Spaces update checkpoint restores the prompt and attached image toge
   await expect.poll(() => page.evaluate(() => localStorage.getItem("draft:dispatch-prompt"))).toBeNull();
 });
 
+async function expectMobileSearchLayout(page: Page) {
+  const tabs = page.getByRole("navigation", { name: "Quick navigation" });
+  const form = page.getByRole("search", { name: "Search Spaces" });
+  await expect(tabs).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => {
+    const bar = await tabs.boundingBox();
+    const field = await form.boundingBox();
+    const list = await page.getByRole("region", { name: "Spaces list" }).boundingBox();
+    return !!bar && !!field && !!list && list.y + list.height <= field.y + 1
+      && Math.abs(field.y + field.height - bar.y) <= 1 && Math.abs(bar.y + bar.height - page.viewportSize()!.height) <= 1;
+  }).toBe(true);
+}
+
 for (const width of [320]) test(`mobile search stays reachable below the list and above the keyboard at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 780 });
   await setup(page, "/#/spaces");
   const search = page.getByRole("searchbox", { name: "Search Spaces" });
   const form = page.getByRole("search", { name: "Search Spaces" });
   await expect(search).not.toBeFocused();
-  await expect.poll(async () => (await search.boundingBox())!.y).toBeGreaterThan(690);
+  await expectMobileSearchLayout(page);
   await search.tap();
   await search.fill("experiments");
   await page.evaluate(() => {
@@ -268,7 +281,7 @@ test("desktop search stays above the list and resizing preserves the same query 
   await page.setViewportSize({ width: 360, height: 780 });
   await expect(search).toHaveCount(1);
   await expect(search).toHaveValue("experiments");
-  await expect.poll(async () => (await search.boundingBox())!.y).toBeGreaterThan(690);
+  await expectMobileSearchLayout(page);
   await search.press("Escape");
   await expect(search).toHaveValue("experiments");
   await expect(search).not.toBeFocused();
