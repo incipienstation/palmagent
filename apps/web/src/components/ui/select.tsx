@@ -4,6 +4,7 @@ import { Select as SelectPrimitive } from "radix-ui";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { controlSize, radius, spacing } from "@/design-system/tokens/foundations";
 
 function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
   const { depth, ...back } = useBackDismiss(props);
@@ -27,7 +28,8 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-11 w-full items-center justify-between gap-1.5 rounded-2xl border border-transparent bg-input/50 px-3 py-2 text-sm text-foreground whitespace-nowrap outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-destructive/20 disabled:pointer-events-none disabled:opacity-40 data-[placeholder]:text-faint [&>span]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        controlSize.button, radius.control, spacing.inset,
+        "flex w-full items-center justify-between gap-1.5 border border-transparent bg-input/50 py-2 text-sm text-foreground whitespace-nowrap outline-none transition-colors focus-visible:control-focus aria-invalid:border-destructive aria-invalid:ring-destructive/20 disabled:pointer-events-none disabled:opacity-40 data-[placeholder]:text-faint [&>span]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       {...props}
@@ -91,7 +93,7 @@ function SelectItem({
       className={cn(
         // min-h-11: thumb-sized rows — the native <select> popup this replaces
         // was the main "janky UI" complaint.
-        "relative flex min-h-11 w-full cursor-default items-center gap-2 rounded-xl py-1.5 pr-9 pl-2 text-sm outline-none select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-40",
+        "relative flex min-h-11 w-full cursor-default items-center gap-2 rounded-xl py-1.5 pr-9 pl-2 text-sm outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-40",
         className,
       )}
       {...props}

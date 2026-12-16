@@ -15,6 +15,45 @@
    the OS preference. Keying both off `.dark` makes the manual theme toggle authoritative. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Keep selection visible without changing the layout or covering the focus outline. */
+@utility selection-edge {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset-inline-start: 0.1875rem;
+    top: 25%;
+    height: 50%;
+    border-inline-start: 0.1875rem solid var(--pds-indicator-selected);
+    border-radius: 9999px;
+  }
+}
+
+@utility selection-line {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    bottom: 0.1875rem;
+    left: calc(50% - 0.5rem);
+    width: 1rem;
+    border-bottom: 0.1875rem solid var(--pds-indicator-selected);
+    border-radius: 9999px;
+  }
+}
+
+@utility control-focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@utility inset-focus {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 :root {
   --radius: 0.625rem;
   --scrollbar-size: 0.625rem;
@@ -37,6 +76,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-indicator: var(--pds-indicator-selected);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);

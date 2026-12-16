@@ -94,10 +94,10 @@ function Row(props: {
   trailing?: ReactNode;
 }) {
   return (
-    <div className={cn("flex items-center gap-1 border-b border-border pr-2.5", props.selected && "bg-accent")}>
+    <div className={cn("flex items-center gap-1 border-b border-border pr-2.5", props.selected && "selection-edge bg-accent")}>
       <button
         type="button"
-        className="min-h-14 min-w-0 flex-1 px-4 py-2 text-left active:bg-accent disabled:opacity-55"
+        className="min-h-14 min-w-0 flex-1 px-4 py-2 text-left focus-visible:inset-focus active:bg-accent disabled:opacity-55"
         onClick={props.onPress}
         disabled={props.disabled}
         role="option"

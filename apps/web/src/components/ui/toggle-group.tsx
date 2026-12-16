@@ -2,6 +2,7 @@ import * as React from "react";
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
+import { controlSize, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 
 // Keep existing enum pickers segmented; settings opt into the shadcn outline style.
 type GroupVariant = "segmented" | "pills" | "outline" | "floating";
@@ -42,14 +43,16 @@ function ToggleGroupItem({
       data-slot="toggle-group-item"
       data-variant={itemVariant}
       className={cn(
-        "flex h-11 items-center justify-center outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-40",
+        controlSize.button, typeStyle.control,
+        itemVariant === "list" ? "data-[state=on]:selection-edge" : "data-[state=on]:selection-line",
+        "flex items-center justify-center outline-none transition-colors focus-visible:inset-focus disabled:pointer-events-none disabled:opacity-40",
         itemVariant === "floating"
-          ? "min-w-16 rounded-full px-3 text-sm font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
+          ? "min-w-16 rounded-full px-3 text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
           : itemVariant === "outline"
-            ? "relative min-w-11 shrink-0 border border-l-0 first:border-l border-input bg-transparent px-3 text-sm font-medium whitespace-nowrap text-muted-foreground first:rounded-l-2xl last:rounded-r-2xl hover:bg-muted hover:text-foreground focus-visible:z-10 data-[state=on]:bg-muted data-[state=on]:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
-            : "flex-1 border-l border-input bg-background px-1.5 text-[13px] text-muted-foreground first:border-l-0 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-accent-foreground",
+            ? "relative min-w-11 shrink-0 border border-l-0 first:border-l border-input bg-transparent px-3 whitespace-nowrap text-muted-foreground first:rounded-l-2xl last:rounded-r-2xl hover:bg-muted hover:text-foreground focus-visible:z-10 data-[state=on]:bg-muted data-[state=on]:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+            : "flex-1 border-l border-input bg-background px-1.5 text-muted-foreground first:border-l-0 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-accent-foreground",
         itemVariant === "pill" && "flex-none rounded-full border px-3 first:border-l",
-        itemVariant === "list" && "h-auto min-h-12 flex-none justify-between gap-3 border-t border-l-0 px-4 py-3 text-left text-base first:border-t-0",
+        itemVariant === "list" && cn(controlSize.row, spacing.row, typeStyle.body, "h-auto flex-none justify-between border-t border-l-0 px-4 py-3 text-left first:border-t-0"),
         className,
       )}
       {...props}
@@ -211,7 +214,7 @@ function SlidingToggleGroup<T extends string>({
         <div
           data-slot="toggle-group-thumb"
           className={cn(
-            "h-full rounded-lg bg-background shadow-xs ring-1 ring-border/60 dark:bg-secondary dark:ring-input/80",
+            radius.small, "selection-line h-full bg-background shadow-xs ring-1 ring-border/60 dark:bg-secondary dark:ring-input/80",
             dragIndex === null && "motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out",
           )}
           style={{
@@ -227,8 +230,8 @@ function SlidingToggleGroup<T extends string>({
           data-slot="toggle-group-item"
           data-variant="sliding"
           className={cn(
-            "relative z-10 flex h-9 items-center justify-center rounded-lg px-3 text-sm whitespace-nowrap outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none",
-            visualIndex === index ? "font-semibold text-foreground" : "font-medium text-muted-foreground hover:text-foreground",
+            radius.small, spacing.inset, typeStyle.control, "relative z-10 flex h-9 items-center justify-center whitespace-nowrap outline-none transition-colors focus-visible:inset-focus disabled:pointer-events-none",
+            visualIndex === index ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {option.label}

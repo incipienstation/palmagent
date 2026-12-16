@@ -73,7 +73,7 @@ function DropdownMenuItem({
       data-variant={variant}
       className={cn(
         // ≥40px rows — thumb-sized.
-        "relative flex min-h-10 cursor-default items-center gap-2 rounded-xl px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex min-h-10 cursor-default items-center gap-2 rounded-xl px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         size === "lg" && "min-h-14 gap-3 rounded-2xl [&_svg:not([class*='size-'])]:size-5",
         inset && "pl-8",
         variant === "destructive" && "text-destructive [&_svg]:text-destructive",
@@ -123,7 +123,7 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       checked={checked}
       className={cn(
-        "relative flex min-h-10 cursor-default items-center gap-2 rounded-xl py-1.5 pr-3 pl-8 text-sm outline-none select-none data-[highlighted]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-40",
+        "relative flex min-h-10 cursor-default items-center gap-2 rounded-xl py-1.5 pr-3 pl-8 text-sm outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-40",
         className,
       )}
       {...props}
