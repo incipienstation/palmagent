@@ -11,13 +11,17 @@ export class ClaudeSdkPermissions {
     resolve: (decision: PermissionResult) => void;
   }>();
 
-  constructor(private readonly emit: (prompt: Prompt) => void) {}
+  constructor(private readonly emit: (prompt: Prompt) => void,
+    private readonly withdrawn?: (id: string, question: boolean) => void) {}
 
   readonly request: CanUseTool = (tool, input, { requestId, signal, decisionReason }) => {
     const denied = { behavior: "deny", message: "Permission request cancelled." } as const;
     if (signal.aborted) return Promise.resolve(denied);
     return new Promise(resolve => {
-      const cancel = () => finish(denied);
+      const cancel = () => {
+        finish(denied);
+        this.withdrawn?.(requestId, !!questions);
+      };
       const finish = (decision: PermissionResult) => {
         this.pending.delete(requestId);
         signal.removeEventListener("abort", cancel);

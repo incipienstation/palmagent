@@ -84,6 +84,9 @@ export function startBrain(agent: AgentKind, args: StartArgs, emit: (event: RawE
       jobs = new PinkyJobs(join(directory, "pinky", "jobs.sqlite"));
       const tools = toolsFor(args, brain, jobs);
       const context = brainContext(brain);
+      if (jobs.review(taskId)) context.memory.push("Delegated work requires the user to approve the assignment first. Acknowledge it as awaiting review.");
+      const waiting = jobs.status(taskId).filter(job => job.waitingFor.length);
+      if (waiting.length) context.memory.push("Pending work. Direct the user to answer in the original question or Activity. Other requests are independent.", JSON.stringify(waiting));
       if (args.images?.length || args.skills?.length) {
         context.memory.push("Only the worker can inspect the supplied attachments or run selected skills. Delegate requests using them.",
           JSON.stringify({ attachments: args.images?.map(item => item.file?.name ?? item.mediaType),

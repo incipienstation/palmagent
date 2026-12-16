@@ -1,6 +1,7 @@
 import { PinkyChatActions } from "./PinkyChatActions";
 import { PinkyQuickReply } from "./PinkyQuickReply";
 import { usePinkyLanguage } from "../pinky-language";
+import { PinkyActivityTitle, useActivityControls } from "./PinkyActivity";
 import { PinkyRoomHeader, PinkyRoomMenu } from "./PinkyRoom";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { Pending } from "@/components/ui/spinner";
@@ -95,6 +96,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const language = usePinkyLanguage();
   const inPinky = pinkyRoom || pinkyThread || task?.origin === "pinky";
   const ko = inPinky && language === "ko";
+  const decisions = useActivityControls(taskId, !!inPinky && !!task && !isClosedTaskStatus(task.status), task?.lastActivityAt);
   const headerTrigger = inPinky ? roomMenuTrigger : taskActionsTrigger;
   const side = useSideChat(taskId, !inPinky && !creating && task?.agent === "codex");
   const closeSide = () => {
@@ -134,6 +136,15 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
       setTerminalOpen(false);
       void side.show(command[1]?.trim());
       setCompose(current => current === compose ? "" : current);
+      return;
+    }
+    const row = reply && branches?.get(reply.key)?.rows.find(r => r.key === reply.key);
+    const note = row && row.item.kind === "assistant_text" ? row.item.messageId : undefined;
+    const key = note?.startsWith("pinky-note:decision:") ? note.slice("pinky-note:decision:".length) : undefined;
+    const prompt = key && decisions.find(key);
+    if (reply && key && !edit) {
+      if (!prompt || prompt.kind !== "question" || prompt.questions.length !== 1) { decisions.open(key); return; }
+      void send(text => decisions.answer(key, text));
       return;
     }
     void send();
@@ -191,7 +202,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     <div className={side.open ? "hidden min-w-0 flex-1 lg:block" : terminalOpen ? "hidden min-w-0 flex-1 md:block" : "h-full w-full"}>
     <AppShell className={inPinky ? "max-w-[55rem]" : undefined}>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
-        {inPinky ? <PinkyRoomHeader title={heading} conn={creating ? undefined : conn}>
+        {inPinky ? <PinkyRoomHeader title={heading}
+          activity={task && !isClosedTaskStatus(task.status) ? <PinkyActivityTitle title={heading} controls={decisions} /> : undefined} conn={creating ? undefined : conn}>
           <PinkyRoomMenu key={taskId} task={task} trigger={roomMenuTrigger} manage={taskActions} draftAccount={creating ? newChat.workspace : undefined}
             settings={creating ? newChat.composer.settings : settings} description={creating ? newChat.composer.description : description}
             settingsDisabled={creating ? !!(newChat.composer.busy || newChat.composer.disabled) : !!(settingsReadOnly || !composeMode || busy)}
@@ -259,7 +271,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {localOwner && <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>}
         {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
 
-        <PinkyChatActions.Provider value={inPinky ? { thread: task, projects: pinkyProjects,
+        <PinkyChatActions.Provider value={inPinky ? { decisions, thread: task, projects: pinkyProjects,
           branches, openReplies: !busy && !edit ? openReplies : undefined,
           reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? selectReply : undefined,
           researchProject: !activeReply && canResearch ? researchProject : undefined,

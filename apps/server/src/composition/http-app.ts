@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import { parseAccept } from "hono/utils/accept";
 import { authBudget } from "../platform/http/auth-budget.js";
 import { bodyLimit } from "hono/body-limit";
-import { ModelCatalogQuerySchema, PinkyHomeSchema, PinkyLanguageSettingsSchema, StreamQuerySchema } from "@palmagent/shared/requests";
+import { ModelCatalogQuerySchema, PinkyActionSchema, PinkyHomeSchema, PinkyLanguageSettingsSchema, StreamQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query } from "../platform/http/input.js";
 import { securityHeaders, versionHeader, authenticate, requireCurrentClient, requestAdmission } from "../platform/http/middleware.js";
 import { SkillContextSchema } from "@palmagent/shared";
@@ -89,6 +89,15 @@ export function createApp(deps: HttpDependencies, view?: import("hono").Middlewa
       const accepted = c.req.header("Accept-Language");
       if (accepted?.trim() && !preference.pinkyLanguage()) preference.setPinkyLanguage(initialPinkyLanguage(accepted), true);
       await next();
+    })
+    .get("/api/pinky/activity/:id", c => {
+      c.header("Cache-Control", "no-store");
+      return c.json(deps.pinky!.workers.activity(c.req.param("id")), 200);
+    })
+    .post("/api/pinky/activity/:id", jsonBody(PinkyActionSchema), async c => {
+      const id = c.req.param("id");
+      await deps.pinky!.workers.act(id, c.req.valid("json"));
+      return c.json(deps.pinky!.workers.activity(id), 200);
     })
     .get("/api/pinky/language", c => {
       c.header("Cache-Control", "no-store");

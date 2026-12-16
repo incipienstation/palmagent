@@ -46,8 +46,9 @@ adapter requires an explicit supported account before sending conversation data.
 Provider errors end the turn without retrying on a different account. The server resolves the account from the device choice, binds the chat's
 worker settings at admission and owns a durable job queue. After a compatible
 application update the new server attaches to the same execution and replays its
-events. A missing execution produces an uncertain outcome. Workers stop when
-interactive approval or clarification is required. Room delivery deduplicates by
+events. A missing execution produces an uncertain outcome. Workers originally stopped for
+interactive approval or clarification. [Worker decisions](0012-pinky-worker-decisions.md)
+describes how a retained execution now receives a user response. Room delivery deduplicates by
 the original run ID. Already admitted ADR 0010 turns finish on their original
 hosts. New turns keep attachment data and skill selections with the worker input.
 Brain sees descriptive metadata and decides when to delegate. Conversational
