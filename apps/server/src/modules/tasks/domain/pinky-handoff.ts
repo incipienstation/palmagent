@@ -1,6 +1,6 @@
 import { legacyPinkyCaption, payload, readPinkyReply, type ConversationItem } from "@palmagent/shared";
 
-interface VisibleMessage { key: number; role: string; text: string; replyTo?: unknown }
+interface VisibleMessage { key: number; role: "assistant" | "user"; text: string; replyTo?: unknown }
 
 /** Keep the visible relationship even when the quoted message has fallen out of the bounded history. */
 export function pinkyReferenceMessages(messages: VisibleMessage[]) {

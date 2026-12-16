@@ -4,13 +4,16 @@ import { installScopedStream, send, type Harness } from "./_session-stream";
 
 test.use({ serviceWorkers: "block", timezoneId: "Asia/Seoul" });
 
-test("Pinky schedules spoken reminder requests in the chat and preserves an invalid draft", async ({ page }) => {
+test("Pinky sends natural reminders to Brain after upgrading an old room and keeps explicit commands local", async ({ page }) => {
   const taskId = "p_home_command";
   const home = { ...tasks[0], taskId, agent: "claude", origin: "pinky", title: "Pinky", status: "idle", prompt: "" };
   const requests: { at: number; topic: string; locale: string; timeZone: string }[] = [];
   const providerMessages: { text: string; pinkyDevice: { timeZone: string } }[] = [];
   await installScopedStream(page);
-  await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+  await page.addInitScript(() => {
+    localStorage.setItem("pref:pinky", "on");
+    localStorage.setItem("pref:pinky-brain", "off");
+  });
   await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [home] } }));
   await page.route("**/api/pinky/threads/*/history?**", route => route.fulfill({ json: { events: [], cursor: 0, before: null } }));
   await page.route("**/api/pinky/threads/*/messages", route => {
@@ -33,10 +36,10 @@ test("Pinky schedules spoken reminder requests in the chat and preserves an inva
   await expect(page.getByText(/Try \/remind 30m/)).toBeVisible();
   await expect(field).toHaveValue("/리마인드 내일 25:00 초안 확인");
   expect(requests).toHaveLength(0);
-  await field.fill("내일 오전 9시에 초안 확인하라고 알려줘");
+  await field.fill("/리마인드 내일 오전 9시에 초안 확인");
   await submit.click();
   await expect(field).toBeEmpty();
-  await field.fill("Remind me in 30 minutes to review the draft");
+  await field.fill("/remind 30m review the draft");
   await submit.click();
   await expect(field).toBeEmpty();
   expect(requests).toMatchObject([
@@ -44,14 +47,13 @@ test("Pinky schedules spoken reminder requests in the chat and preserves an inva
     { at: now.getTime() + 1_800_000, topic: "review the draft", locale: "en", timeZone: "Asia/Seoul" },
   ]);
   expect(providerMessages).toHaveLength(0);
-  // Pinky handles the clarification and receives the device's time zone with each message.
-  for (const text of ["Remind me tomorrow at 9", "About returning the books"]) {
+  const messages = ["내일 오전 9시에 초안 확인하라고 알려줘", "Remind me in 30 minutes to review the draft",
+    "Remind me tomorrow at 9", "About returning the books"];
+  for (const text of messages) {
     await field.fill(text);
     await submit.click();
     await expect(field).toBeEmpty();
   }
-  expect(providerMessages).toMatchObject([
-    { text: "Remind me tomorrow at 9", pinkyDevice: { timeZone: "Asia/Seoul" } },
-    { text: "About returning the books", pinkyDevice: { timeZone: "Asia/Seoul" } },
-  ]);
+  expect(providerMessages).toMatchObject(messages.map(text => ({ text, pinkyDevice: { timeZone: "Asia/Seoul", brain: "chat" } })));
+  expect(requests).toHaveLength(2);
 });

@@ -1,29 +1,17 @@
 import type { PinkyLanguage } from "@palmagent/shared";
 
 const slashCommand = /^\/(remind|리마인드)(?=\s|$)/i;
-const englishRequest = /^remind me\s+(?=in\s+\d|(?:today|tomorrow|(?:on\s+)?\d{4}-\d{2}-\d{2})\s+(?:at\s+)?\d)/i;
-const koreanTime = /^(?:\d+\s*(?:분|시간|일)\s*후(?:에)?\s|(?:오늘|내일|\d{4}-\d{2}-\d{2})\s+(?:오전\s*|오후\s*)?\d)/;
-const koreanRequest = /(?:하라고\s+알려\s*줘|\s+리마인드\s*해\s*줘)[.!]?$/;
 
-function reminderInput(input: string) {
-  const command = slashCommand.exec(input);
-  if (command) return { args: input.slice(command[0].length).trim(), locale: command[1] === "리마인드" ? "ko" as const : "en" as const };
-  const english = englishRequest.exec(input);
-  if (english) return { args: input.slice(english[0].length).replace(/^on\s+/i, ""), locale: "en" as const };
-  if (koreanTime.test(input) && koreanRequest.test(input)) return { args: input.replace(koreanRequest, "").trim(), locale: "ko" as const };
-}
-
+// Only explicit commands use the local calculator. Conversation belongs to Brain.
 export function isPinkyReminderCommand(text: string): boolean {
-  const input = text.trim();
-  if (slashCommand.test(input)) return true;
-  // Hand incomplete conversational requests to Pinky so it can ask for the missing detail.
-  return !!reminderInput(input) && "at" in parsePinkyReminderCommand(input, Date.now());
+  return slashCommand.test(text.trim());
 }
 
 type ParsedReminder = { at: number; topic: string; locale: "en" | "ko" } | { error: string };
 
 export function parsePinkyReminderCommand(text: string, now: number, language?: PinkyLanguage): ParsedReminder {
-  const input = reminderInput(text.trim());
+  const command = slashCommand.exec(text.trim());
+  const input = command && { args: text.trim().slice(command[0].length).trim(), locale: command[1] === "리마인드" ? "ko" as const : "en" as const };
   const ko = (language ?? input?.locale) === "ko";
   const syntax = ko
     ? "예: /리마인드 30분 후 초안 확인 또는 /리마인드 내일 09:00 초안 확인"
@@ -67,10 +55,6 @@ export function parsePinkyReminderCommand(text: string, now: number, language?: 
     target.setHours(hour, minute, 0, 0);
     if (target.getHours() !== hour || target.getMinutes() !== minute) return { error: syntax };
     at = target.getTime();
-  }
-  if (englishRequest.test(text.trim())) {
-    if (!/^to\s+/i.test(topic)) return { error: syntax };
-    topic = topic.replace(/^to\s+/i, "");
   }
   if (!topic) return { error: syntax };
   if (!Number.isFinite(new Date(at).getTime()) || at <= now) return { error: ko ? "미래의 시간을 입력해 주세요." : "Choose a future reminder time." };
