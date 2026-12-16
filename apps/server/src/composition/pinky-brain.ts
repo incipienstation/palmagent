@@ -83,13 +83,19 @@ export function startBrain(agent: AgentKind, args: StartArgs, emit: (event: RawE
     try {
       jobs = new PinkyJobs(join(directory, "pinky", "jobs.sqlite"));
       const tools = toolsFor(args, brain, jobs);
+      const context = brainContext(brain);
+      if (args.images?.length || args.skills?.length) {
+        context.memory.push("Only the worker can inspect the supplied attachments or run selected skills. Delegate requests using them.",
+          JSON.stringify({ attachments: args.images?.map(item => item.file?.name ?? item.mediaType),
+            selectedSkills: args.skills?.map(skill => skill.name) }));
+      }
       const runtime = new PinkyAgent({
-        brainFor: () => select(brain), context: { read: () => brainContext(brain) },
+        brainFor: () => select(brain), context: { read: () => context },
         tools: () => tools, journal, now: Date.now,
         workers: { async enqueue(_turn, assignment) {
           jobs!.enqueue(taskId, runId, { brain, assignment, request: args.prompt, agent, cwd: args.cwd,
             permission: args.permission, model: args.model, effort: args.effort, providerHome: args.providerHome,
-            directories: args.additionalDirectories });
+            directories: args.additionalDirectories, images: args.images, skills: args.skills });
         } },
         messages: { async post(_turn, text) {
           emit({ taskId, kind: "assistant_text", payload: { text, phase: "final", messageId: "brain:" + runId } });
@@ -101,7 +107,7 @@ export function startBrain(agent: AgentKind, args: StartArgs, emit: (event: RawE
       emit({ taskId, kind: "result", payload: { is_error: false } });
     } finally { jobs?.close(); journal.close(); }
   }).catch(() => {
-    if (!abort.signal.aborted) emit({ taskId, kind: "error", payload: { message: "Pinky Brain could not complete this turn. Check the selected CLI account or switch Brain off." } });
+    if (!abort.signal.aborted) emit({ taskId, kind: "error", payload: { message: "Pinky Brain could not complete this turn. Check the account in the Pinky Brain menu and retry." } });
     emit({ taskId, kind: "result", payload: { is_error: true } });
   });
   return { done, cancel: () => abort.abort(), interrupt: () => false, answer: () => false, steer: () => false, approve: () => false };

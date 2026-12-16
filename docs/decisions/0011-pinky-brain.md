@@ -39,14 +39,19 @@ an external effect and its receipt can repeat delivery. Recovery retries unfinis
 turns and leaves failed deliveries pending. Aborting an attempt leaves it recoverable.
 
 The standalone developer preview uses temporary storage and simulated delivery.
-In a Pinky room, opt-in text messages use a retained execution for the decision
-loop. The server resolves the account from the device choice, binds the chat's
+Every new Pinky conversation turn uses the decision loop. The server defaults
+missing selections to the chat account, including requests from older clients.
+Existing rooms retain their history and identity. A provider without a Brain
+adapter requires an explicit supported account before sending conversation data.
+Provider errors end the turn without retrying on a different account. The server resolves the account from the device choice, binds the chat's
 worker settings at admission and owns a durable job queue. After a compatible
 application update the new server attaches to the same execution and replays its
 events. A missing execution produces an uncertain outcome. Workers stop when
 interactive approval or clarification is required. Room delivery deduplicates by
-the original run ID. The default path, attachments, skills and commands use ADR 0010.
-Existing reminder delivery still owns scheduled wakeups.
+the original run ID. Already admitted ADR 0010 turns finish on their original
+hosts. New turns keep attachment data and skill selections with the worker input.
+Brain sees descriptive metadata and decides when to delegate. Conversational
+reminders use Brain. Explicit scheduling commands and timers use the scheduler.
 
 ## References
 

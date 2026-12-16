@@ -64,7 +64,6 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
   const ko = usePinkyLanguage() === "ko";
   const [brain, selectBrain] = usePinkyBrain();
   const brainOptions = [
-    ["off", ko ? "끄기" : "Off"],
     ["chat", ko ? "채팅 계정 사용" : "Use chat account"],
     ["codex", "Codex · Local"],
     ["claude", "Claude · Local"],
@@ -83,9 +82,9 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
         {task && !closed && isPinkyHome(task.taskId) && <PinkyCheckIns task={task} />}
         <DropdownMenuItem onSelect={() => setPanel("history")}><History />{ko ? "대화 기록" : "Conversation history"}</DropdownMenuItem>
         <DropdownMenuSeparator />
-        {(!task || task.taskId.startsWith("p_")) && <DropdownMenuItem disabled={busy || closed} onSelect={() => setPanel("brain")}>
+        <DropdownMenuItem disabled={busy || closed} onSelect={() => setPanel("brain")}>
           <Brain />Pinky Brain<span className="ml-auto text-xs text-muted-foreground">{brainOptions.find(([id]) => id === brain)?.[1]}</span>
-        </DropdownMenuItem>}
+        </DropdownMenuItem>
         <DropdownMenuItem disabled={busy || closed || !task && !draftAccount} onSelect={() => setPanel("account")}><UserRound />{ko ? "코딩 에이전트 및 계정" : "Coding agent & account"}</DropdownMenuItem>
         <DropdownMenuItem disabled={settingsDisabled} onSelect={() => setPanel("settings")}><SlidersHorizontal />{ko ? "모델 및 권한" : "Model & permissions"}</DropdownMenuItem>
       </DropdownMenuContent>
@@ -117,8 +116,11 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
         <SheetHeader><SheetTitle>Pinky Brain · Beta</SheetTitle></SheetHeader>
         <SheetBody>
           <p className="mb-3 text-sm text-muted-foreground">{ko
-            ? "이 기기의 Pinky 텍스트 대화에 적용돼요. 선택한 계정에 최근 대화가 전달돼요. 긴 작업은 채팅의 코딩 에이전트가 처리해요."
-            : "Applies to Pinky text chats on this device. The selected account receives recent messages. The chat’s coding agent handles long jobs."}</p>
+            ? "Pinky는 항상 Brain을 사용해요. 이 기기에서 선택한 계정에 최근 대화가 전달돼요. 긴 작업은 채팅의 코딩 에이전트가 처리해요."
+            : "Pinky always uses Brain. The account selected on this device receives recent messages. The chat’s coding agent handles long jobs."}</p>
+          {brain === "chat" && settings.agent === "antigravity" && <p role="alert" className="mb-3 text-sm">
+            {ko ? "Brain에 사용할 로컬 계정을 선택해 주세요." : "Choose a local account for Brain."}
+          </p>}
           {brainOptions.map(([id, label]) => <Button key={id} variant="ghost" className="w-full justify-between"
             disabled={id === "chat" && settings.agent === "antigravity"} aria-pressed={brain === id}
             onClick={() => { selectBrain(id); close(); }}>{label}{brain === id && <Check />}</Button>)}

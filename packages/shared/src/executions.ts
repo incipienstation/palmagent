@@ -8,7 +8,10 @@ export const ExecutionIdSchema = z.string().uuid();
 const PinkyBrainInputSchema = z.object({
   provider: z.enum(["codex", "claude"]), home: z.string().min(1), model: z.string().optional(),
   requestKey: z.number().int().positive(), timeZone: z.string().optional(), language: z.string().optional(),
-  index: z.string().min(1), history: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string() })),
+  index: z.string().min(1), history: z.array(z.object({
+    key: z.number().int().optional(), role: z.enum(["user", "assistant"]), text: z.string(),
+    replyTo: z.object({ key: z.number().int(), role: z.enum(["user", "assistant"]).optional(), text: z.string().optional() }).optional(),
+  })),
 });
 export type PinkyBrainInput = z.infer<typeof PinkyBrainInputSchema>;
 export const ExecutionStartSchema = z.object({
