@@ -89,13 +89,13 @@ export function TaskFilterChips({ trigger, repo, directories, directory, onDirec
   if (!hasDirectory && status === "all") return null;
   const clearChip = (clear: () => void) => { clear(); trigger.current?.focus(); };
   return <div className="flex min-w-0 flex-wrap items-center gap-2">
-    {status !== "all" && <Button variant="secondary" className="min-w-0 max-w-full rounded-full" onClick={() => clearChip(() => onStatusChange("all"))} aria-label="Clear status filter">
+    {status !== "all" && <Button variant="secondary" shape="pill" className="min-w-0 max-w-full" onClick={() => clearChip(() => onStatusChange("all"))} aria-label="Clear status filter">
       <span className="truncate">{status === "local" ? "Local sessions" : statusLabel(status)}</span><X data-icon="inline-end" />
     </Button>}
-    {hasDirectory && <Button variant="secondary" className="min-w-0 max-w-full rounded-full" onClick={() => clearChip(() => onDirectoryChange("all"))} aria-label="Clear Worktree filter">
+    {hasDirectory && <Button variant="secondary" shape="pill" className="min-w-0 max-w-full" onClick={() => clearChip(() => onDirectoryChange("all"))} aria-label="Clear Worktree filter">
       <span className="truncate">Worktree: {directories.get(directory)}</span><X data-icon="inline-end" />
     </Button>}
-    {hasDirectory && status !== "all" && <Button variant="ghost" className="rounded-full" onClick={() => clearChip(() => { onStatusChange("all"); onDirectoryChange("all"); })}>Clear all filters</Button>}
+    {hasDirectory && status !== "all" && <Button variant="ghost" shape="pill" onClick={() => clearChip(() => { onStatusChange("all"); onDirectoryChange("all"); })}>Clear all filters</Button>}
   </div>;
 }
 

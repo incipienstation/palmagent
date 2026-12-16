@@ -134,7 +134,7 @@ export function SessionNavigation({ switching, ...sessions }: Sessions & { switc
     onCancel={() => { changeQuery(""); switching.cancel(); }}>
     <SearchField inputRef={switching.input} label="Search sessions" placeholder="Search active tasks"
       clearLabel="Clear session search" value={query} onChange={changeQuery} compact shortcut className="mx-3 mb-1 shrink-0" />
-    {needle && <Button variant="ghost" size="sm" className="mx-3 justify-start rounded-xl text-muted-foreground"
+    {needle && <Button variant="ghost" size="sm" className="mx-3 justify-start"
       onClick={() => openAllTasks(true)}><Search data-icon="inline-start" />Search all tasks</Button>}
     <ScrollArea className="flex-1" contentClassName="pb-3" viewportProps={{ ref: viewport }}>
       <SessionRows {...sessions} limit={limit} needle={needle} onNavigate={switching.openSession} onMore={() => setLimit(limit + pageSize)} />

@@ -162,7 +162,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
         {docked ? <span className="min-w-0 flex-1 truncate px-3 text-sm">
           {active ? terminalName(active) : "Terminals"}
         </span> : <Select value={selected} onValueChange={setSelected} disabled={!terminals.length || busy}>
-          <SelectTrigger className="min-w-0 flex-1 gap-1 border-0 bg-transparent px-2 shadow-none" aria-label="Select terminal"
+          <SelectTrigger variant="toolbar" className="flex-1" aria-label="Select terminal"
             aria-description={active && terminalName(active)}>
             <SelectValue placeholder={loaded ? "No terminal yet" : "Select terminal"}>
               {active && labels.has(active.id)

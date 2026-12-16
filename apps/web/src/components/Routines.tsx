@@ -14,7 +14,7 @@ import type { AgentKind, Permission, Routine, RoutinePreset, RoutineRun } from "
 import { CalendarClock, CalendarDays, Clock, Folder, List, Pause, SlidersHorizontal, Terminal, MoreHorizontal, Play, Plus, Square, Trash2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { FieldDescription } from "@/components/ui/field";
+import { FieldDescription, FormField } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -371,7 +371,7 @@ export function RoutinesView() {
       </NavigationPanel>
       <AppBar title={showForm ? "New routine" : "Routines"} back={!!selected && !docked && !showForm}
         backLabel="All routines" onBack={() => showRoutine()}>
-        <Button ref={createToggle} variant="secondary" className="rounded-full" disabled={busy}
+        <Button ref={createToggle} variant="secondary" shape="pill" disabled={busy}
           aria-expanded={showForm} onClick={toggleForm}>
           {showForm ? <><X data-icon="inline-start" />Close</> : <><Plus data-icon="inline-start" />New routine</>}
         </Button>
@@ -424,11 +424,10 @@ export function RoutinesView() {
                   </SettingsField>
                   <Separator />
                   {kind === "agent" ? <>
-                    <SettingsField orientation="vertical">
-                      <SettingsLabel htmlFor="routine-prompt">Prompt</SettingsLabel>
-                      <Textarea id="routine-prompt" value={prompt} onChange={event => setPrompt(event.target.value)}
+                    <FormField variant="settings" id="routine-prompt" label="Prompt">
+                      <Textarea value={prompt} onChange={event => setPrompt(event.target.value)}
                         rows={3} placeholder="What should run on this schedule?" />
-                    </SettingsField>
+                    </FormField>
                     <Separator />
                     <Sheet repositionInputs={false} autoFocus>
                       <SheetTrigger asChild><SettingsAction icon={SlidersHorizontal} disabled={busy}
@@ -439,12 +438,11 @@ export function RoutinesView() {
                       }} />
                     </Sheet>
                   </> : <>
-                    <SettingsField orientation="vertical">
-                      <SettingsLabel htmlFor="routine-command">Script command</SettingsLabel>
-                      <Textarea id="routine-command" value={command} onChange={event => setCommand(event.target.value)} rows={4}
+                    <FormField variant="settings" id="routine-command" label="Script command"
+                      description="Runs as the server account using /bin/sh. Git Spaces use an isolated worktree. Folders run in place. Generated files are retained.">
+                      <Textarea value={command} onChange={event => setCommand(event.target.value)} rows={4}
                         className="font-mono" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="node scripts/report.mjs" />
-                      <FieldDescription>Runs as the server account using /bin/sh. Git Spaces use an isolated worktree. Folders run in place. Generated files are retained.</FieldDescription>
-                    </SettingsField>
+                    </FormField>
                     <Separator />
                     <SettingsField>
                       <SettingsLabel htmlFor="routine-timeout">Timeout (seconds)</SettingsLabel>
@@ -475,11 +473,10 @@ export function RoutinesView() {
                       {Array.from({ length: 24 }, (_, h) => <SelectItem key={h} value={String(h)}>{hhmm(h)}</SelectItem>)}
                     </SettingsSelectRow>
                   </>}
-                  {preset === "custom" && <><Separator /><SettingsField orientation="vertical">
-                    <SettingsLabel htmlFor="routine-cron">Cron (m h dom mon dow)</SettingsLabel>
-                    <Input id="routine-cron" className="font-mono" value={cron} onChange={event => setCron(event.target.value)}
+                  {preset === "custom" && <><Separator /><FormField variant="settings" id="routine-cron" label="Cron (m h dom mon dow)">
+                    <Input className="font-mono" value={cron} onChange={event => setCron(event.target.value)}
                       placeholder="0 9 * * *" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-                  </SettingsField></>}
+                  </FormField></>}
                   {preset === "manual" && <FieldDescription className="pb-3">Starts when you choose Run now.</FieldDescription>}
                 </SettingsCard>
               </SettingsGroup>

@@ -27,8 +27,7 @@ import { RemoveSpaceDialog } from "./RemoveSpaceDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { SearchField } from "./SearchField";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { ApiError } from "../api";
 import { useRepositoryBrowserOperations } from "../hooks/remote-operations";
@@ -425,35 +424,21 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
           )}
 
           {mode === "manual" && (
-            <div className="flex flex-col gap-2 px-4 py-3">
-              <Label htmlFor="manual-path">Absolute path (or ~/…)</Label>
-              <Input
-                id="manual-path"
-                className="font-mono"
-                value={manualPath}
-                onChange={(e) => onManualChange(e.target.value)}
-                placeholder="~/code/my-repo"
-                inputMode="text"
-                enterKeyHint="done"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                autoFocus
-              />
-              <Text role="status" tone="muted" className="min-h-5">{validating ? <Pending>Checking…</Pending> : ""}</Text>
-              {validation && !validation.isDir && (
-                <Text tone="danger" className="wrap-anywhere">
-                  ✗ {validation.exists ? "Not a directory" : "No such directory"} — {tilde(validation.resolved)}
-                </Text>
-              )}
-              {validation && validation.isDir && !validation.isGit && (
-                <Text tone="warning" className="wrap-anywhere">
-                  ⚠ No git here — registers as a plain folder (tasks run in place)
-                </Text>
-              )}
-              {validation && validation.isGit && validation.root && validation.root !== validation.resolved && (
-                <Text tone="warning" className="wrap-anywhere">⚠ Inside a repo — using its root {tilde(validation.root)}</Text>
-              )}
+            <Stack className="px-4 py-3">
+              <FormField id="manual-path" label="Absolute path (or ~/…)"
+                error={validation && !validation.isDir && <>
+                  {validation.exists ? "Not a directory" : "No such directory"} — {tilde(validation.resolved)}
+                </>}
+                description={<span role="status" className="block min-h-5">
+                  {validating ? <Pending>Checking…</Pending> : validation?.isDir && !validation.isGit ?
+                    <Text tone="warning">No git here — registers as a plain folder (tasks run in place)</Text> :
+                    validation?.isGit && validation.root && validation.root !== validation.resolved &&
+                      <Text tone="warning">Inside a repo — using its root {tilde(validation.root)}</Text>}
+                </span>}>
+                <Input className="font-mono" value={manualPath} onChange={e => onManualChange(e.target.value)}
+                  placeholder="~/code/my-repo" inputMode="text" enterKeyHint="done"
+                  autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus />
+              </FormField>
               {validation && !validation.isDir && validation.suggestions.length > 0 && (
                 <Inline wrap>
                   <Text tone="muted">Did you mean?</Text>
@@ -463,7 +448,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="max-w-full rounded-full font-mono font-normal text-primary"
+                      shape="pill" className="max-w-full"
                       onClick={() => {
                         setManualPath(s);
                         void pickPath(s);
@@ -474,7 +459,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                   ))}
                 </Inline>
               )}
-            </div>
+            </Stack>
           )}
           </div>
           {picked && <Stack gap="row" ref={selectionRef} className="px-4 pt-4">
@@ -484,14 +469,12 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
               status={<Text role="status" tone={validating ? "muted" : selectionReady ? "success" : "warning"}>
                 {validating ? <Pending>Checking selected path…</Pending> : !selectionReady ? "Choose a valid directory to continue." : picked.branch ? `✓ git repo · branch ${picked.branch}` : "✓ plain folder · tasks run in place"}
               </Text>} />
-            {picked.branch && !registeredByPath.has(picked.path) && <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="register-base-branch">Base branch (optional)</FieldLabel>
-                <Input id="register-base-branch" value={baseRef} onChange={event => setBaseRef(event.target.value)}
-                  disabled={busy || validating || !selectionReady} placeholder="Automatic (remote default)" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-                <FieldDescription>Starting point for isolated tasks and routines. Leave blank to detect the remote default, with a local fallback.</FieldDescription>
-              </Field>
-            </FieldGroup>}
+            {picked.branch && !registeredByPath.has(picked.path) &&
+              <FormField id="register-base-branch" label="Base branch (optional)" disabled={busy || validating || !selectionReady}
+                description="Starting point for isolated tasks and routines. Leave blank to detect the remote default, with a local fallback.">
+                <Input value={baseRef} onChange={event => setBaseRef(event.target.value)}
+                  placeholder="Automatic (remote default)" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+              </FormField>}
           </Stack>}
         </DrawerBody>
 

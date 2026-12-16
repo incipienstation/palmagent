@@ -1,7 +1,8 @@
-import { useMemo } from "react"
+import { Slot } from "radix-ui"
+import { useId, useMemo } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
-import { typeStyle } from "@/design-system/tokens/foundations"
+import { spacing, typeStyle } from "@/design-system/tokens/foundations"
 
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -54,7 +55,7 @@ function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 const fieldVariants = cva(
-  "group/field flex w-full gap-3 data-[invalid=true]:text-destructive",
+  cn(spacing.compact, "group/field flex min-w-0 w-full data-[invalid=true]:text-destructive"),
   {
     variants: {
       orientation: {
@@ -114,7 +115,7 @@ function FieldLabel({
     <Label
       data-slot="field-label"
       className={cn(
-        "group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50",
+        typeStyle.control, "group/field-label peer/field-label flex w-fit gap-2 wrap-anywhere group-data-[disabled=true]/field:opacity-50",
         "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-2xl has-[>[data-slot=field]]:border [&>*]:data-[slot=field]:p-4",
         "has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5 dark:has-data-[state=checked]:bg-primary/10",
         className
@@ -142,8 +143,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="field-description"
       className={cn(
-        typeStyle.detail, "text-muted-foreground group-has-[[data-orientation=horizontal]]/field:text-balance",
-        "last:mt-0 nth-last-2:-mt-1 [[data-variant=legend]+&]:-mt-1.5",
+        typeStyle.detail, "text-muted-foreground wrap-anywhere",
         "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
         className
       )}
@@ -225,7 +225,7 @@ function FieldError({
     <div
       role="alert"
       data-slot="field-error"
-      className={cn("text-sm font-normal text-destructive", className)}
+      className={cn(typeStyle.detail, "text-destructive wrap-anywhere", className)}
       {...props}
     >
       {content}
@@ -233,7 +233,39 @@ function FieldError({
   )
 }
 
+// A single control owns the id. Keep the optional action outside the label and focus target.
+function FormField({ id, label, description, error, disabled, action, children, className, variant = "default" }: {
+  id?: string
+  label: React.ReactNode
+  description?: React.ReactNode
+  error?: React.ReactNode
+  disabled?: boolean
+  action?: React.ReactNode
+  children: React.ReactElement
+  className?: string
+  variant?: "default" | "settings"
+}) {
+  const generated = useId()
+  const controlId = id ?? generated
+  const message = error || description
+  const props = {
+    id: controlId,
+    disabled,
+    "aria-invalid": !!error || undefined,
+    "aria-describedby": message ? controlId + "-feedback" : undefined,
+  }
+  const input = <Slot.Root {...props}>{children}</Slot.Root>
+  return <Field data-invalid={!!error} data-disabled={disabled}
+    className={cn(variant === "settings" && "px-px py-(--pds-item-padding)", className)}>
+    <FieldLabel htmlFor={controlId} className={variant === "settings" ? typeStyle.reading : undefined}>{label}</FieldLabel>
+    {action ? <div className={cn(spacing.compact, "flex min-w-0 items-center")}>{input}{action}</div> : input}
+    {error ? <FieldError id={props["aria-describedby"]}>{error}</FieldError> :
+      description && <FieldDescription id={props["aria-describedby"]}>{description}</FieldDescription>}
+  </Field>
+}
+
 export {
+  FormField,
   Field,
   FieldLabel,
   FieldDescription,

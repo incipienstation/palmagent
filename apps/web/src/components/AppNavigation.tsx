@@ -17,7 +17,7 @@ import { PinkyThreadList } from "./PinkyRoom";
 import { useRepos } from "../hooks/useRepos";
 import { newTaskPath, selectedSpaceKey, spacePath } from "../space-context";
 import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import { NavigationDrawer, NavigationDrawerDescription, NavigationDrawerTitle } from "./NavigationDrawer";
 import { SettingsPage } from "./SettingsPage";
 import { useArcadeMode } from "../ArcadeModeProvider";
@@ -183,9 +183,9 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
       <DrawerSessions {...sessions} onNavigate={id => go("/task/" + encodeURIComponent(id))} />
     </ScrollArea>
     <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-[calc(16px+var(--safe-bottom))]">
-      <Button className="rounded-full px-5" onClick={newTask}><SquarePen />New task</Button>
-      <Button variant="ghost" size="icon-lg" className="ml-auto" aria-label="Settings"
-        onClick={() => showAfterClose(() => setSettingsOpen(true))}><Settings /></Button>
+      <Button shape="pill" size="lg" onClick={newTask}><SquarePen data-icon="inline-start" />New task</Button>
+      <IconButton className="ml-auto" aria-label="Settings"
+        onClick={() => showAfterClose(() => setSettingsOpen(true))}><Settings /></IconButton>
     </div>
   </>;
   const logo = <span aria-hidden="true" className="size-6 shrink-0 bg-primary" style={{ mask: "url('/logo.svg') center / contain no-repeat" }} />;
@@ -220,7 +220,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
       }}>
         <div className="flex shrink-0 items-center gap-2 px-4 pt-[calc(12px+var(--safe-top))] pb-4">
           <NavigationDrawerTitle className="flex min-w-0 flex-1 items-center gap-2.5 text-lg font-semibold">{logo}<span>Palmagent</span></NavigationDrawerTitle>
-          <Button variant="ghost" size="icon-lg" aria-label="Close navigation" onClick={() => setOpen(false)}><PanelLeftClose /></Button>
+          <IconButton aria-label="Close navigation" onClick={() => setOpen(false)}><PanelLeftClose /></IconButton>
         </div>
         <NavigationDrawerDescription className="sr-only">Navigate your tasks, spaces, and settings.</NavigationDrawerDescription>
         {drawerBody}

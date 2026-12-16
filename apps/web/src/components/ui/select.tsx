@@ -1,3 +1,4 @@
+import { control, singleLineField } from "@/design-system/controls";
 import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
 import * as React from "react";
 import { Select as SelectPrimitive } from "radix-ui";
@@ -20,24 +21,32 @@ function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) 
 }
 
 function SelectTrigger({
+  variant = "field",
   className,
   children,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+}: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
+  variant?: "field" | "row" | "toolbar";
+}) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
+      data-variant={variant}
       className={cn(
-        controlSize.target, radius.control, spacing.inset, typeStyle.detail, motion.feedback, controlState.focus,
-        controlState.feedback, controlState.invalid, "flex w-full items-center justify-between gap-1.5 border border-transparent bg-input/50 py-1 text-foreground whitespace-nowrap transition-colors disabled:pointer-events-none data-[placeholder]:text-faint [&>[data-slot=select-value]]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex min-w-0 w-full items-center justify-between gap-1.5 text-foreground whitespace-nowrap data-[placeholder]:text-muted-foreground [&>[data-slot=select-value]]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        variant === "field" && singleLineField,
+        // The nearest positioned ancestor is the entire preference row.
+        variant === "row" && cn(controlState.feedback, typeStyle.reading,
+          "text-left whitespace-normal wrap-anywhere text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-(--pds-radius-row) focus-visible:after:control-focus"),
+        variant === "toolbar" && cn(control, controlSize.target, radius.control, typeStyle.detail, "gap-1 px-2 hover:bg-muted"),
         className,
       )}
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon asChild>
-        <ChevronDown className="size-4 text-muted-foreground" />
-      </SelectPrimitive.Icon>
+      {variant !== "row" && <SelectPrimitive.Icon asChild>
+        <ChevronDown className="size-(--pds-icon-inline) text-muted-foreground" />
+      </SelectPrimitive.Icon>}
     </SelectPrimitive.Trigger>
   );
 }
@@ -54,7 +63,7 @@ function SelectContent({
         data-slot="select-content"
         className={cn(
           "nested-surface", elevation.overlay, motion.reveal,
-          "relative z-(--pds-layer-portal) max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[8rem] overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          "relative z-(--pds-layer-portal) max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[var(--radix-select-content-available-width)] min-w-[8rem] overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1 w-full min-w-[var(--radix-select-trigger-width)]",
           className,
@@ -92,8 +101,6 @@ function SelectItem({
       data-slot="select-item"
       aria-describedby={description ? descriptionId : undefined}
       className={cn(
-        // min-h-11: thumb-sized rows — the native <select> popup this replaces
-        // was the main "janky UI" complaint.
         controlSize.row, radius.nested, typeStyle.detail, spacing.compact,
         "relative flex w-full cursor-default items-center py-(--pds-item-padding) pr-9 pl-2 outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-40",
         className,

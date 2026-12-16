@@ -18,7 +18,7 @@ export function TaskAccountPicker({ settings, agent, account, repoId, selectedId
   const missing = !account && expectedId && settings?.accounts.find(a => a.id === expectedId);
   const label = account?.name ?? (missing ? missing.name + (korean ? " (사용 불가)" : " unavailable") : settings ? options.length ? choose : (korean ? "계정 없음" : "No account") : (korean ? "불러오는 중…" : "Loading…"));
   return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><Button variant="ghost" disabled={disabled || !settings} aria-label={`${choose}, ${AGENT_NAMES[agent]} · ${label}`} className="min-w-0 max-w-full shrink gap-1 rounded-full">
+    <PopoverTrigger asChild><Button variant="ghost" disabled={disabled || !settings} aria-label={`${choose}, ${AGENT_NAMES[agent]} · ${label}`} shape="pill" className="min-w-0 max-w-full shrink gap-1">
       <span className="truncate">{AGENT_NAMES[agent]} <span aria-hidden="true" className="text-muted-foreground">·</span>{" "}
         <span className={account ? undefined : "text-primary"}>{label}</span>
       </span><ChevronDown data-icon="inline-end" />

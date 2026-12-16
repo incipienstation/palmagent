@@ -7,7 +7,7 @@ import { useUpdateState } from "../update-state";
 import { PinkyDecision } from "./PinkyDecision";
 import { Button, IconButton } from "./ui/button";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
-import { Switch } from "./ui/switch";
+import { SettingsSwitchRow } from "./SettingsLayout";
 import { Textarea } from "./ui/textarea";
 import { toast } from "./ui/toaster";
 
@@ -66,7 +66,7 @@ function Work({ job, controls }: { job: PinkyWork; controls: ActivityControls })
     </div>)}
     {job.state === "running" && <>
       {!job.prompts.length && <div className="flex items-center gap-1">
-        <Textarea rows={1} className="max-h-28 min-h-9" placeholder={label} aria-label={label}
+        <Textarea variant="reply" rows={1} placeholder={label} aria-label={label}
           disabled={busy} value={text} onChange={e => setText(e.target.value)} />
         <IconButton aria-label={ko ? "지시 보내기" : "Send guidance"} disabled={busy || !text.trim()}
           onClick={() => act({ type: "guide", id: job.id, messageId: crypto.randomUUID(), text }, () => setText(""))}><Send /></IconButton>
@@ -100,10 +100,9 @@ export function PinkyActivityTitle({ title, controls }: { title: string; control
     <SheetContent aria-describedby={undefined}>
       <SheetHeader><SheetTitle>{name}</SheetTitle></SheetHeader>
       <SheetBody>
-        {query.data && <label className="flex items-center justify-between gap-3 border-b pb-3 text-sm">
-          {ko ? "이 대화에서 새 작업 시작 전 승인받기" : "Ask before starting new work in this chat"}
-          <Switch checked={query.data.review} disabled={busy} onCheckedChange={review => act({type: "policy", review})} />
-        </label>}
+        {query.data && <SettingsSwitchRow id="pinky-review"
+          label={ko ? "이 대화에서 새 작업 시작 전 승인받기" : "Ask before starting new work in this chat"}
+          checked={query.data.review} disabled={busy} onCheckedChange={review => act({type: "policy", review})} />}
         {query.isError ? <Button variant="outline" onClick={() => void query.refetch()}>{ko ? "다시 시도" : "Try again"}</Button>
           : query.isPending ? <p role="status">…</p>
           : !jobs.length ? <p className="py-4 text-sm text-muted-foreground">{ko ? "아직 작업이 없어요." : "No work yet."}</p>

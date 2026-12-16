@@ -1,3 +1,4 @@
+import { FormField } from "./ui/field";
 import { Pending } from "@/components/ui/spinner";
 import { useId } from "react";
 import type { RepoSettingsChange } from "@palmagent/shared";
@@ -8,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { SettingsCard, SettingsField, SettingsLabel, SettingsHelp, SettingsPanel } from "./SettingsLayout";
+import { SettingsCard, SettingsField, SettingsHelp, SettingsPanel } from "./SettingsLayout";
 import { useRepoSettings } from "../hooks/useRepoSettings";
 import { useActionState } from "../action-state";
 
@@ -23,7 +24,7 @@ export function RepoSettings() {
 
   return (
     <SettingsPanel aria-label="Repository search paths">
-      {error && <Alert variant="destructive">{error}</Alert>}
+      {error && <Alert id={id + "-error"} variant="destructive">{error}</Alert>}
       {!status && busy && <Skeleton className="h-20 w-full" aria-label="Loading search paths" />}
       <SettingsCard>
         <SettingsField>
@@ -51,14 +52,12 @@ export function RepoSettings() {
       {status && <>
         <form onSubmit={(event) => { event.preventDefault(); if (!disabled && path.trim()) void request({ action: "add", paths: [path] }); }}>
           <SettingsCard>
-            <SettingsField orientation="vertical" data-disabled={disabled} data-invalid={Boolean(error)}>
-              <SettingsLabel htmlFor={`${id}-path`}>Add search folder</SettingsLabel>
-              <div className="flex items-center gap-2">
-                <Input id={`${id}-path`} value={path} onChange={(event) => { setPath(event.target.value); }}
-                  disabled={disabled} aria-invalid={Boolean(error)} placeholder="/srv/repos" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-                <Button type="submit" variant="outline" disabled={disabled || !path.trim()} aria-label="Add folder">Add</Button>
-              </div>
-            </SettingsField>
+            <FormField variant="settings" label="Add search folder" id={`${id}-path`} disabled={disabled}
+              action={<Button type="submit" variant="outline" disabled={disabled || !path.trim()} aria-label="Add folder">Add</Button>}>
+              <Input value={path} onChange={event => { setPath(event.target.value); }}
+                aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined}
+                placeholder="/srv/repos" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+            </FormField>
           </SettingsCard>
         </form>
         {status.source === "saved" && <Button variant="ghost" disabled={disabled} className="self-start"

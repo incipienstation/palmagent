@@ -2,10 +2,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { useId, useState } from "react";
 import { useTelemetrySettings } from "../hooks/useTelemetrySettings";
 import { Button } from "./ui/button";
-import { Switch } from "./ui/switch";
-import { FieldContent, FieldDescription } from "./ui/field";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
-import { SettingsCard, SettingsField, SettingsLabel, SettingsHelp } from "./SettingsLayout";
+import { SettingsCard, SettingsField, SettingsSwitchRow, SettingsHelp } from "./SettingsLayout";
 
 function SharingDetails() {
   return <SettingsHelp title="What is shared?">
@@ -45,16 +43,14 @@ export function TelemetryDisclosure() {
 export function TelemetrySettings({ status, busy, error, request }: ReturnType<typeof useTelemetrySettings>) {
   const id = useId();
   return <SettingsCard>
-    <SettingsField>
-      <FieldContent>
-        <SettingsLabel htmlFor={id}>Share performance metrics</SettingsLabel>
-        <FieldDescription id={`${id}-description`}>
-          {status?.pendingDisclosure ? "Review device and performance sharing to continue." : "Server performance and client device categories, kept for up to 180 days."}
-        </FieldDescription>
-      </FieldContent>
-      {status ? <Switch id={id} checked={status.enabled} disabled={busy || !status.available}
-        aria-describedby={`${id}-description`} onCheckedChange={enabled => void request(enabled)} /> : !error && <span role="status" aria-label="Loading sharing preference"><Spinner /></span>}
-    </SettingsField>
+    {status ? <SettingsSwitchRow id={id} label="Share performance metrics"
+      description={status.pendingDisclosure ? "Review device and performance sharing to continue." :
+        "Server performance and client device categories, kept for up to 180 days."}
+      checked={status.enabled} disabled={busy || !status.available} aria-busy={busy}
+      onCheckedChange={enabled => void request(enabled)} /> :
+      <SettingsField>Share performance metrics
+        {!error && <span role="status" aria-label="Loading sharing preference"><Spinner /></span>}
+      </SettingsField>}
     <div className="flex flex-col gap-2 pb-1">
       <SharingDetails />
       {status?.pendingDisclosure && status.available &&

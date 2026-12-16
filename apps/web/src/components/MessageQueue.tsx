@@ -23,7 +23,7 @@ function QueueItem({ message, index, disabled, pending, onEdit, onSend, onDelete
   return <Popover open={!!panel} onOpenChange={open => setPanel(open ? "actions" : null)}>
     <PopoverAnchor asChild>
       <div className="ml-auto flex w-fit max-w-[85%] items-center rounded-full bg-muted ring-1 ring-inset ring-foreground/15">
-        <Button type="button" variant="ghost" className={cn("min-w-0 shrink justify-start rounded-full pr-0 text-base touch-pan-y select-none [-webkit-touch-callout:none] focus-visible:ring-inset", press.pressing && "scale-[0.98]")}
+        <Button type="button" variant="ghost" shape="pill" className={cn("min-w-0 shrink justify-start pr-0 text-base touch-pan-y select-none [-webkit-touch-callout:none] focus-visible:ring-inset", press.pressing && "scale-[0.98]")}
           disabled={disabled} aria-label={`Queued message ${index + 1}: ${summary || `${imageCount} attachment(s)`}`} aria-haspopup="dialog" aria-expanded={panel === "detail"} {...press.handlers}>
           <List className="text-muted-foreground" />
           {summary && <span className="truncate">{summary}</span>}

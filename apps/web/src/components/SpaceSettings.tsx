@@ -1,3 +1,4 @@
+import { FormField } from "./ui/field";
 import { SpaceAccounts } from "./CodingAccounts";
 import { Pending } from "@/components/ui/spinner";
 import { Fragment, useId, useRef, useState, type ReactElement } from "react";
@@ -17,7 +18,7 @@ import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Separator } from "./ui/separator";
-import { SettingsAction, SettingsCard, SettingsField, SettingsLabel, SettingsHelp, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsHelp, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
 import { Skeleton } from "./ui/skeleton";
 
 function BaseBranchForm({ repo }: { repo: Repo }) {
@@ -39,19 +40,15 @@ function BaseBranchForm({ repo }: { repo: Repo }) {
   });
   return <form aria-label={`Base branch for ${repo.name}`}
     onSubmit={event => { event.preventDefault(); if (!busy && value.trim() && value.trim() !== repo.defaultBaseRef) save.mutate(value); }}>
-    <SettingsField orientation="vertical" data-invalid={save.isError} data-disabled={busy}>
-      <SettingsLabel htmlFor={id}>Base branch</SettingsLabel>
-      <div className="flex items-center gap-2">
-        <Input id={id} value={value} disabled={busy} aria-invalid={save.isError}
-          onChange={event => { setDraft(event.target.value === repo.defaultBaseRef ? null : event.target.value); save.reset(); }}
-          autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-        <Button type="submit" variant="outline" disabled={busy || !value.trim() || value.trim() === repo.defaultBaseRef} aria-label="Save base branch">
-          {busy ? <Pending>Saving…</Pending> : "Save"}
-        </Button>
-      </div>
-      {save.isError && <Alert variant="destructive">{save.error.message || "Could not save base branch."}</Alert>}
-      {save.isSuccess && <p role="status" className="text-xs text-muted-foreground">Saved. Applies to new tasks and routines.</p>}
-    </SettingsField>
+    <FormField variant="settings" id={id} label="Base branch" disabled={busy}
+      error={save.isError && (save.error.message || "Could not save base branch.")}
+      description={save.isSuccess && <span role="status">Saved. Applies to new tasks and routines.</span>}
+      action={<Button type="submit" variant="outline" disabled={busy || !value.trim() || value.trim() === repo.defaultBaseRef} aria-label="Save base branch">
+        {busy ? <Pending>Saving…</Pending> : "Save"}
+      </Button>}>
+      <Input value={value} onChange={event => { setDraft(event.target.value === repo.defaultBaseRef ? null : event.target.value); save.reset(); }}
+        autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+    </FormField>
   </form>;
 }
 
