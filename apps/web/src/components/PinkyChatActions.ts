@@ -3,6 +3,7 @@ import type { PinkyReplyTarget, TaskState } from "@palmagent/shared";
 import type { PinkyReplyBranch } from "../pinky-replies";
 
 export const PinkyChatActions = createContext<{
+  decisions?: import("./PinkyActivity").ActivityControls;
   insideReplies?: boolean;
   branches?: Map<number, PinkyReplyBranch>;
   openReplies?: (target: PinkyReplyTarget, trigger: HTMLElement) => void;

@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { ensurePrivateFile, ensurePrivateParent } from "../../../../platform/filesystem/private-files.js";
-import type { AgentKind, InputAttachment, SkillSelection } from "@palmagent/shared";
+import type { AgentKind, InputAttachment, SkillSelection, PinkyActivity, PinkyPrompt, PinkyWork } from "@palmagent/shared";
 import type { PinkyBrainInput } from "@palmagent/shared/executions";
 
 export interface Assignment {
@@ -24,7 +24,7 @@ export interface Job {
   id: string;
   room: string;
   execution: string;
-  state: "queued" | "running" | "report";
+  state: "review" | "queued" | "running" | "report";
   input: Assignment;
   outcome?: "completed" | "failed" | "unconfirmed";
   summary?: string;
@@ -45,6 +45,11 @@ export class PinkyJobs {
         id TEXT PRIMARY KEY, room TEXT NOT NULL, execution TEXT NOT NULL UNIQUE,
         state TEXT NOT NULL, input TEXT NOT NULL, outcome TEXT, summary TEXT
       );
+      CREATE TABLE IF NOT EXISTS review_policy (room TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS decisions (
+        id TEXT PRIMARY KEY, job TEXT NOT NULL, request TEXT NOT NULL, prompt TEXT, posted INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS job_decisions ON decisions(job,request);
       CREATE INDEX IF NOT EXISTS pending_jobs ON jobs(state) WHERE state<>'done';`);
     } catch (error) { db.close(); throw error; }
   }
@@ -52,13 +57,69 @@ export class PinkyJobs {
   close() { this.db.close(); }
 
   enqueue(room: string, id: string, input: Assignment) {
-    this.db.prepare("INSERT INTO jobs(id,room,execution,state,input) VALUES (?,?,?,'queued',?) ON CONFLICT(id) DO NOTHING")
-      .run(id, room, randomUUID(), JSON.stringify(input));
+    this.db.transaction(() => {
+      const review = this.review(room);
+      const added = this.db.prepare("INSERT INTO jobs(id,room,execution,state,input) VALUES (?,?,?,?,?) ON CONFLICT(id) DO NOTHING")
+        .run(id, room, randomUUID(), review ? "review" : "queued", JSON.stringify(input));
+      if (added.changes && review) this.ask(id, "", { id: id + ":review", kind: "review",
+        assignment: input.assignment, agent: input.agent, permission: input.permission });
+    }).immediate();
+  }
+
+  hasWork(room: string) {
+    return !!this.db.prepare("SELECT 1 FROM jobs WHERE room=? AND state<>'done' LIMIT 1").get(room);
+  }
+
+  review(room: string) {
+    return !!this.db.prepare("SELECT 1 FROM review_policy WHERE room=?").get(room);
+  }
+
+  setReview(room: string, review: boolean) {
+    this.db.prepare(review ? "INSERT OR IGNORE INTO review_policy VALUES (?)" : "DELETE FROM review_policy WHERE room=?").run(room);
+  }
+
+  // Keep resolved keys until the execution is final. Replaying an old prompt
+  // after a server replacement must never open it a second time.
+  ask(job: string, request: string, prompt: PinkyPrompt) {
+    this.db.prepare("INSERT OR IGNORE INTO decisions(id,job,request,prompt) VALUES (?,?,?,?)")
+      .run(prompt.id, job, request, JSON.stringify(prompt));
+  }
+
+  resolve(job: string, request: string) {
+    this.db.prepare("UPDATE decisions SET prompt=NULL WHERE job=? AND request=?").run(job, request);
+  }
+
+  posted(id: string, key: number) {
+    this.db.prepare("UPDATE decisions SET posted=? WHERE id=?").run(key, id);
+  }
+
+  prompts(job: string) {
+    const rows = this.db.prepare("SELECT request,prompt,posted FROM decisions WHERE job=? AND prompt IS NOT NULL ORDER BY rowid")
+      .all(job) as { request: string; prompt: string; posted: number }[];
+    return rows.map(row => ({ ...row, prompt: JSON.parse(row.prompt) as PinkyPrompt }));
+  }
+
+  decideStart(id: string, allow: boolean) {
+    return this.db.transaction(() => {
+      const changed = this.db.prepare("UPDATE jobs SET state=?,outcome=?,summary=? WHERE id=? AND state='review'")
+        .run(allow ? "queued" : "report", allow ? null : "failed", allow ? null : "The user declined. Work did not start.", id);
+      if (changed.changes) this.resolve(id, "");
+      return !!changed.changes;
+    }).immediate();
+  }
+
+  activity(room: string): PinkyActivity {
+    const rows = this.db.prepare(`SELECT id,substr(json_extract(input,'$.request'),1,1000) AS request,state,outcome,
+      substr(summary,1,1000) AS summary FROM jobs WHERE room=? AND (state!='done' OR rowid IN
+      (SELECT rowid FROM jobs WHERE room=? AND state='done' ORDER BY rowid DESC LIMIT 20))
+      ORDER BY state='done',rowid DESC`).all(room, room) as PinkyWork[];
+    return { review: this.review(room), jobs: rows.map(row => ({ ...row,
+      prompts: row.state === "done" || row.state === "report" ? [] : this.prompts(row.id).map(d => d.prompt) })) };
   }
 
   status(room: string) {
-    return this.db.prepare(`SELECT substr(json_extract(input,'$.request'),1,1000) AS request, state, outcome,
-      substr(summary,1,1000) AS summary FROM jobs WHERE room=? ORDER BY rowid DESC LIMIT 8`).all(room);
+    return this.activity(room).jobs.slice(0, 8).map(({request, state, outcome, summary, prompts}) =>
+      ({ request, state, outcome, summary, waitingFor: prompts.map(p => p.kind) }));
   }
 
   pending() {
@@ -74,11 +135,16 @@ export class PinkyJobs {
       WHERE id=? AND state='queued'`).run(id).changes === 1;
   }
 
+  progress(id: string, summary: string) {
+    this.db.prepare("UPDATE jobs SET summary=? WHERE id=? AND state='running'").run(summary, id);
+  }
+
   finish(id: string, outcome: Job["outcome"], summary: string) {
     this.db.prepare("UPDATE jobs SET state='report',outcome=?,summary=? WHERE id=? AND state='running'").run(outcome, summary, id);
   }
 
   delivered(id: string) {
+    this.db.prepare("DELETE FROM decisions WHERE job=? AND EXISTS(SELECT 1 FROM jobs WHERE id=? AND state='report')").run(id, id);
     this.db.prepare(`UPDATE jobs SET state='done', input=json_object('request',json_extract(input,'$.request')),
       summary=substr(summary,1,1000) WHERE id=? AND state='report'`).run(id);
   }

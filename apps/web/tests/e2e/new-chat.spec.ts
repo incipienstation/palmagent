@@ -311,6 +311,40 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("Keep this ordinary draft");
 });
 
+test("Pinky routes a written answer to the waiting worker and keeps the main draft", async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+  const home = await mockPinkyHome(page);
+  const actions: unknown[] = [];
+  const prompt = {id: "draft:1", kind: "question", questions: [{question: "Which draft?", options: []}]};
+  await page.route("**/api/pinky/activity/p_home_example", async route => {
+    if (route.request().method() === "POST") actions.push(route.request().postDataJSON());
+    await route.fulfill({ json: { review: false, jobs: [{ id: "draft", state: "running", request: "Review drafts",
+      prompts: actions.length ? [] : [prompt] }] } });
+  });
+  await page.goto("/#/pinky");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream("p_home_example"))).toBe(true);
+  await send(page, home.taskId, {type: "tasks", tasks: [home], historyThrough: 0});
+  const composer = page.getByLabel("Message", {exact: true});
+  await composer.fill("Separate draft");
+  await send(page, home.taskId, {type: "event", event: {taskId: home.taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
+    payload: {text: "Which draft?", phase: "final", messageId: "pinky-note:decision:draft:1"}}}, 1);
+  await page.getByRole("button", {name: "Answer", exact: true}).click();
+  const panel = page.getByRole("dialog", {name: "Activity"});
+  await expect(panel).toContainText("Review drafts");
+  await expect(panel.getByRole("textbox")).toBeVisible();
+  await captureForReview(page, "pinky-decision.png");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", {name: "Write a reply", exact: true}).click();
+  await composer.fill("The second one");
+  await page.getByRole("button", {name: "Send reply"}).click();
+  await expect(composer).toHaveValue("Separate draft");
+  expect(actions).toMatchObject([{type: "answer", id: "draft:1", answers: [{notes: "The second one"}]}]);
+  await page.getByRole("button", {name: /Pinky · Activity/}).click();
+  await expect(panel).toContainText("Working");
+  await expect(panel.getByRole("switch")).toBeVisible();
+  await captureForReview(page, "pinky-activity.png");
+});
+
 test("Pinky changes its coding account and opens a conversation without choosing a Space", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 860 });
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));

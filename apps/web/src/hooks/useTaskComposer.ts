@@ -146,10 +146,19 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
       ? "followup"
       : null;
 
-  async function send() {
+  async function send(answerWorker?: (text: string) => Promise<unknown>) {
     if (edit) { await endEdit(true); return; }
     const text = compose.trim();
     if ((!text && !att.images.length && !skills.length) || !composeMode) return;
+    if (answerWorker && reply) {
+      await act("send", async () => {
+        if (att.images.length || skills.length) throw new Error(language === "ko" ? "작업 질문에는 텍스트로 답해 주세요." : "Reply to this question with text only.");
+        await answerWorker(text);
+        setCompose(current => current.trim() === text ? "" : current);
+        setReply(null);
+      });
+      return;
+    }
     if (task?.origin === "pinky" && isPinkyReminderCommand(text)) {
       await act("send", async () => {
         if (att.images.length || skills.length) throw new Error(language === "ko" ? "리마인더를 예약하려면 첨부 파일과 스킬을 제거해 주세요." : "Remove attachments and skills to schedule this reminder.");

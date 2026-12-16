@@ -41,7 +41,7 @@ export function PinkyHome() {
   </div></AppShell>;
 }
 
-export function PinkyRoomHeader({ title, conn, children }: { title: string; conn?: ConnState; children?: ReactNode }) {
+export function PinkyRoomHeader({ title, conn, children, activity }: { title: string; activity?: ReactNode; conn?: ConnState; children?: ReactNode }) {
   const navigation = useAppNavigation();
   const ko = usePinkyLanguage() === "ko";
   return <header className="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-3 pt-[calc(.375rem+var(--safe-top))] pb-1">
@@ -49,7 +49,7 @@ export function PinkyRoomHeader({ title, conn, children }: { title: string; conn
     <div className="col-start-2 row-start-1 flex min-w-0 flex-col items-center">
       <h1 className="flex min-w-0 max-w-full items-center gap-2 text-base font-semibold">
         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Sparkles aria-hidden className="size-4" /></span>
-        <span className="truncate">{title}</span>
+        {activity ?? <span className="truncate">{title}</span>}
       </h1>
       {conn && <ReconnectStatus conn={conn} />}
     </div>

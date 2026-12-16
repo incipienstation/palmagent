@@ -221,3 +221,27 @@ export type PushSubscriptionJson = z.infer<typeof PushSubscriptionSchema>;
 export type PushSubscribeRequest = z.infer<typeof PushSubscribeSchema>;
 export type PushUnsubscribeRequest = z.infer<typeof PushUnsubscribeSchema>;
 export type DispatchSessionRequest = z.infer<typeof DispatchSessionSchema>;
+
+// Only an explicit response to the named request may authorize a worker action.
+export const PinkyActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("policy"), review: z.boolean() }),
+  z.object({ type: z.literal("answer"), id: required, answers: z.array(QuestionAnswerSchema) }),
+  z.object({ type: z.literal("permission"), id: required, allow: z.boolean() }),
+  z.object({ type: z.literal("guide"), id: required, messageId: z.string().uuid(), text: text.trim().min(1).max(16000) }),
+  z.object({ type: z.literal("stop"), id: required }),
+]);
+export type PinkyAction = z.infer<typeof PinkyActionSchema>;
+export type PinkyPrompt = { id: string } & (
+  | { kind: "question"; questions: import("./events.js").AskQuestion[] }
+  | { kind: "permission"; tool: string; reason?: string; details?: string }
+  | { kind: "review"; assignment: string; agent: string; permission?: string }
+);
+export interface PinkyWork {
+  id: string;
+  request: string;
+  state: "review" | "queued" | "running" | "report" | "done";
+  outcome: "completed" | "failed" | "unconfirmed" | null;
+  summary: string | null;
+  prompts: PinkyPrompt[];
+}
+export interface PinkyActivity { review: boolean; jobs: PinkyWork[] }
