@@ -1,15 +1,17 @@
 // Roles compose complete utilities so Tailwind can discover them and cn() can resolve overrides.
-// Typography uses the native rem scale. Each role sets size, line height and weight together.
+// Typography uses the generated rem scale. Each role sets size, line height and weight together.
 export const typeStyle = {
-  page: "text-2xl/8 font-semibold tracking-tight",
-  title: "text-lg/7 font-semibold",
-  heading: "text-base/6 font-medium",
-  body: "text-base/6 font-normal",
-  control: "text-sm/5 font-medium",
-  detail: "text-sm/5 font-normal",
-  caption: "text-xs/4 font-medium",
-  note: "text-xs/4 font-normal",
-  code: "font-mono text-sm/5 font-normal",
+  page: "text-2xl font-semibold tracking-tight",
+  title: "text-xl font-semibold",
+  heading: "text-lg font-semibold",
+  reading: "text-base font-normal",
+  body: "text-sm font-normal",
+  field: "text-(length:--pds-field-size)/(--pds-field-leading) font-normal",
+  control: "text-sm font-medium",
+  detail: "text-sm font-normal",
+  caption: "text-xs font-medium",
+  note: "text-xs font-normal",
+  code: "font-mono text-sm font-normal",
 } as const;
 
 export const gaps = {
@@ -22,6 +24,14 @@ export const gaps = {
 } as const;
 export const spacing = { ...gaps, inset: "px-(--pds-space-inset)" } as const;
 
+export const radiusScale = {
+  inner: "rounded-(--pds-radius-inner)",
+  element: "rounded-(--pds-radius-element)",
+  container: "rounded-(--pds-radius-container)",
+  page: "rounded-(--pds-radius-page)",
+  pill: "rounded-full",
+} as const;
+
 export const radius = {
   small: "rounded-(--pds-radius-small)",
   row: "rounded-(--pds-radius-row)",
@@ -29,7 +39,8 @@ export const radius = {
   surface: "rounded-(--pds-radius-surface)",
   overlay: "rounded-(--pds-radius-overlay)",
   panel: "rounded-(--pds-radius-panel)",
-  pill: "rounded-full",
+  pill: radiusScale.pill,
+  nested: "nested-corner",
 } as const;
 
 export const iconSize = {
@@ -39,13 +50,12 @@ export const iconSize = {
 } as const;
 
 export const controlSize = {
-  mini: "h-(--pds-control-mini)",
   compact: "h-(--pds-control-compact)",
   button: "h-(--pds-control-height)",
   large: "h-(--pds-control-large)",
-  compactIcon: "size-(--pds-control-icon-compact)",
-  icon: "size-(--pds-control-icon)",
-  touch: "size-(--pds-control-height)",
+  compactIcon: "size-(--pds-control-compact)",
+  icon: "size-(--pds-control-height)",
+  touch: "size-(--pds-touch)",
   target: "min-h-(--pds-control-height)",
   row: "min-h-(--pds-item-height)",
 } as const;
@@ -54,9 +64,10 @@ export const densities = ["compact", "default", "comfortable"] as const;
 export type Density = typeof densities[number];
 
 export const motion = {
-  feedback: "duration-(--pds-duration-feedback) ease-in-out",
-  slide: "duration-(--pds-duration-slide) ease-out",
-  reveal: "duration-(--pds-duration-reveal) ease-out motion-reduce:animate-none",
+  feedback: "duration-(--pds-duration-feedback) ease-(--pds-ease)",
+  slide: "duration-(--pds-duration-slide) ease-(--pds-ease)",
+  panel: "duration-(--pds-duration-panel) ease-(--pds-ease)",
+  reveal: "duration-(--pds-duration-reveal) ease-(--pds-ease) motion-reduce:animate-none",
 } as const;
 
 export const elevation = {

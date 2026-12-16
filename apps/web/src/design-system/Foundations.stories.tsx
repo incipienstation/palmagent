@@ -1,14 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Folder, Inbox, Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { cn } from "../lib/utils";
-import { Flag } from "./Example";
+import { foundationConfig, generateScales } from "./tokens/scales";
+import { NavigationGestureProvider } from "../NavigationGestureProvider";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../components/ui/dialog";
+import { Choice, Flag } from "./Example";
 import { Preview } from "./Preview";
 import { Item } from "./primitives/Item";
 import { Inline, Stack, Surface, Text } from "./primitives/layout";
-import { controlSize, densities, elevation, iconSize, indicator, motion, radius, spacing, typeStyle } from "./tokens/foundations";
+import { controlSize, densities, elevation, iconSize, indicator, motion, radius, radiusScale, spacing, typeStyle } from "./tokens/foundations";
 
 const meta = { title: "PDS/Foundations", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
@@ -70,7 +73,18 @@ function Scale<K extends string>({ name, roles, hints, measure, sample }: {
 
 function TypeScale() {
   const [text, setText] = useState("Project notes");
-  return <Page title="Typography" intro="Choose a role by reading order. Each sample reports font size, line height and weight at the current text scale.">
+  const { typography } = foundationConfig;
+  const [ratio, setRatio] = useState(typography.ratio);
+  const variables = generateScales({ ...foundationConfig, typography: { ...typography, ratio } });
+  return <Page title="Typography" intro={`Headings grow from a ${typography.base}px base. Line heights snap to the ${foundationConfig.spacing.unit}px grid. Compare size, line height and weight below.`}>
+    <Inline wrap>
+      <label className="grid min-w-0 flex-1 gap-1">
+        <Text variant="control">Scale ratio · {ratio.toFixed(2)}</Text>
+        <input type="range" min="1.15" max="1.35" step="0.01" value={ratio} aria-label="Scale ratio"
+          onChange={e => setRatio(e.target.valueAsNumber)} className="w-full accent-primary" />
+      </label>
+      <Button variant="outline" onClick={() => setRatio(typography.ratio)}>Reset</Button>
+    </Inline>
     <Stack asChild gap="related">
       <label><Text variant="control">Sample text</Text>
         <Input value={text} placeholder="Project notes" onChange={e => setText(e.target.value)} />
@@ -78,10 +92,10 @@ function TypeScale() {
     </Stack>
     <Scale name="typeStyle" roles={typeStyle}
       hints={{ page: "Page heading", title: "Screen or sheet title", heading: "Section or dialog title",
-        body: "Reading text and settings labels", control: "Button or tab label", detail: "Supporting text or list value",
+        reading: "Long text and settings labels", body: "Default body text", field: "Editable text, larger on touch devices", control: "Button or tab label", detail: "Supporting text or list value",
         caption: "Short category label", note: "Secondary row description", code: "Code or token name" }}
       measure={s => [s.fontSize, s.lineHeight, s.fontWeight].join(" · ")}
-      sample={style => <span className={cn("min-w-0 whitespace-pre-wrap", style)}>{text || "Project notes"}</span>} />
+      sample={style => <span style={variables as CSSProperties} className={cn("min-w-0 whitespace-pre-wrap", style)}>{text || "Project notes"}</span>} />
   </Page>;
 }
 export const Typography: Story = { render: () => <TypeScale /> };
@@ -99,15 +113,34 @@ export const Spacing: Story = {
   </Page>,
 };
 
-export const Radius: Story = {
-  render: () => <Page title="Radius" intro="Use a smaller radius for nested elements. Reserve fully rounded edges for circular controls and short chips.">
-    <Scale name="radius" roles={radius}
-      hints={{ small: "Nested selection", row: "List row", control: "Button or field", surface: "Grouped content",
-        overlay: "Menu or picker", panel: "Dialog or sheet", pill: "Chip or icon button" }}
+function CornerScale() {
+  const [inset, setInset] = useState(1);
+  return <Page title="Radius" intro="Nested corners share a center. The inner radius is the outer radius minus the inset, with a minimum of zero.">
+    <Stack>
+      <label className="grid gap-1">
+        <Text variant="control">Inset · {inset * foundationConfig.spacing.unit}px at default scale</Text>
+        <input type="range" aria-label="Inset" className="w-full accent-primary" min="0" max="4" step="0.5"
+          value={inset} onChange={e => setInset(e.target.valueAsNumber)} />
+      </label>
+      <Specimen token="radius.nested" hint="Menu, tab or segmented control"
+        measure={(style, el) => style.borderTopLeftRadius + " − " + style.paddingLeft + " → " +
+          getComputedStyle(el.firstElementChild!).borderTopLeftRadius}>
+        <div className="nested-surface w-full bg-accent ring-1 ring-indicator"
+          style={{ "--pds-inset": `calc(var(--spacing) * ${inset})` } as CSSProperties}>
+          <div className="nested-corner grid h-12 place-items-center bg-primary text-primary-foreground">
+            <Text variant="control">Selected</Text>
+          </div>
+        </div>
+      </Specimen>
+    </Stack>
+    <Scale name="radiusScale" roles={radiusScale}
+      hints={{ inner: "Small details", element: "Button, field or row", container: "Surface, menu or picker",
+        page: "Dialog or sheet", pill: "Chip or circular action" }}
       measure={(s, key) => key === "pill" ? "Full" : s.borderTopLeftRadius}
       sample={style => <div className={cn("h-16 w-36 border-2 border-indicator bg-accent", style)} />} />
-  </Page>,
-};
+  </Page>;
+}
+export const Radius: Story = { render: () => <CornerScale /> };
 
 export const Icon: Story = {
   render: () => <Page title="Icon" intro="Match the glyph to the surrounding text. Give standalone actions a separate hit area and an accessible name.">
@@ -123,9 +156,9 @@ function isSquare(key: keyof typeof controlSize) {
 }
 
 export const Size: Story = {
-  render: () => <Page title="Size" intro="Use the default button or touch target for primary actions. Minimum heights let long labels wrap without clipping.">
+  render: () => <Page title="Size" intro="Desktop controls use three heights. On touch devices, compact actions expand to the same minimum as the default button.">
     <Scale name="controlSize" roles={controlSize}
-      hints={{ mini: "Small inline action", compact: "Dense toolbar", button: "Default field or action",
+      hints={{ compact: "Dense toolbar", button: "Default field or action",
         large: "Prominent action", compactIcon: "Compact icon button", icon: "Toolbar icon button",
         touch: "Standalone icon button", target: "Flexible control", row: "Density-aware list item" }}
       measure={(s, key) => key === "row" || key === "target" ? "Min. " + s.minHeight : isSquare(key) ? s.width + " × " + s.height : s.height}
@@ -160,9 +193,10 @@ function MotionScale() {
   return <Page title="Motion" intro="Toggle the examples together. Durations follow the device’s reduced motion preference.">
     <Flag label="Preview transition" value={on} change={setOn} />
     <Scale name="motion" roles={motion}
-      hints={{ feedback: "State or color change", slide: "Change of position", reveal: "Menu or dialog appearance" }}
+      hints={{ panel: "Large drawer movement", feedback: "State or color change", slide: "Change of position", reveal: "Menu or dialog appearance" }}
       measure={s => Math.round(parseFloat(s.transitionDuration) * 1000) + "ms"}
       sample={(style, key) => <div className={cn(style, "h-9 w-24", radius.pill,
+        key === "panel" && ["transition-transform bg-primary", on && "translate-x-10"],
         key === "slide" && ["w-9 bg-primary transition-transform", on && "translate-x-20"],
         key === "feedback" && ["transition-colors", on ? "bg-primary" : "bg-muted-foreground"],
         key === "reveal" && ["bg-primary transition-opacity", !on && "opacity-20"])} />} />
@@ -170,8 +204,24 @@ function MotionScale() {
 }
 export const Motion: Story = { render: () => <MotionScale /> };
 
+function LayerExample() {
+  const [sort, setSort] = useState("Recent");
+  return <NavigationGestureProvider>
+    <Dialog>
+      <DialogTrigger asChild><Button className="self-start" variant="outline">Open dialog with picker</Button></DialogTrigger>
+      <DialogContent>
+        <DialogTitle>Task list</DialogTitle>
+        <DialogDescription>The picker opens above this dialog.</DialogDescription>
+        <Choice label="Sort by" options={["Recent", "Name", "Status"]} value={sort} change={setSort} />
+      </DialogContent>
+    </Dialog>
+  </NavigationGestureProvider>;
+}
+
 export const Elevation: Story = {
   render: () => <Page title="Elevation" intro="Use the lowest elevation that separates a surface from its surroundings. Compare the same surface in both themes.">
+    <p className={typeStyle.detail}>Menus and dialogs stack in opening order. Toasts and tooltips stay above this shared layer.</p>
+    <LayerExample />
     <Scale name="elevation" roles={elevation}
       hints={{ flat: "Inline content", raised: "Floating controls", overlay: "Menu or picker", panel: "Modal dialog or drawer" }}
       sample={style => <div className={cn(style, radius.control, "my-2 h-16 w-full max-w-48 border bg-popover")} />} />
@@ -221,8 +271,8 @@ function OverviewPage() {
       </Stack>
       <Stack>
         <Text variant="heading">Spacing, radius and elevation</Text>
-        <Surface className="p-4">
-          <Stack gap="row" className={cn(radius.overlay, elevation.overlay, "border bg-popover p-4")}>
+        <Surface className="nested-surface">
+          <Stack gap="row" className={cn(radius.nested, elevation.overlay, "border bg-popover p-4")}>
             <Text variant="control">New task</Text>
             <Text variant="detail" muted>Choose a workspace</Text>
           </Stack>

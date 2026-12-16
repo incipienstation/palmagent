@@ -7,32 +7,52 @@
   --pds-space-group: --spacing(4);
   --pds-space-section: --spacing(5);
 
-  --pds-radius-small: --spacing(2);
-  --pds-radius-row: --spacing(3);
-  --pds-radius-control: --spacing(3.5);
-  --pds-radius-surface: --spacing(4.5);
-  --pds-radius-overlay: --spacing(5);
-  --pds-radius-panel: --spacing(6);
+  --pds-radius-small: var(--pds-radius-inner);
+  --pds-radius-control: var(--pds-radius-element);
+  --pds-radius-surface: var(--pds-radius-container);
+  --pds-radius-overlay: var(--pds-radius-container);
+  --pds-radius-panel: var(--pds-radius-page);
+  --pds-radius-row: var(--pds-radius-element);
+
+  --pds-field-size: var(--pds-type-sm);
+  --pds-field-leading: var(--pds-leading-sm);
 
   --pds-icon-inline: --spacing(4);
   --pds-icon-row: --spacing(5);
   --pds-icon-action: --spacing(6);
-  --pds-control-mini: --spacing(6);
-  --pds-control-icon-compact: --spacing(8);
-  --pds-control-icon: --spacing(10);
-  --pds-control-compact: --spacing(9);
-  --pds-control-large: --spacing(12);
-  --pds-control-height: --spacing(11);
+  --pds-control-compact: var(--pds-size-sm);
+  --pds-control-height: var(--pds-size-md);
+  --pds-control-large: var(--pds-size-lg);
 
   --pds-focus-width: 2px;
   --pds-focus-offset: 2px;
   --pds-selection-width: 0.1875rem;
-  --pds-duration-feedback: 150ms;
-  --pds-duration-slide: 200ms;
-  --pds-duration-reveal: 150ms;
+  --pds-duration-feedback: var(--pds-time-fast);
+  --pds-duration-slide: var(--pds-time-medium);
+  --pds-duration-reveal: var(--pds-time-fast);
+  --pds-duration-panel: var(--pds-time-slow);
   --pds-elevation-raised: var(--shadow-sm);
   --pds-elevation-overlay: var(--shadow-lg);
   --pds-elevation-panel: var(--shadow-xl);
+
+  /* Portals share a plane so a picker opened inside a modal follows its parent in DOM order. */
+  --pds-layer-sticky: 10;
+  --pds-layer-gesture: 20;
+  --pds-layer-scrim: 40;
+  --pds-layer-portal: 50;
+  --pds-layer-toast: 60;
+  --pds-layer-tooltip: 70;
+}
+
+/* An inset child follows the actual outer curve, including when the radius scale changes. */
+@utility nested-surface {
+  --pds-outer: var(--pds-radius-surface);
+  --pds-inset: var(--pds-space-related);
+  border-radius: var(--pds-outer);
+  padding: var(--pds-inset);
+}
+@utility nested-corner {
+  border-radius: max(0px, calc(var(--pds-outer) - var(--pds-inset)));
 }
 
 /* Scope density to the list, including rows mounted into a sidebar portal. */
@@ -40,7 +60,7 @@
   --pds-item-height: var(--pds-control-height);
   --pds-item-gap: --spacing(2.5);
   --pds-item-inset: var(--pds-space-inset);
-  --pds-item-padding: var(--pds-space-compact);
+  --pds-item-padding: --spacing(1.5);
   --pds-item-icon: --spacing(4.5);
 }
 
@@ -48,21 +68,27 @@
   --pds-item-height: var(--pds-control-compact);
   --pds-item-gap: var(--pds-space-compact);
   --pds-item-inset: --spacing(2.5);
-  --pds-item-padding: --spacing(1.5);
+  --pds-item-padding: var(--pds-space-related);
   --pds-item-icon: var(--pds-icon-inline);
 }
 
 [data-pds-density="comfortable"] {
-  --pds-item-height: --spacing(13);
+  --pds-item-height: calc(var(--pds-touch) + var(--pds-space-compact));
   --pds-item-gap: var(--pds-space-row);
   --pds-item-inset: var(--pds-space-group);
   --pds-item-padding: --spacing(2.5);
   --pds-item-icon: var(--pds-icon-row);
 }
 
-/* Compact rows still need room for touch on hybrid devices. */
+/* Coarse and hybrid pointers need the same minimum, even at desktop widths. */
 @media (any-pointer: coarse) {
-  [data-pds-density="compact"] { --pds-item-height: var(--pds-control-height); }
+  :root {
+    --pds-field-size: var(--pds-type-base);
+    --pds-field-leading: var(--pds-leading-base);
+    --pds-control-compact: max(var(--pds-touch), var(--pds-size-sm));
+    --pds-control-height: max(var(--pds-touch), var(--pds-size-md));
+    --pds-control-large: max(var(--pds-touch), var(--pds-size-lg));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -70,6 +96,7 @@
     --pds-duration-feedback: 0ms;
     --pds-duration-slide: 0ms;
     --pds-duration-reveal: 0ms;
+    --pds-duration-panel: 0ms;
   }
 }
 
