@@ -27,7 +27,8 @@ test("a message reminder returns to its source and can be cleared from the room"
   await send(page, taskId, { type: "event", event: { taskId, agent: "codex", kind: "assistant_text", ts: Date.now(),
     payload: { text: source.text, phase: "final" } } }, 1);
   await page.getByLabel("Message", { exact: true }).fill("Keep my room draft");
-  await page.getByRole("button", { name: "Reply to message: " + source.text }).click();
+  await page.getByRole("button", { name: "Message actions: " + source.text }).click();
+  await page.getByRole("button", { name: "Reply", exact: true }).click();
   const panel = page.getByRole("region", { name: "Replying to message" });
   await panel.getByRole("button", { name: "Remind me" }).click();
   const editor = page.getByRole("dialog", { name: "Message reminder" });
@@ -35,7 +36,7 @@ test("a message reminder returns to its source and can be cleared from the room"
   await editor.getByRole("button", { name: "In one hour" }).click();
   await expect(editor).toHaveCount(0);
   await expect(panel).toBeVisible();
-  await panel.getByRole("button", { name: "Close reply" }).click();
+  await panel.getByRole("button", { name: "Cancel reply" }).click();
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep my room draft");
   await page.getByRole("button", { name: "Pinky menu" }).click();
   await page.getByRole("menuitem", { name: "Reminders", exact: true }).click();

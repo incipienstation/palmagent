@@ -2131,7 +2131,7 @@ test("a chat reminder survives command replay before and after it fires without 
   const when = new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric", hour: "numeric",
     minute: "2-digit", timeZone: "Asia/Seoul", timeZoneName: "short" }).format(at);
   assert.ok(initial[1].payload.text.includes(when));
-  assert.equal(initial[1].payload.replyTo?.key, task.pinkyReminders[0].replyTo.key);
+  assert.equal(initial[1].payload.replyTo, undefined);
   const replay = (overrides: object = {}) => f.app.request("/api/pinky/threads/" + task.taskId + "/pinky-reminder-command", {
     method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientMessageId: request.clientRequestId,
       ...request.pinkyReminder, text: request.prompt, ...overrides }) });
@@ -2156,6 +2156,11 @@ test("a chat reminder survives command replay before and after it fires without 
   assert.deepEqual(push.mock.calls.map(call => call.arguments), [
     [{ title: "Pinky 리마인더", body: request.prompt, taskId: task.taskId, url: "/#/pinky/" + task.taskId }, "device"],
   ]);
+  const reply = await replay({ clientMessageId: crypto.randomUUID(), replyToKey: task.pinkyReminders[0].replyTo.key });
+  assert.equal(reply.status, 200);
+  const confirmation = history().at(-1);
+  assert.ok(confirmation?.kind === "assistant_text");
+  assert.deepEqual(confirmation.payload.replyTo, (await reply.json()).task.pinkyReminders[0].replyTo);
 });
 
 test("Pinky remembers a user's reply language across rooms and keeps a late tool retry from undoing a correction", async t => {
@@ -2232,14 +2237,14 @@ test("Pinky only acknowledges a model-selected background run and reports its ou
   const [ack] = await messages();
   assert.equal((await messages()).length, 1);
   assert.equal(ack.text, acknowledgment);
-  assert.equal(ack.replyTo?.text, "Review the draft");
+  assert.equal(ack.replyTo, undefined);
   assert.equal(pushes.mock.callCount(), 0);
 
-  service.submitMessage(room.taskId, { mode: "queue", expectedRunId: service.getTask(room.taskId).messageQueue!.runId, clientMessageId: crypto.randomUUID(), text: "Check the revision" });
+  service.submitMessage(room.taskId, { mode: "queue", expectedRunId: service.getTask(room.taskId).messageQueue!.runId, clientMessageId: crypto.randomUUID(), text: "Check the revision", replyToKey: service.eventCursor(room.taskId) });
   finish({ is_error: false, result: "The draft is ready." });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(service.getTask(room.taskId).status, "running");
-  assert.deepEqual((await messages()).map(m => [m.text, m.replyTo?.key]), [[ack.text, ack.replyTo?.key], ["The draft is ready.", ack.replyTo?.key]]);
+  assert.deepEqual((await messages()).map(m => [m.text, m.replyTo?.key]), [[ack.text, undefined], ["The draft is ready.", undefined]]);
   assert.deepEqual(pushes.mock.calls.map(call => call.arguments[0]), [
     { title: "Pinky", tag: "pinky-run:" + runId, body: "요청하신 작업을 마쳤어요.", taskId: room.taskId, url: "/#/pinky/" + room.taskId },
   ]);
@@ -2314,7 +2319,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     for (let i = 0; i < 3; i++) { replacement.workers.drain(); await tick(); }
     const messages = await pinkyAnswers(replacement.service, room.taskId);
     assert.deepEqual(messages.map(m => m.text), ["I’ll check both drafts.", "completed · Draft B fixes the date."]);
-    assert.equal(messages.at(-1)?.replyTo?.text, room.prompt);
+    assert.deepEqual(messages.map(m => m.replyTo), [undefined, undefined]);
     assert.equal(pushes.mock.callCount(), 1);
     assert.equal(replacement.backend.store.list().length, 2);
     assert.deepEqual(f.service.listTasks(), []);
@@ -2357,7 +2362,7 @@ test("Pinky journals its model decision and final answer while the application i
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(replacement.service.getTask(room.taskId).status, "idle");
     assert.deepEqual((await pinkyAnswers(replacement.service, room.taskId)).map(m => [m.text, m.replyTo?.text]), [
-      [message, room.prompt], ["The second draft fixes the missing date.", room.prompt],
+      [message, undefined], ["The second draft fixes the missing date.", undefined],
     ]);
     assert.equal(pushes.mock.callCount(), 1);
     assert.equal(replacement.backend.store.latest(room.taskId)!.release, "release-one");
@@ -2538,6 +2543,7 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.equal(starts[2].resumeId, undefined);
   assert.deepEqual(brain(2).history.map(item => item.text), [input.prompt, "The draft is ready."]);
   assert.equal(starts[2].prompt.split("Find related projects").length, 2);
+  assert.doesNotMatch(starts[2].prompt, /"replyTo"|quoted reference/);
   assert.deepEqual(JSON.parse(readFileSync(index, "utf8")).spaces.map((s: { id: string }) => s.id).sort(), ["alpha", "beta"]);
   const catalog = JSON.parse(readFileSync(index, "utf8"));
   assert.deepEqual(catalog.tasks.map((entry: { url: string }) => entry.url), ["/#/task/" + normal.taskId]);
@@ -2599,6 +2605,7 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   const history = (await (await f.app.request(thread + "/history?format=transcript")).json()).transcript;
   const userReply = history.find((row: any) => row.item?.event?.payload?.text === "Yes, pick it up");
   assert.equal(userReply.item.event.payload.replyTo.key, sourceKey);
+  assert.equal(brain(3).requestKey, userReply.key);
   assert.deepEqual(history.find((row: any) => row.item?.text === "The draft is ready.").item.replyTo,
     { key: userReply.key, role: "user", text: "Yes, pick it up" });
   assert.equal((await change(thread, "local-codex", "missing")).status, 400);
@@ -2609,15 +2616,23 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   const stale = await post({ clientMessageId: "2a204019-b53a-44fc-9d0f-71291416d451", mode: "send", text: "Old destination",
     expectedAccountId: "local-codex", expectedRunId: null }, thread + "/messages");
   assert.equal(stale.status, 409);
-  service.followup(home.taskId, "What did we decide?");
+  const plain = await post({ clientMessageId: crypto.randomUUID(), mode: "send", text: "What did we decide?", expectedRunId: null }, homeMessages);
+  assert.equal(plain.status, 202);
   assert.equal(starts[4].resumeId, undefined);
   assert.equal(starts[4].ephemeral, undefined);
   assert.equal(starts[4].providerHome, profile);
+  assert.equal(starts[4].prompt, "What did we decide?");
   assert.equal(brain(4).provider, "claude");
   assert.equal(brain(4).home, profile);
   assert.match(JSON.stringify(brain(4).history), /Yes, pick it up.*The draft is ready/s);
   complete();
   await new Promise(resolve => setImmediate(resolve));
+  const room = (await (await f.app.request(thread + "/history?format=transcript")).json()).transcript;
+  const plainRequest = room.find((row: any) => row.item?.event?.payload?.text === "What did we decide?");
+  assert.equal(plainRequest.item.event.payload.replyTo, undefined);
+  assert.equal(brain(4).requestKey, plainRequest.key);
+  const answer = room.find((row: any) => row.key > plainRequest.key && row.item?.text === "The draft is ready.");
+  assert.equal(answer.item.replyTo, undefined);
   service.setPinkyLanguage("en");
   service.followup(home.taskId, "Continue here");
   assert.equal(brain(5).language, "en");
@@ -2648,7 +2663,8 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   const due = Date.now() + 60_000;
   service.setPinkyReminder(home.taskId, due, undefined, userReply.key);
   service.deliverPinkyReminders(due);
-  service.followup(home.taskId, "Tell me more about that.");
+  service.steer(home.taskId, "Tell me more about that.");
+  assert.equal(brain(8).requestKey, service.eventCursor(home.taskId));
   const reminder = brain(8).history.at(-1)!;
   assert.match(reminder.text, /message you wanted to revisit/);
   assert.equal(brain(8).history.find(item => item.key === reminder.replyTo?.key)?.text, "Yes, pick it up");

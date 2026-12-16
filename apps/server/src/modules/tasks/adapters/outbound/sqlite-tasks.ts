@@ -411,9 +411,9 @@ pinkyBackgroundReply(id: string, runId: string) {
     const note = this.db.prepare(`SELECT seq, json_extract(payload_json, '$.replyTo') AS quote FROM events
       WHERE task_id=? AND kind='assistant_text' AND json_valid(payload_json)
       AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*'
-      AND json_extract(payload_json, '$.messageId')=? LIMIT 1`).get(id, source) as { seq: number; quote: string } | undefined;
-    const replyTo = note && readPinkyReply(JSON.parse(note.quote));
-    if (!note || !replyTo) return;
+      AND json_extract(payload_json, '$.messageId')=? LIMIT 1`).get(id, source) as { seq: number; quote: string | null } | undefined;
+    if (!note) return;
+    const replyTo = note.quote === null ? undefined : readPinkyReply(JSON.parse(note.quote));
     const answer = this.db.prepare(`SELECT 1 FROM conversation_rows WHERE task_id=? AND seq>?
       AND json_extract(body_json, '$.type')='message' AND json_extract(body_json, '$.item.kind')='assistant_text'
       AND coalesce(json_extract(body_json, '$.item.messageId'),'') NOT GLOB 'pinky-note:*'

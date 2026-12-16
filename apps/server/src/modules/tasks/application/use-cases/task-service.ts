@@ -1,5 +1,5 @@
 import type { PerformanceMeasurements } from "../../../../kernel/performance.js";
-import { usesTemporaryCodexThread, pinkyReplyTarget, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
+import { usesTemporaryCodexThread, pinkyReplyTarget, readPinkyReply, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
 import type { AccountProfiles } from "../ports/outbound/task-accounts.js";
 import type { RetainedTurns, TaskMetadata, TaskAction } from "../ports/outbound/retained-turns.js";
 import type { TaskTranscriptReader } from "../ports/outbound/transcript.js";
@@ -477,10 +477,11 @@ export class TaskService implements PrStatusSink {
     }, attachments, ids, timing, retainedTurns);
     this.execution = new TaskExecution(db, supervisor, backend, this.messages, {
       pinkyTurnSource: (id, messageId, recoveringRun) => {
-        const background = recoveringRun && this.db.pinkyBackgroundReply(id, recoveringRun);
-        if (background) return background.replyTo;
+        const background = recoveringRun ? this.db.pinkyBackgroundReply(id, recoveringRun) : undefined;
         const key = (recoveringRun ? this.db.pinkyRunSourceKey(id, recoveringRun) : undefined) ?? this.db.pinkyUserMessageKey(id, messageId);
-        return key ? this.pinkyReply(id, key) : undefined;
+        if (!key) return;
+        // History and tools need every request key. Only an explicit reply carries a quote.
+        return { requestKey: key, replyTo: background ? background.replyTo : this.pinkyReply(id, key, true) };
       },
       pinkyContext: (task, before, runId, device) => {
         const source = this.pinkySource ?? this;
@@ -672,9 +673,11 @@ export class TaskService implements PrStatusSink {
     }
   }
 
-  private pinkyReply(id: string, key: number): PinkyReplyTarget | undefined {
+  private pinkyReply(id: string, key: number, explicitOnly = false): PinkyReplyTarget | undefined {
     const row = this.db.conversationPage(id, key + 1).transcript?.at(-1);
-    return row?.key === key && row.type === "message" ? pinkyReplyTarget(row.item, !id.startsWith("p_")) : undefined;
+    if (row?.key !== key || row.type !== "message") return;
+    if (explicitOnly && (row.item.kind !== "status" || !readPinkyReply((row.item.event.payload as Record<string, unknown>)?.replyTo))) return;
+    return pinkyReplyTarget(row.item, !id.startsWith("p_"));
   }
 
   private activePinkyToolRequest(id: string, runId: string, key: number) {
@@ -692,9 +695,8 @@ export class TaskService implements PrStatusSink {
     if (task.origin !== "pinky" || isClosedTaskStatus(task.status) || this.messages.state(id).runId !== runId || this.stopping.has(id))
       throw conflict("This Pinky turn is no longer active.");
     const key = this.db.pinkyRunSourceKey(id, runId);
-    const source = key && this.pinkyReply(id, key);
-    if (!source) throw conflict("This run has no message in the conversation.");
-    this.postPinkyMessage(task, "working:" + runId, input.message, this.timing.now(), source);
+    if (!key) throw conflict("This run has no message in the conversation.");
+    this.postPinkyMessage(task, "working:" + runId, input.message, this.timing.now(), this.pinkyReply(id, key, true));
     return { recorded: true };
   }
 
@@ -762,10 +764,9 @@ export class TaskService implements PrStatusSink {
       this.publishReplyEvents(task, rows);
     }
     if (!sourceKey) throw conflict("The reminder message is unavailable. Try again.");
-    const source = { key: sourceKey, role: "user" as const, text: input.text };
     if (!delivered) this.setPinkyReminder(id, input.at, input.endpoint, sourceKey, input.topic);
     const confirmation = pinkyText[language].confirmReminder(when);
-    this.postPinkyMessage(task, receipt, confirmation, now, source);
+    this.postPinkyMessage(task, receipt, confirmation, now, input.replyToKey === undefined ? undefined : this.pinkyReply(id, sourceKey));
     return task;
   }
 
@@ -1998,7 +1999,7 @@ export class TaskService implements PrStatusSink {
     const task = this.cache.get(id);
     if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return;
     const body = text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
-    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey)))
+    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey, true)))
       this.notifyPinkyOutcome(id, runId, body);
   }
 

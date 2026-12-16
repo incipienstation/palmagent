@@ -5,16 +5,18 @@ import { useConversationContent } from "../hooks/useConversationDetails";
 import { Button } from "./ui/button";
 import { Alert } from "./ui/alert";
 
-export function ConversationContent({ taskId, content, preview, render }: {
+export function ConversationContent({ taskId, content, preview, render, wrapPreview }: {
   taskId: string; content: ConversationContentRef; preview?: ReactNode; render: (row: TranscriptRow) => ReactNode;
+  wrapPreview?: (placeholder: ReactNode) => ReactNode;
 }) {
   const query = useConversationContent(taskId, content);
   if (query.data) return render(query.data);
-  return <div className="mb-3 flex flex-col items-start gap-2">
+  const placeholder = <div className="mb-3 flex flex-col items-start gap-2">
     {preview}
     {query.isError && <Alert variant="destructive">Couldn’t load the full content. Try again after the message finishes updating.</Alert>}
     <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
       {query.isFetching ? <Pending>Loading content…</Pending> : content.label}
     </Button>
   </div>;
+  return wrapPreview ? wrapPreview(placeholder) : placeholder;
 }

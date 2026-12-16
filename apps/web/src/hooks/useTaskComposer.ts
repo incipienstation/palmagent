@@ -168,6 +168,7 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
           throw error;
         }
         setReminderRequest(null);
+        if (reply) setReply(null);
         setCompose(current => current.trim() === text ? "" : current);
       });
       return;
@@ -204,7 +205,8 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
         setQueueOverride(await taskOperations.submitMessage({ ...submission, clientMessageId: id }));
         if (deliveryMode === "send") gameDelivery({ id, taskId, state: "sent" });
         setSubmitted(null);
-        if (!reply) setDeliveryMode("send");
+        if (reply) setReply(null);
+        else setDeliveryMode("send");
       } catch (error) {
         if (deliveryMode === "send") gameDelivery({ id, taskId, state: "failed" });
         if (error instanceof ApiError && error.status >= 400 && error.status < 500) setSubmitted(null);

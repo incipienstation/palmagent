@@ -23,7 +23,7 @@ function observation(event: RawEvent): TurnObservation {
 }
 
 interface TaskExecutionEffects {
-  pinkyTurnSource(id: string, messageId?: string, recoveringRun?: string): PinkyReplyTarget | undefined;
+  pinkyTurnSource(id: string, messageId?: string, recoveringRun?: string): { requestKey: number; replyTo?: PinkyReplyTarget } | undefined;
   pinkyContext(task: TaskState, before: number | undefined, runId: string, device?: import("@palmagent/shared").PinkyDevice): PinkyContext;
   restarting?(taskId: string): boolean;
   startRetained?(task: TaskState, runId: string): void;
@@ -39,6 +39,7 @@ interface ActiveTurn {
   task: TaskState;
   runId: string | null;
   baseline: number;
+  requestKey?: number;
   replyTo?: PinkyReplyTarget;
   previousText?: boolean;
   previousMessageId?: string;
@@ -104,7 +105,7 @@ export class TaskExecution {
     try {
       const agentPrompt = agentMessageText(prompt, images, skills);
       const launch = task.origin === "pinky"
-        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.replyTo?.key, runId, pinkyDevice), runId, agentPrompt)
+        ? pinkyTurn(task, this.effects.pinkyContext(task, turn.requestKey, runId, pinkyDevice), runId, agentPrompt)
         : { prompt: agentPrompt, resumeId };
       handle = this.backend.agentRunner(task.agent).start({
         taskId: task.taskId, executionId: this.backend.independent ? runId : undefined, messageId, interactive: true,
@@ -147,7 +148,8 @@ export class TaskExecution {
   }
 
   private track(task: TaskState, runId: string | null, baseline: number, messageId?: string, recoveringRun?: string): ActiveTurn {
-    const turn = { task, runId, baseline, replyTo: task.origin === "pinky" ? this.effects.pinkyTurnSource(task.taskId, messageId, recoveringRun) : undefined, ticket: this.native?.track(task.taskId, runId, baseline), reserved: false, sessionMismatch: false,
+    const source = task.origin === "pinky" ? this.effects.pinkyTurnSource(task.taskId, messageId, recoveringRun) : undefined;
+    const turn = { task, runId, baseline, ...source, ticket: this.native?.track(task.taskId, runId, baseline), reserved: false, sessionMismatch: false,
       evidence: { sawResult: false, lastResultError: false, errored: false } };
     this.turns.set(task.taskId, turn);
     return turn;
