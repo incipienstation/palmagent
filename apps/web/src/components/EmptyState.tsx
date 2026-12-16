@@ -1,5 +1,5 @@
-import { iconSize, typeStyle } from "@/design-system/tokens/foundations";
-import { cn } from "@/lib/utils";
+import { iconSize } from "@/design-system/tokens/foundations";
+import { Icon, Stack, Surface, Text } from "@/design-system/primitives/layout";
 import { Spinner } from "@/components/ui/spinner";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 // Shared empty state — centered icon badge + title + subline + optional CTA.
 // Used by Inbox / Routines / Usage when they have nothing to show.
 export function EmptyState({
-  icon: Icon,
+  icon: Glyph,
   pending = false,
   title,
   subtitle,
@@ -25,18 +25,16 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-muted text-faint">
-        {pending ? <Spinner className={iconSize.action} /> : <Icon className={iconSize.action} />}
-      </span>
-      <p role={pending ? "status" : undefined} className={cn(typeStyle.heading, "mt-4 font-semibold text-strong")}>{title}</p>
-      {subtitle && <p className="mt-1 max-w-[260px] text-[12.5px] break-words text-faint">{subtitle}</p>}
-      {children && <div className="mt-5 flex w-full max-w-xs flex-col items-center gap-3">{children}</div>}
-      {action && (
-        <Button className="mt-5" onClick={action.onClick}>
-          {action.label}
-        </Button>
-      )}
-    </div>
+    <Stack align="center" justify="center" gap="group" className="px-6 py-16 text-center">
+      <Surface radius="pill" padding="row" className="text-faint">
+        {pending ? <Spinner className={iconSize.action} /> : <Icon icon={Glyph} size="action" />}
+      </Surface>
+      <Stack gap="related" align="center" className="max-w-full wrap-anywhere">
+        <Text asChild variant="heading" tone="strong"><p role={pending ? "status" : undefined}>{title}</p></Text>
+        {subtitle && <Text asChild variant="detail" tone="muted" className="max-w-72"><p>{subtitle}</p></Text>}
+      </Stack>
+      {children && <Stack gap="row" align="center" className="w-full max-w-xs">{children}</Stack>}
+      {action && <Button onClick={action.onClick}>{action.label}</Button>}
+    </Stack>
   );
 }

@@ -55,7 +55,7 @@ function SidebarExample() {
     </Surface>
     <Inline wrap asChild>
       <section aria-label="Current session">
-        <Text variant="control" muted>Current session</Text>
+        <Text variant="control" tone="muted">Current session</Text>
         <output><Text variant="detail">{[active.title, active.detail].filter(Boolean).join(" · ")}</Text></output>
       </section>
     </Inline>

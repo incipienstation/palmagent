@@ -9,6 +9,8 @@ import { Bubble, BubbleContent } from "../components/ui/bubble";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { SettingsCard, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
+import { SpaceRow } from "../components/SpaceRow";
+import { spaceQualifier } from "../space-context";
 import { SpaceSelectOptions } from "../components/SpaceSelectOptions";
 import { SelectItem } from "../components/ui/select";
 import { Inline, Text } from "./primitives/layout";
@@ -39,10 +41,18 @@ function TaskExample() {
 function SpaceExample() {
   const [value, setValue] = useState("design");
   const [base, setBase] = useState(false);
+  const [latest] = useState(() => Date.now() - 3 * 60_000);
   return <Example title="Space" usage="Include enough path context to distinguish two workspaces with the same name."
     controls={<Flag label="Show base branch" value={base} change={setBase} />}
-    code={'<SpaceSelectOptions repos={repos} showBaseRef={showBaseRef} />'}
-    properties={{ repos: "All spaces used to resolve duplicate names.", options: "Optional subset of choices.", showBaseRef: "Show the default starting point." }}>
+    code={'<SpaceRow repo={repo} qualifier={spaceQualifier(repo, repos)} activity={activity} onSelect={select} />\n<SpaceSelectOptions repos={repos} showBaseRef={showBaseRef} />'}
+    properties={{ repo: "The Space shown in the row.", qualifier: "The shortest unique path suffix.", activity: "Recent work and requests for attention.",
+      onSelect: "Open the Space. This example updates the picker.", repos: "All spaces used to resolve duplicate names.", options: "Optional subset of choices.", showBaseRef: "Show the default starting point." }}>
+    <ul data-pds-density="comfortable" className="divide-y" aria-label="Spaces list">
+      {Array.from(spaces.values(), repo => <li key={repo.id}>
+        <SpaceRow repo={repo} current={value === repo.id} qualifier={spaceQualifier(repo, spaces)}
+          onSelect={() => setValue(repo.id)} activity={repo.id === "design" ? { latest, attention: 1, running: 1, queued: 0 } : undefined} />
+      </li>)}
+    </ul>
     <SettingsCard><SettingsSelectRow label="Space" icon={Folder} value={value} onValueChange={setValue}>
       <SpaceSelectOptions repos={spaces} showBaseRef={base} />
     </SettingsSelectRow></SettingsCard>

@@ -7,7 +7,7 @@ import { Button } from "./ui/button";
 
 export function NavigationSection({ title, children }: { title: string; children: ReactNode }) {
   return <section aria-label={title} className="px-3 pt-4 group-data-app-navigation/dock:px-2 group-data-app-navigation/dock:pt-3">
-    <h2 className="px-(--pds-item-inset) pb-1.5"><Text variant="caption" muted className="font-semibold">{title}</Text></h2>
+    <Text asChild variant="caption" tone="muted" weight="semibold" className="px-(--pds-item-inset) pb-1.5"><h2>{title}</h2></Text>
     {children}
   </section>;
 }
@@ -19,7 +19,7 @@ export function NavigationEntry({ current, start, description, end, children, cl
   return <Button data-navigation-entry="" type="button" size="item"
     variant={current ? "selected" : "ghost"} aria-current={current ? "page" : undefined}
     className={cn(typeStyle.detail, current && "font-semibold", className)} {...props}>
-    <Item start={start} label={children} description={description} end={end} truncate />
+    <Item start={start} label={children} description={description} end={end} labelLines={1} descriptionLines={1} />
   </Button>;
 }
 

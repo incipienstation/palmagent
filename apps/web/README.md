@@ -471,11 +471,26 @@ Add a role with its use case in the corresponding Foundation story. Inspect
 the rendered sample at enlarged text sizes and in both themes.
 
 Compose [layout primitives](https://pds.palmagent.dev/?path=/story/pds-primitives--layout)
-from `src/design-system/primitives`. Use `Stack` for vertical groups, `Inline` for
-horizontal groups, `Surface` for a card, and `Divider` between sections.
-Use `Text` and `Icon` for shared roles. `Item` arranges a label with optional
-start and end content, a secondary description and a value. Its host supplies
-the interaction and accessible name. Keep interactive siblings outside buttons.
+from `src/design-system/primitives`. Try each role and inspect the example code
+in Storybook.
+
+- Give `Text` a reading role. Use `asChild` to preserve headings, times and other
+  semantics. Set `weight` separately for emphasis, `tabular` for counters, and
+  `lines` only where nearby context makes a shortened label clear.
+- `Text` and `Icon` share semantic tones. Icons are decorative by default.
+  Give a meaningful standalone icon an `aria-label` or `aria-labelledby`.
+  Name an icon-only button on the button.
+- Use `Stack` for vertical groups, with `horizontalAt` for a wider viewport.
+  Use `Inline` for horizontal groups and enable `wrap` when space is limited.
+  Both support `gap`, `align`, `justify`, `density` and `asChild`.
+- `Surface` pairs the background with its foreground. Choose padding, border,
+  corner radius and elevation independently. Use `Divider` between groups.
+  The horizontal `content` inset aligns with the label after an item icon.
+- `Item` arranges a label, description, status, value and leading or trailing
+  content. Limit the label and description independently in compact lists.
+  Keep actions on their host controls and independent buttons as siblings.
+  The [Space example](https://pds.palmagent.dev/?path=/story/pds-product--space)
+  uses the same row as the app.
 
 Fixed desktop actions use 28, 32 and 36px heights. Choose a density for
 variable-height rows on their parent list or surface. Compact and default

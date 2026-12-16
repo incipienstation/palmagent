@@ -15,8 +15,8 @@ export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
 }) {
   return <header className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[var(--pds-touch)_minmax(0,1fr)_var(--pds-touch)] items-center px-3 pt-[var(--safe-top)]">
     <IconButton aria-label={backLabel} onClick={onBack}><ArrowLeft /></IconButton>
-    <DialogTitle ref={titleRef} tabIndex={-1} className={cn(typeStyle.title, "py-4 text-center outline-none")}>
-      <span className="line-clamp-2 wrap-anywhere">{title}</span>
+    <DialogTitle ref={titleRef} tabIndex={-1} className="py-4 text-center outline-none">
+      <Text variant="title" lines={2}>{title}</Text>
     </DialogTitle>
   </header>;
 }
@@ -76,7 +76,7 @@ export function SettingsAction({ icon, children, detail, showChevron = true, cla
   return <Button type="button" variant="ghost" size="item"
     className={cn(rowStyles.title, "px-px hover:bg-foreground/5", className)} {...props}>
     <Item inset={false} start={<Icon icon={icon} />} label={children} value={detail}
-      end={showChevron && <Icon icon={ChevronRight} size="inline" className="text-muted-foreground group-aria-expanded/button:rotate-90" />} />
+      end={showChevron && <Icon icon={ChevronRight} size="inline" tone="muted" className="group-aria-expanded/button:rotate-90" />} />
   </Button>;
 }
 
@@ -95,7 +95,7 @@ export function SettingsGroup({ label, children }: { label: string; children: Re
   const id = useId();
   return <Stack asChild>
     <section aria-labelledby={id}>
-      <h3 id={id} className={spacing.inset}><Text variant="control" className="font-semibold">{label}</Text></h3>
+      <Text asChild variant="control" weight="semibold" className={spacing.inset}><h3 id={id}>{label}</h3></Text>
       {children}
     </section>
   </Stack>;
