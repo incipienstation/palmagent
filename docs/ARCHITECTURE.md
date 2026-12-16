@@ -231,10 +231,10 @@ Node repairs retained dirtiness before enabling it. The Tasks worker commits sub
 batches and projection changes in one transaction. The ingress sends all unselected routes directly to Node,
 preserving the comparison boundary. See [direct-read experiment](performance/direct-task-reads/README.md).
 
-## Pinky Brain preview
+## Pinky Brain
 
-The optional [Pinky decision contract](decisions/0011-pinky-brain.md) runs in the
-execution host for Pinky text turns. The server drains accepted jobs, reattaches by
+The [Pinky decision contract](decisions/0011-pinky-brain.md) runs in the
+execution host for every Pinky chat turn. The server drains accepted jobs, reattaches by
 execution ID across compatible updates, and delivers results to the originating room.
 Implement `Brain.think(context, signal)` and supply it through
 `brainFor`. The context, worker queue, scheduler, messenger, tools and journal each

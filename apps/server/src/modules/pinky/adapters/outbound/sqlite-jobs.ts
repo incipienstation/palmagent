@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { ensurePrivateFile, ensurePrivateParent } from "../../../../platform/filesystem/private-files.js";
-import type { AgentKind } from "@palmagent/shared";
+import type { AgentKind, InputAttachment, SkillSelection } from "@palmagent/shared";
 import type { PinkyBrainInput } from "@palmagent/shared/executions";
 
 export interface Assignment {
@@ -14,6 +14,8 @@ export interface Assignment {
   effort?: string;
   permission?: string;
   directories?: string[];
+  images?: InputAttachment[];
+  skills?: SkillSelection[];
   request: string;
   assignment: string;
 }
@@ -66,7 +68,10 @@ export class PinkyJobs {
   }
 
   claim(id: string) {
-    return this.db.prepare("UPDATE jobs SET state='running' WHERE id=? AND state='queued'").run(id).changes === 1;
+    // Only the initial launch consumes these bytes. Reattachment reads the retained
+    // execution by ID and never resubmits the prompt, attachments or skills.
+    return this.db.prepare(`UPDATE jobs SET state='running',input=json_remove(input,'$.images','$.skills')
+      WHERE id=? AND state='queued'`).run(id).changes === 1;
   }
 
   finish(id: string, outcome: Job["outcome"], summary: string) {

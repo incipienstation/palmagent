@@ -4,6 +4,7 @@ import { NativeTaskTranscript } from "../modules/tasks/adapters/outbound/native-
 import { NativeTaskActivity } from "../modules/tasks/adapters/outbound/native-task-activity.js";
 import { NativeRetainedTurns } from "../modules/tasks/adapters/outbound/native-retained-turns.js";
 import { NativeTaskUsage } from "../modules/tasks/adapters/outbound/native-task-usage.js";
+import { startBrain } from "./pinky-brain.js";
 import { createPinkyConversations } from "./pinky.js";
 import { createTaskService } from "./task-service.js";
 import { CodexSharedSessions } from "../modules/agents/adapters/outbound/codex-shared-session.js";
@@ -47,6 +48,16 @@ import { LocalRepositoryPaths } from "../modules/spaces/adapters/outbound/reposi
 import { DaemonRoutineScriptRunner } from "../modules/routines/adapters/outbound/daemon-script-runner.js";
 import { LocalRoutineScriptRunner } from "../modules/routines/adapters/outbound/local-script-runner.js";
 
+// Retained hosts dispatch Brain in execution-host. Other installations need
+// the same dispatch for both the main conversation store and legacy rooms.
+function localBrain(backend: RunnerBackend): RunnerBackend {
+  return {
+    listLive: () => backend.listLive(), release: id => backend.release?.(id), close: () => backend.close?.(),
+    agentRunner: agent => ({ agent, start: (args, emit) => args.pinkyTool?.brain
+      ? startBrain(agent, args, emit) : backend.agentRunner(agent).start(args, emit) }),
+  };
+}
+
 async function selectBackend(): Promise<RunnerBackend> {
   if (config.executionRelease) {
     if (!config.executionNode) throw new Error("An immutable execution runtime is required");
@@ -57,12 +68,12 @@ async function selectBackend(): Promise<RunnerBackend> {
     try {
       if (await daemon.init()) {
         console.log(`[runner] using daemon backend at ${config.runnerSocket}`);
-        return daemon;
+        return localBrain(daemon);
       }
       throw new Error("Configured runner is unavailable; refusing to start agent processes in the web service");
     } catch (error) { daemon.close(); throw error; }
   }
-  return new InProcessBackend();
+  return localBrain(new InProcessBackend());
 }
 
 // No module-level DB, timers, subprocesses or listeners. Tests can construct the
@@ -127,12 +138,12 @@ export async function createRuntime(runtimeLease: number) {
       config.executionRelease ?? "", config.executionNode ?? "", terminalFiles, () => hub.emitReadChange({ type: "read-change", terminals: true }));
     terminalsOwnStore = true;
     resources.defer(() => terminals.close());
-    await service.init();
     const pinky = createPinkyConversations(dirname(config.dbPath), service, resources,
       supervisor, backend, worktrees, push, { model: { claude: config.claudeModel, codex: config.codexModel },
         effort: { claude: config.claudeEffort, codex: config.codexEffort } },
       taskPreviews,
       accountLimits, config.attachmentStorage);
+    await service.init();
     await pinky.service.init();
     const scriptRunner = process.env.PALMAGENT_DAEMON_DATA && config.executionRelease && config.executionNode
       ? new DaemonRoutineScriptRunner(config.dataDir, config.executionRelease, config.executionNode, worktrees)
