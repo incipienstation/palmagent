@@ -75,12 +75,10 @@ function tilde(p: string): string {
   return p.replace(/^\/(home|Users)\/[^/]+/, "~");
 }
 
-// Truncates the head, keeps the leaf — the distinguishing part of a path.
-// direction:rtl puts the ellipsis on the left; unicode-bidi:plaintext keeps
-// the characters in logical order (otherwise the leading "~/" jumps to the end).
+// Put the ellipsis before the visible suffix. Isolate the path so ~/ stays at the start.
 function PathText({ children }: { children: ReactNode }) {
-  return <Text variant="note" tone="muted" lines={1} className="font-mono text-left [direction:rtl] [unicode-bidi:plaintext]">
-    {children}
+  return <Text variant="note" tone="muted" lines={1} dir="rtl" className="text-left font-mono">
+    <bdi dir="ltr">{children}</bdi>
   </Text>;
 }
 
