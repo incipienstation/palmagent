@@ -1,22 +1,12 @@
-import { createContext, useContext, useRef, useState } from "react";
-import { isClosedTaskStatus, taskTitle, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
+import { PinkyDecisionButton } from "./PinkyActivity";
+import { useContext, useRef, useState } from "react";
+import { isClosedTaskStatus, taskTitle, type PinkyReplyTarget } from "@palmagent/shared";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyMessageReminder } from "./PinkyReminder";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
-import type { PinkyReplyBranch } from "../pinky-replies";
+import { PinkyChatActions } from "./PinkyChatActions";
 import { Button } from "./ui/button";
-
-export const PinkyChatActions = createContext<{
-  insideReplies?: boolean;
-  branches?: Map<number, PinkyReplyBranch>;
-  openReplies?: (target: PinkyReplyTarget, trigger: HTMLElement) => void;
-  thread?: TaskState;
-  projects?: TaskState[];
-  reply?: (target: PinkyReplyTarget) => void;
-  research?: () => void;
-  researchProject?: (title: string) => void;
-} | undefined>(undefined);
 
 export function PinkyQuickReply({ messageId, target }: { messageId: string; target?: PinkyReplyTarget }) {
   const chat = useContext(PinkyChatActions);
@@ -25,6 +15,8 @@ export function PinkyQuickReply({ messageId, target }: { messageId: string; targ
   const changes = useTaskMutations();
   const korean = usePinkyLanguage() === "ko";
   if (!chat || chat.insideReplies) return null;
+  if (chat.decisions && messageId.startsWith("pinky-note:decision:"))
+    return <PinkyDecisionButton controls={chat.decisions} id={messageId.slice("pinky-note:decision:".length)} target={target} reply={chat.reply} />;
   const suggestion = /^pinky-note:(merged|quiet):(.+)$/.exec(messageId);
   const task = suggestion ? chat.projects?.find(t => t.taskId === suggestion[2]) : undefined;
   const researchProject = suggestion?.[1] === "quiet" && task?.status === "idle" && chat.researchProject;

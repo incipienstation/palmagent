@@ -1,0 +1,60 @@
+import type { ReactNode } from "react";
+import { NavigationGestureProvider } from "../NavigationGestureProvider";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { Switch } from "../components/ui/switch";
+import { Inline, Stack, Text } from "./primitives/layout";
+import { cn } from "../lib/utils";
+import { radius, typeStyle } from "./tokens/foundations";
+import { Preview } from "./Preview";
+
+export function Choice<const T extends string>({ label, options, value, change }: {
+  label: string; options: readonly T[]; value: T; change(value: NoInfer<T>): void;
+}) {
+  return <Inline wrap className="justify-between">
+    <Text variant="control">{label}</Text>
+    <Select value={value} onValueChange={next => {
+      const match = options.find(option => option === next);
+      if (match) change(match);
+    }}>
+      <SelectTrigger aria-label={label} className="w-fit min-w-36 max-w-full"><SelectValue /></SelectTrigger>
+      <SelectContent>{options.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
+    </Select>
+  </Inline>;
+}
+
+export function Flag({ label, value, change }: { label: string; value: boolean; change(value: boolean): void }) {
+  return <Inline asChild className="justify-between">
+    <label><Text variant="control">{label}</Text><Switch checked={value} onCheckedChange={change} /></label>
+  </Inline>;
+}
+
+export function Reference({ code, properties }: { code: string; properties: Record<string, string> }) {
+  return <section className="grid min-w-0 gap-3">
+    <h2 className="text-sm font-semibold">Usage</h2>
+    <pre className={cn(radius.surface, typeStyle.code, "bg-card p-4 whitespace-pre-wrap wrap-anywhere")}><code>{code}</code></pre>
+    <h2 className="mt-2 text-sm font-semibold">Props</h2>
+    <dl className="divide-y text-sm">
+      {Object.entries(properties).map(([name, description]) => <div key={name}
+        className="grid gap-1 py-2 wrap-anywhere sm:grid-cols-[10rem_1fr]">
+        <dt className="font-mono">{name}</dt>
+        <dd className="text-muted-foreground">{description}</dd>
+      </div>)}
+    </dl>
+  </section>;
+}
+
+export function Example({ title, usage, children, controls, code, properties }: {
+  title: string; usage: string; children: ReactNode; controls?: ReactNode;
+  code: string; properties: Record<string, string>;
+}) {
+  return <Preview title={title}>
+    <p className="text-sm leading-relaxed text-muted-foreground">{usage}</p>
+    <NavigationGestureProvider>
+      <section aria-label="Example" className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border p-4">
+        {children}
+      </section>
+      {controls && <Stack gap="row" asChild><section aria-label="Controls">{controls}</section></Stack>}
+    </NavigationGestureProvider>
+    <Reference code={code} properties={properties} />
+  </Preview>;
+}

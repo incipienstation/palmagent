@@ -4,6 +4,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { Check } from "lucide-react";
 
 import { ScrollArea } from "./scroll-area";
+import { elevation, motion, radius, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
 // Default to NON-modal. Radix's modal default (`modal={true}`) locks the page by
@@ -44,7 +45,8 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          "z-50 flex max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[10rem] flex-col overflow-hidden rounded-2xl bg-popover p-1 text-popover-foreground shadow-(--pds-elevation-overlay) ring-1 ring-foreground/5 dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          radius.overlay, elevation.overlay, motion.reveal,
+          "z-50 flex max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[10rem] flex-col overflow-hidden bg-popover p-1 text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           className,
         )}
         {...props}
@@ -73,7 +75,7 @@ function DropdownMenuItem({
       data-variant={variant}
       className={cn(
         // ≥40px rows — thumb-sized.
-        "relative flex min-h-10 cursor-default items-center gap-2 rounded-xl px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        radius.row, typeStyle.detail, "relative flex min-h-10 cursor-default items-center gap-2 px-2 py-1.5 outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         size === "lg" && "min-h-14 gap-3 rounded-2xl [&_svg:not([class*='size-'])]:size-5",
         inset && "pl-8",
         variant === "destructive" && "text-destructive [&_svg]:text-destructive",
@@ -123,7 +125,7 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       checked={checked}
       className={cn(
-        "relative flex min-h-10 cursor-default items-center gap-2 rounded-xl py-1.5 pr-3 pl-8 text-sm outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-40",
+        radius.row, typeStyle.detail, "relative flex min-h-10 cursor-default items-center gap-2 py-1.5 pr-3 pl-8 outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-disabled:pointer-events-none data-disabled:opacity-40",
         className,
       )}
       {...props}

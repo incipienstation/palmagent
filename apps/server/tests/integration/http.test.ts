@@ -2294,19 +2294,69 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   const run = store.latest(room.taskId)!;
   assert.ok(store.claim(run.id));
   assert.equal(run.args.pinkyTool?.brain?.provider, "codex");
+  await initial.workers.act(room.taskId, { type: "policy", review: true });
   await startBrain(run.args.agent, run.args, event => store.append(run.id, event), () => ({
     async think() { return { type: "delegate", assignment: "Compare", acknowledgment: "I’ll check both drafts." }; },
   })).done;
   store.finish(run.id);
   for (let i = 0; i < 100 && room.status !== "idle"; i++) await new Promise(resolve => setTimeout(resolve, 20));
   initial.workers.drain();
+  const review = initial.workers.activity(room.taskId).jobs[0].prompts[0];
+  assert.equal(review.kind, "review");
+  assert.equal(store.list().length, 1);
+  await initial.workers.act(room.taskId, { type: "permission", id: review.id, allow: true });
+  initial.workers.drain();
   const job = store.list().find(r => r.taskId.startsWith("pinky-worker-"))!;
   assert.equal(job.args.agent, "claude");
   assert.equal(job.args.images?.[0]?.data, "WA==");
   assert.equal(job.args.permission, room.permission);
   assert.ok(store.claim(job.id));
+  store.append(job.id, { taskId: job.taskId, kind: "question",
+    payload: { requestId: "ask", questions: [{ id: "choice", question: "Which draft?", options: [] }] } });
+  const advance = async (workers: typeof initial.workers) => {
+    for (let i = 0; i < 4; i++) { workers.drain(); await tick(); }
+  };
+  await advance(initial.workers);
+  const question = initial.workers.activity(room.taskId).jobs[0].prompts[0];
+  assert.equal(question.kind, "question");
   await initial.close();
   assert.equal(room.status, "idle");
+
+  const next = await open("between");
+  try {
+    await advance(next.workers);
+    const current = next.workers.activity(room.taskId).jobs[0];
+    assert.deepEqual(current.prompts, [question]);
+    await assert.rejects(next.workers.act(room.taskId, { type: "permission", id: question.id, allow: true }));
+    const log = next.backend.store;
+    assert.throws(() => next.service.archive(room.taskId), /Pinky Activity/);
+    log.append(job.id, {taskId: job.taskId, kind: "question",
+      payload: {requestId: "other", questions: [{question: "Another decision?", options: []}]}});
+    await advance(next.workers);
+    assert.equal(next.workers.activity(room.taskId).jobs[0].prompts.length, 2);
+    const submit = () => next.workers.act(room.taskId, { type: "answer", id: question.id,
+      answers: [{ question: "", selected: [], notes: "B" }] });
+    const sent = submit();
+    await assert.rejects(submit());
+    const [command] = log.pending(job.id);
+    assert.deepEqual(command.body, {kind: "answer", answer: { requestId: "ask",
+      answers: [{question: "Which draft?", questionId: "choice", selected: [], notes: "B"}] }});
+    log.settle(job.id, command.id, "delivered");
+    await sent;
+    await assert.rejects(submit());
+    log.append(job.id, {taskId: job.taskId, kind: "status", payload: {subtype: "input_resolved", requestId: "other"}});
+    log.append(job.id, { taskId: job.taskId, kind: "approval_request",
+      payload: { requestId: "write", tool: "Edit", input: { path: "draft" } } });
+    await advance(next.workers);
+    const permission = next.workers.activity(room.taskId).jobs[0].prompts[0];
+    assert.equal(permission.kind, "permission");
+    const denied = next.workers.act(room.taskId, { type: "permission", id: permission.id, allow: false });
+    const [decision] = log.pending(job.id);
+    assert.deepEqual(decision.body, {kind: "approve", requestId: "write", decision: "deny"});
+    log.settle(job.id, decision.id, "delivered");
+    await denied;
+    assert.deepEqual(next.workers.activity(room.taskId).jobs[0].prompts, []);
+  } finally { await next.close(); }
 
   const journal = new ExecutionStore(directory);
   try {
@@ -2318,9 +2368,14 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   try {
     for (let i = 0; i < 3; i++) { replacement.workers.drain(); await tick(); }
     const messages = await pinkyAnswers(replacement.service, room.taskId);
-    assert.deepEqual(messages.map(m => m.text), ["I’ll check both drafts.", "completed · Draft B fixes the date."]);
-    assert.deepEqual(messages.map(m => m.replyTo), [undefined, undefined]);
-    assert.equal(pushes.mock.callCount(), 1);
+    assert.equal(messages.length, 6);
+    assert.equal(messages[3].text, "Another decision?");
+    assert.equal(messages[0].text, "I’ll check both drafts.");
+    assert.equal(messages[2].text, "Which draft?");
+    assert.equal(messages[2].replyTo?.text, room.prompt);
+    assert.equal(messages.at(-1)?.text, "completed · Draft B fixes the date.");
+    assert.equal(messages.at(-1)?.replyTo, undefined);
+    assert.equal(pushes.mock.callCount(), 5);
     assert.equal(replacement.backend.store.list().length, 2);
     assert.deepEqual(f.service.listTasks(), []);
   } finally { await replacement.close(); }

@@ -1,16 +1,38 @@
 :root {
+  --pds-space-tight: --spacing(0.5);
   --pds-space-related: --spacing(1);
   --pds-space-compact: --spacing(2);
   --pds-space-row: --spacing(3);
-  --pds-space-inset: --spacing(3);
+  --pds-space-inset: var(--pds-space-row);
+  --pds-space-group: --spacing(4);
   --pds-space-section: --spacing(5);
+
+  --pds-radius-small: --spacing(2);
+  --pds-radius-row: --spacing(3);
+  --pds-radius-control: --spacing(3.5);
+  --pds-radius-surface: --spacing(4.5);
+  --pds-radius-overlay: --spacing(5);
+  --pds-radius-panel: --spacing(6);
+
+  --pds-icon-inline: --spacing(4);
+  --pds-icon-row: --spacing(5);
+  --pds-icon-action: --spacing(6);
+  --pds-control-mini: --spacing(6);
+  --pds-control-icon-compact: --spacing(8);
+  --pds-control-icon: --spacing(10);
+  --pds-control-compact: --spacing(9);
+  --pds-control-large: --spacing(12);
   --pds-control-height: --spacing(11);
+
   --pds-focus-width: 2px;
   --pds-focus-offset: 2px;
   --pds-selection-width: 0.1875rem;
   --pds-duration-feedback: 150ms;
   --pds-duration-slide: 200ms;
+  --pds-duration-reveal: 150ms;
+  --pds-elevation-raised: var(--shadow-sm);
   --pds-elevation-overlay: var(--shadow-lg);
+  --pds-elevation-panel: var(--shadow-xl);
 }
 
 /* Scope density to the list, including rows mounted into a sidebar portal. */
@@ -18,24 +40,24 @@
   --pds-item-height: var(--pds-control-height);
   --pds-item-gap: --spacing(2.5);
   --pds-item-inset: var(--pds-space-inset);
-  --pds-item-padding: --spacing(2);
+  --pds-item-padding: var(--pds-space-compact);
   --pds-item-icon: --spacing(4.5);
 }
 
 [data-pds-density="compact"] {
-  --pds-item-height: --spacing(9);
+  --pds-item-height: var(--pds-control-compact);
   --pds-item-gap: var(--pds-space-compact);
   --pds-item-inset: --spacing(2.5);
   --pds-item-padding: --spacing(1.5);
-  --pds-item-icon: --spacing(4);
+  --pds-item-icon: var(--pds-icon-inline);
 }
 
 [data-pds-density="comfortable"] {
   --pds-item-height: --spacing(13);
   --pds-item-gap: var(--pds-space-row);
-  --pds-item-inset: --spacing(4);
+  --pds-item-inset: var(--pds-space-group);
   --pds-item-padding: --spacing(2.5);
-  --pds-item-icon: --spacing(5);
+  --pds-item-icon: var(--pds-icon-row);
 }
 
 /* Compact rows still need room for touch on hybrid devices. */
@@ -47,5 +69,45 @@
   :root {
     --pds-duration-feedback: 0ms;
     --pds-duration-slide: 0ms;
+    --pds-duration-reveal: 0ms;
   }
+}
+
+/* Keep selection visible without changing the layout or covering the focus outline. */
+@utility selection-edge {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset-inline-start: 0.1875rem;
+    top: 25%;
+    height: 50%;
+    border-inline-start: var(--pds-selection-width) solid var(--pds-indicator-selected);
+    border-radius: 9999px;
+  }
+}
+
+@utility selection-line {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    bottom: 0.1875rem;
+    left: calc(50% - 0.5rem);
+    width: 1rem;
+    border-bottom: var(--pds-selection-width) solid var(--pds-indicator-selected);
+    border-radius: 9999px;
+  }
+}
+
+@utility control-focus {
+  outline: var(--pds-focus-width) solid var(--ring);
+  outline-offset: var(--pds-focus-offset);
+}
+
+@utility inset-focus {
+  outline: var(--pds-focus-width) solid var(--ring);
+  outline-offset: calc(-1 * var(--pds-focus-width));
 }

@@ -6,6 +6,7 @@ import { Drawer as DrawerPrimitive } from "vaul";
 
 import { X } from "lucide-react";
 import { IconButton } from "./button";
+import { elevation, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
 // Keep one primitive tree through viewport changes so drafts, focus and scroll survive.
@@ -71,8 +72,8 @@ function DrawerContent({
         data-slot="drawer-content"
         data-side={side}
         className={cn(
-          "responsive-drawer fixed z-50 flex min-h-0 flex-col bg-popover text-sm text-popover-foreground shadow-xl",
-          side === "left" ? "inset-y-0 left-0 h-app w-[min(88vw,340px)] border-r border-border" : side === "right" ? "inset-y-0 right-0 h-app w-full border-l border-border pt-[var(--safe-top,0px)] pb-[var(--safe-bottom,0px)] sm:max-w-2xl" : "inset-x-0 bottom-0 mx-auto h-auto max-h-[min(90dvh,calc(var(--app-height,100dvh)-16px))] w-full max-w-[720px] rounded-t-[min(var(--radius-4xl),24px)] border border-b-0 border-border pb-[var(--safe-bottom,0px)]",
+          elevation.panel, "responsive-drawer fixed z-50 flex min-h-0 flex-col bg-popover text-sm text-popover-foreground",
+          side === "left" ? "inset-y-0 left-0 h-app w-[min(88vw,340px)] border-r border-border" : side === "right" ? "inset-y-0 right-0 h-app w-full border-l border-border pt-[var(--safe-top,0px)] pb-[var(--safe-bottom,0px)] sm:max-w-2xl" : "inset-x-0 bottom-0 mx-auto h-auto max-h-[min(90dvh,calc(var(--app-height,100dvh)-16px))] w-full max-w-[720px] rounded-t-(--pds-radius-panel) border border-b-0 border-border pb-[var(--safe-bottom,0px)]",
           side === "bottom" && size === "panel" && "h-[680px]",
           className,
         )}
@@ -125,7 +126,7 @@ function DrawerTitle({ className, ...props }: React.ComponentProps<typeof Drawer
   const title = (
     <DrawerPrimitive.Title
       data-slot="drawer-title"
-      className={cn("min-w-0 flex-1 font-heading text-base font-medium text-foreground [overflow-wrap:anywhere]", className)}
+      className={cn(typeStyle.heading, "min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]", className)}
       {...props}
     />
   );

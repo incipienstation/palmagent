@@ -2,7 +2,7 @@ import * as React from "react";
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
-import { controlState, controlSize, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { controlSize, controlState, elevation, motion, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 
 // Keep existing enum pickers segmented; settings opt into the shadcn outline style.
 type GroupVariant = "segmented" | "pills" | "outline" | "floating";
@@ -18,10 +18,10 @@ function ToggleGroup({
       data-slot="toggle-group"
       data-variant={variant}
       className={cn("flex items-stretch", {
-        segmented: "w-full overflow-hidden rounded-2xl border border-input",
+        segmented: cn(radius.control, "w-full overflow-hidden border border-input"),
         pills: "w-full flex-wrap gap-2",
-        outline: "w-fit rounded-2xl",
-        floating: "w-fit rounded-full border bg-background/95 p-0.5 shadow-sm backdrop-blur-md",
+        outline: cn(radius.control, "w-fit"),
+        floating: cn(radius.pill, elevation.raised, "w-fit border bg-background/95 p-0.5 backdrop-blur-md"),
       }[variant], className)}
       {...props}
     >
@@ -45,11 +45,11 @@ function ToggleGroupItem({
       className={cn(
         controlSize.button, typeStyle.control,
         itemVariant === "list" ? "data-[state=on]:selection-edge" : "data-[state=on]:selection-line",
-        controlState.feedback, "flex items-center justify-center outline-none transition-colors focus-visible:inset-focus disabled:pointer-events-none",
+        controlState.feedback, controlState.inset, motion.feedback, "flex items-center justify-center transition-colors disabled:pointer-events-none",
         itemVariant === "floating"
           ? "min-w-16 rounded-full px-3 text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
           : itemVariant === "outline"
-            ? "relative min-w-11 shrink-0 border border-l-0 first:border-l border-input bg-transparent px-3 whitespace-nowrap text-muted-foreground first:rounded-l-2xl last:rounded-r-2xl hover:bg-muted hover:text-foreground focus-visible:z-10 data-[state=on]:bg-muted data-[state=on]:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+            ? "relative min-w-11 shrink-0 border border-l-0 first:border-l border-input bg-transparent px-3 whitespace-nowrap text-muted-foreground first:rounded-l-(--pds-radius-control) last:rounded-r-(--pds-radius-control) hover:bg-muted hover:text-foreground focus-visible:z-10 data-[state=on]:bg-muted data-[state=on]:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
             : "flex-1 border-l border-input bg-background px-1.5 text-muted-foreground first:border-l-0 data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-accent-foreground",
         itemVariant === "pill" && "flex-none rounded-full border px-3 first:border-l",
         itemVariant === "list" && cn(controlSize.row, spacing.row, typeStyle.body, "h-auto flex-none justify-between border-t border-l-0 px-4 py-3 text-left first:border-t-0"),
@@ -215,7 +215,7 @@ function SlidingToggleGroup<T extends string>({
           data-slot="toggle-group-thumb"
           className={cn(
             radius.small, "selection-line h-full bg-background shadow-xs ring-1 ring-border/60 dark:bg-secondary dark:ring-input/80",
-            dragIndex === null && "motion-safe:transition-transform motion-safe:duration-(--pds-duration-slide) motion-safe:ease-out",
+            dragIndex === null && cn(motion.slide, "motion-safe:transition-transform"),
           )}
           style={{
             width: `${100 / count}%`,
@@ -230,7 +230,8 @@ function SlidingToggleGroup<T extends string>({
           data-slot="toggle-group-item"
           data-variant="sliding"
           className={cn(
-            radius.small, spacing.inset, typeStyle.control, "relative z-10 flex h-9 items-center justify-center whitespace-nowrap outline-none transition-colors focus-visible:inset-focus disabled:pointer-events-none",
+            radius.small, spacing.inset, typeStyle.control, controlSize.compact, controlState.inset, motion.feedback,
+            "relative z-10 flex items-center justify-center whitespace-nowrap transition-colors disabled:pointer-events-none",
             visualIndex === index ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >

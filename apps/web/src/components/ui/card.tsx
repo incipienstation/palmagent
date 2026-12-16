@@ -1,18 +1,19 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
+import { elevation, motion, radius, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
-// Rhea surface with Palmagent's status variants and content-owned padding.
+// Card content owns its padding.
 const cardVariants = cva(
-  "rounded-[min(var(--radius-4xl),24px)] border-border bg-card text-sm text-card-foreground shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10",
+  cn(radius.surface, elevation.raised, typeStyle.detail, "border-border bg-card text-card-foreground ring-1 ring-foreground/5 dark:ring-foreground/10"),
   {
     variants: {
       variant: {
         default: "",
         // Tap feedback for a card wrapped in a <button> (e.g. priority Inbox
         // rows). No hover-lift — this is a touch-first app.
-        interactive: "transition-colors active:bg-accent",
+        interactive: cn(motion.feedback, "transition-colors active:bg-accent"),
         // Status-tinted left rail + faint tinted bg for awaiting_* surfaces.
         // Consumer injects the rail color via className (e.g.
         // `border-l-status-input bg-status-input-subtle`).

@@ -19,6 +19,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0009. Remember Pinky’s reply language across conversations](0009-remember-pinky-reply-language.md) | Proposed |
 | [0010. Let the Pinky agent choose how to deliver a reply](0010-pinky-agent-delivery.md) | Proposed |
 | [0011. Keep Pinky decisions independent of the inference provider](0011-pinky-brain.md) | Proposed |
+| [0012. Keep decisions with the delegated Pinky job](0012-pinky-worker-decisions.md) | Proposed |
 
 ## Recording a choice
 

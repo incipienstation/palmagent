@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { IconButton } from "@/components/ui/button";
+import { typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 import type { ConnState } from "../hooks/useInbox";
 import { goBack } from "../router";
@@ -77,7 +78,7 @@ export function AppBar({
             <ChevronLeft />
           </IconButton>
         )}
-        <h1 className="flex min-w-0 flex-1 items-center gap-2 truncate text-[17px] font-semibold text-strong">
+        <h1 className={cn(typeStyle.title, "flex min-w-0 flex-1 items-center gap-2 truncate text-strong")}>
           <span className="min-w-0 truncate">{title}</span>
           {conn && <ReconnectStatus conn={conn} />}
         </h1>

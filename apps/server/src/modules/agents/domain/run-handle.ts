@@ -6,6 +6,7 @@ export interface RunHandle {
   steer: (text: string, images?: InputAttachment[]) => boolean;
   interrupt: () => boolean;
   approve: (decision: string, scope?: string, requestId?: string) => boolean;
+  confirmApproval?: (decision: "approve" | "deny", requestId: string) => Promise<boolean>;
   answer: (req: AnswerRequest) => boolean | Promise<boolean>;
   cancel: () => void;
   done: Promise<void>;

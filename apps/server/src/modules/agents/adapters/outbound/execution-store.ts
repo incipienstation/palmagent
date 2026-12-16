@@ -262,9 +262,23 @@ export class ExecutionStore {
       }
       const row = this.progress(execution);
       if (row.state !== "running") return "rejected";
+      if (input.kind === "approve" && row.taskId.startsWith("pinky-worker-")) {
+        if (!input.requestId || this.db.prepare(`SELECT 1 FROM commands WHERE execution=?
+          AND json_extract(body,'$.kind')='approve' AND json_extract(body,'$.requestId')=?
+          AND result!='rejected' LIMIT 1`).get(execution, input.requestId)) return "rejected";
+      }
       if (input.kind === "answer") {
         const question = row.question ? JSON.parse(row.question) as { requestId: string } : undefined;
-        if (question?.requestId !== input.answer.requestId) return "rejected";
+        if (question?.requestId !== input.answer.requestId) {
+          // Independent worker tools can ask concurrently. Check the retained
+          // stream for the older question, including provider withdrawals.
+          if (!row.taskId.startsWith("pinky-worker-")) return "rejected";
+          const latest = this.db.prepare(`SELECT json_extract(body,'$.kind') FROM events WHERE execution=?
+            AND json_extract(body,'$.payload.requestId')=? AND (json_extract(body,'$.kind')='question'
+            OR json_extract(body,'$.payload.subtype') IN ('answer','input_resolved')) ORDER BY seq DESC LIMIT 1`)
+            .pluck().get(execution, input.answer.requestId);
+          if (latest !== "question") return "rejected";
+        }
         // Keep the question until delivery. An uncertain earlier write must
         // never be resent; a definite rejection permits an explicit new attempt.
         const pending = this.db.prepare(`SELECT 1 FROM commands WHERE execution=?
@@ -297,6 +311,11 @@ export class ExecutionStore {
       const command = this.command(execution, id);
       if (!command || command.result !== "accepted") return;
       this.db.prepare("UPDATE commands SET result=? WHERE execution=? AND id=?").run(result, execution, id);
+      if (command.body.kind === "approve" && result === "delivered") {
+        const { taskId } = this.progress(execution);
+        if (taskId.startsWith("pinky-worker-")) this.append(execution, { taskId, kind: "status",
+          payload: { subtype: "approval_resolved", requestId: command.body.requestId } });
+      }
       if (command.body.kind === "answer" && result === "delivered") {
         const { answer } = command.body;
         this.clearQuestion(execution, answer.requestId);

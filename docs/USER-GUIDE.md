@@ -293,8 +293,18 @@ Brain receives recent messages, can look up Space and task titles, and can save 
 and reply language preferences. It sees the names of attachments and selected skills.
 When it delegates, the chat’s coding agent receives the original inputs and works with
 the permissions in effect when you sent the request. You can keep chatting while it runs.
-If the worker needs approval or clarification it stops and reports the blocker. Switching
-accounts affects future requests.
+Switching accounts affects future requests.
+
+Select the chat title to open **Activity**. Review active work and recent results,
+send guidance to a running agent, or stop a job. Turn on **Ask before starting new
+work in this chat** to review each new assignment before the agent starts. Changing
+this setting leaves pending requests intact. The coding account’s permissions still apply.
+
+When the coding agent sends an interactive question or permission request, Pinky posts
+it in the conversation. Choose **Answer** to respond, or **Write a reply** for a single
+question. Choose **Review request** to inspect an action and explicitly allow or deny it.
+Other messages stay in the chat. You can also respond from **Activity** after a compatible
+update. Agents configured to decline actions automatically may report a blocker directly.
 
 For Codex, Pinky starts a temporary thread for each turn. New turns stay out of the
 saved Codex session list. Older sessions already saved by Codex remain there. Pinky

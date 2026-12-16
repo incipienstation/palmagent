@@ -33,7 +33,9 @@ export const claudeSdkRunner: AgentRunner = {
     const input = new PassThrough({ objectMode: true });
     const background = new ClaudeBackgroundWork();
     const project = claudeOutput(args);
-    const permissions = new ClaudeSdkPermissions(event => emit({ ...event, taskId, sessionId }));
+    const permissions = new ClaudeSdkPermissions(event => emit({ ...event, taskId, sessionId }),
+      (requestId, question) => emit({ taskId, sessionId, kind: "status",
+        payload: { subtype: question ? "input_resolved" : "approval_resolved", requestId } }));
 
     const mode = normalizePermission("claude", args.permission);
     const providerHome = args.providerHome ?? (process.env.CLAUDE_CONFIG_DIR && resolve(expandHome(process.env.CLAUDE_CONFIG_DIR)));

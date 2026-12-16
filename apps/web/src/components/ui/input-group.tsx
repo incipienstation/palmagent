@@ -1,4 +1,4 @@
-import { controlState, controlSize, radius } from "@/design-system/tokens/foundations";
+import { controlSize, controlState, motion, radius, typeStyle } from "@/design-system/tokens/foundations";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 // controls visual order without remounting the textarea when focus changes.
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="input-group" role="group" className={cn(
-    radius.control, "flex min-w-0 flex-wrap items-center border border-transparent bg-input/50 transition-[color,box-shadow] has-[[data-slot=input-group-control]:focus-visible]:control-focus",
+    radius.control, motion.feedback, "flex min-w-0 flex-wrap items-center border border-transparent bg-input/50 transition-[color,box-shadow] has-[[data-slot=input-group-control]:focus-visible]:control-focus",
     className,
   )} {...props} />;
 }
@@ -26,7 +26,7 @@ function InputGroupAddon({ align = "inline-start", className, ...props }: React.
 
 const InputGroupInput = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, ...props }, ref) => <input ref={ref} data-slot="input-group-control" className={cn(
-    controlSize.button, controlState.feedback, "min-w-0 flex-1 border-0 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none",
+    controlSize.button, typeStyle.body, controlState.feedback, "min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none",
     className,
   )} {...props} />,
 );
@@ -34,7 +34,7 @@ InputGroupInput.displayName = "InputGroupInput";
 
 const InputGroupTextarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<"textarea">>(
   ({ className, ...props }, ref) => <textarea ref={ref} data-slot="input-group-control" className={cn(
-    controlState.feedback, "min-w-0 flex-1 resize-none border-0 bg-transparent text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground",
+    typeStyle.body, controlState.feedback, "min-w-0 flex-1 resize-none border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground",
     className,
   )} {...props} />,
 );
