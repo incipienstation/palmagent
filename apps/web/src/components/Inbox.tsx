@@ -292,6 +292,7 @@ export const InboxView = memo(function InboxView({
   const mutations = useTaskMutations();
   const archiving = [...mutations.values()].some(change => change.hidden && change.pending);
   const toastObstacle = useToastObstacle();
+  const groupingObstacle = useToastObstacle();
   const navigation = useAppNavigation();
   const desktop = navigation?.desktop;
   const openSpaces = () => navigate(navigation?.spacesPath ?? "/spaces");
@@ -378,12 +379,6 @@ export const InboxView = memo(function InboxView({
         <AppBar title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={mobileHome ? undefined : conn}>
-          {mobileHome && <ToggleGroup type="single" variant="floating" aria-label="Group tasks by"
-            className="border-transparent bg-muted p-0 shadow-none" value={grouping}
-            onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
-            <ToggleGroupItem value="status">Status</ToggleGroupItem>
-            <ToggleGroupItem value="space">Space</ToggleGroupItem>
-          </ToggleGroup>}
           {!loading && <TaskFilters {...filters} />}
           {space ? <SpaceDetails key={space.id} repo={space} /> : desktop && <IconButton aria-label="Open Spaces" onClick={openSpaces}><Folder /></IconButton>}
         </AppBar>
@@ -430,6 +425,12 @@ export const InboxView = memo(function InboxView({
           </div>
         </PullToRefresh>
         </div>
+        {mobileHome && <ToggleGroup ref={groupingObstacle} type="single" variant="floating" aria-label="Group tasks by"
+          className="task-grouping mx-auto mt-2 h-9 shrink-0 items-center border-0 bg-muted p-0 shadow-none" value={grouping}
+          onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
+          <ToggleGroupItem value="status" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Status</ToggleGroupItem>
+          <ToggleGroupItem value="space" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Space</ToggleGroupItem>
+        </ToggleGroup>}
         </div>
       </AppShell>
     </ReposContext.Provider>
