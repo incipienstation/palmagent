@@ -392,8 +392,11 @@ export const InboxView = memo(function InboxView({
               disabled={!!repoId && (!space || reposLoading)}><Plus /></Button>
           } />
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <PullToRefresh scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined} className="min-h-0 min-w-0 flex-1 [&_[data-radix-scroll-area-viewport]]:scroll-pt-14" onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
-          <div data-testid="inbox-content" className="pb-4">
+        <PullToRefresh scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined}
+          className={cn("min-h-0 min-w-0 flex-1 [&_[data-radix-scroll-area-viewport]]:scroll-pt-14",
+            mobileHome && "[&_[data-radix-scroll-area-viewport]]:scroll-pb-16")}
+          onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
+          <div data-testid="inbox-content" className={mobileHome ? "pb-16" : "pb-4"}>
             {reposError && <Alert variant="destructive" className="mx-4 mt-3 w-auto">{reposError}<Button variant="outline" onClick={() => void refresh().catch(() => {})}>Retry</Button></Alert>}
             {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
             {!loading && (search || statusFilter !== "all" || (repoId && directory !== "all")) && <div className="flex flex-col gap-2 px-4 pt-2">
@@ -424,13 +427,13 @@ export const InboxView = memo(function InboxView({
             )}
           </div>
         </PullToRefresh>
-        </div>
         {mobileHome && <ToggleGroup ref={groupingObstacle} type="single" variant="floating" aria-label="Group tasks by"
-          className="task-grouping mx-auto mt-2 h-9 shrink-0 items-center border-0 bg-muted p-0 shadow-none" value={grouping}
+          className="task-grouping absolute bottom-1 left-1/2 z-20 h-10 -translate-x-1/2 items-center" value={grouping}
           onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
           <ToggleGroupItem value="status" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Status</ToggleGroupItem>
           <ToggleGroupItem value="space" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Space</ToggleGroupItem>
         </ToggleGroup>}
+        </div>
         </div>
       </AppShell>
     </ReposContext.Provider>
