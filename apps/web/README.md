@@ -361,11 +361,12 @@ icon alongside a status color. Use [statusTone](src/lib/status.ts) for task indi
 
 - [palette.ts](src/design-system/tokens/palette.ts) defines eight color families
   with 11 steps per theme. The suffixes run from 50 (subtle) to 950 (strong).
-  Lightness decreases in light mode and increases in dark mode. Gray has
-  dedicated targets for surfaces, borders and text. The [Tailwind plugin](src/design-system/tokens/palette-plugin.ts)
+  Lightness decreases in light mode and increases in dark mode. All families
+  share one OKLCH lightness target per step within each theme. The [Tailwind plugin](src/design-system/tokens/palette-plugin.ts)
   emits opaque sRGB swatches at build time. Out-of-gamut colors lose chroma
   while retaining the chosen lightness and hue before rounding to 8-bit sRGB.
-  The build checks the lightness order of each family in both themes.
+  The build checks that the resulting lightness is within 0.5 percentage
+  points of the target and that each family stays in order.
 - [semantic.css](src/design-system/tokens/semantic.css) maps roles to swatches in
   each theme and exposes the existing component aliases. Define the foreground
   and fill together for each state, including hover and press.
@@ -379,9 +380,15 @@ to select a swatch with a tap or arrow keys. The inspector reports the actual
 hex value and OKLCH coordinates after rounding. Switch between Light and Dark
 to compare the same step across themes.
 
+Open [Curves](https://pds.palmagent.dev/?path=/story/pds-colors--curves)
+to compare both themes. Pick a family, then tap a step or move with the arrow
+keys in either plot. The contrast curve uses a logarithmic axis to show small
+differences near the canvas color. Use the separate Contrast story to check
+actual foreground and background pairs.
+
 For new status pairs, start with text 600 on fill 50 in light mode and text 700
 on fill 100 in dark mode. Check both the rendered controls and their contrast.
-Amber has lighter tints, warmer text in light mode and a golden hue on dark
+Amber uses softer tints, warmer text in light mode and a golden hue on dark
 surfaces to distinguish approval from failure. Keep optical corrections in
 the scale so every role using that step benefits.
 
