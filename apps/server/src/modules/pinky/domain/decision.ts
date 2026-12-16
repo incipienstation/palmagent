@@ -12,6 +12,7 @@ export interface Turn {
 
 export type Decision =
   | { type: "reply"; message: string }
+  | { type: "clarify"; message: string; options: string[] }
   | { type: "tool_call"; name: string; args: Record<string, unknown> }
   | { type: "delegate"; assignment: string; acknowledgment: string }
   | { type: "wait"; until: number; reason: string }
@@ -41,6 +42,15 @@ export function checkDecision(value: Decision, context: BrainContext): Decision 
     case "reply":
       if (text(value.message)) return { type: "reply", message: value.message };
       break;
+    case "clarify": {
+      if (context.event.type !== "message" || !text(value.message) || !Array.isArray(value.options)) break;
+      const options = value.options.filter(text).map(label => label.trim());
+      if (options.length >= 2 && options.length <= 5 && new Set(options).size === options.length &&
+        options.every(label => label.length <= 160 && !/[\r\n]/.test(label)))
+        return { type: "clarify", message: value.message, options };
+      // A poorly formed list must not block the user's ability to answer in prose.
+      return { type: "reply", message: value.message };
+    }
     case "tool_call":
       if (context.tools.some(tool => tool.name === value.name) && value.args &&
           typeof value.args === "object" && !Array.isArray(value.args))

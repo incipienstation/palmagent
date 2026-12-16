@@ -11,7 +11,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui/pop
 import { toast } from "./ui/toaster";
 import { cn } from "../lib/utils";
 
-const interactive = "a,button,input,textarea,select,video,[role=button],[contenteditable=true]";
+const interactive = "a,button,input,textarea,select,summary,video,[role=button],[contenteditable=true]";
 const isMessage = (target: EventTarget, bubble: HTMLElement) =>
   target instanceof Element && bubble.contains(target) && !target.closest(interactive);
 const bubbleStyle = "min-w-0 rounded-3xl [&_[data-slot=message]]:mb-0 [&_[data-slot=bubble]]:max-w-full";
@@ -130,7 +130,7 @@ export function PinkyMessage({ self, target, text, parent, children }: {
   const chat = useContext(PinkyChatActions);
   const ko = usePinkyLanguage() === "ko";
   if (!chat) return children;
-  const branch = target && chat.branches?.get(target.key);
+  const branch = target && chat.conversation?.branches.get(target.key);
   const count = branch && branch.root.key === target?.key ? branch.rows.length - 1 : 0;
   return <div className={cn("group/reply mb-2 flex min-w-0 flex-col items-start", self && "items-end")}>
     {parent && !chat.insideReplies && (!branch || branch.root.key !== target?.key) && <button type="button" className="flex max-w-[84%] items-center gap-1 truncate px-2 pb-1 text-xs text-muted-foreground"

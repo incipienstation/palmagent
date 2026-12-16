@@ -300,11 +300,17 @@ send guidance to a running agent, or stop a job. Turn on **Ask before starting n
 work in this chat** to review each new assignment before the agent starts. Changing
 this setting leaves pending requests intact. The coding account’s permissions still apply.
 
-When the coding agent sends an interactive question or permission request, Pinky posts
-it in the conversation. Choose **Answer** to respond, or **Write a reply** for a single
-question. Choose **Review request** to inspect an action and explicitly allow or deny it.
-Other messages stay in the chat. You can also respond from **Activity** after a compatible
-update. Agents configured to decline actions automatically may report a blocker directly.
+Pinky can offer choices in chat to clarify the scope before starting work. A coding
+agent can also ask for input as it works. Tap a single choice to send it
+immediately, or choose **Write a reply** to answer in your own words. For multiple
+selections or a group of questions, choose your answers and select **Send answers**.
+Pinky marks confirmed choices in the original message. Your regular chat draft stays
+separate.
+
+Review the assignment or requested action in the message before deciding. **View full
+request** shows the details supplied by the agent. Only the approval buttons grant
+permission. You can also find pending requests in **Activity** after a compatible update.
+Agents configured to decline actions automatically may report a blocker directly.
 
 For Codex, Pinky starts a temporary thread for each turn. New turns stay out of the
 saved Codex session list. Older sessions already saved by Codex remain there. Pinky

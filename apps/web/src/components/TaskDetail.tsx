@@ -50,7 +50,7 @@ import { navigate } from "../router";
 import { AppBar, AppShell, ConnPill } from "./AppShell";
 import { PinkyReplyPreview, PinkyReplyHistory } from "./PinkyReplyHistory";
 import { isPinkyReminderCommand } from "../pinky-reminder-command";
-import { pinkyReplyBranches } from "../pinky-replies";
+import { pinkyConversation } from "../pinky-replies";
 import { Composer } from "./Composer";
 import { permissionLabel } from "./AgentSettings";
 import { AgentTag, StatusBadge } from "./chips";
@@ -120,7 +120,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status,
     running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel,
     displayedEffort, setModel, setEffort, permission, setPermission, primaryAction,
-    canCancel, canArchive, startEdit, endEdit, send, queueAction, cancel, resume, answer, approve,
+    canCancel, canArchive, startEdit, endEdit, send, choosePinkyOption, queueAction, cancel, resume, answer, approve,
   } = useTaskComposer(taskId, task);
   const compaction = useContextCompaction(task, confirmedQueue, busy || !!edit, () => setCompose(current => current.trim() === "/compact" ? "" : current));
   const compactionLabel = compaction.running
@@ -142,16 +142,17 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     const note = row && row.item.kind === "assistant_text" ? row.item.messageId : undefined;
     const key = note?.startsWith("pinky-note:decision:") ? note.slice("pinky-note:decision:".length) : undefined;
     const prompt = key && decisions.find(key);
-    if (reply && key && !edit) {
-      if (!prompt || prompt.kind !== "question" || prompt.questions.length !== 1) { decisions.open(key); return; }
+    if (reply && key && !edit && prompt && prompt.kind === "question" && prompt.questions.length === 1 && !conversation?.choices.has(key)) {
       void send(text => decisions.answer(key, text));
       return;
     }
     void send();
   };
   const legacyPinky = !!existingId?.startsWith("t") && (task?.origin === "pinky" || location.hash.startsWith("#/pinky/"));
-  const branches = useMemo(() => inPinky ? pinkyReplyBranches(transcript ?? projectConversation(log, running), legacyPinky) : undefined,
+  const conversation = useMemo(() => inPinky ? pinkyConversation(transcript ?? projectConversation(log, running), legacyPinky) : undefined,
     [inPinky, transcript, log, running, legacyPinky]);
+  const branches = conversation?.branches;
+  const choose = !busy && !edit && !running && composeMode ? choosePinkyOption : undefined;
   const activeReply = inPinky && !edit ? reply : null;
   const [viewing, setViewing] = useState<PinkyReplyTarget | null>(null);
   const branch = viewing ? branches?.get(viewing.key) : undefined;
@@ -272,7 +273,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
 
         <PinkyChatActions.Provider value={inPinky ? { decisions, thread: task, projects: pinkyProjects,
-          branches, openReplies: !busy && !edit ? openReplies : undefined,
+          choose, conversation, openReplies: !busy && !edit ? openReplies : undefined,
           reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? selectReply : undefined,
           researchProject: !activeReply && canResearch ? researchProject : undefined,
           research: !activeReply && canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
@@ -286,7 +287,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {viewing && <Dialog open onOpenChange={open => { if (!open) setViewing(null); }}>
           <DialogContent showClose={false} aria-describedby={undefined} className="max-w-2xl gap-0 p-2 sm:p-3"
             onCloseAutoFocus={event => { event.preventDefault(); historyTrigger.current?.focus({ preventScroll: true }); }}>
-            <PinkyReplyHistory key={branch?.root.key ?? viewing.key} taskId={taskId} worktreePath={task?.worktreePath} legacy={legacyPinky} task={task} selected={viewing} branch={branch}
+            <PinkyReplyHistory key={branch?.root.key ?? viewing.key} taskId={taskId} worktreePath={task?.worktreePath} legacy={legacyPinky} task={task} selected={viewing} branch={branch} choose={choose} decisions={decisions} conversation={conversation}
               pending={pendingDeliveries.filter(message => message.replyTo && (branch ? branches?.get(message.replyTo.key) === branch : message.replyTo.key === viewing.key) && !branch?.delivered.has(message.id))}
               delivery={delivery} history={history} onClose={() => setViewing(null)} />
           </DialogContent>

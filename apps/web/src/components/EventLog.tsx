@@ -2,6 +2,7 @@ import { Pending } from "@/components/ui/spinner";
 import { AssistantMessage, UserBubble } from "./ChatMessage";
 export { UserBubble } from "./ChatMessage";
 import { PinkyChatActions } from "./PinkyChatActions";
+import { PinkyClarification } from "./PinkyDecision";
 import { PinkyQuickReply } from "./PinkyQuickReply";
 import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
 import { usePinkyLanguage } from "../pinky-language";
@@ -244,6 +245,7 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
   }
   if (item.kind === "assistant_text") {
     return <PinkyMessage target={target} text={item.text} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
+      {target && item.pinkyOptions && <PinkyClarification target={target} />}
       {item.messageId?.startsWith("pinky-note:") && <PinkyQuickReply messageId={item.messageId} target={target} />}
     </AssistantMessage></ImageMessageContext.Provider></PinkyMessage>;
   }
@@ -698,7 +700,9 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
 export function EventLog({ log, transcript, approval, activeQuestionId, live, blocked = false, initialTask, legacyPinky = false, taskId, worktreePath, delivery, empty, history }: {
   log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; activeQuestionId?: string; live: boolean; blocked?: boolean; initialTask?: TaskState; legacyPinky?: boolean; taskId?: string; worktreePath?: string; delivery?: DeliveryControls; empty?: ReactNode;
 } & HistoryControls) {
-  const pinky = !!useContext(PinkyChatActions);
+  const chat = useContext(PinkyChatActions);
+  const pinky = !!chat;
+  const folded = chat?.conversation?.folded;
   // Expansion state survives virtual row unmounting. Activity tracks member keys
   // because a late phase marker can change a group's leading key.
   const following = useRef(true);
@@ -764,6 +768,7 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
         const p = payload(row.item);
         const messageId = row.item.kind === "status" && ["followup", "steer", "dispatch"].includes(String(p.subtype)) && typeof p.messageId === "string" ? p.messageId : undefined;
         if (messageId) seen.add(messageId);
+        if (folded?.has(row.key)) continue;
         if (row.item.kind === "status" && p.subtype === "answer" && typeof p.requestId === "string" && !("content" in row && row.content)) {
           const question = questions.get(p.requestId);
           if (question) {
@@ -811,7 +816,7 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
       rows.push({ key: "working", seq: seq + 2, type: "working" });
     }
     return rows;
-  }, [pinky, log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
+  }, [pinky, folded, log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
   const rows = transcriptRows;
   // Initial loading, connection waits, and errors replace only an empty
   // transcript. Keep optimistic messages; a synthetic Working row is not data.

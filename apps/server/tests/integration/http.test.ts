@@ -2312,7 +2312,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   assert.equal(job.args.permission, room.permission);
   assert.ok(store.claim(job.id));
   store.append(job.id, { taskId: job.taskId, kind: "question",
-    payload: { requestId: "ask", questions: [{ id: "choice", question: "Which draft?", options: [] }] } });
+    payload: { requestId: "ask", questions: [{ id: "choice", question: "Which draft?", options: [{label: "A"}, {label: "B"}] }] } });
   const advance = async (workers: typeof initial.workers) => {
     for (let i = 0; i < 4; i++) { workers.drain(); await tick(); }
   };
@@ -2335,12 +2335,12 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     await advance(next.workers);
     assert.equal(next.workers.activity(room.taskId).jobs[0].prompts.length, 2);
     const submit = () => next.workers.act(room.taskId, { type: "answer", id: question.id,
-      answers: [{ question: "", selected: [], notes: "B" }] });
+      answers: [{ question: "", selected: ["B"] }] });
     const sent = submit();
     await assert.rejects(submit());
     const [command] = log.pending(job.id);
     assert.deepEqual(command.body, {kind: "answer", answer: { requestId: "ask",
-      answers: [{question: "Which draft?", questionId: "choice", selected: [], notes: "B"}] }});
+      answers: [{question: "Which draft?", questionId: "choice", selected: ["B"]}] }});
     log.settle(job.id, command.id, "delivered");
     await sent;
     await assert.rejects(submit());
@@ -2368,6 +2368,15 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   try {
     for (let i = 0; i < 3; i++) { replacement.workers.drain(); await tick(); }
     const messages = await pinkyAnswers(replacement.service, room.taskId);
+    const page = await replacement.service.conversationPage(room.taskId);
+    const receipts = page.transcript!.flatMap(row => {
+      if (row.type !== "message" || row.item.kind !== "status") return [];
+      const { pinkyChoice } = row.item.event.payload as { pinkyChoice?: unknown };
+      return pinkyChoice ? [pinkyChoice] : [];
+    });
+    assert.deepEqual(receipts, [{ kind: "review", allow: true },
+      { kind: "question", options: ["A", "B"], selected: ["B"] },
+      { kind: "permission", allow: false, turn: false }]);
     assert.equal(messages.length, 6);
     assert.equal(messages[3].text, "Another decision?");
     assert.equal(messages[0].text, "I’ll check both drafts.");

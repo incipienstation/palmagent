@@ -30,7 +30,7 @@ export interface WorkerQueue {
 }
 
 export interface Messenger {
-  post(turn: Turn, message: string): Promise<void>;
+  post(turn: Turn, message: string, options?: string[]): Promise<void>;
 }
 
 export interface Scheduler {
