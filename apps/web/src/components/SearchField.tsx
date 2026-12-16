@@ -1,6 +1,5 @@
 import type { RefObject } from "react";
 import { CircleX, Search } from "lucide-react";
-import { useKeyboardDismiss } from "../hooks/useKeyboardDismiss";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
@@ -17,10 +16,9 @@ export type SearchFieldProps = {
 export function SearchField({ inputRef, label, clearLabel, placeholder, value, onChange, compact, shortcut, className }: SearchFieldProps & {
   compact?: boolean; shortcut?: boolean; className?: string;
 }) {
-  useKeyboardDismiss(inputRef);
   return <InputGroup className={cn("flex-nowrap gap-2", compact ? "rounded-xl pr-2 pl-2.5" : "h-12 rounded-full pr-1 pl-4", className)}
     onClick={() => inputRef.current?.focus()}>
-    <InputGroupInput ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
+    <InputGroupInput data-blur-on-dismiss ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
       onChange={event => onChange(event.target.value)} className={compact ? "h-9 text-sm" : undefined}
       inputMode="search" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
       aria-keyshortcuts={shortcut ? "Control+k Meta+k" : undefined}

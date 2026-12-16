@@ -49,6 +49,24 @@ test("returning to latest preserves the draft and resumes streaming follow", asy
   await expect(button(page)).toBeHidden();
 });
 
+test("switching mobile tabs resumes the conversation draft and reading position", async ({ page }) => {
+  await longConversation(page);
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await input.fill("Unfinished reply");
+  await readAbove(page);
+  const top = await viewport(page).evaluate(el => el.scrollTop);
+  const tabs = page.getByRole("navigation", { name: "Quick navigation" });
+  const tasksTab = tabs.getByRole("button", { name: "Tasks", exact: true });
+  await tabs.getByRole("button", { name: "Open Spaces" }).tap();
+  await expect(page.getByRole("searchbox", { name: "Search Spaces" })).toBeVisible();
+  await tasksTab.tap();
+  await expect(input).toHaveValue("Unfinished reply");
+  await expect(button(page)).toBeVisible();
+  await expect.poll(() => viewport(page).evaluate(el => el.scrollTop)).toBe(top);
+  await tasksTab.tap();
+  await expect(page.getByRole("searchbox", { name: "Search tasks" })).toBeVisible();
+});
+
 test("a pending bottom scroll notification does not cancel upward reading", async ({ page }) => {
   await longConversation(page);
   await viewport(page).evaluate(el => {

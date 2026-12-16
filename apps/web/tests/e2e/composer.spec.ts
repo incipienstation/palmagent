@@ -50,9 +50,13 @@ for (const layout of [false, true]) for (const draft of ["Keep me"]) test(`keybo
   }, { height, layout });
   await viewport(730); await viewport(780);
   await expect(input).toBeFocused(); // Browser chrome alone must not blur.
+  const tabs = page.getByRole("navigation", { name: "Quick navigation" });
+  await expect(tabs).toBeVisible();
   await viewport(480);
+  await expect(tabs).toBeHidden();
   await expect(input).toBeFocused();
   await viewport(780); // Android Back can leave the textarea focused natively.
+  await expect(tabs).toBeVisible();
   await expect(input).not.toBeFocused();
   await expect(input).toHaveValue(draft);
   await expect(composer).toHaveAttribute("data-expanded", String(!!draft));

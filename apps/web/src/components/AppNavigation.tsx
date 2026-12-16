@@ -1,3 +1,4 @@
+import { MobileNavigation } from "./MobileNavigation";
 import { usePinkyPreference } from "../pinky-preference";
 import { onConversationNotification } from "../conversation-notifications";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -34,7 +35,6 @@ function visibleNavigationTrigger() {
 }
 
 const NavigationContext = createContext<{
-  openNavigation: (trigger: HTMLButtonElement) => void;
   openGame?: (trigger: HTMLButtonElement) => void;
   desktop: boolean;
   desktopSidebar: boolean;
@@ -128,8 +128,8 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
     setDelivery(undefined); setGameOpen(true);
   }, []);
   const context = useMemo(() => ({
-    openNavigation, desktop, desktopSidebar, spacesPath, openGame: arcadeMode ? openGame : undefined,
-  }), [openNavigation, desktop, desktopSidebar, spacesPath, arcadeMode, openGame]);
+    desktop, desktopSidebar, spacesPath, openGame: arcadeMode ? openGame : undefined,
+  }), [desktop, desktopSidebar, spacesPath, arcadeMode, openGame]);
   const restoreFocus = () => {
     const desktopTarget = trigger.current?.getAttribute("aria-label") === "Settings" ? settingsButton.current : toggleButton.current ?? settingsButton.current;
     const target = trigger.current?.getClientRects().length ? trigger.current : desktop ? desktopTarget : visibleNavigationTrigger();
@@ -189,7 +189,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   </>;
   const logo = <span aria-hidden="true" className="size-6 shrink-0 bg-primary" style={{ mask: "url('/logo.svg') center / contain no-repeat" }} />;
   return <NavigationContext.Provider value={context}>
-    <div className="flex h-full">
+    <div className="flex h-full flex-col md:flex-row">
       {desktop && <DesktopNavigation destinations={destinations} logo={logo} expanded={desktopSidebar} toggleRef={toggleButton} settingsRef={settingsButton}
         onToggle={() => {
           if (desktopSidebar) switching.cancel();
@@ -205,7 +205,8 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
           <PinkyThreadList current={route.name === "task" ? route.id : undefined} onNavigate={go} />
         </ScrollArea> : <SessionNavigation {...sessions} switching={switching} />}
       </DesktopNavigation>}
-      <div className="min-w-0 flex-1"><NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider></div>
+      <div className="app-view min-h-0 min-w-0 flex-1"><NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider></div>
+      {!desktop && <MobileNavigation route={route} pinky={pinky} attention={!!groups.attention.length} open={open} onOpen={openNavigation} />}
     </div>
     {!desktop && <NavigationDrawer open={open} onOpenChange={next => {
       if (next) trigger.current = visibleNavigationTrigger();

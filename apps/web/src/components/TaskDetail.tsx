@@ -21,9 +21,9 @@ import { MessageRetryStatus } from "./MessageRetryStatus";
 import type { DeliveryControls } from "./MessageDelivery";
 import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
+import { AGENT_NAMES, usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
-import { Archive, Check, Minimize2, Gamepad2, ListTodo, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
+import { Archive, Check, Folder, Minimize2, Gamepad2, ListTodo, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
 import { openAllTasks } from "../session-search";
 import { useAppNavigation } from "./AppNavigation";
 
@@ -40,6 +40,7 @@ import {
 import { Button, IconButton } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
+import { useRepos } from "../hooks/useRepos";
 import { useTaskStream } from "../hooks/useTaskStream";
 import { newTaskPath } from "../space-context";
 import { navigate } from "../router";
@@ -82,6 +83,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   // when the long-lived inbox stream freezes in the background. Fall back to the
   // inbox task for the first paint before the scoped snapshot arrives.
   const task = streamTask ?? inboxTask;
+  const { repos } = useRepos();
+  const spaceName = task && repos.get(task.repoId)?.name;
   useEffect(() => {
     if (task?.origin === "pinky" && location.hash.startsWith("#/task/")) {
       navigate("/pinky/" + encodeURIComponent(task.taskId), { replace: true, preserveLayers: true });
@@ -186,7 +189,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     onArchive={() => { void mutateTask(taskId, { hidden: true }); navigate(task.origin === "pinky" ? "/pinky" : "/"); }} />;
 
   return (
-    <div lang={inPinky ? language : undefined} className={terminalOpen || side.open ? "mx-auto flex h-full max-w-[1600px]" : "h-full"}>
+    <div lang={inPinky ? language : undefined} data-fullscreen-panel={terminalOpen || side.open || undefined} className={terminalOpen || side.open ? "mx-auto flex h-full max-w-[1600px]" : "h-full"}>
     <div className={side.open ? "hidden min-w-0 flex-1 lg:block" : terminalOpen ? "hidden min-w-0 flex-1 md:block" : "h-full w-full"}>
     <AppShell className={inPinky ? "max-w-[55rem]" : undefined}>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
@@ -195,7 +198,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             settings={creating ? newChat.composer.settings : settings} description={creating ? newChat.composer.description : description}
             settingsDisabled={creating ? !!(newChat.composer.busy || newChat.composer.disabled) : !!(settingsReadOnly || !composeMode || busy)}
             busy={creating ? !!newChat.composer.busy : busy} />
-        </PinkyRoomHeader> : <AppBar title={heading} conn={creating ? undefined : conn} conversation>
+        </PinkyRoomHeader> : <AppBar title={heading} conn={creating ? undefined : conn} conversation
+          subtitle={!navigation?.desktop && task && <>
+            {spaceName && <><Folder className="size-3 shrink-0" /><span className="truncate">{spaceName}</span><span>·</span></>}
+            <span className="shrink-0">{AGENT_NAMES[task.agent]}</span>
+          </>}>
           {navigation?.openGame && !navigation.desktop && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
           {navigation?.desktop && <Button variant="ghost" className="rounded-full" title="All tasks, including archived"
             onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo data-icon="inline-start" />All tasks</Button>}
@@ -278,7 +285,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           } : undefined}
           className={activeReply
             ? "absolute inset-x-2 bottom-[max(0.4rem,var(--safe-bottom))] z-10 mx-auto flex max-h-[78%] max-w-[54rem] flex-col outline-none rounded-[1.75rem] border bg-background px-2 pb-2 shadow-xl sm:inset-x-3 sm:px-3 sm:pb-3"
-            : "relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md"}>
+            : "relative flex shrink-0 flex-col gap-2 bg-background/95 px-3 pt-2.5 pb-1 md:pb-[calc(10px+var(--safe-bottom))] backdrop-blur-md"}>
           {activeReply && <PinkyReplyHistory key={branch?.root.key ?? activeReply.key} taskId={taskId} worktreePath={task?.worktreePath} legacy={legacyPinky} task={task} selected={activeReply} branch={branch}
             pending={pendingDeliveries.filter(message => message.replyTo && (branch ? branches?.get(message.replyTo.key) === branch : message.replyTo.key === activeReply.key) && !branch?.delivered.has(message.id))}
             delivery={delivery} history={history} busy={busy} onClose={closeReply} />}

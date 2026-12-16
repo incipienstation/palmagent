@@ -242,6 +242,10 @@
 .composer[data-expanded="false"][data-voice="true"] .composer-input {
   padding-right: 104px;
 }
+.composer[data-expanded="false"][data-voice="true"]:not([data-inline-compose]) .composer-input:placeholder-shown {
+  /* Some native textarea placeholders paint into the trailing button padding. */
+  mask-image: linear-gradient(to left, transparent 94px, black 110px);
+}
 .composer[data-expanded="false"] .composer-toolbar {
   margin-top: -44px;
 }
@@ -403,6 +407,11 @@
   .survivor-item-frame { width: 58px; height: 66px; }
   .survivor-upgrade-heading h2 { font-size: 19px; }
 }
+
+/* The bottom bar owns the safe area unless a nested panel takes the full screen. */
+.app-view:has(> [data-fullscreen-panel]) + .mobile-navigation,
+[data-keyboard-open] .mobile-navigation { display: none; }
+.app-view:has(+ .mobile-navigation):not(:has(> [data-fullscreen-panel])) { --safe-bottom: 0px; }
 
 /* Navigation's opening gesture belongs to this edge surface, below all modals. */
 .navigation-swipe-area {
