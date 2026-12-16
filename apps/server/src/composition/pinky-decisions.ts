@@ -1,4 +1,4 @@
-import { isClosedTaskStatus, type PinkyAction, type PinkyPrompt } from "@palmagent/shared";
+import { isClosedTaskStatus, type PinkyAction, type PinkyChoice, type PinkyPrompt } from "@palmagent/shared";
 import { ApplicationError } from "../kernel/errors.js";
 import type { RawEvent, RunHandle } from "../modules/agents/api.js";
 import type { PinkyJobs, Job } from "../modules/pinky/adapters/outbound/sqlite-jobs.js";
@@ -75,12 +75,15 @@ export function pinkyDecisions(jobs: PinkyJobs, active: Map<string, RunHandle>, 
       if (!match) throw conflict();
       const { prompt, request } = match;
       let text: string;
+      let choice: PinkyChoice | undefined;
       if (action.type === "permission" && prompt.kind !== "question") {
         const decision = action.allow ? "approve" : "deny";
         const ok = prompt.kind === "review" ? jobs.decideStart(job.id, action.allow)
           : handle?.confirmApproval ? await handle.confirmApproval(decision, request)
           : handle?.approve(decision, undefined, request);
         if (!ok) throw conflict();
+        choice = prompt.kind === "review" ? { kind: "review", allow: action.allow }
+          : { kind: "permission", allow: action.allow, turn: prompt.tool === "permissions" };
         text = action.allow ? (ko ? "허용했어요." : "Approved.") : (ko ? "거부했어요." : "Declined.");
       } else if (action.type === "answer" && prompt.kind === "question" && handle) {
         // The caller supplies the choices. Question identities come from the retained request.
@@ -94,9 +97,12 @@ export function pinkyDecisions(jobs: PinkyJobs, active: Map<string, RunHandle>, 
         text = answers.flatMap(a => [...a.selected, a.notes?.trim()]).filter(Boolean).join("\n");
         if (!answers.length) text = ko ? "질문을 건너뛰었어요." : "Skipped the question.";
         if (!text || !await handle.answer({ requestId: request, answers })) throw conflict();
+        const [answer] = answers;
+        if (prompt.questions.length === 1 && answer?.selected.length && !answer.notes?.trim())
+          choice = { kind: "question", options: prompt.questions[0].options.map(o => o.label), selected: answer.selected };
       } else throw conflict();
       jobs.resolve(job.id, request);
-      service.recordPinkyResponse(room, prompt.id, text, match.posted > 0 ? match.posted : undefined);
+      service.recordPinkyResponse(room, prompt.id, text, match.posted > 0 ? match.posted : undefined, choice);
     } finally { sending.delete(job.id); }
   }
 

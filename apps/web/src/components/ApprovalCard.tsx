@@ -18,7 +18,7 @@ export interface ApprovalControls {
   onDecision: (decision: "approve" | "deny") => void;
 }
 
-function requestedAction(request: Record<string, unknown>, prompt = false, ko = false) {
+export function requestedAction(request: Record<string, unknown>, prompt = false, ko = false) {
   const input = request.input && typeof request.input === "object" ? request.input as Record<string, unknown> : request;
   const command = Array.isArray(input.command) ? input.command.join(" ") : input.command;
   if (typeof command === "string" && command) {

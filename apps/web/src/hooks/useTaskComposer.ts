@@ -146,6 +146,19 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
       ? "followup"
       : null;
 
+  // A suggested answer is its own explicit reply. Leave the composer, selected
+  // skills, attachments and any pending reply draft alone.
+  async function choosePinkyOption(clientMessageId: string, replyToKey: number, text: string) {
+    if (task?.origin !== "pinky" || !composeMode || busy || edit || running) return;
+    await act("send", async () => {
+      setQueueOverride(await taskOperations.submitMessage({
+        clientMessageId, replyToKey, text, authoredText: true, mode: "send", expectedRunId: null,
+        expectedAccountId: task.sessionControl?.accountId ?? "local-" + task.agent,
+        pinkyDevice: await pinkyDevice(selectedBrain()),
+      }));
+    });
+  }
+
   async function send(answerWorker?: (text: string) => Promise<unknown>) {
     if (edit) { await endEdit(true); return; }
     const text = compose.trim();
@@ -279,5 +292,5 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
     ...request, answers: skip ? request.answers.map(a => ({ ...a, selected: [], notes: undefined })) : request.answers,
   }), () => toast({ title: "Answer sent", variant: "success" }));
   const approve = (decision: "approve" | "deny") => act(decision === "approve" ? "approve" : "deny", () => taskOperations.approve({ decision, requestId: task?.pendingApproval?.requestId ?? null }));
-  return { reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills, edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue, queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status, running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel, displayedEffort, setModel, setEffort, permission: shared ? "managed" : permission, setPermission, primaryAction, canCancel, canArchive, startEdit, endEdit, send, queueAction, cancel, resume, answer, approve };
+  return { reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills, edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue, queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status, running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel, displayedEffort, setModel, setEffort, permission: shared ? "managed" : permission, setPermission, primaryAction, canCancel, canArchive, startEdit, endEdit, send, choosePinkyOption, queueAction, cancel, resume, answer, approve };
 }

@@ -3,7 +3,7 @@ import { TURN_RESULT_MISSING } from "./events.js";
 import type { AgentEvent, AgentEventKind, AgentKind, AssistantPhase, AssistantTextPayload } from "./events.js";
 import type { TraceOperation } from "./conversation-trace.js";
 export type LogItem =
-  | { key: number; endSeq?: number; kind: "assistant_text"; ts?: number; agent: AgentKind; text: string; replyTo?: AssistantTextPayload["replyTo"]; messageId?: string; phase?: AssistantTextPayload["phase"]; generatedImages?: { path: string; key: number }[] }
+  | { key: number; endSeq?: number; kind: "assistant_text"; ts?: number; agent: AgentKind; text: string; pinkyOptions?: AssistantTextPayload["pinkyOptions"]; replyTo?: AssistantTextPayload["replyTo"]; messageId?: string; phase?: AssistantTextPayload["phase"]; generatedImages?: { path: string; key: number }[] }
   | { key: number; endSeq?: number; kind: Exclude<AgentEventKind, "assistant_text">; event: AgentEvent; detailsDeferred?: boolean };
 
 /** Codex records injected environment updates as user-role messages in native history. */
@@ -26,7 +26,8 @@ export function appendHistoryEvent(items: LogItem[], event: AgentEvent, seq: num
     const last = items.at(-1);
     if (last?.kind === "assistant_text" && last.agent === event.agent && last.messageId === messageId && (messageId !== undefined || last.phase === phase)) {
       items[items.length - 1] = { ...last, endSeq: seq, text: last.text + text };
-    } else items.push({ key: seq, endSeq: seq, kind: "assistant_text", ts: event.ts, agent: event.agent, text, messageId, phase, ...(payload.replyTo && { replyTo: payload.replyTo }) });
+    } else items.push({ key: seq, endSeq: seq, kind: "assistant_text", ts: event.ts, agent: event.agent, text, messageId, phase,
+      ...(payload.pinkyOptions && { pinkyOptions: payload.pinkyOptions }), ...(payload.replyTo && { replyTo: payload.replyTo }) });
   } else items.push({ key: seq, endSeq: seq, kind: event.kind, event, ...(detailsDeferred ? { detailsDeferred: true } : {}) });
 }
 

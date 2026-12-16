@@ -341,34 +341,74 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("Keep this ordinary draft");
 });
 
-test("Pinky routes a written answer to the waiting worker and keeps the main draft", async ({page}) => {
+test("Pinky answers in the chat bubble and keeps the main draft across worker requests", async ({page}) => {
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
   const home = await mockPinkyHome(page);
   const actions: unknown[] = [];
-  const prompt = {id: "draft:1", kind: "question", questions: [{question: "Which draft?", options: []}]};
+  const options = ["Use the first draft", "Combine both drafts", "Start over"];
+  const prompts = [
+    {id: "draft:1", kind: "question", questions: [{ question: "Which draft?", options: options.map(label => ({label})) }]},
+    {id: "draft:2", kind: "question", questions: [{ question: "Which headline?", options: [] }]},
+    {id: "draft:3", kind: "permission", tool: "Edit", details: JSON.stringify({path: "draft.md"})},
+  ];
   await page.route("**/api/pinky/activity/p_home_example", async route => {
     if (route.request().method() === "POST") actions.push(route.request().postDataJSON());
     await route.fulfill({ json: { review: false, jobs: [{ id: "draft", state: "running", request: "Review drafts",
-      prompts: actions.length ? [] : [prompt] }] } });
+      prompts: prompts.slice(actions.length, actions.length + 1) }] } });
   });
   await page.goto("/#/pinky");
   await expect.poll(() => page.evaluate(() => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream("p_home_example"))).toBe(true);
   await send(page, home.taskId, {type: "tasks", tasks: [home], historyThrough: 0});
   const composer = page.getByLabel("Message", {exact: true});
   await composer.fill("Separate draft");
-  await send(page, home.taskId, {type: "event", event: {taskId: home.taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
-    payload: {text: "Which draft?", phase: "final", messageId: "pinky-note:decision:draft:1"}}}, 1);
-  await page.getByRole("button", {name: "Answer", exact: true}).click();
-  const panel = page.getByRole("dialog", {name: "Activity"});
-  await expect(panel).toContainText("Review drafts");
-  await expect(panel.getByRole("textbox")).toBeVisible();
+  const ask = (seq: number, id: string, text: string) => send(page, home.taskId, {type: "event", event: {
+    taskId: home.taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
+    payload: {text, phase: "final", messageId: "pinky-note:decision:" + id}}}, seq);
+  await ask(1, "draft:1", "Which draft?");
+  const choice = page.getByRole("button", {name: options[1]});
+  await expect(choice).toBeVisible();
   await captureForReview(page, "pinky-decision.png");
-  await page.keyboard.press("Escape");
+  await choice.click();
+  await expect.poll(() => actions).toMatchObject([{type: "answer", id: "draft:1", answers: [{selected: [options[1]]}]}]);
+  await send(page, home.taskId, {type: "event", event: {taskId: home.taskId, agent: "codex", ts: Date.now(), kind: "status",
+    payload: {subtype: "followup", messageId: "pinky-response:draft:1", text: options[1], authoredText: true,
+      pinkyChoice: {kind: "question", options, selected: [options[1]]}}}}, 2);
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+  await expect(choice).toBeDisabled();
+  await expect(page.getByText(options[1], {exact: true})).toHaveCount(1);
+  await expect(composer).toHaveValue("Separate draft");
+  await ask(3, "draft:2", "Which headline?");
   await page.getByRole("button", {name: "Write a reply", exact: true}).click();
   await composer.fill("The second one");
   await page.getByRole("button", {name: "Send reply"}).click();
   await expect(composer).toHaveValue("Separate draft");
-  expect(actions).toMatchObject([{type: "answer", id: "draft:1", answers: [{notes: "The second one"}]}]);
+  expect(actions[1]).toMatchObject({type: "answer", id: "draft:2", answers: [{notes: "The second one"}]});
+  await ask(4, "draft:3", "May I edit the file?");
+  await expect(page.getByText("draft.md", {exact: true})).toBeVisible();
+  await page.getByRole("button", {name: "Deny", exact: true}).click();
+  await expect.poll(() => actions[2]).toEqual({type: "permission", id: "draft:3", allow: false});
+
+  // A clarification from Brain must create a targeted chat reply, never a worker command.
+  const answerId = crypto.randomUUID();
+  const labels = ["Prepare a summary", "Wait for edits"];
+  const replies: unknown[] = [];
+  await page.route("**/api/pinky/threads/p_home_example/messages", async route => {
+    replies.push(route.request().postDataJSON());
+    await route.fulfill({ json: { runId: null, paused: false, revision: 1, messages: [] } });
+  });
+  await send(page, home.taskId, {type: "event", event: {taskId: home.taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
+    payload: {text: "What should I do next?", phase: "final", messageId: "brain:summary", pinkyOptions: {answerId, labels}}}}, 5);
+  const suggestion = page.getByRole("button", {name: labels[0]});
+  await suggestion.press("Enter");
+  await expect.poll(() => replies).toMatchObject([{clientMessageId: answerId, replyToKey: 5, text: labels[0]}]);
+  await send(page, home.taskId, {type: "event", event: {taskId: home.taskId, agent: "codex", ts: Date.now(), kind: "status",
+    payload: {subtype: "followup", messageId: answerId, text: labels[0], authoredText: true,
+      replyTo: {key: 5, role: "assistant", text: "What should I do next?"}}}}, 6);
+  await expect(suggestion).toHaveAttribute("aria-pressed", "true");
+  await expect(composer).toHaveValue("Separate draft");
+  expect(actions).toHaveLength(3);
+  const panel = page.getByRole("dialog", {name: "Activity"});
+  await expect(panel).toHaveCount(0);
   await page.getByRole("button", {name: /Pinky · Activity/}).click();
   await expect(panel).toContainText("Working");
   await expect(panel.getByRole("switch")).toBeVisible();

@@ -50,6 +50,7 @@ export class PinkyAgent {
     signal.throwIfAborted();
     switch (outcome.type) {
       case "reply": await messages.post(turn, outcome.message); break;
+      case "clarify": await messages.post(turn, outcome.message, outcome.options); break;
       case "delegate":
         if (!state.enqueued) {
           await workers.enqueue(turn, outcome.assignment);
