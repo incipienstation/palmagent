@@ -4,6 +4,7 @@
 @import "./design-system/tokens/semantic.css";
 @import "./design-system/tokens/layout.css";
 @plugin "./design-system/tokens/palette-plugin.ts";
+@plugin "./design-system/tokens/scale-plugin.ts";
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/cjk/dist/*.js";
 @source "../node_modules/@streamdown/math/dist/*.js";
@@ -89,8 +90,21 @@
   --color-switch-off: var(--pds-fill-switch-off);
   --color-switch-thumb: var(--pds-fill-switch-thumb);
 
+  --text-xs: var(--pds-type-xs);
+  --text-xs--line-height: var(--pds-leading-xs);
+  --text-sm: var(--pds-type-sm);
+  --text-sm--line-height: var(--pds-leading-sm);
+  --text-base: var(--pds-type-base);
+  --text-base--line-height: var(--pds-leading-base);
+  --text-lg: var(--pds-type-lg);
+  --text-lg--line-height: var(--pds-leading-lg);
+  --text-xl: var(--pds-type-xl);
+  --text-xl--line-height: var(--pds-leading-xl);
+  --text-2xl: var(--pds-type-2xl);
+  --text-2xl--line-height: var(--pds-leading-2xl);
+
   /* Existing rounded utilities share the same scale as PDS surfaces and controls. */
-  --radius-sm: --spacing(1.5);
+  --radius-sm: var(--pds-radius-inner);
   --radius-md: var(--pds-radius-small);
   --radius-lg: var(--pds-radius-row);
   --radius-xl: var(--pds-radius-control);
@@ -171,7 +185,7 @@
     }
   }
   body {
-    @apply bg-background text-foreground m-0 text-[15px] leading-normal antialiased;
+    @apply bg-background text-foreground m-0 text-sm antialiased;
   }
   /* Radix ScrollArea injects an inner wrapper with display:table (inline style).
      table-layout:auto lets it expand past any width:100% constraint to fit content,
@@ -197,7 +211,7 @@
 .composer-input {
   height: 44px;
   scrollbar-width: none;
-  transition: height 200ms ease-out, padding 200ms ease-out;
+  transition: height var(--pds-duration-slide) var(--pds-ease), padding var(--pds-duration-slide) var(--pds-ease);
 }
 .composer-input::-webkit-scrollbar {
   display: none;
@@ -213,7 +227,7 @@
 .composer-toolbar {
   position: relative;
   margin-top: 0;
-  transition: margin-top 200ms ease-out;
+  transition: margin-top var(--pds-duration-slide) var(--pds-ease);
 }
 .composer-actions {
   pointer-events: none;
@@ -226,7 +240,7 @@
   display: flex;
   overflow: hidden;
   opacity: 1;
-  transition: max-width 200ms ease-out, opacity 200ms ease-out, visibility 200ms;
+  transition: max-width var(--pds-duration-slide) var(--pds-ease), opacity var(--pds-duration-slide) var(--pds-ease), visibility var(--pds-duration-slide);
 }
 .composer-skill { max-width: 44px; }
 .composer-settings { max-width: 100%; }
@@ -314,15 +328,15 @@
   right: auto;
   translate: -50% 0;
   pointer-events: auto;
-  padding: 12px 20px;
+  padding: var(--pds-space-row) var(--pds-space-section);
   border: 0;
-  border-radius: 24px;
+  border-radius: var(--pds-radius-panel);
   background: var(--popover);
   color: var(--popover-foreground);
-  box-shadow: 0 2px 12px rgb(0 0 0 / 0.08);
+  box-shadow: var(--pds-elevation-overlay);
   font: inherit;
-  font-size: 15px;
-  line-height: 20px;
+  font-size: var(--pds-type-base);
+  line-height: var(--pds-leading-base);
   text-align: center;
 }
 
@@ -333,8 +347,8 @@
 [data-sonner-toaster] [data-sonner-toast].compact-toast [data-description] {
   margin-top: 4px;
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--pds-type-sm);
+  line-height: var(--pds-leading-sm);
 }
 
 [data-sonner-toaster] [data-sonner-toast].compact-toast[data-removed="true"] {
@@ -420,22 +434,22 @@
   position: fixed;
   inset: 0 auto 0 0;
   width: 20px;
-  z-index: 20;
+  z-index: var(--pds-layer-gesture);
 }
 .navigation-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--pds-layer-portal);
   background: rgb(0 0 0 / 60%);
   opacity: calc(1 - var(--drawer-swipe-progress, 0));
-  transition: opacity 250ms ease;
+  transition: opacity var(--pds-duration-panel) var(--pds-ease);
 }
 .navigation-drawer-backdrop[data-starting-style],
 .navigation-drawer-backdrop[data-ending-style] { opacity: 0; }
 .navigation-drawer-viewport {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--pds-layer-portal);
   display: flex;
 }
 .navigation-drawer-popup {
@@ -449,7 +463,7 @@
   border-right: 1px solid var(--border);
   outline: none;
   transform: translateX(var(--drawer-swipe-movement-x, 0px));
-  transition: transform 250ms ease;
+  transition: transform var(--pds-duration-panel) var(--pds-ease);
 }
 .navigation-drawer-popup[data-starting-style],
 .navigation-drawer-popup[data-ending-style] { transform: translateX(-100%); }
@@ -497,10 +511,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .list-refresh:not([data-pulling]) .list-refresh-indicator {
-    transition: opacity 160ms ease-out, translate 160ms ease-out;
+    transition: opacity var(--pds-duration-feedback) var(--pds-ease), translate var(--pds-duration-feedback) var(--pds-ease);
   }
   .list-refresh:not([data-pulling]) .list-refresh-content,
-  .list-refresh-space { transition: translate 160ms ease-out, height 160ms ease-out; }
+  .list-refresh-space { transition: translate var(--pds-duration-feedback) var(--pds-ease), height var(--pds-duration-feedback) var(--pds-ease); }
 }
 @media (prefers-reduced-motion: reduce) {
   .list-refresh[data-pulling] .list-refresh-content { translate: none; }

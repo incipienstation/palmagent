@@ -45,7 +45,7 @@ function DrawerOverlay({
   return (
     <DrawerPrimitive.Overlay
       data-slot="drawer-overlay"
-      className={cn("fixed inset-0 z-50 bg-black/30 supports-backdrop-filter:backdrop-blur-sm", className)}
+      className={cn("fixed inset-0 z-(--pds-layer-portal) bg-black/30 supports-backdrop-filter:backdrop-blur-sm", className)}
       {...props}
     />
   );
@@ -72,7 +72,7 @@ function DrawerContent({
         data-slot="drawer-content"
         data-side={side}
         className={cn(
-          elevation.panel, "responsive-drawer fixed z-50 flex min-h-0 flex-col bg-popover text-sm text-popover-foreground",
+          elevation.panel, "responsive-drawer fixed z-(--pds-layer-portal) flex min-h-0 flex-col bg-popover text-sm text-popover-foreground",
           side === "left" ? "inset-y-0 left-0 h-app w-[min(88vw,340px)] border-r border-border" : side === "right" ? "inset-y-0 right-0 h-app w-full border-l border-border pt-[var(--safe-top,0px)] pb-[var(--safe-bottom,0px)] sm:max-w-2xl" : "inset-x-0 bottom-0 mx-auto h-auto max-h-[min(90dvh,calc(var(--app-height,100dvh)-16px))] w-full max-w-[720px] rounded-t-(--pds-radius-panel) border border-b-0 border-border pb-[var(--safe-bottom,0px)]",
           side === "bottom" && size === "panel" && "h-[680px]",
           className,

@@ -37,7 +37,7 @@ function MessageBackdrop({ bubble }: { bubble: HTMLElement }) {
     window.addEventListener("scroll", position, true);
     return () => { observer.disconnect(); window.removeEventListener("scroll", position, true); };
   }, [bubble]);
-  return createPortal(<div aria-hidden className="fixed inset-0 z-40 touch-none overflow-hidden">
+  return createPortal(<div aria-hidden className="fixed inset-0 z-(--pds-layer-scrim) touch-none overflow-hidden">
     <div ref={cutout} className="absolute rounded-3xl shadow-[0_0_0_150vmax_rgb(0_0_0/45%)]" />
   </div>, document.body);
 }

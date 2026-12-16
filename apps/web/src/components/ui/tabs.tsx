@@ -14,7 +14,7 @@ function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimi
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        radius.surface, spacing.related, "inline-flex w-full items-center justify-center bg-muted p-[3px] text-muted-foreground",
+        "nested-surface", spacing.related, "inline-flex w-full items-center justify-center bg-muted text-muted-foreground",
         className,
       )}
       {...props}
@@ -27,7 +27,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        controlSize.target, controlState.feedback, controlState.inset, motion.feedback, radius.control, spacing.inset, typeStyle.control,
+        controlSize.target, controlState.feedback, controlState.inset, motion.feedback, radius.nested, spacing.inset, typeStyle.control,
         "inline-flex flex-1 items-center justify-center gap-1.5 py-1.5 whitespace-nowrap transition-colors data-[state=active]:selection-line disabled:pointer-events-none data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-(--pds-elevation-raised)",
         className,
       )}

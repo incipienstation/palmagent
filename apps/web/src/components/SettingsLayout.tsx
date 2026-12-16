@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
   title: string; titleRef: Ref<HTMLHeadingElement>; backLabel: string; onBack(): void;
 }) {
-  return <header className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[var(--pds-control-height)_minmax(0,1fr)_var(--pds-control-height)] items-center px-3 pt-[var(--safe-top)]">
+  return <header className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[var(--pds-touch)_minmax(0,1fr)_var(--pds-touch)] items-center px-3 pt-[var(--safe-top)]">
     <IconButton aria-label={backLabel} onClick={onBack}><ArrowLeft /></IconButton>
     <DialogTitle ref={titleRef} tabIndex={-1} className={cn(typeStyle.title, "py-4 text-center outline-none")}>
       <span className="line-clamp-2 wrap-anywhere">{title}</span>
@@ -35,7 +35,7 @@ export function SettingsCard({ className, divided, children, ...props }: Compone
 }
 
 const rowStyles = {
-  title: typeStyle.body,
+  title: typeStyle.reading,
   detail: cn(typeStyle.detail, "min-w-0 text-right text-muted-foreground"),
 };
 

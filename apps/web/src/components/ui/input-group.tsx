@@ -26,7 +26,7 @@ function InputGroupAddon({ align = "inline-start", className, ...props }: React.
 
 const InputGroupInput = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, ...props }, ref) => <input ref={ref} data-slot="input-group-control" className={cn(
-    controlSize.button, typeStyle.body, controlState.feedback, "min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none",
+    controlSize.button, typeStyle.reading, controlState.feedback, "min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none",
     className,
   )} {...props} />,
 );
@@ -34,7 +34,7 @@ InputGroupInput.displayName = "InputGroupInput";
 
 const InputGroupTextarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<"textarea">>(
   ({ className, ...props }, ref) => <textarea ref={ref} data-slot="input-group-control" className={cn(
-    typeStyle.body, controlState.feedback, "min-w-0 flex-1 resize-none border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground",
+    typeStyle.reading, controlState.feedback, "min-w-0 flex-1 resize-none border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground",
     className,
   )} {...props} />,
 );
