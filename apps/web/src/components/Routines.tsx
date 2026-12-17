@@ -1,3 +1,5 @@
+import { LoadError, ListState, Status } from "@/design-system/patterns/ViewState";
+import { Page, PageBody } from "@/design-system/patterns/Page";
 import { NavigationEntry } from "./NavigationSection";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { spaceLabel } from "../space-context";
@@ -43,7 +45,6 @@ import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGr
 import { Sheet, SheetTrigger } from "./ui/sheet";
 import { SelectItem } from "./ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -52,7 +53,7 @@ import { routineRunsQueryOptions } from "../client-queries";
 import { modelSelection, useAgentCatalog } from "../model-catalog";
 import { useDraft, clearDraft, usePersistedMapEntry } from "../hooks/useDraft";
 import { navigate } from "../router";
-import { AppBar, AppShell } from "./AppShell";
+import { AppBar } from "./AppShell";
 import { SpaceSelectOptions } from "./SpaceSelectOptions";
 import { EmptyState } from "./EmptyState";
 import { AgentSettingsSheetContent, permissionLabel, selectablePermission } from "./AgentSettings";
@@ -222,32 +223,28 @@ function RoutineRow({ r, detail, initiallyExpanded, action, saving, stale, onTog
           <p className={cn("whitespace-pre-wrap break-words text-sm", r.kind === "script" && "font-mono")}>{content}</p>
           <h3 className="text-sm font-medium">History</h3>
           <div className="flex min-w-0 flex-col gap-1.5" aria-busy={historyLoading}>
-            {historyError && <Alert variant="destructive" className="flex flex-col gap-2">
-              <p>Couldn't load history. {historyError}</p>
-              <Button variant="outline" disabled={historyLoading} onClick={() => void loadHistory()}>Retry history</Button>
-            </Alert>}
-            {historyLoading && <span role="status" className="text-[12.5px] text-faint"><Pending>Loading history…</Pending></span>}
-            {history !== null && (history.length === 0 ? (
-              <span className="text-[12.5px] text-faint">No runs yet.</span>
-            ) : (
-              history.map(run => {
-                const status = run.status === "skipped" && routineRunReason(run) === "missed_while_down" ? "Skipped (server was down)" : RUN_LABEL[run.status];
-                const time = fmtTime(run.firedAt);
-                const taskId = run.taskId;
-                return <div key={run.id} className="min-w-0 border-t border-border py-1">
-                  {taskId ? <SettingsAction icon={Clock} detail={time} onClick={() => navigate(`/task/${encodeURIComponent(taskId)}`)}>
-                    {status}
-                  </SettingsAction> : <SettingsField icon={Clock}>
-                    <span className={cn("min-w-0 flex-1", (run.status === "failed" || run.status === "interrupted") && "text-destructive")}>{status}</span>
-                    <SettingsDetail className="mr-7 max-w-[48%]">{time}</SettingsDetail>
-                  </SettingsField>}
-                  {run.note && <p className="break-words text-xs text-muted-foreground">{run.note}</p>}
-                  {run.exitCode !== undefined && <p className="text-xs text-muted-foreground">Exit code: {run.exitCode}</p>}
-                  {run.worktreePath && <p className="break-all text-xs text-muted-foreground">Files: {run.worktreePath}</p>}
-                  {run.output && <ScrollArea className="max-h-64 rounded-md bg-muted" viewportProps={{ tabIndex: 0, "aria-label": "Run output" }}><pre className="whitespace-pre-wrap break-words p-2 text-xs">{run.output}</pre></ScrollArea>}
-                </div>;
-              })
-            ))}
+            <ListState compact hasRows={!!history?.length} loading={historyLoading} label="Loading history"
+              error={historyError && <LoadError busy={historyLoading} onRetry={() => void loadHistory()} label="Retry history" pendingLabel="Loading history…">
+                Couldn't load history. {historyError}
+              </LoadError>}
+              empty={history && <Status>No runs yet.</Status>} />
+            {history?.map(run => {
+              const status = run.status === "skipped" && routineRunReason(run) === "missed_while_down" ? "Skipped (server was down)" : RUN_LABEL[run.status];
+              const time = fmtTime(run.firedAt);
+              const taskId = run.taskId;
+              return <div key={run.id} className="min-w-0 border-t border-border py-1">
+                {taskId ? <SettingsAction icon={Clock} detail={time} onClick={() => navigate(`/task/${encodeURIComponent(taskId)}`)}>
+                  {status}
+                </SettingsAction> : <SettingsField icon={Clock}>
+                  <span className={cn("min-w-0 flex-1", (run.status === "failed" || run.status === "interrupted") && "text-destructive")}>{status}</span>
+                  <SettingsDetail className="mr-7 max-w-[48%]">{time}</SettingsDetail>
+                </SettingsField>}
+                {run.note && <p className="break-words text-xs text-muted-foreground">{run.note}</p>}
+                {run.exitCode !== undefined && <p className="text-xs text-muted-foreground">Exit code: {run.exitCode}</p>}
+                {run.worktreePath && <p className="break-all text-xs text-muted-foreground">Files: {run.worktreePath}</p>}
+                {run.output && <ScrollArea className="max-h-64 rounded-md bg-muted" viewportProps={{ tabIndex: 0, "aria-label": "Run output" }}><pre className="whitespace-pre-wrap break-words p-2 text-xs">{run.output}</pre></ScrollArea>}
+              </div>;
+            })}
           </div>
         </CollapsibleContent>
       </li>
@@ -350,7 +347,6 @@ export function RoutinesView() {
   }
 
   const loading = routines === null && refreshing;
-  const isEmpty = routines !== null && routines.length === 0;
   const ordered = routines ? [...routines.filter(r => !createdIds.includes(r.id)), ...createdIds.flatMap(id => routines.filter(r => r.id === id))] : [];
   const details = duplicateLabels(ordered, r => r.id, routineTitle,
     r => spaceLabel(r.repoId, repos), scheduleLabel, r => r.kind === "script" ? "Script" : AGENT_NAMES[r.agent]);
@@ -358,7 +354,7 @@ export function RoutinesView() {
   const showRoutine = (id?: string) => { select(id); setShowForm(false); };
 
   return (
-    <AppShell className="max-w-xl">
+    <Page width="detail">
       <NavigationPanel>
         <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()} start={<List />}>All routines</NavigationEntry>
         {ordered.map(r => <NavigationEntry key={r.id} current={!showForm && selected === r} disabled={busy}
@@ -376,22 +372,14 @@ export function RoutinesView() {
           {showForm ? <><X data-icon="inline-start" />Close</> : <><Plus data-icon="inline-start" />New routine</>}
         </Button>
       </AppBar>
-      <ScrollArea className="flex-1" viewportProps={{ ref: viewport }} contentClassName="flex flex-col gap-5 px-4 pt-1 pb-[calc(var(--safe-bottom)+24px)]">
+      <PageBody viewportProps={{ ref: viewport }}>
         {(error || mutationError) && <Alert variant="destructive">{error || mutationError}</Alert>}
-        {readError && <Alert variant="destructive"><p>{readError}</p><Button variant="outline" disabled={refreshing} onClick={() => void refresh()}>Retry routines</Button></Alert>}
-        {repoError && <Alert variant="destructive"><p>{repoError}</p><Button variant="outline" disabled={reposRefreshing} onClick={() => void refreshRepos().catch(() => {})}>Retry Spaces</Button></Alert>}
-        {[...actions].some(([, action]) => action === "delete") && <p role="status" className="text-sm text-muted-foreground"><Pending>Deleting routine…</Pending></p>}
-
-        {loading && !showForm && (
-          <div aria-label="Loading routines" aria-busy="true">
-            {[0, 1, 2].map(i => <div key={i} className="flex min-h-14 items-center gap-3 px-2">
-              <Skeleton className="h-4 w-1/3" /><Skeleton className="ml-auto h-5 w-10" />
-            </div>)}
-          </div>
-        )}
-
-        {isEmpty && !showForm && <EmptyState icon={CalendarClock} title="No routines yet"
-          subtitle="Schedule an agent task or a script to run on your cadence." />}
+        {repoError && <LoadError label="Retry Spaces" busy={reposRefreshing} onRetry={() => void refreshRepos().catch(() => {})}>{repoError}</LoadError>}
+        {[...actions].some(([, action]) => action === "delete") && <Status pending>Deleting routine…</Status>}
+        <ListState hasRows={!!routines?.length || showForm} loading={loading} label="Loading routines"
+          error={readError && <LoadError label="Retry routines" busy={refreshing} onRetry={() => void refresh()}>{readError}</LoadError>}
+          empty={routines && <EmptyState icon={CalendarClock} title="No routines yet"
+            subtitle="Schedule an agent task or a script to run on your cadence." />} />
 
         {!!routines?.length && <SettingsCard className={showForm ? "hidden" : undefined}><ul aria-label="Routines" className="divide-y divide-border">
           {(selected ? [selected] : ordered).map(r => (
@@ -487,7 +475,7 @@ export function RoutinesView() {
             </fieldset>
           </form>
         )}
-      </ScrollArea>
-    </AppShell>
+      </PageBody>
+    </Page>
   );
 }

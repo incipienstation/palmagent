@@ -1,3 +1,6 @@
+import { ListState, LoadError } from "@/design-system/patterns/ViewState";
+import { FloatingSearch } from "@/design-system/patterns/FloatingSearch";
+import { Page } from "@/design-system/patterns/Page";
 import { TaskTitle } from "./TaskTitle";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
@@ -12,8 +15,6 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { useStoredPreference } from "../hooks/useStoredPreference";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ListSearch } from "./ListSearch";
 import { cn } from "@/lib/utils";
 import { compactActivityTime } from "../format";
 import { compareTasks, groupTasks, matchesTask, needsResponse } from "@/lib/task-order";
@@ -24,7 +25,7 @@ import { useRepos } from "../hooks/useRepos";
 
 import { goBackTo, navigate } from "../router";
 import { useAppNavigation } from "./AppNavigation";
-import { AppBar, AppShell, ReconnectStatus } from "./AppShell";
+import { AppBar, ReconnectStatus } from "./AppShell";
 import { StatusBadge } from "./chips";
 import { SpaceDetails, TaskFilterChips, TaskFilters, taskFilterDirectories, type TaskFilter } from "./SpaceTools";
 import { useActionState } from "../action-state";
@@ -250,30 +251,6 @@ function SpaceTaskGroup({ repoId, tasks, compact, preferenceKey }: { preferenceK
     </>} />;
 }
 
-// Skeleton rows shown while the first SSE snapshot is in flight (the mock
-// harness renders loaded state, so these never appear in visual snapshots).
-function LoadingRows() {
-  return (
-    <section className="px-4 pt-3" aria-label="Loading tasks" aria-busy="true">
-      <div className="flex items-center gap-2 pb-2 text-xs font-medium text-muted-foreground">
-        <span role="status">Loading tasks…</span>
-      </div>
-      <div className="-mx-4">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="border-b border-border px-4 py-2.5">
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="ml-auto h-5 w-16 rounded-full" />
-            </div>
-            <Skeleton className="mt-2 h-3 w-4/5" />
-            <Skeleton className="mt-2 h-3 w-1/3" />
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export const InboxView = memo(function InboxView({
   tasks,
   conn,
@@ -299,7 +276,7 @@ export const InboxView = memo(function InboxView({
   // we join the human-friendly name client-side. If a task references a repo we
   // don't have yet (registered since the last fetch), refetch once — `tried`
   // bounds it to a single attempt per id so a deleted repo can't loop.
-  const { repos, refresh, loading: reposLoading, error: reposError, loaded: reposLoaded } = useRepos();
+  const { repos, refresh, refreshing, loading: reposLoading, error: reposError, loaded: reposLoaded } = useRepos();
   const tried = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (reposLoading) return;
@@ -367,14 +344,13 @@ export const InboxView = memo(function InboxView({
 
   // Search results start open and never overwrite browsing preferences.
   const groupPreference = (group: string) => search ? undefined : `pref:task-group:${JSON.stringify([repoId, group])}`;
-  const isEmpty = !loading && filtered.length === 0;
   const selectedName = space?.name ?? "Space";
   const missingSpace = !!repoId && reposLoaded && !space;
   const newTask = () => navigate(newTaskPath(repoId));
 
   return (
     <ReposContext.Provider value={repos}>
-      <AppShell wide>
+      <Page width="list">
         <AppBar title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={mobileHome ? undefined : conn}>
@@ -383,58 +359,54 @@ export const InboxView = memo(function InboxView({
         </AppBar>
         {mobileHome && <ReconnectStatus conn={conn} className="px-4 pb-2" />}
         {archiving && <p role="status" className="px-4 py-2 text-xs text-muted-foreground"><Pending>Archiving task…</Pending></p>}
-        <div className="relative flex min-h-0 flex-1 flex-col">
-        <ListSearch desktop={!!desktop} inputRef={searchInput} label="Search tasks" clearLabel="Clear task search"
+        <FloatingSearch desktop={!!desktop} inputRef={searchInput} label="Search tasks" clearLabel="Clear task search"
           placeholder={repoId ? `Search tasks in ${selectedName}…` : "Search all tasks…"} value={query} onChange={setQuery} action={
             <Button type="button" size="icon-lg" className="size-12 shrink-0 rounded-full"
               aria-label="Dispatch new task" title="New task" onClick={newTask}
               disabled={!!repoId && (!space || reposLoading)}><Plus /></Button>
-          } />
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <PullToRefresh scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined}
-          className={cn("dock-scroll min-h-0 min-w-0 flex-1 [--sticky-height:3.5rem]",
-            mobileHome && "[--grouping-height:4rem]")}
-          onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
-          <div data-testid="inbox-content" className={mobileHome ? "pb-16" : "pb-4"}>
-            {reposError && <Alert variant="destructive" className="mx-4 mt-3 w-auto">{reposError}<Button variant="outline" onClick={() => void refresh().catch(() => {})}>Retry</Button></Alert>}
-            {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
-            {!loading && (search || statusFilter !== "all" || (repoId && directory !== "all")) && <div className="flex flex-col gap-2 px-4 pt-2">
-              <TaskFilterChips {...filters} />
-              <p role="status" className="text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "task" : "tasks"} found</p>
-            </div>}
-            {loading ? (
-              <LoadingRows />
-            ) : isEmpty ? (
-              <EmptyState
-                icon={search ? Search : InboxIcon}
-                title={search ? "No matching tasks" : directory !== "all" || statusFilter !== "all" ? "No tasks match these filters" : "No tasks yet"}
-                subtitle={search ? "Try a title, prompt, Space, or agent name." : "Start a task and track it here."}
-                action={search ? { label: "Clear search", onClick: clearSearch } : directory !== "all" || statusFilter !== "all" ? { label: "Clear filters", onClick: () => { setDirectory("all"); setStatusFilter("all"); } } : missingSpace ? { label: "Open Spaces", onClick: openSpaces } : undefined}
-              />
-            ) : (
-              <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col max-md:first:mt-0 md:gap-3">
-                <TaskGroup preferenceKey={groupPreference("attention")} label="Needs you" tasks={attentionTasks} showSpace attention />
-                <TaskGroup preferenceKey={groupPreference("pinned")} label="Pinned" accessibleName="Pinned tasks" tasks={pinnedTasks} showSpace={!repoId} compact={!desktop} />
-                {orderedGroups.map(([key, group]) => {
-                  if (mode === "space" || mode === "desktop")
-                    return <SpaceTaskGroup key={key} preferenceKey={groupPreference(`space:${key}`)} repoId={key} tasks={group} compact={!desktop} />;
-                  const statusKey = repoId && mode === "status" ? MOBILE_STATUS_KEYS[key] : key;
-                  return <TaskGroup key={key} preferenceKey={groupPreference(`status:${statusKey}`)} label={mode === "scoped" ? statusSection(key as InboxStatus) : key}
-                    tasks={group} showSpace={mobileHome} compact={!desktop} groupedByStatus />;
-                })}
-              </div>
-            )}
-          </div>
-        </PullToRefresh>
-        {mobileHome && <ToggleGroup ref={groupingObstacle} type="single" variant="floating" aria-label="Group tasks by"
-          className="task-grouping absolute bottom-[calc(0.25rem+var(--dock-bottom,0px))] left-1/2 z-20 h-10 -translate-x-1/2 items-center" value={grouping}
-          onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
-          <ToggleGroupItem value="status" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Status</ToggleGroupItem>
-          <ToggleGroupItem value="space" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Space</ToggleGroupItem>
-        </ToggleGroup>}
-        </div>
-        </div>
-      </AppShell>
+          }>
+          <PullToRefresh scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined}
+            className={cn("dock-scroll min-h-0 min-w-0 flex-1 [--sticky-height:3.5rem]",
+              mobileHome && "[--grouping-height:4rem]")}
+            onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
+            <div data-testid="inbox-content" className={mobileHome ? "pb-16" : "pb-4"}>
+              {reposError && <LoadError busy={refreshing} className="mx-4 mt-3 w-auto" onRetry={() => void refresh().catch(() => {})}>{reposError}</LoadError>}
+              {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
+              {!loading && (search || statusFilter !== "all" || (repoId && directory !== "all")) && <div className="flex flex-col gap-2 px-4 pt-2">
+                <TaskFilterChips {...filters} />
+                <p role="status" className="text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "task" : "tasks"} found</p>
+              </div>}
+              <ListState loading={!!loading} label="Loading tasks" hasRows={!!filtered.length}
+                empty={!missingSpace && !reposError &&
+                  <EmptyState
+                    icon={search ? Search : InboxIcon}
+                    title={search ? "No matching tasks" : directory !== "all" || statusFilter !== "all" ? "No tasks match these filters" : "No tasks yet"}
+                    subtitle={search ? "Try a title, prompt, Space, or agent name." : "Start a task and track it here."}
+                    action={search ? { label: "Clear search", onClick: clearSearch } : directory !== "all" || statusFilter !== "all" ? { label: "Clear filters", onClick: () => { setDirectory("all"); setStatusFilter("all"); } } : undefined}
+                  />} />
+              {!!filtered.length && (
+                <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col max-md:first:mt-0 md:gap-3">
+                  <TaskGroup preferenceKey={groupPreference("attention")} label="Needs you" tasks={attentionTasks} showSpace attention />
+                  <TaskGroup preferenceKey={groupPreference("pinned")} label="Pinned" accessibleName="Pinned tasks" tasks={pinnedTasks} showSpace={!repoId} compact={!desktop} />
+                  {orderedGroups.map(([key, group]) => {
+                    if (mode === "space" || mode === "desktop")
+                      return <SpaceTaskGroup key={key} preferenceKey={groupPreference(`space:${key}`)} repoId={key} tasks={group} compact={!desktop} />;
+                    const statusKey = repoId && mode === "status" ? MOBILE_STATUS_KEYS[key] : key;
+                    return <TaskGroup key={key} preferenceKey={groupPreference(`status:${statusKey}`)} label={mode === "scoped" ? statusSection(key as InboxStatus) : key}
+                      tasks={group} showSpace={mobileHome} compact={!desktop} groupedByStatus />;
+                  })}
+                </div>
+              )}
+            </div>
+          </PullToRefresh>
+          {mobileHome && <ToggleGroup ref={groupingObstacle} type="single" variant="floating" aria-label="Group tasks by"
+            className="task-grouping absolute bottom-[calc(0.25rem+var(--dock-bottom,0px))] left-1/2 z-20 h-10 -translate-x-1/2 items-center" value={grouping}
+            onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
+            <ToggleGroupItem value="status" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Status</ToggleGroupItem>
+            <ToggleGroupItem value="space" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Space</ToggleGroupItem>
+          </ToggleGroup>}
+        </FloatingSearch>
+      </Page>
     </ReposContext.Provider>
   );
 });

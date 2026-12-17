@@ -1,3 +1,5 @@
+import { ListState, LoadError, Status } from "@/design-system/patterns/ViewState";
+import { Page, CenteredHeader } from "@/design-system/patterns/Page";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, taskTitle, type TaskState } from "@palmagent/shared";
 import { usePinkyBrain } from "../pinky-preference";
@@ -5,7 +7,7 @@ import { Bell, Brain, Check, Ellipsis, History, ChevronLeft, MessagesSquare, Sli
 import { useNewChat } from "../hooks/useNewChat";
 import { usePinkyHome, usePinkyThreads } from "../hooks/remote-operations";
 import { goBack, navigate } from "../router";
-import { AppShell, ReconnectStatus } from "./AppShell";
+import { ReconnectStatus } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
 import type { ConnState } from "../hooks/useInbox";
 import { AgentSettingsSheetContent, type AgentSettingsProps } from "./AgentSettings";
@@ -18,9 +20,7 @@ import { compactActivityTime } from "../format";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { NavigationEntry, NavigationList } from "./NavigationSection";
 import { SessionIcon } from "./SessionIcon";
-import { Alert } from "./ui/alert";
 import { Button, IconButton } from "./ui/button";
-import { Pending } from "./ui/spinner";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 
 export function PinkyHome() {
@@ -34,27 +34,26 @@ export function PinkyHome() {
   useEffect(() => {
     if (id && location.hash === "#/pinky") navigate("/pinky/" + encodeURIComponent(id), { replace: true, preserveLayers: true });
   }, [id]);
-  return <AppShell className="max-w-[55rem]"><PinkyRoomHeader title="Pinky" /><div className="flex flex-1 flex-col items-center justify-center gap-3 px-4">
-    {threads.isError || opening.isError ? <><Alert variant="destructive">{ko ? "대화를 열 수 없어요." : "Couldn’t open the conversation."}</Alert>
-      <Button variant="outline" onClick={() => void (threads.isError ? threads.refetch() : opening.refetch())}>{ko ? "다시 시도" : "Try again"}</Button></>
-      : threads.isFetchedAfterMount && threads.isSuccess && !existing && !settings ? <>{setup.workspace}{setup.notices}</> : <Pending>{ko ? "대화 여는 중…" : "Opening chat…"}</Pending>}
-  </div></AppShell>;
+  return <Page width="room"><PinkyRoomHeader title="Pinky" /><div className="flex flex-1 flex-col items-center justify-center gap-3 px-4">
+    {threads.isError || opening.isError ? <LoadError busy={threads.isFetching || opening.isFetching} label={ko ? "다시 시도" : "Try again"}
+      onRetry={() => void (threads.isError ? threads.refetch() : opening.refetch())}>
+      {ko ? "대화를 열 수 없어요." : "Couldn’t open the conversation."}
+    </LoadError>
+      : threads.isFetchedAfterMount && threads.isSuccess && !existing && !settings ? <>{setup.workspace}{setup.notices}</> : <Status pending>{ko ? "대화 여는 중…" : "Opening chat…"}</Status>}
+  </div></Page>;
 }
 
 export function PinkyRoomHeader({ title, conn, children, activity }: { title: string; activity?: ReactNode; conn?: ConnState; children?: ReactNode }) {
   const navigation = useAppNavigation();
   const ko = usePinkyLanguage() === "ko";
-  return <header className="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-3 pt-[calc(.375rem+var(--safe-top))] pb-1">
-    {navigation && !navigation.desktop && <IconButton aria-label={ko ? "뒤로" : "Back"} onClick={goBack}><ChevronLeft /></IconButton>}
-    <div className="col-start-2 row-start-1 flex min-w-0 flex-col items-center">
-      <h1 className="flex min-w-0 max-w-full items-center gap-2 text-base font-semibold">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Sparkles aria-hidden className="size-4" /></span>
-        {activity ?? <span className="truncate">{title}</span>}
-      </h1>
-      {conn && <ReconnectStatus conn={conn} />}
-    </div>
-    <div className="col-start-3 row-start-1">{children}</div>
-  </header>;
+  return <CenteredHeader className="pt-[calc(.375rem+var(--safe-top))] pb-1" trailing={children}
+    leading={navigation && !navigation.desktop && <IconButton aria-label={ko ? "뒤로" : "Back"} onClick={goBack}><ChevronLeft /></IconButton>}>
+    <h1 className="flex min-w-0 max-w-full items-center gap-2 text-base font-semibold">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Sparkles aria-hidden className="size-4" /></span>
+      {activity ?? <span className="truncate">{title}</span>}
+    </h1>
+    {conn && <ReconnectStatus conn={conn} />}
+  </CenteredHeader>;
 }
 
 export function PinkyRoomMenu({ task, trigger, settings, description, settingsDisabled, busy, draftAccount, manage }: {
@@ -100,7 +99,7 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
             <Button variant="outline" onClick={() => go("/pinky/new")}><SquarePen />{ko ? "새 대화" : "New conversation"}</Button>
             {manage?.(() => { leavingHistory.current = true; close(); })}
           </div>
-          {panel === "history" && <PinkyThreadList current={task?.taskId} onNavigate={go} />}
+          {panel === "history" && <NavigationList><PinkyThreadList current={task?.taskId} onNavigate={go} /></NavigationList>}
         </SheetBody>
       </SheetContent>
     </Sheet>
@@ -141,15 +140,16 @@ export function PinkyThreadList({ current, onNavigate }: { current?: string; onN
   const now = Date.now();
   const details = duplicateLabels(recent, t => t.taskId, taskTitle,
     t => compactActivityTime(t.lastActivityAt, { now }), t => AGENT_NAMES[t.agent]);
-  return <NavigationList>
+  return <>
     <NavigationEntry current={!!current && isPinkyHome(current) && !recent.some(t => t.taskId === current)} start={<MessagesSquare />} onClick={() => onNavigate("/pinky")}>
       {ko ? "기본 대화" : "Main chat"}
     </NavigationEntry>
-    {threads.isError && <Button variant="outline" onClick={() => void threads.refetch()}>{ko ? "대화 다시 불러오기" : "Retry loading threads"}</Button>}
-    {threads.isPending && <Pending>{ko ? "대화 불러오는 중…" : "Loading threads…"}</Pending>}
+    <ListState compact hasRows={!!recent.length} loading={threads.isPending} label={ko ? "대화 불러오는 중" : "Loading threads"}
+      error={threads.isError && <LoadError busy={threads.isFetching} label={ko ? "대화 다시 불러오기" : "Retry loading threads"}
+        onRetry={() => void threads.refetch()}>{ko ? "대화를 불러올 수 없어요." : "Couldn’t load threads."}</LoadError>} />
     {recent.map(t => <NavigationEntry key={t.taskId} current={current === t.taskId} title={taskTitle(t)}
       description={details.get(t.taskId)} start={<SessionIcon task={t} />} onClick={() => onNavigate("/pinky/" + encodeURIComponent(t.taskId))}>
       {taskTitle(t)}
     </NavigationEntry>)}
-  </NavigationList>;
+  </>;
 }

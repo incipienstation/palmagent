@@ -1,3 +1,4 @@
+import { OverlayActions } from "@/design-system/patterns/OverlayActions";
 import { useBlockNavigationGestures } from "@/NavigationGestureProvider";
 import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
 import * as React from "react";
@@ -84,13 +85,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-footer"
-      className={cn("flex shrink-0 flex-col-reverse gap-2 [&>button]:w-full sm:flex-row sm:justify-end sm:[&>button]:w-auto", className)}
-      {...props}
-    />
-  );
+  return <OverlayActions data-slot="dialog-footer" className={cn("[&>button]:w-full sm:[&>button]:w-auto", className)} {...props} />;
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {

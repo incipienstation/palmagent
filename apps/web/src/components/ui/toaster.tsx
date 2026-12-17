@@ -61,7 +61,10 @@ export function useToast() {
 const bottom = "max(calc(24px + var(--safe-bottom)), var(--toast-obstacle-bottom, 0px), calc(var(--keyboard-inset, 0px) + 24px))";
 
 export function Toaster() {
-  const { resolved } = useTheme();
+  return <ToastRegion theme={useTheme().resolved} />;
+}
+
+export function ToastRegion({ theme }: { theme: "light" | "dark" | "system" }) {
   const region = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     updateToastClearance();
@@ -83,7 +86,7 @@ export function Toaster() {
 
   // Keep the live region outside the app root. Otherwise modal aria hiding
   // keeps that root exposed, including route views mounted during drawer exit.
-  return createPortal(<DismissableLayer.Branch asChild><Sonner ref={region} theme={resolved} position="bottom-center" visibleToasts={1}
+  return createPortal(<DismissableLayer.Branch asChild><Sonner ref={region} theme={theme} position="bottom-center" visibleToasts={1}
     closeButton={false} swipeDirections={["bottom"]}
     offset={{ bottom }} mobileOffset={{ bottom }}
     style={{ zIndex: "var(--pds-layer-toast)", fontFamily: "inherit", width: "min(400px, calc(100vw - 32px))", left: "50%", right: "auto", transform: "translateX(-50%)", pointerEvents: "none" }}

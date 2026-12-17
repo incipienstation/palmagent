@@ -1,3 +1,5 @@
+import { LoadError } from "@/design-system/patterns/ViewState";
+import { Page, PageBody } from "@/design-system/patterns/Page";
 import { NavigationEntry } from "./NavigationSection";
 import { useAppNavigation } from "./AppNavigation";
 import { NavigationPanel } from "./DesktopNavigation";
@@ -8,7 +10,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { AccountLimits, AgentInstallation, AgentKind, AgentUsage, AgentUsageMetric } from "@palmagent/shared";
 import { Activity, Gauge, List, RefreshCw, Terminal, type LucideIcon } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { ScrollArea } from "./ui/scroll-area";
 import { Button, IconButton } from "@/components/ui/button";
 import { SettingsAction, SettingsCard, SettingsGroup, SettingsPanel } from "./SettingsLayout";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
@@ -22,7 +23,7 @@ import { useReadStream } from "../hooks/useReadStream";
 import { useAgentUpdate } from "../hooks/useAgentUpdate";
 import { agentInstallationsQueryOptions, agentLimitsQueryOptions, usageQueryOptions } from "../client-queries";
 import { clientReadKeys } from "../client-query-keys";
-import { AppBar, AppShell } from "./AppShell";
+import { AppBar } from "./AppShell";
 import { AccountLimitDetails, accountLimitGroups, windowState } from "./AccountLimits";
 
 const agentName = (agent: AgentKind) => agent === "claude" ? "Claude Code" : AGENT_NAMES[agent];
@@ -176,29 +177,27 @@ export function UsageView() {
   }, [query.error, query.isSuccess, query.isFetching]);
   const error = query.error ? errMsg(query.error) : query.isFetching ? lastError : "";
   const refresh = () => { void query.refetch(); void client.invalidateQueries({ queryKey: clientReadKeys.agents() }); };
-  return <AppShell className="max-w-xl">
+  return <Page width="detail">
     <NavigationPanel>
-      <NavigationEntry current={!selected} onClick={() => select(undefined)}><List className="text-muted-foreground" />All agents</NavigationEntry>
-      {AGENT_KINDS.map(agent => <NavigationEntry key={agent} current={agent === selected} onClick={() => select(agent)}>
-        <Terminal className="text-muted-foreground" />{agentName(agent)}
+      <NavigationEntry current={!selected} onClick={() => select(undefined)} start={<List />}>All agents</NavigationEntry>
+      {AGENT_KINDS.map(agent => <NavigationEntry key={agent} current={agent === selected} onClick={() => select(agent)} start={<Terminal />}>
+        {agentName(agent)}
       </NavigationEntry>)}
     </NavigationPanel>
     <AppBar title="Agents" back={!!selected && !docked} backLabel="All agents" onBack={() => select(undefined)}>
       <IconButton aria-label="Refresh agents" disabled={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton>
     </AppBar>
-    <ScrollArea className="flex-1" contentClassName="flex flex-col gap-5 px-4 pt-1 pb-[calc(var(--safe-bottom)+24px)]">
+    <PageBody>
       {installations.error && <Alert variant="destructive">Couldn’t load agent installations. {errMsg(installations.error)}</Alert>}
-      {error && <Alert variant="destructive" className="flex flex-col gap-2" aria-busy={query.isFetching}>
-        <p>Couldn't load usage. {error}</p>
-        {query.isFetching && <span role="status"><Pending>Retrying usage…</Pending></span>}
-        <Button variant="outline" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>Retry usage</Button>
-      </Alert>}
+      {error && <LoadError busy={query.isFetching} onRetry={() => void query.refetch()} label="Retry usage" pendingLabel="Retrying usage…">
+        Couldn't load usage. {error}
+      </LoadError>}
       <SettingsPanel>
         {AGENT_KINDS.filter(agent => !selected || agent === selected).map(agent => <AgentGroup key={agent} agent={agent}
           installation={installations.data?.installations.find(item => item.agent === agent)}
           loadingInstallation={installations.isPending} canUpdate={installations.data?.canUpdate ?? false} stale={installations.isError}
           usage={query.data ? query.data.find(item => item.agent === agent) : null} usageUnavailable={Boolean(error)} now={now} />)}
       </SettingsPanel>
-    </ScrollArea>
-  </AppShell>;
+    </PageBody>
+  </Page>;
 }

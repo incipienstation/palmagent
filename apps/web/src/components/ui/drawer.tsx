@@ -1,3 +1,4 @@
+import { OverlayActions } from "@/design-system/patterns/OverlayActions";
 import { useBlockNavigationGestures } from "@/NavigationGestureProvider";
 import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
 import * as React from "react";
@@ -109,16 +110,7 @@ function DrawerBody({ className, hidden, ...props }: Omit<React.ComponentProps<t
 }
 
 function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="drawer-footer"
-      className={cn(
-        "flex shrink-0 flex-col-reverse gap-2 px-4 pt-1 pb-4 sm:flex-row sm:flex-wrap sm:justify-end",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <OverlayActions data-slot="drawer-footer" className={cn("px-4 pt-1 pb-4", className)} {...props} />;
 }
 
 function DrawerTitle({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Title>) {

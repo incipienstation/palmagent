@@ -1,3 +1,7 @@
+import { FloatingExample, ListDetailExample, OverlayPatternExample, PageExample, ViewStateExample } from "./PatternExamples";
+import { LoadError, Status } from "./patterns/ViewState";
+import { toast, ToastRegion } from "../components/ui/toaster";
+import { Progress } from "../components/ui/progress";
 import { FormField } from "../components/ui/field";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
@@ -19,6 +23,12 @@ import type { Density } from "./tokens/foundations";
 const meta = { title: "PDS/Patterns", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const PageLayout: Story = { name: "PageLayout", render: () => <PageExample /> };
+export const ListDetail: Story = { name: "ListDetail", render: () => <ListDetailExample /> };
+export const ViewState: Story = { name: "ViewState", render: () => <ViewStateExample /> };
+export const FloatingControls: Story = { name: "FloatingControls", render: () => <FloatingExample /> };
+export const Overlay: Story = { render: () => <OverlayPatternExample /> };
 
 const sessions = [
   { id: 1, title: "Review permissions", group: "Needs you" },
@@ -50,7 +60,7 @@ function SidebarExample() {
                 {row.title}
               </NavigationEntry>)}
           </NavigationSection>)}
-        {!matches.length && <p role="status" className="px-4 py-3">No matching sessions</p>}
+        {!matches.length && <Status className="px-4 py-3">No matching sessions</Status>}
       </NavigationList>
     </Surface>
     <Inline wrap asChild>
@@ -137,14 +147,25 @@ function FormExample() {
 }
 
 function FeedbackExample() {
-  const [variant, setVariant] = useState<"info" | "warning" | "destructive">("warning");
-  const messages = { info: "Changes saved.", warning: "Connection interrupted. Your draft is saved locally.", destructive: "Sync failed. Try again." };
-  return <Example title="Feedback" usage="Describe the outcome and make the next action clear. Reserve urgent announcements for errors."
-    controls={<Choice label="Variant" options={["info", "warning", "destructive"]} value={variant} change={setVariant} />}
-    code={`<Alert variant="${variant}">${messages[variant]}</Alert>`}
-    properties={{ variant: "Info, warning or destructive.", role: "Use status for routine updates and alert for urgent errors." }}>
-    <Alert variant={variant} role={variant === "destructive" ? "alert" : "status"}>{messages[variant]}</Alert>
-    {variant !== "info" && <Button variant="outline" onClick={() => setVariant("info")}>Retry</Button>}
+  const [variant, setVariant] = useState<"Notice" | "Error" | "Progress" | "Toast">("Notice");
+  const [value, setValue] = useState(40);
+  const code = {
+    Notice: '<Alert variant="warning" role="status">Draft saved locally.</Alert>',
+    Error: '<LoadError busy={pending} onRetry={retry}>Sync failed.</LoadError>',
+    Progress: '<Progress value={percent} aria-label="Upload" />',
+    Toast: 'toast({ title: "Changes saved" })',
+  };
+  return <Example title="Feedback" usage="Keep actionable errors visible. Use a toast for a short confirmation and show progress when the amount of work is known."
+    controls={<Choice label="Variant" options={["Notice", "Error", "Progress", "Toast"]} value={variant} change={setVariant} />}
+    code={code[variant]}
+    properties={{ role: "Use status for routine updates and alert for urgent errors.", value: "Report measured progress as a percentage.", onRetry: "Keep the failed action close to its explanation." }}>
+    {variant === "Notice" && <Alert variant="warning" role="status">Draft saved locally.</Alert>}
+    {variant === "Error" && <LoadError busy={false} onRetry={() => setVariant("Notice")}>Sync failed.</LoadError>}
+    {variant === "Progress" && <>
+      <Progress value={value} aria-label="Upload" />
+      <Button variant="outline" onClick={() => setValue(value === 100 ? 0 : value + 20)}>{value === 100 ? "Reset" : "Advance"}</Button>
+    </>}
+    {variant === "Toast" && <><ToastRegion theme="system" /><Button onClick={() => toast({ title: "Changes saved" })}>Save</Button></>}
   </Example>;
 }
 export const EmptyState: Story = { name: "EmptyState", render: () => <EmptyExample /> };
