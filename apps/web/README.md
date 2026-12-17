@@ -432,7 +432,15 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   [composer](https://pds.palmagent.dev/?path=/story/pds-product--composer),
   [message](https://pds.palmagent.dev/?path=/story/pds-product--message) or
   [conversation dock](https://pds.palmagent.dev/?path=/story/pds-product--conversation-dock).
-  Task, Space, Pinky and Routine examples show how related controls fit together.
+  Follow [activity](https://pds.palmagent.dev/?path=/story/pds-product--activity),
+  inspect [usage](https://pds.palmagent.dev/?path=/story/pds-product--context-indicator),
+  preview an [attachment](https://pds.palmagent.dev/?path=/story/pds-product--attachment)
+  and edit the [message queue](https://pds.palmagent.dev/?path=/story/pds-product--message-queue).
+  Compare [questions](https://pds.palmagent.dev/?path=/story/pds-product--question)
+  and [decisions](https://pds.palmagent.dev/?path=/story/pds-product--decision)
+  with the inline [Pinky example](https://pds.palmagent.dev/?path=/story/pds-product--pinky).
+  Try a [Space row](https://pds.palmagent.dev/?path=/story/pds-product--space-row)
+  or inspect [routine history](https://pds.palmagent.dev/?path=/story/pds-product--routine-row).
 
 Register new pages in [the catalog](.storybook/catalog.ts) in sidebar order.
 The static build fails if a registered page is missing.
@@ -535,7 +543,25 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   Keep approvals with the relevant transcript item. Measure the transparent
   floating dock for scroll clearance. Keep blocking interactions in page flow.
 - Use `Message` for author layout, attachments and actions. Resolve media
-  and supply rendered text or code from the caller.
+  and supply rendered text or code from the caller. Pass resolved URLs to
+  `Attachment`. Give draft files a name and size, and offer an explicit
+  download action once the file is stored.
+- Use `QuestionCard` for a task that must wait for an answer. In Pinky,
+  place `InlineQuestion`, `InlineOptions` and `DecisionActions` with the original
+  message. Key drafts and pending actions by request. A worker waiting for
+  input leaves the composer, other workers and their answers available.
+- Keep approval scope and the full request accessible before a decision.
+  Preserve the selected response in the conversation. Use `Activity` for
+  expandable summaries, steps and execution records. Fetch details on demand.
+- Keep waiting turns in `MessageQueue`. Render `MessageDelivery` beside the
+  affected message for failed or uncertain delivery. Only offer recovery
+  when the caller can safely check or retry the original request.
+- Pass context usage, account limits and the current time to `ContextIndicator`.
+  The task owns refresh and compaction. Return focus to the trigger before
+  opening the compaction flow.
+- Use `SpaceRow` with a unique path qualifier for duplicate names.
+  Use `RoutineSchedule` for editing and `RoutineRow` with `RoutineHistory`
+  for inspection. Keep schedule changes and history requests in the screen.
 
 ### Controls and forms
 

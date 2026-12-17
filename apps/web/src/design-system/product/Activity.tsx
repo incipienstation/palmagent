@@ -1,0 +1,22 @@
+import type { ReactNode } from "react";
+import { Brain, FileText, Wrench } from "lucide-react";
+import { TraceLine, TraceIcon, TraceTitle, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } from "@/components/ui/trace";
+
+// Render details only while open. The caller owns loading, pagination and
+// remembered expansion so closing a step never discards the conversation.
+export function Activity({ kind, title, label, summary, status, step, open, onOpenChange, children }: {
+  kind: "tool" | "reasoning" | "record"; title: string; label?: string; summary?: string;
+  status?: "running" | "error" | "pending"; step?: number;
+  open: boolean; onOpenChange(open: boolean): void; children: ReactNode;
+}) {
+  const Icon = kind === "tool" ? Wrench : kind === "reasoning" ? Brain : FileText;
+  return <TraceCollapsible open={open} onOpenChange={onOpenChange}>
+    <TraceCollapsibleTrigger data-trace-step={step} title={summary ?? title} aria-label={label ?? title}>
+      <TraceLine status={status}>
+        <TraceIcon><Icon /></TraceIcon><TraceTitle>{title}</TraceTitle>
+      </TraceLine>
+      {summary && summary !== title && <span className="sr-only">{summary}</span>}
+    </TraceCollapsibleTrigger>
+    <TraceCollapsibleContent>{open && children}</TraceCollapsibleContent>
+  </TraceCollapsible>;
+}

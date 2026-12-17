@@ -11,7 +11,7 @@ import { useActionState } from "../action-state";
 import { useUpdateState } from "../update-state";
 import { Divider } from "@/design-system/primitives/Divider";
 import { Stack } from "@/design-system/primitives/layout";
-import { SpaceRow } from "./SpaceRow";
+import { SpaceRow } from "@/design-system/product/SpaceRow";
 import { goBackTo, navigate } from "../router";
 import { selectedSpaceKey, spaceActivities, spaceActivitySummary, spacePath, spaceQualifier, type SpaceActivity } from "../space-context";
 

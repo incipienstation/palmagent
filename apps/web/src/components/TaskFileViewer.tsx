@@ -1,7 +1,7 @@
 import { Spinner } from "./ui/spinner";
 import { DownloadIcon, XIcon } from "lucide-react";
 import { useTaskFile } from "../hooks/useTaskFile";
-import { formatFileSize } from "./FileAttachment";
+import { formatFileSize } from "@/design-system/product/Attachment";
 import { CodeBlock } from "./CodeBlock";
 import { Button } from "./ui/button";
 import { DialogClose, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";

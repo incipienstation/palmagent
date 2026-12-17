@@ -1,17 +1,96 @@
-import { usePinkyLanguage } from "../pinky-language";
+import { usePinkyLanguage } from "@/pinky-language";
+import { cn } from "@/lib/utils";
 import { Questionnaire } from "@shadcn/react/questionnaire";
 import { useMemo } from "react";
-import { Check, Ellipsis } from "lucide-react";
-import type { AskQuestion, QuestionAnswer } from "@palmagent/shared";
-import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "./ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
-import { Textarea } from "./ui/textarea";
-import { Spinner } from "./ui/spinner";
-import type { TaskActionKind } from "../task-activity";
-import { useUpdateState } from "../update-state";
+import { Check, Ellipsis, Reply } from "lucide-react";
+import type { AskQuestion, AskQuestionOption, QuestionAnswer } from "@palmagent/shared";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Textarea } from "@/components/ui/textarea";
+import { Spinner } from "@/components/ui/spinner";
+import type { TaskActionKind } from "@/task-activity";
+import { useUpdateState } from "@/update-state";
 
-export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit }: {
+// Quick replies submit on activation. Staged choices retain native radio and
+// checkbox semantics until the user submits the questionnaire.
+const optionStyle = "relative flex min-h-(--pds-touch) w-full min-w-0 cursor-pointer items-start gap-2.5 rounded-xl border border-input px-3 py-2.5 text-left text-sm enabled:hover:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring focus-visible:control-focus disabled:cursor-default disabled:text-muted-foreground data-disabled:opacity-50 data-checked:border-primary data-checked:bg-accent aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary";
+
+function OptionText({ option }: { option: AskQuestionOption }) {
+  return <>
+    <span className="block font-medium">{option.label}</span>
+    {option.description && <span className="mt-0.5 block text-muted-foreground">{option.description}</span>}
+  </>;
+}
+
+export function InlineOptions({ options, selected, choose, busy }: {
+  options: AskQuestionOption[]; selected: string[]; choose?: (label: string) => void; busy?: boolean;
+}) {
+  return <div className="grid min-w-0 gap-2">
+    {options.map((option, i) => {
+      const checked = selected.includes(option.label);
+      return <button key={i} type="button" aria-pressed={checked} disabled={busy || !choose}
+        onClick={() => choose?.(option.label)} className={optionStyle}>
+        <span className="min-w-0 flex-1 wrap-anywhere"><OptionText option={option} /></span>
+        {checked && <Check className="size-4 shrink-0" aria-hidden />}
+      </button>;
+    })}
+  </div>;
+}
+
+function AnswerField({ value, onChange, disabled }: {
+  value: string; onChange(value: string): void; disabled: boolean;
+}) {
+  const ko = usePinkyLanguage() === "ko";
+  return <Textarea rows={1} aria-label={ko ? "직접 작성한 답변 또는 추가 설명" : "Written answer or additional context"}
+    placeholder={ko ? "답변 또는 추가 설명…" : "Answer or add context…"}
+    className="field-sizing-content max-h-28 min-h-(--pds-touch) resize-none rounded-xl bg-background"
+    disabled={disabled} value={value} onChange={event => onChange(event.target.value)} />;
+}
+
+// A worker can ask while other requests are open. Keep each answer in the
+// caller's request-specific draft, independent of the chat composer.
+export function InlineQuestion({ questions, draft, change, busy, send, reply }: {
+  questions: AskQuestion[]; draft?: QuestionAnswer[]; change(answers: QuestionAnswer[]): void;
+  busy: boolean; send(answers: QuestionAnswer[]): void; reply?(): void;
+}) {
+  const ko = usePinkyLanguage() === "ko";
+  const single = questions.length === 1;
+  const quick = single && !questions[0].multiSelect && (questions[0].options.length > 0 || !!reply);
+  const answers: QuestionAnswer[] = draft ?? questions.map(q => ({ question: q.question, selected: [] }));
+  function edit(index: number, patch: Partial<QuestionAnswer>) {
+    change(answers.map((a, i) => i === index ? { ...a, ...patch } : a));
+  }
+  return <div className="grid min-w-0 gap-1.5" aria-busy={busy}>
+    {questions.map((q, i) => {
+      const { selected, notes } = answers[i];
+      return <div key={i} role="group" aria-label={q.question} className="grid min-w-0 gap-1.5">
+        {!single && <span className="text-sm font-medium wrap-anywhere">{q.header || (ko ? `질문 ${i + 1}` : `Question ${i + 1}`)}</span>}
+        {q.multiSelect && <span className="text-xs text-muted-foreground">{ko ? "여러 개 선택 가능" : "Select all that apply"}</span>}
+        {!!q.options.length && <InlineOptions options={q.options} selected={selected} busy={busy} choose={label => {
+          if (quick) return send([{question: q.question, selected: [label]}]);
+          edit(i, { selected: selected.includes(label) ? selected.filter(value => value !== label)
+            : q.multiSelect ? [...selected, label] : [label] });
+        }} />}
+        {!quick && <AnswerField disabled={busy} value={notes ?? ""} onChange={notes => edit(i, { notes })} />}
+      </div>;
+    })}
+    <div className="flex flex-wrap items-center justify-between gap-1">
+      {quick && reply && <Button variant="ghost" size="sm" disabled={busy} onClick={reply}>
+        <Reply />{ko ? "직접 답장" : "Write a reply"}
+      </Button>}
+      <Button variant="ghost" className="text-muted-foreground" size="sm" disabled={busy} onClick={() => send([])}>
+        {ko ? "건너뛰기" : "Skip"}
+      </Button>
+      {!quick && <Button size="sm" disabled={busy || !answers.some(a => a.selected.length || a.notes?.trim())} onClick={() => send(answers)}>
+        {ko ? "답변 보내기" : "Send answers"}
+      </Button>}
+    </div>
+  </div>;
+}
+
+export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit, docked }: {
+  docked?: boolean;
   questions: AskQuestion[];
   checkpointKey: string;
   busy: boolean;
@@ -48,7 +127,7 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
       if (last) submit();
       else if (!busy && answered[current]) setPage(current + 1);
     }}
-    className="flex max-h-[min(435px,60dvh)] min-h-0 flex-col gap-3 border-t bg-background px-1 py-2 font-sans">
+    className={cn("flex min-h-0 flex-col gap-3 bg-background px-1 py-2 font-sans", docked && "max-h-[min(435px,60dvh)] border-t")}>
     <div className="flex shrink-0 items-center justify-between">
       <Questionnaire.Progress className="text-xs font-medium text-muted-foreground tabular-nums"
         {...(ko && { "aria-label": "질문 진행 상황", "aria-valuetext": progress })}>{progress}</Questionnaire.Progress>
@@ -78,23 +157,18 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit 
                 return checked ? [...picks, option.label] : picks.filter(value => value !== option.label);
               }));
             }}
-            className="group/choice relative flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border border-input px-3 py-2.5 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring data-checked:border-primary data-checked:bg-accent data-disabled:opacity-50">
+            className={cn("group/choice", optionStyle)}>
             <Questionnaire.ChoiceInput className="absolute inset-0 size-full cursor-pointer opacity-0" />
             <span aria-hidden className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-[5px] border border-input bg-background group-data-[type=radio]/choice:rounded-full group-data-checked/choice:border-primary group-data-checked/choice:bg-primary">
               {q.multiSelect ? <Check className="hidden size-3 text-primary-foreground group-data-checked/choice:block" /> :
                 <span className="hidden size-1.5 rounded-full bg-primary-foreground group-data-checked/choice:block" />}
             </span>
             <Questionnaire.ChoiceLabel className="min-w-0 leading-snug wrap-anywhere">
-              <span className="block font-medium">{option.label}</span>
-              {option.description && <span className="mt-0.5 block text-muted-foreground">{option.description}</span>}
+              <OptionText option={option} />
             </Questionnaire.ChoiceLabel>
           </Questionnaire.Choice>)}
-          <Textarea rows={1} aria-label={ko ? "직접 작성한 답변 또는 추가 설명" : "Written answer or additional context"} placeholder={ko ? "답변이나 추가 설명을 입력하세요…" : "Write an answer or add context…"}
-            className="field-sizing-content max-h-24 min-h-8 resize-none rounded-xl border-input bg-background py-1" disabled={busy} value={notes[i] ?? ""}
-            onChange={event => {
-              const value = event.target.value;
-              setNotes(prev => questions.map((_, j) => i === j ? value : prev[j] ?? ""));
-            }} />
+          <AnswerField disabled={busy} value={notes[i] ?? ""}
+            onChange={value => setNotes(prev => questions.map((_, j) => i === j ? value : prev[j] ?? ""))} />
         </Questionnaire.Choices>
       </Questionnaire.Item>)}
     </ScrollArea>

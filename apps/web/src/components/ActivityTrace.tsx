@@ -1,11 +1,11 @@
 import { Pending, Spinner } from "@/components/ui/spinner";
-import { Brain, FileText, Wrench } from "lucide-react";
 import { traceStepTitle, type Activity, type ConversationItem, type LogItem, type TraceOperation, type TraceStep } from "@palmagent/shared";
 import { useUpdateState } from "../update-state";
 import { useTraceSteps, useTraceStepDetails, useLegacyTraceDetails } from "../hooks/useTraceDetails";
 import { activityLabel } from "../transcript";
 import { Button } from "./ui/button";
-import { Trace, TraceLine, TraceIcon, TraceTitle, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } from "./ui/trace";
+import { Activity as ActivityRow } from "@/design-system/product/Activity";
+import { Trace } from "./ui/trace";
 import type { ReactNode } from "react";
 
 type Props = {
@@ -22,42 +22,30 @@ export function ActivityTrace({ activity, running: executing, waiting, sourceLog
   const running = executing && (activity.summary?.running ?? steps.find(step => step.state === "running")?.title);
   const label = activityLabel(activity);
   return <Trace data-activity className="mb-3">
-    <TraceCollapsible open={open} onOpenChange={next => onToggle(activity, next)}>
-      <TraceCollapsibleTrigger aria-label={running ? `${label} · Running: ${running}` : executing && waiting ? label + " · Working" : label} title={label}>
-        <TraceLine status={running || executing && waiting ? "running" : undefined}>
-          <TraceIcon><Wrench /></TraceIcon><TraceTitle>{running ? `Running: ${running}` : label}</TraceTitle>
-        </TraceLine>
-        {running && <span className="sr-only">{label}</span>}
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>
-        {open && <>
-          {activity.details && query.isPending && <p role="status"><Pending>Loading activity…</Pending></p>}
-          {activity.details && query.isError && <LoadError onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch())} />}
-          <Trace>
-            {steps.map(source => {
-              const step = !executing && source.state === "running" ? { ...source, state: "unknown" as const } : source;
-              const expanded = openSteps.has(step.key);
-              const Icon = step.kind === "tool" ? Wrench : step.kind === "reasoning" ? Brain : FileText;
-              const title = traceStepTitle(step);
-              return <TraceCollapsible key={step.key} open={expanded} onOpenChange={next => onStepOpenChange(step.key, next)}>
-                <TraceCollapsibleTrigger data-trace-step={step.key} title={title} aria-label={title}>
-                  <TraceLine status={step.state === "running" ? "running" : step.state === "error" ? "error" : undefined}>
-                    <TraceIcon><Icon /></TraceIcon><TraceTitle>{title}</TraceTitle>
-                  </TraceLine>
-                </TraceCollapsibleTrigger>
-                <TraceCollapsibleContent>{expanded && (activity.details && taskId
-                  ? <StepDetails taskId={taskId} activityKey={activity.key} step={step} revision={revision} render={render} />
-                  : <LocalStepDetails taskId={taskId} sourceLog={sourceLog} activity={activity} step={source as TraceOperation} render={render} />)}
-                </TraceCollapsibleContent>
-              </TraceCollapsible>;
-            })}
-          </Trace>
-          {!activity.details && (activity.operations?.length ?? 0) > localCount && <Button variant="outline" size="sm" onClick={() => setLocalCount(count => count + 50)}>Load more steps</Button>}
-          {query.hasNextPage && <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>{query.isFetchingNextPage && <Spinner />}Load more steps</Button>}
-          {!steps.length && !query.isPending && !query.isError && <p className="text-sm">No additional steps. Other events are available in Execution records.</p>}
-        </>}
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
+    <ActivityRow kind="tool" open={open} onOpenChange={next => onToggle(activity, next)}
+      title={running ? `Running: ${running}` : label} summary={label}
+      label={running ? `${label} · Running: ${running}` : executing && waiting ? label + " · Working" : label}
+      status={running || executing && waiting ? "running" : undefined}>
+      {activity.details && query.isPending && <p role="status"><Pending>Loading activity…</Pending></p>}
+      {activity.details && query.isError && <LoadError onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch())} />}
+      <Trace>
+        {steps.map(source => {
+          const step = !executing && source.state === "running" ? { ...source, state: "unknown" as const } : source;
+          const expanded = openSteps.has(step.key);
+          return <ActivityRow key={step.key} step={step.key} open={expanded} title={traceStepTitle(step)}
+            kind={step.kind === "tool" || step.kind === "reasoning" ? step.kind : "record"}
+            status={step.state === "running" ? "running" : step.state === "error" ? "error" : undefined}
+            onOpenChange={next => onStepOpenChange(step.key, next)}>
+            {activity.details && taskId
+              ? <StepDetails taskId={taskId} activityKey={activity.key} step={step} revision={revision} render={render} />
+              : <LocalStepDetails taskId={taskId} sourceLog={sourceLog} activity={activity} step={source as TraceOperation} render={render} />}
+          </ActivityRow>;
+        })}
+      </Trace>
+      {!activity.details && (activity.operations?.length ?? 0) > localCount && <Button variant="outline" size="sm" onClick={() => setLocalCount(count => count + 50)}>Load more steps</Button>}
+      {query.hasNextPage && <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>{query.isFetchingNextPage && <Spinner />}Load more steps</Button>}
+      {!steps.length && !query.isPending && !query.isError && <p className="text-sm">No additional steps. Other events are available in Execution records.</p>}
+    </ActivityRow>
   </Trace>;
 }
 

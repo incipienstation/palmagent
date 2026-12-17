@@ -2,9 +2,9 @@ import type { Repo } from "@palmagent/shared";
 import { Folder } from "lucide-react";
 import { Item } from "@/design-system/primitives/Item";
 import { Icon, Inline, Surface, Text } from "@/design-system/primitives/layout";
-import { compactActivityTime } from "../format";
-import { spaceActivitySummary, type SpaceActivity } from "../space-context";
-import { Button } from "./ui/button";
+import { compactActivityTime } from "@/format";
+import { spaceActivitySummary, type SpaceActivity } from "@/space-context";
+import { Button } from "@/components/ui/button";
 
 export function SpaceRow({ repo, activity, loading, qualifier, onSelect, current }: {
   repo: Repo; activity?: SpaceActivity; loading?: boolean; qualifier?: string; onSelect(): void; current?: boolean;

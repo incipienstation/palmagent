@@ -19,7 +19,7 @@ import { useDraft, usePersistedString } from "./useDraft";
 import { useTaskOperations } from "./remote-operations";
 import { useImageAttachments } from "../components/Attachments";
 import { useSkillDraft } from "../components/SkillPicker";
-import { isWaitingMessage } from "../components/MessageDelivery";
+import { isWaitingMessage } from "@/design-system/product/MessageQueue";
 import { toast } from "../components/ui/toaster";
 
 function errMsg(error: unknown) { return error instanceof Error ? error.message : String(error); }

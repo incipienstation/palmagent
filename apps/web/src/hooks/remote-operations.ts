@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { CreateTaskRequest, MessageAction, SubmitMessage } from "@palmagent/shared";
+import type { CreateTaskRequest, MessageAction, PinkyAction, SubmitMessage } from "@palmagent/shared";
 import type { CreateTerminalRequest } from "@palmagent/shared/terminals";
 import { api, setOnUnauthorized } from "../api";
 
@@ -88,15 +88,20 @@ export function usePinkyActivity(id: string, enabled: boolean) {
   const query = useQuery({ queryKey, enabled, retry: false, gcTime: 0,
     queryFn: ({signal}) => api.pinkyActivity(id, signal),
     refetchInterval: q => q.state.data?.jobs.some(job => job.state !== "done") ? 3000 : 12000 });
-  const action = useMutation({
-    mutationFn: (input: import("@palmagent/shared").PinkyAction) => api.pinkyAction(id, input),
-    onSuccess: async data => {
-      await client.cancelQueries({queryKey});
-      client.setQueryData(queryKey, data);
-    },
-    onError: () => client.invalidateQueries({queryKey}),
+  // Several workers can ask at once. Track every in-flight action, even when
+  // this observer has moved to a different question.
+  const pending = useMutationState({
+    filters: { mutationKey: queryKey, status: "pending" },
+    select: mutation => mutation.state.variables as PinkyAction,
   });
-  return { query, action };
+  const action = useMutation({
+    mutationKey: queryKey,
+    mutationFn: (input: PinkyAction) => api.pinkyAction(id, input),
+    // Overlapping responses can arrive in any order. Read the current snapshot
+    // instead of replacing the whole room with an older action response.
+    onSettled: () => client.invalidateQueries({ queryKey }),
+  });
+  return { query, action, pending };
 }
 
 export function usePinkyThreads(enabled: boolean) {

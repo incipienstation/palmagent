@@ -7,7 +7,7 @@ import type { TaskHistoryControls } from "../task-history-state";
 import { ConversationRecord, LegacyPinkyContext } from "./EventLog";
 import { ImageTaskContext, ImageWorkspaceContext } from "./ImagePreview";
 import { Markdown } from "./Markdown";
-import { MessageDelivery, type DeliveryControls } from "./MessageDelivery";
+import { MessageDelivery, type DeliveryControls } from "@/design-system/product/MessageQueue";
 import { PinkyChatActions, type ChoosePinkyOption } from "./PinkyChatActions";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyMessageReminder } from "./PinkyReminder";

@@ -17,8 +17,7 @@ import {
   imageFilesFromClipboard,
   MAX_ATTACHMENTS,
 } from "../images";
-import { FileAttachment } from "./FileAttachment";
-import { VideoPreview } from "./VideoPreview";
+import { Attachment } from "@/design-system/product/Attachment";
 
 // Leave room for the prompt and JSON envelope before the shared upload cap.
 const WIRE_WARN_BYTES = INPUT_IMAGE_POLICY.maxWireBytes * 0.9;
@@ -135,8 +134,8 @@ export function AttachmentTray({ language, images, disabled, onRemove }: {
   return <div className="min-w-0 w-full">
     <ScrollArea orientation="horizontal" contentClassName="flex w-max min-w-full gap-2 py-1" viewportProps={{ "aria-label": ko ? "첨부" : "Attachments" }}>
       {images.map((img, i) => <span className={cn("relative inline-flex shrink-0", (img.file || img.video) && "pr-2 pt-2")} key={i}>
-        {img.file ? <FileAttachment name={img.file.name} size={attachmentSize(img)} /> : img.video ? <VideoPreview src={attachmentPreviewUrl(img)} poster={attachmentPreviewUrl(img.video.frames[0].image)} label={`attachment ${i + 1}`} compact />
-          : <img className="aspect-5/4 w-[min(36vw,9rem)] rounded-2xl object-cover" src={attachmentPreviewUrl(img)} alt={`attachment ${i + 1}`} />}
+        {img.file ? <Attachment kind="file" name={img.file.name} size={attachmentSize(img)} /> : img.video ? <Attachment kind="video" src={attachmentPreviewUrl(img)} poster={attachmentPreviewUrl(img.video.frames[0].image)} label={`attachment ${i + 1}`} draft />
+          : <Attachment kind="image" draft src={attachmentPreviewUrl(img)} label={`attachment ${i + 1}`} />}
         <Button type="button" variant="secondary" size="icon-sm" className={cn("absolute", img.file || img.video ? "top-0 right-0" : "top-1 right-1")}
           aria-label={img.file ? `Remove file ${img.file.name}` : `Remove ${img.video ? "video" : "image"} ${i + 1}`} disabled={disabled} onClick={() => onRemove(i)}><X /></Button>
       </span>)}

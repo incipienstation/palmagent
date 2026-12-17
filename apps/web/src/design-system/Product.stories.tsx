@@ -1,14 +1,18 @@
+import { ActivityExample, AttachmentExample, DecisionExample, IndicatorExample, QuestionExample, QueueExample } from "./ProductDetails";
+import { InlineOptions, InlineQuestion } from "./product/Question";
+import { RoutineRow as Row, RoutineHistory, RoutineSchedule, scheduleLabel } from "./product/RoutineRow";
+import { Button } from "@/components/ui/button";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { CalendarDays, Clock, Folder, Repeat } from "lucide-react";
-import type { Repo, RoutinePreset, TaskStatus } from "@palmagent/shared";
+import { Folder } from "lucide-react";
+import type { QuestionAnswer, Repo, Routine as RoutineModel, RoutinePreset, RoutineRun, TaskStatus } from "@palmagent/shared";
 import { AgentTag, RepoChip, StatusBadge } from "../components/chips";
 import { PinkyMessage } from "../components/PinkyMessage";
 import { PinkyChatActions } from "../components/PinkyChatActions";
 import { Message as ProductMessage } from "./product/Message";
 import { ComposerExample, DockExample, MessageExample, PreviewComposer, SessionEntryExample, TaskRowExample } from "./ProductExamples";
-import { SettingsCard, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
-import { SpaceRow } from "../components/SpaceRow";
+import { SettingsCard, SettingsSelectRow } from "../components/SettingsLayout";
+import { SpaceRow as WorkspaceRow } from "@/design-system/product/SpaceRow";
 import { spaceQualifier } from "../space-context";
 import { SpaceSelectOptions } from "../components/SpaceSelectOptions";
 import { SelectItem } from "../components/ui/select";
@@ -48,7 +52,7 @@ function SpaceExample() {
       onSelect: "Open the Space. This example updates the picker.", repos: "All spaces used to resolve duplicate names.", options: "Optional subset of choices.", showBaseRef: "Show the default starting point." }}>
     <ul data-pds-density="comfortable" className="divide-y" aria-label="Spaces list">
       {Array.from(spaces.values(), repo => <li key={repo.id}>
-        <SpaceRow repo={repo} current={value === repo.id} qualifier={spaceQualifier(repo, spaces)}
+        <WorkspaceRow repo={repo} current={value === repo.id} qualifier={spaceQualifier(repo, spaces)}
           onSelect={() => setValue(repo.id)} activity={repo.id === "design" ? { latest, attention: 1, running: 1, queued: 0 } : undefined} />
       </li>)}
     </ul>
@@ -61,13 +65,28 @@ function SpaceExample() {
 
 function PinkyExample() {
   const [draft, setDraft] = useState("");
+  const [answers, setAnswers] = useState<Record<string, QuestionAnswer[]>>({});
+  const [drafts, setDrafts] = useState<Record<string, QuestionAnswer[]>>({});
   const [messages, setMessages] = useState<string[]>([]);
-  return <Example title="Pinky" usage="Preview a short exchange. Messages stay in this example and are cleared when you leave the page."
-    code={'<PinkyMessage self>\n  <ProductMessage author="user" pinky>{text}</ProductMessage>\n</PinkyMessage>'}
-    properties={{ self: "Align the author’s own reply to the end.", children: "Message content inside the conversation.", target: "An optional reply target for persisted messages." }}>
+  return <Example title="Pinky" usage="Answer either worker in the conversation or send a separate message. Choosing an answer keeps your draft intact."
+    code={'<PinkyMessage>\n  <ProductMessage author="assistant" actions={inlineQuestion}>\n    {question}\n  </ProductMessage>\n</PinkyMessage>'}
+    properties={{ actions: "Render the question with its message.", draft: "Keep answers by request, separate from the main draft.", busy: "Disable only the pending request." }}>
     <PinkyChatActions.Provider value={{}}>
-      <PinkyMessage><ProductMessage author="assistant">What should we review today?</ProductMessage></PinkyMessage>
-      {["The new sidebar", ...messages].map((text, index) => <PinkyMessage key={index} self>
+      {[{ id: "layout", question: "Which layout should I review?", labels: ["Mobile", "Desktop"] },
+        { id: "report", question: "Which report should I prepare?", labels: ["Weekly", "Monthly"] }].map(({ id, question, labels }) => {
+        const options = labels.map(label => ({ label }));
+        const response = answers[id];
+        const actions = response ? response.length ? <>
+          <InlineOptions options={options} selected={response[0].selected} />
+          {response[0].notes && <p className="whitespace-pre-wrap wrap-anywhere">{response[0].notes}</p>}
+        </>
+          : <Text variant="note" tone="muted">Skipped</Text>
+          : <InlineQuestion questions={[{ question, options, multiSelect: id === "layout" }]}
+            draft={drafts[id]} change={values => setDrafts(current => ({ ...current, [id]: values }))} busy={false}
+            send={values => setAnswers(current => ({ ...current, [id]: values }))} />;
+        return <PinkyMessage key={id}><ProductMessage author="assistant" actions={actions}>{question}</ProductMessage></PinkyMessage>;
+      })}
+      {messages.map((text, index) => <PinkyMessage key={index} self>
         <ProductMessage author="user" pinky>{text}</ProductMessage>
       </PinkyMessage>)}
     </PinkyChatActions.Provider>
@@ -75,29 +94,78 @@ function PinkyExample() {
   </Example>;
 }
 
-const frequencies = { manual: "Manual", daily: "Daily", weekdays: "Weekdays" } satisfies Partial<Record<RoutinePreset, string>>;
-
 function RoutineExample() {
-  const [preset, setPreset] = useState<keyof typeof frequencies>("daily");
-  const [hour, setHour] = useState("09:00");
-  const [enabled, setEnabled] = useState(true);
-  return <Example title="Routine" usage="Show time only for schedules that need it. This preview does not schedule a run."
-    code={'<SettingsSelectRow label="Frequency" icon={Repeat} value={preset} onValueChange={setPreset}>{choices}</SettingsSelectRow>'}
-    properties={{ value: "Current frequency or hour.", onValueChange: "Change the schedule draft.", checked: "Enable or pause the routine." }}>
-    <SettingsCard divided>
-      <SettingsSwitchRow id="enabled" icon={CalendarDays} label="Project review" checked={enabled} onCheckedChange={setEnabled} />
-      <SettingsSelectRow label="Frequency" icon={Repeat} value={preset}
-        onValueChange={key => { if (Object.hasOwn(frequencies, key)) setPreset(key as keyof typeof frequencies); }}>
-        {Object.entries(frequencies).map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
-      </SettingsSelectRow>
-      {preset !== "manual" && <SettingsSelectRow icon={Clock} label="Time" value={hour} onValueChange={setHour}>
-        {["09:00", "12:00", "17:00"].map(time => <SelectItem key={time} value={time}>{time}</SelectItem>)}
-      </SettingsSelectRow>}
-    </SettingsCard>
-    <output className="text-sm">{!enabled ? "Paused" : preset === "manual" ? "Manual" : `${frequencies[preset]} at ${hour}`}</output>
+  const [preset, setPreset] = useState<RoutinePreset>("daily");
+  const [hour, setHour] = useState(9);
+  const [dayOfWeek, setDayOfWeek] = useState(1);
+  const [cron, setCron] = useState("0 9 * * *");
+  const [now] = useState(Date.now);
+  const schedule = preset === "manual" ? "" : preset === "custom" ? cron : preset === "hourly" ? "0 * * * *"
+    : `0 ${hour} * * ${preset === "weekly" ? dayOfWeek : preset === "weekdays" ? "1-5" : "*"}`;
+  const routine: RoutineModel = { id: "review", agent: "codex", repoId: "design", title: "Project review",
+    preset, schedule, prompt: "Review open tasks", permission: "default", enabled: true, createdAt: now, updatedAt: now };
+  return <Example title="Routine" usage="Choose a schedule and review the resulting cadence. This example does not schedule a run."
+    code={'<RoutineSchedule {...fields} />'}
+    properties={{ preset: "Choose a cadence or enter a custom expression.", hour: "Local hour for scheduled runs.", dayOfWeek: "Day for weekly schedules.", cron: "A custom five-field expression." }}>
+    <RoutineSchedule preset={preset} setPreset={setPreset} hour={hour} setHour={setHour}
+      dayOfWeek={dayOfWeek} setDayOfWeek={setDayOfWeek} cron={cron} setCron={setCron} />
+    <output className="text-sm wrap-anywhere">{scheduleLabel(routine)}</output>
   </Example>;
 }
 
+function RoutineRowExample() {
+  const [expanded, expand] = useState(false);
+  const [enabled, toggle] = useState(true);
+  const [removed, remove] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [error, fail] = useState(false);
+  const [history, update] = useState<RoutineRun[]>(() => [{ id: 1, routineId: "review", firedAt: Date.now(), status: "succeeded" }]);
+  const record = (status: RoutineRun["status"]) => {
+    update(previous => [{ id: previous.length + 1, routineId: "review", firedAt: Date.now(), status }, ...previous]);
+    expand(true);
+  };
+  const routine: RoutineModel = { id: "review", agent: "codex", repoId: "design", title: "Check navigation",
+    kind: "script", script: { command: "pnpm test", timeoutSeconds: 300 }, preset: "daily", schedule: "0 9 * * *",
+    prompt: "", permission: "default", enabled, createdAt: history[history.length - 1].firedAt,
+    updatedAt: history[0].firedAt, lastRunAt: history[0].firedAt };
+  return <Example title="Routine row" usage="Open the schedule and inspect recent runs. Actions only affect this sample."
+    controls={<><Flag label="Stale schedule" value={stale} change={setStale} /><Flag label="History error" value={error} change={value => { fail(value); expand(true); }} /></>}
+    code={'<RoutineRow {...actions} r={routine} expanded={open} onExpand={expand}>\n  <RoutineHistory {...history} />\n</RoutineRow>'}
+    properties={{ expanded: "Open history on demand.", stale: "Wait for fresh schedule data before running.", saving: "Keep the pending state local to the row." }}>
+    {removed ? <Button variant="outline" onClick={() => remove(false)}>Restore sample</Button> :
+      <SettingsCard><ul><Row r={routine} expanded={expanded} onExpand={expand} saving={false} stale={stale}
+        onRun={() => record("running")} onStop={() => record("interrupted")} onDelete={() => remove(true)} onToggle={() => toggle(!enabled)}>
+        <RoutineHistory history={history} historyError={error ? "Connection lost." : ""} historyLoading={false}
+          loadHistory={() => fail(false)} onOpen={() => expand(true)} />
+      </Row></ul></SettingsCard>}
+  </Example>;
+}
+
+function SpaceRowExample() {
+  const [loading, setLoading] = useState(false);
+  const [attention, setAttention] = useState(true);
+  const [selected, select] = useState("design");
+  const [latest] = useState(Date.now);
+  return <Example title="Space row" usage="Select a workspace by its path when names match. Recent activity stays beside the correct workspace."
+    controls={<><Flag label="Loading activity" value={loading} change={setLoading} /><Flag label="Needs input" value={attention} change={setAttention} /></>}
+    code={'<SpaceRow repo={repo} activity={activity} qualifier={path} onSelect={select} />'}
+    properties={{ qualifier: "Shortest unique path suffix.", loading: "Keep the workspace available during refresh.", current: "Mark the selected row." }}>
+    <ul aria-label="Spaces" className="divide-y">{Array.from(spaces.values(), repo => <li key={repo.id}>
+      <WorkspaceRow repo={repo} qualifier={spaceQualifier(repo, spaces)} current={repo.id === selected}
+        onSelect={() => select(repo.id)} loading={loading}
+        activity={{ latest, attention: attention && repo.id === "design" ? 1 : 0, running: 1, queued: 0 }} />
+    </li>)}</ul>
+  </Example>;
+}
+
+export const Question: Story = { render: () => <QuestionExample /> };
+export const Decision: Story = { render: () => <DecisionExample /> };
+export const Activity: Story = { render: () => <ActivityExample /> };
+export const MessageQueue: Story = { name: "MessageQueue", render: () => <QueueExample /> };
+export const ContextIndicator: Story = { name: "ContextIndicator", render: () => <IndicatorExample /> };
+export const Attachment: Story = { render: () => <AttachmentExample /> };
+export const RoutineRow: Story = { name: "RoutineRow", render: () => <RoutineRowExample /> };
+export const SpaceRow: Story = { name: "SpaceRow", render: () => <SpaceRowExample /> };
 export const Task: Story = { render: () => <TaskExample /> };
 export const Space: Story = { render: () => <SpaceExample /> };
 export const Pinky: Story = { render: () => <PinkyExample /> };
