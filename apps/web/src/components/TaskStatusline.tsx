@@ -1,7 +1,8 @@
+import { ContextTrigger } from "@/design-system/product/ConversationDock";
 import { AGENT_NAMES } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { useId, useRef, useState, type RefObject } from "react";
-import { ChevronDown, Minimize2 } from "lucide-react";
+import { Minimize2 } from "lucide-react";
 import { contextRemaining, type LimitWindow, type TaskState } from "@palmagent/shared";
 import { useTaskAccountLimits } from "../hooks/useTaskAccountLimits";
 import { AccountLimitDetails, accountLimitGroups, duration, windowState } from "./AccountLimits";
@@ -50,7 +51,7 @@ export function TaskStatusline({ task, compactionLabel, compactReason, onCompact
   return <section aria-label="Session usage" className="w-fit max-w-full min-w-0">
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button ref={triggerRef} variant="ghost" className="h-auto min-h-6 w-full justify-start rounded-2xl border-border bg-background px-2 py-0.5 shadow-xs hover:bg-muted" aria-label="Usage details" aria-describedby={summaryId}>
+        <ContextTrigger ref={triggerRef} aria-label="Usage details" aria-describedby={summaryId}>
           <span id={summaryId} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-xs font-normal text-muted-foreground">
             <span className="flex flex-wrap items-center gap-x-2">
               {task.sessionControl?.accountName && <span className="max-w-full truncate" title="Account fixed for this task">
@@ -71,8 +72,7 @@ export function TaskStatusline({ task, compactionLabel, compactReason, onCompact
               {name} low · Resets in {duration(limit.resetsAt! - now)}
             </span>)}
           </span>
-          <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
-        </Button>
+        </ContextTrigger>
       </SheetTrigger>
       <SheetContent aria-describedby={undefined} onCloseAutoFocus={event => {
         if (compactAfterClose.current) { event.preventDefault(); compactAfterClose.current = false; triggerRef.current?.focus({ preventScroll: true }); onCompact(); }

@@ -1,6 +1,6 @@
 import type { PrRef } from "@palmagent/shared";
 import { ArrowUpRight } from "lucide-react";
-import { useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -34,16 +34,9 @@ function prTone(pr: PrRef): PrTone {
 }
 const topTone = (prs: PrRef[]): PrTone => prs.map(prTone).reduce((a, b) => (b.urgency > a.urgency ? b : a));
 
-// The card/meta indicator for a task's PRs. Renders nothing with no PRs; one PR
-// links straight to GitHub; several show an "N PRs" chip that opens a bottom
-// sheet listing them all. The chip can sit inside the tappable task row, so the
-// trigger (and the single-PR link) stop propagation to keep the row from
-// navigating. The sheet itself is deliberately NOT wrapped in a stop-propagation
-// span — that wrapper swallowed vaul's tap-the-scrim-to-dismiss (the overlay
-// click). Its portaled events still bubble through the React tree to the row, but
-// the row ignores clicks whose target isn't inside it (Inbox's navIfInRow), so
-// dismissing the sheet never navigates the row.
+// The row renders this link or sheet trigger beside its primary action.
 export function PrChip({ prs, subtle = false }: { prs?: PrRef[]; subtle?: boolean }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   if (!prs?.length) return null;
   const tone = topTone(prs);
@@ -58,7 +51,6 @@ export function PrChip({ prs, subtle = false }: { prs?: PrRef[]; subtle?: boolea
         href={pr.url}
         target="_blank"
         rel="noreferrer"
-        onClick={(e) => e.stopPropagation()}
       >
         {dot}
         PR #{pr.number}
@@ -68,27 +60,11 @@ export function PrChip({ prs, subtle = false }: { prs?: PrRef[]; subtle?: boolea
 
   return (
     <>
-      <span
-        role="button"
-        tabIndex={0}
-        aria-label={`${prs.length} pull requests`}
-        className={cn(chipClass, "cursor-pointer")}
-        // Open the sheet without letting the tap reach an enclosing tappable row.
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen(true);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setOpen(true);
-          }
-        }}
-      >
+      <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={`${prs.length} pull requests`} className={chipClass} onClick={() => setOpen(true)}>
         {dot}
         {prs.length} PRs
-      </span>
-      <PrSheet prs={prs} open={open} onOpenChange={setOpen} />
+      </button>
+      <PrSheet prs={prs} open={open} onOpenChange={setOpen} returnFocus={trigger} />
     </>
   );
 }

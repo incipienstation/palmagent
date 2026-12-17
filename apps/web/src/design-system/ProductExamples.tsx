@@ -1,0 +1,201 @@
+import { useRef, useState } from "react";
+import type { PendingMessage, Repo, TaskState, TaskStatus } from "@palmagent/shared";
+import { Ellipsis, Paperclip, Pin, X } from "lucide-react";
+import { NavigationList } from "@/components/NavigationSection";
+import { ComposerAction } from "@/components/ComposerPrimitives";
+import { CodeBlock } from "@/components/CodeBlock";
+import { FileAttachment } from "@/components/FileAttachment";
+import { MessageQueue } from "@/components/MessageQueue";
+import { QuestionCard } from "@/components/QuestionCard";
+import { Button, IconButton } from "@/components/ui/button";
+import { InputGroupAddon } from "@/components/ui/input-group";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { SendShortcutProvider } from "@/SendShortcutProvider";
+import { Choice, Example, Flag } from "./Example";
+import { LoadError, Status } from "./patterns/ViewState";
+import { SessionEntry as Entry, sessionQualifiers } from "./product/SessionEntry";
+import { TaskRow as Row } from "./product/TaskRow";
+import { ComposerField, useComposerLayout } from "./product/ComposerField";
+import { ContextTrigger, ConversationDock as Dock } from "./product/ConversationDock";
+import { Message } from "./product/Message";
+
+const repos = new Map<string, Repo>(["Website", "Documentation"].map(name => [name, {
+  id: name, name, path: "/projects/" + name, vcs: "git", defaultBaseRef: "main", createdAt: 0,
+}]));
+
+function task(id: string, title: string, status: TaskStatus, repoId = "Website"): TaskState {
+  const time = Date.now() - 120000;
+  return { taskId: id, repoId, title, agent: "codex", status, prompt: title, interrupted: false,
+    permission: "default", createdAt: time, updatedAt: time, lastActivityAt: time };
+}
+
+export function TaskRowExample() {
+  const [status, setStatus] = useState<TaskStatus>("awaiting_input");
+  const [compact, setCompact] = useState(true);
+  const [grouped, setGrouped] = useState(false);
+  const [long, setLong] = useState(false);
+  const [pinned, pin] = useState(false);
+  const [result, setResult] = useState("");
+  const row = task("review", long ? "Review how the new navigation behaves on smaller screens with larger text" : "Review search", status);
+  if (pinned) row.pinnedAt = 1;
+  return <Example title="Task row" usage="Keep compact lists on one line. Group headings can carry status. Open a task and manage it through separate controls."
+    controls={<>
+      <Choice label="Status" options={["awaiting_input", "awaiting_approval", "running", "queued", "idle", "failed", "cancelled"]} value={status} change={setStatus} />
+      <Flag label="Compact" value={compact} change={setCompact} />
+      {compact && <Flag label="Grouped by status" value={grouped} change={setGrouped} />}
+      <Flag label="Long title" value={long} change={setLong} />
+    </>}
+    code={'<TaskRow task={task} space={space} compact={compact}\n  onOpen={open} actions={menu} />'}
+    properties={{ compact: "Use a single line on mobile.", groupedByStatus: "Omit a repeated attention badge.", related: "Optional desktop link beside the open button.", actions: "Keep the menu independently focusable." }}>
+    <div className="-mx-4"><Row task={row} compact={compact} groupedByStatus={grouped} space={row.repoId} onOpen={() => setResult("Opened " + row.title)}
+      actions={<DropdownMenu>
+        <DropdownMenuTrigger asChild><IconButton aria-label="Task actions"><Ellipsis /></IconButton></DropdownMenuTrigger>
+        <DropdownMenuContent><DropdownMenuItem onSelect={() => { pin(!pinned); setResult(pinned ? "Unpinned" : "Pinned"); }}>
+          <Pin />{pinned ? "Unpin" : "Pin"}
+        </DropdownMenuItem></DropdownMenuContent>
+      </DropdownMenu>} /></div>
+    {result && <output className="text-sm wrap-anywhere">{result}</output>}
+  </Example>;
+}
+
+export function SessionEntryExample() {
+  const [drawer, setDrawer] = useState(false);
+  const [active, setActive] = useState("notes");
+  const tasks = [task("notes", "Review search", "awaiting_input"), task("docs", "Review search", "running", "Documentation"),
+    task("build", "Check release build", "failed"), task("test", "Test keyboard navigation on narrow screens", "queued")];
+  const details = sessionQualifiers(tasks, repos);
+  return <Example title="Session entry" usage="Move focus with the arrow keys. Activate a session with Enter. Matching titles show the shortest distinguishing detail."
+    controls={<Flag label="Mobile drawer" value={drawer} change={setDrawer} />}
+    code={'<NavigationList>\n  <SessionEntry task={task} current={selected}\n    description={detail} onClick={open} />\n</NavigationList>'}
+    properties={{ current: "Expose the active page independently of focus.", drawer: "Keep attention icons in the mobile drawer.", pinnedGroup: "Use the dedicated pin group and reorder controls.", repos: "Include the project in the accessible description." }}>
+    <NavigationList density={drawer ? "comfortable" : "compact"}>
+      {tasks.map(item => <Entry key={item.taskId} task={item} repos={repos} current={active === item.taskId}
+        description={details.get(item.taskId)} drawer={drawer} onClick={() => setActive(item.taskId)} />)}
+    </NavigationList>
+  </Example>;
+}
+
+type Mode = "Task" | "New task" | "Pinky" | "Side chat";
+type Action = "Send" | "Stop" | "Queue" | "Sending";
+
+export function PreviewComposer({ mode, draft, change, send, action = "Send", stop }: {
+  mode: Mode; draft: string; change(value: string): void; send(text: string): void; action?: Action; stop?(): void;
+}) {
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const [file, setFile] = useState(false);
+  const attached = file && mode !== "Side chat";
+  const busy = action === "Sending";
+  const hasDraft = !!draft.trim() || attached;
+  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: attached, allowInline: mode === "Pinky" });
+  const disabled = !hasDraft || busy || action === "Stop";
+  const submit = () => {
+    if (disabled) return;
+    send([draft.trim(), attached && "notes.txt"].filter(Boolean).join(" · "));
+    change("");
+    setFile(false);
+  };
+  const placeholder = { Task: "Message…", "New task": "Start a task…", Pinky: "Message Pinky…", "Side chat": "Ask a side question…" };
+  return <SendShortcutProvider>
+    <ComposerField layout={layout} pending={busy} aria-label="Message composer"
+      input={{ textarea, value: draft, "aria-label": "Message", placeholder: placeholder[mode],
+        onChange: e => change(e.target.value), cannotSend: disabled, disabled: busy, onSend: submit }}
+      leading={mode !== "Side chat" && <IconButton aria-label="Attach sample file" disabled={busy} aria-pressed={attached}
+        onClick={() => setFile(!file)}><Paperclip /></IconButton>}
+      actions={action === "Stop" ? <ComposerAction stop aria-label="Stop" onClick={stop} /> :
+        <ComposerAction aria-label={action} queue={action === "Queue"} busy={busy} disabled={disabled} onClick={submit} />}>
+      {attached && <InputGroupAddon align="block-start" className="px-3">
+        <span className="min-w-0 truncate">notes.txt</span>
+        <IconButton aria-label="Remove attachment" disabled={busy} onClick={() => setFile(false)}><X /></IconButton>
+      </InputGroupAddon>}
+    </ComposerField>
+  </SendShortcutProvider>;
+}
+
+export function ComposerExample() {
+  const [mode, setMode] = useState<Mode>("Task");
+  const [action, setAction] = useState<Action>("Send");
+  const [draft, change] = useState("");
+  const [result, setResult] = useState("");
+  return <Example title="Composer" usage="Type a draft, attach a sample file or try a different action. This editor only updates the preview."
+    controls={<><Choice label="Conversation" options={["Task", "New task", "Pinky", "Side chat"]} value={mode} change={setMode} />
+      <Choice label="Action" options={["Send", "Queue", "Sending", "Stop"]} value={action} change={setAction} /></>}
+    code={'<ComposerField layout={layout} input={editor}\n  leading={attachments} actions={send} />'}
+    properties={{ layout: "Use useComposerLayout for focus and expansion.", input: "Pass a persistent textarea ref and a controlled draft.", leading: "Optional attachment controls.", actions: "Send, queue, stop or save an edit." }}>
+    {result && <output className="text-sm wrap-anywhere">{result}</output>}
+    <PreviewComposer mode={mode} action={action} draft={draft} change={change}
+      send={text => setResult((action === "Queue" ? "Queued " : "Sent ") + text)}
+      stop={() => { setAction("Send"); setResult("Stopped"); }} />
+  </Example>;
+}
+
+export function MessageExample() {
+  const [attachment, showAttachment] = useState(true);
+  const [code, showCode] = useState(true);
+  const [long, setLong] = useState(false);
+  const [draft, setDraft] = useState(false);
+  return <Example title="Message" usage="Group the author’s text with its attachments. Keep code controls and follow-up actions reachable without widening the transcript."
+    controls={<><Flag label="Attachment" value={attachment} change={showAttachment} /><Flag label="Code" value={code} change={showCode} />
+      <Flag label="Long filename" value={long} change={setLong} /></>}
+    code={'<Message author="user" attachments={files}>{caption}</Message>\n<Message author="assistant" actions={actions}>{response}</Message>'}
+    properties={{ author: "Controls alignment and spacing.", attachments: "Resolved file, image or video previews.", photosOnly: "Use a gallery outside the caption bubble.", actions: "Optional actions below a response." }}>
+    <div className="min-w-0">
+      <Message author="user" attachments={attachment ? [<FileAttachment key="notes" name={long ? "navigation-accessibility-review-and-release-notes.txt" : "notes.txt"} size={2304} />] : undefined}>
+        How should we name the selected page?
+      </Message>
+      <Message author="assistant" actions={<Button className="self-start" size="sm" variant="ghost" onClick={() => setDraft(true)}>Add to draft</Button>}>
+        Use the visible page title.
+        {code && <CodeBlock language="ts" filename="page.ts" source={'const title = selectedPage.title.trim() || "Untitled page";'} />}
+      </Message>
+      {draft && <Message author="user" meta="Draft">Use the visible page title.</Message>}
+    </div>
+  </Example>;
+}
+
+const queued: PendingMessage = { id: "review", version: 1, mode: "queue", text: "Check the mobile layout", status: "queued" };
+
+export function DockExample() {
+  const [draft, change] = useState("");
+  const [error, setError] = useState(false);
+  const [question, ask] = useState(false);
+  const [queuedVisible, showQueue] = useState(true);
+  const [replying, reply] = useState(false);
+  const [usage, showUsage] = useState(false);
+  const [result, setResult] = useState("");
+  return <Example title="Conversation dock" usage="Questions reserve space in the layout. The queue stays above context. A reply temporarily replaces the queue while the draft stays mounted."
+    controls={<>
+      <Flag label="Retry notice" value={error} change={setError} />
+      <Flag label="Question" value={question} change={ask} />
+      <Flag label="Queued message" value={queuedVisible} change={showQueue} />
+      <Flag label="Pinky reply" value={replying} change={reply} />
+    </>}
+    code={'<ConversationDock floating={!question} feedback={notice}\n  interaction={question} queue={queue} context={usage} reply={reply}>\n  {composer}\n</ConversationDock>'}
+    properties={{ floating: "Measure the bottom inset for a live conversation.", feedback: "Surface failures and delivery status.", interaction: "Keep a blocking question above the queue.", context: "Show usage or the new task destination next to the editor.", reply: "Temporarily replace the queue with the reply target." }}>
+    <div className="-mx-3 flex min-w-0 flex-col">
+      <div className="px-3 pb-[calc(1rem+var(--dock-bottom,0px))]">
+        <Message author="assistant">Which screens should we review?</Message>
+        {result && <Status>{result}</Status>}
+      </div>
+      <Dock floating={!question}
+        feedback={error && <LoadError busy={false} onRetry={() => setError(false)}>Couldn’t send the last message.</LoadError>}
+        interaction={question && <QuestionCard checkpointKey="preview" busy={false}
+          questions={[{ question: "Choose a screen", options: [{ label: "Tasks" }, { label: "Spaces" }] }]}
+          onSubmit={(answers, skip) => { ask(false); setResult(skip ? "Skipped" : answers[0].selected.join(", ")); }} />}
+        queue={queuedVisible && <MessageQueue queue={{ messages: [queued], runId: null, paused: false, revision: 1 }}
+          disabled={false} resumeDisabled={false} onResume={() => {}}
+          onDelete={() => showQueue(false)} onSend={message => { showQueue(false); setResult(message.text); }}
+          onEdit={message => { showQueue(false); change([draft, message.text].filter(Boolean).join("\n")); }} />}
+        context={!replying && <section className="w-fit max-w-full" aria-label="Session usage">
+          <ContextTrigger aria-label="Usage details" aria-expanded={usage} onClick={() => showUsage(!usage)}>
+            <span className="whitespace-normal text-left text-xs font-normal text-muted-foreground">{usage ? "18,000 of 100,000 tokens used" : "Context 82% left"}</span>
+          </ContextTrigger>
+        </section>}
+        reply={replying && <div className="flex min-w-0 items-center gap-2 px-2">
+          <span className="min-w-0 flex-1 truncate text-sm">Which screens should we review?</span>
+          <IconButton aria-label="Cancel reply" onClick={() => reply(false)}><X /></IconButton>
+        </div>}>
+        <PreviewComposer mode={replying ? "Pinky" : "Task"} draft={draft} change={change}
+          send={text => { setResult(text); reply(false); }} />
+      </Dock>
+    </div>
+  </Example>;
+}

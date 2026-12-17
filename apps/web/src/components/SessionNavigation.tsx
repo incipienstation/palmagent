@@ -2,15 +2,14 @@ import { ListState, Status } from "@/design-system/patterns/ViewState";
 import { DetailList } from "@/design-system/patterns/DetailList";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
-import { Pin, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useActionState } from "../action-state";
 import { openAllTasks, sessionQueryKey } from "../session-search";
 import { useListPosition } from "../hooks/useListPosition";
-import { compareTasks, matchesTask, needsResponse } from "../lib/task-order";
-import { sessionDescription, sessionQualifiers, SessionIcon } from "./SessionIcon";
-import { TaskTitle } from "./TaskTitle";
+import { compareTasks, matchesTask } from "../lib/task-order";
+import { SessionEntry, sessionQualifiers } from "@/design-system/product/SessionEntry";
 import { navigate } from "../router";
-import { NavigationEntry, NavigationSection } from "./NavigationSection";
+import { NavigationSection } from "./NavigationSection";
 import { SearchField } from "./SearchField";
 import { PinnedNavigation } from "./PinnedNavigation";
 import { Button } from "./ui/button";
@@ -86,12 +85,9 @@ function SessionRows({ attention, pinned, recent, activeId, repos, loading, onNa
   const visible = matches.slice(0, limit);
   const selected = activeId && !needle && !drawer ? recent.find(task => task.taskId === activeId) : undefined;
   const entries = (tasks: TaskState[]) => tasks.map(task => (
-    <NavigationEntry key={task.taskId} current={task.taskId === activeId} description={details.get(task.taskId)}
-      start={(!drawer || needsResponse(task)) && <SessionIcon task={task} />}
-      end={task.pinnedAt !== undefined && <Pin className="size-3.5 text-muted-foreground" aria-hidden />}
-      {...sessionDescription(task, repos)} onClick={event => onNavigate(task.taskId, event.detail === 0)}>
-      <TaskTitle task={task} />
-    </NavigationEntry>
+    <SessionEntry key={task.taskId} task={task} repos={repos} drawer={drawer}
+      current={task.taskId === activeId} description={details.get(task.taskId)}
+      onClick={event => onNavigate(task.taskId, event.detail === 0)} />
   ));
   return <>
     {needle ? <NavigationSection title="Results">{entries(visible)}</NavigationSection> : <>

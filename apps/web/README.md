@@ -411,7 +411,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.4 catalog
+## PDS 0.5 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -427,8 +427,12 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   [floating controls](https://pds.palmagent.dev/?path=/story/pds-patterns--floating-controls),
   [overlays](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay) and
   [feedback](https://pds.palmagent.dev/?path=/story/pds-patterns--feedback).
-- **Product** uses local sample data for [Task](https://pds.palmagent.dev/?path=/story/pds-product--task),
-  Space, Pinky and Routine examples.
+- **Product** uses local sample data. Try a [task row](https://pds.palmagent.dev/?path=/story/pds-product--task-row),
+  [session entry](https://pds.palmagent.dev/?path=/story/pds-product--session-entry),
+  [composer](https://pds.palmagent.dev/?path=/story/pds-product--composer),
+  [message](https://pds.palmagent.dev/?path=/story/pds-product--message) or
+  [conversation dock](https://pds.palmagent.dev/?path=/story/pds-product--conversation-dock).
+  Task, Space, Pinky and Routine examples show how related controls fit together.
 
 Register new pages in [the catalog](.storybook/catalog.ts) in sidebar order.
 The static build fails if a registered page is missing.
@@ -514,6 +518,24 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
 - Place dialog and sheet actions in their footer after the scrolling body.
   Use a toast for brief confirmation, a status for pending work and an inline
   alert for a failure the user needs to resolve.
+
+### Product components
+
+Use the [product components](src/design-system/product) in both screens and
+interactive examples. Keep network requests, drafts and mutations in the caller.
+
+- Use `TaskRow` for task lists and `SessionEntry` for navigation. Keep the
+  open action, related links and menu independently focusable. When a group
+  heading conveys status, omit the repeated badge.
+- Use `ComposerField` and `useComposerLayout` for task, new task, Pinky and
+  side chat input. Keep the textarea mounted as controls and line count change
+  to preserve focus, selection and ongoing IME composition.
+- Let `ConversationDock` order feedback, questions, queued messages, context
+  and the editor. A reply replaces the queue until dismissed or sent.
+  Keep approvals with the relevant transcript item. Measure the transparent
+  floating dock for scroll clearance. Keep blocking interactions in page flow.
+- Use `Message` for author layout, attachments and actions. Resolve media
+  and supply rendered text or code from the caller.
 
 ### Controls and forms
 

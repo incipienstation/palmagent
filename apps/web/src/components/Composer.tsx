@@ -1,13 +1,15 @@
 import { AGENT_NAMES, PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { VoiceWaveform } from "./VoiceWaveform";
-import { ComposerAction, ComposerInput, ComposerSurface } from "./ComposerPrimitives";
+import { ComposerAction } from "./ComposerPrimitives";
+import { ComposerField, useComposerLayout } from "@/design-system/product/ComposerField";
 import { usePinkyLanguage } from "../pinky-language";
 import { useVoiceInput } from "../use-voice-input";
 import { Alert } from "./ui/alert";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Loader2, Mic, Square } from "lucide-react";
-import { SkillChips, SkillMenu, SkillTrigger, useSkillPicker } from "./SkillPicker";
+import { SkillChips } from "./SkillChips";
+import { SkillMenu, SkillTrigger, useSkillPicker } from "./SkillPicker";
 import { Popover, PopoverAnchor } from "./ui/popover";
 import type { SkillContext, SkillSelection } from "@palmagent/shared";
 import { DEFAULT_OPTION } from "../api";
@@ -53,13 +55,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   const ko = compact && language === "ko";
   const [configure, setConfigure] = useUpdateState(`composer:${id}:configure`, false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [focused, setFocused] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    // Removing a focused action (Send becoming Stop, for example) does not
-    // dispatch blur in every browser. Reconcile after DOM updates as well.
-    if (focused && !textarea.current?.closest(".composer")?.contains(document.activeElement)) setFocused(false);
-  });
   const context: SkillContext | undefined = target && (target.taskId ? { taskId: target.taskId } : { ...target, agent: settings.agent });
   const skillContext = settings.agent === "antigravity" || context?.repoId === PINKY_WORKSPACE_ID ? undefined : context;
   const composing = useRef(false);
@@ -75,9 +71,10 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   const compactVoice = voice.active && !hasDraft;
   const cannotSend = voice.active || disabled || busy || sendDisabled || attachments.preparing || !hasDraft;
   const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || (!compact && menuOpen) || attachments.preparing;
-  const inlineComposer = compact && !needsToolbar && !skills?.length && !attachments.images.length
-    && (!hasDraft || CSS.supports("field-sizing", "content"));
-  const expanded = !inlineComposer && (hasDraft || focused || needsToolbar);
+  const layout = useComposerLayout(textarea, {
+    hasDraft, forceExpanded: needsToolbar,
+    allowInline: compact && !skills?.length && !attachments.images.length,
+  });
   const model = settings.model === DEFAULT_OPTION
     ? defaultModelLabel ?? AGENT_NAMES[settings.agent]
     : modelChoices(catalog, settings.model).find((m) => m.value === settings.model)?.label ?? settings.model;
@@ -87,53 +84,32 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     ? (ko ? "음성 입력 중지" : "Stop voice input")
     : (ko ? "음성 입력 시작" : "Start voice input");
 
-  return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerSurface aria-label={ko ? "메시지 입력창" : "Message composer"} data-expanded={expanded} data-inline-compose={inlineComposer || undefined}
+  return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerField
+    aria-label={ko ? "메시지 입력창" : "Message composer"} layout={layout} pending={busy || stopping}
     data-voice="true" data-voice-active={voice.active}
-    onFocusCapture={event => {
-      // React also bubbles focus from portalled menus outside this surface.
-      if (event.currentTarget.contains(event.target)) setFocused(true);
+    input={{
+      textarea, composing, hidden: compactVoice, id, "aria-label": label, value, placeholder, disabled: disabled || busy,
+      cannotSend, onSend, submitOnEnter: !controls,
+      onChange: e => { onChange(e.target.value); picker.cursor(e.target, true); }, onPaste: attachments.onPaste,
+      onSelect: e => picker.cursor(e.currentTarget),
+      "aria-autocomplete": skillContext ? "list" : undefined, "aria-controls": picker.open ? picker.id : undefined,
+      "aria-haspopup": skillContext ? "listbox" : undefined,
+      "aria-activedescendant": picker.open && picker.matches.length && !picker.loading ? `${picker.id}-${picker.selected}` : undefined,
+      onKeyDown: event => { if (!event.defaultPrevented) picker.keyDown(event); },
     }}
-    onBlurCapture={event => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
-    }}
-    pending={busy || stopping}>
-    <ComposerInput textarea={textarea} composing={composing} expanded={expanded} hidden={compactVoice}
-      id={id} aria-label={label} value={value} placeholder={placeholder} disabled={disabled || busy}
-      cannotSend={cannotSend} onSend={onSend} submitOnEnter={!controls}
-      onChange={e => { onChange(e.target.value); picker.cursor(e.target, true); }} onPaste={attachments.onPaste}
-      onSelect={e => picker.cursor(e.currentTarget)}
-      aria-autocomplete={skillContext ? "list" : undefined} aria-controls={picker.open ? picker.id : undefined}
-      aria-haspopup={skillContext ? "listbox" : undefined}
-      aria-activedescendant={picker.open && picker.matches.length && !picker.loading ? `${picker.id}-${picker.selected}` : undefined}
-      onKeyDown={event => { if (!event.defaultPrevented) picker.keyDown(event); }}
-    />
-    {(voice.state === "recording" || voice.state === "stopping") && <span role="status" className="sr-only">{voice.state === "stopping" ? (ko ? "음성 변환 마무리 중…" : "Finishing transcription…") : (ko ? "녹음 중…" : "Recording…")}</span>}
-    {voice.error && <InputGroupAddon align="block-start" className="px-3">
-      <Alert variant="destructive">{voice.error}</Alert>
-    </InputGroupAddon>}
-    {!!skills?.length && <InputGroupAddon align="block-start" className="px-3 pt-2">
-      <SkillChips skills={skills} disabled={disabled || busy} onRemove={onSkillsChange && (() => {
-        onSkillsChange([]);
-        textarea.current?.focus();
-      })} />
-    </InputGroupAddon>}
-    {header && <InputGroupAddon align="block-start" className="px-3">{header}</InputGroupAddon>}
-    {attachments.images.length > 0 && <InputGroupAddon align="block-start" className="px-3 pt-2">
-      <AttachmentTray language={compact ? language : undefined} images={attachments.images} disabled={busy} onRemove={attachments.remove} />
-    </InputGroupAddon>}
-    <InputGroupAddon align="inline-start" className="composer-toolbar order-2 shrink-0">
+    leading={<>
       <AttachmentMenu language={compact ? language : undefined} open={menuOpen} onOpenChange={setMenuOpen} disabled={disabled || busy || attachments.preparing}
         preparing={attachments.preparing} onAdd={(files) => void attachments.addFiles(files)}
         voiceActive={voice.active} onCancelVoice={voice.cancel} />
-      {!voice.active && skillContext && onSkillsChange && <span className="composer-skill" inert={!expanded}>
+      {!voice.active && skillContext && onSkillsChange && <span className="composer-skill" inert={!layout.expanded}>
         <SkillTrigger onClick={picker.trigger} disabled={disabled || busy} open={picker.open} />
       </span>}
-    </InputGroupAddon>
-    <InputGroupAddon align="inline-end" className="composer-toolbar composer-actions min-w-0 flex-1 justify-end gap-1">
+    </>}
+    actions={<>
       {voice.state === "starting" && <span role="status" className="mr-auto text-xs text-muted-foreground"><Pending>{ko ? "마이크 여는 중…" : "Opening microphone"}</Pending></span>}
       {(voice.state === "recording" || voice.state === "stopping") && <VoiceWaveform levels={voice.meter} />}
       <Sheet open={configure && !settingsReadOnly} onOpenChange={setConfigure} repositionInputs={false} autoFocus>
-        {!compact && !voice.active && <span className="composer-settings min-w-0" inert={!expanded}><SheetTrigger asChild>
+        {!compact && !voice.active && <span className="composer-settings min-w-0" inert={!layout.expanded}><SheetTrigger asChild>
           <Button type="button" variant="ghost"
             disabled={disabled || busy || !!settingsReadOnly}
             aria-label={settingsReadOnly ? "Current task settings" : "Configure task settings"}
@@ -175,6 +151,20 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
       {controls ? <fieldset disabled={voice.active} className="min-w-0 shrink-0 disabled:opacity-40">{controls}</fieldset> : !onStop &&
         <ComposerAction type={onSend ? "button" : "submit"} onClick={onSend} aria-label={action} title={action}
           disabled={cannotSend} busy={busy} />}
-    </InputGroupAddon>
-  </ComposerSurface></PopoverAnchor><SkillMenu picker={picker} textarea={textarea} /></Popover>;
+    </>}>
+    {(voice.state === "recording" || voice.state === "stopping") && <span role="status" className="sr-only">{voice.state === "stopping" ? (ko ? "음성 변환 마무리 중…" : "Finishing transcription…") : (ko ? "녹음 중…" : "Recording…")}</span>}
+    {voice.error && <InputGroupAddon align="block-start" className="px-3">
+      <Alert variant="destructive">{voice.error}</Alert>
+    </InputGroupAddon>}
+    {!!skills?.length && <InputGroupAddon align="block-start" className="px-3 pt-2">
+      <SkillChips skills={skills} disabled={disabled || busy} onRemove={onSkillsChange && (() => {
+        onSkillsChange([]);
+        textarea.current?.focus();
+      })} />
+    </InputGroupAddon>}
+    {header && <InputGroupAddon align="block-start" className="px-3">{header}</InputGroupAddon>}
+    {attachments.images.length > 0 && <InputGroupAddon align="block-start" className="px-3 pt-2">
+      <AttachmentTray language={compact ? language : undefined} images={attachments.images} disabled={busy} onRemove={attachments.remove} />
+    </InputGroupAddon>}
+  </ComposerField></PopoverAnchor><SkillMenu picker={picker} textarea={textarea} /></Popover>;
 }

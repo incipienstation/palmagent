@@ -21,13 +21,13 @@ test.describe("inbox", () => {
 
   test("status filters work across Spaces and restore on Back", async ({ page }) => {
     const group = page.getByRole("region", { name: "sample-app tasks", exact: true });
-    await filterStatus(page, "Needs answer");
+    await filterStatus(page, "Needs input");
     const attention = page.getByRole("region", { name: "Needs input", exact: true });
     await expect(attention.getByText("Scaffold a new settings screen", { exact: true })).toBeVisible();
     await expect(page.getByTestId("inbox-content").getByRole("button", { name: /^Actions for / })).toHaveCount(tasks.filter(task => task.status === "awaiting_input").length);
     await attention.getByRole("button", { name: /Scaffold a new settings screen/ }).first().click();
     await page.goBack();
-    await expect(page.getByRole("button", { name: "Clear status filter" })).toContainText("Needs answer");
+    await expect(page.getByRole("button", { name: "Clear status filter" })).toContainText("Needs input");
     await filterStatus(page, "Needs approval");
     await expect(page.getByTestId("inbox-content").getByRole("button", { name: /^Actions for / })).toHaveCount(tasks.filter(task => task.status === "awaiting_approval").length);
     await page.getByRole("button", { name: "Clear status filter" }).click();
@@ -224,7 +224,7 @@ test("one filter entry keeps zero-result statuses keyboard reachable", async ({ 
   await select.focus();
   await select.press("ArrowDown");
   await expect(page.getByRole("option", { name: "Needs approval", exact: true })).toBeVisible();
-  await page.getByRole("option", { name: "Needs answer", exact: true }).click();
+  await page.getByRole("option", { name: "Needs input", exact: true }).click();
   await sheet.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByText("No tasks match these filters", { exact: true })).toBeVisible();
   await expect(page.getByText("0 tasks found", { exact: true })).toBeVisible();

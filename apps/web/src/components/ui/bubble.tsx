@@ -73,7 +73,7 @@ function BubbleContent({
     <Comp
       data-slot="bubble-content"
       className={cn(
-        "w-fit max-w-full min-w-0 overflow-hidden rounded-3xl border border-transparent px-4 py-3 text-[15px] leading-relaxed wrap-break-word group-data-[align=end]/bubble:self-end [button]:text-left [button,a]:transition-colors [button,a]:outline-none [button,a]:focus-visible:control-focus",
+        "w-fit max-w-full min-w-0 overflow-hidden rounded-3xl border border-transparent px-4 py-3 wrap-break-word group-data-[align=end]/bubble:self-end [button]:text-left [button,a]:transition-colors [button,a]:outline-none [button,a]:focus-visible:control-focus",
         className
       )}
       {...props}

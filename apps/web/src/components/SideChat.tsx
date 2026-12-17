@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { ArrowLeft, MoreVertical, Plus } from "lucide-react";
 import type { TaskState } from "@palmagent/shared";
 import type { useSideChat } from "../hooks/useSideChat";
 import { useBlockNavigationGestures } from "../NavigationGestureProvider";
-import { useFloatingDock } from "../hooks/useFloatingDock";
+import { ConversationDock } from "@/design-system/product/ConversationDock";
 import { useBackLayer } from "../hooks/useBackLayer";
 import { Button } from "./ui/button";
 import { Alert } from "./ui/alert";
 import { Badge } from "./ui/badge";
 import { ScrollArea } from "./ui/scroll-area";
-import { InputGroupAddon } from "./ui/input-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { ImageTaskContext } from "./ImagePreview";
 import { AssistantMessage, UserBubble } from "./ChatMessage";
-import { ComposerAction, ComposerInput, ComposerSurface } from "./ComposerPrimitives";
+import { ComposerAction } from "./ComposerPrimitives";
+import { ComposerField, useComposerLayout } from "@/design-system/product/ComposerField";
 import { WorkingLabel } from "./WorkingLabel";
 
 export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
@@ -22,11 +22,7 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
   const { snapshot, draft, setDraft, busy } = side;
   const input = useRef<HTMLTextAreaElement>(null), viewport = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
-  const [focused, setFocused] = useState(false);
-  const expanded = !!draft.trim() || focused;
-  useLayoutEffect(() => {
-    if (focused && !input.current?.closest(".composer")?.contains(document.activeElement)) setFocused(false);
-  });
+  const layout = useComposerLayout(input, { hasDraft: !!draft.trim() });
   useBackLayer(side.open, onClose);
   useBlockNavigationGestures(side.open);
   useEffect(() => {
@@ -42,7 +38,6 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
   const lastMessage = snapshot?.messages.at(-1);
   const streamingText = lastMessage?.role === "assistant" && !!lastMessage.text;
   const ended = snapshot?.status === "ended";
-  const dock = useFloatingDock(side.open && !ended && snapshot ? "bottom" : null, follow);
   const ready = snapshot?.status === "idle";
   const cannotSend = !ready || busy || !draft.trim() || task.status === "archived" || task.status === "cancelled";
   const send = () => { stick.current = true; void side.send(); };
@@ -84,25 +79,23 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
         </AssistantMessage>)}</ImageTaskContext.Provider>
       {running && !streamingText && <WorkingLabel />}
     </ScrollArea>
-    <footer ref={dock} className="floating-dock flex-col gap-2 p-3 pb-[calc(12px+var(--safe-bottom))]">
+    <ConversationDock side floating={!!(side.open && !ended && snapshot)} onResize={follow} feedback={<>
       {(side.error || snapshot?.error) && <Alert variant="destructive">{side.error ?? snapshot?.error}</Alert>}
       {ended && <div className="flex items-center justify-between gap-2">
         <p role="status" className="text-sm text-muted-foreground">Side chat ended</p>
         <Button variant="outline" disabled={busy || closed} onClick={() => void side.restart()}>New side chat</Button>
       </div>}
       {!snapshot && !busy && <Button variant="outline" disabled={closed} onClick={() => void side.restart()}>Retry connection</Button>}
-      <ComposerSurface aria-label="Side message composer" data-expanded={expanded} data-leading-control="false" pending={busy}
-        onFocusCapture={event => { if (event.currentTarget.contains(event.target)) setFocused(true); }}
-        onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
-        <ComposerInput textarea={input} id={`side-question-${task.taskId}`} expanded={expanded} aria-label="Side question" value={draft}
-          onChange={event => setDraft(event.target.value)} maxLength={16000}
-          placeholder={busy && !snapshot ? "Opening side chat…" : "Ask a side question…"}
-          cannotSend={cannotSend} onSend={send} />
-        <InputGroupAddon align="inline-end" className="composer-toolbar composer-actions min-w-0 basis-full justify-end gap-1">
-          {running ? <ComposerAction stop aria-label="Stop side response" disabled={busy} onClick={() => void side.stop()} /> :
-            <ComposerAction aria-label="Send side question" disabled={cannotSend} busy={busy} onClick={send} />}
-        </InputGroupAddon>
-      </ComposerSurface>
-    </footer>
+    </>}>
+      <ComposerField aria-label="Side message composer" layout={layout} pending={busy}
+        input={{
+          textarea: input, id: `side-question-${task.taskId}`, "aria-label": "Side question", value: draft,
+          onChange: event => setDraft(event.target.value), maxLength: 16000,
+          placeholder: busy && !snapshot ? "Opening side chat…" : "Ask a side question…",
+          cannotSend, onSend: send,
+        }}
+        actions={running ? <ComposerAction stop aria-label="Stop side response" disabled={busy} onClick={() => void side.stop()} /> :
+          <ComposerAction aria-label="Send side question" disabled={cannotSend} busy={busy} onClick={send} />} />
+    </ConversationDock>
   </aside>;
 }

@@ -28,7 +28,7 @@ export function statusLabel(status: TaskStatus, interrupted?: boolean, control?:
   }
   switch (status) {
     case "awaiting_input":
-      return "Needs answer";
+      return "Needs input";
     case "awaiting_approval":
       return "Needs approval";
     case "running":

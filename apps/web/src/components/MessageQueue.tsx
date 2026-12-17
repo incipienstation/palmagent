@@ -1,6 +1,6 @@
 import { Ellipsis, List } from "lucide-react";
 import { Pending } from "@/components/ui/spinner";
-import { SkillChips } from "./SkillPicker";
+import { SkillChips } from "./SkillChips";
 import { useState } from "react";
 import { messageCaption, type MessageQueue as Queue, type PendingMessage } from "@palmagent/shared";
 import { ScrollArea } from "./ui/scroll-area";
