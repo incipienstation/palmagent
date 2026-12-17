@@ -99,7 +99,7 @@ an uncertain delivery result is not automatically resent: a provider write and a
 SQLite receipt cannot be committed atomically. The product message queue already
 holds uncertain delivery for review.
 
-Claude and Codex input requests appear as **Needs answer**. Sending an answer
+Claude and Codex input requests appear as **Needs input**. Sending an answer
 keeps the question visible until the execution host confirms the provider write.
 A rejected answer retains the question and permits an explicit retry; an uncertain
 delivery cannot be resent automatically or through a duplicate submission.

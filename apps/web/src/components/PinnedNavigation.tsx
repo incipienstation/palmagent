@@ -1,9 +1,8 @@
-import { NavigationEntry, NavigationSection } from "./NavigationSection";
-import { sessionDescription, SessionIcon } from "./SessionIcon";
-import { TaskTitle } from "./TaskTitle";
+import { NavigationSection } from "./NavigationSection";
+import { SessionEntry } from "@/design-system/product/SessionEntry";
 import { useRef, useState, type DragEvent } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
-import { ArrowDown, ArrowUp, GripVertical, MoreVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, MoreVertical } from "lucide-react";
 import { taskTitle } from "../lib/task-title";
 import { cn } from "../lib/utils";
 import { moveTaskPin, useTaskMutations } from "../task-mutations";
@@ -54,10 +53,8 @@ export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activ
         clearDrag();
         void move(id, target);
       }}>
-      <NavigationEntry current={activeId === task.taskId} description={details.get(task.taskId)}
-        start={drawer ? <GripVertical /> : <SessionIcon task={task} />}
+      <SessionEntry task={task} repos={repos} drawer={drawer} pinnedGroup current={activeId === task.taskId} description={details.get(task.taskId)}
         className={cn("flex-1", tasks.length > 1 && "cursor-grab")}
-        {...sessionDescription(task, repos, tasks.length > 1)}
         draggable={tasks.length > 1 && !busy}
         onDragStart={event => {
           dragging.current = task.taskId;
@@ -65,9 +62,7 @@ export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activ
           event.dataTransfer.setData("text/plain", task.taskId);
         }}
         onDragEnd={clearDrag}
-        onClick={event => onNavigate(task.taskId, event.detail === 0)}>
-        <TaskTitle task={task} />
-      </NavigationEntry>
+        onClick={event => onNavigate(task.taskId, event.detail === 0)} />
       {tasks.length > 1 && <DropdownMenu open={menuTaskId === task.taskId} onOpenChange={open => {
         setMenuTaskId(current => open ? task.taskId : current === task.taskId ? null : current);
       }}>

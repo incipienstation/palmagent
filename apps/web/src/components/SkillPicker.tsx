@@ -1,16 +1,14 @@
 import { Pending } from "@/components/ui/spinner";
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction, type KeyboardEvent, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Square, X } from "lucide-react";
+import { SkillIcon } from "./SkillChips";
+import { Square } from "lucide-react";
 import { SelectedSkillsSchema, type AvailableSkill, type SkillContext, type SkillSelection } from "@palmagent/shared";
 import { skillsQueryOptions } from "../client-queries";
 import { useDraft } from "../hooks/useDraft";
 import { ScrollArea } from "./ui/scroll-area";
 import { Button } from "./ui/button";
-import { ButtonGroup, ButtonGroupText } from "./ui/button-group";
-import { Badge } from "./ui/badge";
 import { PopoverContent } from "./ui/popover";
-import palmIcon from "../assets/palm.svg?inline";
 
 function parseSkillDraft(raw: string): SkillSelection[] {
   try { return SelectedSkillsSchema.parse(JSON.parse(raw || "[]")) ?? []; } catch { return []; }
@@ -21,33 +19,6 @@ export function useSkillDraft(key: string): [SkillSelection[], Dispatch<SetState
     const values = typeof next === "function" ? next(parseSkillDraft(current)) : next;
     return values.length ? JSON.stringify(values) : "";
   })];
-}
-
-function SkillIcon({ skill }: { skill: SkillSelection }) {
-  return skill.pluginId?.split("@")[0] === "palmagent"
-    ? <span data-icon="inline-start" role="img" aria-label="Palmagent plugin" className="size-4 shrink-0 bg-primary"
-        style={{ mask: `url("${palmIcon}") center / contain no-repeat` }} />
-    : <BookOpen data-icon="inline-start" className="shrink-0" aria-hidden />;
-}
-export function SkillChips({ skills, onRemove, disabled }: { skills?: SkillSelection[]; onRemove?: () => void; disabled?: boolean }) {
-  if (!skills?.length) return null;
-  return <div role="group" aria-label="Selected skills" className="flex min-w-0 max-w-full flex-wrap gap-1">
-    {skills.map(skill => {
-      const title = `${skill.source} · ${skill.name}`;
-      const label = <><SkillIcon skill={skill} /><span className="truncate">{skill.name}</span></>;
-      return onRemove ? (
-        <ButtonGroup key={skill.id} aria-label={skill.name} className="min-w-0 max-w-full">
-          <ButtonGroupText className="min-w-0" title={title}>{label}</ButtonGroupText>
-          <Button type="button" variant="outline" size="icon-sm" disabled={disabled}
-            aria-label={`Remove ${skill.name} skill`} onClick={onRemove}>
-            <X aria-hidden />
-          </Button>
-        </ButtonGroup>
-      ) : (
-        <Badge key={skill.id} variant="outline" className="max-w-full" title={title}>{label}</Badge>
-      );
-    })}
-  </div>;
 }
 
 // Slash must begin a token; URLs and ./paths do not open the menu. A second

@@ -346,7 +346,7 @@ for (const width of [320]) test(`unified filters preserve search and compose sta
   await trigger.click();
   const sheet = page.getByRole("dialog", { name: "Task filters" });
   await sheet.getByRole("combobox", { name: "Status", exact: true }).click();
-  await page.getByRole("option", { name: "Needs answer", exact: true }).click();
+  await page.getByRole("option", { name: "Needs input", exact: true }).click();
   await sheet.getByRole("combobox", { name: "Worktree" }).click();
   await page.getByRole("option", { name: "feature/navigation", exact: true }).click();
   await captureForReview(page, `unified-filters-panel-${width}.png`);

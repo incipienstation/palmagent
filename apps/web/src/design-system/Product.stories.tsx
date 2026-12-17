@@ -1,14 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { CalendarDays, Clock, Folder, Repeat } from "lucide-react";
 import type { Repo, RoutinePreset, TaskStatus } from "@palmagent/shared";
 import { AgentTag, RepoChip, StatusBadge } from "../components/chips";
 import { PinkyMessage } from "../components/PinkyMessage";
 import { PinkyChatActions } from "../components/PinkyChatActions";
-import { Bubble, BubbleContent } from "../components/ui/bubble";
-import { ComposerAction, ComposerInput, ComposerSurface } from "../components/ComposerPrimitives";
-import { InputGroupAddon } from "../components/ui/input-group";
-import { SendShortcutProvider } from "../SendShortcutProvider";
+import { Message as ProductMessage } from "./product/Message";
+import { ComposerExample, DockExample, MessageExample, PreviewComposer, SessionEntryExample, TaskRowExample } from "./ProductExamples";
 import { SettingsCard, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
 import { SpaceRow } from "../components/SpaceRow";
 import { spaceQualifier } from "../space-context";
@@ -62,32 +60,18 @@ function SpaceExample() {
 }
 
 function PinkyExample() {
-  const input = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
   return <Example title="Pinky" usage="Preview a short exchange. Messages stay in this example and are cleared when you leave the page."
-    code={'<PinkyMessage self>\n  <Bubble align="end"><BubbleContent>{text}</BubbleContent></Bubble>\n</PinkyMessage>'}
+    code={'<PinkyMessage self>\n  <ProductMessage author="user" pinky>{text}</ProductMessage>\n</PinkyMessage>'}
     properties={{ self: "Align the author’s own reply to the end.", children: "Message content inside the conversation.", target: "An optional reply target for persisted messages." }}>
     <PinkyChatActions.Provider value={{}}>
-      <PinkyMessage>What should we review today?</PinkyMessage>
+      <PinkyMessage><ProductMessage author="assistant">What should we review today?</ProductMessage></PinkyMessage>
       {["The new sidebar", ...messages].map((text, index) => <PinkyMessage key={index} self>
-        <Bubble align="end"><BubbleContent>{text}</BubbleContent></Bubble>
+        <ProductMessage author="user" pinky>{text}</ProductMessage>
       </PinkyMessage>)}
     </PinkyChatActions.Provider>
-    <form onSubmit={event => {
-      event.preventDefault();
-      if (draft.trim()) { setMessages([...messages, draft.trim()]); setDraft(""); }
-    }}>
-      <SendShortcutProvider>
-        <ComposerSurface aria-label="Message composer" data-expanded={false} data-inline-compose>
-          <ComposerInput textarea={input} aria-label="Message" placeholder="Message" expanded={false}
-            submitOnEnter value={draft} onChange={event => setDraft(event.target.value)} />
-          <InputGroupAddon align="inline-end" className="composer-toolbar composer-actions">
-            <ComposerAction type="submit" aria-label="Send" disabled={!draft.trim()} />
-          </InputGroupAddon>
-        </ComposerSurface>
-      </SendShortcutProvider>
-    </form>
+    <PreviewComposer mode="Pinky" draft={draft} change={setDraft} send={text => setMessages([...messages, text])} />
   </Example>;
 }
 
@@ -118,3 +102,9 @@ export const Task: Story = { render: () => <TaskExample /> };
 export const Space: Story = { render: () => <SpaceExample /> };
 export const Pinky: Story = { render: () => <PinkyExample /> };
 export const Routine: Story = { render: () => <RoutineExample /> };
+
+export const TaskRow: Story = { name: "TaskRow", render: () => <TaskRowExample /> };
+export const SessionEntry: Story = { name: "SessionEntry", render: () => <SessionEntryExample /> };
+export const Composer: Story = { render: () => <ComposerExample /> };
+export const Message: Story = { render: () => <MessageExample /> };
+export const ConversationDock: Story = { name: "ConversationDock", render: () => <DockExample /> };

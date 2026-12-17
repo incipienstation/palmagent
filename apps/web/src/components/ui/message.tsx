@@ -1,3 +1,4 @@
+import { typeStyle } from "@/design-system/tokens/foundations"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
@@ -21,7 +22,7 @@ function Message({
       data-slot="message"
       data-align={align}
       className={cn(
-        "group/message relative flex w-full min-w-0 gap-2 font-sans text-base leading-6 text-strong [overflow-wrap:anywhere] data-[align=end]:flex-row-reverse",
+        typeStyle.reading, "group/message relative flex w-full min-w-0 gap-2 font-sans leading-6 text-strong [overflow-wrap:anywhere] data-[align=end]:flex-row-reverse",
         className
       )}
       {...props}

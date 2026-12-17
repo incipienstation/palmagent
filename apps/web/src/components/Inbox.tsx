@@ -1,22 +1,20 @@
 import { ListState, LoadError } from "@/design-system/patterns/ViewState";
 import { FloatingSearch } from "@/design-system/patterns/FloatingSearch";
 import { Page } from "@/design-system/patterns/Page";
-import { TaskTitle } from "./TaskTitle";
+import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
 import { useToastObstacle } from "../hooks/useToastObstacle";
 import { isActiveTaskStatus, type Repo, type TaskState, type TaskStatus } from "@palmagent/shared";
-import { Archive, Check, ChevronRight, Inbox as InboxIcon, Search, Folder, FolderOpen, GitPullRequest, Pin, Plus } from "lucide-react";
+import { Archive, ChevronRight, Inbox as InboxIcon, Search, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { useStoredPreference } from "../hooks/useStoredPreference";
 import { cn } from "@/lib/utils";
-import { compactActivityTime } from "../format";
 import { compareTasks, groupTasks, matchesTask, needsResponse } from "@/lib/task-order";
 import { taskTitle } from "@/lib/task-title";
 import { statusLabel, statusSection } from "@/lib/status";
@@ -26,7 +24,6 @@ import { useRepos } from "../hooks/useRepos";
 import { goBackTo, navigate } from "../router";
 import { useAppNavigation } from "./AppNavigation";
 import { AppBar, ReconnectStatus } from "./AppShell";
-import { StatusBadge } from "./chips";
 import { SpaceDetails, TaskFilterChips, TaskFilters, taskFilterDirectories, type TaskFilter } from "./SpaceTools";
 import { useActionState } from "../action-state";
 import { sessionSearchScope } from "../session-search";
@@ -85,54 +82,7 @@ const MOBILE_STATUS_KEYS: Record<string, string> = {
 };
 const MOBILE_STATUS_ORDER = Object.keys(MOBILE_STATUS_KEYS);
 
-function mobileStatus(task: TaskState) {
-  if (needsResponse(task) && task.status === "awaiting_input") return "Needs input";
-  return statusLabel(task.status, task.interrupted, task.sessionControl);
-}
-
-// A single quiet metadata line; provider and prompt remain in task details.
-function TaskMeta({ task, spaceLabel }: { task: TaskState; spaceLabel?: string }) {
-  const done = statusLabel(task.status, task.interrupted, task.sessionControl) === "Done";
-  const state = done ? <span className="inline-flex shrink-0 items-center gap-1.5"><Check aria-hidden="true" className="size-3.5" />Done</span>
-    : <StatusBadge status={task.status} interrupted={task.interrupted} sessionControl={task.sessionControl} />;
-  const prs = task.prs?.length ? <PrChip prs={task.prs} subtle /> : null;
-  const time = <time className="shrink-0" dateTime={new Date(task.lastActivityAt).toISOString()}>{compactActivityTime(task.lastActivityAt)}</time>;
-  return (
-    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-      {spaceLabel ? <div className="flex w-full min-w-0 items-center gap-2">
-        {state}<span aria-hidden="true">·</span>
-        <span className="min-w-0 flex-1 truncate" title={spaceLabel}>{spaceLabel}</span>
-        {time}
-      </div> : state}
-      {prs && <>{!spaceLabel && <span aria-hidden="true">·</span>}{prs}</>}
-      {!spaceLabel && <><span aria-hidden="true">·</span>{time}</>}
-    </div>
-  );
-}
-
-// Titles lead each row; state remains available in the metadata line.
-function CardHeadline({ task }: { task: TaskState }) {
-  return (
-    <div className="flex items-start gap-2 pr-10">
-      {task.pinnedAt !== undefined && <Pin className="mt-1 size-4 shrink-0 text-muted-foreground" role="img" aria-label="Pinned" />}
-      <span className="min-w-0 flex-1 truncate text-base leading-6 font-medium text-strong">
-        <TaskTitle task={task} />
-      </span>
-    </div>
-  );
-}
-
-// Tap-to-open the task — but ignore clicks that bubble up from a portaled overlay.
-// The PR sheet + its scrim render to <body>, yet React still routes their events
-// through this button's React-tree position; their real target isn't inside the
-// row, so we skip navigation (tapping the scrim to dismiss the sheet, or a PR row
-// inside it, must not also open the task). Real in-row taps still navigate.
-function navIfInRow(e: { currentTarget: HTMLElement; target: EventTarget | null }, taskId: string) {
-  if (e.target instanceof Node && !e.currentTarget.contains(e.target)) return;
-  navigate(`/task/${encodeURIComponent(taskId)}`);
-}
-
-const TaskRow = memo(function TaskRow({ task, showSpace, compact, groupedByStatus }: { task: TaskState; showSpace: boolean; compact: boolean; groupedByStatus: boolean }) {
+const InboxRow = memo(function InboxRow({ task, showSpace, compact, groupedByStatus }: { task: TaskState; showSpace: boolean; compact: boolean; groupedByStatus: boolean }) {
   const repos = useContext(ReposContext);
   const repo = showSpace ? repos.get(task.repoId) : undefined;
   const qualifier = repo ? spaceQualifier(repo, repos) : undefined;
@@ -150,23 +100,10 @@ const TaskRow = memo(function TaskRow({ task, showSpace, compact, groupedByStatu
   const requestArchive = () => setConfirmArchive(true);
   return (
     <SwipeToArchive disabled={!canArchive || confirmArchive} onArchive={requestArchive}>
-      <div className="relative">
-        <button
-          data-swipe-surface=""
-          className={cn("w-full text-left outline-none transition-colors focus-visible:inset-ring-2 focus-visible:inset-ring-ring active:bg-accent",
-            compact ? "flex min-h-11 items-center gap-2 pr-13 pl-4" : "block px-4 py-3")}
-          onClick={(e) => navIfInRow(e, task.taskId)}
-        >
-          {compact ? <>
-            <span className="min-w-0 truncate font-medium text-strong"><TaskTitle task={task} /></span>
-            {spaceLabel && <span className="max-w-[30%] min-w-0 truncate text-xs text-muted-foreground" title={spaceLabel}>{spaceLabel}</span>}
-            {!groupedByStatus && needsResponse(task) && <Badge variant={task.status === "awaiting_input" ? "input" : "attention"} className="ml-auto">{mobileStatus(task)}</Badge>}
-          </> : <>
-            <CardHeadline task={task} />
-            <TaskMeta task={task} spaceLabel={spaceLabel} />
-          </>}
-        </button>
-        <div className={cn("absolute right-1", compact ? "top-1/2 -translate-y-1/2" : "top-2")}>
+      <TaskRow task={task} space={spaceLabel} compact={compact} groupedByStatus={groupedByStatus}
+        onOpen={() => navigate(`/task/${encodeURIComponent(task.taskId)}`)}
+        related={!!prs?.length && <PrChip prs={prs} subtle />}
+        actions={
           <SessionActionsMenu deferMount task={task} label={`Actions for ${taskTitle(task)}`} triggerRef={menuTrigger} restoreFocus={!prsOpen && !confirmArchive} lifecycle={
             <DropdownMenuItem disabled={!canArchive} onSelect={requestArchive}><Archive />Archive</DropdownMenuItem>
           }>
@@ -174,9 +111,8 @@ const TaskRow = memo(function TaskRow({ task, showSpace, compact, groupedByStatu
               ? <DropdownMenuItem asChild><a href={singlePr.url} target="_blank" rel="noreferrer"><GitPullRequest />PR #{singlePr.number}</a></DropdownMenuItem>
               : <DropdownMenuItem onSelect={() => setPrsOpen(true)}><GitPullRequest />Pull requests ({prs.length})</DropdownMenuItem>)}
           </SessionActionsMenu>
-        </div>
-        {prsOpen && prs && <PrSheet prs={prs} open={prsOpen} onOpenChange={setPrsOpen} returnFocus={menuTrigger} />}
-      </div>
+        } />
+      {prsOpen && prs && <PrSheet prs={prs} open={prsOpen} onOpenChange={setPrsOpen} returnFocus={menuTrigger} />}
       {confirmArchive && <ArchiveTaskDialog triggerRef={menuTrigger} disabled={!canArchive}
         onArchive={() => void mutateTask(task.taskId, { hidden: true })} onClose={() => setConfirmArchive(false)} />}
     </SwipeToArchive>
@@ -230,7 +166,7 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
         {actions && <div className="flex shrink-0 items-center gap-1 pr-2">{actions}</div>}
       </div>
       <CollapsibleContent ref={ref} className="divide-y divide-border/60 border-t">
-        {rows.map(task => <TaskRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
+        {rows.map(task => <InboxRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
       </CollapsibleContent>
     </section>
   </Collapsible>;
@@ -311,7 +247,7 @@ export const InboxView = memo(function InboxView({
   const { attention: attentionTasks, pinned: pinnedTasks, recent } = groupTasks(filtered, mode === "desktop");
   for (const task of recent) {
     let key = task.repoId;
-    if (mode === "status") key = mobileStatus(task);
+    if (mode === "status") key = statusLabel(task.status, task.interrupted, task.sessionControl);
     if (mode === "scoped") key = GROUP_ORDER[taskPriority(task)];
     const group = groups.get(key) ?? [];
     group.push(task);

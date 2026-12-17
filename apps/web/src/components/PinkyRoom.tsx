@@ -19,7 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { compactActivityTime } from "../format";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { NavigationEntry, NavigationList } from "./NavigationSection";
-import { SessionIcon } from "./SessionIcon";
+import { SessionEntry } from "@/design-system/product/SessionEntry";
 import { Button, IconButton } from "./ui/button";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 
@@ -147,9 +147,7 @@ export function PinkyThreadList({ current, onNavigate }: { current?: string; onN
     <ListState compact hasRows={!!recent.length} loading={threads.isPending} label={ko ? "대화 불러오는 중" : "Loading threads"}
       error={threads.isError && <LoadError busy={threads.isFetching} label={ko ? "대화 다시 불러오기" : "Retry loading threads"}
         onRetry={() => void threads.refetch()}>{ko ? "대화를 불러올 수 없어요." : "Couldn’t load threads."}</LoadError>} />
-    {recent.map(t => <NavigationEntry key={t.taskId} current={current === t.taskId} title={taskTitle(t)}
-      description={details.get(t.taskId)} start={<SessionIcon task={t} />} onClick={() => onNavigate("/pinky/" + encodeURIComponent(t.taskId))}>
-      {taskTitle(t)}
-    </NavigationEntry>)}
+    {recent.map(t => <SessionEntry key={t.taskId} task={t} current={current === t.taskId}
+      description={details.get(t.taskId)} onClick={() => onNavigate("/pinky/" + encodeURIComponent(t.taskId))} />)}
   </>;
 }

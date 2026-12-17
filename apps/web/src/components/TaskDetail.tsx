@@ -16,7 +16,7 @@ import { useBackLayer } from "../hooks/useBackLayer";
 import { TerminalsView } from "./Terminals";
 import { stopTaskTurn } from "../task-stop";
 import { mutateTask, useTaskMutations } from "../task-mutations";
-import { useFloatingDock } from "../hooks/useFloatingDock";
+import { ConversationDock } from "@/design-system/product/ConversationDock";
 import { SendControl } from "./SendControl";
 import { MessageQueue as QueuePanel } from "./MessageQueue";
 import { useUpdateState } from "../update-state";
@@ -192,7 +192,6 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     ? (ko ? "대기 중인 이 메시지에 적용됩니다." : "Applies to this queued message.")
     : (ko ? "작업이 끝난 뒤 보낼 다음 메시지에 적용됩니다." : "Applies to your next message while idle.");
   const hasComposer = creating || !localOwner && status !== "archived" && status !== "cancelled";
-  const dock = useFloatingDock(hasComposer && !creating && !answering && !awaiting ? "bottom" : null);
   const taskActions = (leaveHistory?: () => void) => task && <TaskActionsMenu task={task} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { leaveHistory?.(); side.hide(); setTerminalOpen(true); }}
     onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread} sideChatOpen={side.open}
     onDetails={() => { leaveHistory?.(); setDetailsOpen(true); }} onRecords={() => { leaveHistory?.(); setRecordsOpen(true); }}
@@ -296,24 +295,25 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         </Dialog>}
 
         {/* Keep question navigation and the composer above the keyboard. */}
-        <div ref={dock} role={activeReply ? "region" : undefined} aria-label={activeReply ? (ko ? "메시지에 답장" : "Replying to message") : undefined}
+        <ConversationDock floating={hasComposer && !creating && !answering && !awaiting}
+          role={activeReply ? "region" : undefined} aria-label={activeReply ? (ko ? "메시지에 답장" : "Replying to message") : undefined}
           onKeyDown={activeReply ? event => {
             if (event.key === "Escape" && !busy && !event.defaultPrevented && !event.nativeEvent.isComposing && event.currentTarget.contains(event.target as Node)) {
               event.preventDefault();
               selectReply(null);
             }
           } : undefined}
-          className="floating-dock flex-col gap-2 px-3 pt-2.5 pb-1 md:pb-[calc(10px+var(--safe-bottom))]">
-          <MessageRetryStatus scope={creating ? "dispatch" : taskId} />
-          {activity.label && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
-            <p role="status" className="w-fit rounded-full bg-background px-2 py-1 text-xs text-muted-foreground"><Pending>{activity.label}</Pending></p>}
-          {compaction.error && !creating && <Alert variant="destructive" className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 break-words text-sm">{compaction.error}</span>
-            <Button variant="ghost" size="sm" disabled={!!compaction.unavailable} onClick={compaction.retry}>Retry</Button>
-          </Alert>}
-          {creating && newChat.notices}
-          {creating ? (!inPinky || !newChat.pinkySettings) && newChat.workspace : !inPinky && task && <TaskStatusline key={taskId} task={task} triggerRef={statuslineTrigger} compactionLabel={compactionLabel} compactReason={compaction.unavailable} onCompact={() => compaction.request("statusline")} />}
-          {answering && task?.pendingInput && (
+          feedback={<>
+            <MessageRetryStatus scope={creating ? "dispatch" : taskId} />
+            {activity.label && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
+              <p role="status" className="w-fit rounded-full bg-background px-2 py-1 text-xs text-muted-foreground"><Pending>{activity.label}</Pending></p>}
+            {compaction.error && !creating && <Alert variant="destructive" className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 break-words text-sm">{compaction.error}</span>
+              <Button variant="ghost" size="sm" disabled={!!compaction.unavailable} onClick={compaction.retry}>Retry</Button>
+            </Alert>}
+            {creating && newChat.notices}
+          </>}
+          interaction={answering && task?.pendingInput && (
             <QuestionCard
               key={`${taskId}:${task.pendingInput.requestId}`}
               checkpointKey={`${taskId}:${task.pendingInput.requestId}`}
@@ -322,14 +322,13 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
               onSubmit={(answers, skip) => answer({ requestId: task.pendingInput!.requestId, answers }, !!skip)}
             />
           )}
-
-          {!activeReply && displayedQueue && <QueuePanel queue={displayedQueue} pending={activity.preview} disabled={busy || localOwner || !!edit} resumeDisabled={resumeDisabled}
+          queue={displayedQueue && <QueuePanel queue={displayedQueue} pending={activity.preview} disabled={busy || localOwner || !!edit} resumeDisabled={resumeDisabled}
             onEdit={m => void startEdit(m)}
             onSend={m => void queueAction(m, "send")}
             onDelete={m => void queueAction(m, "delete")}
             onResume={() => void resume()} />}
-
-          {activeReply && <PinkyReplyPreview target={activeReply} task={task} busy={busy} onClose={() => selectReply(null)} />}
+          context={creating ? (!inPinky || !newChat.pinkySettings) && newChat.workspace : !inPinky && task && <TaskStatusline key={taskId} task={task} triggerRef={statuslineTrigger} compactionLabel={compactionLabel} compactReason={compaction.unavailable} onCompact={() => compaction.request("statusline")} />}
+          reply={activeReply && <PinkyReplyPreview target={activeReply} task={task} busy={busy} onClose={() => selectReply(null)} />}>
           {hasComposer && (creating ? <Composer {...newChat.composer} compact={!!inPinky} /> : <Composer
             compact={!!inPinky} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label={ko ? "메시지" : "Message"} value={edit ? editText : compose}
@@ -349,7 +348,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
               : primaryAction === "send" && !inPinky ? <SendControl mode={deliveryMode} onMode={setDeliveryMode} onSend={submit} disabled={busy}
                   sendDisabled={!composeMode || att.preparing || (!compose.trim() && att.images.length === 0 && !skills.length)} /> : undefined}
             description={description} settings={settings} />)}
-        </div>
+        </ConversationDock>
       </div>
       {creating && newChat.picker}
     </Page>

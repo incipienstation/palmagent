@@ -6,7 +6,7 @@ const sections = {
   Components: ["Button", "IconButton", "Input", "Textarea", "Select", "Switch", "Badge", "List", "ListItem",
     "Tabs", "ToggleGroup", "Dialog", "Drawer", "Menu", "States"],
   Patterns: ["PageLayout", "ListDetail", "ViewState", "FloatingControls", "Overlay", "Settings", "Navigation", "EmptyState", "Form", "Feedback"],
-  Product: ["Task", "Space", "Pinky", "Routine"],
+  Product: ["TaskRow", "SessionEntry", "Composer", "Message", "ConversationDock", "Task", "Space", "Pinky", "Routine"],
 };
 
 const paths = Object.entries(sections).flatMap(([section, pages]) => pages.map(page => `PDS/${section}/${page}`));
