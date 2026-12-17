@@ -415,6 +415,61 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
   await captureForReview(page, "pinky-activity.png");
 });
 
+test("Pinky can answer a second worker and send a message while the first answer is pending", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+  const home = await mockPinkyHome(page);
+  const jobs = ["Review drafts", "Check layout"].map((request, index) => ({
+    id: String(index), request, state: "running", prompts: [{
+      id: "ask-" + index, kind: "question", questions: [{ question: request + "?", options: [{ label: request }] }],
+    }],
+  }));
+  let finish!: () => void;
+  const held = new Promise<void>(resolve => { finish = resolve; });
+  const answers: string[] = [];
+  const messages: string[] = [];
+  await page.route("**/api/pinky/activity/p_home_example", async route => {
+    if (route.request().method() === "POST") {
+      const { id } = route.request().postDataJSON();
+      answers.push(id);
+      if (id === "ask-0") await held;
+      jobs.find(job => job.prompts[0]?.id === id)!.prompts = [];
+    }
+    await route.fulfill({ json: { review: false, jobs } });
+  });
+  await page.route("**/api/pinky/threads/p_home_example/messages", async route => {
+    messages.push(route.request().postDataJSON().text);
+    await route.fulfill({ json: { runId: null, paused: false, revision: 1, messages: [] } });
+  });
+  await page.goto("/#/pinky");
+  await expect.poll(() => page.evaluate(id => (window as unknown as Harness).hasScopedStream(id), home.taskId)).toBe(true);
+  await send(page, home.taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
+  const editor = page.getByLabel("Message", { exact: true });
+  await editor.fill("Plan tomorrow");
+  for (const [i, job] of jobs.entries()) {
+    await send(page, home.taskId, { type: "event", event: {
+      taskId: home.taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
+      payload: { text: job.request + "?", phase: "final", messageId: "pinky-note:decision:ask-" + i },
+    } }, i + 1);
+  }
+  const choices = jobs.map(job => page.getByRole("button", { name: job.request, exact: true }));
+  try {
+    await expect(editor).toBeFocused();
+    await choices[0].click();
+    await expect.poll(() => answers).toEqual(["ask-0"]);
+    await expect(choices[0]).toBeDisabled();
+    await choices[1].press("Enter");
+    await expect.poll(() => answers).toEqual(["ask-0", "ask-1"]);
+    await expect(choices[1]).toHaveCount(0);
+    await expect(choices[0]).toBeDisabled();
+    await expect(editor).toHaveValue("Plan tomorrow");
+    await editor.press("Control+Enter");
+    await expect.poll(() => messages).toEqual(["Plan tomorrow"]);
+  } finally {
+    finish();
+  }
+  await expect(choices[0]).toHaveCount(0);
+});
+
 test("Pinky changes its coding account and opens a conversation without choosing a Space", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 860 });
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));

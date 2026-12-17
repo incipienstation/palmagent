@@ -1,13 +1,13 @@
 import { Pending, Spinner } from "@/components/ui/spinner";
 import { type RefObject } from "react";
-import { FileText } from "lucide-react";
 import type { ExecutionRecord } from "@palmagent/shared";
 import { useUpdateState } from "../update-state";
 import { useExecutionRecords, useExecutionRecordContent } from "../hooks/useExecutionRecords";
 import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
-import { Trace, TraceLine, TraceIcon, TraceTitle, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } from "./ui/trace";
+import { Activity as ActivityRow } from "@/design-system/product/Activity";
+import { Trace } from "./ui/trace";
 
 export function ExecutionRecords({ taskId, open, onOpenChange, trigger }: {
   taskId: string; open: boolean; onOpenChange: (open: boolean) => void; trigger: RefObject<HTMLButtonElement | null>;
@@ -29,14 +29,12 @@ function Records({ taskId }: { taskId: string }) {
     {query.isPending && <p role="status"><Pending>Loading execution records…</Pending></p>}
     {query.isError && <Alert variant="destructive" className="flex flex-col items-start gap-2"><p>Couldn’t load execution records.</p><Button variant="outline" size="sm" onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch())}>Retry</Button></Alert>}
     {!query.isPending && !query.isError && !records.size && <p>No execution records yet.</p>}
-    <Trace>{[...records.values()].sort((a, b) => b.key - a.key).map(record => <TraceCollapsible key={record.key} open={expanded.has(record.key)} onOpenChange={next => {
+    <Trace>{[...records.values()].sort((a, b) => b.key - a.key).map(record => <ActivityRow key={record.key} kind="record"
+      title={`#${record.key} · ${record.kind}`} label={`Record ${record.key}: ${record.kind}`} open={expanded.has(record.key)} onOpenChange={next => {
       setExpanded(previous => { const keys = new Set(previous); if (next) keys.add(record.key); else keys.delete(record.key); return keys; });
     }}>
-      <TraceCollapsibleTrigger aria-label={`Record ${record.key}: ${record.kind}`}>
-        <TraceLine><TraceIcon><FileText /></TraceIcon><TraceTitle>#{record.key} · {record.kind}</TraceTitle></TraceLine>
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>{expanded.has(record.key) && <RecordBody taskId={taskId} record={record} />}</TraceCollapsibleContent>
-    </TraceCollapsible>)}</Trace>
+      <RecordBody taskId={taskId} record={record} />
+    </ActivityRow>)}</Trace>
     {query.hasNextPage && <Button variant="outline" disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>{query.isFetchingNextPage && <Spinner />}Load earlier records</Button>}
   </div>;
 }

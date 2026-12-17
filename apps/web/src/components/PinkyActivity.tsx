@@ -14,7 +14,7 @@ import { toast } from "./ui/toaster";
 
 export function useActivityControls(room: string, enabled: boolean, changed?: number) {
   const ko = usePinkyLanguage() === "ko";
-  const {query, action} = usePinkyActivity(room, enabled);
+  const {query, action, pending} = usePinkyActivity(room, enabled);
   const [drafts, setDrafts] = useUpdateState<Record<string, QuestionAnswer[]>>("pinky-answers:" + room, {});
   const { refetch } = query;
   useEffect(() => { if (enabled) void refetch(); }, [changed, enabled, refetch]);
@@ -32,12 +32,13 @@ export function useActivityControls(room: string, enabled: boolean, changed?: nu
     setDrafts(previous => ({ ...previous, [id]: answers }));
   }
   function act(input: PinkyAction, done?: () => void) {
-    action.mutate(input, {
-      onSuccess: done,
-      onError: () => toast({ title: ko ? "작업 상태가 변경되었거나 요청을 전달하지 못했어요." : "Couldn’t confirm delivery. Check activity.", variant: "destructive" }),
-    });
+    void action.mutateAsync(input).then(done, () => toast({
+      title: ko ? "작업 상태가 변경되었거나 요청을 전달하지 못했어요." : "Couldn’t confirm delivery. Check activity.",
+      variant: "destructive",
+    }));
   }
-  return { jobs, drafts, updateDraft, act, query, busy: action.isPending,
+  return { jobs, drafts, updateDraft, act, query,
+    pending: (id?: string) => pending.some(input => input.type === "policy" ? id === undefined : input.id === id),
     find: (id: string) => prompts.find(p => p.id === id), count: prompts.length,
     answer: (id: string, text: string) =>
       action.mutateAsync({ type: "answer", id, answers: [{ question: "", selected: [], notes: text }] }) };
@@ -48,7 +49,8 @@ function Work({ job, controls }: { job: PinkyWork; controls: ActivityControls })
   const ko = usePinkyLanguage() === "ko";
   const [text, setText] = useUpdateState("pinky-guide:" + job.id, "");
   const [confirm, setConfirm] = useState(false);
-  const { busy, act } = controls;
+  const { act } = controls;
+  const busy = controls.pending(job.id) || job.prompts.some(prompt => controls.pending(prompt.id));
   const status = job.prompts.length ? (ko ? "응답 대기 중" : "Needs your input")
     : job.state === "running" ? (ko ? "진행 중" : "Working")
     : job.state === "report" ? (ko ? "결과 정리 중" : "Preparing update")
@@ -88,7 +90,7 @@ function Work({ job, controls }: { job: PinkyWork; controls: ActivityControls })
 
 export function PinkyActivityTitle({ title, controls }: { title: string; controls: ActivityControls }) {
   const ko = usePinkyLanguage() === "ko";
-  const { count, jobs, query, busy, act } = controls;
+  const { count, jobs, query, act } = controls;
   const name = ko ? "작업 현황" : "Activity";
   return <Sheet onOpenChange={open => { if (open) void query.refetch(); }}>
     <SheetTrigger asChild>
@@ -103,7 +105,7 @@ export function PinkyActivityTitle({ title, controls }: { title: string; control
       <SheetBody>
         {query.data && <SettingsSwitchRow id="pinky-review"
           label={ko ? "이 대화에서 새 작업 시작 전 승인받기" : "Ask before starting new work in this chat"}
-          checked={query.data.review} disabled={busy} onCheckedChange={review => act({type: "policy", review})} />}
+          checked={query.data.review} disabled={controls.pending()} onCheckedChange={review => act({type: "policy", review})} />}
         <ListState compact hasRows={!!jobs.length} loading={query.isPending} label={ko ? "작업 불러오는 중" : "Loading work"}
           error={query.isError && <LoadError label={ko ? "다시 시도" : "Try again"} busy={query.isFetching} onRetry={() => void query.refetch()}>
             {ko ? "작업을 불러올 수 없어요." : "Couldn’t load work."}

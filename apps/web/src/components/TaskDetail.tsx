@@ -18,10 +18,10 @@ import { stopTaskTurn } from "../task-stop";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { ConversationDock } from "@/design-system/product/ConversationDock";
 import { SendControl } from "./SendControl";
-import { MessageQueue as QueuePanel } from "./MessageQueue";
+import { MessageQueue as QueuePanel } from "@/design-system/product/MessageQueue";
 import { useUpdateState } from "../update-state";
 import { MessageRetryStatus } from "./MessageRetryStatus";
-import type { DeliveryControls } from "./MessageDelivery";
+import type { DeliveryControls } from "@/design-system/product/MessageQueue";
 import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AGENT_NAMES, usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
@@ -58,7 +58,7 @@ import { AgentTag, StatusBadge } from "./chips";
 import { PrList } from "./PrChip";
 import { ExecutionRecords } from "./ExecutionRecords";
 import { EventLog } from "./EventLog";
-import { QuestionCard } from "./QuestionCard";
+import { QuestionCard } from "@/design-system/product/Question";
 import { SessionHandoff } from "./SessionHandoff";
 import { Alert } from "./ui/alert";
 import { SessionActionsMenu } from "./SessionActionsMenu";
@@ -314,7 +314,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             {creating && newChat.notices}
           </>}
           interaction={answering && task?.pendingInput && (
-            <QuestionCard
+            <QuestionCard docked
               key={`${taskId}:${task.pendingInput.requestId}`}
               checkpointKey={`${taskId}:${task.pendingInput.requestId}`}
               questions={task.pendingInput.questions}

@@ -31,7 +31,7 @@ import { Composer } from "../components/Composer";
 import { useSkillDraft } from "../components/SkillPicker";
 import { selectablePermission } from "../components/AgentSettings";
 import { RepoPicker } from "../components/RepoPicker";
-import type { DeliveryControls } from "../components/MessageDelivery";
+import type { DeliveryControls } from "@/design-system/product/MessageQueue";
 import { Button } from "../components/ui/button";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle, DrawerDescription } from "../components/ui/drawer";
 import { Alert } from "../components/ui/alert";

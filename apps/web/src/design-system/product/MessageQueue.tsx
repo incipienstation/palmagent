@@ -1,13 +1,14 @@
+import { Alert } from "@/components/ui/alert";
 import { Ellipsis, List } from "lucide-react";
 import { Pending } from "@/components/ui/spinner";
-import { SkillChips } from "./SkillChips";
+import { SkillChips } from "@/components/SkillChips";
 import { useState } from "react";
 import { messageCaption, type MessageQueue as Queue, type PendingMessage } from "@palmagent/shared";
-import { ScrollArea } from "./ui/scroll-area";
-import { Button, IconButton } from "./ui/button";
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { useLongPress } from "../hooks/useLongPress";
-import { cn } from "../lib/utils";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button, IconButton } from "@/components/ui/button";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useLongPress } from "@/hooks/useLongPress";
+import { cn } from "@/lib/utils";
 
 function QueueItem({ message, index, disabled, pending, onEdit, onSend, onDelete }: {
   message: PendingMessage; index: number; disabled: boolean; pending?: string;
@@ -22,13 +23,13 @@ function QueueItem({ message, index, disabled, pending, onEdit, onSend, onDelete
   const status = editing ? "Editing" : message.status === "queued" ? "" : message.status;
   return <Popover open={!!panel} onOpenChange={open => setPanel(open ? "actions" : null)}>
     <PopoverAnchor asChild>
-      <div className="ml-auto flex w-fit max-w-[85%] items-center rounded-full bg-muted ring-1 ring-inset ring-foreground/15">
+      <div className="ml-auto flex w-fit max-w-full sm:max-w-[85%] items-center rounded-full bg-muted ring-1 ring-inset ring-foreground/15">
         <Button type="button" variant="ghost" shape="pill" className={cn("min-w-0 shrink justify-start pr-0 text-base touch-pan-y select-none [-webkit-touch-callout:none] focus-visible:ring-inset", press.pressing && "scale-[0.98]")}
           disabled={disabled} aria-label={`Queued message ${index + 1}: ${summary || `${imageCount} attachment(s)`}`} aria-haspopup="dialog" aria-expanded={panel === "detail"} {...press.handlers}>
           <List className="text-muted-foreground" />
           {summary && <span className="truncate">{summary}</span>}
-          {imageCount ? <span className="shrink-0 text-xs">{imageCount} attachment(s)</span> : null}
-          {(pending || status) && <span className="shrink-0 text-xs">{pending ? <Pending>{pending}</Pending> : status}</span>}
+          {imageCount ? <span className="min-w-0 truncate text-xs">{imageCount} attachment(s)</span> : null}
+          {(pending || status) && <span className="min-w-0 truncate text-xs">{pending ? <Pending>{pending}</Pending> : status}</span>}
         </Button>
         <PopoverTrigger asChild>
           <IconButton disabled={disabled} aria-label={`Actions for queued message ${index + 1}`} className="text-muted-foreground focus-visible:ring-inset"><Ellipsis /></IconButton>
@@ -37,12 +38,12 @@ function QueueItem({ message, index, disabled, pending, onEdit, onSend, onDelete
     </PopoverAnchor>
     <PopoverContent onOpenAutoFocus={press.onOpenAutoFocus} side="top" align="end" className="p-0" aria-label="Queued message">
       <ScrollArea className="max-h-80" contentClassName="p-2">
-      {panel === "detail" ? <div className="flex flex-col gap-2 p-2"><SkillChips skills={message.skills} /><p className="whitespace-pre-wrap break-words">{caption || (imageCount ? `${imageCount} attachment(s)` : "")}</p></div> : <div className="flex flex-col gap-1">
+      {panel === "detail" ? <div className="flex flex-col gap-2 p-2"><SkillChips skills={message.skills} /><p className="whitespace-pre-wrap wrap-anywhere">{caption || (imageCount ? `${imageCount} attachment(s)` : "")}</p></div> : <div className="flex flex-col gap-1">
         <Button variant="ghost" disabled={message.status !== "queued" || editing} onClick={() => { setPanel(null); onEdit(); }}>Edit prompt</Button>
         <Button variant="ghost" disabled={message.status !== "queued" || editing} onClick={() => { setPanel(null); onSend(); }}>Send now</Button>
         <Button variant="ghost" disabled={message.status === "sending" || editing} onClick={() => { setPanel(null); onDelete(); }}>Remove from queue</Button>
       </div>}
-      {message.error && <p role="status" className="p-2 text-sm text-muted-foreground">{message.error}</p>}
+      {message.error && <p role="status" className="p-2 text-sm wrap-anywhere text-muted-foreground">{message.error}</p>}
       </ScrollArea>
     </PopoverContent>
   </Popover>;
@@ -55,7 +56,7 @@ export function MessageQueue({ queue, disabled, resumeDisabled, pending, onEdit,
   if (!queue.messages.length) return null;
   const showHeader = queue.paused || queue.messages.length > 1;
   return <section aria-label="Message queue" className="flex flex-col gap-1">
-    {showHeader && <div className="flex w-fit max-w-full items-center gap-2 self-end rounded-full bg-background">
+    {showHeader && <div className="flex w-fit max-w-full flex-wrap items-center justify-end gap-1 self-end rounded-2xl bg-background">
       <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {queue.paused ? "Queue paused" : "Queue"} · {queue.messages.length}
       </Button>
@@ -66,4 +67,44 @@ export function MessageQueue({ queue, disabled, resumeDisabled, pending, onEdit,
         onEdit={() => onEdit(m)} onSend={() => onSend(m)} onDelete={() => onDelete(m)} />)}
     </ScrollArea>}
   </section>;
+}
+
+// A delivery receipt is not a waiting turn, even though both share server storage.
+export function isWaitingMessage(message: PendingMessage) {
+  return message.mode === "queue" && message.status === "queued";
+}
+
+export type DeliveryControls = {
+  messages: PendingMessage[]; paused: boolean; disabled: boolean; resumeDisabled: boolean;
+  onDelete: (message: PendingMessage) => void; onResume: () => void;
+  recovery?: { retry: () => void; check: () => void };
+  pendingHint?: string;
+  waitingForConnection?: boolean;
+};
+
+// Normal delivery uses the transcript's Working label. Only actionable states
+// need extra UI, beside the message they describe rather than in the composer.
+export function MessageDelivery({ message, paused, disabled, resumeDisabled, onDelete, onResume, recovery, pendingHint }: Omit<DeliveryControls, "messages"> & {
+  message: PendingMessage;
+}) {
+  const uncertain = message.status === "unknown";
+  const rejected = message.status === "rejected";
+  const waiting = message.status === "queued" && paused;
+  if (uncertain || rejected) return <Alert className="mb-3 font-sans" variant={uncertain ? "warning" : "destructive"}>
+    <p className="font-semibold">{uncertain ? "Delivery unconfirmed" : "Not sent"}</p>
+    <p className="wrap-anywhere">{message.error ?? (uncertain ? "Delivery could not be confirmed." : "The agent could not accept this message.")}</p>
+    {uncertain && !recovery && <p>Check the conversation before sending again. Dismissing this notice does not undo delivery.</p>}
+    {recovery ? <div className="flex flex-wrap gap-2">
+      {uncertain && <Button variant="ghost" disabled={disabled} onClick={recovery.check}>Check status</Button>}
+      <Button variant="secondary" disabled={disabled} onClick={recovery.retry}>Retry</Button>
+      {!uncertain && <Button variant="ghost" disabled={disabled} onClick={() => onDelete(message)}>Edit message</Button>}
+    </div> : <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onDelete(message)}>Dismiss delivery notice</Button>}
+  </Alert>;
+  if (waiting) return <div className="mb-3 flex flex-wrap items-center justify-end gap-2 font-sans">
+    <span className="text-sm text-muted-foreground">Send paused</span>
+    <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onDelete(message)}>Cancel send</Button>
+    <Button variant="ghost" size="sm" disabled={disabled || resumeDisabled} onClick={onResume}>Resume delivery</Button>
+  </div>;
+  return message.status === "sending" && pendingHint
+    ? <p role="status" className="mb-3 font-sans text-sm text-muted-foreground"><Pending>{pendingHint}</Pending></p> : null;
 }

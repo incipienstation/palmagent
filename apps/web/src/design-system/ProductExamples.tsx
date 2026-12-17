@@ -4,9 +4,9 @@ import { Ellipsis, Paperclip, Pin, X } from "lucide-react";
 import { NavigationList } from "@/components/NavigationSection";
 import { ComposerAction } from "@/components/ComposerPrimitives";
 import { CodeBlock } from "@/components/CodeBlock";
-import { FileAttachment } from "@/components/FileAttachment";
-import { MessageQueue } from "@/components/MessageQueue";
-import { QuestionCard } from "@/components/QuestionCard";
+import { FileAttachment } from "@/design-system/product/Attachment";
+import { MessageQueue } from "@/design-system/product/MessageQueue";
+import { QuestionCard } from "@/design-system/product/Question";
 import { Button, IconButton } from "@/components/ui/button";
 import { InputGroupAddon } from "@/components/ui/input-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,7 +16,8 @@ import { LoadError, Status } from "./patterns/ViewState";
 import { SessionEntry as Entry, sessionQualifiers } from "./product/SessionEntry";
 import { TaskRow as Row } from "./product/TaskRow";
 import { ComposerField, useComposerLayout } from "./product/ComposerField";
-import { ContextTrigger, ConversationDock as Dock } from "./product/ConversationDock";
+import { ContextExample } from "./ProductDetails";
+import { ConversationDock as Dock } from "./product/ConversationDock";
 import { Message } from "./product/Message";
 
 const repos = new Map<string, Repo>(["Website", "Documentation"].map(name => [name, {
@@ -159,7 +160,6 @@ export function DockExample() {
   const [question, ask] = useState(false);
   const [queuedVisible, showQueue] = useState(true);
   const [replying, reply] = useState(false);
-  const [usage, showUsage] = useState(false);
   const [result, setResult] = useState("");
   return <Example title="Conversation dock" usage="Questions reserve space in the layout. The queue stays above context. A reply temporarily replaces the queue while the draft stays mounted."
     controls={<>
@@ -177,18 +177,14 @@ export function DockExample() {
       </div>
       <Dock floating={!question}
         feedback={error && <LoadError busy={false} onRetry={() => setError(false)}>Couldn’t send the last message.</LoadError>}
-        interaction={question && <QuestionCard checkpointKey="preview" busy={false}
+        interaction={question && <QuestionCard docked checkpointKey="preview" busy={false}
           questions={[{ question: "Choose a screen", options: [{ label: "Tasks" }, { label: "Spaces" }] }]}
           onSubmit={(answers, skip) => { ask(false); setResult(skip ? "Skipped" : answers[0].selected.join(", ")); }} />}
         queue={queuedVisible && <MessageQueue queue={{ messages: [queued], runId: null, paused: false, revision: 1 }}
           disabled={false} resumeDisabled={false} onResume={() => {}}
           onDelete={() => showQueue(false)} onSend={message => { showQueue(false); setResult(message.text); }}
           onEdit={message => { showQueue(false); change([draft, message.text].filter(Boolean).join("\n")); }} />}
-        context={!replying && <section className="w-fit max-w-full" aria-label="Session usage">
-          <ContextTrigger aria-label="Usage details" aria-expanded={usage} onClick={() => showUsage(!usage)}>
-            <span className="whitespace-normal text-left text-xs font-normal text-muted-foreground">{usage ? "18,000 of 100,000 tokens used" : "Context 82% left"}</span>
-          </ContextTrigger>
-        </section>}
+        context={!replying && <ContextExample />}
         reply={replying && <div className="flex min-w-0 items-center gap-2 px-2">
           <span className="min-w-0 flex-1 truncate text-sm">Which screens should we review?</span>
           <IconButton aria-label="Cancel reply" onClick={() => reply(false)}><X /></IconButton>

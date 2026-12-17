@@ -1,15 +1,14 @@
 import { useContext, type ReactNode } from "react";
-import { attachmentUrl, messageCaption, type Attachment, type InputAttachment } from "@palmagent/shared";
+import { attachmentUrl, messageCaption, type Attachment as StoredAttachment, type InputAttachment } from "@palmagent/shared";
 import { Message } from "@/design-system/product/Message";
 import { attachmentPreviewUrl } from "../images";
-import { FileAttachment } from "./FileAttachment";
+import { Attachment } from "@/design-system/product/Attachment";
 import { SkillChips } from "./SkillChips";
 import { Markdown } from "./Markdown";
-import { VideoPreview } from "./VideoPreview";
-import { ImagePreview, ImageTaskContext } from "./ImagePreview";
+import { ImageTaskContext } from "./ImagePreview";
 
 export function UserBubble({ pinky, text, authoredText, imageOnly, meta, skills, attachments, images, onImageLoad }: {
-  pinky?: boolean; text: string; authoredText?: boolean; imageOnly?: boolean; meta?: string; skills?: import("@palmagent/shared").SkillSelection[]; attachments?: Attachment[]; images?: InputAttachment[]; onImageLoad?: () => void;
+  pinky?: boolean; text: string; authoredText?: boolean; imageOnly?: boolean; meta?: string; skills?: import("@palmagent/shared").SkillSelection[]; attachments?: StoredAttachment[]; images?: InputAttachment[]; onImageLoad?: () => void;
 }) {
   const taskId = useContext(ImageTaskContext);
   const items = attachments?.length ? (taskId ? attachments : []) : images ?? [];
@@ -20,15 +19,15 @@ export function UserBubble({ pinky, text, authoredText, imageOnly, meta, skills,
   const previews = items.map((item, index) => {
     const stored = "id" in item;
     const key = stored ? `${item.id}-${index}` : index;
-    if (item.file) return <FileAttachment key={key} name={item.file.name}
+    if (item.file) return <Attachment kind="file" key={key} name={item.file.name}
       size={stored ? item.size : undefined} href={stored && taskId ? attachmentUrl(taskId, item.id) : undefined} />;
     const src = stored ? attachmentUrl(taskId!, item.id) : attachmentPreviewUrl(item);
     if (item.video) {
       const poster = stored ? attachmentUrl(taskId!, item.video.frames[0].id) : attachmentPreviewUrl(item.video.frames[0].image);
-      return <VideoPreview key={key} src={src} poster={poster} label={`Attached video ${index + 1}`} onLoad={onImageLoad} />;
+      return <Attachment kind="video" key={key} src={src} poster={poster} label={`Attached video ${index + 1}`} onLoad={onImageLoad} />;
     }
     // A submitted photo keeps its slot when the server assigns its attachment ID.
-    return <ImagePreview key={index} localUpload={!stored} src={src} alt={`Attached image ${index + 1}`} width={item.width} height={item.height}
+    return <Attachment kind="image" key={index} localUpload={!stored} src={src} label={`Attached image ${index + 1}`} width={item.width} height={item.height}
       layout={tiled ? "tile" : photosOnly ? "single" : "inline"} onLoad={onImageLoad} />;
   });
   return <Message author="user" pinky={pinky} meta={meta} photosOnly={photosOnly} landscapePair={landscapePair}

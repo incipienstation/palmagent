@@ -1,7 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
 import { useFloatingDock } from "@/hooks/useFloatingDock";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { spacing } from "../tokens/foundations";
 
@@ -23,11 +21,4 @@ export function ConversationDock({ floating, side, onResize, feedback, interacti
     {reply}
     {children}
   </div>;
-}
-
-export function ContextTrigger({ children, ...props }: ComponentProps<typeof Button>) {
-  return <Button type="button" variant="ghost" className="h-auto min-h-8 max-w-full justify-start rounded-2xl border-border bg-background px-2 py-0.5 shadow-xs hover:bg-muted" {...props}>
-    {children}
-    <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
-  </Button>;
 }
