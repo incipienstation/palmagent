@@ -1,3 +1,5 @@
+import { ListState, Status } from "@/design-system/patterns/ViewState";
+import { DetailList } from "@/design-system/patterns/DetailList";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { Pin, Search } from "lucide-react";
@@ -8,12 +10,10 @@ import { compareTasks, matchesTask, needsResponse } from "../lib/task-order";
 import { sessionDescription, sessionQualifiers, SessionIcon } from "./SessionIcon";
 import { TaskTitle } from "./TaskTitle";
 import { navigate } from "../router";
-import { NavigationEntry, NavigationList, NavigationSection } from "./NavigationSection";
+import { NavigationEntry, NavigationSection } from "./NavigationSection";
 import { SearchField } from "./SearchField";
 import { PinnedNavigation } from "./PinnedNavigation";
 import { Button } from "./ui/button";
-import { ScrollArea } from "./ui/scroll-area";
-import { Pending } from "./ui/spinner";
 
 const pageSize = 40;
 
@@ -101,10 +101,10 @@ function SessionRows({ attention, pinned, recent, activeId, repos, loading, onNa
       {visible.length > 0 && <NavigationSection title="Recent tasks">{entries(visible)}</NavigationSection>}
     </>}
     {onMore && matches.length > limit && <Button variant="ghost" size="sm" className="mx-3" onClick={onMore}>Show more</Button>}
-    {loading && <p role="status" className="p-4 text-sm text-muted-foreground"><Pending>Loading sessions…</Pending></p>}
-    {!loading && !(needle ? matches : groups).length && <p role="status" className="px-5 py-2 text-sm text-muted-foreground">
-      {needle ? "No matching sessions" : "Your tasks will appear here."}
-    </p>}
+    <div className="empty:hidden px-5 py-2">
+      <ListState compact label="Loading sessions" loading={loading} hasRows={!!(needle ? matches : groups).length}
+        empty={<Status>{needle ? "No matching sessions" : "Your tasks will appear here."}</Status>} />
+    </div>
   </>;
 }
 
@@ -130,14 +130,13 @@ export function SessionNavigation({ switching, ...sessions }: Sessions & { switc
     setQuery(value);
     setLimit(pageSize);
   };
-  return <NavigationList ref={list} className="flex min-h-0 flex-1 flex-col"
-    onCancel={() => { changeQuery(""); switching.cancel(); }}>
-    <SearchField inputRef={switching.input} label="Search sessions" placeholder="Search active tasks"
-      clearLabel="Clear session search" value={query} onChange={changeQuery} compact shortcut className="mx-3 mb-1 shrink-0" />
-    {needle && <Button variant="ghost" size="sm" className="mx-3 justify-start"
-      onClick={() => openAllTasks(true)}><Search data-icon="inline-start" />Search all tasks</Button>}
-    <ScrollArea className="flex-1" contentClassName="pb-3" viewportProps={{ ref: viewport }}>
-      <SessionRows {...sessions} limit={limit} needle={needle} onNavigate={switching.openSession} onMore={() => setLimit(limit + pageSize)} />
-    </ScrollArea>
-  </NavigationList>;
+  return <DetailList grouped ref={list} viewport={viewport}
+    onCancel={() => { changeQuery(""); switching.cancel(); }} header={<>
+      <SearchField inputRef={switching.input} label="Search sessions" placeholder="Search active tasks"
+        clearLabel="Clear session search" value={query} onChange={changeQuery} compact shortcut className="mx-3 mb-1 shrink-0" />
+      {needle && <Button variant="ghost" size="sm" className="mx-3 justify-start"
+        onClick={() => openAllTasks(true)}><Search data-icon="inline-start" />Search all tasks</Button>}
+    </>}>
+    <SessionRows {...sessions} limit={limit} needle={needle} onNavigate={switching.openSession} onMore={() => setLimit(limit + pageSize)} />
+  </DetailList>;
 }

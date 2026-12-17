@@ -1,3 +1,4 @@
+import { ListState, Status } from "@/design-system/patterns/ViewState";
 import { ItemContent } from "@/design-system/primitives/Item";
 import { NavigationEntry } from "./NavigationSection";
 import { useAppNavigation } from "./AppNavigation";
@@ -147,9 +148,9 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
         end={t.state !== "running" && <span className="text-xs text-muted-foreground">{terminalStateLabels[t.state]}</span>}>
         {t.title}
       </NavigationEntry>)}
-      {!terminals.length && <p role="status" className="p-2 text-sm text-muted-foreground">
-        {loaded ? "No terminals" : error ? "Couldn’t load terminals." : "Loading terminals…"}
-      </p>}
+      <ListState compact loading={!loaded} label="Loading terminals" hasRows={!!terminals.length}
+        error={!loaded && error && <Status>Couldn’t load terminals.</Status>}
+        empty={<Status>No terminals</Status>} />
     </NavigationPanel>}
     <AppBar
       title={space && repos.get(space) ? `Terminals · ${repos.get(space)!.name}` : "Terminals"}

@@ -411,7 +411,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.3 catalog
+## PDS 0.4 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -421,8 +421,12 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   [Item](https://pds.palmagent.dev/?path=/story/pds-primitives--item).
 - **Components** shows individual controls. Try variants, review props and
   inspect the usage example on the [Button](https://pds.palmagent.dev/?path=/story/pds-components--button) page.
-- **Patterns** shows how controls work together in settings, navigation, empty states,
-  [forms](https://pds.palmagent.dev/?path=/story/pds-patterns--form) and feedback.
+- **Patterns** shows how pages preserve context. Try [page layout](https://pds.palmagent.dev/?path=/story/pds-patterns--page-layout),
+  [list and detail](https://pds.palmagent.dev/?path=/story/pds-patterns--list-detail),
+  [view states](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state),
+  [floating controls](https://pds.palmagent.dev/?path=/story/pds-patterns--floating-controls),
+  [overlays](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay) and
+  [feedback](https://pds.palmagent.dev/?path=/story/pds-patterns--feedback).
 - **Product** uses local sample data for [Task](https://pds.palmagent.dev/?path=/story/pds-product--task),
   Space, Pinky and Routine examples.
 
@@ -491,6 +495,25 @@ in Storybook.
   Keep actions on their host controls and independent buttons as siblings.
   The [Space example](https://pds.palmagent.dev/?path=/story/pds-product--space)
   uses the same row as the app.
+
+### Building a view
+
+Choose a [shared pattern](src/design-system/patterns) before adding page-specific layout.
+
+- Use `Page` to constrain the width and `PageBody` for a scrolling detail pane.
+  A transcript or refreshable list already owns its viewport. Keep editable
+  settings panes mounted with `hidden` so Back restores the draft and position.
+- Keep selection and search state with the screen. Use `DetailList` for the
+  secondary sidebar. Keep its header and footer outside the scrolling rows.
+  On mobile, return to the selected row. Collapsing the sidebar keeps the rail.
+- Render `ListState` beside the rows. First load, no data and no matches have
+  different outcomes. A failed refresh keeps cached rows visible alongside a
+  `LoadError`. Disable Retry while its request is pending.
+- Keep `FloatingSearch` mounted when the viewport changes. Use a transparent
+  dock with the measured height at the edge of the scroll content.
+- Place dialog and sheet actions in their footer after the scrolling body.
+  Use a toast for brief confirmation, a status for pending work and an inline
+  alert for a failure the user needs to resolve.
 
 ### Controls and forms
 

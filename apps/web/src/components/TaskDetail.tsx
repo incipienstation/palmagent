@@ -1,3 +1,4 @@
+import { Page } from "@/design-system/patterns/Page";
 import { PinkyChatActions } from "./PinkyChatActions";
 import { PinkyQuickReply } from "./PinkyQuickReply";
 import { usePinkyLanguage } from "../pinky-language";
@@ -47,7 +48,7 @@ import { useRepos } from "../hooks/useRepos";
 import { useTaskStream } from "../hooks/useTaskStream";
 import { newTaskPath } from "../space-context";
 import { navigate } from "../router";
-import { AppBar, AppShell, ConnPill } from "./AppShell";
+import { AppBar, ConnPill } from "./AppShell";
 import { PinkyReplyPreview, PinkyReplyHistory } from "./PinkyReplyHistory";
 import { isPinkyReminderCommand } from "../pinky-reminder-command";
 import { pinkyConversation } from "../pinky-replies";
@@ -202,7 +203,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   return (
     <div lang={inPinky ? language : undefined} data-fullscreen-panel={terminalOpen || side.open || undefined} className={terminalOpen || side.open ? "mx-auto flex h-full max-w-[1600px]" : "h-full"}>
     <div className={side.open ? "hidden min-w-0 flex-1 lg:block" : terminalOpen ? "hidden min-w-0 flex-1 md:block" : "h-full w-full"}>
-    <AppShell className={inPinky ? "max-w-[55rem]" : undefined}>
+    <Page width={inPinky ? "room" : "standard"}>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
         {inPinky ? <PinkyRoomHeader title={heading}
           activity={task && !isClosedTaskStatus(task.status) ? <PinkyActivityTitle title={heading} controls={decisions} /> : undefined} conn={creating ? undefined : conn}>
@@ -351,7 +352,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         </div>
       </div>
       {creating && newChat.picker}
-    </AppShell>
+    </Page>
     </div>
     {terminalOpen && <div className="min-w-0 flex-1 md:border-l"><TerminalsView taskId={taskId} onClose={() => setTerminalOpen(false)} /></div>}
     {!inPinky && task?.agent === "codex" && <SideChat side={side} task={task} onClose={closeSide} draftDisabled={!!edit} onAddToDraft={text => {

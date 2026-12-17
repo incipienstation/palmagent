@@ -1,3 +1,4 @@
+import { ListState, LoadError, Status } from "@/design-system/patterns/ViewState";
 import { useEffect, useState } from "react";
 import { ChevronDown, Send } from "lucide-react";
 import type { PinkyAction, QuestionAnswer, PinkyWork } from "@palmagent/shared";
@@ -103,10 +104,12 @@ export function PinkyActivityTitle({ title, controls }: { title: string; control
         {query.data && <SettingsSwitchRow id="pinky-review"
           label={ko ? "이 대화에서 새 작업 시작 전 승인받기" : "Ask before starting new work in this chat"}
           checked={query.data.review} disabled={busy} onCheckedChange={review => act({type: "policy", review})} />}
-        {query.isError ? <Button variant="outline" onClick={() => void query.refetch()}>{ko ? "다시 시도" : "Try again"}</Button>
-          : query.isPending ? <p role="status">…</p>
-          : !jobs.length ? <p className="py-4 text-sm text-muted-foreground">{ko ? "아직 작업이 없어요." : "No work yet."}</p>
-          : <div className="divide-y">{jobs.map(job => <Work key={job.id} job={job} controls={controls} />)}</div>}
+        <ListState compact hasRows={!!jobs.length} loading={query.isPending} label={ko ? "작업 불러오는 중" : "Loading work"}
+          error={query.isError && <LoadError label={ko ? "다시 시도" : "Try again"} busy={query.isFetching} onRetry={() => void query.refetch()}>
+            {ko ? "작업을 불러올 수 없어요." : "Couldn’t load work."}
+          </LoadError>}
+          empty={<Status>{ko ? "아직 작업이 없어요." : "No work yet."}</Status>} />
+        {!!jobs.length && <div className="divide-y">{jobs.map(job => <Work key={job.id} job={job} controls={controls} />)}</div>}
       </SheetBody>
     </SheetContent>
   </Sheet>;

@@ -1,3 +1,4 @@
+import { DetailList } from "@/design-system/patterns/DetailList";
 import { Stack } from "@/design-system/primitives/layout";
 import { MobileNavigation } from "./MobileNavigation";
 import { usePinkyPreference } from "../pinky-preference";
@@ -176,6 +177,8 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
           }}><Gamepad2 data-icon="inline-start" />Arcade</Button>}
         </nav>
   );
+  const listOnly = route.name === "inbox" || route.name === "spaces" && (route.all || loading || !repos.size);
+  const portal = inSpaces || route.name === "routines" || route.name === "terminals" || route.name === "usage";
   const drawerBody = <>
     <ScrollArea className="min-h-0 flex-1" contentClassName="pb-4">
       {navigationLinks}
@@ -199,12 +202,11 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
         }}
         onSettings={element => { trigger.current = element; setSettingsOpen(true); }}
         newAction={newAction} onArcade={arcadeMode ? event => openGame(event.currentTarget) : undefined}>
-        {route.name === "inbox" || route.name === "spaces" && (route.all || loading || !repos.size) ? null : route.name === "routines" || route.name === "terminals" || route.name === "usage" ?
-          <ScrollArea key={route.name} className="flex-1" contentClassName="p-2 pt-1"><div ref={setTarget} /></ScrollArea>
-        : inSpaces ? <div key="spaces" className="flex min-h-0 flex-1 flex-col" ref={setTarget} />
-        : inPinky ? <ScrollArea key="pinky" className="flex-1" contentClassName="p-2 pt-1">
+        {listOnly ? null : portal ?
+          <div key={inSpaces ? "spaces" : route.name} className="flex min-h-0 flex-1 flex-col" ref={setTarget} />
+        : inPinky ? <DetailList key="pinky">
           <PinkyThreadList current={route.name === "task" ? route.id : undefined} onNavigate={go} />
-        </ScrollArea> : <SessionNavigation {...sessions} switching={switching} />}
+        </DetailList> : <SessionNavigation {...sessions} switching={switching} />}
       </DesktopNavigation>}
       <div className="app-view min-h-0 min-w-0 flex-1"><NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider></div>
       {!desktop && <MobileNavigation route={route} pinky={pinky} attention={!!groups.attention.length} open={open} onOpen={openNavigation} />}

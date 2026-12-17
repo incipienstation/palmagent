@@ -1,8 +1,8 @@
+import { DetailList } from "@/design-system/patterns/DetailList";
 import { Inline, Stack, Text } from "@/design-system/primitives/layout";
-import { createContext, useContext, type MouseEventHandler, type ReactNode, type Ref } from "react";
+import { createContext, useContext, type ComponentProps, type MouseEventHandler, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Gamepad2, PanelLeftClose, PanelLeftOpen, Settings, SquarePen, type LucideIcon } from "lucide-react";
-import { NavigationList } from "./NavigationSection";
 import { cn } from "../lib/utils";
 import { IconButton } from "./ui/button";
 import { ScrollArea } from "./ui/scroll-area";
@@ -15,9 +15,13 @@ export type Destination = {
 // Let a view put its existing selection controls in the dock without a second data owner.
 export const NavigationTarget = createContext<HTMLDivElement | null>(null);
 
-export function NavigationPanel({ children, onCancel }: { children: ReactNode; onCancel?: () => void }) {
+export function NavigationPortal({ children }: { children: ReactNode }) {
   const target = useContext(NavigationTarget);
-  return target && createPortal(<NavigationList className="flex min-h-0 flex-1 flex-col" onCancel={onCancel}>{children}</NavigationList>, target);
+  return target && createPortal(children, target);
+}
+
+export function NavigationPanel(props: ComponentProps<typeof DetailList>) {
+  return <NavigationPortal><DetailList {...props} /></NavigationPortal>;
 }
 
 function RailButton({ label, icon: Icon, active, attention, onClick }: Destination) {

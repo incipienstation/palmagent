@@ -1,3 +1,4 @@
+import { PageBody } from "@/design-system/patterns/Page";
 import { usePinkyPreference } from "../pinky-preference";
 import { VoiceAccountSetting } from "./VoiceAccountSetting";
 import { CodingAccounts } from "./CodingAccounts";
@@ -5,10 +6,8 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Activity, ArrowUpCircle, UsersRound, Sparkles, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SelectItem } from "@/components/ui/select";
 import { Pending } from "@/components/ui/spinner";
-import { cn } from "@/lib/utils";
 import { useSignOut } from "../auth/useSignOut";
 import { useBackLayer } from "../hooks/useBackLayer";
 import { useTelemetrySettings } from "../hooks/useTelemetrySettings";
@@ -65,8 +64,7 @@ export function SettingsPage({ open, onOpenChange, onCloseAutoFocus }: {
 
 // Retain each scroll viewport in checkpoint order and keep editable panels mounted between visits.
 function Pane({ active, children }: { active: boolean; children: ReactNode }) {
-  return <ScrollArea data-slot="settings-scroll" hidden={!active} className={cn("flex-1", !active && "hidden")}
-    contentClassName="mx-auto w-full max-w-xl px-4 pt-1 pb-[calc(1.5rem+var(--safe-bottom))]">{children}</ScrollArea>;
+  return <PageBody data-slot="settings-scroll" hidden={!active}>{children}</PageBody>;
 }
 
 function SettingsPanels({ section, link }: {

@@ -1,3 +1,4 @@
+import { LoadError, Status } from "@/design-system/patterns/ViewState";
 import { Fragment, useId, useRef, useState } from "react";
 import { UserRound, UserRoundPlus } from "lucide-react";
 import { Separator } from "./ui/separator";
@@ -57,13 +58,16 @@ function AccountRow({ agent, account, writable, editing, onEdit }: {
   </>;
 }
 
+function AccountError({ query }: { query: ReturnType<typeof useTaskAccounts> }) {
+  return query.error && <LoadError busy={query.isFetching} onRetry={() => void query.refetch()}>{query.error.message}</LoadError>;
+}
+
 export function CodingAccounts() {
   const query = useTaskAccounts();
   const [editing, setEditing] = useState<string>();
-  if (query.error) return <Alert variant="destructive">{query.error.message} <Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></Alert>;
-  if (!query.data) return <p role="status">Loading accounts…</p>;
+  if (!query.data) return query.error ? <AccountError query={query} /> : <Status pending>Loading accounts…</Status>;
   const { accounts, writable } = query.data;
-  return <SettingsPanel>{AGENT_KINDS.map(agent => {
+  return <SettingsPanel><AccountError query={query} />{AGENT_KINDS.map(agent => {
     const profiles = accounts.filter(account => account.agent === agent);
     return <SettingsGroup key={agent} label={AGENT_NAMES[agent]}><SettingsCard>
       {profiles.map((account, index) => <Fragment key={account.id}>
@@ -82,9 +86,9 @@ export function CodingAccounts() {
 export function SpaceAccounts({ repoId }: { repoId: string }) {
   const query = useTaskAccounts();
   const save = useChangeAccount();
-  if (!query.data) return query.error ? <Alert variant="destructive">{query.error.message}</Alert> : <p role="status">Loading default accounts…</p>;
+  if (!query.data) return query.error ? <AccountError query={query} /> : <Status pending>Loading default accounts…</Status>;
   const { accounts, defaults, writable } = query.data;
-  return <SettingsGroup label="Default accounts"><SettingsCard>{AGENT_KINDS.map((agent, index) => {
+  return <SettingsGroup label="Default accounts"><AccountError query={query} /><SettingsCard>{AGENT_KINDS.map((agent, index) => {
     const selected = defaults[repoId]?.[agent];
     return <Fragment key={agent}>
       {index > 0 && <Separator />}

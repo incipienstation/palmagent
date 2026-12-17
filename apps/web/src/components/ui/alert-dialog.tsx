@@ -1,3 +1,4 @@
+import { OverlayActions } from "@/design-system/patterns/OverlayActions";
 import { useBlockNavigationGestures } from "@/NavigationGestureProvider";
 import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
 import * as React from "react";
@@ -64,13 +65,7 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<typeof 
 
 // Declare cancel before action: desktop follows DOM order, mobile shows action first.
 function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-dialog-footer"
-      className={cn("flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
-      {...props}
-    />
-  );
+  return <OverlayActions data-slot="alert-dialog-footer" className={className} {...props} />;
 }
 
 function AlertDialogTitle({

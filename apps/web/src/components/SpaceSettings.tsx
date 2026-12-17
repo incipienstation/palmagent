@@ -1,3 +1,5 @@
+import { LoadError, ListState, Status } from "@/design-system/patterns/ViewState";
+import { PageBody } from "@/design-system/patterns/Page";
 import { FormField } from "./ui/field";
 import { SpaceAccounts } from "./CodingAccounts";
 import { Pending } from "@/components/ui/spinner";
@@ -7,19 +9,16 @@ import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { useActionState } from "../action-state";
 import { spaceQualifier } from "../space-context";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
-import { ScrollArea } from "./ui/scroll-area";
 import type { Repo } from "@palmagent/shared";
 import { useSpaceOperations } from "../hooks/remote-operations";
 import { useRepos } from "../hooks/useRepos";
 import { cacheSession } from "../query-lifecycle";
 import { queryClient } from "../query-client";
 import { clientReadKeys } from "../client-query-keys";
-import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Separator } from "./ui/separator";
 import { SettingsAction, SettingsCard, SettingsHelp, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
-import { Skeleton } from "./ui/skeleton";
 
 function BaseBranchForm({ repo }: { repo: Repo }) {
   const id = useId();
@@ -60,7 +59,7 @@ export function SpaceSettingsEditor({ repo, children }: { repo: Repo; children: 
     <DialogContent layout="page" showClose={false} aria-describedby={undefined}
       onOpenAutoFocus={event => { event.preventDefault(); title.current?.focus({ preventScroll: true }); }}>
       <SettingsPageHeader title={repo.name} titleRef={title} backLabel="Back" onBack={() => setOpen(false)} />
-      <ScrollArea className="flex-1" contentClassName="mx-auto w-full max-w-xl px-4 pt-1 pb-[calc(1.5rem+var(--safe-bottom))]">
+      <PageBody>
         <SettingsPanel>
           <p className="px-3 text-sm wrap-anywhere text-muted-foreground">{repo.path}</p>
           {repo.vcs !== "none" && <SettingsCard><BaseBranchForm repo={repo} /></SettingsCard>}
@@ -70,7 +69,7 @@ export function SpaceSettingsEditor({ repo, children }: { repo: Repo; children: 
             <p>Use an existing local branch or Git ref, such as main or origin/develop. Branches are not fetched automatically.</p>
           </SettingsHelp>}
         </SettingsPanel>
-      </ScrollArea>
+      </PageBody>
     </DialogContent>
   </Dialog>;
 }
@@ -79,9 +78,9 @@ export function SpaceSettings() {
   const { repos, loading, error, refresh, refreshing } = useRepos();
   const spaces = [...repos.values()];
   return <SettingsPanel aria-label="Registered Spaces">
-    {loading && <Skeleton className="h-24 w-full" aria-label="Loading spaces" />}
-    {error && <><Alert variant="destructive">{error}</Alert><Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry</Button></>}
-    {!loading && !error && spaces.length === 0 && <p className="text-sm text-muted-foreground">No Spaces registered.</p>}
+    <ListState hasRows={!!spaces.length} loading={loading} label="Loading Spaces"
+      error={error && <LoadError busy={refreshing} onRetry={() => void refresh().catch(() => {})}>{error}</LoadError>}
+      empty={<Status>No Spaces registered.</Status>} />
     {spaces.length > 0 && <SettingsCard>{spaces.map((repo, index) => {
       const qualifier = spaceQualifier(repo, repos);
       return <Fragment key={repo.id}>

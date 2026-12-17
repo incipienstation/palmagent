@@ -1,0 +1,163 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Folder, MessageSquare, Search } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
+import { SettingsAction, SettingsCard } from "@/components/SettingsLayout";
+import { NavigationEntry } from "@/components/NavigationSection";
+import { Button, IconButton } from "@/components/ui/button";
+import { FormField } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
+import { Choice, Example, Flag, Reference } from "./Example";
+import { Preview } from "./Preview";
+import { DetailList } from "./patterns/DetailList";
+import { FloatingSearch } from "./patterns/FloatingSearch";
+import { CenteredHeader, Page, PageBody } from "./patterns/Page";
+import { ListState, LoadError, Status } from "./patterns/ViewState";
+import { Text } from "./primitives/layout";
+
+const spaces = ["Design library", "Documentation", "Engineering", "Release notes", "Website"];
+
+export function PageExample() {
+  const [editing, edit] = useState(false);
+  const [draft, setDraft] = useState(spaces[0]);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  function change(open: boolean) {
+    edit(open);
+    requestAnimationFrame(() => (open ? input : trigger).current?.focus());
+  }
+  return <Example title="Page layout" usage="Center the heading between equal action slots. Keep editable panes mounted when moving between sections."
+    code={'<Page width="detail">\n  <CenteredHeader leading={back}>{title}</CenteredHeader>\n  <PageBody hidden={!active}>{fields}</PageBody>\n</Page>'}
+    properties={{ width: "Detail forms, standard pages, rooms and wide lists.", leading: "Back or Close.", trailing: "Optional page action.", hidden: "Preserve the scroll position and draft of an inactive pane." }}>
+    <div className="h-56">
+      <Page width="detail">
+        <CenteredHeader leading={editing && <IconButton aria-label="Back to Spaces" onClick={() => change(false)}><ArrowLeft /></IconButton>}>
+          <Text asChild variant="heading" className="py-3"><h2>{editing ? "Edit Space" : "Spaces"}</h2></Text>
+        </CenteredHeader>
+        <PageBody hidden={editing}>
+          <SettingsCard>
+            <SettingsAction ref={trigger} icon={Folder} onClick={() => change(true)} aria-label="Edit name">
+              {draft.trim() || "Untitled Space"}
+            </SettingsAction>
+          </SettingsCard>
+        </PageBody>
+        <PageBody hidden={!editing}>
+          <FormField label="Space name"><Input ref={input} value={draft} onChange={e => setDraft(e.target.value)} /></FormField>
+        </PageBody>
+      </Page>
+    </div>
+  </Example>;
+}
+
+export function ListDetailExample() {
+  const [current, select] = useState(spaces[0]);
+  const [showDetail, setShowDetail] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  return <Preview title="List and detail" wide>
+    <p className="text-sm text-muted-foreground">Choose a Space. Narrow screens open its details in place. Wider screens keep the list beside the detail.</p>
+    <section aria-label="Example" className="flex h-72 min-w-0 rounded-2xl border">
+      <div className={cn("min-w-0 flex-1 flex-col md:flex md:border-r", showDetail ? "hidden" : "flex")}>
+        <DetailList ref={list}>
+          {spaces.map(name => <NavigationEntry key={name} current={name === current} start={<Folder />} onClick={() => {
+            select(name);
+            setShowDetail(true);
+            requestAnimationFrame(() => back.current?.focus());
+          }}>{name}</NavigationEntry>)}
+        </DetailList>
+      </div>
+      <div className={cn("min-w-0 flex-1 flex-col md:flex", showDetail ? "flex" : "hidden")}>
+        <CenteredHeader leading={<IconButton className="md:hidden" ref={back} aria-label="All Spaces" onClick={() => {
+          setShowDetail(false);
+          requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus());
+        }}><ArrowLeft /></IconButton>}>
+          <Text asChild variant="heading" className="py-3"><h2>Space</h2></Text>
+        </CenteredHeader>
+        <PageBody><Text weight="semibold">{current}</Text><Text variant="detail" tone="muted">No open tasks</Text></PageBody>
+      </div>
+    </section>
+    <Reference code={'<DetailList header={search} footer={actions}>\n  {rows}\n</DetailList>'}
+      properties={{ header: "Keep search in the list keyboard scope.", footer: "Keep actions reachable below the scrolling rows.", viewport: "Restore list position when changing destinations.", onCancel: "Handle Escape without interrupting text composition." }} />
+  </Preview>;
+}
+
+const states = ["Loading", "Empty", "No results", "Error", "Refresh failed", "Ready"] as const;
+export function ViewStateExample() {
+  const [state, setState] = useState<typeof states[number]>("Refresh failed");
+  const [busy, setBusy] = useState(false);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => { setBusy(false); setState("Ready"); }, 1000);
+    return () => clearTimeout(timer);
+  }, [busy]);
+  const hasRows = state === "Ready" || state === "Refresh failed";
+  const filtered = state === "No results";
+  const title = filtered ? "No matching tasks" : "No tasks yet";
+  return <Example title="View state" usage="Keep saved results available during a failed refresh. Offer a way to recover without leaving the list."
+    controls={<><Choice label="State" options={states} value={state} change={value => { setBusy(false); setState(value); }} />
+      <Flag label="Compact" value={compact} change={setCompact} /></>}
+    code={'<ListState label="Loading tasks" loading={pending} hasRows={!!rows.length}\n  error={failure} empty={empty} />\n{rows}'}
+    properties={{ loading: "Show placeholders only on first load.", compact: "Use one line in a sidebar or section.", error: "Show the failure and a retry action alongside cached rows.", empty: "Distinguish an empty collection from a filtered result." }}>
+    <ListState hasRows={hasRows} loading={state === "Loading"} label="Loading tasks" compact={compact}
+      error={(state === "Error" || state === "Refresh failed") &&
+        <LoadError busy={busy} pendingLabel="Retrying…" onRetry={() => setBusy(true)}>
+          {hasRows ? "Couldn’t refresh tasks. Showing saved results." : "Couldn’t load tasks."}
+        </LoadError>}
+      empty={compact ? <Status>{title}</Status> : <EmptyState icon={filtered ? Search : MessageSquare} title={title}
+        action={{ label: filtered ? "Clear search" : "New task", onClick: () => setState("Ready") }} />} />
+    {hasRows && <Text>Review permissions</Text>}
+  </Example>;
+}
+
+export function FloatingExample() {
+  const [query, setQuery] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const [desktop, setDesktop] = useState(() => matchMedia("(min-width: 768px)").matches);
+  useEffect(() => {
+    const media = matchMedia("(min-width: 768px)");
+    const update = () => setDesktop(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const matches = spaces.flatMap(name => ["Review", "Plan", "Update"].map(action => action + " · " + name))
+    .filter(name => name.toLowerCase().includes(query.trim().toLowerCase()));
+  return <Example title="Floating controls" usage="Scroll the list behind search. Only the ends reserve the measured control height. Resize the viewport to move the same input."
+    code={'<FloatingSearch {...search} desktop={desktop}>\n  {scrollableList}\n</FloatingSearch>'}
+    properties={{ desktop: "Dock at the top on desktop and the bottom on mobile.", inputRef: "Preserve focus and input during resize.", action: "Optional creation button beside search.", children: "A scroll viewport using the measured dock insets." }}>
+    <div className="flex h-72 flex-col">
+      <FloatingSearch desktop={desktop} inputRef={input} value={query} onChange={setQuery} label="Search tasks" clearLabel="Clear search" placeholder="Search tasks…">
+        <div className="dock-scroll min-h-0 flex-1 overflow-y-auto pt-[var(--dock-top,0px)] pb-[var(--dock-bottom,0px)]" tabIndex={0} role="region" aria-label="Tasks">
+          {matches.map(name => <p key={name} className="px-2 py-3 text-sm">{name}</p>)}
+          {!matches.length && <Status>No matching tasks</Status>}
+        </div>
+      </FloatingSearch>
+    </div>
+  </Example>;
+}
+
+export function OverlayPatternExample() {
+  const [selected, select] = useState(spaces[0]);
+  const [draft, edit] = useState(selected);
+  return <Example title="Overlay" usage="Keep the title and actions visible while the choices scroll. Cancel leaves the saved selection unchanged."
+    code={'<SheetContent>\n  <SheetHeader>{title}</SheetHeader>\n  <SheetBody>{choices}</SheetBody>\n  <SheetFooter>{cancel}{apply}</SheetFooter>\n</SheetContent>'}
+    properties={{ SheetBody: "Give one region ownership of scrolling.", SheetFooter: "Use the same action order in sheets, drawers and dialogs.", SheetClose: "Return keyboard focus to the trigger." }}>
+    <Sheet onOpenChange={open => { if (open) edit(selected); }}>
+      <SheetTrigger asChild><Button variant="outline">Choose Space</Button></SheetTrigger>
+      <SheetContent>
+        <SheetHeader><SheetTitle>Choose Space</SheetTitle><SheetDescription>Set the default for new tasks.</SheetDescription></SheetHeader>
+        <SheetBody>
+          {spaces.map(name => <label className="flex min-h-12 items-center gap-3 text-sm" key={name}>
+            <input className="size-4 accent-primary" type="radio" name="space" checked={name === draft} onChange={() => edit(name)} />{name}
+          </label>)}
+        </SheetBody>
+        <SheetFooter>
+          <SheetClose asChild><Button variant="outline">Cancel</Button></SheetClose>
+          <SheetClose asChild><Button onClick={() => select(draft)}>Apply</Button></SheetClose>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+    <output className="text-sm">{selected}</output>
+  </Example>;
+}

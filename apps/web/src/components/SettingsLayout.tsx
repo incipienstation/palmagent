@@ -1,3 +1,4 @@
+import { CenteredHeader } from "@/design-system/patterns/Page";
 import { preferenceRow } from "@/design-system/controls";
 import { Children, useId, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ArrowLeft, ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
@@ -14,12 +15,11 @@ import { cn } from "@/lib/utils";
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
   title: string; titleRef: Ref<HTMLHeadingElement>; backLabel: string; onBack(): void;
 }) {
-  return <header className="mx-auto grid w-full max-w-xl shrink-0 grid-cols-[var(--pds-touch)_minmax(0,1fr)_var(--pds-touch)] items-center px-3 pt-[var(--safe-top)]">
-    <IconButton aria-label={backLabel} onClick={onBack}><ArrowLeft /></IconButton>
-    <DialogTitle ref={titleRef} tabIndex={-1} className="py-4 text-center outline-none">
+  return <CenteredHeader className="max-w-xl" leading={<IconButton aria-label={backLabel} onClick={onBack}><ArrowLeft /></IconButton>}>
+    <DialogTitle ref={titleRef} tabIndex={-1} className="w-full py-4 text-center outline-none">
       <Text variant="title" lines={2}>{title}</Text>
     </DialogTitle>
-  </header>;
+  </CenteredHeader>;
 }
 
 export function SettingsPanel({ className, ...props }: ComponentProps<"section">) {
