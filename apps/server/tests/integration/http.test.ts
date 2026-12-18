@@ -2295,9 +2295,15 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   assert.ok(store.claim(run.id));
   assert.equal(run.args.pinkyTool?.brain?.provider, "codex");
   await initial.workers.act(room.taskId, { type: "policy", review: true });
+  let foreground: string | undefined;
   await startBrain(run.args.agent, run.args, event => store.append(run.id, event), () => ({
-    async think() { return { type: "delegate", assignment: "Compare", acknowledgment: "I’ll check both drafts." }; },
+    async think({ observations }) {
+      if (!observations.length) return { type: "tool_call", name: "work_status", args: {} };
+      foreground = initial.workers.activity(room.taskId).foreground?.operation;
+      return { type: "delegate", assignment: "Compare", acknowledgment: "I’ll check both drafts." };
+    },
   })).done;
+  assert.equal(foreground, "status");
   store.finish(run.id);
   for (let i = 0; i < 100 && room.status !== "idle"; i++) await new Promise(resolve => setTimeout(resolve, 20));
   initial.workers.drain();
@@ -2311,11 +2317,22 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   assert.equal(job.args.images?.[0]?.data, "WA==");
   assert.equal(job.args.permission, room.permission);
   assert.ok(store.claim(job.id));
-  store.append(job.id, { taskId: job.taskId, kind: "question",
-    payload: { requestId: "ask", questions: [{ id: "choice", question: "Which draft?", options: [{label: "A"}, {label: "B"}] }] } });
   const advance = async (workers: typeof initial.workers) => {
     for (let i = 0; i < 4; i++) { workers.drain(); await tick(); }
   };
+  await advance(initial.workers);
+  store.append(job.id, { taskId: job.taskId, kind: "tool_call", payload: { id: "a", name: "Read", input: { path: "draft.txt" } } });
+  store.append(job.id, { taskId: job.taskId, kind: "tool_call", payload: { id: "b", name: "Bash", input: { command: "gh pr view 123" } } });
+  await advance(initial.workers);
+  const snapshot = initial.workers.activity(room.taskId);
+  assert.equal(snapshot.foreground, undefined);
+  assert.equal(snapshot.jobs[0].operation, "github");
+  assert.ok(!JSON.stringify(snapshot).includes("gh pr view"));
+  store.append(job.id, { taskId: job.taskId, kind: "tool_result", payload: { tool_use_id: "b" } });
+  await advance(initial.workers);
+  assert.equal(initial.workers.activity(room.taskId).jobs[0].operation, "read");
+  store.append(job.id, { taskId: job.taskId, kind: "question",
+    payload: { requestId: "ask", questions: [{ id: "choice", question: "Which draft?", options: [{label: "A"}, {label: "B"}] }] } });
   await advance(initial.workers);
   const question = initial.workers.activity(room.taskId).jobs[0].prompts[0];
   assert.equal(question.kind, "question");
@@ -2327,6 +2344,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     await advance(next.workers);
     const current = next.workers.activity(room.taskId).jobs[0];
     assert.deepEqual(current.prompts, [question]);
+    assert.equal(current.operation, undefined);
     await assert.rejects(next.workers.act(room.taskId, { type: "permission", id: question.id, allow: true }));
     const log = next.backend.store;
     assert.throws(() => next.service.archive(room.taskId), /Pinky Activity/);
@@ -2356,6 +2374,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     log.settle(job.id, decision.id, "delivered");
     await denied;
     assert.deepEqual(next.workers.activity(room.taskId).jobs[0].prompts, []);
+    assert.equal(next.workers.activity(room.taskId).jobs[0].operation, "read");
   } finally { await next.close(); }
 
   const journal = new ExecutionStore(directory);

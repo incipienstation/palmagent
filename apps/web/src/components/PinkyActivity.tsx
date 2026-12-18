@@ -12,9 +12,9 @@ import { SettingsSwitchRow } from "./SettingsLayout";
 import { Textarea } from "./ui/textarea";
 import { toast } from "./ui/toaster";
 
-export function useActivityControls(room: string, enabled: boolean, changed?: number) {
+export function useActivityControls(room: string, enabled: boolean, running: boolean, changed?: number) {
   const ko = usePinkyLanguage() === "ko";
-  const {query, action, pending} = usePinkyActivity(room, enabled);
+  const {query, action, pending} = usePinkyActivity(room, enabled, running);
   const [drafts, setDrafts] = useUpdateState<Record<string, QuestionAnswer[]>>("pinky-answers:" + room, {});
   const { refetch } = query;
   useEffect(() => { if (enabled) void refetch(); }, [changed, enabled, refetch]);

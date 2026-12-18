@@ -82,12 +82,13 @@ export function usePinkyHome(settings: import("@palmagent/shared").PinkyHomeRequ
   });
 }
 
-export function usePinkyActivity(id: string, enabled: boolean) {
+export function usePinkyActivity(id: string, enabled: boolean, running: boolean) {
   const client = useQueryClient();
   const queryKey = ["pinky", "activity", id];
   const query = useQuery({ queryKey, enabled, retry: false, gcTime: 0,
     queryFn: ({signal}) => api.pinkyActivity(id, signal),
-    refetchInterval: q => q.state.data?.jobs.some(job => job.state !== "done") ? 3000 : 12000 });
+    refetchInterval: q => running || q.state.data?.jobs.some(job => job.state === "running" && !job.prompts.length)
+      ? 1500 : q.state.data?.jobs.some(job => job.state !== "done") ? 3000 : 12000 });
   // Several workers can ask at once. Track every in-flight action, even when
   // this observer has moved to a different question.
   const pending = useMutationState({

@@ -32,6 +32,14 @@ export class SqliteJournal implements Journal {
 
   close() { this.db.close(); }
 
+  // The latest tool also describes the follow-up inference processing its result.
+  currentTool(room: string, runId: string): string | undefined {
+    const value = this.db.prepare(`SELECT json_extract(c.decision,'$.name') FROM calls c
+      JOIN turns t ON t.room=c.room AND t.id=c.id
+      WHERE c.room=? AND c.id=? AND t.outcome IS NULL ORDER BY c.step DESC LIMIT 1`).pluck().get(room, runId);
+    return typeof value === "string" ? value : undefined;
+  }
+
   admit({ roomId, eventId, event }: Turn) {
     const key = [roomId, eventId];
     const input = JSON.stringify(event);
