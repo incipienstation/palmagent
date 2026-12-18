@@ -1,41 +1,53 @@
 import type { RefObject } from "react";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
-import { AGENT_NAMES } from "@palmagent/shared";
+import { ChevronDown, ShieldAlert, SlidersHorizontal } from "lucide-react";
+import { AGENT_NAMES, PERMISSIONS, permissionAlias } from "@palmagent/shared";
+import { useDesktop } from "@/design-system/screens/responsive";
 import { ComposerMenu, useComposerMenu } from "@/design-system/product/ComposerMenu";
 import { DEFAULT_OPTION, effortChoices, modelChoices } from "../model-choices";
 import { AgentSettingsSheetContent, ComposerSettingsMenu, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
 import { Button } from "./ui/button";
 import { Sheet, SheetTrigger } from "./ui/sheet";
 
-export function ComposerSettings({ settings, expanded, disabled, configure, setConfigure, settingsReadOnly, description, defaultModelLabel, textarea }: {
-  settings: AgentSettingsProps; expanded: boolean; disabled?: boolean; configure: boolean; setConfigure(value: boolean): void;
+export function useSettingsMenu() {
+  return useComposerMenu(useDesktop());
+}
+
+export function ComposerSettings({ menu, settings, expanded, disabled, configure, setConfigure, settingsReadOnly, description, defaultModelLabel, textarea }: {
+  menu: ReturnType<typeof useSettingsMenu>; settings: AgentSettingsProps; expanded: boolean; disabled?: boolean; configure: boolean; setConfigure(value: boolean): void;
   settingsReadOnly?: string; description?: string; defaultModelLabel?: string; textarea: RefObject<HTMLTextAreaElement | null>;
 }) {
-  const menu = useComposerMenu();
   const catalog = settings.catalog;
   const model = settings.model === DEFAULT_OPTION
     ? defaultModelLabel ?? AGENT_NAMES[settings.agent]
     : modelChoices(catalog, settings.model).find((m) => m.value === settings.model)?.label ?? settings.model;
   const effort = settings.effort === DEFAULT_OPTION ? "" : effortChoices(catalog, settings.model, settings.effort).find((e) => e.value === settings.effort)?.label ?? settings.effort;
   const permission = permissionLabel(settings.agent, settings.permission);
+  const highRisk = PERMISSIONS[settings.agent].some(option =>
+    option.value === permissionAlias(settings.agent, settings.permission) && option.danger);
   const summary = [model, effort, permission].filter(Boolean).join(" · ");
+  const quick = menu.direct && !settingsReadOnly;
+  const choices = <Button {...menu.trigger} type="button" variant="ghost" disabled={disabled || !!settingsReadOnly}
+    aria-label={settingsReadOnly ? "Current task settings" : quick ? "Change model or effort" : "Configure task settings"}
+    aria-haspopup="dialog" aria-expanded={menu.open || configure}
+    title={settingsReadOnly ? `${summary} — ${settingsReadOnly}` : summary}
+    shape="pill" className="max-w-full min-w-0 shrink gap-1 px-1.5">
+    {highRisk && <ShieldAlert role="img" aria-label={permission} className="text-destructive" />}
+    <span className="truncate">{model}</span>
+    {effort && <span className="hidden shrink-0 font-normal text-muted-foreground @min-[16rem]/commands:inline"> · {effort}</span>}
+    <span className="hidden shrink-0 font-normal text-muted-foreground @min-[34rem]/commands:inline"> · {permission}</span>
+    {!settingsReadOnly && <ChevronDown data-icon="inline-end" />}
+  </Button>;
   return <>
     <Sheet open={configure && !settingsReadOnly} onOpenChange={setConfigure} autoFocus>
-      <span className="composer-settings min-w-0" inert={!expanded}><SheetTrigger asChild>
-        <Button {...menu.trigger} type="button" variant="ghost"
-          disabled={disabled || !!settingsReadOnly}
-          aria-label={settingsReadOnly ? "Current task settings" : "Configure task settings"}
-          title={settingsReadOnly ? `${summary} — ${settingsReadOnly}` : summary}
-          shape="pill" className="max-w-full min-w-0 gap-1 px-2">
-          <SlidersHorizontal aria-hidden className="hidden @max-[12rem]/commands:block" />
-          <span className="contents @max-[12rem]/commands:hidden">
-            <span className="truncate">{model}</span>
-            {effort && <span className="hidden shrink-0 font-normal text-muted-foreground @min-[18rem]/commands:inline"> · {effort}</span>}
-            <span className="hidden shrink-0 font-normal text-muted-foreground @min-[34rem]/commands:inline"> · {permission}</span>
-            {!settingsReadOnly && <ChevronDown data-icon="inline-end" />}
-          </span>
-        </Button>
-      </SheetTrigger></span>
+      <span className="composer-settings min-w-0 items-center" inert={!expanded && !menu.open}>
+        {quick && choices}
+        <SheetTrigger asChild>
+          {quick ? <Button type="button" size="icon" variant="ghost" disabled={disabled} shape="pill"
+            aria-label="Configure task settings" title={`Configure task settings · ${permission}`}>
+            <SlidersHorizontal />
+          </Button> : choices}
+        </SheetTrigger>
+      </span>
       <AgentSettingsSheetContent settings={settings} description={description} onCloseAutoFocus={event => {
         // Dismissal can finish after the user has already returned to the draft.
         if (document.activeElement === textarea.current) event.preventDefault();

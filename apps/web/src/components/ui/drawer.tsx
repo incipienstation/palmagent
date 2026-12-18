@@ -30,7 +30,7 @@ function DrawerOverlay({
   return (
     <DrawerPrimitive.Overlay
       data-slot="drawer-overlay"
-      className={cn("fixed inset-0 z-(--pds-layer-portal) bg-black/30 supports-backdrop-filter:backdrop-blur-[2px]", className)}
+      className={cn("fixed inset-0 z-(--pds-layer-portal) bg-black/25 supports-backdrop-filter:backdrop-blur-[1px]", className)}
       {...props}
     />
   );

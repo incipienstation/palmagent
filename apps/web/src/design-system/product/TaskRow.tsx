@@ -35,10 +35,10 @@ export function TaskRow({ task, space, compact, groupedByStatus, onOpen, related
         controlState.inset, motion.feedback, compact ? "flex items-center text-sm @min-[21rem]/task:text-base" : "block py-(--pds-space-row)", spacing.compact)}>
       <span className={cn("min-w-0 truncate text-strong", compact ? "font-normal" : "flex items-center gap-2 text-base font-medium leading-6")}>
         {!compact && task.pinnedAt !== undefined && <Pin className="size-4 shrink-0 text-muted-foreground" role="img" aria-label="Pinned" />}
-        <span className="truncate"><TaskTitle task={task} /></span>
+        <span className="truncate"><TaskTitle task={task} singleLine={compact} /></span>
       </span>
       {compact ? <>
-        {space && <span className={cn("ml-auto max-w-[30%] shrink-0 truncate text-muted-foreground", typeStyle.note)} title={space}>{space}</span>}
+        {space && <span className={cn("ml-auto max-w-[27%] shrink-0 truncate text-muted-foreground", typeStyle.note)} title={space}>{space}</span>}
         {attention && <span className="ml-auto inline-flex shrink-0">
           <span aria-hidden className="inline-flex @min-[22rem]/task:hidden [&>svg]:size-4"><SessionIcon task={task} /></span>
           <Badge variant={task.status === "awaiting_input" ? "input" : "attention"} className="@max-[22rem]/task:sr-only">

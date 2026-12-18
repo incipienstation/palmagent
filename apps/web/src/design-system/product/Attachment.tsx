@@ -34,7 +34,7 @@ export function Attachment(props: Preview) {
   if (props.kind === "file") return <FileAttachment name={props.name} size={props.size} href={props.href} />;
   if (props.kind === "video") return <VideoPreview src={props.src} poster={props.poster} label={props.label}
     compact={props.draft} onLoad={props.onLoad} />;
-  if (props.draft) return <img className="size-20 rounded-2xl border border-border/60 bg-muted object-cover md:size-24" src={props.src} alt={props.label} />;
+  if (props.draft) return <img className="composer-thumbnail size-20 rounded-2xl border border-border/60 bg-muted object-cover md:size-24" src={props.src} alt={props.label} />;
   return <ImagePreview src={props.src} alt={props.label} width={props.width} height={props.height}
     layout={props.layout} onLoad={props.onLoad} localUpload={props.localUpload} />;
 }

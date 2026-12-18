@@ -1,3 +1,4 @@
+import { BackButton } from "@/design-system/patterns/BackButton";
 import { Feedback } from "@/design-system/patterns/Feedback";
 import { Icon, Inline, Stack, Text } from "@/design-system/primitives/layout";
 import { Item } from "@/design-system/primitives/Item";
@@ -9,7 +10,7 @@ import { toast } from "./ui/toaster";
 import { readUpdateSnapshot, useUpdateState } from "../update-state";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DiscoveredRepo, FsListResponse, Repo, ValidateRepoPathResponse } from "@palmagent/shared";
-import { type LucideIcon, ArrowUp, ChevronLeft, Ellipsis, Folder, FolderSearch, GitBranch, Keyboard, RefreshCw, Trash2 } from "lucide-react";
+import { type LucideIcon, ArrowUp, Ellipsis, Folder, FolderSearch, GitBranch, Keyboard, RefreshCw, Trash2 } from "lucide-react";
 
 import { Button, IconButton } from "@/components/ui/button";
 import { SearchPicker } from "@/design-system/patterns/Picker";
@@ -286,9 +287,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
   return <SearchPicker open={open} onOpenChange={next => { if (!next) onClose(); }} size="panel"
     title="Add Space" closeRef={closeRef} listLabel="Folders"
     description="Connect a discovered folder, browse folders, or enter a path manually."
-    leading={mode !== "search" && <IconButton className="-ml-1.5" aria-label="Back to Spaces" onClick={backToSearch}>
-      <ChevronLeft />
-    </IconButton>}
+    leading={mode !== "search" && <BackButton aria-label="Back to Spaces" onClick={backToSearch} />}
     actions={mode === "search" && <IconButton onClick={() => void refresh(true)} disabled={scanning} aria-label="Rescan folders">
       <RefreshCw className={scanning ? "motion-safe:animate-spin" : undefined} />
     </IconButton>}

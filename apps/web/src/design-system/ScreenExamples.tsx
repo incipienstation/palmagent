@@ -143,7 +143,7 @@ export function NewTaskExample() {
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
   const starting = !messages.length;
-  return <Screen title="New task" summary="Choose a Space and account, then type a draft. On touch screens, change the model or effort while keeping your place in the text."
+  return <Screen title="New task" summary="Attach an image and type a draft. Tap the model while editing to change effort. Tap outside or press Enter to dismiss it safely."
     code={'<ConversationBody starting={starting}>\n  {transcript}\n  <ConversationDock floating={!starting} context={starting && destination}>\n    {composer}\n  </ConversationDock>\n</ConversationBody>'}
     properties={{ starting: "Group the prompt and editor on desktop until the first message.", context: "Keep the destination beside the editor." }}>
     {inbox ? <DetailScreen header={<AppBar title="Tasks" />}>

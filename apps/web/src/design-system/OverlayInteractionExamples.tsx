@@ -1,5 +1,6 @@
+import { BackButton } from "@/design-system/patterns/BackButton";
 import { useState } from "react";
-import { ChevronLeft, Folder, RefreshCw } from "lucide-react";
+import { Folder, RefreshCw } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -24,7 +25,7 @@ export function HeaderExample() {
       <SheetContent className="max-w-lg">
         <SheetHeader>
           <SheetTitle
-            leading={nested && <IconButton aria-label="Back to folders" onClick={() => navigate(false)}><ChevronLeft /></IconButton>}
+            leading={nested && <BackButton aria-label="Back to folders" onClick={() => navigate(false)} />}
             actions={<IconButton aria-label="Refresh folders" onClick={() => setUpdated(true)}><RefreshCw /></IconButton>}>
             {nested ? folder : "Folders"}
           </SheetTitle>

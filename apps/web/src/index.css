@@ -227,13 +227,27 @@
     var(--dock-bottom, 0px);
 }
 
+/* Keep Korean words together, with a fallback for URLs and long tokens. */
+.pds-bubble, .pds-reply :is(p, li, blockquote, h1, h2, h3, h4) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+[data-keyboard-open] .composer-thumbnail { width: 3.5rem; height: 3.5rem; }
+[data-keyboard-open]:has(.composer [data-align="block-start"]) .conversation-welcome { @apply sr-only; }
+.composer-toolbar svg.lucide { stroke-width: 1.85; }
+
 /* The toolbar overlaps the empty input's row, then slides below it on focus.
    Both stay in flow so the transcript follows the actual animated height.
    Keep the textarea mounted and animate padding rather than reordering it. */
 .composer-input {
   height: 44px;
+  max-height: clamp(5rem, calc(var(--app-height, 100dvh) * .25), 9rem);
+  /* Fit complete text lines above the keyboard, including the input padding. */
+  max-height: clamp(calc(2lh + 1.25rem), calc(round(down, var(--app-height, 100dvh) * .25 - 1.25rem, 1lh) + 1.25rem), 9rem);
   scrollbar-width: none;
-  transition: height var(--pds-duration-slide) var(--pds-ease), padding var(--pds-duration-slide) var(--pds-ease);
+  transition: height var(--pds-duration-feedback) var(--pds-ease), padding var(--pds-duration-feedback) var(--pds-ease);
 }
 .composer-input::-webkit-scrollbar {
   display: none;
@@ -249,7 +263,7 @@
 .composer-toolbar {
   position: relative;
   margin-top: 0;
-  transition: margin-top var(--pds-duration-slide) var(--pds-ease);
+  transition: margin-top var(--pds-duration-feedback) var(--pds-ease);
 }
 .composer-actions {
   pointer-events: none;
@@ -262,7 +276,7 @@
   display: flex;
   overflow: hidden;
   opacity: 1;
-  transition: max-width var(--pds-duration-slide) var(--pds-ease), opacity var(--pds-duration-slide) var(--pds-ease), visibility var(--pds-duration-slide);
+  transition: opacity var(--pds-duration-feedback) var(--pds-ease);
 }
 .composer-skill { max-width: 44px; }
 .composer-settings { max-width: 100%; }
@@ -462,7 +476,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--pds-layer-portal);
-  background: rgb(0 0 0 / 60%);
+  background: rgb(0 0 0 / 38%);
   opacity: calc(1 - var(--drawer-swipe-progress, 0));
   transition: opacity var(--pds-duration-panel) var(--pds-ease);
 }
@@ -507,7 +521,7 @@
 @keyframes pds-enter { from { opacity: 0; scale: var(--overlay-scale, 1); } }
 @keyframes pds-exit { to { opacity: 0; scale: var(--overlay-scale, 1); } }
 
-.pds-reveal, .responsive-drawer[data-centered] { --overlay-scale: .97; }
+.pds-reveal, .responsive-drawer[data-centered] { --overlay-scale: .985; }
 
 @media (prefers-reduced-motion: no-preference) {
   .pds-backdrop, .pds-reveal, .responsive-drawer[data-centered]:not([data-vaul-animate="false"]) {
@@ -548,7 +562,7 @@
   margin: 0;
   padding-bottom: 0;
   border-bottom-width: 1px;
-  border-radius: var(--pds-radius-panel);
+  border-radius: var(--pds-radius-large);
   translate: -50% -50%;
   transform: none !important;
 }

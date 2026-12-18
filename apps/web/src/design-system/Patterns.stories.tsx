@@ -1,6 +1,6 @@
 import { OptionItemExample, OptionListExample, PickerExample, SearchPickerExample, FilterPanelExample } from "./SelectionExamples";
 import { ConfirmExample, FocusExample, FormOverlayExample, ResponsiveExample } from "./OverlayExamples";
-import { FloatingExample, ListDetailExample, OverlayPatternExample, PageExample, ViewStateExample } from "./PatternExamples";
+import { BackExample, FloatingExample, ListDetailExample, OverlayPatternExample, PageExample, ViewStateExample } from "./PatternExamples";
 import { HeaderExample, MotionExample } from "./OverlayInteractionExamples";
 import { Feedback as FeedbackMessage, Status } from "./patterns/Feedback";
 import { toast, ToastRegion } from "../components/ui/toaster";
@@ -28,6 +28,7 @@ const meta = { title: "PDS/Patterns", parameters: { layout: "fullscreen" } } sat
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const BackButton: Story = { name: "BackButton", render: () => <BackExample /> };
 export const PageLayout: Story = { name: "PageLayout", render: () => <PageExample /> };
 export const ListDetail: Story = { name: "ListDetail", render: () => <ListDetailExample /> };
 export const ViewState: Story = { name: "ViewState", render: () => <ViewStateExample /> };

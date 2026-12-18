@@ -44,8 +44,8 @@
   --pds-duration-reveal: var(--pds-time-fast);
   --pds-duration-panel: var(--pds-time-slow);
   --pds-elevation-raised: var(--shadow-sm);
-  --pds-elevation-overlay: var(--shadow-lg);
-  --pds-elevation-panel: var(--shadow-xl);
+  --pds-elevation-overlay: var(--shadow-md);
+  --pds-elevation-panel: var(--shadow-lg);
 
   /* Portals share a plane so a picker opened inside a modal follows its parent in DOM order. */
   --pds-layer-sticky: 10;
@@ -54,6 +54,39 @@
   --pds-layer-portal: 50;
   --pds-layer-toast: 60;
   --pds-layer-tooltip: 70;
+}
+
+/* A quiet rim keeps floating navigation legible over both text and media.
+   Start opaque so the controls also work without backdrop filtering. */
+.pds-navigation-glass {
+  --glass-rim: rgb(255 255 255 / .8);
+  --glass-fill: 75%;
+  color: var(--foreground);
+  background-color: var(--background);
+  border-color: color-mix(in oklab, var(--foreground) 7%, transparent);
+  box-shadow: inset 0 1px 1px var(--glass-rim), 0 2px 8px rgb(0 0 0 / .07);
+}
+.dark .pds-navigation-glass {
+  --glass-rim: rgb(255 255 255 / .13);
+  --glass-fill: 82%;
+}
+@supports (backdrop-filter: blur(1px)) {
+  .pds-navigation-glass {
+    background-color: color-mix(in oklab, var(--background) var(--glass-fill), transparent);
+    backdrop-filter: blur(18px) saturate(155%);
+  }
+}
+@media (hover: hover) {
+  button.pds-navigation-glass:hover { background-color: var(--accent); }
+}
+button.pds-navigation-glass:active { background-color: var(--muted); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .pds-navigation-glass {
+    background-color: var(--background);
+    backdrop-filter: none;
+    border-color: currentColor;
+    box-shadow: none;
+  }
 }
 
 /* An inset child follows the actual outer curve, including when the radius scale changes. */

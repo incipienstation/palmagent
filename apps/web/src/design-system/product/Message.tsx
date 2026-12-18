@@ -12,7 +12,7 @@ type MessageProps =
 // Media resolution and markdown parsing belong to the conversation. Layout,
 // including photo-only messages without an empty bubble, is shared.
 export function Message(props: MessageProps) {
-  if (props.author === "assistant") return <MessageRoot className="mb-(--pds-space-section) leading-relaxed">
+  if (props.author === "assistant") return <MessageRoot className="pds-reply mb-(--pds-space-group) leading-relaxed">
     <MessageContent>{props.children}{props.actions}</MessageContent>
   </MessageRoot>;
 
@@ -30,7 +30,7 @@ export function Message(props: MessageProps) {
         {attachments}
       </div>}
       {(children || skills || files) ? <Bubble align="end" variant={pinky ? "default" : "secondary"} className="max-w-[88%] md:max-w-[80%]">
-        <BubbleContent className={cn("whitespace-pre-wrap rounded-(--pds-radius-message) py-2.5 [overflow-wrap:anywhere]", pinky && "py-2")}>
+        <BubbleContent className={cn("pds-bubble whitespace-pre-wrap rounded-(--pds-radius-message) py-2.5 [overflow-wrap:anywhere]", pinky && "py-2")}>
           {skills}{children}
           {files && <div className={cn("flex min-w-0 flex-wrap", spacing.compact)}>{attachments}</div>}
         </BubbleContent>
