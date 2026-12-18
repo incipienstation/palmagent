@@ -1,3 +1,4 @@
+import { OverlayHeader } from "@/design-system/patterns/OverlayHeader";
 import { OverlayActions } from "@/design-system/patterns/OverlayActions";
 import { CenteredOverlay, ResponsiveOverlay as Drawer } from "@/design-system/patterns/ResponsiveOverlay";
 import { returnFocusTo, type FocusReturn } from "@/design-system/patterns/FocusReturn";
@@ -53,7 +54,7 @@ function DrawerContent({
   const centered = React.useContext(CenteredOverlay) && side === "bottom";
   return (
     <DrawerPortal>
-      <DrawerOverlay />
+      <DrawerOverlay data-centered={centered || undefined} />
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         data-side={side}
@@ -100,7 +101,9 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
   return <OverlayActions data-slot="drawer-footer" className={cn("px-4 pt-1 pb-4", className)} {...props} />;
 }
 
-function DrawerTitle({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Title>) {
+function DrawerTitle({ className, leading, actions, closeRef, closeLabel, ...props }: React.ComponentProps<typeof DrawerPrimitive.Title> & {
+  leading?: React.ReactNode; actions?: React.ReactNode; closeRef?: React.Ref<HTMLButtonElement>; closeLabel?: string;
+}) {
   const showClose = React.useContext(ShowClose);
   const title = (
     <DrawerPrimitive.Title
@@ -109,8 +112,9 @@ function DrawerTitle({ className, ...props }: React.ComponentProps<typeof Drawer
       {...props}
     />
   );
-  // Keep the close target in the title row, below the handle or device safe area.
-  return showClose ? <DrawerHeaderRow>{title}<DrawerCloseButton /></DrawerHeaderRow> : title;
+  if (!showClose && !leading && !actions) return title;
+  return <OverlayHeader leading={leading} title={title} actions={actions}
+    close={showClose && <DrawerCloseButton ref={closeRef} label={closeLabel} />} />;
 }
 
 function DrawerDescription({

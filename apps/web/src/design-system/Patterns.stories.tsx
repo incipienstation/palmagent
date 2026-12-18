@@ -1,11 +1,12 @@
 import { ConfirmExample, FocusExample, FormOverlayExample, ResponsiveExample } from "./OverlayExamples";
 import { FloatingExample, ListDetailExample, OverlayPatternExample, PageExample, ViewStateExample } from "./PatternExamples";
-import { LoadError, Status } from "./patterns/ViewState";
+import { HeaderExample, MotionExample } from "./OverlayInteractionExamples";
+import { Feedback as FeedbackMessage, Status } from "./patterns/Feedback";
 import { toast, ToastRegion } from "../components/ui/toaster";
 import { Progress } from "../components/ui/progress";
 import { FormField } from "../components/ui/field";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, ShieldCheck, Sparkles } from "lucide-react";
 import { SettingsAction, SettingsCard, SettingsGroup, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
 import { SelectItem } from "../components/ui/select";
@@ -31,6 +32,8 @@ export const ViewState: Story = { name: "ViewState", render: () => <ViewStateExa
 export const FloatingControls: Story = { name: "FloatingControls", render: () => <FloatingExample /> };
 export const Overlay: Story = { render: () => <OverlayPatternExample /> };
 export const ResponsiveOverlay: Story = { name: "ResponsiveOverlay", render: () => <ResponsiveExample /> };
+export const OverlayHeader: Story = { name: "OverlayHeader", render: () => <HeaderExample /> };
+export const OverlayMotion: Story = { name: "OverlayMotion", render: () => <MotionExample /> };
 export const ConfirmDialog: Story = { name: "ConfirmDialog", render: () => <ConfirmExample /> };
 export const FormOverlay: Story = { name: "FormOverlay", render: () => <FormOverlayExample /> };
 export const FocusReturn: Story = { name: "FocusReturn", render: () => <FocusExample /> };
@@ -152,20 +155,33 @@ function FormExample() {
 }
 
 function FeedbackExample() {
-  const [variant, setVariant] = useState<"Notice" | "Error" | "Progress" | "Toast">("Notice");
+  const [variant, setVariant] = useState<"Notice" | "Pending" | "Success" | "Error" | "Progress" | "Toast">("Notice");
   const [value, setValue] = useState(40);
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const timer = window.setTimeout(() => {
+      setRetrying(false);
+      setVariant("Success");
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [retrying]);
   const code = {
     Notice: '<Alert variant="warning" role="status">Draft saved locally.</Alert>',
-    Error: '<LoadError busy={pending} onRetry={retry}>Sync failed.</LoadError>',
+    Pending: '<Feedback state="pending">Syncing draft…</Feedback>',
+    Success: '<Feedback state="success">Draft synced.</Feedback>',
+    Error: '<Feedback state="error" retry={{ busy, onRetry }}>Sync failed.</Feedback>',
     Progress: '<Progress value={percent} aria-label="Upload" />',
     Toast: 'toast({ title: "Changes saved" })',
   };
   return <Example title="Feedback" usage="Keep actionable errors visible. Use a toast for a short confirmation and show progress when the amount of work is known."
-    controls={<Choice label="Variant" options={["Notice", "Error", "Progress", "Toast"]} value={variant} change={setVariant} />}
+    controls={<Choice label="Variant" options={["Notice", "Pending", "Success", "Error", "Progress", "Toast"]} value={variant} change={next => { setRetrying(false); setVariant(next); }} />}
     code={code[variant]}
     properties={{ role: "Use status for routine updates and alert for urgent errors.", value: "Report measured progress as a percentage.", onRetry: "Keep the failed action close to its explanation." }}>
     {variant === "Notice" && <Alert variant="warning" role="status">Draft saved locally.</Alert>}
-    {variant === "Error" && <LoadError busy={false} onRetry={() => setVariant("Notice")}>Sync failed.</LoadError>}
+    {variant === "Pending" && <FeedbackMessage state="pending">Syncing draft…</FeedbackMessage>}
+    {variant === "Success" && <FeedbackMessage state="success">Draft synced.</FeedbackMessage>}
+    {variant === "Error" && <FeedbackMessage state="error" retry={{ busy: retrying, onRetry: () => setRetrying(true) }}>Sync failed.</FeedbackMessage>}
     {variant === "Progress" && <>
       <Progress value={value} aria-label="Upload" />
       <Button variant="outline" onClick={() => setValue(value === 100 ? 0 : value + 20)}>{value === 100 ? "Reset" : "Advance"}</Button>

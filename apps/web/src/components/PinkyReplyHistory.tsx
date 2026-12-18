@@ -1,3 +1,4 @@
+import { OverlayHeader } from "@/design-system/patterns/OverlayHeader";
 import { Fragment, useEffect } from "react";
 import { Reply, X } from "lucide-react";
 import { isClosedTaskStatus, type PendingMessage, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
@@ -47,11 +48,11 @@ export function PinkyReplyHistory({ task, taskId, worktreePath, legacy, selected
 
   let lastTime: number | undefined;
   return <>
-    <div className="flex shrink-0 items-center gap-1 px-2 pt-1">
-      <DialogTitle className="mr-auto pl-2">{ko ? "답장 기록" : "Reply history"}</DialogTitle>
-      {task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={selected} />}
-      <IconButton aria-label={ko ? "답장 기록 닫기" : "Close reply history"} onClick={onClose}><X /></IconButton>
-    </div>
+    <OverlayHeader className="px-2 pt-1"
+      title={<DialogTitle className="pl-2">{ko ? "답장 기록" : "Reply history"}</DialogTitle>}
+      actions={task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={selected} />}
+      close={<IconButton aria-label={ko ? "답장 기록 닫기" : "Close reply history"} onClick={onClose}><X /></IconButton>}
+    />
     <MessageScrollerProvider defaultScrollPosition="end">
       <MessageScroller className="h-auto min-h-0 shrink">
         <MessageScrollerViewport className="h-auto">

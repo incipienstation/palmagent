@@ -4,7 +4,7 @@ import { NavigationEntry } from "./NavigationSection";
 import { useAppNavigation } from "./AppNavigation";
 import { NavigationPanel } from "./DesktopNavigation";
 import { AGENT_NAMES, AGENT_KINDS } from "@palmagent/shared";
-import { Pending } from "@/components/ui/spinner";
+import { Feedback } from "@/design-system/patterns/Feedback";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import type { AccountLimits, AgentInstallation, AgentKind, AgentUsage, AgentUsageMetric } from "@palmagent/shared";
@@ -68,10 +68,10 @@ function Installation({ status, canUpdate, stale, mutation }: {
     {status.releaseState === "error" && <p className="text-xs text-muted-foreground">Couldn’t check the latest release.</p>}
     {external && status.agent === "antigravity" && <p className="text-xs text-muted-foreground">Update on the host with <code>agy update</code>.</p>}
     {external && status.agent !== "antigravity" && <p className="text-xs text-muted-foreground">Managed outside the native installer. Update it with its package manager on the host.</p>}
-    {mutation.error && <Alert variant="destructive">{errMsg(mutation.error)}</Alert>}
-    {status.update.state === "failed" && <Alert variant="destructive">{status.update.message}</Alert>}
+    {mutation.error && <Feedback state="error">{errMsg(mutation.error)}</Feedback>}
+    {status.update.state === "failed" && <Feedback state="error">{status.update.message}</Feedback>}
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <span role="status" className="text-xs text-muted-foreground">{running ? <Pending>Updating…</Pending> : status.update.message ?? `Checked ${new Date(status.checkedAt).toLocaleTimeString()}`}</span>
+      <Feedback className="text-xs" state={running ? "pending" : "notice"}>{running ? "Updating…" : status.update.message ?? `Checked ${new Date(status.checkedAt).toLocaleTimeString()}`}</Feedback>
       {status.installation === "native" &&
         <ConfirmDialog
           trigger={<Button variant="outline" size="sm" disabled={!canUpdate || stale || running || status.latestVersion === status.version || status.releaseState === "error"} aria-label={`Update ${agentName(status.agent)}`}>Update</Button>}
@@ -178,7 +178,7 @@ export function UsageView() {
     header={<AppBar title="Agents" back={!!selected && !docked} backLabel="All agents" onBack={() => select(undefined)}>
       <IconButton aria-label="Refresh agents" disabled={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton>
     </AppBar>}>
-      {installations.error && <Alert variant="destructive">Couldn’t load agent installations. {errMsg(installations.error)}</Alert>}
+      {installations.error && <Feedback state="error">Couldn’t load agent installations. {errMsg(installations.error)}</Feedback>}
       {error && <LoadError busy={query.isFetching} onRetry={() => void query.refetch()} label="Retry usage" pendingLabel="Retrying usage…">
         Couldn't load usage. {error}
       </LoadError>}
