@@ -1,13 +1,15 @@
+import { TaskTitleGroup } from "./TaskTitle";
+import { BackButton } from "@/design-system/patterns/BackButton";
 import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
 import { ListState, LoadError, Status } from "@/design-system/patterns/ViewState";
 import { Page, CenteredHeader } from "@/design-system/patterns/Page";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, taskTitle, type TaskState } from "@palmagent/shared";
 import { usePinkyBrain } from "../pinky-preference";
-import { Bell, Brain, Ellipsis, History, ChevronLeft, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { Bell, Brain, Ellipsis, History, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useNewChat } from "../hooks/useNewChat";
 import { usePinkyHome, usePinkyThreads } from "../hooks/remote-operations";
-import { goBack, navigate } from "../router";
+import { goBackTo, navigate } from "../router";
 import { ReconnectStatus } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
 import type { ConnState } from "../hooks/useInbox";
@@ -44,11 +46,11 @@ export function PinkyHome() {
   </div></Page>;
 }
 
-export function PinkyRoomHeader({ title, conn, children, activity }: { title: string; activity?: ReactNode; conn?: ConnState; children?: ReactNode }) {
+export function PinkyRoomHeader({ title, conn, children, activity, nested }: { title: string; nested?: boolean; activity?: ReactNode; conn?: ConnState; children?: ReactNode }) {
   const navigation = useAppNavigation();
   const ko = usePinkyLanguage() === "ko";
   return <CenteredHeader className="pt-[calc(.375rem+var(--safe-top))] pb-1" trailing={children}
-    leading={navigation && !navigation.desktop && <IconButton aria-label={ko ? "뒤로" : "Back"} onClick={goBack}><ChevronLeft /></IconButton>}>
+    leading={nested && navigation && !navigation.desktop && <BackButton aria-label={ko ? "뒤로" : "Back"} onClick={() => goBackTo("/pinky")} />}>
     <h1 className="flex min-w-0 max-w-full items-center gap-2 text-base font-semibold">
       <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Sparkles aria-hidden className="size-4" /></span>
       {activity ?? <span className="truncate">{title}</span>}
@@ -147,7 +149,9 @@ export function PinkyThreadList({ current, onNavigate }: { current?: string; onN
     <ListState compact hasRows={!!recent.length} loading={threads.isPending} label={ko ? "대화 불러오는 중" : "Loading threads"}
       error={threads.isError && <LoadError busy={threads.isFetching} label={ko ? "대화 다시 불러오기" : "Retry loading threads"}
         onRetry={() => void threads.refetch()}>{ko ? "대화를 불러올 수 없어요." : "Couldn’t load threads."}</LoadError>} />
-    {recent.map(t => <SessionEntry key={t.taskId} task={t} current={current === t.taskId}
-      description={details.get(t.taskId)} onClick={() => onNavigate("/pinky/" + encodeURIComponent(t.taskId))} />)}
+    <TaskTitleGroup tasks={recent}>
+      {recent.map(t => <SessionEntry key={t.taskId} task={t} current={current === t.taskId}
+        description={details.get(t.taskId)} onClick={() => onNavigate("/pinky/" + encodeURIComponent(t.taskId))} />)}
+    </TaskTitleGroup>
   </>;
 }

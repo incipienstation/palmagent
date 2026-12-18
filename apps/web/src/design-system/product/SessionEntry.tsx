@@ -47,6 +47,6 @@ export function SessionEntry({ task, repos, drawer, pinnedGroup, ...props }: Ent
     (!drawer || needsResponse(task)) && <SessionIcon task={task} />;
   return <NavigationEntry {...props} {...sessionDescription(task, repos, !!props.draggable)}
     start={start} end={!pinnedGroup && task.pinnedAt !== undefined && <Pin className="size-3.5 text-muted-foreground" aria-hidden />}>
-    <TaskTitle task={task} />
+    <TaskTitle task={task} singleLine={!props.current && props.labelLines !== 2} />
   </NavigationEntry>;
 }

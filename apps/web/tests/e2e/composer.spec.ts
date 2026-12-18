@@ -189,12 +189,27 @@ test("visual viewport keyboard resize keeps the composer visible without reflowi
   });
   await expect.poll(bottom).toBeLessThanOrEqual(480);
   expect((await page.getByLabel("Session transcript").boundingBox())!.height).toBeGreaterThan(100);
-  await page.getByRole("button", { name: "Configure task settings" }).tap();
-  await expect.poll(() => page.getByRole("dialog").boundingBox().then((r) => r!.y + r!.height)).toBeLessThanOrEqual(480);
+  const settings = page.getByRole("button", { name: "Configure task settings" });
+  const dialog = page.getByRole("dialog");
+  const send = (await composer.getByRole("button", { name: "Send now", exact: true }).boundingBox())!;
+  await settings.tap();
+  await expect.poll(() => dialog.boundingBox().then(r => r!.y + r!.height)).toBeLessThanOrEqual(480);
+  // Hit the physical location of Send through the dismissal surface.
+  await page.touchscreen.tap(send.x + send.width / 2, send.y + send.height / 2);
+  await expect(dialog).toBeHidden();
+  await settings.tap();
+  await page.keyboard.press("Control+Enter");
+  await expect(dialog).toBeHidden();
+  await expect(editor).toHaveValue("입력 중");
+  await settings.tap();
   await page.getByRole("dialog").getByRole("option").first().tap();
   await expect(editor).toBeFocused();
   await expect(editor).not.toHaveAttribute("data-lost-focus");
   expect(await editor.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([1, 2]);
+  await settings.tap();
+  await page.keyboard.insertText("력하는");
+  await expect(dialog).toBeHidden();
+  await expect(editor).toHaveValue("입력하는 중");
   await page.evaluate(() => {
     Object.defineProperty(window.visualViewport, "scale", { configurable: true, value: 2 });
     window.visualViewport!.dispatchEvent(new Event("resize"));

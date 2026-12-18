@@ -1,10 +1,11 @@
+import { BackButton } from "@/design-system/patterns/BackButton";
 import { useDesktop } from "./screens/responsive";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Folder, MessageSquare, Search } from "lucide-react";
+import { Folder, MessageSquare, Search } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { SettingsAction, SettingsCard } from "@/components/SettingsLayout";
 import { NavigationEntry } from "@/components/NavigationSection";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -18,6 +19,28 @@ import { ListState, LoadError, Status } from "./patterns/ViewState";
 import { Text } from "./primitives/layout";
 
 const spaces = ["Design library", "Documentation", "Engineering", "Release notes", "Website"];
+
+export function BackExample() {
+  const [detail, open] = useState(true);
+  const entry = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  function navigate(next: boolean) {
+    open(next);
+    requestAnimationFrame(() => (next ? back : entry).current?.focus());
+  }
+  return <Example title="Back button" usage="Scroll the list behind the header, then return to Spaces. The previous row receives focus."
+    code={'<BackButton aria-label="Back to Spaces" onClick={goBack} />'}
+    properties={{ "aria-label": "Name the destination.", showLabel: "Keep the label visible for a standalone return action." }}>
+    {detail ? <div className="relative isolate h-52 overflow-y-auto">
+      <div className="pointer-events-none sticky top-0 flex items-center gap-2 px-3 py-2">
+        <BackButton ref={back} aria-label="Back to Spaces" onClick={() => navigate(false)} />
+        <h2 className="pds-navigation-glass flex min-h-11 items-center rounded-full px-4 text-sm font-semibold">Website</h2>
+      </div>
+      {["Review mobile navigation", "Confirm search behavior", "Update content", "Test keyboard focus", "Check dark mode", "Publish changes"].map(label =>
+        <p key={label} className="px-4 py-3">{label}</p>)}
+    </div> : <NavigationEntry ref={entry} current={false} start={<Folder />} onClick={() => navigate(true)}>Website</NavigationEntry>}
+  </Example>;
+}
 
 export function PageExample() {
   const [editing, edit] = useState(false);
@@ -33,7 +56,7 @@ export function PageExample() {
     properties={{ width: "Detail forms, standard pages, rooms and wide lists.", leading: "Back or Close.", trailing: "Optional page action.", hidden: "Preserve the scroll position and draft of an inactive pane." }}>
     <div className="h-56">
       <Page width="detail">
-        <CenteredHeader leading={editing && <IconButton aria-label="Back to Spaces" onClick={() => change(false)}><ArrowLeft /></IconButton>}>
+        <CenteredHeader leading={editing && <BackButton aria-label="Back to Spaces" onClick={() => change(false)} />}>
           <Text asChild variant="heading" className="py-3"><h2>{editing ? "Edit Space" : "Spaces"}</h2></Text>
         </CenteredHeader>
         <PageBody hidden={editing}>
@@ -69,10 +92,10 @@ export function ListDetailExample() {
         </DetailList>
       </div>
       <div className={cn("min-w-0 flex-1 flex-col md:flex", showDetail ? "flex" : "hidden")}>
-        <CenteredHeader leading={<IconButton className="md:hidden" ref={back} aria-label="All Spaces" onClick={() => {
+        <CenteredHeader leading={<BackButton className="md:hidden" ref={back} aria-label="All Spaces" onClick={() => {
           setShowDetail(false);
           requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus());
-        }}><ArrowLeft /></IconButton>}>
+        }} />}>
           <Text asChild variant="heading" className="py-3"><h2>Space</h2></Text>
         </CenteredHeader>
         <PageBody><Text weight="semibold">{current}</Text><Text variant="detail" tone="muted">No open tasks</Text></PageBody>

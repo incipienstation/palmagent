@@ -1,3 +1,4 @@
+import { TaskTitleGroup } from "./TaskTitle";
 import { ListState, Status } from "@/design-system/patterns/ViewState";
 import { DetailList } from "@/design-system/patterns/DetailList";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -89,7 +90,7 @@ function SessionRows({ attention, pinned, recent, activeId, repos, loading, onNa
       current={task.taskId === activeId} labelLines={needle ? 2 : undefined} description={details.get(task.taskId)}
       onClick={event => onNavigate(task.taskId, event.detail === 0)} />
   ));
-  return <>
+  return <TaskTitleGroup tasks={groups}>
     {needle ? <NavigationSection title="Results">{entries(visible)}</NavigationSection> : <>
       {attention.length > 0 && <NavigationSection title="Needs you">{entries(attention)}</NavigationSection>}
       <PinnedNavigation tasks={pinned} allPins={allPins} repos={repos} drawer={drawer} details={details} activeId={activeId} onNavigate={onNavigate} />
@@ -101,7 +102,7 @@ function SessionRows({ attention, pinned, recent, activeId, repos, loading, onNa
       <ListState compact label="Loading sessions" loading={loading} hasRows={!!(needle ? matches : groups).length}
         empty={<Status>{needle ? "No matching sessions" : "Your tasks will appear here."}</Status>} />
     </div>
-  </>;
+  </TaskTitleGroup>;
 }
 
 export function DrawerSessions({ destinations, ...props }: Sessions & { destinations: ReactNode; onNavigate: (id: string) => void }) {

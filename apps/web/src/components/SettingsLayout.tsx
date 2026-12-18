@@ -1,9 +1,10 @@
+import { BackButton } from "@/design-system/patterns/BackButton";
 import { CenteredHeader } from "@/design-system/patterns/Page";
 import { preferenceRow } from "@/design-system/controls";
 import { Children, useId, type ComponentProps, type ReactNode, type Ref } from "react";
-import { ArrowLeft, ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
 import { DialogTitle } from "@/components/ui/dialog";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "./ui/select";
 import { Switch } from "./ui/switch";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
   title: string; titleRef: Ref<HTMLHeadingElement>; backLabel: string; onBack(): void;
 }) {
-  return <CenteredHeader className="max-w-(--pds-page-detail)" leading={<IconButton aria-label={backLabel} onClick={onBack}><ArrowLeft /></IconButton>}>
+  return <CenteredHeader className="max-w-(--pds-page-detail)" leading={<BackButton aria-label={backLabel} onClick={onBack} />}>
     <DialogTitle ref={titleRef} tabIndex={-1} className="w-full py-4 text-center outline-none">
       <Text variant="title" lines={2}>{title}</Text>
     </DialogTitle>

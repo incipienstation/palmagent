@@ -5,7 +5,7 @@ const sections = {
   Primitives: ["Text", "Icon", "Stack", "Inline", "Surface", "Divider", "Item", "Layout"],
   Components: ["Button", "IconButton", "Input", "Textarea", "Select", "Switch", "Badge", "List", "ListItem",
     "Tabs", "ToggleGroup", "Dialog", "Drawer", "Menu", "States"],
-  Patterns: ["PageLayout", "ListDetail", "ViewState", "FloatingControls",
+  Patterns: ["PageLayout", "BackButton", "ListDetail", "ViewState", "FloatingControls",
     "OptionItem", "OptionList", "Picker", "SearchPicker", "FilterPanel", "Overlay",
     "ResponsiveOverlay", "OverlayHeader", "ConfirmDialog", "FormOverlay", "FocusReturn", "OverlayMotion", "Settings", "Navigation", "EmptyState", "Form", "Feedback"],
   Product: ["TaskRow", "SessionEntry", "Composer", "Message", "ConversationDock",

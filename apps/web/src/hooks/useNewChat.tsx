@@ -35,7 +35,6 @@ import { Button } from "../components/ui/button";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle, DrawerDescription } from "../components/ui/drawer";
 import { Alert } from "../components/ui/alert";
 import { TaskDestination } from "@/design-system/product/TaskDestination";
-import { SettingsSwitchRow } from "../components/SettingsLayout";
 
 function skillDraftKey(repoId: string, agent: AgentKind, accountId?: string, scope = "dispatch") {
   const key = `draft:${scope}-skills:${repoId}:${agent}`;
@@ -275,9 +274,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     settings: { agent, catalog, model,
       onModelChange: setModel,
       effort, onEffortChange: setEffort, permission, onPermissionChange: setPermission,
-      children: isGit && <SettingsSwitchRow label="Isolated worktree" id="dispatch-isolation"
-        disabled={locked} checked={isolate} onCheckedChange={setIsolate}
-        description="Run in a separate branch and worktree." /> },
+      worktree: isGit ? { disabled: locked, checked: isolate, onCheckedChange: setIsolate } : undefined },
   };
   const workspace = <TaskDestination space={!pinky && {
     value: submission?.request.repoId ?? repoId, disabled: locked || !loaded || att.preparing,

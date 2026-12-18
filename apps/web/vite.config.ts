@@ -27,6 +27,11 @@ export default defineConfig({
       "decode-named-character-reference": createRequire(import.meta.url).resolve("decode-named-character-reference"),
     },
   },
+  // Keep the shell below the per-file offline cache limit. The runtime can
+  // stay cached across changes to screens and their controls.
+  build: {
+    rollupOptions: { output: { manualChunks: { "react-runtime": ["react", "react-dom/client"] } } },
+  },
   plugins: [
     react(),
     tailwindcss(),
