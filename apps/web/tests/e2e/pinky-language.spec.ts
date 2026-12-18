@@ -18,6 +18,7 @@ test("Pinky uses the device language for controls alongside a reply in another l
     payload: { text: "The design review is ready.", phase: "final" } } }, 1);
   await expect(page.getByText("The design review is ready.", { exact: true })).toBeVisible();
   await expect(page.getByLabel("메시지", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "뒤로", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Pinky 메뉴" }).click();
   await expect(page.getByRole("menuitem", { name: "대화 기록" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /언어|language/i })).toHaveCount(0);

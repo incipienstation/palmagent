@@ -1,12 +1,14 @@
+import sampleImage from "../../public/icon-192.png?inline";
+import { TaskTitleGroup } from "@/components/TaskTitle";
 import { useRef, useState } from "react";
 import type { PendingMessage, Repo, TaskState, TaskStatus } from "@palmagent/shared";
 import { Ellipsis, Paperclip, Pin, X } from "lucide-react";
 import { NavigationList } from "@/components/NavigationSection";
-import { ComposerSettings } from "@/components/ComposerSettings";
+import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings";
 import type { AgentKind } from "@palmagent/shared";
 import { ComposerAction } from "@/components/ComposerPrimitives";
 import { CodeBlock } from "@/components/CodeBlock";
-import { FileAttachment } from "@/design-system/product/Attachment";
+import { Attachment, FileAttachment } from "@/design-system/product/Attachment";
 import { MessageQueue } from "@/design-system/product/MessageQueue";
 import { QuestionCard } from "@/design-system/product/Question";
 import { Button, IconButton } from "@/components/ui/button";
@@ -65,16 +67,20 @@ export function SessionEntryExample() {
   const [drawer, setDrawer] = useState(false);
   const [active, setActive] = useState("notes");
   const tasks = [task("notes", "Review search", "awaiting_input"), task("docs", "Review search", "running", "Documentation"),
-    task("build", "Check release build", "failed"), task("test", "Test keyboard navigation on narrow screens", "queued")];
+    task("build", "Check release build", "failed"), task("test", "Test keyboard navigation on narrow screens", "queued"),
+    task("input", "모바일 입력창에서 키보드가 닫히는 문제 재현", "queued"),
+    task("fix", "모바일 입력창에서 키보드가 닫히는 문제 수정", "queued")];
   const details = sessionQualifiers(tasks, repos);
   return <Example title="Session entry" usage="Move focus with the arrow keys. Activate a session with Enter. Matching titles show the shortest distinguishing detail."
     controls={<Flag label="Mobile drawer" value={drawer} change={setDrawer} />}
     code={'<NavigationList>\n  <SessionEntry task={task} current={selected}\n    description={detail} onClick={open} />\n</NavigationList>'}
     properties={{ current: "Expose the active page independently of focus.", drawer: "Keep attention icons in the mobile drawer.", pinnedGroup: "Use the dedicated pin group and reorder controls.", repos: "Include the project in the accessible description." }}>
-    <NavigationList density={drawer ? "comfortable" : "compact"}>
-      {tasks.map(item => <Entry key={item.taskId} task={item} repos={repos} current={active === item.taskId}
-        description={details.get(item.taskId)} drawer={drawer} onClick={() => setActive(item.taskId)} />)}
-    </NavigationList>
+    <TaskTitleGroup tasks={tasks}>
+      <NavigationList density={drawer ? "comfortable" : "compact"}>
+        {tasks.map(item => <Entry key={item.taskId} task={item} repos={repos} current={active === item.taskId}
+          description={details.get(item.taskId)} drawer={drawer} onClick={() => setActive(item.taskId)} />)}
+      </NavigationList>
+    </TaskTitleGroup>
   </Example>;
 }
 
@@ -86,18 +92,20 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [file, setFile] = useState(false);
+  const settingsMenu = useSettingsMenu();
   const [configure, setConfigure] = useState(false);
   const [model, setModel] = useState("Standard");
   const [effort, setEffort] = useState("High");
+  const [isolated, isolate] = useState(false);
   const [permission, setPermission] = useState("cli-default");
   const attached = file && mode !== "Side chat";
   const busy = action === "Sending";
   const hasDraft = !!draft.trim() || attached;
-  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: attached || configure, allowInline: mode === "Pinky" });
+  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: attached || configure || settingsMenu.open, allowInline: mode === "Pinky" });
   const disabled = !hasDraft || busy || action === "Stop";
   const submit = () => {
     if (disabled) return;
-    send([draft.trim(), attached && "notes.txt"].filter(Boolean).join(" · "));
+    send([draft.trim(), attached && (agent ? "icon.png" : "notes.txt")].filter(Boolean).join(" · "));
     change("");
     setFile(false);
   };
@@ -109,16 +117,18 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
       leading={mode !== "Side chat" && <IconButton aria-label="Attach sample file" disabled={busy} aria-pressed={attached}
         onClick={() => setFile(!file)}><Paperclip /></IconButton>}
       actions={<>
-        {agent && <ComposerSettings settings={{
+        {agent && <ComposerSettings menu={settingsMenu} settings={{
           agent, model, effort, permission, onModelChange: setModel, onEffortChange: setEffort, onPermissionChange: setPermission,
+          worktree: mode === "New task" ? { checked: isolated, onCheckedChange: isolate } : undefined,
           catalog: { source: "default", models: ["Standard", "Fast"].map(value => ({ value, label: value })),
-            effortsByModel: { default: ["Low", "Medium", "High"].map(value => ({ value, label: value })) } },
+            effortsByModel: { default: ["default", "Low", "Medium", "High", "Extra High", "Max", "Ultra"].map(value => ({ value, label: value })) } },
         }} expanded={layout.expanded} configure={configure} setConfigure={setConfigure} textarea={textarea} />}
         {action === "Stop" ? <ComposerAction stop aria-label="Stop" onClick={stop} /> :
         <ComposerAction aria-label={action} queue={action === "Queue"} busy={busy} disabled={disabled} onClick={submit} />}
       </>}>
-      {attached && <InputGroupAddon align="block-start" className="px-3">
-        <span className="min-w-0 truncate">notes.txt</span>
+      {attached && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
+        {agent ? <Attachment kind="image" draft src={sampleImage} label="icon.png" />
+          : <span className="min-w-0 truncate">notes.txt</span>}
         <IconButton aria-label="Remove attachment" disabled={busy} onClick={() => setFile(false)}><X /></IconButton>
       </InputGroupAddon>}
     </ComposerField>

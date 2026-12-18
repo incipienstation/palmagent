@@ -1,5 +1,6 @@
+import { BackButton } from "@/design-system/patterns/BackButton";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { ArrowLeft, MoreVertical, Plus } from "lucide-react";
+import { MoreVertical, Plus } from "lucide-react";
 import type { TaskState } from "@palmagent/shared";
 import type { useSideChat } from "../hooks/useSideChat";
 import { useBlockNavigationGestures } from "../NavigationGestureProvider";
@@ -49,7 +50,7 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
     onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); onClose(); } }}
     className={side.open ? "flex h-full min-w-0 flex-1 flex-col bg-background" : "hidden"}>
     <header className="flex shrink-0 items-center gap-2 border-b px-3 pb-2 pt-[calc(8px+var(--safe-top))]">
-      <Button variant="ghost" size="icon-lg" aria-label="Back to main chat" onClick={onClose}><ArrowLeft /></Button>
+      <BackButton aria-label="Back to main chat" onClick={onClose} />
       <div className="min-w-0 flex-1"><h2 className="text-base font-semibold">Side chat</h2>
         <Button variant="link" size="sm" className="h-auto p-0" onClick={onClose}>{mainStatus}</Button>
       </div>

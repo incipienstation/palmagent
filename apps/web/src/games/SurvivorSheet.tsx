@@ -1,5 +1,6 @@
+import { BackButton } from "@/design-system/patterns/BackButton";
 import { Pending } from "@/components/ui/spinner";
-import { ArrowLeft, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { TaskState } from "@palmagent/shared";
 import type { ConnState } from "../hooks/useInbox";
 import type { GameDelivery } from "./play-events";
@@ -24,7 +25,7 @@ export function SurvivorSheet({ open, onOpenChange, onCloseAutoFocus, tasks, tas
         <SheetHeaderRow><div className="flex min-w-0 flex-1 items-center gap-2"><div className="survivor-title-art"><RobotArt /></div><div><p className="survivor-eyebrow">ARCADE / SURVIVAL</p><SheetTitle>Scrap Survivor</SheetTitle></div></div><Button variant="ghost" size="icon-lg" aria-label="Close game" onClick={() => onOpenChange(false)}><X /></Button></SheetHeaderRow>
         <SheetDescription className="sr-only">Move to survive. Weapons fire automatically. Collect scrap and choose upgrades.</SheetDescription>
       </SheetHeader>
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4 text-sm"><p role="status" className="min-w-0 truncate">{delivery?.state === "sending" ? <Pending>{status}</Pending> : status}</p><Button variant="outline" size="sm" onClick={() => onReturn(taskId)}><ArrowLeft data-icon="inline-start" />Back to chat</Button></div>
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 text-sm"><p role="status" className="min-w-0 truncate">{delivery?.state === "sending" ? <Pending>{status}</Pending> : status}</p><BackButton showLabel aria-label="Back to chat" onClick={() => onReturn(taskId)} /></div>
       <SurvivorGame active={open} storage={survivorStorage} blockedReason={failed ? "Message delivery needs attention" : undefined}
         newRunRequest={delivery?.state === "sending" ? delivery.id : undefined} onExit={() => onReturn(taskId)} />
     </SheetContent>

@@ -1,3 +1,4 @@
+import { TaskTitleGroup } from "./TaskTitle";
 import { ListState, LoadError } from "@/design-system/patterns/ViewState";
 import { CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { TaskRow } from "@/design-system/product/TaskRow";
@@ -320,17 +321,19 @@ export const InboxView = memo(function InboxView({
                     action={search ? { label: "Clear search", onClick: clearSearch } : directory !== "all" || statusFilter !== "all" ? { label: "Clear filters", onClick: () => { setDirectory("all"); setStatusFilter("all"); } } : undefined}
                   />} />
               {!!filtered.length && (
-                <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col gap-2 max-md:first:mt-0 md:gap-4">
-                  <TaskGroup preferenceKey={groupPreference("attention")} label="Needs you" tasks={attentionTasks} showSpace attention />
-                  <TaskGroup preferenceKey={groupPreference("pinned")} label="Pinned" accessibleName="Pinned tasks" tasks={pinnedTasks} showSpace={!repoId} compact={!desktop} />
-                  {orderedGroups.map(([key, group]) => {
-                    if (mode === "space" || mode === "desktop")
-                      return <SpaceTaskGroup key={key} preferenceKey={groupPreference(`space:${key}`)} repoId={key} tasks={group} compact={!desktop} />;
-                    const statusKey = repoId && mode === "status" ? MOBILE_STATUS_KEYS[key] : key;
-                    return <TaskGroup key={key} preferenceKey={groupPreference(`status:${statusKey}`)} label={mode === "scoped" ? statusSection(key as InboxStatus) : key}
-                      tasks={group} showSpace={mobileHome} compact={!desktop} groupedByStatus />;
-                  })}
-                </div>
+                <TaskTitleGroup tasks={filtered}>
+                  <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col gap-2 max-md:first:mt-0 md:gap-4">
+                    <TaskGroup preferenceKey={groupPreference("attention")} label="Needs you" tasks={attentionTasks} showSpace attention />
+                    <TaskGroup preferenceKey={groupPreference("pinned")} label="Pinned" accessibleName="Pinned tasks" tasks={pinnedTasks} showSpace={!repoId} compact={!desktop} />
+                    {orderedGroups.map(([key, group]) => {
+                      if (mode === "space" || mode === "desktop")
+                        return <SpaceTaskGroup key={key} preferenceKey={groupPreference(`space:${key}`)} repoId={key} tasks={group} compact={!desktop} />;
+                      const statusKey = repoId && mode === "status" ? MOBILE_STATUS_KEYS[key] : key;
+                      return <TaskGroup key={key} preferenceKey={groupPreference(`status:${statusKey}`)} label={mode === "scoped" ? statusSection(key as InboxStatus) : key}
+                        tasks={group} showSpace={mobileHome} compact={!desktop} groupedByStatus />;
+                    })}
+                  </div>
+                </TaskTitleGroup>
               )}
             </div>
       </CollectionScreen>

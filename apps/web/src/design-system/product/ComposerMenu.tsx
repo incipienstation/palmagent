@@ -1,28 +1,56 @@
-import { useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 
-// Keep the native editing session (including an unfinished IME composition)
-// alive from touch down through selection. Keyboard activation and pointer
-// users outside an active draft still get the regular picker and focus order.
-export function useComposerMenu() {
+// A touch on a picker during editing must not interrupt the native IME.
+// Desktop quick settings also open directly, including from the keyboard.
+export function useComposerMenu(direct = false) {
   const anchor = useRef<HTMLButtonElement>(null);
+  const editor = useRef<HTMLTextAreaElement | null>(null);
   const [open, setOpen] = useState(false);
   const trigger = {
     onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-      const editor = document.activeElement;
+      const active = document.activeElement;
       const dock = event.currentTarget.closest(".floating-dock");
-      anchor.current = event.pointerType === "touch" && editor instanceof HTMLTextAreaElement && dock?.contains(editor)
-        ? event.currentTarget : null;
-      if (anchor.current) event.preventDefault();
+      editor.current = (direct || event.pointerType === "touch") && active instanceof HTMLTextAreaElement && dock?.contains(active)
+        ? active : null;
+      if (editor.current) event.preventDefault();
     },
     onClick(event: MouseEvent<HTMLButtonElement>) {
-      if (!event.detail || anchor.current !== event.currentTarget) return;
+      if (!event.detail || document.activeElement !== editor.current) editor.current = null;
+      if (!direct && !editor.current) return;
       event.preventDefault();
-      setOpen(value => !value);
+      anchor.current = event.currentTarget;
+      setOpen(true);
     },
   };
-  return { anchor, open, setOpen, trigger };
+
+  useLayoutEffect(() => {
+    const input = editor.current;
+    if (!open || !input) return;
+    const close = () => setOpen(false);
+    function guard(event: KeyboardEvent) {
+      if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+      if (event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+    input.addEventListener("keydown", guard);
+    // Let the React root commit the new value before we dismiss the menu.
+    // Closing on the textarea itself can restore the previous controlled value.
+    function edited(event: Event) {
+      if (event.target === input) close();
+    }
+    document.addEventListener("input", edited);
+    return () => {
+      input.removeEventListener("keydown", guard);
+      document.removeEventListener("input", edited);
+    };
+  }, [open]);
+
+  return { anchor, editor, open, setOpen, trigger, direct };
 }
 
 export function ComposerMenu({ menu, label, compact, children }: {
@@ -30,15 +58,24 @@ export function ComposerMenu({ menu, label, compact, children }: {
 }) {
   return <Popover open={menu.open} onOpenChange={menu.setOpen}>
     <PopoverAnchor virtualRef={menu.anchor} />
-    <PopoverContent side="top" sideOffset={compact ? -36 : 4} align={compact ? "center" : "end"} collisionPadding={8} aria-label={label}
-      className={cn(compact ? "w-52" : "w-72", "max-h-[min(var(--radix-popover-content-available-height),var(--app-height,100dvh)-1rem)] max-w-[calc(100vw-1rem)] gap-1 overflow-y-auto overscroll-contain rounded-(--pds-radius-large) p-2 shadow-xl ring-0 [&_[role=option]]:text-base [&_[aria-selected=true]]:bg-transparent [&_[aria-selected=true]]:text-foreground [&_[aria-selected=true]_svg]:text-foreground")}
-      onOpenAutoFocus={event => event.preventDefault()}
-      onCloseAutoFocus={event => event.preventDefault()}
+    {/* Keep this surface through click. Closing on pointerdown would let the
+        same tap activate Send (or another control) underneath the menu. */}
+    {menu.open && createPortal(<div aria-hidden className="fixed inset-0 z-(--pds-layer-scrim) touch-none"
+      onPointerDown={event => event.preventDefault()}
       onMouseDown={event => event.preventDefault()}
-      onPointerDown={event => { if (event.pointerType === "touch") event.preventDefault(); }}
-      onInteractOutside={event => {
-        if (event.target instanceof Node && menu.anchor.current?.contains(event.target)) event.preventDefault();
-      }}>
+      onClick={event => { event.stopPropagation(); menu.setOpen(false); }} />, document.body)}
+    <PopoverContent side="top" align={compact ? "center" : "end"} collisionPadding={8} aria-label={label}
+      className={cn(compact ? "w-60" : "w-72",
+        "max-h-[min(var(--radix-popover-content-available-height),var(--app-height,100dvh)-1rem)] max-w-[calc(100vw-1rem)] gap-1 overflow-y-auto overscroll-contain rounded-(--pds-radius-large) p-2",
+        "[&_[role=option]]:text-base [&_[aria-selected=true]]:bg-transparent [&_[aria-selected=true]]:text-foreground [&_[aria-selected=true]_svg]:text-foreground")}
+      onOpenAutoFocus={event => { if (menu.editor.current) event.preventDefault(); }}
+      onCloseAutoFocus={event => {
+        event.preventDefault();
+        if (!menu.editor.current && document.activeElement === document.body) menu.anchor.current?.focus({ preventScroll: true });
+      }}
+      onPointerDownOutside={event => event.preventDefault()}
+      onMouseDown={event => { if (menu.editor.current) event.preventDefault(); }}
+      onPointerDown={event => { if (menu.editor.current) event.preventDefault(); }}>
       {children}
     </PopoverContent>
   </Popover>;

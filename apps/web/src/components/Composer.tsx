@@ -13,7 +13,7 @@ import { SkillChips } from "./SkillChips";
 import { SkillMenu, SkillTrigger, useSkillPicker } from "./SkillPicker";
 import { Popover, PopoverAnchor } from "./ui/popover";
 import type { SkillContext, SkillSelection } from "@palmagent/shared";
-import { ComposerSettings } from "./ComposerSettings";
+import { ComposerSettings, useSettingsMenu } from "./ComposerSettings";
 import { useUpdateState } from "../update-state";
 import { AttachmentMenu, AttachmentTray, type useImageAttachments } from "./Attachments";
 import { Button } from "./ui/button";
@@ -53,6 +53,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
 }) {
   const language = usePinkyLanguage();
   const ko = compact && language === "ko";
+  const settingsMenu = useSettingsMenu();
   const [configure, setConfigure] = useUpdateState(`composer:${id}:configure`, false);
   const [menuOpen, setMenuOpen] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -69,7 +70,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   const hasDraft = !!value.trim() || attachments.images.length > 0 || !!skills?.length;
   const compactVoice = voice.active && !hasDraft;
   const cannotSend = voice.active || disabled || busy || sendDisabled || attachments.preparing || !hasDraft;
-  const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || (!compact && menuOpen) || attachments.preparing;
+  const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || settingsMenu.open || (!compact && menuOpen) || attachments.preparing;
   const layout = useComposerLayout(textarea, {
     hasDraft, forceExpanded: needsToolbar,
     allowInline: compact && !skills?.length && !attachments.images.length,
@@ -102,7 +103,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     actions={<>
       {voice.state === "starting" && <span role="status" className="mr-auto text-xs text-muted-foreground"><Pending>{ko ? "마이크 여는 중…" : "Opening microphone"}</Pending></span>}
       {(voice.state === "recording" || voice.state === "stopping") && <VoiceWaveform levels={voice.meter} />}
-      {!compact && !voice.active && <ComposerSettings settings={settings} expanded={layout.expanded} disabled={disabled || busy}
+      {!compact && !voice.active && <ComposerSettings menu={settingsMenu} settings={settings} expanded={layout.expanded} disabled={disabled || busy}
         configure={configure} setConfigure={setConfigure} settingsReadOnly={settingsReadOnly} description={description}
         defaultModelLabel={defaultModelLabel} textarea={textarea} />}
       <Button type="button" variant={voice.active ? "secondary" : "ghost"} size="icon-lg"
@@ -143,7 +144,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
       })} />
     </InputGroupAddon>}
     {header && <InputGroupAddon align="block-start" className="px-3">{header}</InputGroupAddon>}
-    {attachments.images.length > 0 && <InputGroupAddon align="block-start" className="px-3 pt-2">
+    {attachments.images.length > 0 && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
       <AttachmentTray language={compact ? language : undefined} images={attachments.images} disabled={busy} onRemove={attachments.remove} />
     </InputGroupAddon>}
   </ComposerField></PopoverAnchor><SkillMenu picker={picker} textarea={textarea} /></Popover>;

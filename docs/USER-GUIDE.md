@@ -112,6 +112,11 @@ composer settings. Choose **Permission → Default** to use the local CLI permis
 for the selected account and working directory. On an existing task, the selection
 applies when you send the next message while idle.
 
+On desktop, select the model name for quick changes or the sliders for the full
+settings form. On a touch screen, tap the model, Space or account while typing to
+keep your place in the draft. While a quick menu is open, the first tap outside it
+or the send shortcut closes the menu without sending. Typing continues the draft.
+
 The account next to the Space receives the first message and every later turn in that task.
 Open it to choose Codex, Claude, or Antigravity, then an account. A single available account is
 selected for you. With several accounts, choose one or explicitly set a default for that tool
@@ -275,7 +280,9 @@ to translate a document applies to that output. Say “Forget my language prefer
 to following the conversation. Pinky’s controls follow your device’s language. Built-in
 project check-ins and reminder notices have Korean and English translations.
 
-Pinky opens your main chat and can send the first message. Reply there to discuss a
+Pinky opens your main chat and can send the first message. On mobile, leave the main
+chat using the bottom navigation. New and historical conversations have a Back button.
+If you open one from a direct link, Back returns to Pinky home. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
 Pinky can answer a status question directly or take on work and tell you what it will do.
 When Pinky promises a follow-up, you can leave the chat. Its result appears in the

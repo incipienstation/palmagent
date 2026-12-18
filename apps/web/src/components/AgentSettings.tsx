@@ -1,14 +1,15 @@
+import { BackButton } from "@/design-system/patterns/BackButton";
 import { usePinkyLanguage } from "../pinky-language";
 import { Button } from "./ui/button";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { DEFAULT_PERMISSION, PERMISSIONS, permissionAlias, type AgentKind, type ModelCatalogChoice, type PinkyLanguage } from "@palmagent/shared";
 import { DEFAULT_OPTION, effortChoices, modelChoices, type AgentCatalog } from "../model-choices";
 import { SheetContent } from "./ui/sheet";
 import { FormOverlay } from "@/design-system/patterns/FormOverlay";
 import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
-import { SettingsCard, SettingsField, SettingsSelectRow, SettingsDetail } from "./SettingsLayout";
+import { SettingsCard, SettingsField, SettingsSelectRow, SettingsSwitchRow, SettingsDetail } from "./SettingsLayout";
 import { SelectItem } from "./ui/select";
 import { AgentPicker } from "./AgentPicker";
 
@@ -48,7 +49,7 @@ export interface AgentSettingsProps {
   onEffortChange: (value: string) => void;
   permission: string;
   onPermissionChange: (value: string) => void;
-  children?: ReactNode;
+  worktree?: { checked: boolean; disabled?: boolean; onCheckedChange(value: boolean): void };
 }
 
 type Choice = ModelCatalogChoice & { description?: string; danger?: boolean };
@@ -99,32 +100,56 @@ export function ComposerSettingsMenu({ settings, close }: { settings: AgentSetti
     return choice.label === "xhigh" ? "Extra High" : choice.label.charAt(0).toUpperCase() + choice.label.slice(1);
   }
   const current = models.find(item => item.value === model);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const chosen = box.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (chosen) {
+      // Keep the selected row in this scrollport without moving the document
+      // or stealing focus from the editor when the keyboard is up.
+      const center = () => {
+        box.scrollTop += chosen.getBoundingClientRect().top - box.getBoundingClientRect().top
+          - (box.clientHeight - chosen.offsetHeight) / 2;
+      };
+      center();
+      const observer = new ResizeObserver(center);
+      observer.observe(box);
+      return () => observer.disconnect();
+    }
+  }, [selected, value]);
+
   function detail(target: "model" | "permission", label: string, value: string, disabled = false) {
-    return <Button type="button" variant="ghost" className="h-auto justify-between py-2 text-left text-base" disabled={disabled} onClick={() => setPage(target)}>
-      <span className="min-w-0">{label}<span className="block truncate text-sm font-normal text-muted-foreground">{value}</span></span>
-      <ChevronRight />
+    return <Button type="button" variant="ghost" className="h-auto min-h-(--pds-control-height) justify-between gap-2 px-3 text-left"
+      disabled={disabled} onClick={() => setPage(target)}>
+      {label}<span className="ml-auto truncate font-normal text-muted-foreground" title={value}>{value}</span>
+      {!disabled && <ChevronRight />}
     </Button>;
   }
-
   return <>
-    {page ? <Button type="button" variant="ghost" className="justify-start" onClick={() => setPage(undefined)}><ChevronLeft />{title}</Button>
-      : <span className="px-3 pt-2 text-muted-foreground">{title}</span>}
-    <div key={selected} className="min-h-0 overflow-y-auto overscroll-contain">
+    {page ? <div className="flex shrink-0 items-center gap-2">
+      <BackButton aria-label={korean ? "뒤로" : "Back"} onClick={() => setPage(undefined)} />
+      <span className="font-medium">{title}</span>
+    </div>
+      : <span className="px-3 pt-1 text-sm text-muted-foreground">{title}</span>}
+    <div ref={list} key={selected} className="min-h-12 overflow-y-auto overscroll-contain scroll-fade-y">
       <OptionList label={title} selection={{ value, onChange: (next: string) => { change(next); close(); } }}>
         {choices.map((choice: Choice) => <OptionItem key={choice.value} value={choice.value} description={choice.description}
           label={<>{name(choice)}{choice.danger && <span className="text-destructive"> · {korean ? "높은 위험" : "High risk"}</span>}</>} />)}
       </OptionList>
-      {!page && <div className="mt-1 flex flex-col border-t pt-1">
-        {agent !== "antigravity" && detail("model", modelName, current && current.value !== DEFAULT_OPTION ? current.label : korean ? "기본값" : "Default")}
-        {detail("permission", permissionName, permissionLabel(agent, permission, korean ? "ko" : "en"), permission === "managed")}
-        {settings.children}
-      </div>}
     </div>
+    {!page && <div className="flex shrink-0 flex-col border-t pt-1">
+      {agent !== "antigravity" && detail("model", modelName, current && current.value !== DEFAULT_OPTION ? current.label : korean ? "기본값" : "Default")}
+      {detail("permission", permissionName, permissionLabel(agent, permission, korean ? "ko" : "en"), permission === "managed")}
+      {settings.worktree && <div className="px-3">
+        <SettingsSwitchRow label="Isolated worktree" id="dispatch-isolation" {...settings.worktree} />
+      </div>}
+    </div>}
   </>;
 }
 
 export function AgentSettings({ agent, onAgentChange, catalog, model, onModelChange, effort, onEffortChange,
-  permission, onPermissionChange, children }: AgentSettingsProps) {
+  permission, onPermissionChange, worktree }: AgentSettingsProps) {
   const korean = usePinkyLanguage() === "ko";
   const permissions = permissionChoices(agent, korean);
   return <SettingsCard divided>
@@ -137,7 +162,8 @@ export function AgentSettings({ agent, onAgentChange, catalog, model, onModelCha
     {permission === "managed"
       ? <SettingsField><span>{korean ? "권한" : "Permission"}</span><SettingsDetail>{korean ? "Codex에서 관리" : "Managed in Codex"}</SettingsDetail></SettingsField>
       : <SettingSelect label={korean ? "권한" : "Permission"} value={selectablePermission(agent, permission)} choices={permissions} onChange={onPermissionChange} />}
-    {children}
+    {worktree && <SettingsSwitchRow label="Isolated worktree" id="dispatch-isolation" {...worktree}
+      description="Run in a separate branch and worktree." />}
   </SettingsCard>;
 }
 

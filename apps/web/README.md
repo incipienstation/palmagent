@@ -411,7 +411,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.8 catalog
+## PDS 0.9 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -422,6 +422,7 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
 - **Components** shows individual controls. Try variants, review props and
   inspect the usage example on the [Button](https://pds.palmagent.dev/?path=/story/pds-components--button) page.
 - **Patterns** shows how pages preserve context. Try [page layout](https://pds.palmagent.dev/?path=/story/pds-patterns--page-layout),
+  [back navigation](https://pds.palmagent.dev/?path=/story/pds-patterns--back-button),
   [list and detail](https://pds.palmagent.dev/?path=/story/pds-patterns--list-detail),
   [view states](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state),
   [floating controls](https://pds.palmagent.dev/?path=/story/pds-patterns--floating-controls),
@@ -443,7 +444,8 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   or inspect [routine history](https://pds.palmagent.dev/?path=/story/pds-product--routine-row).
 
 - **Screens** composes these pieces into the same responsive layouts used by the app.
-  Try the [workspace](https://pds.palmagent.dev/?path=/story/pds-screens--workspace),
+  Try the [new task editor](https://pds.palmagent.dev/?path=/story/pds-screens--new-task),
+  the [workspace](https://pds.palmagent.dev/?path=/story/pds-screens--workspace),
   filter a [collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
   edit a [detail form](https://pds.palmagent.dev/?path=/story/pds-screens--detail)
   or open side chat in a [conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation).
@@ -464,7 +466,12 @@ shows how the same roles work together in the app and Storybook.
    The [role map](src/design-system/tokens/foundations.ts) supplies complete
    utilities to primitives and components. Pass local overrides last to `cn()`.
 3. Compose product patterns from those components. Keep product data and actions
-   in the calling screen.
+   in the calling screen. Use `BackButton` for a return action and give it a destination label.
+   Use the navigation glass surface only on floating header controls. It becomes opaque
+   when the user requests stronger contrast or reduced transparency.
+4. Group related single-line tasks in `TaskTitleGroup` so similar titles keep their endings.
+   Use `useComposerMenu` for quick settings while editing. Keep full forms and permission
+   descriptions available for deliberate changes.
 
 The default type scale starts at 14px, advances by a factor of 1.2 for headings
 and rounds line heights to a 4px grid. Use `reading` for 16px settings labels.

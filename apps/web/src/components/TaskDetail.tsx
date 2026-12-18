@@ -24,7 +24,7 @@ import { MessageRetryStatus } from "./MessageRetryStatus";
 import type { DeliveryControls } from "@/design-system/product/MessageQueue";
 import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AGENT_NAMES, usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, needsTaskAttention, type TaskState } from "@palmagent/shared";
+import { AGENT_NAMES, usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, isPinkyHome, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
 import { Archive, Check, Folder, Minimize2, Gamepad2, ListTodo, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
 import { openAllTasks } from "../session-search";
@@ -202,7 +202,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         }} />}
       </>}>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
-        {inPinky ? <PinkyRoomHeader title={heading}
+        {inPinky ? <PinkyRoomHeader title={heading} nested={!isPinkyHome(taskId) || (!!task && isClosedTaskStatus(task.status))}
           activity={task && !isClosedTaskStatus(task.status) ? <PinkyActivityTitle title={heading} controls={decisions} /> : undefined} conn={creating ? undefined : conn}>
           <PinkyRoomMenu key={taskId} task={task} trigger={roomMenuTrigger} manage={taskActions} draftAccount={creating ? newChat.workspace : undefined}
             settings={creating ? newChat.composer.settings : settings} description={creating ? newChat.composer.description : description}
