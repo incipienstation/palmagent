@@ -53,7 +53,7 @@ export function pinkyConversation(rows: TranscriptRow[], legacy: boolean) {
     // Older servers quoted even ordinary user messages. Keep explicit exchanges
     // and reminder links, and defer the decision until the source page is loaded.
     const automatic = item.kind === "assistant_text" && parent?.role === "user"
-      && !item.messageId?.startsWith("pinky-note:reminder:") && branches.get(parent.key)?.root.key === parent.key;
+      && !item.messageId?.startsWith("pinky-note:worker:") && !item.messageId?.startsWith("pinky-note:reminder:") && branches.get(parent.key)?.root.key === parent.key;
     const root = !automatic && parent && parent.key < target.key ? parent : target;
     const branch = branches.get(root.key) ?? { root, rows: [], delivered: new Set<string>() };
     branch.rows.push(row);

@@ -14,7 +14,6 @@ test("Pinky sends natural reminders to Brain after upgrading an old room and kee
     localStorage.setItem("pref:pinky", "on");
     localStorage.setItem("pref:pinky-brain", "off");
   });
-  await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [home] } }));
   await page.route("**/api/pinky/threads/*/history?**", route => route.fulfill({ json: { events: [], cursor: 0, before: null } }));
   await page.route("**/api/pinky/threads/*/messages", route => {
     providerMessages.push(route.request().postDataJSON());

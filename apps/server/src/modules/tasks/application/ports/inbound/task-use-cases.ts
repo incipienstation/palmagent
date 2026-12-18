@@ -34,6 +34,8 @@ export interface TaskUseCases {
   pinkyLanguage(): import("@palmagent/shared").PinkyLanguage | undefined;
   setPinkyLanguage(language: import("@palmagent/shared").PinkyLanguage, onlyIfUnset?: boolean): void;
   openPinkyHome(input: import("@palmagent/shared").PinkyHomeRequest): TaskState;
+  pinkyHome(): TaskState | undefined;
+  searchPinkyMessages(query: string, before?: { room: string; key: number }): import("@palmagent/shared").PinkyMessageMatch[];
   listPinkyThreads(): TaskState[];
   beginShutdown(): void;
   getSideChat(id: string): import("@palmagent/shared").SideChatSnapshot | null;

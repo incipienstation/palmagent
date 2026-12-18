@@ -105,7 +105,12 @@ export function usePinkyActivity(id: string, enabled: boolean, running: boolean)
   return { query, action, pending };
 }
 
-export function usePinkyThreads(enabled: boolean) {
-  return useQuery({ queryKey: ["pinky", "threads"], queryFn: ({ signal }) => api.listPinkyThreads(signal),
-    enabled, refetchInterval: enabled ? 5000 : false, refetchOnMount: "always" });
+export function useCurrentPinkyHome() {
+  return useQuery({ queryKey: ["pinky", "home"], queryFn: ({ signal }) => api.pinkyHome(signal),
+    gcTime: 0, retry: false, refetchOnMount: "always" });
+}
+
+export function usePinkyMessageSearch(query: string) {
+  return useQuery({ queryKey: ["pinky", "search", query], enabled: !!query, gcTime: 0, retry: false,
+    queryFn: ({ signal }) => api.searchPinkyMessages(query, signal) });
 }

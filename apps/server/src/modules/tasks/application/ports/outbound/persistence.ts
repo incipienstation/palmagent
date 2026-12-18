@@ -13,6 +13,7 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   messageTaskIds(): string[];
   getTask(id: string): TaskState | undefined;
   listTasks(status?: TaskStatus): TaskState[];
+  searchPinkyMessages(room: string, query: string, before?: number): import("@palmagent/shared").PinkyMessageMatch[];
   savePinkyBinding(task: TaskState): void;
   pinkyReminderState(id: string): Pick<TaskState, "pinkyReminderAt" | "pinkyReminders">;
   setPinkyCheckIns(id: string, enabled: boolean): void;

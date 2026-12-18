@@ -272,8 +272,31 @@ export class TaskService implements PrStatusSink {
     if (onlyIfUnset) this.pinkyPreferences.setPinkyLanguage(language, true);
     else this.pinkyPreferences.rememberReplyLanguage(language, Date.now(), "legacy-settings", 0);
   }
-  pinkySource?: Pick<TaskService, "listRepos" | "pinkyProjects">;
+  pinkySource?: Pick<TaskService, "listRepos" | "pinkyProjects" | "searchPinkyMessages">;
   pinkyProjects(): TaskState[] { return [...this.cache.values()].filter(task => !task.origin); }
+  pinkyHome() {
+    return this.listPinkyThreads().find(task => isPinkyHome(task.taskId) && !isClosedTaskStatus(task.status));
+  }
+
+  searchPinkyMessages(query: string, before?: { room: string; key: number }): import("@palmagent/shared").PinkyMessageMatch[] {
+    // The main store owns legacy Pinky rooms. Never search ordinary Tasks.
+    const matches = this.pinkySource?.searchPinkyMessages(query, before) ?? [];
+    const rooms = this.listPinkyThreads().sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+    for (const { taskId, lastActivityAt } of rooms) {
+      if (matches.length >= 20 && lastActivityAt < matches[19].ts) break;
+      matches.push(...this.db.searchPinkyMessages(taskId, query, before?.room === taskId ? before.key : undefined));
+      matches.sort((a, b) => b.ts - a.ts || b.key - a.key);
+      matches.splice(20);
+    }
+    return matches;
+  }
+
+  recallPinkyMessages(id: string, runId: string, input: { requestKey: number; query: string }) {
+    this.activePinkyToolRequest(id, runId, input.requestKey);
+    return this.searchPinkyMessages(input.query, { room: id, key: input.requestKey }).slice(0, 6)
+      .map(({ role, text, ts, quote }) => ({ role, text, ts, quote }));
+  }
+
   listPinkyThreads(): TaskState[] { return [...this.cache.values()].filter(task => task.origin === "pinky"); }
   private shuttingDown = false;
   sharedSessions?: SharedSessionConnector;
@@ -838,7 +861,7 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
-  deliverPinkySuggestion(now: number, home = this.listPinkyThreads().find(t => isPinkyHome(t.taskId) && !isClosedTaskStatus(t.status))): void {
+  deliverPinkySuggestion(now: number, home = this.pinkyHome()): void {
     if (!this.pinkySource || !home || home.status !== "idle" || home.pinkyCheckInsPaused || this.updating) return;
     const populated = this.db.eventCursor(home.taskId) > 0;
     if (populated && now - home.lastActivityAt < 5 * 60_000) return;
@@ -1382,7 +1405,7 @@ export class TaskService implements PrStatusSink {
 
   openPinkyHome(input: PinkyHomeRequest): TaskState {
     if (!this.pinkySource) throw badRequest("Open Pinky from its own room.");
-    const existing = this.listPinkyThreads().find(task => isPinkyHome(task.taskId) && !isClosedTaskStatus(task.status));
+    const existing = this.pinkyHome();
     const task = existing ?? this.createConversation({ ...input, repoId: PINKY_WORKSPACE_ID, origin: "pinky", title: "Pinky", prompt: "" }, "p_home_" + this.ids.uuid());
     this.deliverPinkySuggestion(Date.now(), task);
     return task;
@@ -2023,7 +2046,7 @@ export class TaskService implements PrStatusSink {
     const task = this.cache.get(id);
     if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return;
     const body = text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
-    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey, true)))
+    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey)))
       this.notifyPinkyOutcome(id, runId, body);
   }
 

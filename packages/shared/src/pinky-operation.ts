@@ -28,7 +28,7 @@ export function pinkyOperation(name: string, command?: unknown): PinkyOperation 
   switch (tool) {
     case "bash": case "shell": case "exec_command": case "command_execution": return commandOperation(command);
     case "websearch": case "web_search": case "webfetch": case "web_fetch": case "web": return "web";
-    case "search_context": case "grep": case "glob": case "search": return "search";
+    case "search_messages": case "search_context": case "grep": case "glob": case "search": return "search";
     case "read": case "read_file": case "list_directory": return "read";
     case "edit": case "write": case "multiedit": case "apply_patch": case "file_change": return "edit";
     case "imagegeneration": case "image_gen": case "image_gen__imagegen": return "image";

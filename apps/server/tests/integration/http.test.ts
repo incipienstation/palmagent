@@ -2193,6 +2193,19 @@ test("Pinky remembers a user's reply language across rooms and keeps a late tool
     assert.ok(!(await save("reply in English")).isError);
     const next = room("앞으로 한국어로 답해줘");
     assert.equal(next.language, "en");
+    const output: string[] = [];
+    await startBrain("codex", next.launch, event => {
+      if (event.kind === "assistant_text") output.push(event.payload.text);
+    }, () => ({
+      async think({ observations }) {
+        if (!observations.length) return { type: "tool_call", name: "search_messages", args: { query: "English" } };
+        return { type: "reply", message: observations[0].result };
+      },
+    })).done;
+    const recalled = JSON.parse(output[0]);
+    assert.equal(recalled[0].text, "Please reply in English.");
+    assert.ok(!("room" in recalled[0]));
+    assert.throws(() => pinky.recallPinkyMessages(next.id, first.run, { requestKey: next.key, query: "English" }));
     assert.throws(() => pinky.rememberPinkyLanguage(next.id, first.run, { requestKey: next.key, language: "ko", evidence: "한국어로 답해줘" }));
     pinky.rememberPinkyLanguage(next.id, next.run, { requestKey: next.key, language: "ko", evidence: "한국어로 답해줘" });
     const restarted = new Db(join(f.dir, "pinky", "threads.sqlite"));
@@ -2307,11 +2320,14 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   store.finish(run.id);
   for (let i = 0; i < 100 && room.status !== "idle"; i++) await new Promise(resolve => setTimeout(resolve, 20));
   initial.workers.drain();
+  const home = initial.service.openPinkyHome({ agent: "codex" });
+  assert.equal(initial.workers.activity(home.taskId).earlierDecisionRoom, room.taskId);
   const review = initial.workers.activity(room.taskId).jobs[0].prompts[0];
   assert.equal(review.kind, "review");
   assert.equal(store.list().length, 1);
   await initial.workers.act(room.taskId, { type: "permission", id: review.id, allow: true });
   initial.workers.drain();
+  assert.equal(initial.workers.activity(home.taskId).earlierDecisionRoom, undefined);
   const job = store.list().find(r => r.taskId.startsWith("pinky-worker-"))!;
   assert.equal(job.args.agent, "claude");
   assert.equal(job.args.images?.[0]?.data, "WA==");
@@ -2402,7 +2418,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     assert.equal(messages[2].text, "Which draft?");
     assert.equal(messages[2].replyTo?.text, room.prompt);
     assert.equal(messages.at(-1)?.text, "completed · Draft B fixes the date.");
-    assert.equal(messages.at(-1)?.replyTo, undefined);
+    assert.equal(messages.at(-1)?.replyTo?.text, room.prompt);
     assert.equal(pushes.mock.callCount(), 5);
     assert.equal(replacement.backend.store.list().length, 2);
     assert.deepEqual(f.service.listTasks(), []);
@@ -2639,9 +2655,20 @@ test("Pinky starts without a Space and reads the current cross-project index on 
   assert.equal(f.pinky!.service.getTask(task.taskId).sessionId, "temporary-3");
   assert.equal(f.pinky!.service.getTask(task.taskId).status, "idle");
   assert.throws(() => f.pinky!.service.handoff(task.taskId), /Continue this conversation in Pinky/);
+  const current = async () => (await (await f.app.request("/api/pinky/home")).json()).task;
+  assert.equal(await current(), null, "a read must not create a chat or select an older one");
   const homeRequest = () => post({ agent: "codex" }, "/api/pinky/home");
   const home = (await (await homeRequest()).json()).task;
   assert.match(home.taskId, /^p_home_/);
+  assert.equal((await current()).taskId, home.taskId);
+  const search = (query: string) => post({ query }, "/api/pinky/search");
+  assert.equal((await search("  ")).status, 400);
+  const found = await search("DRAFT");
+  assert.equal(found.headers.get("cache-control"), "no-store");
+  const matches = (await found.json()).messages;
+  assert.deepEqual(matches.map((message: { room: string }) => message.room), [task.taskId, task.taskId],
+    "find earlier Pinky answers without the identical ordinary Task answer");
+  assert.equal((await (await search("related projects")).json()).messages[0].role, "user");
   assert.equal(home.prompt, "");
   assert.equal((await (await homeRequest()).json()).task.taskId, home.taskId);
   const now = Date.now() + 8 * 86400_000;
