@@ -13,7 +13,7 @@ import { spacePath, taskDirectoryFor } from "../space-context";
 import { statusLabel } from "../lib/status";
 import { Badge } from "./ui/badge";
 import { Button, IconButton } from "./ui/button";
-import { Drawer, DrawerBody, DrawerCloseButton, DrawerContent, DrawerFooter, DrawerHeaderRow, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "./ui/drawer";
+import { Drawer, DrawerBody, DrawerContent, DrawerFooter, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "./ui/drawer";
 import { Field, FieldGroup, FieldLabel } from "./ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
@@ -53,8 +53,8 @@ export function TaskFilters({ trigger, repo, directories, directory, onDirectory
         {activeCount > 0 && <Badge className="absolute -top-0.5 -right-0.5 size-4 p-0" aria-hidden="true">{activeCount}</Badge>}
       </IconButton>
     </DrawerTrigger>
-    <DrawerContent showClose={false} onOpenAutoFocus={event => { event.preventDefault(); close.current?.focus(); }}>
-      <DrawerHeader><DrawerHeaderRow><DrawerTitle>Task filters</DrawerTitle><DrawerCloseButton ref={close} label="Close filters" /></DrawerHeaderRow>
+    <DrawerContent onOpenAutoFocus={event => { event.preventDefault(); close.current?.focus(); }}>
+      <DrawerHeader><DrawerTitle closeRef={close} closeLabel="Close filters">Task filters</DrawerTitle>
         <DrawerDescription>{repo ? `Tasks in ${repo.name}. Worktree filters only change this list.` : "Tasks across all your Spaces."}</DrawerDescription>
       </DrawerHeader>
       <DrawerBody><FieldGroup>
@@ -111,8 +111,8 @@ export function SpaceDetails({ repo }: { repo: Repo }) {
   }
   return <Drawer open={open} onOpenChange={setOpen}>
     <DrawerTrigger asChild><IconButton aria-label="Space details"><MoreHorizontal /></IconButton></DrawerTrigger>
-    <DrawerContent showClose={false} onOpenAutoFocus={event => { event.preventDefault(); close.current?.focus(); }}>
-      <DrawerHeader><DrawerHeaderRow><DrawerTitle className="min-w-0 wrap-anywhere">{repo.name}</DrawerTitle><DrawerCloseButton ref={close} label="Close Space details" /></DrawerHeaderRow>
+    <DrawerContent onOpenAutoFocus={event => { event.preventDefault(); close.current?.focus(); }}>
+      <DrawerHeader><DrawerTitle closeRef={close} closeLabel="Close Space details" className="min-w-0 wrap-anywhere">{repo.name}</DrawerTitle>
         <DrawerDescription className="sr-only">Space information and tools.</DrawerDescription>
       </DrawerHeader>
       <DrawerBody className="flex flex-col gap-4">

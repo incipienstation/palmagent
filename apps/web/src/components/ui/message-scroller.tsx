@@ -7,6 +7,7 @@ import {
   useMessageScrollerScrollable,
   useMessageScrollerVisibility,
 } from "@shadcn/react/message-scroller"
+import { motion } from "@/design-system/tokens/foundations"
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
@@ -99,7 +100,7 @@ function MessageScrollerButton({
       data-size={size}
       direction={direction}
       className={cn(
-        "absolute left-1/2 -translate-x-1/2 transition-opacity duration-150 motion-reduce:transition-none data-[active=false]:pointer-events-none data-[active=false]:opacity-0 data-[direction=end]:bottom-3 data-[direction=start]:top-3 data-[direction=start]:[&_svg]:rotate-180",
+        motion.feedback, "absolute left-1/2 -translate-x-1/2 transition-opacity motion-reduce:transition-none data-[active=false]:pointer-events-none data-[active=false]:opacity-0 data-[direction=end]:bottom-3 data-[direction=start]:top-3 data-[direction=start]:[&_svg]:rotate-180",
         className
       )}
       render={render ?? <Button variant={variant} size={size} />}

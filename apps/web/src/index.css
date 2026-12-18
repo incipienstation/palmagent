@@ -502,6 +502,41 @@
   justify-content: flex-end;
 }
 
+/* Keep enter and exit names distinct so the primitives can defer unmount
+   through the exit. Individual scale leaves centering translations intact. */
+@keyframes pds-enter { from { opacity: 0; scale: var(--overlay-scale, 1); } }
+@keyframes pds-exit { to { opacity: 0; scale: var(--overlay-scale, 1); } }
+
+.pds-reveal, .responsive-drawer[data-centered] { --overlay-scale: .97; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pds-backdrop, .pds-reveal, .responsive-drawer[data-centered]:not([data-vaul-animate="false"]) {
+    animation: pds-enter var(--pds-duration-reveal) var(--pds-ease) !important;
+  }
+  :is(.pds-backdrop, .pds-reveal, .responsive-drawer[data-centered])[data-state="closed"] {
+    animation-name: pds-exit !important;
+  }
+}
+
+/* Vaul owns directional keyframes and drag transforms, including transition:
+   none while dragging. Override only its timing, including inline snap-back. */
+.responsive-drawer[data-vaul-drawer], [data-slot="drawer-overlay"][data-vaul-overlay] {
+  --overlay-duration: var(--pds-duration-panel);
+  animation-duration: var(--overlay-duration) !important;
+  animation-timing-function: var(--pds-ease) !important;
+  transition-duration: var(--overlay-duration) !important;
+  transition-timing-function: var(--pds-ease) !important;
+}
+[data-slot="drawer-overlay"][data-vaul-overlay][data-centered] {
+  --overlay-duration: var(--pds-duration-reveal);
+}
+@media (prefers-reduced-motion: reduce) {
+  .responsive-drawer[data-vaul-drawer], [data-slot="drawer-overlay"][data-vaul-overlay] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* A bottom drawer becomes a centered dialog without remounting its contents.
    Vaul's translate animation and overscroll filler belong only to mobile sheets. */
 .responsive-drawer[data-side="bottom"]:not([data-centered]) { max-width: none; }
@@ -516,7 +551,6 @@
   border-radius: var(--pds-radius-panel);
   translate: -50% -50%;
   transform: none !important;
-  animation: none !important;
 }
 .responsive-drawer[data-centered]::after { display: none; }
 

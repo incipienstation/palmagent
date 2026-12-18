@@ -1,3 +1,4 @@
+import { Feedback } from "@/design-system/patterns/Feedback";
 import { Icon, Inline, Stack, Text } from "@/design-system/primitives/layout";
 import { Item } from "@/design-system/primitives/Item";
 import { Pending } from "@/components/ui/spinner";
@@ -10,14 +11,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import type { DiscoveredRepo, FsListResponse, Repo, ValidateRepoPathResponse } from "@palmagent/shared";
 import { type LucideIcon, ArrowUp, ChevronLeft, Ellipsis, Folder, FolderSearch, GitBranch, Keyboard, RefreshCw, Trash2 } from "lucide-react";
 
-import { Alert } from "@/components/ui/alert";
 import { Button, IconButton } from "@/components/ui/button";
 import {
   Drawer,
   DrawerBody,
-  DrawerCloseButton,
   DrawerContent,
-  DrawerHeaderRow,
   DrawerDescription,
   DrawerFooter,
   DrawerHeader,
@@ -141,6 +139,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
   const [mode, setMode] = useUpdateState<Mode>(`picker:mode`, "search");
   const [query, setQuery] = useUpdateState(`picker:query`, "");
   const [discovered, setDiscovered] = useState<DiscoveredRepo[]>([]);
+  const [scanError, setScanError] = useState("");
   const [scanning, setScanning] = useState(false);
   const [browseTrail, setBrowseTrail] = useUpdateState<FsListResponse[]>("picker:browse-trail", []);
   const [browsing, setBrowsing] = useState(false);
@@ -188,6 +187,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
     }
     if (restoring.current && !selectionReady && manualPath.trim()) void pickPath(manualPath);
     restoring.current = false;
+    setScanError("");
     setDiscovered([]);
     void refresh(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -199,9 +199,12 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
     setScanning(true);
     try {
       const out = await browser.discover(force, request.signal);
-      if (request.isCurrent()) setDiscovered(out.repos);
+      if (request.isCurrent()) {
+        setScanError("");
+        setDiscovered(out.repos);
+      }
     } catch (e) {
-      if (request.isCurrent()) setError(errMsg(e));
+      if (request.isCurrent()) setScanError(errMsg(e));
     } finally {
       if (request.isCurrent()) setScanning(false);
     }
@@ -292,28 +295,16 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
 
   return (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
-      <DrawerContent showClose={false} size="panel" onOpenAutoFocus={event => { event.preventDefault(); closeRef.current?.focus(); }}>
+      <DrawerContent size="panel" onOpenAutoFocus={event => { event.preventDefault(); closeRef.current?.focus(); }}>
         <DrawerHeader>
-          <DrawerHeaderRow>
-            {mode !== "search" && (
-              <IconButton
-                className="-ml-1.5"
-                aria-label="Back to Spaces"
-                onClick={backToSearch}
-              >
-                <ChevronLeft />
-              </IconButton>
-            )}
-            <DrawerTitle>Add Space</DrawerTitle>
-            <IconButton
-              onClick={() => void refresh(true)}
-              disabled={scanning}
-              aria-label="Rescan folders"
-            >
+          <DrawerTitle closeRef={closeRef}
+            leading={mode !== "search" && <IconButton className="-ml-1.5" aria-label="Back to Spaces" onClick={backToSearch}>
+              <ChevronLeft />
+            </IconButton>}
+            actions={mode === "search" && <IconButton onClick={() => void refresh(true)} disabled={scanning} aria-label="Rescan folders">
               <RefreshCw className={scanning ? "motion-safe:animate-spin" : undefined} />
-            </IconButton>
-            <DrawerCloseButton ref={closeRef} />
-          </DrawerHeaderRow>
+            </IconButton>}
+          >Add Space</DrawerTitle>
           <DrawerDescription className="sr-only">
             Connect a discovered folder, browse folders, or enter a path manually.
           </DrawerDescription>
@@ -324,14 +315,14 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
         </DrawerHeader>
 
         <DrawerBody className="px-0">
+          {mutations.removing.size > 0 && <Feedback state="pending" className="block px-4 py-2">Removing Space…</Feedback>}
+          {[...mutations.registering].map(path => <Feedback key={path} state="pending" className="block break-all px-4 py-2">{tilde(path)} · Connecting…</Feedback>)}
+          {error && <Feedback state="error" className="mx-4 my-2.5 w-auto">{error}</Feedback>}
+          {mode === "search" && (scanError
+            ? <Feedback state="error" className="mx-4 my-2.5 w-auto" retry={{ busy: scanning, onRetry: () => void refresh(true) }}>{scanError}</Feedback>
+            : scanning && <Feedback state="pending" className="block px-4 py-2">Scanning folders…</Feedback>)}
+
           <div role="listbox" aria-label="Folders">
-          {mutations.removing.size > 0 && <p role="status" className="px-4 py-2 text-sm text-muted-foreground"><Pending>Removing Space…</Pending></p>}
-          {[...mutations.registering].map(path => <p key={path} role="status" className="break-all px-4 py-2 text-sm text-muted-foreground"><Pending>{tilde(path)} · Connecting…</Pending></p>)}
-          {error && (
-            <Alert variant="destructive" className="mx-4 my-2.5 w-auto">
-              {error}
-            </Alert>
-          )}
 
           {mode === "search" && (
             <>
@@ -362,7 +353,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
                   />
                 );
               })}
-              {results.length === 0 && !error && !scanning && (
+              {results.length === 0 && !error && !scanError && !scanning && (
                 <div className="px-6 py-12 text-center text-sm text-faint">
                   No folders match — try Browse or a manual path.
                 </div>
@@ -372,7 +363,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
             </>
           )}
 
-          {mode === "browse" && browsing && <p role="status" className="px-4 py-2 text-sm text-muted-foreground"><Pending>Loading folders</Pending></p>}
+          {mode === "browse" && browsing && <Feedback state="pending" className="block px-4 py-2">Loading folders</Feedback>}
           {mode === "browse" && !browsing && (
             <>
               <div className="px-4 pt-2.5 pb-1 font-mono text-xs break-all text-muted-foreground">

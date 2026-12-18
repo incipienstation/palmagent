@@ -535,6 +535,20 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
 
 ### Overlay patterns
 
+- [OverlayHeader](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay-header)
+  keeps the native title between optional Back and trailing actions. Use
+  `SheetTitle` with `leading` and `actions` for navigation. Keep Close with the other
+  controls. On narrow screens, the title can use a second row. Give custom viewers a single
+  named close action and leave room for long filenames.
+- [Feedback](https://pds.palmagent.dev/?path=/story/pds-patterns--feedback)
+  announces progress and success politely. Keep failures visible with a
+  retry action when recovery is safe. Disable retry while busy, retain
+  usable results and clear only the error that the request resolved.
+- [OverlayMotion](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay-motion)
+  uses the reveal duration for centered surfaces and menus, and the panel
+  duration for sliding sheets. Backdrops follow their surface. Let the
+  primitive handle entry, exit and reduced motion.
+
 - [ResponsiveOverlay](https://pds.palmagent.dev/?path=/story/pds-patterns--responsive-overlay)
   powers Sheet and Drawer. A bottom sheet becomes a centered dialog at 768px.
   Keep one instance mounted during resize to retain the draft, selection,

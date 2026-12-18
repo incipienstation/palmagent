@@ -1,3 +1,4 @@
+import { OverlayHeader } from "@/design-system/patterns/OverlayHeader";
 import { returnFocusTo, type FocusReturn } from "@/design-system/patterns/FocusReturn";
 import { OverlayActions } from "@/design-system/patterns/OverlayActions";
 import { useBlockNavigationGestures } from "@/NavigationGestureProvider";
@@ -8,7 +9,7 @@ import { X } from "lucide-react";
 
 import { IconButton } from "./button";
 import { ScrollArea } from "./scroll-area";
-import { elevation, motion, radius, typeStyle } from "@/design-system/tokens/foundations";
+import { elevation, radius, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
 function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -34,13 +35,15 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        motion.reveal, "fixed inset-0 z-(--pds-layer-portal) bg-black/30 supports-backdrop-filter:backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+        "fixed inset-0 z-(--pds-layer-portal) bg-black/30 supports-backdrop-filter:backdrop-blur-sm pds-backdrop",
         className,
       )}
       {...props}
     />
   );
 }
+
+const ShowClose = React.createContext(false);
 
 function DialogContent({
   className,
@@ -56,24 +59,16 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         onCloseAutoFocus={returnFocusTo(returnFocus, onCloseAutoFocus)}
-        data-close={showClose || undefined}
         className={cn(
           layout === "page"
             ? "fixed inset-x-0 top-0 z-(--pds-layer-portal) flex h-app flex-col overflow-hidden bg-background text-foreground"
-            : cn(radius.panel, elevation.panel, motion.reveal,
-              "fixed top-[calc(var(--visual-top,0px)+var(--app-height,100dvh)/2)] left-1/2 z-(--pds-layer-portal) flex max-h-[calc(var(--app-height,100dvh)-2rem)] flex-col overflow-hidden w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 gap-3 bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/5 sm:p-6 dark:ring-foreground/10 [&[data-close]_[data-slot=dialog-header]]:pr-10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"),
+            : cn(radius.panel, elevation.panel,
+              "fixed top-[calc(var(--visual-top,0px)+var(--app-height,100dvh)/2)] left-1/2 z-(--pds-layer-portal) flex max-h-[calc(var(--app-height,100dvh)-2rem)] flex-col overflow-hidden w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 gap-3 bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/5 sm:p-6 dark:ring-foreground/10 pds-reveal"),
           className,
         )}
         {...props}
       >
-        {children}
-        {showClose && (
-          <DialogPrimitive.Close asChild>
-            <IconButton className="absolute top-0.5 right-0.5" aria-label="Close">
-              <X />
-            </IconButton>
-          </DialogPrimitive.Close>
-        )}
+        <ShowClose.Provider value={showClose}>{children}</ShowClose.Provider>
       </DialogPrimitive.Content>
     </DialogPortal>
   );
@@ -92,13 +87,11 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return (
-    <DialogPrimitive.Title
-      data-slot="dialog-title"
-      className={cn(typeStyle.heading, "text-foreground", className)}
-      {...props}
-    />
-  );
+  const showClose = React.useContext(ShowClose);
+  const title = <DialogPrimitive.Title data-slot="dialog-title" className={cn(typeStyle.heading, "text-foreground", className)} {...props} />;
+  return showClose ? <OverlayHeader title={title} close={
+    <DialogClose asChild><IconButton aria-label="Close"><X /></IconButton></DialogClose>
+  } /> : title;
 }
 
 function DialogDescription({
