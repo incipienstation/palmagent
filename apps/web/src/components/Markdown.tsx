@@ -69,21 +69,21 @@ function MarkdownLink({ href, children, node }: { href?: string; children?: Reac
 // the object identity is stable across renders (keeps the memo below effective).
 const COMPONENTS = {
   img: MarkdownImage,
-  h1: ({ children }) => <Text asChild variant="title" tone="strong" weight="semibold" className="mt-3 mb-1.5"><h1>{children}</h1></Text>,
-  h2: ({ children }) => <Text asChild variant="heading" tone="strong" weight="semibold" className="mt-3 mb-1.5"><h2>{children}</h2></Text>,
-  h3: ({ children }) => <Text asChild variant="reading" tone="strong" weight="semibold" className="mt-2.5 mb-1"><h3>{children}</h3></Text>,
-  h4: ({ children }) => <Text asChild variant="body" tone="strong" weight="semibold" className="mt-2.5 mb-1"><h4>{children}</h4></Text>,
+  h1: ({ children }) => <Text asChild variant="title" tone="strong" weight="semibold" className="mt-5 mb-2"><h1>{children}</h1></Text>,
+  h2: ({ children }) => <Text asChild variant="heading" tone="strong" weight="semibold" className="mt-5 mb-2"><h2>{children}</h2></Text>,
+  h3: ({ children }) => <Text asChild variant="reading" tone="strong" weight="semibold" className="mt-4 mb-2"><h3>{children}</h3></Text>,
+  h4: ({ children }) => <Text asChild variant="body" tone="strong" weight="semibold" className="mt-4 mb-2"><h4>{children}</h4></Text>,
   h5: ({ children }) => <Text asChild variant="caption" tone="strong" weight="semibold" className="mt-2 mb-1"><h5>{children}</h5></Text>,
   h6: ({ children }) => <Text asChild variant="caption" tone="muted" weight="semibold" className="mt-2 mb-1"><h6>{children}</h6></Text>,
   p: ({ children, node }) => typeof node?.properties.visualizePath === "string"
     ? <VisualizationPreview path={node.properties.visualizePath} />
-    : <p className="my-2 leading-[22px]">{children}</p>,
+    : <p className="my-2 leading-relaxed">{children}</p>,
   strong: ({ children }) => <strong className="font-semibold text-strong">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
   a: MarkdownLink,
   ul: ({ children }) => <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>,
-  li: ({ children }) => <li className="leading-[21px] [&>ul]:mt-1 [&>ol]:mt-1">{children}</li>,
+  li: ({ children }) => <li className="leading-relaxed [&>ul]:mt-1 [&>ol]:mt-1">{children}</li>,
   blockquote: ({ children }) => (
     <blockquote className="my-2 border-l-2 border-border pl-3 text-muted-foreground">{children}</blockquote>
   ),
@@ -116,14 +116,14 @@ const COMPONENTS = {
   // the pane on a phone, never widening the document (the mobile overflow
   // contract the e2e harness asserts).
   table: ({ children }) => (
-    <ScrollArea orientation="horizontal" className="my-2" viewportProps={{ tabIndex: 0, "aria-label": "Table" }}>
+    <ScrollArea orientation="horizontal" className="my-3" viewportProps={{ tabIndex: 0, "aria-label": "Table" }}>
       <Text asChild variant="detail"><table className="w-full border-collapse">{children}</table></Text>
     </ScrollArea>
   ),
   th: ({ children }) => (
-    <th className="border border-border bg-muted/50 px-2 py-1 text-left font-semibold text-strong">{children}</th>
+    <th className="border-b border-border px-2 py-1.5 text-left align-bottom font-semibold text-strong first:pl-0 last:pr-0">{children}</th>
   ),
-  td: ({ children }) => <td className="border border-border px-2 py-1 align-top">{children}</td>,
+  td: ({ children }) => <td className="border-b border-border/60 px-2 py-1.5 align-top first:pl-0 last:pr-0">{children}</td>,
 } satisfies Components;
 
 // Stable plugin lists keep completed streaming blocks memoized. Raw HTML remains

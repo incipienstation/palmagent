@@ -27,7 +27,10 @@ test("drawer routes share the inbox stream and retain the new-task draft", async
   });
   await expect(page.getByAltText("attachment 1")).toBeVisible();
   await menu.click();
-  await page.getByRole("button", { name: "Wire the web QA harness", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search sessions", exact: true });
+  await search.fill("web QA harness");
+  await expect(page.getByRole("region", { name: "Results" })).toBeVisible();
+  await search.press("Enter");
   await expect(page).toHaveURL(/#\/task\/t-idle-rich$/);
   await menu.click();
   await page.getByRole("button", { name: "New task", exact: true }).click();

@@ -42,6 +42,7 @@ import { failed, runInterrupted, type Activity, type RunFailure } from "../trans
 import { MessageDelivery, type DeliveryControls } from "@/design-system/product/MessageQueue";
 import { WorkingLabel } from "./WorkingLabel";
 import { transcriptActivity } from "../transcript-activity";
+import { Feedback } from "@/design-system/patterns/Feedback";
 import { ConversationLoading } from "./ConversationLoading";
 import { ActivityTrace } from "./ActivityTrace";
 import { imagePathSource } from "../image-source";
@@ -303,10 +304,9 @@ function HistoryHeader({ context }: { context?: HistoryControls }) {
       : pinky ? "h-3" : "h-[calc(var(--pds-header-height)+var(--pds-space-group))]",
   )}>
     <div ref={sentinel} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px" />
-    {error ? <>
-      <span role="alert" className="text-destructive">{error.message}</span>
-      <Button variant="ghost" onClick={error.retry}>{error.label}</Button>
-    </> : paused || earlier?.status === "loading" ? <div role="status" className="absolute inset-x-0 bottom-0 h-4 text-center text-xs leading-4 text-muted-foreground">
+    {error ? <Feedback state="error" retry={error.retry && { busy: false, onRetry: error.retry, label: error.label }}>
+      {error.message}
+    </Feedback> : paused || earlier?.status === "loading" ? <div role="status" className="absolute inset-x-0 bottom-0 h-4 text-center text-xs leading-4 text-muted-foreground">
       {paused ? "Waiting for connection…" : <Pending>Loading earlier messages…</Pending>}
     </div> : null}
   </div>;

@@ -19,7 +19,7 @@ import { stopTaskTurn } from "../task-stop";
 import { useRepoMutations } from "../repo-mutations";
 import { modelSelection, useAgentCatalog } from "../model-catalog";
 import { navigate } from "../router";
-import { SpaceSelectOptions } from "../components/SpaceSelectOptions";
+import { spaceQualifier } from "../space-context";
 import { newTaskPath } from "../space-context";
 import { useUpdateState } from "../update-state";
 import { clearDraft, readDraft, useDraft, usePersistedMapEntry, usePersistedString } from "./useDraft";
@@ -35,7 +35,6 @@ import { Button } from "../components/ui/button";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle, DrawerDescription } from "../components/ui/drawer";
 import { Alert } from "../components/ui/alert";
 import { TaskDestination } from "@/design-system/product/TaskDestination";
-import { SelectItem } from "../components/ui/select";
 import { SettingsSwitchRow } from "../components/SettingsLayout";
 
 function skillDraftKey(repoId: string, agent: AgentKind, accountId?: string, scope = "dispatch") {
@@ -108,18 +107,18 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   const [conflictingSpace, setConflictingSpace] = useState<string>();
   const [spaceNotice, setSpaceNotice] = useActionState(`dispatch:space-notice:${draftRepoId}`, "");
   const changingRoute = useRef(false);
-  const transfer = useRef<{ repoId: string; prompt: string; images: InputAttachment[]; notice: string } | undefined>(undefined);
+  const [transfer, setTransfer] = useState<{ repoId: string; prompt: string; images: InputAttachment[]; notice: string }>();
   useLayoutEffect(() => {
-    const pending = transfer.current;
+    const pending = transfer;
     if (pending?.repoId === repoId) {
-      transfer.current = undefined;
+      setTransfer(undefined);
       setPrompt(pending.prompt); att.setImages(pending.images); setSkills([]); setSpaceNotice(pending.notice);
     }
     if (changingRoute.current) {
       changingRoute.current = false;
       if (!pinky) navigate(newTaskPath(repoId), { replace: true });
     }
-  }, [repoId]);
+  }, [repoId, transfer]);
   useEffect(() => {
     if (!enabled || pinky || !loaded || (repoId && !repos.some(repo => repo.id === repoId))) return;
     if (!submission && !prompt && !att.images.length && !skills.length) {
@@ -146,8 +145,8 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     const targetSkills = peekActionState<string>(key) ?? readDraft(key);
     if (hasDraft && !replace && !saved && (targetPrompt || targetImages?.length || targetSkills)) { setConflictingSpace(value); return; }
     if (hasDraft && !saved) {
-      transfer.current = { repoId: value, prompt, images: att.images,
-        notice: skills.length ? "Your Skills are saved with the previous Space. Choose Skills available in this Space before sending." : "" };
+      setTransfer({ repoId: value, prompt, images: att.images,
+        notice: skills.length ? "Your Skills are saved with the previous Space. Choose Skills available in this Space before sending." : "" });
     }
     setConflictingSpace(undefined); changingRoute.current = true; setRepoId(value);
   }
@@ -263,7 +262,10 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     recovery: { retry: () => { if (submission) void submit(submission); }, check: () => { if (submission) void submit(submission, true); } } };
   const composer: ComponentProps<typeof Composer> = {
     commandActive: pinky && isPinkyReminderCommand(prompt),
-    id: "dispatch-prompt", label: ko ? "메시지" : "Prompt", value: locked ? "" : prompt, onChange: setPrompt,
+    id: "dispatch-prompt", label: ko ? "메시지" : "Prompt",
+    // Keep the controlled value stable during a Space transfer. Rendering
+    // an empty draft even for one commit resets the native selection.
+    value: locked ? "" : transfer?.repoId === repoId ? transfer.prompt : prompt, onChange: setPrompt,
     placeholder: pinky ? (ko ? "Pinky에게 메시지 보내기…" : "Message Pinky…") : "Work with Palmagent", action: ko ? "보내기" : "Send now", onSend: () => void submit(), busy,
     sendDisabled: !account || !pinky && !repos.some(repo => repo.id === repoId),
     disabled: !!submission && !busy, attachments: locked ? { ...att, images: [] } : att,
@@ -281,10 +283,14 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     value: submission?.request.repoId ?? repoId, disabled: locked || !loaded || att.preparing,
     loading: reposLoading, isolated: isGit && isolate,
     onChange: value => { if (value === "__add__") setPickerOpen(true); else selectSpace(value); },
-    options: <>
-      <SpaceSelectOptions repos={registered} options={repos} />
-      <SelectItem value="__add__"><Plus className="size-4" />Add Space</SelectItem>
-    </>,
+    options: [
+      ...repos.map(repo => {
+        const qualifier = spaceQualifier(repo, registered);
+        return { value: repo.id, text: [repo.name, qualifier].filter(Boolean).join(" · "),
+          label: <>{repo.name}{qualifier && <span className="text-muted-foreground"> · {qualifier}</span>}</> };
+      }),
+      { value: "__add__", label: <><Plus className="size-4" />Add Space</> },
+    ],
   }}>
     <TaskAccountPicker settings={accounts.data} agent={agent} account={submission?.request.accountId ? accounts.data?.accounts.find(a => a.id === submission.request.accountId) : account} repoId={draftRepoId} selectedId={selectedId} disabled={locked} onChoose={(next, id) => {
       setAgent(next);

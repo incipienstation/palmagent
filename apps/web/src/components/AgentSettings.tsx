@@ -1,8 +1,10 @@
 import { usePinkyLanguage } from "../pinky-language";
-import type { ReactNode } from "react";
-import { permissionAlias, type AgentKind, type ModelCatalogChoice, type PinkyLanguage } from "@palmagent/shared";
-import { DEFAULT_OPTION, DEFAULT_PERMISSION, PERMISSIONS } from "../api";
-import { effortChoices, modelChoices, type AgentCatalog } from "../model-catalog";
+import { Button } from "./ui/button";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
+import { useState, type ReactNode } from "react";
+import { DEFAULT_PERMISSION, PERMISSIONS, permissionAlias, type AgentKind, type ModelCatalogChoice, type PinkyLanguage } from "@palmagent/shared";
+import { DEFAULT_OPTION, effortChoices, modelChoices, type AgentCatalog } from "../model-choices";
 import { SheetContent } from "./ui/sheet";
 import { FormOverlay } from "@/design-system/patterns/FormOverlay";
 import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
@@ -69,15 +71,62 @@ function SettingSelect({ label, value, choices, onChange }: {
   </SettingsSelectRow>;
 }
 
-export function AgentSettings({ agent, onAgentChange, catalog, model, onModelChange, effort, onEffortChange,
-  permission, onPermissionChange, children }: AgentSettingsProps) {
-  const korean = usePinkyLanguage() === "ko";
-  const permissions = korean ? PERMISSIONS[agent].map(option => {
+function permissionChoices(agent: AgentKind, korean: boolean) {
+  return korean ? PERMISSIONS[agent].map(option => {
     const copy = permissionCopy[option.value];
     if (!copy) return option;
     return { ...option, label: copy[0], description: agent === "claude" && option.value === "plan"
       ? "파일을 변경하지 않고 살펴본 뒤 수정안을 제안합니다." : copy[1] };
   }) : PERMISSIONS[agent];
+}
+
+export function ComposerSettingsMenu({ settings, close }: { settings: AgentSettingsProps; close(): void }) {
+  const korean = usePinkyLanguage() === "ko";
+  const { agent, catalog, model, effort, permission } = settings;
+  const [page, setPage] = useState<"model" | "permission">();
+  const models = modelChoices(catalog, model);
+  const modelName = korean ? "모델" : "Model";
+  const permissionName = korean ? "권한" : "Permission";
+  const selected = page ?? (agent === "antigravity" ? "model" : "effort");
+  const { title, choices, value, change } = {
+    model: { title: modelName, choices: models, value: model, change: settings.onModelChange },
+    permission: { title: permissionName, choices: permissionChoices(agent, korean), value: selectablePermission(agent, permission), change: settings.onPermissionChange },
+    effort: { title: korean ? "추론 강도" : "Effort", choices: effortChoices(catalog, model, effort), value: effort, change: settings.onEffortChange },
+  }[selected];
+  function name(choice: Choice) {
+    if (choice.value === DEFAULT_OPTION) return korean ? "기본값" : "Default";
+    if (selected !== "effort") return choice.label;
+    return choice.label === "xhigh" ? "Extra High" : choice.label.charAt(0).toUpperCase() + choice.label.slice(1);
+  }
+  const current = models.find(item => item.value === model);
+  function detail(target: "model" | "permission", label: string, value: string, disabled = false) {
+    return <Button type="button" variant="ghost" className="h-auto justify-between py-2 text-left text-base" disabled={disabled} onClick={() => setPage(target)}>
+      <span className="min-w-0">{label}<span className="block truncate text-sm font-normal text-muted-foreground">{value}</span></span>
+      <ChevronRight />
+    </Button>;
+  }
+
+  return <>
+    {page ? <Button type="button" variant="ghost" className="justify-start" onClick={() => setPage(undefined)}><ChevronLeft />{title}</Button>
+      : <span className="px-3 pt-2 text-muted-foreground">{title}</span>}
+    <div key={selected} className="min-h-0 overflow-y-auto overscroll-contain">
+      <OptionList label={title} selection={{ value, onChange: (next: string) => { change(next); close(); } }}>
+        {choices.map((choice: Choice) => <OptionItem key={choice.value} value={choice.value} description={choice.description}
+          label={<>{name(choice)}{choice.danger && <span className="text-destructive"> · {korean ? "높은 위험" : "High risk"}</span>}</>} />)}
+      </OptionList>
+      {!page && <div className="mt-1 flex flex-col border-t pt-1">
+        {agent !== "antigravity" && detail("model", modelName, current && current.value !== DEFAULT_OPTION ? current.label : korean ? "기본값" : "Default")}
+        {detail("permission", permissionName, permissionLabel(agent, permission, korean ? "ko" : "en"), permission === "managed")}
+        {settings.children}
+      </div>}
+    </div>
+  </>;
+}
+
+export function AgentSettings({ agent, onAgentChange, catalog, model, onModelChange, effort, onEffortChange,
+  permission, onPermissionChange, children }: AgentSettingsProps) {
+  const korean = usePinkyLanguage() === "ko";
+  const permissions = permissionChoices(agent, korean);
   return <SettingsCard divided>
     {onAgentChange && <SettingsField className="flex-wrap">
       <span>{korean ? "에이전트" : "Agent"}</span>

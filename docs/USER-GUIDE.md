@@ -61,8 +61,11 @@ conversation or **Spaces** inside a Space to return to its list. A dot on
 
 Tap the grid icon or swipe from the left edge to open the navigation drawer.
 It shows **Needs you** above pins and recent tasks, including questions and
-approvals from older chats. You can also open Routines, Terminals, Agents
-and Settings there.
+approvals from older chats. Use **Search sessions** to find an active task.
+Clear the search to see Routines, Terminals, Agents and Settings again.
+
+In **Settings**, search by preference or group name. Open a result and go
+back to return to the filtered list.
 
 ## Spaces
 

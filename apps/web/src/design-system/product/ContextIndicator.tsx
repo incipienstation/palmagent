@@ -49,6 +49,7 @@ export function ContextIndicator({ task, report: received, failed, now, compacti
   const lowWindows = available.filter(({ limit }) => windowState(limit, now, stale).low && limit.resetsAt !== null);
   const usage = task.contextUsage;
   const remaining = compactionLabel ? null : contextRemaining(usage);
+  const showRemaining = remaining === null && !compactionLabel && !task.sessionControl?.accountName && available.length === 1 && !lowWindows.length;
   const contextValue = remaining === null ? "—" : `${Number(remaining.toFixed(1))}%`;
   const contextLabel = remaining === null ? contextValue : `${contextValue} left`;
   const accountTitle = `${AGENT_NAMES[task.agent]} account limits`;
@@ -64,14 +65,14 @@ export function ContextIndicator({ task, report: received, failed, now, compacti
               {task.sessionControl?.accountName && <span className="max-w-full truncate" title="Account fixed for this task">
                 {AGENT_NAMES[task.agent]} · {task.sessionControl.accountName}
               </span>}
-              {compactionLabel ? <span role="status" className="flex"><Pending>{compactionLabel}</Pending></span> : <span className="inline-flex items-center gap-1 whitespace-nowrap" aria-label={`Context ${contextLabel}`}>
+              {compactionLabel ? <span role="status" className="flex"><Pending>{compactionLabel}</Pending></span> : <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", remaining === null && available.length > 0 && "sr-only")} aria-label={`Context ${contextLabel}`}>
                 <span>Context</span>
                 {remaining !== null && <AllowanceGauge remaining={remaining} />}
                 <span className={cn("tabular-nums", remaining !== null && "text-foreground")}>{contextValue}{remaining !== null && <span className="sr-only"> left</span>}</span>
               </span>}
               {primary?.name && <span className="max-w-full truncate">{primary.name}</span>}
               {available.length ? <span className="inline-flex flex-wrap items-center gap-x-2">
-                <span className={stale ? undefined : "sr-only"}>{stale ? "Outdated" : "Remaining"}</span>
+                <span className={stale || showRemaining ? undefined : "sr-only"}>{stale ? "Outdated" : "Remaining"}</span>
                 {available.map(({ name, limit }, index) => <WindowSummary key={index} name={name} limit={limit} now={now} stale={stale} />)}
               </span> : <span>{accountLabel}</span>}
             </span>

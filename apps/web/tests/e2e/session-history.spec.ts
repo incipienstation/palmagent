@@ -443,13 +443,14 @@ test("a failed older page is retryable without replacing current history", async
   });
   await recent(page);
   await viewport(page).evaluate((el) => { el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1 })); el.scrollTop = 0; });
-  await expect(page.getByRole("alert")).toHaveText("History temporarily unavailable");
+  const alert = page.getByRole("alert");
+  await expect(alert.getByText("History temporarily unavailable", { exact: true })).toBeVisible();
   await expect(page.getByText("History message 1801", { exact: true })).toBeVisible();
   await viewport(page).evaluate((el) => { el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1 })); el.scrollTop = 100; });
   await viewport(page).evaluate((el) => { el.dispatchEvent(new WheelEvent("wheel", { deltaY: -1 })); el.scrollTop = 0; });
   await page.waitForTimeout(200);
   expect(attempts).toBe(1);
-  await page.getByRole("button", { name: "Retry loading earlier messages" }).click();
+  await alert.getByRole("button", { name: "Retry loading earlier messages", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect.poll(() => attempts).toBe(2);
   await expect.poll(() => viewport(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(1000);

@@ -136,7 +136,8 @@ export function AttachmentTray({ language, images, disabled, onRemove }: {
       {images.map((img, i) => <span className={cn("relative inline-flex shrink-0", (img.file || img.video) && "pr-2 pt-2")} key={i}>
         {img.file ? <Attachment kind="file" name={img.file.name} size={attachmentSize(img)} /> : img.video ? <Attachment kind="video" src={attachmentPreviewUrl(img)} poster={attachmentPreviewUrl(img.video.frames[0].image)} label={`attachment ${i + 1}`} draft />
           : <Attachment kind="image" draft src={attachmentPreviewUrl(img)} label={`attachment ${i + 1}`} />}
-        <Button type="button" variant="secondary" size="icon-sm" className={cn("absolute", img.file || img.video ? "top-0 right-0" : "top-1 right-1")}
+        <Button type="button" variant="secondary" size="icon-sm" className={cn("absolute rounded-full border-border bg-background shadow-xs hover:bg-muted",
+            img.file || img.video ? "top-0 right-0" : "top-1 right-1 size-6 after:absolute after:-inset-2")}
           aria-label={img.file ? `Remove file ${img.file.name}` : `Remove ${img.video ? "video" : "image"} ${i + 1}`} disabled={disabled} onClick={() => onRemove(i)}><X /></Button>
       </span>)}
     </ScrollArea>

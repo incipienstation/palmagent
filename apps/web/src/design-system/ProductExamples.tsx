@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import type { PendingMessage, Repo, TaskState, TaskStatus } from "@palmagent/shared";
 import { Ellipsis, Paperclip, Pin, X } from "lucide-react";
 import { NavigationList } from "@/components/NavigationSection";
+import { ComposerSettings } from "@/components/ComposerSettings";
+import type { AgentKind } from "@palmagent/shared";
 import { ComposerAction } from "@/components/ComposerPrimitives";
 import { CodeBlock } from "@/components/CodeBlock";
 import { FileAttachment } from "@/design-system/product/Attachment";
@@ -79,15 +81,19 @@ export function SessionEntryExample() {
 type Mode = "Task" | "New task" | "Pinky" | "Side chat";
 type Action = "Send" | "Stop" | "Queue" | "Sending";
 
-export function PreviewComposer({ mode, draft, change, send, action = "Send", stop }: {
-  mode: Mode; draft: string; change(value: string): void; send(text: string): void; action?: Action; stop?(): void;
+export function PreviewComposer({ mode, draft, change, send, action = "Send", stop, agent }: {
+  mode: Mode; agent?: AgentKind; draft: string; change(value: string): void; send(text: string): void; action?: Action; stop?(): void;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [file, setFile] = useState(false);
+  const [configure, setConfigure] = useState(false);
+  const [model, setModel] = useState("Standard");
+  const [effort, setEffort] = useState("High");
+  const [permission, setPermission] = useState("cli-default");
   const attached = file && mode !== "Side chat";
   const busy = action === "Sending";
   const hasDraft = !!draft.trim() || attached;
-  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: attached, allowInline: mode === "Pinky" });
+  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: attached || configure, allowInline: mode === "Pinky" });
   const disabled = !hasDraft || busy || action === "Stop";
   const submit = () => {
     if (disabled) return;
@@ -102,8 +108,15 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
         onChange: e => change(e.target.value), cannotSend: disabled, disabled: busy, onSend: submit }}
       leading={mode !== "Side chat" && <IconButton aria-label="Attach sample file" disabled={busy} aria-pressed={attached}
         onClick={() => setFile(!file)}><Paperclip /></IconButton>}
-      actions={action === "Stop" ? <ComposerAction stop aria-label="Stop" onClick={stop} /> :
-        <ComposerAction aria-label={action} queue={action === "Queue"} busy={busy} disabled={disabled} onClick={submit} />}>
+      actions={<>
+        {agent && <ComposerSettings settings={{
+          agent, model, effort, permission, onModelChange: setModel, onEffortChange: setEffort, onPermissionChange: setPermission,
+          catalog: { source: "default", models: ["Standard", "Fast"].map(value => ({ value, label: value })),
+            effortsByModel: { default: ["Low", "Medium", "High"].map(value => ({ value, label: value })) } },
+        }} expanded={layout.expanded} configure={configure} setConfigure={setConfigure} textarea={textarea} />}
+        {action === "Stop" ? <ComposerAction stop aria-label="Stop" onClick={stop} /> :
+        <ComposerAction aria-label={action} queue={action === "Queue"} busy={busy} disabled={disabled} onClick={submit} />}
+      </>}>
       {attached && <InputGroupAddon align="block-start" className="px-3">
         <span className="min-w-0 truncate">notes.txt</span>
         <IconButton aria-label="Remove attachment" disabled={busy} onClick={() => setFile(false)}><X /></IconButton>

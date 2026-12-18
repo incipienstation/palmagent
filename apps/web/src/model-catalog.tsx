@@ -1,18 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import type { AgentKind, AgentModelCatalog, ModelCatalogChoice } from "@palmagent/shared";
+import type { AgentKind, AgentModelCatalog } from "@palmagent/shared";
 import { modelCatalogQueryOptions } from "./client-queries";
+import { defaultChoice, effortChoices, modelChoices, type AgentCatalog } from "./model-choices";
+export { effortChoices, modelChoices, type AgentCatalog } from "./model-choices";
 
-export interface AgentCatalog {
-  source: AgentModelCatalog["source"];
-  models: ModelCatalogChoice[];
-  effortsByModel: Record<string, ModelCatalogChoice[]>;
-}
-
-const DEFAULT_OPTION = { value: "default", label: "default" };
 const DEFAULT_CATALOG: AgentCatalog = {
   source: "default",
-  models: [DEFAULT_OPTION],
-  effortsByModel: { default: [DEFAULT_OPTION] },
+  models: [defaultChoice],
+  effortsByModel: { default: [defaultChoice] },
 };
 
 function runtimeCatalog(value: AgentModelCatalog): AgentCatalog {
@@ -21,17 +16,6 @@ function runtimeCatalog(value: AgentModelCatalog): AgentCatalog {
     models: value.models.map(({ value: model, label }) => ({ value: model, label })),
     effortsByModel: Object.fromEntries(value.models.map((model) => [model.value, model.efforts])),
   };
-}
-
-export function modelChoices(catalog: AgentCatalog, current?: string): ModelCatalogChoice[] {
-  if (!current || catalog.models.some((model) => model.value === current)) return catalog.models;
-  return [...catalog.models, { value: current, label: current }];
-}
-
-export function effortChoices(catalog: AgentCatalog, model: string, current?: string): ModelCatalogChoice[] {
-  const choices = catalog.effortsByModel[model] ?? catalog.effortsByModel.default ?? [DEFAULT_OPTION];
-  if (!current || choices.some((effort) => effort.value === current)) return choices;
-  return [...choices, { value: current, label: current }];
 }
 
 export function selectableModel(catalog: AgentCatalog, model: string): string {

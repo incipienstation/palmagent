@@ -1,5 +1,5 @@
 import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
-import { AGENT_NAMES, PINKY_WORKSPACE_ID } from "@palmagent/shared";
+import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { VoiceWaveform } from "./VoiceWaveform";
 import { ComposerAction } from "./ComposerPrimitives";
@@ -8,19 +8,18 @@ import { usePinkyLanguage } from "../pinky-language";
 import { useVoiceInput } from "../use-voice-input";
 import { Alert } from "./ui/alert";
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Loader2, Mic, SlidersHorizontal, Square } from "lucide-react";
+import { Loader2, Mic, Square } from "lucide-react";
 import { SkillChips } from "./SkillChips";
 import { SkillMenu, SkillTrigger, useSkillPicker } from "./SkillPicker";
 import { Popover, PopoverAnchor } from "./ui/popover";
 import type { SkillContext, SkillSelection } from "@palmagent/shared";
-import { DEFAULT_OPTION } from "../api";
-import { effortChoices, modelChoices } from "../model-catalog";
+import { ComposerSettings } from "./ComposerSettings";
 import { useUpdateState } from "../update-state";
 import { AttachmentMenu, AttachmentTray, type useImageAttachments } from "./Attachments";
 import { Button } from "./ui/button";
 import { InputGroupAddon } from "./ui/input-group";
-import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
-import { AgentSettingsSheetContent, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
+import type { AgentSettingsProps } from "./AgentSettings";
 
 export function Composer({ id, compact, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
   attachments, settings, description, defaultModelLabel, controls, header, settingsReadOnly, target, skills, onSkillsChange, commandActive, voiceScope = id }: {
@@ -60,7 +59,6 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   const context: SkillContext | undefined = target && (target.taskId ? { taskId: target.taskId } : { ...target, agent: settings.agent });
   const skillContext = settings.agent === "antigravity" || context?.repoId === PINKY_WORKSPACE_ID ? undefined : context;
   const composing = useRef(false);
-  const catalog = settings.catalog;
   const picker = useSkillPicker({ value, onChange, context: skillContext, onSelect: onSkillsChange, textarea, disabled: disabled || busy || commandActive });
   const latest = useRef({ value, onChange }); latest.current = { value, onChange };
   const voice = useVoiceInput(context, settings.agent, target?.repoId, voiceScope, !!(disabled || busy), text => {
@@ -76,11 +74,6 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     hasDraft, forceExpanded: needsToolbar,
     allowInline: compact && !skills?.length && !attachments.images.length,
   });
-  const model = settings.model === DEFAULT_OPTION
-    ? defaultModelLabel ?? AGENT_NAMES[settings.agent]
-    : modelChoices(catalog, settings.model).find((m) => m.value === settings.model)?.label ?? settings.model;
-  const effort = settings.effort === DEFAULT_OPTION ? "" : effortChoices(catalog, settings.model, settings.effort).find((e) => e.value === settings.effort)?.label ?? settings.effort;
-  const permission = permissionLabel(settings.agent, settings.permission);
   const voiceLabel = voice.active
     ? (ko ? "음성 입력 중지" : "Stop voice input")
     : (ko ? "음성 입력 시작" : "Start voice input");
@@ -109,27 +102,9 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     actions={<>
       {voice.state === "starting" && <span role="status" className="mr-auto text-xs text-muted-foreground"><Pending>{ko ? "마이크 여는 중…" : "Opening microphone"}</Pending></span>}
       {(voice.state === "recording" || voice.state === "stopping") && <VoiceWaveform levels={voice.meter} />}
-      <Sheet open={configure && !settingsReadOnly} onOpenChange={setConfigure} autoFocus>
-        {!compact && !voice.active && <span className="composer-settings min-w-0" inert={!layout.expanded}><SheetTrigger asChild>
-          <Button type="button" variant="ghost"
-            disabled={disabled || busy || !!settingsReadOnly}
-            aria-label={settingsReadOnly ? "Current task settings" : "Configure task settings"}
-            title={settingsReadOnly ? `${model}${effort ? ` · ${effort}` : ""} · ${permission} — ${settingsReadOnly}` : `${model}${effort ? ` · ${effort}` : ""} · ${permission}`}
-            shape="pill" className="max-w-full min-w-0 gap-1 px-2">
-            <SlidersHorizontal aria-hidden className="hidden @max-[12rem]/commands:block" />
-            <span className="contents @max-[12rem]/commands:hidden">
-              <span className="truncate">{model}</span>
-              {effort && <span className="shrink-0 font-normal text-muted-foreground"> · {effort}</span>}
-              <span className="hidden shrink-0 font-normal text-muted-foreground sm:inline"> · {permission}</span>
-              {!settingsReadOnly && <ChevronDown data-icon="inline-end" />}
-            </span>
-          </Button>
-        </SheetTrigger></span>}
-        <AgentSettingsSheetContent settings={settings} description={description} onCloseAutoFocus={event => {
-          // Dismissal can finish after the user has already returned to the draft.
-          if (document.activeElement === textarea.current) event.preventDefault();
-        }} />
-      </Sheet>
+      {!compact && !voice.active && <ComposerSettings settings={settings} expanded={layout.expanded} disabled={disabled || busy}
+        configure={configure} setConfigure={setConfigure} settingsReadOnly={settingsReadOnly} description={description}
+        defaultModelLabel={defaultModelLabel} textarea={textarea} />}
       <Button type="button" variant={voice.active ? "secondary" : "ghost"} size="icon-lg"
         className="shrink-0" aria-label={voiceLabel} title={voiceLabel}
         aria-pressed={voice.active} disabled={disabled || busy || !context || voice.loading || voice.state === "stopping"} onClick={() => { setMenuOpen(false); setConfigure(false); picker.close(); voice.toggle(); }}>

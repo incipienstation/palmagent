@@ -13,13 +13,13 @@ export function NavigationSection({ title, children }: { title: string; children
 }
 
 type EntryProps = Omit<ComponentProps<typeof Button>, "variant" | "size" | "asChild"> &
-  Pick<ItemProps, "start" | "description" | "end"> & { current: boolean };
+  Pick<ItemProps, "start" | "description" | "end" | "labelLines"> & { current: boolean };
 
-export function NavigationEntry({ current, start, description, end, children, className, ...props }: EntryProps) {
+export function NavigationEntry({ current, start, description, end, labelLines, children, className, ...props }: EntryProps) {
   return <Button data-navigation-entry="" type="button" size="item"
     variant={current ? "selected" : "ghost"} aria-current={current ? "page" : undefined}
     className={cn(typeStyle.detail, current && "font-semibold", className)} {...props}>
-    <Item start={start} label={children} description={description} end={end} labelLines={1} descriptionLines={1} />
+    <Item start={start} label={children} description={description} end={end} labelLines={labelLines ?? (current ? 2 : 1)} descriptionLines={1} />
   </Button>;
 }
 

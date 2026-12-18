@@ -5,17 +5,17 @@ import { Skeleton } from "./ui/skeleton";
 export function ConversationLoading() {
   return <div role="status" aria-label="Loading conversation" className="pb-6">
     <span className="sr-only">Loading conversation…</span>
-    <div aria-hidden="true" className="flex flex-col gap-8 [&_[data-slot=skeleton]]:motion-reduce:animate-none">
-      <Skeleton className="ml-auto h-16 w-3/4 max-w-sm rounded-2xl" />
+    <div aria-hidden="true" className="flex flex-col gap-6 [&_[data-slot=skeleton]]:motion-reduce:animate-none">
+      <Skeleton className="ml-auto h-14 w-2/3 max-w-sm rounded-(--pds-radius-message)" />
       <div className="flex flex-col gap-3">
-        <Skeleton className="h-4 w-5/6" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-3.5 rounded-full w-5/6" />
+        <Skeleton className="h-3.5 rounded-full w-full" />
+        <Skeleton className="h-3.5 rounded-full w-2/3" />
       </div>
-      <Skeleton className="ml-auto h-12 w-1/2 max-w-xs rounded-2xl" />
+      <Skeleton className="ml-auto h-12 w-1/2 max-w-xs rounded-(--pds-radius-message)" />
       <div className="flex flex-col gap-3">
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-3.5 rounded-full w-full" />
+        <Skeleton className="h-3.5 rounded-full w-3/4" />
       </div>
     </div>
   </div>;

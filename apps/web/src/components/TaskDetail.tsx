@@ -208,7 +208,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             settings={creating ? newChat.composer.settings : settings} description={creating ? newChat.composer.description : description}
             settingsDisabled={creating ? !!(newChat.composer.busy || newChat.composer.disabled) : !!(settingsReadOnly || !composeMode || busy)}
             busy={creating ? !!newChat.composer.busy : busy} />
-        </PinkyRoomHeader> : <AppBar title={heading} conn={creating ? undefined : conn} conversation
+        </PinkyRoomHeader> : <AppBar title={heading} conn={creating ? undefined : conn} conversation showDesktopTitle={!creating && !navigation?.desktopSidebar}
           subtitle={!navigation?.desktop && task && <>
             {spaceName && <><Folder className="size-3 shrink-0" /><span className="truncate">{spaceName}</span><span>·</span></>}
             <span className="shrink-0">{AGENT_NAMES[task.agent]}</span>
