@@ -1,4 +1,4 @@
-import { Page } from "@/design-system/patterns/Page";
+import { ConversationBody, ConversationScreen } from "@/design-system/screens/Workspace";
 import { PinkyChatActions } from "./PinkyChatActions";
 import { PinkyQuickReply } from "./PinkyQuickReply";
 import { usePinkyLanguage } from "../pinky-language";
@@ -200,9 +200,16 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     onArchive={() => { void mutateTask(taskId, { hidden: true }); navigate(task.origin === "pinky" ? "/pinky" : "/"); }} />;
 
   return (
-    <div lang={inPinky ? language : undefined} data-fullscreen-panel={terminalOpen || side.open || undefined} className={terminalOpen || side.open ? "mx-auto flex h-full max-w-[1600px]" : "h-full"}>
-    <div className={side.open ? "hidden min-w-0 flex-1 lg:block" : terminalOpen ? "hidden min-w-0 flex-1 md:block" : "h-full w-full"}>
-    <Page width={inPinky ? "room" : "standard"}>
+    <ConversationScreen lang={inPinky ? language : undefined} room={!!inPinky}
+      panel={side.open ? "chat" : terminalOpen ? "terminal" : undefined}
+      companion={<>
+        {terminalOpen && <TerminalsView taskId={taskId} onClose={() => setTerminalOpen(false)} />}
+        {!inPinky && task?.agent === "codex" && <SideChat side={side} task={task} onClose={closeSide} draftDisabled={!!edit} onAddToDraft={text => {
+          setCompose(current => current ? `${current}\n\n${text}` : text);
+          side.hide();
+          requestAnimationFrame(() => document.getElementById(`task-compose-${taskId}`)?.focus({ preventScroll: true }));
+        }} />}
+      </>}>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
         {inPinky ? <PinkyRoomHeader title={heading}
           activity={task && !isClosedTaskStatus(task.status) ? <PinkyActivityTitle title={heading} controls={decisions} /> : undefined} conn={creating ? undefined : conn}>
@@ -269,10 +276,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        {localOwner && <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>}
-        {task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}
-
+      <ConversationBody notice={localOwner ? <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>
+        : task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}>
         <PinkyChatActions.Provider value={inPinky ? { decisions, thread: task, projects: pinkyProjects,
           choose, conversation, openReplies: !busy && !edit ? openReplies : undefined,
           reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? selectReply : undefined,
@@ -349,17 +354,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
                   sendDisabled={!composeMode || att.preparing || (!compose.trim() && att.images.length === 0 && !skills.length)} /> : undefined}
             description={description} settings={settings} />)}
         </ConversationDock>
-      </div>
+      </ConversationBody>
       {creating && newChat.picker}
-    </Page>
-    </div>
-    {terminalOpen && <div className="min-w-0 flex-1 md:border-l"><TerminalsView taskId={taskId} onClose={() => setTerminalOpen(false)} /></div>}
-    {!inPinky && task?.agent === "codex" && <SideChat side={side} task={task} onClose={closeSide} draftDisabled={!!edit} onAddToDraft={text => {
-      setCompose(current => current ? `${current}\n\n${text}` : text);
-      side.hide();
-      requestAnimationFrame(() => document.getElementById(`task-compose-${taskId}`)?.focus({ preventScroll: true }));
-    }} />}
-    </div>
+    </ConversationScreen>
   );
 }
 

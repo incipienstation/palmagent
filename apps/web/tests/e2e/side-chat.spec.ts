@@ -100,6 +100,19 @@ for (const width of [360, 1280]) test(`side chat lifecycle preserves both drafts
   await show(page, true);
   await expect(question).toHaveValue("Keep my side draft");
   await expect(panel).toContainText("The design keeps the main conversation independent.");
+  if (width === 1280) {
+    // The same window can fit two editors only after the secondary list closes.
+    await page.setViewportSize({ width: 1024, height: 780 });
+    await expect(main).toBeHidden();
+    await page.getByRole("button", { name: "Collapse navigation" }).click();
+    await expect(main).toBeVisible();
+    await expect(main).toHaveValue("Keep my main draft");
+    await expect(question).toHaveValue("Keep my side draft");
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await expect(main).toBeHidden();
+    await page.setViewportSize({ width, height: 780 });
+    await expect(main).toBeVisible();
+  }
   if (process.env.SIDE_CHAT_REVIEW_DIR) await page.screenshot({ path: `${process.env.SIDE_CHAT_REVIEW_DIR}/side-chat-${width}.png` });
   await panel.getByRole("button", { name: "Add to draft" }).click();
   await expect(main).toHaveValue("Keep my main draft\n\nThe design keeps the main conversation independent.");

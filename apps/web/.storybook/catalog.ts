@@ -9,6 +9,7 @@ const sections = {
   Product: ["TaskRow", "SessionEntry", "Composer", "Message", "ConversationDock",
     "Question", "Decision", "Activity", "MessageQueue", "ContextIndicator", "Attachment", "RoutineRow", "SpaceRow",
     "Task", "Space", "Pinky", "Routine"],
+  Screens: ["Workspace", "Collection", "Detail", "Conversation"],
 };
 
 const paths = Object.entries(sections).flatMap(([section, pages]) => pages.map(page => `PDS/${section}/${page}`));

@@ -1,4 +1,15 @@
 :root {
+  --pds-page-detail: 36rem;
+  --pds-page-standard: 45rem;
+  --pds-page-room: 55rem;
+  --pds-page-list: 68.75rem;
+  --pds-page-workspace: 100rem;
+  --pds-page-companion: 30rem;
+  --pds-rail-width: 3.5rem;
+  --pds-navigation-width: 18rem;
+  --pds-navigation-wide: 21rem;
+  --pds-header-height: 0px;
+
   --pds-space-tight: --spacing(0.5);
   --pds-space-related: --spacing(1);
   --pds-space-compact: --spacing(2);

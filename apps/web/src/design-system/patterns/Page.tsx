@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 import { spacing } from "../tokens/foundations";
 
 const widths = {
-  detail: "max-w-xl",
-  standard: "max-w-[45rem]",
-  room: "max-w-[55rem]",
-  list: "max-w-[68.75rem]",
+  detail: "max-w-(--pds-page-detail)",
+  standard: "max-w-(--pds-page-standard)",
+  room: "max-w-(--pds-page-room)",
+  list: "max-w-(--pds-page-list)",
 };
 
 export function Page({ width = "standard", children }: { width?: keyof typeof widths; children: ReactNode }) {

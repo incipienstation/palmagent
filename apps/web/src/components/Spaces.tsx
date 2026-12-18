@@ -1,7 +1,6 @@
 import { DetailList } from "@/design-system/patterns/DetailList";
 import { ListState, LoadError, Status } from "@/design-system/patterns/ViewState";
-import { FloatingSearch } from "@/design-system/patterns/FloatingSearch";
-import { Page } from "@/design-system/patterns/Page";
+import { CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { Folder, Folders, Plus, Search } from "lucide-react";
@@ -23,7 +22,6 @@ import { SearchField } from "./SearchField";
 import { useListPosition } from "../hooks/useListPosition";
 import { InboxView } from "./Inbox";
 import { EmptyState } from "./EmptyState";
-import { PullToRefresh } from "./PullToRefresh";
 import { RepoPicker } from "./RepoPicker";
 import { Button } from "./ui/button";
 
@@ -68,12 +66,12 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
     <InboxView key={current} repoId={current} tasks={tasks} conn={conn} loading={loading} onRefresh={onRefresh} />
     {picker}
   </>;
-  return <Page>
-    <AppBar title={desktop && all ? "All Spaces" : "Spaces"} back={!!desktop && all} onBack={() => goBackTo("/spaces")} conn={conn}>
+  return <>
+    <CollectionScreen header={<AppBar title={desktop && all ? "All Spaces" : "Spaces"} back={!!desktop && all} onBack={() => goBackTo("/spaces")} conn={conn}>
       <Button variant="secondary" shape="pill" onClick={add}><Plus data-icon="inline-start" />Add Space</Button>
-    </AppBar>
-    <FloatingSearch desktop={!!desktop} inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery}>
-      <PullToRefresh className="dock-scroll min-h-0 flex-1" scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
+    </AppBar>}
+      desktop={!!desktop} inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery}
+      scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
         <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
           <ListState loading={pending} label="Loading Spaces" hasRows={!!matches.length} error={failure}
             empty={<EmptyState icon={needle ? Search : Folder} title={needle ? "No Spaces found" : "Connect your first Space"}
@@ -89,10 +87,9 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
             </ul>
           </section>}
         </div>
-      </PullToRefresh>
-    </FloatingSearch>
+    </CollectionScreen>
     {picker}
-  </Page>;
+  </>;
 }
 
 function spaceDetail(repo: Repo, repos: Map<string, Repo>, needle: string) {

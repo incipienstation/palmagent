@@ -9,7 +9,7 @@ function Destination({ label, icon: Icon, active, attention, expanded, onClick, 
   onClick: (element: HTMLButtonElement) => void;
 }) {
   return <IconButton variant={active ? "selected" : "ghost"}
-    className="relative w-16 max-w-full" title={title} aria-label={label}
+    className="relative w-16 min-w-0 shrink" title={title} aria-label={label}
     aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : "dialog"} aria-current={active ? "page" : undefined} aria-description={attention ? "Tasks need attention" : undefined}
     onClick={event => onClick(event.currentTarget)}>
     <Icon />
@@ -20,7 +20,6 @@ function Destination({ label, icon: Icon, active, attention, expanded, onClick, 
 export function MobileNavigation({ route, pinky, attention, open, onOpen }: {
   route: Route; pinky: boolean; attention: boolean; open: boolean; onOpen: (element: HTMLButtonElement) => void;
 }) {
-  const obstacle = useToastObstacle();
   const current = route.name === "pinky" || (route.name === "task" && route.pinky) ? "pinky"
     : route.name === "space" || route.name === "spaces" ? "spaces"
     : route.name === "inbox" || route.name === "new" || route.name === "task" ? "tasks" : "more";
@@ -34,6 +33,16 @@ export function MobileNavigation({ route, pinky, attention, open, onOpen }: {
     if (tab !== current) navigate(paths.current[tab], { resumeReading: true });
     else if ((tab === "tasks" && route.name !== "inbox") || (tab === "spaces" && route.name === "space")) navigate("/" + tab);
   };
+  return <QuickNavigation current={current} pinky={pinky} attention={attention} open={open} onOpen={onOpen} select={select} />;
+}
+
+type Tab = "tasks" | "pinky" | "spaces";
+
+export function QuickNavigation({ current, pinky, attention, open, onOpen, select }: {
+  current: Tab | "more"; pinky: boolean; attention: boolean; open: boolean;
+  onOpen(element: HTMLButtonElement): void; select(tab: Tab): void;
+}) {
+  const obstacle = useToastObstacle();
   return <nav data-app-navigation ref={obstacle} aria-label="Quick navigation"
     className="mobile-navigation mx-auto flex w-full max-w-lg shrink-0 items-center justify-around bg-background px-3 pt-1 pb-[calc(4px+var(--safe-bottom))]">
     <Destination label="Tasks" icon={ListTodo} active={current === "tasks"} attention={attention} onClick={() => select("tasks")} />

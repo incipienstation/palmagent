@@ -1,4 +1,5 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { UpdateFeedbackContext } from "./update-feedback-context";
+import type { ReactNode } from "react";
 import { retryServerReads, useServerRestart } from "../update-recovery";
 import { Pending } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
@@ -13,9 +14,6 @@ const stages: Record<PwaUpdateStage, string> = {
   applying: "Applying update…",
   paused: "Update paused",
 };
-
-const UpdateFeedbackContext = createContext(false);
-export const useUpdateFeedback = () => useContext(UpdateFeedbackContext);
 
 export function UpdateFeedback({ children }: { children: ReactNode }) {
   const toastObstacle = useToastObstacle();

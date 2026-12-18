@@ -157,7 +157,6 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
       back
       backLabel={onClose ? "Back to conversation" : "Back"}
       onBack={onClose}
-      transparent
       compactHeader
     >
         {docked ? <span className="min-w-0 flex-1 truncate px-3 text-sm">
@@ -197,7 +196,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
           </DropdownMenuContent>
         </DropdownMenu>
     </AppBar>
-    <div className="flex shrink-0 flex-col gap-2 px-3 pt-[calc(64px+var(--safe-top))]">
+    <div className="flex shrink-0 flex-col gap-2 px-3">
       {busy && !creating && <p role="status" className="text-xs text-muted-foreground"><Pending>Updating terminal…</Pending></p>}
       {error && !renameDraft && <Alert variant="destructive">{error}</Alert>}
       {active?.state === "starting" && active.startError && capabilities?.available && <Alert variant="destructive">{active.startError}</Alert>}
