@@ -49,10 +49,10 @@ function ToggleGroupItem({
         itemVariant === "inline"
           ? "min-h-(--pds-touch) min-w-(--pds-touch) rounded-full border-y-4 border-transparent bg-clip-padding px-1.5 text-muted-foreground min-[360px]:px-2.5 hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-strong"
           : itemVariant === "floating"
-          ? "min-w-16 rounded-full px-3 text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
-          : itemVariant === "outline"
-            ? "relative min-w-11 shrink-0 border border-l-0 first:border-l border-input bg-transparent px-3 whitespace-nowrap text-muted-foreground first:rounded-l-(--pds-radius-control) last:rounded-r-(--pds-radius-control) hover:bg-muted hover:text-foreground focus-visible:z-10 data-[state=on]:bg-muted data-[state=on]:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
-            : "flex-1 border-l border-input bg-background px-1.5 text-muted-foreground first:border-l-0 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground",
+            ? "min-w-16 rounded-full px-3 text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
+            : itemVariant === "outline"
+              ? "relative min-w-11 shrink-0 border border-l-0 first:border-l border-input bg-transparent px-3 whitespace-nowrap text-muted-foreground first:rounded-l-(--pds-radius-control) last:rounded-r-(--pds-radius-control) hover:bg-muted hover:text-foreground focus-visible:z-10 data-[state=on]:bg-muted data-[state=on]:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+              : "flex-1 border-l border-input bg-background px-1.5 text-muted-foreground first:border-l-0 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground",
         itemVariant === "pill" && "flex-none rounded-full border px-3 first:border-l",
         itemVariant === "list" && cn(controlSize.row, spacing.row, typeStyle.body, "h-auto flex-none justify-between border-t border-l-0 px-4 py-3 text-left first:border-t-0"),
         className,

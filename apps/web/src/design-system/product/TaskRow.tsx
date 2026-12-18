@@ -32,7 +32,7 @@ export function TaskRow({ task, space, compact, groupedByStatus, onOpen, related
   return <div className="@container/task flex min-w-0 items-center pr-1">
     <button type="button" data-swipe-surface="" onClick={onOpen}
       className={cn("min-h-(--pds-touch) min-w-0 flex-1 pl-(--pds-space-group) pr-2 text-left transition-colors hover:bg-accent active:bg-accent",
-        controlState.inset, motion.feedback, compact ? "flex items-center text-base" : "block py-(--pds-space-row)", spacing.compact)}>
+        controlState.inset, motion.feedback, compact ? "flex items-center text-sm @min-[21rem]/task:text-base" : "block py-(--pds-space-row)", spacing.compact)}>
       <span className={cn("min-w-0 truncate text-strong", compact ? "font-normal" : "flex items-center gap-2 text-base font-medium leading-6")}>
         {!compact && task.pinnedAt !== undefined && <Pin className="size-4 shrink-0 text-muted-foreground" role="img" aria-label="Pinned" />}
         <span className="truncate"><TaskTitle task={task} /></span>

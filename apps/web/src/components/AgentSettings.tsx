@@ -1,6 +1,6 @@
 import { usePinkyLanguage } from "../pinky-language";
 import type { ReactNode } from "react";
-import { AGENT_KINDS, AGENT_NAMES, permissionAlias, type AgentKind, type ModelCatalogChoice, type PinkyLanguage } from "@palmagent/shared";
+import { permissionAlias, type AgentKind, type ModelCatalogChoice, type PinkyLanguage } from "@palmagent/shared";
 import { DEFAULT_OPTION, DEFAULT_PERMISSION, PERMISSIONS } from "../api";
 import { effortChoices, modelChoices, type AgentCatalog } from "../model-catalog";
 import { SheetContent } from "./ui/sheet";
@@ -8,7 +8,7 @@ import { FormOverlay } from "@/design-system/patterns/FormOverlay";
 import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
 import { SettingsCard, SettingsField, SettingsSelectRow, SettingsDetail } from "./SettingsLayout";
 import { SelectItem } from "./ui/select";
-import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
+import { AgentPicker } from "./AgentPicker";
 
 export function selectablePermission(agent: AgentKind, value: string): string {
   return PERMISSIONS[agent].some((option) => option.value === value) ? value : DEFAULT_PERMISSION[agent];
@@ -67,15 +67,6 @@ function SettingSelect({ label, value, choices, onChange }: {
       </SelectItem>;
     })}
   </SettingsSelectRow>;
-}
-
-export function AgentPicker({ label, agent, onChange }: { label: string; agent: AgentKind; onChange(agent: AgentKind): void }) {
-  return <ToggleGroup type="single" aria-label={label} value={agent} onValueChange={value => {
-    const next = AGENT_KINDS.find(item => item === value);
-    if (next) onChange(next);
-  }}>
-    {AGENT_KINDS.map(a => <ToggleGroupItem key={a} value={a}>{AGENT_NAMES[a]}</ToggleGroupItem>)}
-  </ToggleGroup>;
 }
 
 export function AgentSettings({ agent, onAgentChange, catalog, model, onModelChange, effort, onEffortChange,

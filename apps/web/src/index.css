@@ -267,7 +267,9 @@
 .composer-skill { max-width: 44px; }
 .composer-settings { max-width: 100%; }
 .composer[data-expanded="false"] .composer-input {
-  padding-inline: calc(var(--pds-touch) + 0.75rem);
+  --composer-actions: var(--pds-touch);
+  padding-left: calc(var(--pds-touch) + 0.75rem);
+  padding-right: calc(var(--composer-actions) + 0.75rem);
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -277,9 +279,8 @@
 }
 .composer[data-expanded="false"][data-voice="true"] .composer-input {
   --composer-actions: calc(2 * var(--pds-touch) + 0.25rem);
-  padding-right: calc(var(--composer-actions) + 0.75rem);
 }
-.composer[data-expanded="false"][data-voice="true"]:not([data-inline-compose]) .composer-input:placeholder-shown {
+.composer[data-expanded="false"]:not([data-inline-compose]) .composer-input:placeholder-shown {
   /* Some native textarea placeholders paint into the trailing button padding. */
   mask-image: linear-gradient(to left, transparent var(--composer-actions), black calc(var(--composer-actions) + 1rem));
 }

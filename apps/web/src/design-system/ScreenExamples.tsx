@@ -138,6 +138,7 @@ const accounts = [
 
 export function NewTaskExample() {
   const [space, choose] = useState("Website");
+  const [inbox, showInbox] = useState(false);
   const [account, select] = useState<(typeof accounts)[number]>(accounts[0]);
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
@@ -145,8 +146,12 @@ export function NewTaskExample() {
   return <Screen title="New task" summary="Choose a Space and account, then send a sample prompt. The editor stays mounted when the conversation starts."
     code={'<ConversationBody starting={starting}>\n  {transcript}\n  <ConversationDock floating={!starting} context={starting && destination}>\n    {composer}\n  </ConversationDock>\n</ConversationBody>'}
     properties={{ starting: "Group the prompt and editor on desktop until the first message.", context: "Keep the destination beside the editor." }}>
-    <ConversationScreen>
-      <AppBar title={starting ? "New task" : space} conversation onBack={() => send([])} />
+    {inbox ? <DetailScreen header={<AppBar title="Tasks" />}>
+      <NavigationEntry current={false} onClick={() => showInbox(false)}>New task</NavigationEntry>
+    </DetailScreen> : <ConversationScreen>
+      <AppBar title={starting ? "New task" : space} conversation onBack={() => starting ? showInbox(true) : send([])}>
+        {!starting && <Button variant="ghost" shape="pill" onClick={() => send([])}>New task</Button>}
+      </AppBar>
       <ConversationBody starting={starting}>
         {starting ? <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pt-(--pds-header-height)">
           <ConversationWelcome title="What should we work on?" />
@@ -161,7 +166,7 @@ export function NewTaskExample() {
           <PreviewComposer mode={starting ? "New task" : "Task"} draft={draft} change={edit} send={text => send([...messages, text])} />
         </ConversationDock>
       </ConversationBody>
-    </ConversationScreen>
+    </ConversationScreen>}
   </Screen>;
 }
 
