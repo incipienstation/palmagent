@@ -688,7 +688,8 @@ Views choose a role and supply layout constraints such as width.
 
 Fixed desktop actions use 28, 32 and 36px heights. Choose a density for
 variable-height rows on their parent list or surface. Compact and default
-rows start at 28 and 32px. Both have a 44px minimum on touch devices.
+rows start at 32px on desktop and 44px on touch devices. Compact rows use
+smaller icons, gaps and padding to leave more room for session titles.
 Comfortable settings rows start at 52px. Padding, wrapped text and
 descriptions can increase the height. Try duplicate titles and keyboard search in the
 [session sidebar](https://pds.palmagent.dev/?path=/story/pds-patterns--sidebar).
