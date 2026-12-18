@@ -1,3 +1,4 @@
+import { observeInset } from "@/hooks/useFloatingDock";
 import { Spinner } from "@/components/ui/spinner";
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
@@ -7,13 +8,19 @@ import { radius, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 import type { ConnState } from "../hooks/useInbox";
 import { goBack } from "../router";
-import { useUpdateFeedback } from "./UpdateFeedback";
+import { useUpdateFeedback } from "./update-feedback-context";
 
 // Standard focused views preserve Back; conversations use a compact floating toolbar.
 function HeaderActions({ children, className }: { children: ReactNode; className?: string }) {
   return <div role="group" aria-label="Header actions" className={cn(radius.pill,
     "pointer-events-auto relative z-10 inline-flex items-center border border-border bg-card/85 backdrop-blur-md [&_button]:touch-pan-y",
     className)}>{children}</div>;
+}
+
+// Share the actual floating height with the transcript, including safe area
+// and text scaling. A hidden conversation keeps its last measured inset.
+function measureHeader(header: HTMLElement | null) {
+  if (header) return observeInset(header, "--pds-header-height");
 }
 
 export function AppBar({
@@ -24,7 +31,6 @@ export function AppBar({
   conn,
   conversation,
   subtitle,
-  transparent,
   compactHeader,
   className,
   children,
@@ -38,21 +44,18 @@ export function AppBar({
   /** Minimal navigation and task actions over a scrolling conversation. */
   conversation?: boolean;
   subtitle?: ReactNode;
-  /** Static translucent header that overlays its view content. */
-  transparent?: boolean;
   /** Let the header action replace the visible title on narrow views. */
   compactHeader?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
-  const floating = conversation || transparent;
   const floatingButton = "pointer-events-auto relative z-10 touch-pan-y border-border bg-card/85 backdrop-blur-md";
   return (
-    <header
-      className={cn("sticky top-0 z-(--pds-layer-sticky) flex items-center gap-2 px-3 pt-[calc(10px+var(--safe-top))] pb-2.5", floating ? "isolate justify-between pointer-events-none" : "bg-background/95 backdrop-blur-md md:px-4 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[var(--safe-top)] before:bg-background before:content-['']", className)}
-      style={floating ? { marginBottom: "calc(-64px - var(--safe-top))" } : undefined}
+    <header ref={conversation ? measureHeader : undefined}
+      className={cn("sticky top-0 shrink-0 z-(--pds-layer-sticky) flex items-center gap-2 px-3 pt-[calc(10px+var(--safe-top))] pb-2.5", conversation ? "isolate justify-between pointer-events-none" : "bg-background/95 backdrop-blur-md md:px-4 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[var(--safe-top)] before:bg-background before:content-['']", className)}
+      style={conversation ? { marginBottom: "calc(-1 * var(--pds-header-height))" } : undefined}
     >
-      {floating && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[calc(96px+var(--safe-top))] bg-linear-to-b from-background/70 via-background/35 to-transparent" />}
+      {conversation && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[calc(100%+2rem)] bg-linear-to-b from-background/70 via-background/35 to-transparent" />}
       {conversation ? <>
         <IconButton className={cn(floatingButton, "md:hidden")} onClick={onBack ?? goBack} aria-label={backLabel}><ChevronLeft /></IconButton>
         <div className="relative z-10 flex h-11 min-w-0 max-w-fit flex-col justify-center rounded-full border border-border bg-card/90 px-3 backdrop-blur-md md:sr-only">
@@ -68,7 +71,7 @@ export function AppBar({
         {conn && <ReconnectStatus conn={conn} visuallyHidden />}
       </> : <>
         {back && (
-          <IconButton className={cn("-ml-1.5", floating && floatingButton)} onClick={onBack ?? (() => goBack())} aria-label={backLabel}>
+          <IconButton className="-ml-1.5" onClick={onBack ?? (() => goBack())} aria-label={backLabel}>
             <ChevronLeft />
           </IconButton>
         )}

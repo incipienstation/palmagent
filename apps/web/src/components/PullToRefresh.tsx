@@ -1,4 +1,4 @@
-import { useUpdateFeedback } from "./UpdateFeedback";
+import { useUpdateFeedback } from "./update-feedback-context";
 import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, Check } from "lucide-react";

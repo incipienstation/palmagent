@@ -411,7 +411,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.5 catalog
+## PDS 0.6 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -441,6 +441,12 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   with the inline [Pinky example](https://pds.palmagent.dev/?path=/story/pds-product--pinky).
   Try a [Space row](https://pds.palmagent.dev/?path=/story/pds-product--space-row)
   or inspect [routine history](https://pds.palmagent.dev/?path=/story/pds-product--routine-row).
+
+- **Screens** composes these pieces into the same responsive layouts used by the app.
+  Try the [workspace](https://pds.palmagent.dev/?path=/story/pds-screens--workspace),
+  filter a [collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
+  edit a [detail form](https://pds.palmagent.dev/?path=/story/pds-screens--detail)
+  or open side chat in a [conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation).
 
 Register new pages in [the catalog](.storybook/catalog.ts) in sidebar order.
 The static build fails if a registered page is missing.
@@ -526,6 +532,29 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
 - Place dialog and sheet actions in their footer after the scrolling body.
   Use a toast for brief confirmation, a status for pending work and an inline
   alert for a failure the user needs to resolve.
+
+### Screen layouts
+
+Choose a layout from [screens](src/design-system/screens). Views own the route, data,
+drafts and actions. The layout owns placement, reading width and scroll boundaries.
+
+- **Workspace** uses bottom navigation below 768px. From 768px the domain rail
+  stays visible when the secondary list closes. Keep the active view mounted
+  and put its selector in the navigation panel. Tasks opens a new composer on desktop.
+- **CollectionScreen** keeps one search input and one scrolling list for Tasks and Spaces.
+  Search moves from bottom to top at the workspace breakpoint. Give each filter
+  a stable scroll key. Grouped lists reserve space for sticky headings.
+- **DetailScreen** keeps the header visible while the form or report scrolls.
+  Routines and Agents use the same 36rem reading width as Settings.
+- **ConversationScreen** fits two panes when at least 48rem remains after navigation.
+  Narrower windows show the open chat or terminal alone. Keep the main view
+  mounted to preserve the draft. ConversationBody shares measured header and
+  dock insets with the transcript. Place Pinky worker questions in the thread
+  so the composer remains available.
+
+Use the [layout tokens](src/design-system/tokens/layout.css) for reading widths
+and rail sizes. Check a narrow phone with enlarged text, the desktop breakpoint
+and a desktop window with the secondary list both open and closed.
 
 ### Product components
 

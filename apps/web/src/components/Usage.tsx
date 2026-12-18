@@ -1,5 +1,5 @@
 import { LoadError } from "@/design-system/patterns/ViewState";
-import { Page, PageBody } from "@/design-system/patterns/Page";
+import { DetailScreen } from "@/design-system/screens/DetailScreen";
 import { NavigationEntry } from "./NavigationSection";
 import { useAppNavigation } from "./AppNavigation";
 import { NavigationPanel } from "./DesktopNavigation";
@@ -177,17 +177,15 @@ export function UsageView() {
   }, [query.error, query.isSuccess, query.isFetching]);
   const error = query.error ? errMsg(query.error) : query.isFetching ? lastError : "";
   const refresh = () => { void query.refetch(); void client.invalidateQueries({ queryKey: clientReadKeys.agents() }); };
-  return <Page width="detail">
-    <NavigationPanel>
+  return <DetailScreen navigation={<NavigationPanel>
       <NavigationEntry current={!selected} onClick={() => select(undefined)} start={<List />}>All agents</NavigationEntry>
       {AGENT_KINDS.map(agent => <NavigationEntry key={agent} current={agent === selected} onClick={() => select(agent)} start={<Terminal />}>
         {agentName(agent)}
       </NavigationEntry>)}
-    </NavigationPanel>
-    <AppBar title="Agents" back={!!selected && !docked} backLabel="All agents" onBack={() => select(undefined)}>
+    </NavigationPanel>}
+    header={<AppBar title="Agents" back={!!selected && !docked} backLabel="All agents" onBack={() => select(undefined)}>
       <IconButton aria-label="Refresh agents" disabled={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton>
-    </AppBar>
-    <PageBody>
+    </AppBar>}>
       {installations.error && <Alert variant="destructive">Couldn’t load agent installations. {errMsg(installations.error)}</Alert>}
       {error && <LoadError busy={query.isFetching} onRetry={() => void query.refetch()} label="Retry usage" pendingLabel="Retrying usage…">
         Couldn't load usage. {error}
@@ -198,6 +196,5 @@ export function UsageView() {
           loadingInstallation={installations.isPending} canUpdate={installations.data?.canUpdate ?? false} stale={installations.isError}
           usage={query.data ? query.data.find(item => item.agent === agent) : null} usageUnavailable={Boolean(error)} now={now} />)}
       </SettingsPanel>
-    </PageBody>
-  </Page>;
+    </DetailScreen>;
 }

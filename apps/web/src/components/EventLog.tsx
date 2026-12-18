@@ -51,7 +51,7 @@ import { ApprovalCard, type ApprovalControls } from "@/design-system/product/Dec
 import { payload } from "../transcript";
 import type { TaskHistoryControls } from "../task-history-state";
 import { shouldResumeReading } from "../navigation";
-import { desktopQuery } from "../router";
+import { desktopQuery } from "@/design-system/screens/responsive";
 import { queryClient, taskHistoryKey } from "../task-history-query";
 import { useHistoryPrefetch } from "../hooks/useHistoryPrefetch";
 
@@ -299,8 +299,8 @@ function HistoryHeader({ context }: { context?: HistoryControls }) {
   return <div data-transcript-top-inset className={cn(
     "relative font-sans",
     error
-      ? "flex flex-col items-center gap-1 px-4 pt-[calc(80px+var(--safe-top))] pb-3"
-      : pinky ? "h-3" : "h-[calc(80px+var(--safe-top))]",
+      ? "flex flex-col items-center gap-1 px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-3"
+      : pinky ? "h-3" : "h-[calc(var(--pds-header-height)+var(--pds-space-group))]",
   )}>
     <div ref={sentinel} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px" />
     {error ? <>
@@ -692,7 +692,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
       </TooltipTrigger>
       <TooltipContent>{ko ? "맨 아래로 이동" : "Scroll to bottom"}</TooltipContent>
     </Tooltip>}
-    {!positioned && <div className="pointer-events-none absolute inset-0 bg-background px-4 pt-[calc(80px+var(--safe-top))]" data-transcript-loading>
+    {!positioned && <div className="pointer-events-none absolute inset-0 bg-background px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))]" data-transcript-loading>
       <ConversationLoading />
     </div>}
   </>;
@@ -830,7 +830,7 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
       <MessageScroller className="dock-scroll">
     {!showInitialState && rows.length > 0 ? <VirtualTranscript rows={rows} running={live} sourceLog={log}
       taskId={taskId} liveKey={live && (!transcript || history.activity === "output") ? log.at(-1)?.key : undefined} toggled={toggled} toggle={toggle} toggleStep={toggleStep} toggleActivity={toggleActivity} following={following} onFollowingChange={onFollowingChange} delivery={delivery} history={history} /> : !showInitialState && empty ?
-      <div role="region" aria-label="Session transcript" className="flex h-full items-center justify-center px-4 pt-[calc(64px+var(--safe-top))]">{empty}</div> :
+      <div role="region" aria-label="Session transcript" className="flex h-full items-center justify-center px-4 pt-(--pds-header-height)">{empty}</div> :
       <ScrollAreaPrimitive.Viewport aria-label="Session transcript" className="h-full w-full px-4 pb-(--dock-bottom) text-[13px]">
         <HistoryHeader context={{ history }} />
         {history.initial.status === "loading" ? <ConversationLoading /> : !initialPending && <div className="mb-1.5 text-faint">

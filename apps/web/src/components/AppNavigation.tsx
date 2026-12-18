@@ -1,5 +1,6 @@
 import { DetailList } from "@/design-system/patterns/DetailList";
-import { Stack } from "@/design-system/primitives/layout";
+import { Workspace } from "@/design-system/screens/Workspace";
+import { useDesktop } from "@/design-system/screens/responsive";
 import { MobileNavigation } from "./MobileNavigation";
 import { usePinkyPreference } from "../pinky-preference";
 import { onConversationNotification } from "../conversation-notifications";
@@ -10,7 +11,7 @@ import type { ConnState } from "../hooks/useInbox";
 import { useStoredPreference } from "../hooks/useStoredPreference";
 import { useActionState } from "../action-state";
 import { useUpdateState } from "../update-state";
-import { desktopQuery, navigate, type Route } from "../router";
+import { navigate, type Route } from "../router";
 import { compareTasks, groupTasks } from "../lib/task-order";
 import { DesktopNavigation, NavigationTarget, type Destination } from "./DesktopNavigation";
 import { DrawerSessions, SessionNavigation, useSessionSwitching } from "./SessionNavigation";
@@ -52,7 +53,12 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   tasks: TaskState[]; conn: ConnState; loading: boolean; children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [desktop, setDesktop] = useState(() => window.matchMedia(desktopQuery).matches);
+  const focusNavigation = useRef(false);
+  const desktop = useDesktop(() => {
+    const active = document.activeElement;
+    focusNavigation.current = active instanceof HTMLElement && !!active.closest('[data-app-navigation], button[aria-label="Open navigation"]');
+    setOpen(false);
+  });
   const [sidebar, setSidebar] = useStoredPreference(sidebarPreference, readSidebarPreference);
   const [pinky] = usePinkyPreference();
   const inPinky = pinky && (route.name === "pinky" || (route.name === "task" && !!route.pinky));
@@ -62,18 +68,6 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const toggleButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
-  const focusNavigation = useRef(false);
-  useLayoutEffect(() => {
-    const query = window.matchMedia(desktopQuery);
-    const change = () => {
-      const active = document.activeElement;
-      focusNavigation.current = active instanceof HTMLElement && !!active.closest('[data-app-navigation], button[aria-label="Open navigation"]');
-      setOpen(false);
-      setDesktop(query.matches);
-    };
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
-  }, []);
   useLayoutEffect(() => {
     if (!focusNavigation.current) return;
     focusNavigation.current = false;
@@ -193,8 +187,8 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   </>;
   const logo = <span aria-hidden="true" className="size-6 shrink-0 bg-primary" style={{ mask: "url('/logo.svg') center / contain no-repeat" }} />;
   return <NavigationContext.Provider value={context}>
-    <Stack horizontalAt="md" gap="none" className="h-full">
-      {desktop && <DesktopNavigation destinations={destinations} logo={logo} expanded={desktopSidebar} toggleRef={toggleButton} settingsRef={settingsButton}
+    <Workspace desktop={desktop} navigation={desktop ?
+      <DesktopNavigation destinations={destinations} logo={logo} expanded={desktopSidebar} toggleRef={toggleButton} settingsRef={settingsButton}
         onToggle={() => {
           if (desktopSidebar) switching.cancel();
           focusNavigation.current = true;
@@ -207,10 +201,10 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
         : inPinky ? <DetailList key="pinky">
           <PinkyThreadList current={route.name === "task" ? route.id : undefined} onNavigate={go} />
         </DetailList> : <SessionNavigation {...sessions} switching={switching} />}
-      </DesktopNavigation>}
-      <div className="app-view min-h-0 min-w-0 flex-1"><NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider></div>
-      {!desktop && <MobileNavigation route={route} pinky={pinky} attention={!!groups.attention.length} open={open} onOpen={openNavigation} />}
-    </Stack>
+      </DesktopNavigation> :
+      <MobileNavigation route={route} pinky={pinky} attention={!!groups.attention.length} open={open} onOpen={openNavigation} />}>
+      <NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider>
+    </Workspace>
     {!desktop && <NavigationDrawer open={open} onOpenChange={next => {
       if (next) trigger.current = visibleNavigationTrigger();
       setOpen(next);

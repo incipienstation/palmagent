@@ -1,3 +1,4 @@
+import { desktopQuery } from "@/design-system/screens/responsive";
 import { useMemo, useSyncExternalStore } from "react";
 import { navigationHash, subscribeNavigation } from "./navigation";
 export { navigate, goBack, goBackTo } from "./navigation";
@@ -23,8 +24,6 @@ export type Route =
   | { name: "github-setup"; token: string }
   | { name: "github-verified" | "github-failed" }
   | { name: "enroll"; token: string };
-
-export const desktopQuery = "(min-width: 768px)";
 
 function parse(hash: string): Route {
   const path = hash.replace(/^#/, "") || "/";

@@ -1,3 +1,4 @@
+import { useDesktop } from "./screens/responsive";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Folder, MessageSquare, Search } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
@@ -114,13 +115,7 @@ export function ViewStateExample() {
 export function FloatingExample() {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const [desktop, setDesktop] = useState(() => matchMedia("(min-width: 768px)").matches);
-  useEffect(() => {
-    const media = matchMedia("(min-width: 768px)");
-    const update = () => setDesktop(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
+  const desktop = useDesktop();
   const matches = spaces.flatMap(name => ["Review", "Plan", "Update"].map(action => action + " · " + name))
     .filter(name => name.toLowerCase().includes(query.trim().toLowerCase()));
   return <Example title="Floating controls" usage="Scroll the list behind search. Only the ends reserve the measured control height. Resize the viewport to move the same input."

@@ -4,7 +4,7 @@ import { Switch } from "../components/ui/switch";
 import { cn } from "../lib/utils";
 import { spacing, typeStyle } from "./tokens/foundations";
 
-export function Preview({ title, children, wide, dark: controlled }: { title: string; children: ReactNode; wide?: boolean; dark?: boolean }) {
+export function Preview({ title, children, wide, screen, dark: controlled }: { title: string; children: ReactNode; wide?: boolean; screen?: boolean; dark?: boolean }) {
   const [mode, setDark] = useState(false);
   const dark = controlled ?? mode;
   // Include portalled menus in the preview and restore the iframe on story changes.
@@ -16,7 +16,7 @@ export function Preview({ title, children, wide, dark: controlled }: { title: st
   }, [dark]);
   const tokens = Object.entries(brand[dark ? "dark" : "light"])
     .map(([key, value]) => `--brand-${key}: ${value}`).join(";");
-  return <main className={cn("mx-auto flex flex-col px-4 py-5 text-foreground", wide ? "max-w-4xl" : "max-w-xl", spacing.section)}>
+  return <main className={cn("mx-auto flex flex-col px-4 py-5 text-foreground", screen ? "max-w-[90rem]" : wide ? "max-w-4xl" : "max-w-xl", spacing.section)}>
     <style>{`:root { ${tokens} }`}</style>
     <header className="flex flex-wrap items-center justify-between gap-2">
       <h1 className={wide ? typeStyle.page : typeStyle.title}>{title}</h1>

@@ -1,6 +1,5 @@
 import { ListState, LoadError } from "@/design-system/patterns/ViewState";
-import { FloatingSearch } from "@/design-system/patterns/FloatingSearch";
-import { Page } from "@/design-system/patterns/Page";
+import { CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
@@ -14,7 +13,6 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { useStoredPreference } from "../hooks/useStoredPreference";
-import { cn } from "@/lib/utils";
 import { compareTasks, groupTasks, matchesTask, needsResponse } from "@/lib/task-order";
 import { taskTitle } from "@/lib/task-title";
 import { statusLabel, statusSection } from "@/lib/status";
@@ -30,7 +28,6 @@ import { sessionSearchScope } from "../session-search";
 import { Alert } from "./ui/alert";
 import { EmptyState } from "./EmptyState";
 import { PrChip, PrSheet } from "./PrChip";
-import { PullToRefresh } from "./PullToRefresh";
 import { SessionActionsMenu } from "./SessionActionsMenu";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { SwipeToArchive } from "./SwipeToArchive";
@@ -286,7 +283,7 @@ export const InboxView = memo(function InboxView({
 
   return (
     <ReposContext.Provider value={repos}>
-      <Page width="list">
+      <CollectionScreen grouped header={<>
         <AppBar title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={mobileHome ? undefined : conn}>
@@ -295,16 +292,21 @@ export const InboxView = memo(function InboxView({
         </AppBar>
         {mobileHome && <ReconnectStatus conn={conn} className="px-4 pb-2" />}
         {archiving && <p role="status" className="px-4 py-2 text-xs text-muted-foreground"><Pending>Archiving task…</Pending></p>}
-        <FloatingSearch desktop={!!desktop} inputRef={searchInput} label="Search tasks" clearLabel="Clear task search"
+      </>}
+        grouping={mobileHome && <ToggleGroup ref={groupingObstacle} type="single" variant="floating" aria-label="Group tasks by"
+            className="task-grouping absolute bottom-[calc(0.25rem+var(--dock-bottom,0px))] left-1/2 z-20 h-10 -translate-x-1/2 items-center" value={grouping}
+            onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
+            <ToggleGroupItem value="status" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Status</ToggleGroupItem>
+            <ToggleGroupItem value="space" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Space</ToggleGroupItem>
+          </ToggleGroup>}
+        desktop={!!desktop} inputRef={searchInput} label="Search tasks" clearLabel="Clear task search"
           placeholder={repoId ? `Search tasks in ${selectedName}…` : "Search all tasks…"} value={query} onChange={setQuery} action={
             <Button type="button" size="icon-lg" className="size-12 shrink-0 rounded-full"
               aria-label="Dispatch new task" title="New task" onClick={newTask}
               disabled={!!repoId && (!space || reposLoading)}><Plus /></Button>
-          }>
-          <PullToRefresh scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined}
-            className={cn("dock-scroll min-h-0 min-w-0 flex-1 [--sticky-height:3.5rem]",
-              mobileHome && "[--grouping-height:4rem]")}
-            onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
+          }
+        scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined}
+        onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
             <div data-testid="inbox-content" className={mobileHome ? "pb-16" : "pb-4"}>
               {reposError && <LoadError busy={refreshing} className="mx-4 mt-3 w-auto" onRetry={() => void refresh().catch(() => {})}>{reposError}</LoadError>}
               {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
@@ -334,15 +336,7 @@ export const InboxView = memo(function InboxView({
                 </div>
               )}
             </div>
-          </PullToRefresh>
-          {mobileHome && <ToggleGroup ref={groupingObstacle} type="single" variant="floating" aria-label="Group tasks by"
-            className="task-grouping absolute bottom-[calc(0.25rem+var(--dock-bottom,0px))] left-1/2 z-20 h-10 -translate-x-1/2 items-center" value={grouping}
-            onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
-            <ToggleGroupItem value="status" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Status</ToggleGroupItem>
-            <ToggleGroupItem value="space" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Space</ToggleGroupItem>
-          </ToggleGroup>}
-        </FloatingSearch>
-      </Page>
+      </CollectionScreen>
     </ReposContext.Provider>
   );
 });

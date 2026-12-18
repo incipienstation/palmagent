@@ -1,6 +1,6 @@
 import { RoutineRow, RoutineHistory, RoutineSchedule, routineTitle, scheduleLabel, type RoutineRowProps } from "@/design-system/product/RoutineRow";
 import { LoadError, ListState, Status } from "@/design-system/patterns/ViewState";
-import { Page, PageBody } from "@/design-system/patterns/Page";
+import { DetailScreen } from "@/design-system/screens/DetailScreen";
 import { NavigationEntry } from "./NavigationSection";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { spaceLabel } from "../space-context";
@@ -162,8 +162,7 @@ export function RoutinesView() {
   const showRoutine = (id?: string) => { select(id); setShowForm(false); };
 
   return (
-    <Page width="detail">
-      <NavigationPanel>
+    <DetailScreen navigation={<NavigationPanel>
         <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()} start={<List />}>All routines</NavigationEntry>
         {ordered.map(r => <NavigationEntry key={r.id} current={!showForm && selected === r} disabled={busy}
           description={details.get(r.id)} title={routineTitle(r)}
@@ -172,15 +171,14 @@ export function RoutinesView() {
           aria-description={r.enabled ? scheduleLabel(r) : "Paused"} onClick={() => showRoutine(r.id)}>
           {routineTitle(r)}
         </NavigationEntry>)}
-      </NavigationPanel>
-      <AppBar title={showForm ? "New routine" : "Routines"} back={!!selected && !docked && !showForm}
+      </NavigationPanel>}
+      header={<AppBar title={showForm ? "New routine" : "Routines"} back={!!selected && !docked && !showForm}
         backLabel="All routines" onBack={() => showRoutine()}>
         <Button ref={createToggle} variant="secondary" shape="pill" disabled={busy}
           aria-expanded={showForm} onClick={toggleForm}>
           {showForm ? <><X data-icon="inline-start" />Close</> : <><Plus data-icon="inline-start" />New routine</>}
         </Button>
-      </AppBar>
-      <PageBody viewportProps={{ ref: viewport }}>
+      </AppBar>} viewportProps={{ ref: viewport }}>
         {(error || mutationError) && <Alert variant="destructive">{error || mutationError}</Alert>}
         {repoError && <LoadError label="Retry Spaces" busy={reposRefreshing} onRetry={() => void refreshRepos().catch(() => {})}>{repoError}</LoadError>}
         {[...actions].some(([, action]) => action === "delete") && <Status pending>Deleting routine…</Status>}
@@ -265,7 +263,6 @@ export function RoutinesView() {
             </fieldset>
           </form>
         )}
-      </PageBody>
-    </Page>
+      </DetailScreen>
   );
 }
