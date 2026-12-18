@@ -5,7 +5,7 @@ import { useTaskAccounts } from "../hooks/useTaskAccounts";
 import { useTaskOperations } from "../hooks/remote-operations";
 import { permissionLabel } from "./AgentSettings";
 import { TaskAccountPicker } from "./TaskAccountPicker";
-import { Alert } from "./ui/alert";
+import { Feedback } from "@/design-system/patterns/Feedback";
 import { Button } from "./ui/button";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
 import { toast } from "./ui/toaster";
@@ -46,7 +46,7 @@ export function PinkyAccountSheet({ task, onClose, trigger }: {
         {agent !== task.agent && <p className="text-sm text-muted-foreground">{korean ? `${AGENT_NAMES[agent]}의 기본 모델과 ‘${permissionLabel(agent, DEFAULT_PERMISSION[agent], language)}’ 권한을 사용해요.` : `${AGENT_NAMES[agent]} will use its default model and ${permissionLabel(agent, DEFAULT_PERMISSION[agent])} permissions.`}</p>}
         {accounts.isError && <Button variant="outline" onClick={() => void accounts.refetch()}>{korean ? "계정 다시 불러오기" : "Retry loading accounts"}</Button>}
         {unavailable && <p role="status">{unavailable}</p>}
-        {error && <Alert variant="destructive">{error}</Alert>}
+        {error && <Feedback state="error">{error}</Feedback>}
         <Button disabled={saving || !!unavailable || !account || account.id === currentId} onClick={() => void save()}>{korean ? "이 대화에 적용" : "Switch for this chat"}</Button>
       </SheetBody>
     </SheetContent>

@@ -1,10 +1,12 @@
+import { Feedback } from "@/design-system/patterns/Feedback";
+import { OverlayHeader } from "@/design-system/patterns/OverlayHeader";
 import { Spinner } from "./ui/spinner";
 import { DownloadIcon, XIcon } from "lucide-react";
 import { useTaskFile } from "../hooks/useTaskFile";
 import { formatFileSize } from "@/design-system/product/Attachment";
 import { CodeBlock } from "./CodeBlock";
 import { Button } from "./ui/button";
-import { DialogClose, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { DialogClose, DialogContent, DialogTitle } from "./ui/dialog";
 
 function fileType(name: string) {
   const extension = /\.([a-z0-9]+)$/i.exec(name)?.[1].toUpperCase();
@@ -16,7 +18,7 @@ function fileType(name: string) {
 type FileReference = { taskId: string; path: string; line?: number };
 
 function FileContents({ taskId, path, line }: FileReference) {
-  const { data, error, download, downloading, failure } = useTaskFile(taskId, path);
+  const { data, error, isFetching, refetch, download, downloading, failure } = useTaskFile(taskId, path);
   const title = path + (line ? `:${line}` : "");
   const close = <DialogClose asChild>
     <Button type="button" variant="ghost" size={data?.text && !error ? "icon-xs" : "icon-lg"} aria-label="Close" title="Close"><XIcon /></Button>
@@ -39,15 +41,13 @@ function FileContents({ taskId, path, line }: FileReference) {
   }
 
   return <div className="flex flex-col gap-3 p-4">
-    <DialogHeader className="flex-row items-center justify-between">
-      <DialogTitle className="break-all">{data?.name ?? title}</DialogTitle>{close}
-    </DialogHeader>
-    {error ? <p role="alert" className="text-sm wrap-anywhere text-destructive">{error.message}</p> : data ? <>
+    <OverlayHeader title={<DialogTitle className="line-clamp-2" title={title}>{data?.name ?? title}</DialogTitle>} close={close} />
+    {error ? <Feedback state="error" retry={{ busy: isFetching, onRetry: () => void refetch() }}>{error.message}</Feedback> : data ? <>
       <p className="text-muted-foreground">{fileType(data.name)} · {formatFileSize(data.size)}</p>
       {data.size === 0 && <p>This file is empty.</p>}
       {action}
       {downloadError}
-    </> : <p role="status">Loading file…</p>}
+    </> : <Feedback state="pending">Loading file…</Feedback>}
   </div>;
 }
 

@@ -1,3 +1,4 @@
+import { Feedback } from "@/design-system/patterns/Feedback";
 import { LoadError, ListState, Status } from "@/design-system/patterns/ViewState";
 import { PageBody } from "@/design-system/patterns/Page";
 import { FormField } from "./ui/field";
@@ -41,7 +42,7 @@ function BaseBranchForm({ repo }: { repo: Repo }) {
     onSubmit={event => { event.preventDefault(); if (!busy && value.trim() && value.trim() !== repo.defaultBaseRef) save.mutate(value); }}>
     <FormField variant="settings" id={id} label="Base branch" disabled={busy}
       error={save.isError && (save.error.message || "Could not save base branch.")}
-      description={save.isSuccess && <span role="status">Saved. Applies to new tasks and routines.</span>}
+      description={save.isSuccess && <Feedback state="success">Saved. Applies to new tasks and routines.</Feedback>}
       action={<Button type="submit" variant="outline" disabled={busy || !value.trim() || value.trim() === repo.defaultBaseRef} aria-label="Save base branch">
         {busy ? <Pending>Saving…</Pending> : "Save"}
       </Button>}>

@@ -5,7 +5,7 @@ import { api } from "../api";
 import { clientReadKeys } from "../client-query-keys";
 
 export function useTaskFile(taskId: string, path: string) {
-  const { data, error } = useQuery({
+  const { data, error, isFetching, refetch } = useQuery({
     queryKey: [...clientReadKeys.all, "task-file", taskId, path],
     queryFn: ({ signal }) => api.taskFile(taskId, path, signal),
     gcTime: 0, staleTime: 0, retry: false,
@@ -32,5 +32,5 @@ export function useTaskFile(taskId: string, path: string) {
       if (!controller.signal.aborted) setDownloading(false);
     }
   }
-  return { data, error, download, downloading, failure };
+  return { data, error, isFetching, refetch, download, downloading, failure };
 }

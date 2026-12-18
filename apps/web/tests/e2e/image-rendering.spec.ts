@@ -142,7 +142,14 @@ test("chat file links open at the referenced line and return focus to the conver
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await page.getByRole("button", { name: "Missing file" }).click();
-  await expect(page.getByRole("alert")).toHaveText("File unavailable in this task directory");
+  const error = page.getByRole("alert");
+  await expect(error.getByText("File unavailable in this task directory", { exact: true })).toBeVisible();
+  await page.route("**/api/tasks/t-idle-rich/file-info?*", route => route.fulfill({
+    json: { name: "moved.md", size: 0, revision },
+  }));
+  await error.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("dialog").getByText("This file is empty.")).toBeVisible();
+  await expect(error).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await assertViewportLocked(page);
 });

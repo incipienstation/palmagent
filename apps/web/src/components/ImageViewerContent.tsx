@@ -1,9 +1,11 @@
-import { Pending, Spinner } from "@/components/ui/spinner";
+import { Feedback } from "@/design-system/patterns/Feedback";
+import { OverlayHeader } from "@/design-system/patterns/OverlayHeader";
+import { Spinner } from "@/components/ui/spinner";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Download, ExternalLink, X } from "lucide-react";
 import { downloadImage, isRemoteImage } from "../image-download";
 import { Button } from "./ui/button";
-import { DialogClose, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { DialogClose, DialogContent, DialogTitle } from "./ui/dialog";
 
 const ZoomableImage = lazy(() => import("./ZoomableImage"));
 
@@ -37,20 +39,18 @@ function ImageViewerBody({ src, label, kind, onError }: ImageViewerProps) {
     }
   }
   return <>
-    <DialogHeader className="shrink-0 flex-row items-center justify-between gap-2 border-b border-border px-3 py-1">
-      <DialogTitle className="min-w-0 truncate" title={label}>{label}</DialogTitle>
-      <div className="flex shrink-0 items-center gap-1">
-        {kind === "image" && (isRemoteImage(src) ? <Button asChild variant="ghost" size="icon-lg">
+    <OverlayHeader className="border-b border-border px-3 py-1"
+      title={<DialogTitle className="min-w-0 truncate" title={label}>{label}</DialogTitle>}
+      actions={kind === "image" && (isRemoteImage(src) ? <Button asChild variant="ghost" size="icon-lg">
           <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open original image" title="Open original image"><ExternalLink /></a>
         </Button> : <Button type="button" variant="ghost" size="icon-lg" onClick={() => void download()}
           disabled={downloading} aria-busy={downloading} aria-label={downloading ? "Downloading image" : "Download image"} title={downloading ? "Downloading…" : "Download image"}>{downloading ? <Spinner /> : <Download />}</Button>)}
-        <DialogClose asChild>
+      close={<DialogClose asChild>
           <Button type="button" variant="ghost" size="icon-lg" aria-label={`Exit ${kind} fullscreen`} title="Close"><X /></Button>
-        </DialogClose>
-      </div>
-    </DialogHeader>
+      </DialogClose>}
+    />
     {downloadFailed && <p role="alert" className="shrink-0 px-3 py-2 text-sm text-destructive">Could not download image. Please try again.</p>}
-    <Suspense fallback={<p className="p-3 text-sm text-muted-foreground" role="status"><Pending>Loading viewer…</Pending></p>}>
+    <Suspense fallback={<Feedback state="pending" className="p-3">Loading viewer…</Feedback>}>
       <ZoomableImage src={src} label={label} kind={kind} onError={onError} />
     </Suspense>
   </>;

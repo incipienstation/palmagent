@@ -1,5 +1,6 @@
 import { Fingerprint, Link, LogIn, LogOut, Monitor, Smartphone, Tablet } from "lucide-react";
-import { Pending, Spinner } from "@/components/ui/spinner";
+import { Feedback } from "@/design-system/patterns/Feedback";
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { compactActivityTime } from "../format";
@@ -114,7 +115,7 @@ export function SecuritySettings() {
     {!(github && passkeys?.length === 0) &&
       <SettingsGroup label="Passkeys">
         <SettingsCard>
-          {!passkeys && !error && <p role="status" className="py-3"><Pending>Loading passkeys…</Pending></p>}
+          {!passkeys && !error && <Feedback state="pending" className="block py-3">Loading passkeys…</Feedback>}
           {passkeys?.map(passkey => <div key={passkey.credentialId}>
             <SettingsField icon={Fingerprint}>
               <FieldContent>
@@ -141,7 +142,7 @@ export function SecuritySettings() {
     }
     <SettingsGroup label="Devices">
       <SettingsCard divided>
-        {!devices && !error && <p role="status" className="py-3"><Pending>Loading devices…</Pending></p>}
+        {!devices && !error && <Feedback state="pending" className="block py-3">Loading devices…</Feedback>}
         {devices?.map(device => {
           const icon = /^(Android|iPhone)/.test(device.label) ? Smartphone : device.label.startsWith("iPad") ? Tablet : Monitor;
           const signedIn = new Date(device.createdAt).toLocaleString();
@@ -164,8 +165,8 @@ export function SecuritySettings() {
       </SettingsCard>
       {github && passkeys?.length === 0 && <p className="px-3 text-sm text-muted-foreground">To sign out all devices, run <code>palmagent auth logout-all</code> on the installation host.</p>}
     </SettingsGroup>
-    {busy && !confirmation && <p role="status" className="text-sm"><Pending>Waiting for passkey verification…</Pending></p>}
-    {error && !confirmation && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {busy && !confirmation && <Feedback state="pending" className="block text-sm">Waiting for passkey verification…</Feedback>}
+    {error && !confirmation && <Feedback state="error">{error}</Feedback>}
     <ConfirmDialog open={!!confirmation} onOpenChange={open => { if (!open && !busy) setConfirmation(undefined); }}
       returnFocus={() => confirmationTrigger.current?.isConnected ? confirmationTrigger.current : panel.current}
       title={confirmation?.action === "remove-passkey" ? "Remove this passkey?" : selected ? `Sign out ${selected.label}?` : "Sign out all other devices?"}
@@ -175,7 +176,7 @@ export function SecuritySettings() {
             {" "}Running tasks continue.</>}
       confirm={<>{busy && <Spinner />}Verify and continue</>}
       destructive busy={busy} onConfirm={event => { event.preventDefault(); void run(confirm); }}>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <Feedback state="error">{error}</Feedback>}
     </ConfirmDialog>
   </SettingsPanel>;
 }

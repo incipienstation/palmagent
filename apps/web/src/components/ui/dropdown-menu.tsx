@@ -4,7 +4,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { Check } from "lucide-react";
 
 import { ScrollArea } from "./scroll-area";
-import { controlSize, elevation, motion, radius, typeStyle } from "@/design-system/tokens/foundations";
+import { controlSize, elevation, radius, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
 // Default to NON-modal. Radix's modal default (`modal={true}`) locks the page by
@@ -45,8 +45,8 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          "nested-surface", elevation.overlay, motion.reveal,
-          "z-(--pds-layer-portal) flex max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[10rem] flex-col overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          "nested-surface", elevation.overlay,
+          "z-(--pds-layer-portal) flex max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[10rem] flex-col overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 pds-reveal",
           className,
         )}
         {...props}

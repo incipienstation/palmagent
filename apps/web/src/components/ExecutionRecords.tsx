@@ -1,9 +1,9 @@
-import { Pending, Spinner } from "@/components/ui/spinner";
+import { Feedback } from "@/design-system/patterns/Feedback";
+import { Spinner } from "@/components/ui/spinner";
 import { type RefObject } from "react";
 import type { ExecutionRecord } from "@palmagent/shared";
 import { useUpdateState } from "../update-state";
 import { useExecutionRecords, useExecutionRecordContent } from "../hooks/useExecutionRecords";
-import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
 import { Activity as ActivityRow } from "@/design-system/product/Activity";
@@ -26,8 +26,8 @@ function Records({ taskId }: { taskId: string }) {
   const records = new Map(query.data?.pages.flatMap(page => page.records).map(record => [record.key, record]));
   return <div className="flex min-w-0 flex-col gap-3">
     <Button variant="outline" size="sm" className="self-start" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh records</Button>
-    {query.isPending && <p role="status"><Pending>Loading execution records…</Pending></p>}
-    {query.isError && <Alert variant="destructive" className="flex flex-col items-start gap-2"><p>Couldn’t load execution records.</p><Button variant="outline" size="sm" onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch())}>Retry</Button></Alert>}
+    {query.isPending && <Feedback state="pending">Loading execution records…</Feedback>}
+    {query.isError && <Feedback state="error" retry={{ busy: query.isFetching, onRetry: () => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch()) }}>Couldn’t load execution records.</Feedback>}
     {!query.isPending && !query.isError && !records.size && <p>No execution records yet.</p>}
     <Trace>{[...records.values()].sort((a, b) => b.key - a.key).map(record => <ActivityRow key={record.key} kind="record"
       title={`#${record.key} · ${record.kind}`} label={`Record ${record.key}: ${record.kind}`} open={expanded.has(record.key)} onOpenChange={next => {
@@ -44,8 +44,8 @@ function RecordBody({ taskId, record }: { taskId: string; record: ExecutionRecor
   const body = record.body ?? query.data?.pages.map(page => page.chunk).join("");
   return <>
     {body !== undefined && <pre className="min-w-0 whitespace-pre-wrap break-words font-mono text-xs text-foreground [overflow-wrap:anywhere]">{body}</pre>}
-    {record.body === undefined && query.isPending && <p role="status"><Pending>Loading record…</Pending></p>}
-    {query.isError && <Alert variant="destructive" className="flex flex-col items-start gap-2"><p>Couldn’t load this record. Refresh records if it changed.</p><Button variant="outline" size="sm" onClick={() => void query.refetch()}>Retry</Button></Alert>}
+    {record.body === undefined && query.isPending && <Feedback state="pending">Loading record…</Feedback>}
+    {query.isError && <Feedback state="error" retry={{ busy: query.isFetching, onRetry: () => void query.refetch() }}>Couldn’t load this record. Refresh records if it changed.</Feedback>}
     {query.hasNextPage && <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>{query.isFetchingNextPage && <Spinner />}Load more record content</Button>}
   </>;
 }
