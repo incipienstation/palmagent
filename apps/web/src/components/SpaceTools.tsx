@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from "react";
 import type { Repo, TaskState, TaskStatus } from "@palmagent/shared";
-import { MoreHorizontal, Settings, SlidersHorizontal, Terminal, Trash2, X } from "lucide-react";
+import { MoreHorizontal, Settings, Terminal, Trash2 } from "lucide-react";
 import { navigate } from "../router";
 import { navigationHash } from "../navigation";
 import { removeRepo, useRepoMutations } from "../repo-mutations";
@@ -11,10 +11,10 @@ import { RemoveSpaceDialog } from "./RemoveSpaceDialog";
 import { Pending } from "./ui/spinner";
 import { spacePath, taskDirectoryFor } from "../space-context";
 import { statusLabel } from "../lib/status";
-import { Badge } from "./ui/badge";
-import { Button, IconButton } from "./ui/button";
-import { Drawer, DrawerBody, DrawerContent, DrawerFooter, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "./ui/drawer";
-import { Field, FieldGroup, FieldLabel } from "./ui/field";
+import { FilterChips, FilterPanel, type ActiveFilter } from "@/design-system/patterns/FilterPanel";
+import { IconButton } from "./ui/button";
+import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "./ui/drawer";
+import { Field, FieldLabel } from "./ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 export type TaskFilter = TaskStatus | "local" | "all";
@@ -41,62 +41,39 @@ export function taskFilterDirectories(repo: Repo | undefined, repos: Map<string,
   return directories;
 }
 
-export function TaskFilters({ trigger, repo, directories, directory, onDirectoryChange, status, onStatusChange }: TaskFilterProps) {
-  const [open, setOpen] = useState(false);
-  const close = useRef<HTMLButtonElement>(null);
-  const activeCount = Number(status !== "all") + Number(!!repo && directory !== "all");
-  return <Drawer open={open} onOpenChange={setOpen}>
-    <DrawerTrigger asChild>
-      <IconButton ref={trigger} variant={activeCount ? "secondary" : "ghost"} className="relative"
-        title="Filters" aria-label={activeCount ? `Filters, ${activeCount} active` : "Filters"}>
-        <SlidersHorizontal />
-        {activeCount > 0 && <Badge className="absolute -top-0.5 -right-0.5 size-4 p-0" aria-hidden="true">{activeCount}</Badge>}
-      </IconButton>
-    </DrawerTrigger>
-    <DrawerContent onOpenAutoFocus={event => { event.preventDefault(); close.current?.focus(); }}>
-      <DrawerHeader><DrawerTitle closeRef={close} closeLabel="Close filters">Task filters</DrawerTitle>
-        <DrawerDescription>{repo ? `Tasks in ${repo.name}. Worktree filters only change this list.` : "Tasks across all your Spaces."}</DrawerDescription>
-      </DrawerHeader>
-      <DrawerBody><FieldGroup>
-        <Field><FieldLabel htmlFor="space-status-filter">Status</FieldLabel>
-          <Select value={status} onValueChange={value => onStatusChange(value as TaskFilter)}>
-            <SelectTrigger id="space-status-filter"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>
-              <SelectItem value="all">All statuses</SelectItem>
-              {statuses.map(value => <SelectItem key={value} value={value}>{statusLabel(value)}</SelectItem>)}
-              <SelectItem value="local">Local sessions</SelectItem>
-            </SelectGroup></SelectContent>
-          </Select>
-        </Field>
-        {repo && <Field><FieldLabel htmlFor="space-worktree-filter">Worktree</FieldLabel>
-          <Select value={directory} onValueChange={onDirectoryChange}>
-            <SelectTrigger id="space-worktree-filter" className="min-w-0"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>
-              <SelectItem value="all">All Worktrees</SelectItem>
-              {[...directories].map(([path, label]) => <SelectItem key={path} value={path}>{label}</SelectItem>)}
-            </SelectGroup></SelectContent>
-          </Select>
-        </Field>}
-      </FieldGroup></DrawerBody>
-      <DrawerFooter>
-        {activeCount > 0 && <Button variant="ghost" onClick={() => { onStatusChange("all"); onDirectoryChange("all"); close.current?.focus(); }}>Clear all filters</Button>}
-        <Button onClick={() => setOpen(false)}>Done</Button>
-      </DrawerFooter>
-    </DrawerContent>
-  </Drawer>;
+function activeFilters({ repo, directories, directory, onDirectoryChange, status, onStatusChange }: TaskFilterProps) {
+  const filters: ActiveFilter[] = [];
+  if (status !== "all") filters.push({ name: "status", label: status === "local" ? "Local sessions" : statusLabel(status), clear: () => onStatusChange("all") });
+  if (repo && directory !== "all") filters.push({ name: "Worktree", label: `Worktree: ${directories.get(directory)}`, clear: () => onDirectoryChange("all") });
+  return filters;
 }
 
-export function TaskFilterChips({ trigger, repo, directories, directory, onDirectoryChange, status, onStatusChange }: TaskFilterProps) {
-  const hasDirectory = !!repo && directory !== "all";
-  if (!hasDirectory && status === "all") return null;
-  const clearChip = (clear: () => void) => { clear(); trigger.current?.focus(); };
-  return <div className="flex min-w-0 flex-wrap items-center gap-2">
-    {status !== "all" && <Button variant="secondary" shape="pill" className="min-w-0 max-w-full" onClick={() => clearChip(() => onStatusChange("all"))} aria-label="Clear status filter">
-      <span className="truncate">{status === "local" ? "Local sessions" : statusLabel(status)}</span><X data-icon="inline-end" />
-    </Button>}
-    {hasDirectory && <Button variant="secondary" shape="pill" className="min-w-0 max-w-full" onClick={() => clearChip(() => onDirectoryChange("all"))} aria-label="Clear Worktree filter">
-      <span className="truncate">Worktree: {directories.get(directory)}</span><X data-icon="inline-end" />
-    </Button>}
-    {hasDirectory && status !== "all" && <Button variant="ghost" shape="pill" onClick={() => clearChip(() => { onStatusChange("all"); onDirectoryChange("all"); })}>Clear all filters</Button>}
-  </div>;
+export function TaskFilters(props: TaskFilterProps) {
+  const { trigger, repo, directories, directory, onDirectoryChange, status, onStatusChange } = props;
+  return <FilterPanel trigger={trigger} filters={activeFilters(props)} title="Task filters"
+    description={repo ? `Tasks in ${repo.name}. Worktree filters only change this list.` : "Tasks across all your Spaces."}>
+    <Field><FieldLabel htmlFor="space-status-filter">Status</FieldLabel>
+      <Select value={status} onValueChange={value => onStatusChange(value as TaskFilter)}>
+        <SelectTrigger id="space-status-filter"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>
+          <SelectItem value="all">All statuses</SelectItem>
+          {statuses.map(value => <SelectItem key={value} value={value}>{statusLabel(value)}</SelectItem>)}
+          <SelectItem value="local">Local sessions</SelectItem>
+        </SelectGroup></SelectContent>
+      </Select>
+    </Field>
+    {repo && <Field><FieldLabel htmlFor="space-worktree-filter">Worktree</FieldLabel>
+      <Select value={directory} onValueChange={onDirectoryChange}>
+        <SelectTrigger id="space-worktree-filter" className="min-w-0"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>
+          <SelectItem value="all">All Worktrees</SelectItem>
+          {[...directories].map(([path, label]) => <SelectItem key={path} value={path}>{label}</SelectItem>)}
+        </SelectGroup></SelectContent>
+      </Select>
+    </Field>}
+  </FilterPanel>;
+}
+
+export function TaskFilterChips(props: TaskFilterProps) {
+  return <FilterChips filters={activeFilters(props)} trigger={props.trigger} />;
 }
 
 export function SpaceDetails({ repo }: { repo: Repo }) {

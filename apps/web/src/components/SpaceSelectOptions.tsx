@@ -9,7 +9,7 @@ export function SpaceSelectOptions({ repos, options = repos.values(), showBaseRe
 }) {
   return Array.from(options, repo => {
     const qualifier = spaceQualifier(repo, repos);
-    return <SelectItem key={repo.id} value={repo.id}>
+    return <SelectItem key={repo.id} value={repo.id} textValue={[repo.name, qualifier].filter(Boolean).join(" · ")}>
       {repo.name}{qualifier && <span className="text-muted-foreground"> · {qualifier}</span>}
       {showBaseRef && <span className="text-muted-foreground"> ({repo.vcs === "none" ? "folder" : repo.defaultBaseRef})</span>}
     </SelectItem>;

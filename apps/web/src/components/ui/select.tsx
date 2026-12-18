@@ -1,3 +1,4 @@
+import { ItemContent } from "@/design-system/primitives/Item";
 import { control, singleLineField } from "@/design-system/controls";
 import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
 import * as React from "react";
@@ -112,18 +113,9 @@ function SelectItem({
           <Check className="size-4 text-primary" />
         </SelectPrimitive.ItemIndicator>
       </span>
-      {description ? (
-        // Rich row: only the ItemText (the label) is mirrored into the trigger, so
-        // the trigger stays compact; the description sits beside it (dropdown only).
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-          <span id={descriptionId} className="text-xs leading-snug whitespace-normal text-muted-foreground">
-            {description}
-          </span>
-        </span>
-      ) : (
-        <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      )}
+      {/* Only the native ItemText is mirrored into the trigger. */}
+      <ItemContent label={<SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>}
+        description={description && <span id={descriptionId}>{description}</span>} />
     </SelectPrimitive.Item>
   );
 }

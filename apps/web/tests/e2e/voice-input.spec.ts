@@ -238,7 +238,7 @@ test("dictation asks before microphone access and remembers the selected profile
   await expect(picker).toBeVisible();
   expect(await page.evaluate(() => (window as any).voiceTest.requested)).toBe(0);
   const first = page.waitForRequest("**/api/voice");
-  await picker.getByRole("button", { name: "Work" }).click();
+  await picker.getByRole("option", { name: "Work" }).click();
   expect((await first).postDataJSON().context).toEqual({ taskId: "t-idle-rich", voiceAccountId: "work" });
   await page.getByRole("button", { name: "Cancel voice input" }).click();
   await page.goto("/#/task/t-idle-interrupted");

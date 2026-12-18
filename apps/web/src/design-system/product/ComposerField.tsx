@@ -37,7 +37,7 @@ export function ComposerField({ layout, input, leading, actions, children, ...su
     <ComposerInput {...input} expanded={layout.expanded} />
     {children}
     {leading && <InputGroupAddon align="inline-start" className="composer-toolbar order-2 shrink-0">{leading}</InputGroupAddon>}
-    <InputGroupAddon align="inline-end" className={cn("composer-toolbar composer-actions min-w-0 justify-end gap-1", leading ? "flex-1" : "basis-full")}>
+    <InputGroupAddon align="inline-end" className={cn("composer-toolbar composer-actions min-w-0 justify-end gap-1", leading ? "flex-1 @container/commands" : "basis-full")}>
       {actions}
     </InputGroupAddon>
   </ComposerSurface>;
