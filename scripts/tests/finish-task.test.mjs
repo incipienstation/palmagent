@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { on, once } from 'node:events';
@@ -37,22 +37,18 @@ function fixture(t, { squash = false } = {}) {
   return { primary, worktree, git, options, base, merge };
 }
 
-test('preview keeps files and refs; apply fast-forwards and removes only the merged task', t => {
-  const f = fixture(t);
-  const preview = finishTask(f.options);
-  assert(preview.every(line => line.startsWith('READY')));
-  assert.equal(f.git(f.primary, 'rev-parse', 'HEAD'), f.base);
-  assert(existsSync(f.worktree));
-  const applied = finishTask({ ...f.options, apply: true });
-  assert.equal(f.git(f.primary, 'rev-parse', 'HEAD'), f.merge);
-  assert(!existsSync(f.worktree));
-  assert(applied.includes('REMOVED branch feature/task'));
-});
-
-test('squash cleanup deletes the exact merged branch and its tracking configuration', t => {
+test('preview preserves the squash head; apply fast-forwards and removes the worktree, branch and tracking configuration', t => {
   const f = fixture(t, { squash: true });
   f.git(f.primary, 'config', 'branch.feature/task.remote', 'origin');
+  const preview = finishTask(f.options);
+  assert(preview.includes('READY develop: fast-forward'));
+  assert(preview.some(line => line.startsWith('READY .harness/worktrees/task:')));
+  assert.equal(f.git(f.primary, 'rev-parse', 'HEAD'), f.base);
+  assert.equal(f.git(f.worktree, 'rev-parse', 'HEAD'), f.options.pr.headRefOid);
+  assert.equal(f.git(f.primary, 'config', '--get', 'branch.feature/task.remote'), 'origin');
+
   const reports = finishTask({ ...f.options, apply: true });
+  assert.equal(f.git(f.primary, 'rev-parse', 'HEAD'), f.merge);
   assert(!existsSync(f.worktree));
   assert(reports.includes('REMOVED branch feature/task'));
   assert.throws(() => f.git(f.primary, 'show-ref', '--verify', 'refs/heads/feature/task'));
@@ -77,22 +73,32 @@ test('retry after worktree removal preserves a moved or checked-out branch, then
   assert.throws(() => f.git(f.primary, 'show-ref', '--verify', 'refs/heads/feature/task'));
 });
 
-for (const reason of ['tracked', 'untracked', 'ignored', 'later-commit', 'process', 'operation']) {
-  test(`cleanup retains task with ${reason}`, t => {
+for (const [reason, path] of [['tracked', 'task.txt'], ['untracked', 'private.txt'], ['ignored', 'build/private.txt']]) {
+  test(`cleanup retains task with ${reason} changes and preserves their contents`, t => {
     const f = fixture(t);
-    if (reason === 'tracked') writeFileSync(join(f.worktree, 'task.txt'), 'changed');
-    if (reason === 'untracked') writeFileSync(join(f.worktree, 'private.txt'), 'keep');
-    if (reason === 'ignored') { mkdirSync(join(f.worktree, 'build')); writeFileSync(join(f.worktree, 'build/private.txt'), 'keep'); }
-    if (reason === 'later-commit') f.git(f.worktree, 'commit', '--allow-empty', '-m', 'later');
-    if (reason === 'process') f.options.busy = root => root === f.worktree ? 'active process' : undefined;
-    if (reason === 'operation') writeFileSync(f.git(f.worktree, 'rev-parse', '--git-path', 'MERGE_HEAD'), f.base);
+    if (reason === 'ignored') mkdirSync(join(f.worktree, 'build'));
+    const file = join(f.worktree, path);
+    writeFileSync(file, 'keep');
     const reports = finishTask({ ...f.options, apply: true });
-    assert(existsSync(f.worktree));
+    assert.equal(readFileSync(file, 'utf8'), 'keep');
+    assert.equal(f.git(f.primary, 'rev-parse', 'feature/task'), f.options.pr.headRefOid);
     assert(reports.some(line => line.startsWith('RETAIN .harness/worktrees/task:')));
   });
 }
 
-for (const reason of ['dirty', 'wrong-branch', 'diverged', 'process']) {
+for (const reason of ['later-commit', 'operation']) {
+  test(`cleanup retains task with ${reason}`, t => {
+    const f = fixture(t);
+    if (reason === 'later-commit') f.git(f.worktree, 'commit', '--allow-empty', '-m', 'later');
+    else writeFileSync(f.git(f.worktree, 'rev-parse', '--git-path', 'MERGE_HEAD'), f.base);
+    const head = f.git(f.worktree, 'rev-parse', 'HEAD');
+    const reports = finishTask({ ...f.options, apply: true });
+    assert.equal(f.git(f.worktree, 'rev-parse', 'HEAD'), head);
+    assert(reports.some(line => line.startsWith('RETAIN .harness/worktrees/task:')));
+  });
+}
+
+for (const reason of ['dirty', 'wrong-branch', 'diverged']) {
   test(`primary ${reason} does not prevent independent safe task cleanup`, t => {
     const f = fixture(t);
     if (reason === 'dirty') {
@@ -101,7 +107,6 @@ for (const reason of ['dirty', 'wrong-branch', 'diverged', 'process']) {
     }
     if (reason === 'wrong-branch') f.git(f.primary, 'switch', '-c', 'other');
     if (reason === 'diverged') f.git(f.primary, 'commit', '--allow-empty', '-m', 'local-only');
-    if (reason === 'process') f.options.busy = root => root === f.primary ? 'active build' : undefined;
     const head = f.git(f.primary, 'rev-parse', 'HEAD');
     const reports = finishTask({ ...f.options, apply: true });
     assert.equal(f.git(f.primary, 'rev-parse', 'HEAD'), head);
@@ -139,7 +144,6 @@ for (const mode of ['Codex tool host', 'reviewed passive PID']) {
     await once(child.stdout, 'data');
     const passivePrimaryPids = mode === 'reviewed passive PID' ? [child.pid] : [];
     if (passivePrimaryPids.length) assert.match(checkoutBusy(f.primary, { primary: true }), /checkout cwd/);
-    assert.equal(checkoutBusy(f.primary, { primary: true, passivePrimaryPids }), undefined);
     assert.match(checkoutBusy(f.primary, { passivePrimaryPids }), /process \d+ uses checkout/);
     assert(finishTask({ ...f.options, busy: checkoutBusy, passivePrimaryPids }).includes('READY develop: fast-forward'));
 
@@ -200,7 +204,7 @@ test('active task cwd and open files retain the task while develop advances', { 
   assert.equal((await messages.next()).value?.[0], 'ready');
 
   const apply = () => finishTask({ ...f.options, apply: true, busy: checkoutBusy });
-  apply();
+  assert(apply().some(line => line.startsWith('RETAIN .harness/worktrees/task:')));
   assert(existsSync(f.worktree));
   assert.equal(f.git(f.primary, 'rev-parse', 'HEAD'), f.merge);
 

@@ -121,13 +121,17 @@ test('check selection deduplicates metadata, scope tests, and shared PWA builds'
   const steps = verificationSteps({ scope: full, base: 'a'.repeat(40), head: 'b'.repeat(40) }, { extended: true });
   assert.equal(new Set(steps.map(step => step.id)).size, steps.length);
   assert.equal(steps.filter(step => step.args[0] === 'web:build').length, 1);
-  assert(steps.findIndex(step => step.id === 'web-build') < steps.findIndex(step => step.id === 'package-assemble'));
+  const build = steps.findIndex(step => step.args[0] === 'web:build');
+  assert(build < steps.findIndex(step => step.args[0] === 'pkg:assemble'));
   assert(steps.some(step => step.args[0] === 'web:verify:built'));
   assert(!steps.some(step => step.id === 'scope-tests')); // Included by pkg:check.
   assert(!steps.some(step => step.args[0] === 'verify' || step.args[0] === 'web:verify'));
   assert.equal(steps.filter(step => step.args.includes('scripts/check-release.mjs') && !step.args.includes('--artifact')).length, 1);
-  assert(steps.filter(step => step.id.startsWith('package-')).every(step =>
-    step.env.PKG_PUBLISHABLE === '1' && step.env.EXPECT_PUBLISHABLE === '1'));
+  for (const id of ['package-assemble', 'package-release', 'package-smoke']) {
+    const step = steps.find(step => step.id === id);
+    assert.equal(step?.env?.PKG_PUBLISHABLE, '1', id);
+    assert.equal(step?.env?.EXPECT_PUBLISHABLE, '1', id);
+  }
 });
 
 test('type and tooling selection remain independent in local verification', () => {
@@ -140,40 +144,43 @@ test('type and tooling selection remain independent in local verification', () =
   }
 });
 
-test('runner stops at failure, preserves private logs, and does not echo child output', async t => {
-  const { cwd } = fixture(t), messages = [];
-  const report = value => {
-    messages.push(value);
-    if (value.startsWith('Logs: ')) t.after(() => rmSync(value.slice(6), { recursive: true, force: true }));
+function verificationLog(t) {
+  const messages = [];
+  const report = message => {
+    messages.push(message);
+    if (message.startsWith('Logs: ')) t.after(() => rmSync(message.slice(6), { recursive: true, force: true }));
   };
+  const logDirectory = () => messages.findLast(message => message.startsWith('Logs: ')).slice(6);
+  return { messages, report, logDirectory };
+}
+
+const unexpectedStep = { id: 'unexpected', command: process.execPath, args: ['-e', 'require("node:fs").writeFileSync("unexpected", "ran")'] };
+
+test('runner stops at failure, preserves private logs, and does not echo child output', async t => {
+  const { cwd } = fixture(t);
+  const { messages, report, logDirectory } = verificationLog(t);
   const steps = [
     { id: 'first', command: process.execPath, args: ['-e', 'console.log("child-output"); process.exit(7)'] },
-    { id: 'later', command: process.execPath, args: ['-e', 'require("node:fs").writeFileSync("unexpected", "ran")'] },
+    unexpectedStep,
   ];
   assert.equal(await runVerification(steps, { cwd, report }), 7);
   assert(!existsSync(join(cwd, 'unexpected')));
   assert(!messages.join('\n').includes('child-output'));
-  const logs = messages.find(value => value.startsWith('Logs: ')).slice(6);
+  const logs = logDirectory();
   assert.match(readFileSync(join(logs, 'first.log'), 'utf8'), /child-output/);
   assert.equal(statSync(join(logs, 'first.log')).mode & 0o777, 0o600);
   assert.equal(statSync(logs).mode & 0o777, 0o700);
 });
 
-test('runner completes source and package steps without repository secrets', async t => {
-  const { cwd } = fixture(t), messages = [];
-  const report = value => {
-    messages.push(value);
-    if (value.startsWith('Logs: ')) t.after(() => rmSync(value.slice(6), { recursive: true, force: true }));
-  };
-  const step = { id: 'source', command: process.execPath, args: ['-e', 'process.exit(0)'] };
+test('runner passes publication flags to package commands and fails on missing executables', async t => {
+  const { cwd } = fixture(t);
+  const { report } = verificationLog(t);
   const packageEnv = verificationSteps({ scope: full }, { extended: true }).find(step => step.id === 'package-assemble').env;
-  assert.equal(await runVerification([step, {
-    ...step, id: 'package', env: packageEnv,
-    args: ['-e', 'if (process.env.PKG_PUBLISHABLE !== "1" || process.env.EXPECT_PUBLISHABLE !== "1") process.exit(9)'],
-  }], { cwd, report, env: {} }), 0);
-  assert(messages.some(value => value.startsWith('PASS source')));
-  assert(messages.some(value => value.startsWith('PASS package')));
-  assert.equal(await runVerification([{ ...step, command: join(cwd, 'missing-executable') }], { cwd, report }), 1);
+  const probe = `require('node:fs').writeFileSync('flags', [process.env.PKG_PUBLISHABLE, process.env.EXPECT_PUBLISHABLE].join(','))`;
+  assert.equal(await runVerification([{ id: 'package', command: process.execPath, env: packageEnv, args: ['-e', probe] }],
+    { cwd, report, env: {} }), 0);
+  assert.equal(readFileSync(join(cwd, 'flags'), 'utf8'), '1,1');
+  assert.equal(await runVerification([{ id: 'missing', command: join(cwd, 'missing-executable'), args: [] }], { cwd, report }), 1);
 });
 
 test('CLI rejects unknown options without starting verification', () => {
@@ -232,7 +239,7 @@ for (const [signal, expected] of [['SIGINT', 130], ['SIGTERM', 143], ['timeout',
       write('.nvmrc', `${process.versions.node}\n`);
       const steps = [
         { id: 'hung', command: process.execPath, args: ['-e', hangingTree] },
-        { id: 'later', command: process.execPath, args: ['-e', 'require("node:fs").writeFileSync("unexpected", "ran")'] },
+        unexpectedStep,
       ];
       write('scripts/lib/local-verification.mjs', `
         export { runVerification, requireVerificationNode } from ${JSON.stringify(pathToFileURL(resolve('scripts/lib/local-verification.mjs')).href)};
@@ -260,12 +267,10 @@ for (const [signal, expected] of [['SIGINT', 130], ['SIGTERM', 143], ['timeout',
 }
 
 test('an already cancelled run starts no checks', async t => {
-  const { cwd } = fixture(t), messages = [], controller = new AbortController();
-  controller.abort('SIGTERM');
-  assert.equal(await runVerification([{ id: 'never', command: process.execPath, args: ['-e', 'process.exit(0)'] }],
-    { cwd, signal: controller.signal, report: value => messages.push(value) }), 143);
-  assert(!messages.includes('RUN never'));
-  rmSync(messages.find(line => line.startsWith('Logs: ')).slice(6), { recursive: true, force: true });
+  const { cwd } = fixture(t);
+  const { report } = verificationLog(t);
+  assert.equal(await runVerification([unexpectedStep], { cwd, signal: AbortSignal.abort('SIGTERM'), report }), 143);
+  assert(!existsSync(join(cwd, 'unexpected')));
 });
 
 function retryFixture(t) {
@@ -273,117 +278,101 @@ function retryFixture(t) {
   f.write('.gitignore', 'build/\nnode_modules/\n.env\n');
   f.git('add', '.'); f.git('commit', '-m', 'ignore outputs');
   const context = localScope(f.cwd, f.git('rev-parse', 'HEAD'));
-  const messages = [];
-  const report = message => {
-    messages.push(message);
-    if (message.startsWith('Logs: ')) t.after(() => rmSync(message.slice(6), { recursive: true, force: true }));
-  };
-  const step = (id, code = '') => ({ id, command: process.execPath, args: ['-e', code] });
+  const { messages, report, logDirectory } = verificationLog(t);
+  // Only a child that actually runs can record its invocation. Keep it outside the source inputs.
+  const step = (id, code = '') => ({ id, command: process.execPath, args: ['-e',
+    `require('node:fs').appendFileSync('build/runs', process.argv[1] + '\\n'); ${code}`, id] });
+  const steps = [step('source')];
   const options = { cwd: f.cwd, context, report, env: { PATH: process.env.PATH } };
-  const logDirectory = () => messages.findLast(message => message.startsWith('Logs: ')).slice(6);
-  return { ...f, context, messages, step, options, logDirectory };
+  const run = async ({ resume, status = 0 } = {}) => {
+    messages.length = 0;
+    f.write('build/runs', '');
+    assert.equal(await runVerification(steps, { ...options, resume }), status);
+    return readFileSync(join(f.cwd, 'build/runs'), 'utf8').split('\n').filter(Boolean);
+  };
+  const start = async () => {
+    assert.deepEqual(await run(), ['source']);
+    return logDirectory();
+  };
+  return { ...f, step, steps, options, run, start, logDirectory, messages };
 }
 
 test('resume reuses passed source checks but retries failures and recreates artifacts', async t => {
   const f = retryFixture(t);
-  const steps = [f.step('source'), f.step('web-build'), f.step('package-smoke', `
+  f.steps.push(f.step('web-build'), f.step('web-tests'), f.step('package-assemble'), f.step('package-smoke', `
     const fs = require('node:fs');
-    if (!fs.existsSync('build/retry')) { fs.mkdirSync('build', {recursive:true}); fs.writeFileSync('build/retry', '1'); process.exit(7); }
-  `)];
-  assert.equal(await runVerification(steps, f.options), 7);
-  const resume = f.logDirectory();
-  assert.deepEqual(JSON.parse(readFileSync(join(resume, 'evidence.json'))).passed, ['source', 'web-build']);
-  f.messages.length = 0;
-  assert.equal(await runVerification(steps, { ...f.options, resume }), 0);
+    if (!fs.existsSync('build/retry')) { fs.writeFileSync('build/retry', '1'); process.exit(7); }
+  `));
+  const artifacts = ['web-build', 'web-tests', 'package-assemble', 'package-smoke'];
+  assert.deepEqual(await f.run({ status: 7 }), ['source', ...artifacts]);
+  assert.deepEqual(await f.run({ resume: f.logDirectory() }), artifacts);
   assert(f.messages.includes('REUSE source'));
   assert(f.messages.includes('RUN web-build'));
-  assert(f.messages.includes('RUN package-smoke'));
 });
 
 for (const change of ['source', 'staged', 'untracked', 'base', 'head', 'ignored-env', 'command']) {
   test(`resume invalidates prior successes after changed ${change}`, async t => {
     const f = retryFixture(t);
-    const steps = [f.step('source')];
-    assert.equal(await runVerification(steps, f.options), 0);
-    const resume = f.logDirectory();
-    if (change === 'source') f.write('README.md', 'changed');
+    const resume = await f.start();
+    if (change === 'source') f.write('README.md', 'edit\n');
     if (change === 'staged') { f.write('README.md', 'staged'); f.git('add', '.'); f.write('README.md', 'base\n'); }
     if (change === 'untracked') f.write('new.txt', 'new');
-    if (change === 'base') f.options.context = { ...f.context, base: 'a'.repeat(40) };
+    if (change === 'base') f.options.context = { ...f.options.context, base: 'a'.repeat(40) };
     if (change === 'head') f.git('commit', '--allow-empty', '-m', 'new head');
     if (change === 'ignored-env') f.write('.env', 'TOKEN=secret-value');
-    if (change === 'command') steps[0] = f.step('source', 'void 0');
-    f.messages.length = 0;
-    assert.equal(await runVerification(steps, { ...f.options, resume }), 0);
-    assert(f.messages.includes('RUN source'));
-    assert(!f.messages.includes('REUSE source'));
+    if (change === 'command') f.steps[0] = f.step('source', 'void 0');
+    assert.deepEqual(await f.run({ resume }), ['source']);
     if (change === 'ignored-env') assert(!readFileSync(join(f.logDirectory(), 'evidence.json'), 'utf8').includes('secret-value'));
   });
 }
 
 test('missing or corrupt evidence runs fresh and in-run edits invalidate success', async t => {
   const f = retryFixture(t);
-  const steps = [f.step('source')];
+  const resume = join(f.cwd, 'build');
+  assert.deepEqual(await f.run({ resume }), ['source']);
   for (const receipt of ['not-json', JSON.stringify({ version: 1, passed: 'source' })]) {
     f.write('build/evidence.json', receipt);
-    f.messages.length = 0;
-    assert.equal(await runVerification(steps, { ...f.options, resume: join(f.cwd, 'build') }), 0);
-    assert(f.messages.includes('RUN source'));
+    assert.deepEqual(await f.run({ resume }), ['source']);
   }
-  assert.equal(await runVerification([f.step('edit', `require('node:fs').writeFileSync('README.md', 'edited')`)], f.options), 1);
-  assert.deepEqual(JSON.parse(readFileSync(join(f.logDirectory(), 'evidence.json'))).passed, []);
+
+  f.steps.push(f.step('edit', `require('node:fs').writeFileSync('README.md', 'edited')`));
+  assert.deepEqual(await f.run({ status: 1 }), ['source', 'edit']);
+  // Even after restoring the original inputs, the interrupted run cannot certify them.
+  f.write('README.md', 'base\n');
+  assert.deepEqual(await f.run({ resume: f.logDirectory(), status: 1 }), ['source', 'edit']);
 });
 
-
 test('resume ignores shell bookkeeping and reruns checks when the environment changes', async t => {
-  const f = retryFixture(t), steps = [f.step('source')];
-  f.options.env = { ...f.options.env, CODEX_TOOL_CALL_ID: 'first', _: 'first-command', SHLVL: '1', CHECK_INPUT: 'original' };
-  assert.equal(await runVerification(steps, f.options), 0);
-  const resume = f.logDirectory();
-  f.options.env = { ...f.options.env, CODEX_TOOL_CALL_ID: 'second', _: 'second-command', SHLVL: '2' };
-  f.messages.length = 0;
-  assert.equal(await runVerification(steps, { ...f.options, resume }), 0);
-  assert(f.messages.includes('REUSE source'));
-  f.options.env = { ...f.options.env, CHECK_INPUT: 'secret-value' };
-  f.messages.length = 0;
-  assert.equal(await runVerification(steps, { ...f.options, resume }), 0);
-  assert(f.messages.includes('RUN source'));
+  const f = retryFixture(t);
+  Object.assign(f.options.env, { CODEX_TOOL_CALL_ID: 'first', _: 'first-command', SHLVL: '1', CHECK_INPUT: 'original' });
+  const resume = await f.start();
+  Object.assign(f.options.env, { CODEX_TOOL_CALL_ID: 'second', _: 'second-command', SHLVL: '2' });
+  assert.deepEqual(await f.run({ resume }), []);
+  f.options.env.CHECK_INPUT = 'secret-value';
+  assert.deepEqual(await f.run({ resume }), ['source']);
   assert(!readFileSync(join(f.logDirectory(), 'evidence.json'), 'utf8').includes('secret-value'));
 });
 
-
 test('workspace dependency links do not fingerprint generated workspace output', async t => {
-  const f = retryFixture(t), steps = [f.step('source')];
+  const f = retryFixture(t);
   f.write('apps/example/package.json', '{"name":"example"}');
   f.write('apps/example/source.js', 'original');
   f.write('node_modules/.keep', '');
   symlinkSync(join(f.cwd, 'apps/example'), join(f.cwd, 'node_modules/example'));
-  assert.equal(await runVerification(steps, f.options), 0);
-  const resume = f.logDirectory();
+  const resume = await f.start();
   f.write('apps/example/build/generated.js', 'generated');
-  f.messages.length = 0;
-  assert.equal(await runVerification(steps, { ...f.options, resume }), 0);
-  assert(f.messages.includes('REUSE source'));
-  f.write('apps/example/source.js', 'changed');
-  f.messages.length = 0;
-  assert.equal(await runVerification(steps, { ...f.options, resume }), 0);
-  assert(f.messages.includes('RUN source'));
+  assert.deepEqual(await f.run({ resume }), []);
+  f.write('apps/example/source.js', 'modified');
+  assert.deepEqual(await f.run({ resume }), ['source']);
 });
 
-
 test('resume ignores hardlink churn and reruns checks when dependency bytes change', async t => {
-  const f = retryFixture(t), steps = [f.step('source')];
+  const f = retryFixture(t);
   f.write('node_modules/dependency.js', 'unchanged');
-  f.write('build/.keep', '');
-  assert.equal(await runVerification(steps, f.options), 0);
-  const resume = f.logDirectory();
+  const resume = await f.start();
   linkSync(join(f.cwd, 'node_modules/dependency.js'), join(f.cwd, 'build/another-install'));
   rmSync(join(f.cwd, 'build/another-install'));
-  f.messages.length = 0;
-  assert.equal(await runVerification(steps, { ...f.options, resume }), 0);
-  assert(f.messages.includes('REUSE source'));
+  assert.deepEqual(await f.run({ resume }), []);
   f.write('node_modules/dependency.js', 'different');
-  f.messages.length = 0;
-  assert.equal(await runVerification(steps, { ...f.options, resume }), 0);
-  assert(f.messages.includes('RUN source'));
+  assert.deepEqual(await f.run({ resume }), ['source']);
 });
