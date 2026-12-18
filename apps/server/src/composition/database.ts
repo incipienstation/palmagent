@@ -75,6 +75,7 @@ export class Db {
   readonly lastAssistantMessageId: SqliteTasks["lastAssistantMessageId"];
   readonly pinkyBackgroundReply: SqliteTasks["pinkyBackgroundReply"];
   readonly hasSessionImport: SqliteTasks["hasSessionImport"];
+  readonly searchPinkyMessages: SqliteTasks["searchPinkyMessages"];
   readonly savePinkyBinding: SqliteTasks["savePinkyBinding"];
   readonly registerPinkyToolRequest: SqliteTasks["registerPinkyToolRequest"];
   readonly pinkyRunSourceKey: SqliteTasks["pinkyRunSourceKey"];
@@ -202,6 +203,7 @@ export class Db {
     this.lastAssistantMessageId = tasks.lastAssistantMessageId.bind(tasks);
     this.pinkyBackgroundReply = tasks.pinkyBackgroundReply.bind(tasks);
     this.hasSessionImport = tasks.hasSessionImport.bind(tasks);
+    this.searchPinkyMessages = tasks.searchPinkyMessages.bind(tasks);
     this.savePinkyBinding = tasks.savePinkyBinding.bind(tasks);
     this.registerPinkyToolRequest = tasks.registerPinkyToolRequest.bind(tasks);
     this.pinkyRunSourceKey = tasks.pinkyRunSourceKey.bind(tasks);

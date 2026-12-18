@@ -30,6 +30,7 @@ export const CreateRepoSchema = z.object({ path: required, name: text.optional()
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
 const pinkyLanguage = z.enum(["en", "ko"]);
 export type PinkyLanguage = z.infer<typeof pinkyLanguage>;
+export const PinkySearchSchema = z.object({ query: z.string().trim().min(1).max(160) });
 export const PinkyBackgroundSchema = z.object({
   message: text.trim().min(1).max(1200).describe("Your brief acknowledgment describing the actual work and when you will follow up"),
 });
@@ -253,6 +254,7 @@ export interface PinkyWork {
   prompts: PinkyPrompt[];
 }
 export interface PinkyActivity {
+  earlierDecisionRoom?: string;
   review: boolean;
   jobs: PinkyWork[];
   foreground?: { runId: string; operation: import("./pinky-operation.js").PinkyOperation };

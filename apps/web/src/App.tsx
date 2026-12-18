@@ -61,15 +61,15 @@ function AppInner() {
         : route.name === "usage"
           ? "Agents"
           : route.name === "task"
-            ? active ? taskTitle(active) : route.pinky ? "Pinky" : "Task"
+            ? route.pinky ? "Pinky" : active ? taskTitle(active) : "Task"
             : route.name === "spaces" ? "Spaces" : route.name === "space" ? repos.get(route.repoId)?.name ?? "Space" : "Tasks";
   useDocumentTitle(pageTitle);
 
   const view = route.name === "terminals" ? <TerminalsView key={route.taskId ?? route.repoId ?? "all"} repoId={route.repoId} taskId={route.taskId} />
     : route.name === "routines" ? <RoutinesView />
     : route.name === "usage" ? <UsageView />
-    : route.name === "pinky" && !route.fresh ? <PinkyHome />
-    : route.name === "task" || route.name === "new" || route.name === "pinky" ? <TaskDetailView pinkyRoom={route.name === "pinky"} pinkyThread={route.name === "task" && route.pinky} pinkyProjects={route.name === "task" && route.pinky ? tasks : undefined} key={route.name !== "task" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
+    : route.name === "pinky" ? <PinkyHome />
+    : route.name === "task" || route.name === "new" ? <TaskDetailView pinkyThread={route.name === "task" && route.pinky} pinkyProjects={route.name === "task" && route.pinky ? tasks : undefined} key={route.name !== "task" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
     : route.name === "spaces" || route.name === "space" ? <SpacesView repoId={route.name === "space" ? route.repoId : undefined}
         all={route.name === "spaces" && route.all} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />
     : <InboxView sessionSearch={route.name === "inbox" && route.sessionSearch} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />;

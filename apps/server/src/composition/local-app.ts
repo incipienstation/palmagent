@@ -7,14 +7,14 @@ import type { RoutineUseCases } from "../modules/routines/api.js";
 import { routineRoutes } from "../modules/routines/adapters/inbound/http.js";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { DispatchSessionSchema, PinkyBackgroundSchema, PinkyRememberLanguageSchema, PinkyScheduleSchema } from "@palmagent/shared/requests";
+import { DispatchSessionSchema, PinkyBackgroundSchema, PinkySearchSchema, PinkyRememberLanguageSchema, PinkyScheduleSchema } from "@palmagent/shared/requests";
 import { jsonBody } from "../platform/http/input.js";
 import { handleError } from "../platform/http/errors.js";
 import type { TaskService } from "../modules/tasks/application/use-cases/task-service.js";
 
 // A separate app: never mount this capability on the browser's TCP listener.
 export function createSessionApp(service: Pick<TaskService, "dispatchSession">, terminals?: TerminalService, routines?: RoutineUseCases, view?: import("../modules/installation/api.js").ViewControl,
-  pinkyService?: (id: string) => Pick<TaskService, "schedulePinkyFromAgent" | "rememberPinkyLanguage" | "beginPinkyBackgroundWork">) {
+  pinkyService?: (id: string) => Pick<TaskService, "schedulePinkyFromAgent" | "rememberPinkyLanguage" | "recallPinkyMessages" | "beginPinkyBackgroundWork">) {
   const app = new Hono();
   app.onError(handleError);
   app.notFound((c) => c.json({ error: "not found" }, 404));
@@ -31,6 +31,11 @@ export function createSessionApp(service: Pick<TaskService, "dispatchSession">, 
     app.get("/routine-spaces", c => c.json(routines.context()));
   }
   if (pinkyService) {
+    app.post("/pinky/search", jsonBody(z.object({ taskId: z.string().min(1), runId: z.string().uuid(),
+      input: PinkySearchSchema.extend({ requestKey: z.number().int().positive() }) })), c => {
+      const { taskId, runId, input } = c.req.valid("json");
+      return c.json(pinkyService(taskId).recallPinkyMessages(taskId, runId, input));
+    });
     app.post("/pinky/background", jsonBody(z.object({ taskId: z.string().min(1), runId: z.string().uuid(), input: PinkyBackgroundSchema })), c => {
       const { taskId, runId, input } = c.req.valid("json");
       return c.json(pinkyService(taskId).beginPinkyBackgroundWork(taskId, runId, input));

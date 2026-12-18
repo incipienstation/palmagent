@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Send } from "lucide-react";
 import type { PinkyAction, QuestionAnswer, PinkyWork } from "@palmagent/shared";
 import { usePinkyActivity } from "../hooks/remote-operations";
+import { navigate } from "../router";
 import { usePinkyLanguage } from "../pinky-language";
 import { useUpdateState } from "../update-state";
 import { PinkyDecision } from "./PinkyDecision";
@@ -39,7 +40,7 @@ export function useActivityControls(room: string, enabled: boolean, running: boo
   }
   return { jobs, drafts, updateDraft, act, query,
     pending: (id?: string) => pending.some(input => input.type === "policy" ? id === undefined : input.id === id),
-    find: (id: string) => prompts.find(p => p.id === id), count: prompts.length,
+    find: (id: string) => prompts.find(p => p.id === id), count: prompts.length + (query.data?.earlierDecisionRoom ? 1 : 0),
     answer: (id: string, text: string) =>
       action.mutateAsync({ type: "answer", id, answers: [{ question: "", selected: [], notes: text }] }) };
 }
@@ -92,6 +93,7 @@ export function PinkyActivityTitle({ title, controls }: { title: string; control
   const ko = usePinkyLanguage() === "ko";
   const { count, jobs, query, act } = controls;
   const name = ko ? "작업 현황" : "Activity";
+  const earlier = query.data?.earlierDecisionRoom;
   return <Sheet onOpenChange={open => { if (open) void query.refetch(); }}>
     <SheetTrigger asChild>
       <button type="button" title={name} aria-label={title + " · " + name + (count ? " (" + count + ")" : "")}
@@ -106,7 +108,10 @@ export function PinkyActivityTitle({ title, controls }: { title: string; control
         {query.data && <SettingsSwitchRow id="pinky-review"
           label={ko ? "이 대화에서 새 작업 시작 전 승인받기" : "Ask before starting new work in this chat"}
           checked={query.data.review} disabled={controls.pending()} onCheckedChange={review => act({type: "policy", review})} />}
-        <ListState compact hasRows={!!jobs.length} loading={query.isPending} label={ko ? "작업 불러오는 중" : "Loading work"}
+        {earlier && <Button variant="outline" className="my-2" onClick={() => navigate("/pinky/" + encodeURIComponent(earlier))}>
+          {ko ? "이전 요청에 답하기" : "Answer earlier request"}
+        </Button>}
+        <ListState compact hasRows={!!jobs.length || !!earlier} loading={query.isPending} label={ko ? "작업 불러오는 중" : "Loading work"}
           error={query.isError && <LoadError label={ko ? "다시 시도" : "Try again"} busy={query.isFetching} onRetry={() => void query.refetch()}>
             {ko ? "작업을 불러올 수 없어요." : "Couldn’t load work."}
           </LoadError>}

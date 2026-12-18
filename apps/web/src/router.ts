@@ -13,7 +13,7 @@ export { navigate, goBack, goBackTo } from "./navigation";
 //   #/enroll/:token     passkey enrollment (host-CLI-minted link)
 export type Route =
   | { name: "inbox"; sessionSearch?: true }
-  | { name: "pinky"; fresh?: true }
+  | { name: "pinky" }
   | { name: "spaces"; all?: true }
   | { name: "space"; repoId: string }
   | { name: "terminals"; repoId?: string; taskId?: string }
@@ -30,7 +30,7 @@ function parse(hash: string): Route {
   if (path === "/" && window.matchMedia(desktopQuery).matches) return { name: "new" };
   if (path === "/tasks/search") return { name: "inbox", sessionSearch: true };
   if (path === "/tasks") return { name: "inbox" };
-  if (path === "/pinky/new") return { name: "pinky", fresh: true };
+  if (path === "/pinky/new") return { name: "pinky" };
   const pinky = /^\/pinky\/([^/]+)$/.exec(path);
   if (pinky) return { name: "task", id: decodeURIComponent(pinky[1]), pinky: true };
   if (path === "/pinky") return { name: "pinky" };

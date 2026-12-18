@@ -36,7 +36,7 @@ opens a new task composer. Select a chat in the sidebar to resume it, or choose
 
 Use **↑** and **↓** to move through a sidebar list and **Enter** to select a row.
 In **Tasks**, the compose button sits above the list or in the header when the sidebar
-is closed. In **Pinky**, open **⋯ → Conversation history → New conversation**.
+is closed. **Pinky** opens directly into your ongoing chat.
 
 Questions and approvals you can answer appear under **Needs you**. A pinned chat
 moves there temporarily and returns to its saved position once answered.
@@ -281,14 +281,15 @@ to following the conversation. Pinky’s controls follow your device’s languag
 project check-ins and reminder notices have Korean and English translations.
 
 Pinky opens your main chat and can send the first message. On mobile, leave the main
-chat using the bottom navigation. New and historical conversations have a Back button.
-If you open one from a direct link, Back returns to Pinky home. Reply there to discuss a
+chat using the bottom navigation. If you open an earlier conversation from a direct
+link, Back returns to Pinky home. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
 Pinky can answer a status question directly or take on work and tell you what it will do.
 When Pinky promises a follow-up, you can leave the chat. Its result appears in the
 chat, and devices with notifications enabled receive an alert. On installations with independent
 executions, a compatible application update keeps the running agent and its pending follow-up.
-For tool activity, open **⋯ → Conversation history → Task actions → Execution records**.
+Results from delegated work quote the request so you can keep talking about other topics.
+For tool activity, open **⋯ → Execution records**.
 When several tasks need a decision, a single check-in links up to three of them.
 Pinky spaces project suggestions at least an hour apart. Toggle **⋯ → Project check-ins**
 in your main chat to pause or resume suggestions for that room. Scheduled reminders still arrive.
@@ -348,11 +349,15 @@ this history leaves your draft and reply target unchanged.
 
 To switch during a Pinky conversation, open **⋯ → Coding agent & account**, select a provider and
 account, then choose **Switch for this chat**. The next turn starts a fresh provider session with recent
-chat text. The thread keeps its full history and reminders. Finish or stop any active turn and resolve
+chat text. Your messages and reminders stay in place. Finish or stop any active turn and resolve
 pending messages before switching.
 
-Open **⋯ → Conversation history** to return to **Main chat**, choose an earlier conversation,
-or start a new one. Pinky works across registered Spaces and can answer general questions
+To revisit a topic, ask Pinky about it or open **⋯ → Search messages**. A word or phrase
+finds up to 20 recent matches across Pinky, including earlier conversations. Reply to a match
+in the current chat or open the original conversation from an older result. Existing links
+and notifications still work. If an older request needs an answer, select **Pinky → Activity → Answer earlier request**.
+Pinky Brain can look up earlier messages when it needs context
+and ask a clarifying question if several requests fit. Pinky works across registered Spaces and can answer general questions
 with zero Spaces registered. Its chat history lives in Pinky.
 
 Tell Pinky what to remind you about and when. For example, ask “Remind me to review the draft on Sunday.”

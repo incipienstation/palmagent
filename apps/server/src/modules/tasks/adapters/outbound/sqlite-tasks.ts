@@ -10,7 +10,7 @@ import { initializeCompactHistory } from "./compact-history.js";
 import { initializeUsageRevision } from "./usage-revision.js";
 import { PrEvidence, type PrEvidenceState } from "./pr-evidence.js";
 import type { AgentEvent, AgentKind, AgentUsage, Permission, PermissionRequest, PinkyLanguage, PinkyReminder, PinkyReplyTarget, PrRef, PushSubscriptionJson, QuestionRequest, TaskState, TaskStatus } from "@palmagent/shared";
-import { deferActivityEventDetails, HISTORY_PAGE_EVENTS, makePrRef, readPinkyReply } from "@palmagent/shared";
+import { legacyPinkyCaption, type PinkyMessageMatch, type TranscriptRow, deferActivityEventDetails, HISTORY_PAGE_EVENTS, makePrRef, readPinkyReply } from "@palmagent/shared";
 import type { AttachmentRecord, EventRow, MessageState } from "../../domain/models.js";
 
 type TaskRow = {
@@ -749,6 +749,43 @@ conversationSteps(taskId: string, key: number, after?: number) { return this.con
 conversationStepDetails(taskId: string, key: number, step: number, after?: number) { return this.conversation.stepDetails(taskId, key, step, after); }
 executionRecords(taskId: string, before?: number) { return this.conversation.records(taskId, before); }
 executionRecordContent(taskId: string, key: number, version: string, offset: number) { return this.conversation.recordContent(taskId, key, version, offset); }
+// Search projected chat text only. Activity, tool arguments, attachment metadata and
+// hidden instructions in pre-migration prompts must never enter the search results.
+searchPinkyMessages(room: string, query: string, before = Number.MAX_SAFE_INTEGER) {
+    this.conversation.update(room);
+    const rows = this.db.prepare(`SELECT body_json FROM conversation_rows INDEXED BY conversation_visible
+      WHERE task_id=? AND seq<? AND wire_json IS NOT NULL AND json_extract(wire_json,'$.type')='message'
+      ORDER BY seq DESC`).pluck().iterate(room, before) as Iterable<string>;
+    const matches: PinkyMessageMatch[] = [];
+    const term = query.toLowerCase();
+    for (const raw of rows) {
+      const row = JSON.parse(raw) as TranscriptRow;
+      if (row.type !== "message") continue;
+      const item = row.item;
+      let text: string, ts: number, quote: string | undefined;
+      if (item.kind === "assistant_text") {
+        if (item.phase === "progress") continue;
+        text = item.text;
+        ts = item.ts ?? 0;
+        quote = item.replyTo?.text;
+      } else if (item.kind === "status") {
+        const p = item.event.payload as { subtype?: string; text?: string; replyTo?: unknown };
+        if (!["dispatch", "followup", "steer"].includes(p?.subtype ?? "") || typeof p.text !== "string") continue;
+        text = p.subtype === "dispatch" && !room.startsWith("p_") ? legacyPinkyCaption(p.text) : p.text;
+        ts = item.event.ts;
+        quote = readPinkyReply(p.replyTo)?.text;
+      } else continue;
+      const index = text.toLowerCase().indexOf(term);
+      if (index < 0) continue;
+      const start = Math.max(0, index - 100);
+      matches.push({ room, key: item.key, ts, role: item.kind === "assistant_text" ? "assistant" : "user",
+        text: (start ? "…" : "") + text.slice(start, start + 1200) + (text.length > start + 1200 ? "…" : ""),
+        quote: quote?.slice(0, 320) });
+      if (matches.length === 20) break;
+    }
+    return matches;
+  }
+
 prepareConversation(taskId: string): void { this.conversation.update(taskId); }
 conversationPage(taskId: string, before?: number) { return this.conversation.page(taskId, before); }
 conversationChanges(taskId: string, after: number, through?: number, afterKey?: number) { return this.conversation.changes(taskId, after, through, afterKey); }

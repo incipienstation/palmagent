@@ -12,7 +12,6 @@ test("a message reminder returns to its source and can be cleared from the room"
   const chatReminder = { at: Date.now() + 7_200_000 };
   await installScopedStream(page);
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
-  await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [home] } }));
   await page.route("**/api/pinky/threads/*/history?**", route => route.fulfill({ json: { events: [], before: null, cursor: 0 } }));
   await page.route("**/api/pinky/threads/*/pinky-reminder", async route => {
     const { at, replyToKey } = route.request().postDataJSON();

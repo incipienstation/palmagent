@@ -108,6 +108,13 @@ export class PinkyJobs {
     }).immediate();
   }
 
+  // Preserve a way back to outstanding decisions without presenting a room picker.
+  earlierDecisionRoom(home: string): string | undefined {
+    return this.db.prepare(`SELECT jobs.room FROM jobs JOIN decisions ON decisions.job=jobs.id
+      WHERE jobs.state IN ('review','running') AND jobs.room<>? AND decisions.prompt IS NOT NULL
+      ORDER BY decisions.rowid LIMIT 1`).pluck().get(home) as string | undefined;
+  }
+
   activity(room: string): PinkyActivity {
     const rows = this.db.prepare(`SELECT id,substr(json_extract(input,'$.request'),1,1000) AS request,state,outcome,
       substr(summary,1,1000) AS summary FROM jobs WHERE room=? AND (state!='done' OR rowid IN

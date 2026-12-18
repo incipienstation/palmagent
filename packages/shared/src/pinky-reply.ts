@@ -3,6 +3,12 @@ import { legacyPinkyCaption } from "./pinky-caption.js";
 
 export interface PinkyReplyTarget { key: number; role: "user" | "assistant"; text: string }
 
+export interface PinkyMessageMatch extends PinkyReplyTarget {
+  room: string;
+  ts: number;
+  quote?: string;
+}
+
 /** Only a visible chat message can be quoted. Never carry event or attachment payloads. */
 export function pinkyReplyTarget(item: LogItem, legacy = false): PinkyReplyTarget | undefined {
   if (item.key <= 0) return;
