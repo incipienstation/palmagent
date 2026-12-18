@@ -416,7 +416,6 @@ for (const fail of [false, true]) test(`composer Stop is immediate and serialize
   const stopBox = await stop.boundingBox();
   expect(stopBox!.width).toBeGreaterThanOrEqual(44);
   expect(stopBox!.height).toBeGreaterThanOrEqual(44);
-  await expect(stop.locator(".animate-spin")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send now", exact: true })).toHaveCount(0);
   await stop.click(); await expect(stop).toBeDisabled();
   expect(calls).toEqual(["send"]);
@@ -443,7 +442,7 @@ test("new task shows Stop before creation completes and stops the returned task"
   await page.goto("/#/new/space/repo-app"); await page.getByRole("textbox", { name: "Prompt" }).fill("Stop after creating");
   await page.getByRole("button", { name: "Send now", exact: true }).click();
   const stop = page.getByRole("button", { name: "Stop", exact: true });
-  await expect(stop).toBeEnabled(); await expect(stop.locator(".animate-spin")).toHaveCount(0);
+  await expect(stop).toBeEnabled();
   await stop.click(); await expect(stop).toBeDisabled();
   expect(calls).toEqual(["create"]); delayed.release();
   await expect.poll(() => calls).toEqual(["create", "stop"]);

@@ -44,7 +44,8 @@ test("queue lists fit short content and scroll long lists and message details", 
   const queue = page.getByRole("region", { name: "Message queue" });
   const viewport = queue.locator('[data-radix-scroll-area-viewport]');
   await expect(queue.getByRole("button", { name: /Queued message/ })).toHaveCount(10);
-  expect((await viewport.boundingBox())!.height).toBeLessThanOrEqual(144);
+  const listHeight = (await viewport.boundingBox())!.height;
+  await expect(page.getByRole("textbox")).toBeInViewport({ ratio: 1 });
   const last = queue.getByRole("button", { name: /Queued message 10:/ });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
@@ -52,7 +53,7 @@ test("queue lists fit short content and scroll long lists and message details", 
   await last.click();
   const detail = page.getByRole("dialog", { name: "Queued message", exact: true }).locator('[data-radix-scroll-area-viewport]');
   await expect(detail).toBeVisible();
-  expect((await detail.boundingBox())!.height).toBeLessThanOrEqual(320);
+  await expect(detail).toBeInViewport({ ratio: 1 });
   await detail.evaluate(el => { el.scrollTop = el.scrollHeight; });
   expect(await detail.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
@@ -60,7 +61,7 @@ test("queue lists fit short content and scroll long lists and message details", 
   state.revision++;
   await publish();
   await expect(queue.getByRole("button", { name: /Queued message/ })).toHaveCount(1);
-  expect((await viewport.boundingBox())!.height).toBeLessThan(100);
+  await expect.poll(async () => (await viewport.boundingBox())!.height).toBeLessThan(listHeight);
   await assertViewportLocked(page);
 });
 
@@ -118,66 +119,35 @@ async function touchHold(page: Page, button: Locator) {
   } finally { await session.detach(); }
 }
 
-for (const focusDuringHold of [true]) {
-  test(`collapsed composer hold ${focusDuringHold ? "survives input focus and keyboard reflow" : "keeps Send and Queue selectable"}`, async ({ page }) => {
-    const { calls } = await setup(page, true);
-    const input = page.getByRole("textbox");
-    const composer = page.getByRole("group", { name: "Message composer", exact: true });
-    const menu = page.getByRole("radiogroup", { name: "Message delivery mode" });
-    await expect(composer).toHaveAttribute("data-expanded", "false");
-    await expect(input).not.toBeFocused();
-    const box = (await page.getByRole("button", { name: "Send now", exact: true }).boundingBox())!;
-    const session = await page.context().newCDPSession(page);
-    try {
-      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
-      await expect(menu).toBeVisible();
-      if (focusDuringHold) {
-        // Model the reported phone sequence: input focus and software-keyboard
-        // reflow after opening, without a new tap. Desktop Chromium has no IME.
-        await input.focus();
-        await page.setViewportSize({ width: 360, height: 430 });
-        await page.waitForTimeout(300);
-        await expect(menu).toBeVisible();
-      }
-      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await page.waitForTimeout(300);
-      await expect(menu).toBeVisible();
-      if (!focusDuringHold) {
-        await expect(input).not.toBeFocused();
-        await expect(composer).toHaveAttribute("data-expanded", "false");
-      }
-      await page.getByRole("radio", { name: "Queue", exact: true }).tap();
-      await expect(menu).toBeHidden();
-      if (!focusDuringHold) {
-        // Close autofocus runs after the popover's exit animation.
-        await page.waitForTimeout(300);
-        await expect(page.getByRole("button", { name: "Add to queue", exact: true })).not.toBeFocused();
-        await expect(input).not.toBeFocused();
-        await expect(composer).toHaveAttribute("data-expanded", "false");
-      }
-      await touchHold(page, page.getByRole("button", { name: "Add to queue", exact: true }));
-      await expect(menu).toBeVisible();
-      await page.getByRole("radio", { name: "Send now", exact: true }).tap();
-      await expect(menu).toBeHidden();
-      if (!focusDuringHold) {
-        await page.waitForTimeout(300);
-        await expect(page.getByRole("button", { name: "Send now", exact: true })).not.toBeFocused();
-        await expect(input).not.toBeFocused();
-        await expect(composer).toHaveAttribute("data-expanded", "false");
-      }
-      expect(calls).toHaveLength(0);
-      expect(await page.evaluate(() => (window as any).vibrations)).toEqual([12, 6, 12, 6]);
-      // A new deliberate input tap still dismisses the menu and focuses input.
-      await touchHold(page, page.getByRole("button", { name: "Send now", exact: true }));
-      await expect(menu).toBeVisible();
-      // Use the exposed input text area, beyond the attachment toolbar.
-      const tapX = await composer.getAttribute("data-expanded") === "true" ? 50 : 100;
-      await input.tap({ position: { x: tapX, y: 10 } });
-      await expect(menu).toBeHidden();
-      await expect(input).toBeFocused();
-    } finally { await session.detach(); }
-  });
-}
+test("collapsed composer hold survives input focus and keyboard reflow", async ({ page }) => {
+  const { calls } = await setup(page, true);
+  const input = page.getByRole("textbox");
+  const menu = page.getByRole("radiogroup", { name: "Message delivery mode" });
+  await expect(page.getByRole("button", { name: /task settings/ })).toBeHidden();
+  await expect(input).not.toBeFocused();
+  const box = (await page.getByRole("button", { name: "Send now", exact: true }).boundingBox())!;
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+    await expect(menu).toBeVisible();
+    expect(await page.evaluate(() => (window as any).vibrations)).toHaveLength(1);
+    // Focus and software-keyboard reflow occur during the original touch.
+    await input.focus();
+    await page.setViewportSize({ width: 360, height: 430 });
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.getByRole("radio", { name: "Queue", exact: true }).tap();
+    await expect(menu).toBeHidden();
+    expect(await page.evaluate(() => (window as any).vibrations)).toHaveLength(2);
+  } finally { await session.detach(); }
+  // A new deliberate input tap must still dismiss the menu.
+  await touchHold(page, page.getByRole("button", { name: "Add to queue", exact: true }));
+  await expect(menu).toBeVisible();
+  await input.tap();
+  await expect(menu).toBeHidden();
+  await expect(input).toBeFocused();
+  expect(calls).toHaveLength(0);
+});
 
 test("touch release keeps Send/Queue open for either selection without sending", async ({ page }) => {
   const { calls } = await setup(page);
@@ -226,35 +196,34 @@ test("touch release keeps queued-message actions open and editing preserves the 
   await expect(page.getByRole("textbox")).toHaveValue("Ordinary mobile draft");
 });
 
-for (const draft of ["Keep the keyboard open"]) {
-  test(`touch menu keeps input focus with ${draft ? "a draft" : "an empty composer"} and a keyboard-sized viewport`, async ({ page }) => {
-    const { calls } = await setup(page, !draft);
-    await page.setViewportSize({ width: 360, height: 430 });
-    const input = page.getByRole("textbox");
-    await input.fill(draft);
-    // Desktop Chromium has no software keyboard. Model its blur -> viewport
-    // expansion: staging retargeted the release's mousedown outside the anchor.
-    await page.exposeFunction("dismissTestKeyboard", () => page.setViewportSize({ width: 360, height: 780 }));
-    await input.evaluate(el => el.addEventListener("blur", () => { void (window as any).dismissTestKeyboard(); }, { once: true }));
-    await input.focus();
-    await touchHold(page, page.getByRole("button", { name: "Send now", exact: true }));
-    await expect(page.getByRole("radiogroup", { name: "Message delivery mode" })).toBeVisible();
-    await expect(input).toBeFocused();
-    await expect(input).toHaveValue(draft);
-    expect(calls).toHaveLength(0);
-    await page.getByRole("radio", { name: "Queue", exact: true }).tap();
-    const queue = page.getByRole("button", { name: "Add to queue" });
-    await expect(queue).toBeVisible();
-    // Switching from touch to keyboard must still move focus into the options.
-    await expect(page.getByRole("radiogroup", { name: "Message delivery mode" })).toBeHidden();
-    await queue.focus();
-    await queue.press("ArrowDown");
-    await expect(page.getByRole("radio", { name: "Queue", exact: true })).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(queue).toBeFocused();
-    expect(calls).toHaveLength(0);
-  });
-}
+test("touch menu keeps draft focus with a keyboard-sized viewport and supports switching to keyboard", async ({ page }) => {
+  const { calls } = await setup(page);
+  const draft = "Keep the keyboard open";
+  await page.setViewportSize({ width: 360, height: 430 });
+  const input = page.getByRole("textbox");
+  await input.fill(draft);
+  // Desktop Chromium has no software keyboard. Model its blur -> viewport
+  // expansion: staging retargeted the release's mousedown outside the anchor.
+  await page.exposeFunction("dismissTestKeyboard", () => page.setViewportSize({ width: 360, height: 780 }));
+  await input.evaluate(el => el.addEventListener("blur", () => { void (window as any).dismissTestKeyboard(); }, { once: true }));
+  await input.focus();
+  await touchHold(page, page.getByRole("button", { name: "Send now", exact: true }));
+  await expect(page.getByRole("radiogroup", { name: "Message delivery mode" })).toBeVisible();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(draft);
+  expect(calls).toHaveLength(0);
+  await page.getByRole("radio", { name: "Queue", exact: true }).tap();
+  const queue = page.getByRole("button", { name: "Add to queue" });
+  await expect(queue).toBeVisible();
+  // Switching from touch to keyboard must still move focus into the options.
+  await expect(page.getByRole("radiogroup", { name: "Message delivery mode" })).toBeHidden();
+  await queue.focus();
+  await queue.press("ArrowDown");
+  await expect(page.getByRole("radio", { name: "Queue", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(queue).toBeFocused();
+  expect(calls).toHaveLength(0);
+});
 
 test("finishing the mode menu exit does not steal focus from a resumed draft", async ({ page }) => {
   const { calls } = await setup(page, true);

@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentKind, AvailableSkill, SkillCatalog, SkillSelection } from "@palmagent/shared";
 import { skillId } from "./skill-id.js";
-export { skillId } from "./skill-id.js";
 
 export interface SkillEnvironment { agent: AgentKind; cwd: string; home: string }
 const object = (v: unknown): Record<string, any> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, any> : {};
