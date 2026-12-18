@@ -244,6 +244,7 @@ export type PinkyPrompt = { id: string } & (
   | { kind: "review"; assignment: string; agent: string; permission?: string }
 );
 export interface PinkyWork {
+  operation?: import("./pinky-operation.js").PinkyOperation;
   id: string;
   request: string;
   state: "review" | "queued" | "running" | "report" | "done";
@@ -251,4 +252,8 @@ export interface PinkyWork {
   summary: string | null;
   prompts: PinkyPrompt[];
 }
-export interface PinkyActivity { review: boolean; jobs: PinkyWork[] }
+export interface PinkyActivity {
+  review: boolean;
+  jobs: PinkyWork[];
+  foreground?: { runId: string; operation: import("./pinky-operation.js").PinkyOperation };
+}

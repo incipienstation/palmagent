@@ -419,7 +419,7 @@ test("Pinky can answer a second worker and send a message while the first answer
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
   const home = await mockPinkyHome(page);
   const jobs = ["Review drafts", "Check layout"].map((request, index) => ({
-    id: String(index), request, state: "running", prompts: [{
+    id: String(index), request, state: "running", operation: index ? "github" : "search", prompts: [{
       id: "ask-" + index, kind: "question", questions: [{ question: request + "?", options: [{ label: request }] }],
     }],
   }));
@@ -451,15 +451,25 @@ test("Pinky can answer a second worker and send a message while the first answer
       payload: { text: job.request + "?", phase: "final", messageId: "pinky-note:decision:ask-" + i },
     } }, i + 1);
   }
+  const working = page.getByRole("status", { name: "Pinky is working" });
   const choices = jobs.map(job => page.getByRole("button", { name: job.request, exact: true }));
   try {
     await expect(editor).toBeFocused();
+    await expect(choices[0]).toBeVisible();
+    await expect(working).toHaveCount(0);
     await choices[0].click();
     await expect.poll(() => answers).toEqual(["ask-0"]);
     await expect(choices[0]).toBeDisabled();
     await choices[1].press("Enter");
     await expect.poll(() => answers).toEqual(["ask-0", "ask-1"]);
     await expect(choices[1]).toHaveCount(0);
+    await expect(working).toHaveText("Checking GitHub");
+    // The final message can precede a refreshed snapshot of running jobs.
+    await send(page, home.taskId, { type: "event", event: {
+      taskId: home.taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
+      payload: { text: "Layout checked.", phase: "final", messageId: "pinky-note:worker:1" },
+    } }, 3);
+    await expect(working).toHaveCount(0);
     await expect(choices[0]).toBeDisabled();
     await expect(editor).toHaveValue("Plan tomorrow");
     await editor.press("Control+Enter");
@@ -561,6 +571,7 @@ test("Pinky replaces tool activity with the final chat message, including on reo
   await send(page, taskId, { type: "event", event: { taskId, agent: "codex", kind: "tool_call", ts, payload: { id: "read", name: "read_file" } } }, 2);
   const working = page.getByRole("status", { name: "Pinky is working" });
   await expect(working).toBeVisible();
+  await expect(working).toHaveText("Reading files");
   const room = page.getByRole("region", { name: "Session transcript" });
   await expect(room.locator('[data-slot="trace"]')).toHaveCount(0);
   await send(page, taskId, { type: "event", event: { taskId, agent: "codex", kind: "assistant_text", ts, payload: final } }, 3);

@@ -6,8 +6,9 @@ import { PinkyClarification } from "./PinkyDecision";
 import { PinkyQuickReply } from "./PinkyQuickReply";
 import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
 import { usePinkyLanguage } from "../pinky-language";
+import { PinkyWorking } from "./PinkyWorking";
 import { PinkyMessage } from "./PinkyMessage";
-import { pinkyReplyTarget, readPinkyReply, legacyPinkyCaption } from "@palmagent/shared";
+import { pinkyOperations, type PinkyOperation, pinkyReplyTarget, readPinkyReply, legacyPinkyCaption } from "@palmagent/shared";
 import { ConversationContent } from "./ConversationDetails";
 import type { ConversationContentRef, ConversationItem, TranscriptRow as ConversationRow } from "@palmagent/shared";
 import { AttachmentSchema, type PendingMessage, type TaskState, SelectedSkillsSchema } from "@palmagent/shared";
@@ -21,7 +22,6 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
-  Ellipsis,
   type LucideProps,
   Terminal,
   Wrench,
@@ -153,7 +153,7 @@ type TranscriptRow = { key: string; seq: number; timeBreak?: number; content?: C
   | { type: "prompt"; text: string; skills?: TaskState["skills"]; authoredText?: boolean }
   | { type: "delivery"; delivery: PendingMessage }
   | { type: "approval"; controls: ApprovalControls }
-  | { type: "working" }
+  | { type: "working"; operation?: PinkyOperation }
   | { type: "message"; item: LogItem; approvalDecision?: "approve" | "deny"; questionSubmission?: Record<string, unknown>; delivery?: PendingMessage }
   | { type: "activity"; activity: Activity; open: boolean; waiting?: boolean; detailsLoading?: boolean; detailsError?: boolean; retryDetails?: () => unknown }
   | { type: "failure"; failure: RunFailure; open: boolean }
@@ -651,7 +651,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
       data-message-key={row.type === "message" ? row.item.key : row.type === "failure" ? row.failure.key : undefined}>
       {row.timeBreak !== undefined && <PinkyTime time={row.timeBreak} />}
       {row.type === "approval" ? <div ref={setApprovalNode}><ApprovalCard {...row.controls} /></div> : row.type === "working" ? pinky
-        ? <div role="status" aria-label={ko ? "Pinky가 작업 중" : "Pinky is working"} className="mb-2 w-fit rounded-full bg-muted px-3 py-1 text-muted-foreground"><Ellipsis aria-hidden className="size-6 motion-safe:animate-pulse" /></div>
+        ? <PinkyWorking operation={row.operation} />
         : <div className="mb-3 py-2"><WorkingLabel /></div> : row.type === "prompt" ? <UserBubble text={row.text} skills={row.skills} authoredText={row.authoredText} /> : row.type === "failure" ?
         <RunFailureSummary failure={row.failure} open={pinky ? undefined : row.open} toggle={() => toggleRow(row.failure.key)}>
           <div className="font-mono text-xs">
@@ -704,6 +704,14 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
   const chat = useContext(PinkyChatActions);
   const pinky = !!chat;
   const folded = chat?.conversation?.folded;
+  const snapshot = chat?.decisions?.query.isSuccess ? chat.decisions.query.data : undefined;
+  const foreground = snapshot?.foreground;
+  const currentTool = foreground && foreground.runId === chat?.thread?.messageQueue?.runId ? foreground.operation : undefined;
+  // A result can reach the transcript before the next activity refresh.
+  const workers = snapshot?.jobs.filter(job => !job.prompts.length && !chat?.conversation?.finishedWorkers.has(job.id));
+  const worker = workers?.find(job => job.state === "running" && job.operation)
+    ?? workers?.find(job => job.state === "running" || job.state === "report" || job.state === "queued");
+  const background = worker?.state === "report" || worker?.state === "queued" ? worker.state : worker?.operation;
   // Expansion state survives virtual row unmounting. Activity tracks member keys
   // because a late phase marker can change a group's leading key.
   const following = useRef(true);
@@ -813,11 +821,19 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
     }
     const traceIsWorking = rows.some(row => row.type === "activity" && row.activity.live);
     const pinkyProgress = pinky && activity === "output" && source.at(-1)?.type === "activity";
-    if ((activity === "working" || pinkyProgress) && !traceIsWorking) {
-      rows.push({ key: "working", seq: seq + 2, type: "working" });
+    const waiting = activity === "working" || pinkyProgress;
+    if ((waiting || worker) && !traceIsWorking) {
+      let operation = waiting && live ? currentTool : undefined;
+      if (pinky && live && waiting && !operation && !transcript) {
+        // Legacy clients can still receive raw tool events instead of projected rows.
+        const operations = pinkyOperations();
+        for (const item of log) if (item.kind !== "assistant_text") operations.observe(item.kind, item.event.payload);
+        operation = operations.current();
+      }
+      rows.push({ key: "working", seq: seq + 2, type: "working", operation: operation ?? background });
     }
     return rows;
-  }, [pinky, folded, log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
+  }, [pinky, folded, currentTool, worker, background, log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
   const rows = transcriptRows;
   // Initial loading, connection waits, and errors replace only an empty
   // transcript. Keep optimistic messages; a synthetic Working row is not data.
