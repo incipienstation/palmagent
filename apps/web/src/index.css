@@ -224,7 +224,7 @@
 }
 .list-refresh.dock-scroll > [data-radix-scroll-area-viewport] {
   scroll-padding-block: calc(var(--dock-top, 0px) + var(--sticky-height, 0px))
-    calc(var(--dock-bottom, 0px) + var(--grouping-height, 0px));
+    var(--dock-bottom, 0px);
 }
 
 /* The toolbar overlaps the empty input's row, then slides below it on focus.
@@ -267,8 +267,7 @@
 .composer-skill { max-width: 44px; }
 .composer-settings { max-width: 100%; }
 .composer[data-expanded="false"] .composer-input {
-  padding-left: 56px;
-  padding-right: 56px;
+  padding-inline: calc(var(--pds-touch) + 0.75rem);
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -277,11 +276,12 @@
   padding-left: 12px;
 }
 .composer[data-expanded="false"][data-voice="true"] .composer-input {
-  padding-right: 104px;
+  --composer-actions: calc(2 * var(--pds-touch) + 0.25rem);
+  padding-right: calc(var(--composer-actions) + 0.75rem);
 }
 .composer[data-expanded="false"][data-voice="true"]:not([data-inline-compose]) .composer-input:placeholder-shown {
   /* Some native textarea placeholders paint into the trailing button padding. */
-  mask-image: linear-gradient(to left, transparent 94px, black 110px);
+  mask-image: linear-gradient(to left, transparent var(--composer-actions), black calc(var(--composer-actions) + 1rem));
 }
 .composer[data-expanded="false"] .composer-toolbar {
   margin-top: -44px;
@@ -447,8 +447,7 @@
 
 /* The bottom bar owns the safe area unless a nested panel takes the full screen. */
 .app-view:has(> [data-fullscreen-panel]) + .mobile-navigation,
-[data-keyboard-open] .mobile-navigation,
-[data-keyboard-open] .task-grouping { display: none; }
+[data-keyboard-open] .mobile-navigation { display: none; }
 .app-view:has(+ .mobile-navigation):not(:has(> [data-fullscreen-panel])) { --safe-bottom: 0px; }
 
 /* Navigation's opening gesture belongs to this edge surface, below all modals. */

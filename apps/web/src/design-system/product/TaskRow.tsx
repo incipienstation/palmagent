@@ -32,13 +32,13 @@ export function TaskRow({ task, space, compact, groupedByStatus, onOpen, related
   return <div className="@container/task flex min-w-0 items-center pr-1">
     <button type="button" data-swipe-surface="" onClick={onOpen}
       className={cn("min-h-(--pds-touch) min-w-0 flex-1 pl-(--pds-space-group) pr-2 text-left transition-colors hover:bg-accent active:bg-accent",
-        controlState.inset, motion.feedback, compact ? "flex items-center" : "block py-(--pds-space-row)", spacing.compact)}>
-      <span className={cn("min-w-0 truncate font-medium text-strong", !compact && "flex items-center gap-2 text-base leading-6")}>
+        controlState.inset, motion.feedback, compact ? "flex items-center text-base" : "block py-(--pds-space-row)", spacing.compact)}>
+      <span className={cn("min-w-0 truncate text-strong", compact ? "font-normal" : "flex items-center gap-2 text-base font-medium leading-6")}>
         {!compact && task.pinnedAt !== undefined && <Pin className="size-4 shrink-0 text-muted-foreground" role="img" aria-label="Pinned" />}
         <span className="truncate"><TaskTitle task={task} /></span>
       </span>
       {compact ? <>
-        {space && <span className={cn("max-w-[30%] min-w-0 truncate text-muted-foreground", typeStyle.note)} title={space}>{space}</span>}
+        {space && <span className={cn("ml-auto max-w-[30%] shrink-0 truncate text-muted-foreground", typeStyle.note)} title={space}>{space}</span>}
         {attention && <span className="ml-auto inline-flex shrink-0">
           <span aria-hidden className="inline-flex @min-[22rem]/task:hidden [&>svg]:size-4"><SessionIcon task={task} /></span>
           <Badge variant={task.status === "awaiting_input" ? "input" : "attention"} className="@max-[22rem]/task:sr-only">

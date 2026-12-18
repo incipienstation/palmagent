@@ -21,9 +21,9 @@ export function TaskAccountPicker({ settings, agent, account, repoId, selectedId
   const label = account?.name ?? (missing ? missing.name + (korean ? " (사용 불가)" : " unavailable") : settings ? options.length ? choose : (korean ? "계정 없음" : "No account") : (korean ? "불러오는 중…" : "Loading…"));
   return <Picker title={choose} open={open} onOpenChange={setOpen} closeLabel={korean ? "닫기" : "Close"}
     selection={{ value: account?.id, onChange: (id: string) => onChoose(agent, id) }}
-    trigger={<Button variant="ghost" disabled={disabled || !settings} aria-label={`${choose}, ${AGENT_NAMES[agent]} · ${label}`} shape="pill" className="min-w-0 max-w-full shrink gap-1">
-      <span className="truncate">{AGENT_NAMES[agent]} <span aria-hidden="true" className="text-muted-foreground">·</span>{" "}
-        <span className={account ? undefined : "text-primary"}>{label}</span>
+    trigger={<Button variant="ghost" disabled={disabled || !settings} aria-label={`${choose}, ${AGENT_NAMES[agent]} · ${label}`} shape="pill" className="min-w-0 max-w-full shrink gap-1 bg-muted px-3 hover:bg-secondary @max-[21rem]/destination:h-auto @max-[21rem]/destination:min-h-(--pds-touch)">
+      <span className="truncate text-left">{AGENT_NAMES[agent]} <span aria-hidden="true" className="text-muted-foreground @max-[21rem]/destination:hidden">·</span>{" "}
+        <span className={`@max-[21rem]/destination:block @max-[21rem]/destination:truncate @max-[21rem]/destination:text-xs ${account ? "text-muted-foreground" : "text-primary"}`}>{label}</span>
       </span><ChevronDown data-icon="inline-end" />
     </Button>}>
     <div className="grid gap-2 px-2 pb-2">

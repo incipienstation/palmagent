@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 
 export function NavigationSection({ title, children }: { title: string; children: ReactNode }) {
-  return <section aria-label={title} className="px-3 pt-4 group-data-app-navigation/dock:px-2 group-data-app-navigation/dock:pt-3">
+  return <section aria-label={title} className="px-3 pt-4 group-data-app-navigation/dock:px-2 group-data-app-navigation/dock:pt-4">
     <Text asChild variant="caption" tone="muted" weight="semibold" className="px-(--pds-item-inset) pb-1.5"><h2>{title}</h2></Text>
     {children}
   </section>;

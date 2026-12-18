@@ -830,7 +830,7 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
       <MessageScroller className="dock-scroll">
     {!showInitialState && rows.length > 0 ? <VirtualTranscript rows={rows} running={live} sourceLog={log}
       taskId={taskId} liveKey={live && (!transcript || history.activity === "output") ? log.at(-1)?.key : undefined} toggled={toggled} toggle={toggle} toggleStep={toggleStep} toggleActivity={toggleActivity} following={following} onFollowingChange={onFollowingChange} delivery={delivery} history={history} /> : !showInitialState && empty ?
-      <div role="region" aria-label="Session transcript" className="flex h-full items-center justify-center px-4 pt-(--pds-header-height)">{empty}</div> :
+      <div role="region" aria-label="Session transcript" className="flex h-full flex-col items-center overflow-y-auto px-4 pt-(--pds-header-height)">{empty}</div> :
       <ScrollAreaPrimitive.Viewport aria-label="Session transcript" className="h-full w-full px-4 pb-(--dock-bottom) text-[13px]">
         <HistoryHeader context={{ history }} />
         {history.initial.status === "loading" ? <ConversationLoading /> : !initialPending && <div className="mb-1.5 text-faint">

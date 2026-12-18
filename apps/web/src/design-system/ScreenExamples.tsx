@@ -14,8 +14,11 @@ import { Reference } from "./Example";
 import { Preview } from "./Preview";
 import { PreviewComposer } from "./ProductExamples";
 import { DetailList } from "./patterns/DetailList";
-import { ConversationDock } from "./product/ConversationDock";
+import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
 import { Message } from "./product/Message";
+import { TaskAccountPicker } from "@/components/TaskAccountPicker";
+import { SelectItem } from "@/components/ui/select";
+import { TaskDestination } from "./product/TaskDestination";
 import { SpaceRow } from "./product/SpaceRow";
 import { CollectionScreen } from "./screens/CollectionScreen";
 import { DetailScreen } from "./screens/DetailScreen";
@@ -125,6 +128,40 @@ export function DetailExample() {
       <label className="grid gap-2 text-sm font-medium">Instructions<Textarea rows={6} value={prompt} onChange={e => { edit(e.target.value); save(false); }} /></label>
       <Preferences onChange={() => save(false)} />
     </DetailScreen>
+  </Screen>;
+}
+
+const accounts = [
+  { id: "personal", name: "Personal", agent: "codex", enabled: true, available: true },
+  { id: "project", name: "Project", agent: "claude", enabled: true, available: true },
+] as const;
+
+export function NewTaskExample() {
+  const [space, choose] = useState("Website");
+  const [account, select] = useState<(typeof accounts)[number]>(accounts[0]);
+  const [draft, edit] = useState("");
+  const [messages, send] = useState<string[]>([]);
+  const starting = !messages.length;
+  return <Screen title="New task" summary="Choose a Space and account, then send a sample prompt. The editor stays mounted when the conversation starts."
+    code={'<ConversationBody starting={starting}>\n  {transcript}\n  <ConversationDock floating={!starting} context={starting && destination}>\n    {composer}\n  </ConversationDock>\n</ConversationBody>'}
+    properties={{ starting: "Group the prompt and editor on desktop until the first message.", context: "Keep the destination beside the editor." }}>
+    <ConversationScreen>
+      <AppBar title={starting ? "New task" : space} conversation onBack={() => send([])} />
+      <ConversationBody starting={starting}>
+        {starting ? <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pt-(--pds-header-height)">
+          <ConversationWelcome title="What should we work on?" />
+        </div> : <div role="log" className="dock-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-(--pds-header-height)">
+          {messages.map((text, index) => <Message key={index} author="user">{text}</Message>)}
+        </div>}
+        <ConversationDock floating={!starting} context={starting && <TaskDestination space={{ value: space, onChange: choose,
+          options: ["Website", "Docs"].map(name => <SelectItem value={name} key={name}>{name}</SelectItem>) }}>
+          <TaskAccountPicker settings={{ accounts: [...accounts], defaults: {} }} agent={account.agent} account={account}
+            repoId={space} disabled={false} onChoose={agent => select(accounts.find(item => item.agent === agent)!)} />
+        </TaskDestination>}>
+          <PreviewComposer mode={starting ? "New task" : "Task"} draft={draft} change={edit} send={text => send([...messages, text])} />
+        </ConversationDock>
+      </ConversationBody>
+    </ConversationScreen>
   </Screen>;
 }
 

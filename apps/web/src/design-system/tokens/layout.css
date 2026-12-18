@@ -75,7 +75,7 @@
 }
 
 [data-pds-density="compact"] {
-  --pds-item-height: var(--pds-control-compact);
+  --pds-item-height: var(--pds-control-height);
   --pds-item-gap: var(--pds-space-compact);
   --pds-item-inset: --spacing(2.5);
   --pds-item-padding: var(--pds-space-related);

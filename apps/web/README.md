@@ -607,13 +607,16 @@ drafts and actions. The layout owns placement, reading width and scroll boundari
   and put its selector in the navigation panel. Tasks opens a new composer on desktop.
 - **CollectionScreen** keeps one search input and one scrolling list for Tasks and Spaces.
   Search moves from bottom to top at the workspace breakpoint. Give each filter
-  a stable scroll key. Grouped lists reserve space for sticky headings.
+  a stable scroll key. Place grouping beside filters in the header so it stays
+  reachable during search and never covers a row. Reserve space for sticky headings.
 - **DetailScreen** keeps the header visible while the form or report scrolls.
   Routines and Agents use the same 36rem reading width as Settings.
 - **ConversationScreen** fits two panes when at least 48rem remains after navigation.
   Narrower windows show the open chat or terminal alone. Keep the main view
   mounted to preserve the draft. ConversationBody shares measured header and
-  dock insets with the transcript. Place Pinky worker questions in the thread
+  dock insets with the transcript. Set `starting` for an empty conversation
+  to keep the welcome heading and editor together on a tall desktop. Clear it
+  with the first optimistic message. Place Pinky worker questions in the thread
   so the composer remains available.
 
 Use the [layout tokens](src/design-system/tokens/layout.css) for reading widths

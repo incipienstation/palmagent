@@ -124,10 +124,10 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, saving, stal
   return (
     <Collapsible asChild open={expanded} onOpenChange={onExpand}>
       <li className="@container/routine">
-        <div className="flex flex-wrap items-center justify-end gap-x-1 @max-[21rem]/routine:pb-1">
+        <div className="flex flex-wrap items-center justify-end gap-x-1 @max-[18rem]/routine:pb-1">
           <CollapsibleTrigger asChild>
             <SettingsAction icon={r.kind === "script" ? Terminal : CalendarClock}
-              className="min-h-14 min-w-0 flex-1 gap-2 @max-[21rem]/routine:basis-full"
+              className="min-h-16 min-w-0 flex-1 gap-2 @max-[18rem]/routine:basis-full"
               id={`routine-row-${r.id}`} aria-describedby={`schedule-${r.id}`} aria-label={`Details and history for ${name}`}>
               <span className="line-clamp-2 wrap-anywhere">{title}</span>
               <span id={`schedule-${r.id}`} className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
@@ -141,7 +141,7 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, saving, stal
             aria-label={`Enabled for ${name}`} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <IconButton aria-label={`Actions for ${name}`}><MoreHorizontal /></IconButton>
+              <IconButton className="text-muted-foreground" aria-label={`Actions for ${name}`}><MoreHorizontal /></IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuGroup>

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { controlSize, controlState, elevation, motion, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 
 // Keep existing enum pickers segmented; settings opt into the shadcn outline style.
-type GroupVariant = "segmented" | "pills" | "outline" | "floating";
+type GroupVariant = "segmented" | "pills" | "outline" | "floating" | "inline";
 const ToggleGroupVariant = React.createContext<GroupVariant>("segmented");
 function ToggleGroup({
   className,
@@ -21,6 +21,7 @@ function ToggleGroup({
         segmented: cn(radius.control, "w-full overflow-hidden border border-input"),
         pills: "w-full flex-wrap gap-2",
         outline: cn(radius.control, "w-fit"),
+        inline: cn(radius.pill, "w-fit shrink-0 bg-muted px-1"),
         floating: cn(radius.pill, elevation.raised, "w-fit border bg-background/95 p-0.5 backdrop-blur-md"),
       }[variant], className)}
       {...props}
@@ -45,7 +46,9 @@ function ToggleGroupItem({
       className={cn(
         controlSize.button, typeStyle.control,
         controlState.feedback, controlState.inset, motion.feedback, "flex items-center justify-center transition-colors data-[state=on]:font-semibold disabled:pointer-events-none",
-        itemVariant === "floating"
+        itemVariant === "inline"
+          ? "min-h-(--pds-touch) min-w-(--pds-touch) rounded-full border-y-4 border-transparent bg-clip-padding px-1.5 text-muted-foreground min-[360px]:px-2.5 hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-strong"
+          : itemVariant === "floating"
           ? "min-w-16 rounded-full px-3 text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
           : itemVariant === "outline"
             ? "relative min-w-11 shrink-0 border border-l-0 first:border-l border-input bg-transparent px-3 whitespace-nowrap text-muted-foreground first:rounded-l-(--pds-radius-control) last:rounded-r-(--pds-radius-control) hover:bg-muted hover:text-foreground focus-visible:z-10 data-[state=on]:bg-muted data-[state=on]:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"

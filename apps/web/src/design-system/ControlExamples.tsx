@@ -163,13 +163,13 @@ export function ListExample({ single = false }: { single?: boolean }) {
 
 export function OptionsExample({ tabs = false }: { tabs?: boolean }) {
   const [value, setValue] = useState("Open");
-  const [variant, setVariant] = useState<"segmented" | "floating" | "outline">("segmented");
+  const [variant, setVariant] = useState<"segmented" | "inline" | "floating" | "outline">("segmented");
   return <Example title={tabs ? "Tabs" : "ToggleGroup"}
     usage={tabs ? "Switch between related panels in the same view. Arrow keys move between tabs." : "Choose a display filter. Keep a selection when the active option is pressed again."}
-    controls={!tabs && <Choice label="Variant" options={["segmented", "floating", "outline"]} value={variant} change={setVariant} />}
+    controls={!tabs && <Choice label="Variant" options={["segmented", "inline", "floating", "outline"]} value={variant} change={setVariant} />}
     code={tabs ? '<Tabs value={value} onValueChange={setValue}>\n  <TabsList>{triggers}</TabsList>\n  {panels}\n</Tabs>' :
       `<ToggleGroup type="single" variant="${variant}" value={value} onValueChange={setValue}>{items}</ToggleGroup>`}
-    properties={{ value: "Selected option key.", onValueChange: "Receives the next key.", ...(tabs ? { children: "Match each trigger to one content panel." } : { variant: "Segmented, floating, outline or pills.", type: "Single or multiple selection." }) }}>
+    properties={{ value: "Selected option key.", onValueChange: "Receives the next key.", ...(tabs ? { children: "Match each trigger to one content panel." } : { variant: "Inline for a toolbar, floating for overlays, segmented, outline or pills.", type: "Single or multiple selection." }) }}>
     {tabs ? <Tabs value={value} onValueChange={setValue}>
       <TabsList>{["Open", "Closed"].map(key => <TabsTrigger key={key} value={key}>{key}</TabsTrigger>)}</TabsList>
       <TabsContent value="Open">3 active tasks</TabsContent><TabsContent value="Closed">8 finished tasks</TabsContent>
