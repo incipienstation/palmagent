@@ -41,6 +41,7 @@ export * from "./context-usage.js";
 export * from "./conversation.js";
 export * from "./pinky-caption.js";
 export * from "./pinky-reply.js";
+export * from "./pinky-operation.js";
 export * from "./conversation-activity.js";
 export * from "./conversation-trace.js";
 

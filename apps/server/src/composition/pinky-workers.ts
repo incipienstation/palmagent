@@ -1,3 +1,4 @@
+import { pinkyOperation, pinkyOperations } from "@palmagent/shared";
 import { pinkyDecisions } from "./pinky-decisions.js";
 import { join } from "node:path";
 import type { RunHandle, RunnerBackend, RawEvent } from "../modules/agents/api.js";
@@ -9,10 +10,13 @@ import type { ResourceScope } from "../kernel/resource-scope.js";
 import { brainContext, cliBrain } from "./pinky-brain.js";
 
 function workerOutput() {
+  const operations = pinkyOperations();
   let text = "", messageId: string | undefined, progress: string | undefined;
   let result: boolean | undefined, lost = false;
   return {
+    operation: operations.current,
     observe(event: RawEvent) {
+      operations.observe(event.kind, event.payload);
       if (event.kind === "assistant_text") {
         if (event.payload.phase === "progress") progress = event.payload.messageId;
         if (event.payload.messageId !== messageId) { text = ""; messageId = event.payload.messageId; }
@@ -45,6 +49,8 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
   const jobs = new PinkyJobs(join(directory, "pinky", "jobs.sqlite"));
   resources.defer(() => jobs.close());
   service.hasPinkyWork = legacy.hasPinkyWork = room => jobs.hasWork(room);
+  const journal = new SqliteJournal(join(directory, "pinky", "brain.sqlite"));
+  resources.defer(() => journal.close());
   const active = new Map<string, RunHandle>();
   const outputs = new Map<string, ReturnType<typeof workerOutput>>();
   const decisions = pinkyDecisions(jobs, active, room => room.startsWith("p_") ? service : legacy);
@@ -59,7 +65,6 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       const owner = job.room.startsWith("p_") ? service : legacy;
       owner.deliverPinkyWorker(job.room, job.id, brain.requestKey, text);
     };
-    const journal = new SqliteJournal(join(directory, "pinky", "brain.sqlite"));
     try {
       const unavailable = async () => { throw new Error("Unavailable for worker results"); };
       const runtime = new PinkyAgent({
@@ -74,7 +79,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
     } catch {
       // The work has settled even if the reasoning provider is offline.
       deliver(job.outcome === "completed" ? job.summary : undefined);
-    } finally { journal.close(); }
+    }
     jobs.delivered(job.id);
   }
 
@@ -150,7 +155,21 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
     if (!backend.independent) for (const handle of active.values()) handle.cancel();
     await Promise.allSettled(reporting.values());
   });
-  return { drain, activity: decisions.activity, act: decisions.act, start() {
+  function activity(room: string) {
+    const snapshot = decisions.activity(room);
+    const owner = room.startsWith("p_") ? service : legacy;
+    const task = owner.getTask(room);
+    const runId = task.messageQueue?.runId;
+    if (runId) {
+      const operation = pinkyOperation(journal.currentTool(room, runId) ?? "");
+      if (operation) snapshot.foreground = { runId, operation };
+    }
+    for (const job of snapshot.jobs) {
+      if (job.state === "running" && !job.prompts.length) job.operation = outputs.get(job.id)?.operation();
+    }
+    return snapshot;
+  }
+  return { drain, activity, act: decisions.act, start() {
     const check = () => {
       try { drain(); } catch { console.error("Could not reconcile Pinky workers"); }
     };

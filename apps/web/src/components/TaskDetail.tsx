@@ -87,7 +87,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const language = usePinkyLanguage();
   const inPinky = pinkyRoom || pinkyThread || task?.origin === "pinky";
   const ko = inPinky && language === "ko";
-  const decisions = useActivityControls(taskId, !!inPinky && !!task && !isClosedTaskStatus(task.status), task?.lastActivityAt);
+  const decisions = useActivityControls(taskId, !!inPinky && !!task && !isClosedTaskStatus(task.status), task?.status === "running", task?.lastActivityAt);
   const headerTrigger = inPinky ? roomMenuTrigger : taskActionsTrigger;
   const side = useSideChat(taskId, !inPinky && !creating && task?.agent === "codex");
   const closeSide = () => {

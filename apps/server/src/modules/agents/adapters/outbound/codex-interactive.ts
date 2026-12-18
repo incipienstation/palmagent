@@ -149,6 +149,13 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
       case "item/started":
         if (p.item?.type === "contextCompaction") event("status", { subtype: "context_compaction_started" }, seq);
         if (p.item?.type === "commandExecution") event("tool_call", { id: p.item.id, name: "bash", command: p.item.command }, seq);
+        if (taskId.startsWith("pinky-worker-")) {
+          const item = p.item;
+          if (item?.type === "mcpToolCall") event("tool_call", { id: item.id, name: "mcp_tool_call",
+            item: { server: item.server, tool: item.tool } }, seq);
+          if (item?.type === "webSearch" || item?.type === "imageGeneration" || item?.type === "fileChange")
+            event("tool_call", { id: item.id, name: item.type === "fileChange" ? "file_change" : item.type }, seq);
+        }
         if (p.item?.type === "agentMessage" && messagePhase(p.item.phase)) event("status", {
           subtype: "assistant_message", messageId: p.item.id, phase: messagePhase(p.item.phase),
         }, seq);
@@ -156,6 +163,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
       case "item/completed": {
         const item = p.item;
         if (item?.type === "imageGeneration") {
+          if (taskId.startsWith("pinky-worker-")) event("tool_result", { tool_use_id: item.id }, seq);
           const image = codexGeneratedImage(item);
           if (image) event("output_image", image, seq);
           break;
@@ -165,7 +173,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
         else if (item?.type === "agentMessage") event("status", { subtype: "assistant_message", messageId: item.id,
           phase: messagePhase(item.phase) }, seq);
         else if (item?.type === "commandExecution") event("tool_result", { tool_use_id: item.id, output: item.aggregatedOutput, exit_code: item.exitCode }, seq);
-        else if (item?.type === "fileChange") event("tool_call", { id: item.id, name: "file_change", changes: item.changes }, seq);
+        else if (item?.type === "fileChange") event("tool_call", { id: item.id, name: "file_change", changes: item.changes, ...(taskId.startsWith("pinky-worker-") && {status: "completed"}) }, seq);
         else if (item?.type === "mcpToolCall" || item?.type === "webSearch") event("tool_result", { tool_use_id: item.id, content: item.result ?? item.action, name: item.tool ?? item.type }, seq);
         // Reasoning payloads are never converted into assistant text.
         break;

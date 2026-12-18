@@ -295,6 +295,10 @@ When it delegates, the chat’s coding agent receives the original inputs and wo
 the permissions in effect when you sent the request. You can keep chatting while it runs.
 Switching accounts affects future requests.
 
+While Pinky works, the dots in chat can show an icon for the current action, such as
+searching, reading files or checking GitHub. The indicator clears when work finishes
+or waits for your answer. If several jobs run together, the chat shows one indicator.
+
 Select the chat title to open **Activity**. Review active work and recent results,
 send guidance to a running agent, or stop a job. Turn on **Ask before starting new
 work in this chat** to review each new assignment before the agent starts. Changing

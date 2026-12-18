@@ -12,6 +12,7 @@ export interface PinkyReplyBranch {
 // oldest loaded page, its saved quote identifies which ancestor is missing.
 export function pinkyConversation(rows: TranscriptRow[], legacy: boolean) {
   const clarifications = new Map<number, { answerId: string; labels: string[]; selected?: string }>();
+  const finishedWorkers = new Set<string>();
   const decisions = new Set<string>();
   const choices = new Map<string, PinkyChoice>();
   const folded = new Set<number>();
@@ -20,6 +21,8 @@ export function pinkyConversation(rows: TranscriptRow[], legacy: boolean) {
     if (row.type !== "message") continue;
     const item = row.item;
     const payload = item.kind === "status" ? item.event.payload as Record<string, unknown> : undefined;
+    if (item.kind === "assistant_text" && item.messageId?.startsWith("pinky-note:worker:"))
+      finishedWorkers.add(item.messageId.slice("pinky-note:worker:".length));
     // Leave the response visible as a normal message until its question is loaded.
     if (item.kind === "assistant_text" && item.messageId?.startsWith("pinky-note:decision:"))
       decisions.add(item.messageId.slice("pinky-note:decision:".length));
@@ -58,5 +61,5 @@ export function pinkyConversation(rows: TranscriptRow[], legacy: boolean) {
     branches.set(root.key, branch);
     branches.set(target.key, branch);
   }
-  return { branches, choices, clarifications, folded };
+  return { branches, choices, clarifications, folded, finishedWorkers };
 }
