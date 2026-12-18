@@ -13,26 +13,25 @@ async function reply(page: Page, text: string, running = false) {
     payload: { text, messageId: "code-reply" } } }, 1);
   return taskId;
 }
-for (const mode of ["static"]) {
-  test(`${mode} code is highlighted, contained and copied exactly`, async ({ page }) => {
-    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true,
-      value: { writeText: async (text: string) => { Object.assign(window, { copiedCode: text }); } } }));
-    const prefix = mode === "long" ? "<!--" + "x".repeat(4100) + "-->\n\n" : "";
-    await reply(page, prefix + '```js filename="example.js"\n' + source + '```', mode === "streaming");
-    const frame = page.locator("[data-code-block]");
-    await expect(frame).toBeVisible();
-    await expect(frame.locator(".token.keyword").first()).toHaveText("const");
-    await expect(frame.locator("pre code")).toHaveText(source);
-    await expect(frame.locator("script")).toHaveCount(0);
-    await frame.getByRole("button", { name: "Copy code", exact: true }).click();
-    await expect(frame.getByRole("button", { name: "Code copied", exact: true })).toBeVisible();
-    expect(await page.evaluate(() => (window as Window & { copiedCode?: string }).copiedCode)).toBe(source);
-    const dark = await frame.locator(".token.keyword").first().evaluate(el => getComputedStyle(el).color);
-    await page.emulateMedia({ colorScheme: "light" });
-    await expect.poll(() => frame.locator(".token.keyword").first().evaluate(el => getComputedStyle(el).color)).not.toBe(dark);
-    await assertViewportLocked(page);
-  });
-}
+test("static code is highlighted, contained and copied exactly", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true,
+    value: { writeText: async (text: string) => { Object.assign(window, { copiedCode: text }); } } }));
+  await reply(page, '```js filename="example.js"\n' + source + '```');
+  const frame = page.locator("[data-code-block]");
+  await expect(frame).toBeVisible();
+  const keyword = frame.getByText("const", { exact: true });
+  await expect(keyword).toBeVisible();
+  await expect(frame.locator("pre code")).toHaveText(source);
+  await expect(frame.locator("script")).toHaveCount(0);
+  await frame.getByRole("button", { name: "Copy code", exact: true }).click();
+  await expect(frame.getByRole("button", { name: "Code copied", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as Window & { copiedCode?: string }).copiedCode)).toBe(source);
+  const dark = await keyword.evaluate(el => getComputedStyle(el).color);
+  expect(dark).not.toBe(await frame.locator("pre code").evaluate(el => getComputedStyle(el).color));
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(() => keyword.evaluate(el => getComputedStyle(el).color)).not.toBe(dark);
+  await assertViewportLocked(page);
+});
 test("unfinished code streams without losing text or the copy control", async ({ page }) => {
   const id = await reply(page, "```ts\nconst answer =", true);
   await expect(page.locator("[data-slot=code-block-title]")).toHaveText("ts");
@@ -45,13 +44,14 @@ test("unfinished code streams without losing text or the copy control", async ({
 test("unknown, unlabelled and large code remain readable; clipboard failure is recoverable", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true,
     value: { writeText: async () => { throw new Error("Clipboard unavailable"); } } }));
-  await reply(page, '```unknown\n' + source + '```\n\n```\nplain\n```\n\n```js\n' + 'x'.repeat(21_000) + '\n```');
+  const large = source + 'x'.repeat(21_000);
+  await reply(page, '```unknown\n' + source + '```\n\n```\nplain\n```\n\n```js\n' + large + '\n```');
   const frames = page.locator("[data-code-block]");
   await expect(frames).toHaveCount(3);
   await expect(frames.nth(1).locator("[data-slot=code-block-title]")).toHaveText("Code");
   await expect(frames.first().locator("pre")).toHaveText(source);
   await expect(frames.nth(1).locator("pre")).toHaveText("plain\n");
-  await expect(frames.last().locator(".token")).toHaveCount(0);
+  await expect(frames.last().locator("pre")).toHaveText(large);
   await frames.first().getByRole("button", { name: "Copy code", exact: true }).click();
   await expect(frames.first().getByRole("status").filter({ hasText: "Couldn’t copy" })).toBeVisible();
   await expect(frames.first().getByRole("button", { name: "Copy code", exact: true })).toBeEnabled();

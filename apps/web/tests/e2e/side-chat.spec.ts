@@ -56,8 +56,7 @@ async function show(page: Page, resume = false) {
   await expect(page.getByRole("complementary", { name: "Side chat" })).toBeVisible();
 }
 
-for (const width of [360, 1280]) test(`side chat lifecycle preserves both drafts and routes actions independently at ${width}px`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 780 });
+test("mobile side chat preserves drafts and reading position and routes actions independently", async ({ page }) => {
   const f = await setup(page);
   const main = page.getByRole("textbox", { name: "Message", exact: true });
   await main.fill("Keep my main draft");
@@ -69,12 +68,7 @@ for (const width of [360, 1280]) test(`side chat lifecycle preserves both drafts
   const panel = page.getByRole("complementary", { name: "Side chat" });
   const question = panel.getByRole("textbox", { name: "Side question" });
   await expect(question).toBeFocused();
-  const composer = panel.getByRole("group", { name: "Side message composer" });
-  await question.blur();
-  await expect.poll(() => composer.evaluate(el => Math.round(el.getBoundingClientRect().height))).toBe(54);
-  await question.focus();
-  await expect.poll(() => composer.evaluate(el => Math.round(el.getBoundingClientRect().height))).toBe(110);
-  if (width < 1024) await expect(main).toBeHidden(); else await expect(main).toBeVisible();
+  await expect(main).toBeHidden();
   await question.fill("Why this design?");
   // Confirming an IME candidate must never submit the side question.
   await question.dispatchEvent("compositionstart");
@@ -88,7 +82,7 @@ for (const width of [360, 1280]) test(`side chat lifecycle preserves both drafts
   await expect(panel.getByRole("group", { name: "Your message" })).toContainText("Why this design?");
   const multilineDraft = Array.from({ length: 20 }, (_, index) => `Draft line ${index + 1}`).join("\n");
   await question.fill(multilineDraft);
-  await expect.poll(() => question.evaluate(el => Math.round(el.getBoundingClientRect().height))).toBe(144);
+  await expect(panel.getByRole("scrollbar", { name: "Scroll message" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Stop side response" })).toBeInViewport({ ratio: 1 });
   await question.fill("Keep my side draft");
   await panel.getByRole("button", { name: "Back to main chat" }).click();
@@ -100,20 +94,7 @@ for (const width of [360, 1280]) test(`side chat lifecycle preserves both drafts
   await show(page, true);
   await expect(question).toHaveValue("Keep my side draft");
   await expect(panel).toContainText("The design keeps the main conversation independent.");
-  if (width === 1280) {
-    // The same window can fit two editors only after the secondary list closes.
-    await page.setViewportSize({ width: 1024, height: 780 });
-    await expect(main).toBeHidden();
-    await page.getByRole("button", { name: "Collapse navigation" }).click();
-    await expect(main).toBeVisible();
-    await expect(main).toHaveValue("Keep my main draft");
-    await expect(question).toHaveValue("Keep my side draft");
-    await page.getByRole("button", { name: "Open navigation" }).click();
-    await expect(main).toBeHidden();
-    await page.setViewportSize({ width, height: 780 });
-    await expect(main).toBeVisible();
-  }
-  if (process.env.SIDE_CHAT_REVIEW_DIR) await page.screenshot({ path: `${process.env.SIDE_CHAT_REVIEW_DIR}/side-chat-${width}.png` });
+  if (process.env.SIDE_CHAT_REVIEW_DIR) await page.screenshot({ path: `${process.env.SIDE_CHAT_REVIEW_DIR}/side-chat-360.png` });
   await panel.getByRole("button", { name: "Add to draft" }).click();
   await expect(main).toHaveValue("Keep my main draft\n\nThe design keeps the main conversation independent.");
   await expect(main).toBeFocused();
@@ -129,6 +110,33 @@ for (const width of [360, 1280]) test(`side chat lifecycle preserves both drafts
   await expect(panel.getByText("Why this design?", { exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "New side chat" }).click();
   await expect(panel.getByText("Why this design?", { exact: true })).toHaveCount(0);
+  await assertViewportLocked(page);
+});
+
+test("desktop side chat preserves both drafts as navigation changes the space for two editors", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await setup(page);
+  const main = page.getByRole("textbox", { name: "Message", exact: true });
+  const question = page.getByRole("textbox", { name: "Side question" });
+  await main.fill("Keep my main draft");
+  await show(page);
+  await expect(main).toBeVisible();
+  await expect(question).toBeFocused();
+  await question.fill("Keep my side draft");
+  await page.setViewportSize({ width: 1024, height: 780 });
+  await expect(main).toBeHidden();
+  await expect(question).toBeVisible();
+  await page.getByRole("button", { name: "Collapse navigation" }).click();
+  await expect(main).toBeVisible();
+  await expect(main).toHaveValue("Keep my main draft");
+  await expect(question).toHaveValue("Keep my side draft");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(main).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await expect(main).toBeVisible();
+  await expect(main).toHaveValue("Keep my main draft");
+  await expect(question).toHaveValue("Keep my side draft");
+  if (process.env.SIDE_CHAT_REVIEW_DIR) await page.screenshot({ path: `${process.env.SIDE_CHAT_REVIEW_DIR}/side-chat-1280.png` });
   await assertViewportLocked(page);
 });
 

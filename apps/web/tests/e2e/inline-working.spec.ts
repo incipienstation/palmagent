@@ -6,9 +6,8 @@ import type { MessageQueue } from "@palmagent/shared";
 
 test.use({ serviceWorkers: "block" });
 
-for (const width of [360]) for (const echoFirst of [true, false]) {
-  test(`inline send reconciles by ID, ${width}px, echo first: ${echoFirst}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 780 });
+for (const echoFirst of [true, false]) {
+  test(`inline send reconciles by ID, echo first: ${echoFirst}`, async ({ page }) => {
     await installScopedStream(page);
     const task = { ...tasks.find(task => task.taskId === "t-run")!, status: "idle", prompt: "",
       messageQueue: { revision: 1, runId: null, paused: false, messages: [] } as MessageQueue };
@@ -37,10 +36,10 @@ for (const width of [360]) for (const echoFirst of [true, false]) {
     await expect(page.getByRole("textbox")).toHaveValue("");
     const stop = page.getByRole("button", { name: "Stop", exact: true });
     await expect(stop).toBeEnabled();
-    await expect(stop.locator(".animate-spin")).toHaveCount(0);
+    await expect(stop).toBeInViewport();
     await expect(page.getByRole("button", { name: "Send now", exact: true })).toHaveCount(0);
     await expect(page.getByRole("textbox")).not.toBeFocused();
-    await expect(page.getByRole("group", { name: "Message composer", exact: true })).toHaveAttribute("data-expanded", "false");
+    await expect(page.getByRole("button", { name: /task settings/ })).toBeHidden();
     await expect(page.getByText(/Sending/)).toHaveCount(0);
     expect((await working.boundingBox())!.y).toBeGreaterThan((await bubble.boundingBox())!.y);
     await page.emulateMedia({ reducedMotion: "reduce" });

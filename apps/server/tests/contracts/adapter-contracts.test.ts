@@ -919,17 +919,22 @@ test("explicit skills reach native initial and mid-turn inputs for both adapters
     if (agent === "codex") {
       backend.proc.emit({ id: "initialize", result: {} });
       backend.proc.emit({ id: "session", result: { thread: { id: "thread" } } });
-      assert.equal(writtenJson(backend.proc).at(-1).params.input[1].type, "skill");
+      const skill = { type: "skill", name: skills[0].name, path: skills[0].path };
+      assert.deepEqual(writtenJson(backend.proc).at(-1).params.input, [
+        { type: "text", text: "$palmagent:doctor\ncontract prompt", text_elements: [] }, skill,
+      ]);
       backend.proc.emit({ id: "start", result: { turn: { id: "turn" } } });
       const sent = handle.send!("Check again", undefined, "skill-message", skills);
-      assert.deepEqual(writtenJson(backend.proc).at(-1).params.input[1], { type: "skill", name: skills[0].name, path: skills[0].path });
+      assert.deepEqual(writtenJson(backend.proc).at(-1).params.input, [
+        { type: "text", text: "$palmagent:doctor\nCheck again", text_elements: [] }, skill,
+      ]);
       backend.proc.emit({ id: "message:skill-message", result: { turnId: "turn" } });
       assert.equal(await sent, "delivered");
     } else {
-      assert.ok(JSON.stringify(writtenJson(backend.proc).at(-1)).includes("/palmagent:doctor"));
+      assert.equal(writtenJson(backend.proc).at(-1).message.content[0].text, "/palmagent:doctor contract prompt");
       const sent = handle.send!("Check again", undefined, "skill-message", skills);
       backend.proc.emit({ type: "result", is_error: true });
-      assert.ok(JSON.stringify(writtenJson(backend.proc).at(-1)).includes("/palmagent:doctor Check again"));
+      assert.equal(writtenJson(backend.proc).at(-1).message.content[0].text, "/palmagent:doctor Check again");
       backend.proc.emit({ type: "user", uuid: "skill-message", message: { role: "user", content: [{ type: "text", text: "/palmagent:doctor Check again" }] } });
       assert.equal(await sent, "delivered");
     }

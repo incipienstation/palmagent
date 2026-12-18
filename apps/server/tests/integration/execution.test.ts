@@ -237,9 +237,12 @@ test("skill inputs persist beside v1 args without breaking older execution reade
   assert(store.claim(record.id));
   assert(!store.claim(record.id), "a repeated claim cannot replace the original launch input");
   assert.equal(store.get(record.id, false).args.images, undefined);
+  const followUp = { kind: "send" as const, messageId: "follow-up", text: "Check again", skills };
+  store.enqueue(record.id, followUp.messageId, followUp);
   const reopened = new ExecutionStore(store.directory);
   t.after(() => reopened.close());
   assert.deepEqual(reopened.get(record.id).args, args);
+  assert.deepEqual(reopened.command(record.id, followUp.messageId)?.body, followUp);
   assert.equal(reopened.reserve(args, record.release, process.execPath, skills).id, record.id);
   assert.throws(() => reopened.reserve({ ...args, images: [] }, record.release, process.execPath, skills), /already owns/);
   assert.throws(() => store.reserve(args, record.release, process.execPath, []), /already owns/);

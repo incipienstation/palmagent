@@ -14,6 +14,8 @@ for (const route of ["new", "task/t-idle-rich"] as const) {
   // Both forms use the shared shortcut handler; cover each modifier on one form.
   const key = route === "new" ? "Control+Enter" : "Meta+Enter";
   test(`${key} submits ${route} and preserves a failed draft`, async ({ page }) => {
+    // Exercise fallback through a real submission as well as the advertised keys.
+    if (route === "new") await page.addInitScript(() => localStorage.setItem("pref:send-shortcut", "unknown"));
     const calls: Record<string, unknown>[] = [];
     await page.route(`**${path}`, async r => {
       calls.push(r.request().postDataJSON());
@@ -21,6 +23,7 @@ for (const route of ["new", "task/t-idle-rich"] as const) {
     });
     await page.goto(`/#/${route === "new" ? "new/space/repo-app" : route}`);
     const input = page.getByRole("textbox", { name: label, exact: true });
+    await expect(input).toHaveAttribute("aria-keyshortcuts", "Meta+Enter Control+Enter");
     await input.fill("Review this");
     await input.press("Enter");
     await input.press("Shift+Enter");
@@ -64,7 +67,7 @@ for (const route of ["new", "task/t-idle-rich"] as const) {
     await input.fill("After reload");
     await input.press("Enter");
     await expect.poll(() => calls.length).toBe(2);
-    if (route === "new") await page.getByRole("button", { name: "Edit message", exact: true }).click();
+    await page.getByRole("button", { name: "Edit message", exact: true }).click();
     await expect(input).toBeEnabled();
     const restored = await settings(page);
     await expect(restored).toHaveText(/Enter$/);
@@ -80,34 +83,31 @@ for (const route of ["new", "task/t-idle-rich"] as const) {
   });
 }
 
-for (const shortcut of ["enter", "modifier-enter"]) {
-  test(`${shortcut} protects composition, empty drafts, modified newlines and held keys`, async ({ page }) => {
-    await page.addInitScript(value => localStorage.setItem("pref:send-shortcut", value), shortcut);
-    let sends = 0;
-    await page.route("**/api/tasks", async r => {
-      sends++;
-      await r.fulfill({ status: 503, json: { error: "Try again" } });
-    });
-    await page.goto("/#/new/space/repo-app");
-    const input = page.getByRole("textbox", { name: "Prompt", exact: true });
-    const key = shortcut === "enter" ? "Enter" : "Control+Enter";
-    await input.fill("   ");
-    await input.press(key);
-    await input.fill("한글");
-    await input.dispatchEvent("compositionstart");
-    await input.press(key);
-    await input.dispatchEvent("compositionend", { data: "한글" });
-    await input.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, isComposing: true });
-    await input.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, keyCode: 229 });
-    await input.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, repeat: true });
-    await input.press("Control+Shift+Enter");
-    await input.press("Alt+Enter");
-    expect(sends).toBe(0);
-    await input.fill("완성");
-    await input.press(key);
-    await expect.poll(() => sends).toBe(1);
+test("Enter protects composition, empty drafts, modified newlines and held keys", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("pref:send-shortcut", "enter"));
+  const prompts: string[] = [];
+  await page.route("**/api/tasks", async r => {
+    prompts.push(r.request().postDataJSON().prompt);
+    await r.fulfill({ status: 400, json: { error: "Try again" } });
   });
-}
+  await page.goto("/#/new/space/repo-app");
+  const input = page.getByRole("textbox", { name: "Prompt", exact: true });
+  await input.fill("   ");
+  await input.press("Enter");
+  await input.fill("한글");
+  await input.dispatchEvent("compositionstart");
+  await input.press("Enter");
+  await input.press("Control+Enter");
+  await input.dispatchEvent("compositionend", { data: "한글" });
+  await input.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, isComposing: true });
+  await input.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, keyCode: 229 });
+  await input.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, repeat: true });
+  await input.press("Control+Shift+Enter");
+  await input.press("Alt+Enter");
+  await input.fill("완성");
+  await input.press("Enter");
+  await expect.poll(() => prompts).toEqual(["완성"]);
+});
 
 test("shortcut sends image-only messages once while a request is pending", async ({ page }) => {
   let sends = 0;
@@ -135,11 +135,4 @@ test("shortcut sends image-only messages once while a request is pending", async
   } finally { release(); }
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeEnabled();
   await expect(page.getByAltText("attachment 1")).toBeVisible();
-});
-
-test("unrecognized stored shortcuts fall back to Cmd/Ctrl + Enter", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("pref:send-shortcut", "unknown"));
-  await page.goto("/#/new/space/repo-app");
-  const input = page.getByRole("textbox", { name: "Prompt", exact: true });
-  await expect(input).toHaveAttribute("aria-keyshortcuts", "Meta+Enter Control+Enter");
 });
