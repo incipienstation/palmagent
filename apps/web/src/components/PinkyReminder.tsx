@@ -1,3 +1,4 @@
+import { FormOverlay } from "@/design-system/patterns/FormOverlay";
 import { useRef, useState, type RefObject } from "react";
 import { Bell, ChevronRight, Plus } from "lucide-react";
 import { isClosedTaskStatus, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
@@ -93,26 +94,20 @@ function ReminderEditor({ task, subject, close }: { task: TaskState; subject: Su
     next.setHours(9, 0, 0, 0);
     void save(next.getTime());
   }
-  return <>
-    <SheetHeader><SheetTitle>{subject.replyTo ? t.messageTitle : t.chatTitle}</SheetTitle>
-      <SheetDescription className="line-clamp-2">{current?.text ?? subject.text ?? subject.replyTo?.text ?? t.description}</SheetDescription>
-    </SheetHeader>
-    <SheetBody className="flex flex-col gap-3">
-      {current && <p className="text-sm text-muted-foreground">{language === "ko" ? "예약 시간" : "Scheduled for"} {dueLabel(current.at, language)}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={saving} onClick={() => void save(Date.now() + 3_600_000)}>{t.oneHour}</Button>
-        <Button variant="outline" disabled={saving} onClick={tomorrow}>{t.tomorrow}</Button>
-      </div>
-      <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void save(new Date(date).getTime()); }}>
-        <label className="flex min-w-0 flex-1 basis-44 flex-col gap-1 text-sm">{t.dateTime}
-          <Input type="datetime-local" required value={date} onChange={event => { setDate(event.target.value); setError(""); }} />
-        </label>
-        <Button type="submit" disabled={saving || !date}>{t.setAction}</Button>
-      </form>
-      {current && <Button className="self-start" variant="ghost" disabled={saving} onClick={() => void save(null)}>{t.clearAction}</Button>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </SheetBody>
-  </>;
+  return <FormOverlay title={subject.replyTo ? t.messageTitle : t.chatTitle}
+    description={<span className="line-clamp-2">{current?.text ?? subject.text ?? subject.replyTo?.text ?? t.description}</span>}
+    action={t.setAction} busy={saving} disabled={!date} error={error}
+    onSubmit={() => void save(new Date(date).getTime())}>
+    {current && <p className="text-sm text-muted-foreground">{language === "ko" ? "예약 시간" : "Scheduled for"} {dueLabel(current.at, language)}</p>}
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" disabled={saving} onClick={() => void save(Date.now() + 3_600_000)}>{t.oneHour}</Button>
+      <Button type="button" variant="outline" disabled={saving} onClick={tomorrow}>{t.tomorrow}</Button>
+    </div>
+    <label className="flex min-w-0 flex-col gap-1 text-sm">{t.dateTime}
+      <Input type="datetime-local" required disabled={saving} value={date} onChange={event => { setDate(event.target.value); setError(""); }} />
+    </label>
+    {current && <Button type="button" className="self-start" variant="ghost" disabled={saving} onClick={() => void save(null)}>{t.clearAction}</Button>}
+  </FormOverlay>;
 }
 
 export function PinkyMessageReminder({ task, target, iconOnly = false }: {
@@ -126,7 +121,7 @@ export function PinkyMessageReminder({ task, target, iconOnly = false }: {
       <Bell aria-hidden />{!iconOnly && t.remindMe}
     </Button>
     {open && <Sheet open onOpenChange={setOpen}>
-      <SheetContent onCloseAutoFocus={e => { e.preventDefault(); trigger.current?.focus(); }}>
+      <SheetContent returnFocus={trigger}>
         <ReminderEditor task={task} subject={{ replyTo: target }} close={() => setOpen(false)} />
       </SheetContent>
     </Sheet>}
@@ -142,7 +137,7 @@ export function PinkyReminder({ task, open, onOpenChange, trigger }: {
   const reminders = upcoming(task);
   const close = () => { onOpenChange(false); setSubject(null); };
   return <Sheet open={open} onOpenChange={next => { if (next) onOpenChange(true); else close(); }}>
-    <SheetContent onCloseAutoFocus={e => { e.preventDefault(); trigger.current?.focus(); }}>
+    <SheetContent returnFocus={trigger}>
       {subject ? <ReminderEditor task={task} subject={subject} close={close} /> : <>
         <SheetHeader><SheetTitle>{t.title}</SheetTitle>
           {!isClosedTaskStatus(task.status) && <SheetDescription>{language === "ko" ? <>채팅에 <code>/리마인드 30분 후 초안 확인</code>처럼 입력해 예약할 수 있어요.</> : <>In chat, type <code>/remind 30m Review the draft</code> to schedule a reminder.</>}</SheetDescription>}

@@ -70,7 +70,6 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
   const leavingHistory = useRef(false);
   const [panel, setPanel] = useState<"history" | "account" | "settings" | "reminders" | "brain" | null>(null);
   const close = () => setPanel(null);
-  const restoreFocus = (event: Event) => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); };
   const go = (path: string) => { close(); navigate(path); };
   const closed = task && isClosedTaskStatus(task.status);
   return <>
@@ -89,9 +88,8 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
       </DropdownMenuContent>
     </DropdownMenu>
     <Sheet open={panel === "history"} onOpenChange={open => { if (!open) close(); }}>
-      <SheetContent aria-describedby={undefined} onCloseAutoFocus={event => {
+      <SheetContent aria-describedby={undefined} returnFocus={trigger} onCloseAutoFocus={event => {
         if (leavingHistory.current) { event.preventDefault(); leavingHistory.current = false; }
-        else restoreFocus(event);
       }}>
         <SheetHeader><SheetTitle>{ko ? "대화 기록" : "Conversation history"}</SheetTitle></SheetHeader>
         <SheetBody>
@@ -106,12 +104,12 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
     {task && panel === "reminders" && <PinkyReminder task={task} open onOpenChange={open => { if (!open) close(); }} trigger={trigger} />}
     {task && panel === "account" && <PinkyAccountSheet task={task} trigger={trigger} onClose={close} />}
     {!task && <Sheet open={panel === "account"} onOpenChange={open => { if (!open) close(); }}>
-      <SheetContent aria-describedby={undefined} onCloseAutoFocus={restoreFocus}>
+      <SheetContent aria-describedby={undefined} returnFocus={trigger}>
         <SheetHeader><SheetTitle>{ko ? "코딩 에이전트 및 계정" : "Coding agent & account"}</SheetTitle></SheetHeader><SheetBody>{draftAccount}</SheetBody>
       </SheetContent>
     </Sheet>}
     <Sheet open={panel === "brain"} onOpenChange={open => { if (!open) close(); }}>
-      <SheetContent aria-describedby={undefined} onCloseAutoFocus={restoreFocus}>
+      <SheetContent aria-describedby={undefined} returnFocus={trigger}>
         <SheetHeader><SheetTitle>Pinky Brain · Beta</SheetTitle></SheetHeader>
         <SheetBody>
           <p className="mb-3 text-sm text-muted-foreground">{ko
@@ -127,7 +125,7 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
       </SheetContent>
     </Sheet>
     <Sheet open={panel === "settings"} onOpenChange={open => { if (!open) close(); }} autoFocus>
-      <AgentSettingsSheetContent title={ko ? "모델 및 권한" : "Model & permissions"} settings={settings} description={description} onCloseAutoFocus={restoreFocus} />
+      <AgentSettingsSheetContent title={ko ? "모델 및 권한" : "Model & permissions"} settings={settings} description={description} returnFocus={trigger} />
     </Sheet>
   </>;
 }

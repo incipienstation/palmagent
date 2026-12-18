@@ -223,7 +223,7 @@ export function RoutinesView() {
                         rows={3} placeholder="What should run on this schedule?" />
                     </FormField>
                     <Separator />
-                    <Sheet repositionInputs={false} autoFocus>
+                    <Sheet autoFocus>
                       <SheetTrigger asChild><SettingsAction icon={SlidersHorizontal} disabled={busy}
                         detail={<>{AGENT_NAMES[agent]}<span className="block text-xs">{permissionLabel(agent, permission)}</span></>}>Agent settings</SettingsAction></SheetTrigger>
                       <AgentSettingsSheetContent title="Agent settings" settings={{

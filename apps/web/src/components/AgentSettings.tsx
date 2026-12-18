@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { AGENT_KINDS, AGENT_NAMES, permissionAlias, type AgentKind, type ModelCatalogChoice, type PinkyLanguage } from "@palmagent/shared";
 import { DEFAULT_OPTION, DEFAULT_PERMISSION, PERMISSIONS } from "../api";
 import { effortChoices, modelChoices, type AgentCatalog } from "../model-catalog";
-import { SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "./ui/sheet";
-import { Button } from "./ui/button";
+import { SheetContent } from "./ui/sheet";
+import { FormOverlay } from "@/design-system/patterns/FormOverlay";
+import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
 import { SettingsCard, SettingsField, SettingsSelectRow, SettingsDetail } from "./SettingsLayout";
 import { SelectItem } from "./ui/select";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
@@ -100,14 +101,14 @@ export function AgentSettings({ agent, onAgentChange, catalog, model, onModelCha
   </SettingsCard>;
 }
 
-export function AgentSettingsSheetContent({ settings, title = "Configure", description, onCloseAutoFocus }: {
-  settings: AgentSettingsProps; title?: string; description?: string; onCloseAutoFocus?: (event: Event) => void;
+export function AgentSettingsSheetContent({ settings, title = "Configure", description, returnFocus, onCloseAutoFocus }: {
+  settings: AgentSettingsProps; title?: string; description?: string; returnFocus?: FocusReturn; onCloseAutoFocus?: (event: Event) => void;
 }) {
   const korean = usePinkyLanguage() === "ko";
-  return <SheetContent showClose={false} className="bottom-[var(--keyboard-inset,0px)] max-w-lg"
+  return <SheetContent showClose={false} className="max-w-lg" returnFocus={returnFocus}
     {...(!description && { "aria-describedby": undefined })} onCloseAutoFocus={onCloseAutoFocus}>
-    <SheetHeader><SheetTitle>{title}</SheetTitle>{description && <SheetDescription>{description}</SheetDescription>}</SheetHeader>
-    <SheetBody data-slot="settings-scroll" data-vaul-no-drag><AgentSettings {...settings} /></SheetBody>
-    <SheetFooter><SheetClose asChild><Button type="button">{korean ? "완료" : "Done"}</Button></SheetClose></SheetFooter>
+    <FormOverlay title={title} description={description} action={korean ? "완료" : "Done"}>
+      <AgentSettings {...settings} />
+    </FormOverlay>
   </SheetContent>;
 }

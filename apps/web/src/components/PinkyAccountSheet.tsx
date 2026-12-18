@@ -36,7 +36,7 @@ export function PinkyAccountSheet({ task, onClose, trigger }: {
     } catch (e) { setError(e instanceof Error ? e.message : (korean ? "계정을 변경하지 못했어요." : "Couldn’t switch account.")); setSaving(false); }
   }
   return <Sheet open onOpenChange={open => { if (!open && !saving) onClose(); }}>
-    <SheetContent onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}>
+    <SheetContent returnFocus={trigger}>
       <SheetHeader><SheetTitle>{korean ? "코딩 에이전트 및 계정" : "Coding agent & account"}</SheetTitle>
         <SheetDescription>{korean ? "다음 메시지부터 선택한 계정에서 새 세션을 시작해요. 이 대화의 최근 메시지도 함께 전달돼요." : "The next message starts a fresh session with the selected account and includes recent text from this chat."}</SheetDescription>
       </SheetHeader>

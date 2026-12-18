@@ -49,6 +49,20 @@ test("detail editor preserves drafts on failure, blocks duplicate saves and hand
   await openRename(page, "Task actions");
   const input = page.getByRole("textbox", { name: "Session name" });
   await input.fill("세션 이름 수정");
+  // Crossing the workspace breakpoint must preserve the focused editor and its selection.
+  await input.evaluate(field => (field as HTMLInputElement).setSelectionRange(1, 4));
+  for (const width of [768, 767]) {
+    await page.setViewportSize({ width, height: 650 });
+    const dialog = page.getByRole("dialog", { name: "Rename session" });
+    await expect.poll(async () => {
+      const box = await dialog.boundingBox();
+      return box && Math.abs(box.y + box.height - 650) < 1;
+    }).toBe(width === 767);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("세션 이름 수정");
+    expect(await input.evaluate(el => [(el as HTMLInputElement).selectionStart, (el as HTMLInputElement).selectionEnd])).toEqual([1, 4]);
+  }
+  await page.setViewportSize({ width: 360, height: 780 });
   let requests = 0;
   let release: () => void = () => {};
   const pending = new Promise<void>((resolve) => { release = resolve; });

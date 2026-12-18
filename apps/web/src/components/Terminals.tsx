@@ -20,7 +20,7 @@ import { Alert } from "./ui/alert";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from "./ui/dropdown-menu";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "./ui/alert-dialog";
+import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
 import { AppBar } from "./AppShell";
 import { SpaceSelectOptions } from "./SpaceSelectOptions";
 import { TerminalScreen } from "./TerminalScreen";
@@ -229,21 +229,18 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
         if (await act(() => terminalOperations.rename(renameDraft.id, renameDraft.title.trim()))) setRenameDraft(null);
       }}
       onCancel={() => { setRenameDraft(null); setError(""); }}
-      restoreFocus={() => actionsButton.current?.focus({ preventScroll: true })} />}
+      returnFocus={actionsButton} />}
     <Dialog open={details} onOpenChange={setDetails}>
-      <DialogContent><DialogHeader><DialogTitle>Terminal details</DialogTitle>
+      <DialogContent returnFocus={actionsButton}><DialogHeader><DialogTitle>Terminal details</DialogTitle>
         <DialogDescription>Leaving this screen keeps the shell and its commands running.</DialogDescription></DialogHeader>
         <DialogBody>{spacePicker}<dl className="flex flex-col gap-2 text-sm">{active && <><dt className="text-muted-foreground">Started in</dt><dd className="break-all select-text">{active.initialCwd}</dd><dt className="text-muted-foreground">Attach from host</dt><dd className="break-all select-text font-mono">palmagent terminal attach {active.id}</dd></>}</dl></DialogBody>
       </DialogContent>
     </Dialog>
-    <AlertDialog open={confirm} onOpenChange={setConfirm}>
-      <AlertDialogContent><AlertDialogHeader>
-        <AlertDialogTitle>Terminate this terminal?</AlertDialogTitle>
-        <AlertDialogDescription>This ends the shell and its child processes. To leave them running, return to the conversation instead.</AlertDialogDescription>
-      </AlertDialogHeader><AlertDialogFooter>
-        <AlertDialogCancel>Keep running</AlertDialogCancel>
-        <AlertDialogAction variant="destructive" onClick={() => { setConfirm(false); if (active) void act(() => terminalOperations.terminate(active.id)); }}>Terminate</AlertDialogAction>
-      </AlertDialogFooter></AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog open={confirm} onOpenChange={setConfirm}
+      returnFocus={actionsButton}
+      title="Terminate this terminal?"
+      description="This ends the shell and its child processes. To leave them running, return to the conversation instead."
+      cancel="Keep running" confirm="Terminate"
+      destructive onConfirm={() => { setConfirm(false); if (active) void act(() => terminalOperations.terminate(active.id)); }} />
   </section>;
 }

@@ -6,7 +6,7 @@ import type { Routine, RoutinePreset, RoutineRun } from "@palmagent/shared";
 import { CalendarClock, CalendarDays, Clock, Terminal, MoreHorizontal, Play, Square, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FieldDescription, FormField } from "@/components/ui/field";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { IconButton } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -150,33 +150,14 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, saving, stal
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      aria-label="Delete routine"
-                      // Keep the menu's close-on-select from racing the dialog open.
-                      onSelect={(e) => e.preventDefault()}
-                    >
-                      <Trash2 /> Delete routine
-                    </DropdownMenuItem>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete this routine?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        It will stop firing on its schedule. Tasks it already created stay in your
-                        inbox. Script files stay on disk. This can't be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Keep</AlertDialogCancel>
-                      <AlertDialogAction variant="destructive" disabled={busy || saving} onClick={onDelete}>
-                        Delete routine
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                <ConfirmDialog
+                  trigger={<DropdownMenuItem variant="destructive" aria-label="Delete routine"
+                    onSelect={event => event.preventDefault()}><Trash2 /> Delete routine</DropdownMenuItem>}
+                  title="Delete this routine?"
+                  description={<>It will stop firing on its schedule. Tasks it already created stay in your
+                        inbox. Script files stay on disk. This can't be undone.</>}
+                  cancel="Keep" confirm="Delete routine"
+                  destructive disabled={busy || saving} onConfirm={onDelete} />
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>

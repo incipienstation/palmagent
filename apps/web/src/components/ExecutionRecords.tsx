@@ -13,7 +13,7 @@ export function ExecutionRecords({ taskId, open, onOpenChange, trigger }: {
   taskId: string; open: boolean; onOpenChange: (open: boolean) => void; trigger: RefObject<HTMLButtonElement | null>;
 }) {
   return <Sheet open={open} onOpenChange={onOpenChange} direction="right">
-    <SheetContent side="right" onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}>
+    <SheetContent side="right" returnFocus={trigger}>
       <SheetHeader><SheetTitle>Execution records</SheetTitle><SheetDescription>Recorded events, newest first.</SheetDescription></SheetHeader>
       <SheetBody>{open && <Records taskId={taskId} />}</SheetBody>
     </SheetContent>

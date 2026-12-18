@@ -1,3 +1,4 @@
+import { ConfirmExample, FocusExample, FormOverlayExample, ResponsiveExample } from "./OverlayExamples";
 import { FloatingExample, ListDetailExample, OverlayPatternExample, PageExample, ViewStateExample } from "./PatternExamples";
 import { LoadError, Status } from "./patterns/ViewState";
 import { toast, ToastRegion } from "../components/ui/toaster";
@@ -29,6 +30,10 @@ export const ListDetail: Story = { name: "ListDetail", render: () => <ListDetail
 export const ViewState: Story = { name: "ViewState", render: () => <ViewStateExample /> };
 export const FloatingControls: Story = { name: "FloatingControls", render: () => <FloatingExample /> };
 export const Overlay: Story = { render: () => <OverlayPatternExample /> };
+export const ResponsiveOverlay: Story = { name: "ResponsiveOverlay", render: () => <ResponsiveExample /> };
+export const ConfirmDialog: Story = { name: "ConfirmDialog", render: () => <ConfirmExample /> };
+export const FormOverlay: Story = { name: "FormOverlay", render: () => <FormOverlayExample /> };
+export const FocusReturn: Story = { name: "FocusReturn", render: () => <FocusExample /> };
 
 const sessions = [
   { id: 1, title: "Review permissions", group: "Needs you" },
