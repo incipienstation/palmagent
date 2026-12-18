@@ -40,7 +40,7 @@ export function SessionActionsMenu({ task, children, lifecycle, label = "Task ac
   }
   const triggerProps = {
     ref: (node: HTMLButtonElement | null) => { trigger.current = node; if (triggerRef) triggerRef.current = node; },
-    className: "relative", "aria-label": label, "aria-describedby": notification ? notificationId : undefined,
+    className: "relative text-muted-foreground hover:text-foreground", "aria-label": label, "aria-describedby": notification ? notificationId : undefined,
   };
   const icon = <><MoreVertical />{notification && <>
     <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />

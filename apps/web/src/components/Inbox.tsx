@@ -4,7 +4,6 @@ import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
-import { useToastObstacle } from "../hooks/useToastObstacle";
 import { isActiveTaskStatus, type Repo, type TaskState, type TaskStatus } from "@palmagent/shared";
 import { Archive, ChevronRight, Inbox as InboxIcon, Search, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -143,17 +142,17 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
   }
   if (!tasks.length) return null;
   return <Collapsible asChild open={open} onOpenChange={toggle}>
-    <section aria-label={accessibleName} className="overflow-clip border-t bg-card last:border-b md:mx-4 md:rounded-2xl md:border">
-      <div className="sticky top-[var(--dock-top,0px)] z-10 flex items-center bg-muted">
+    <section aria-label={accessibleName} className="overflow-clip bg-background md:mx-4">
+      <div className="sticky top-[var(--dock-top,0px)] z-10 flex items-center bg-background/95 backdrop-blur-md">
         <h2 className="min-w-0 flex-1">
           <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="h-auto min-h-11 w-full justify-start rounded-none px-4 py-1 text-left">
-              <ChevronRight aria-hidden="true" className="text-muted-foreground group-aria-expanded/button:rotate-90" />
+            <Button variant="ghost" className="h-auto min-h-11 w-full justify-start px-4 py-1 text-left font-semibold text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted">
+              <ChevronRight aria-hidden="true" className="order-last size-3.5 group-aria-expanded/button:rotate-90" />
               {attention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate">{label}</span>
-                  <span className="shrink-0 text-muted-foreground">· {tasks.length}</span>
+                  <span className="shrink-0 text-xs font-normal tabular-nums">· {tasks.length}</span>
                 </span>
                 {description && <span className="block truncate text-xs font-normal text-muted-foreground">{description}</span>}
               </span>
@@ -162,7 +161,7 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
         </h2>
         {actions && <div className="flex shrink-0 items-center gap-1 pr-2">{actions}</div>}
       </div>
-      <CollapsibleContent ref={ref} className="divide-y divide-border/60 border-t">
+      <CollapsibleContent ref={ref} className="md:divide-y md:divide-border/60">
         {rows.map(task => <InboxRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
       </CollapsibleContent>
     </section>
@@ -201,7 +200,6 @@ export const InboxView = memo(function InboxView({
 }) {
   const mutations = useTaskMutations();
   const archiving = [...mutations.values()].some(change => change.hidden && change.pending);
-  const groupingObstacle = useToastObstacle();
   const navigation = useAppNavigation();
   const desktop = navigation?.desktop;
   const openSpaces = () => navigate(navigation?.spacesPath ?? "/spaces");
@@ -284,30 +282,29 @@ export const InboxView = memo(function InboxView({
   return (
     <ReposContext.Provider value={repos}>
       <CollectionScreen grouped header={<>
-        <AppBar title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
+        <AppBar className={mobileHome ? "gap-1" : undefined} title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={mobileHome ? undefined : conn}>
+          {mobileHome && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={grouping}
+            onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
+            <ToggleGroupItem value="status">Status</ToggleGroupItem>
+            <ToggleGroupItem value="space">Space</ToggleGroupItem>
+          </ToggleGroup>}
           {!loading && <TaskFilters {...filters} />}
           {space ? <SpaceDetails key={space.id} repo={space} /> : desktop && <IconButton aria-label="Open Spaces" onClick={openSpaces}><Folder /></IconButton>}
         </AppBar>
         {mobileHome && <ReconnectStatus conn={conn} className="px-4 pb-2" />}
         {archiving && <p role="status" className="px-4 py-2 text-xs text-muted-foreground"><Pending>Archiving task…</Pending></p>}
       </>}
-        grouping={mobileHome && <ToggleGroup ref={groupingObstacle} type="single" variant="floating" aria-label="Group tasks by"
-            className="task-grouping absolute bottom-[calc(0.25rem+var(--dock-bottom,0px))] left-1/2 z-20 h-10 -translate-x-1/2 items-center" value={grouping}
-            onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
-            <ToggleGroupItem value="status" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Status</ToggleGroupItem>
-            <ToggleGroupItem value="space" className="min-w-15 border-y-4 border-transparent bg-clip-padding px-2">Space</ToggleGroupItem>
-          </ToggleGroup>}
         desktop={!!desktop} inputRef={searchInput} label="Search tasks" clearLabel="Clear task search"
-          placeholder={repoId ? `Search tasks in ${selectedName}…` : "Search all tasks…"} value={query} onChange={setQuery} action={
+          placeholder="Search tasks" value={query} onChange={setQuery} action={
             <Button type="button" size="icon-lg" className="size-12 shrink-0 rounded-full"
               aria-label="Dispatch new task" title="New task" onClick={newTask}
               disabled={!!repoId && (!space || reposLoading)}><Plus /></Button>
           }
         scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined}
         onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
-            <div data-testid="inbox-content" className={mobileHome ? "pb-16" : "pb-4"}>
+            <div data-testid="inbox-content" className="pb-4">
               {reposError && <LoadError busy={refreshing} className="mx-4 mt-3 w-auto" onRetry={() => void refresh().catch(() => {})}>{reposError}</LoadError>}
               {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
               {!loading && (search || statusFilter !== "all" || (repoId && directory !== "all")) && <div className="flex flex-col gap-2 px-4 pt-2">
@@ -323,7 +320,7 @@ export const InboxView = memo(function InboxView({
                     action={search ? { label: "Clear search", onClick: clearSearch } : directory !== "all" || statusFilter !== "all" ? { label: "Clear filters", onClick: () => { setDirectory("all"); setStatusFilter("all"); } } : undefined}
                   />} />
               {!!filtered.length && (
-                <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col max-md:first:mt-0 md:gap-3">
+                <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col gap-2 max-md:first:mt-0 md:gap-4">
                   <TaskGroup preferenceKey={groupPreference("attention")} label="Needs you" tasks={attentionTasks} showSpace attention />
                   <TaskGroup preferenceKey={groupPreference("pinned")} label="Pinned" accessibleName="Pinned tasks" tasks={pinnedTasks} showSpace={!repoId} compact={!desktop} />
                   {orderedGroups.map(([key, group]) => {

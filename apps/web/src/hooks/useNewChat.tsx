@@ -5,12 +5,11 @@ import { pinkyDevice } from "../push";
 import { PINKY_WORKSPACE_ID, taskAccount } from "@palmagent/shared";
 import { TaskAccountPicker } from "../components/TaskAccountPicker";
 import { useTaskAccounts } from "./useTaskAccounts";
-import { Pending } from "@/components/ui/spinner";
 import { sameAttachments } from "../images";
 import { gameDelivery } from "../games/play-events";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import type { AgentKind, InputAttachment, PendingMessage, Permission, TaskState } from "@palmagent/shared";
-import { Folder, GitBranch, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { ApiError, DEFAULT_OPTION, DEFAULT_PERMISSION } from "../api";
 import { SubmissionCheckpointError, checkpointNewChatSubmission, useNewChatSubmission, type NewChatSubmission as Submission } from "../new-chat-state";
 import { peekActionState, useActionState } from "../action-state";
@@ -35,8 +34,8 @@ import type { DeliveryControls } from "@/design-system/product/MessageQueue";
 import { Button } from "../components/ui/button";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle, DrawerDescription } from "../components/ui/drawer";
 import { Alert } from "../components/ui/alert";
-import { Badge } from "../components/ui/badge";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { TaskDestination } from "@/design-system/product/TaskDestination";
+import { SelectItem } from "../components/ui/select";
 import { SettingsSwitchRow } from "../components/SettingsLayout";
 
 function skillDraftKey(repoId: string, agent: AgentKind, accountId?: string, scope = "dispatch") {
@@ -278,30 +277,20 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
         disabled={locked} checked={isolate} onCheckedChange={setIsolate}
         description="Run in a separate branch and worktree." /> },
   };
-  const workspace = <div className="flex min-h-11 max-w-full min-w-0 items-center gap-2">
-    {!pinky && <Select value={submission?.request.repoId ?? repoId} disabled={locked || !loaded || att.preparing} onValueChange={value => {
-      if (value === "__add__") { setPickerOpen(true); return; }
-      selectSpace(value);
-    }}>
-      <SelectTrigger aria-label="Space" aria-description={isGit && isolate ? "Isolated worktree" : undefined}
-        className="min-h-11 w-auto min-w-32 flex-1 justify-start rounded-full bg-transparent px-2 py-0">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-          <span className="flex max-w-full min-w-0 items-center gap-1.5">
-            <Folder className="size-4" /><span className="truncate"><SelectValue placeholder={reposLoading ? <Pending>Loading Spaces</Pending> : "Choose a Space"} /></span>
-          </span>
-          {isGit && isolate && <Badge variant="secondary"><GitBranch />Isolated</Badge>}
-        </span>
-      </SelectTrigger>
-      <SelectContent><SelectGroup>
-        <SpaceSelectOptions repos={registered} options={repos} />
-        <SelectItem value="__add__"><Plus className="size-4" />Add Space</SelectItem>
-      </SelectGroup></SelectContent>
-    </Select>}
+  const workspace = <TaskDestination space={!pinky && {
+    value: submission?.request.repoId ?? repoId, disabled: locked || !loaded || att.preparing,
+    loading: reposLoading, isolated: isGit && isolate,
+    onChange: value => { if (value === "__add__") setPickerOpen(true); else selectSpace(value); },
+    options: <>
+      <SpaceSelectOptions repos={registered} options={repos} />
+      <SelectItem value="__add__"><Plus className="size-4" />Add Space</SelectItem>
+    </>,
+  }}>
     <TaskAccountPicker settings={accounts.data} agent={agent} account={submission?.request.accountId ? accounts.data?.accounts.find(a => a.id === submission.request.accountId) : account} repoId={draftRepoId} selectedId={selectedId} disabled={locked} onChoose={(next, id) => {
       setAgent(next);
       setChoice(id ?? "");
     }} />
-  </div>;
+  </TaskDestination>;
   const notices = <>{accounts.isError && <Alert variant="destructive">Could not load accounts. <Button variant="outline" onClick={() => void accounts.refetch()}>Retry</Button></Alert>}{(error || (!pinky && reposError)) && <Alert variant="destructive">{error || reposError}{reposError && <Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry Spaces</Button>}</Alert>}{!pinky && spaceNotice && !skills.length && <Alert>{spaceNotice}</Alert>}</>;
   const picker = <><RepoPicker open={enabled && !pinky && pickerOpen} repos={[...registered.values()]} onClose={() => setPickerOpen(false)}
     onRegistered={repo => { setPickerOpen(false); selectSpace(repo.id); }}

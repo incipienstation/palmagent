@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 function ContextTrigger({ children, ...props }: ComponentProps<typeof Button>) {
-  return <Button type="button" variant="ghost" className="h-auto min-h-8 max-w-full justify-start rounded-2xl border-border bg-background px-2 py-0.5 shadow-xs hover:bg-muted" {...props}>
+  return <Button type="button" variant="ghost" className="h-auto min-h-9 max-w-full justify-start relative rounded-[calc(var(--pds-touch)/2)] border-border bg-background px-3 py-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1 pointer-coarse:after:inset-x-0 shadow-xs hover:bg-muted" {...props}>
     {children}
     <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
   </Button>;

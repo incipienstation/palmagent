@@ -16,7 +16,7 @@ import { useBackLayer } from "../hooks/useBackLayer";
 import { TerminalsView } from "./Terminals";
 import { stopTaskTurn } from "../task-stop";
 import { mutateTask, useTaskMutations } from "../task-mutations";
-import { ConversationDock } from "@/design-system/product/ConversationDock";
+import { ConversationDock, ConversationWelcome } from "@/design-system/product/ConversationDock";
 import { SendControl } from "./SendControl";
 import { MessageQueue as QueuePanel } from "@/design-system/product/MessageQueue";
 import { useUpdateState } from "../update-state";
@@ -216,10 +216,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           {navigation?.openGame && !navigation.desktop && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
           {navigation?.desktop && <Button variant="ghost" shape="pill" title="All tasks, including archived"
             onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo data-icon="inline-start" />All tasks</Button>}
-          {!navigation?.desktopSidebar && (!creating || !navigation?.desktop) && <IconButton className="pointer-events-auto touch-pan-y" aria-label="New task" title="New task" onClick={() => {
-            if (creating) document.getElementById(newChat.composer.id)?.focus();
-            else navigate(newTaskPath(task?.repoId ?? initialRepoId));
-          }}>
+          {!navigation?.desktopSidebar && !creating && <IconButton className="pointer-events-auto touch-pan-y" aria-label="New task" title="New task"
+            onClick={() => navigate(newTaskPath(task?.repoId ?? initialRepoId))}>
             <SquarePen />
           </IconButton>}
           {taskActions()}
@@ -256,7 +254,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {compaction.unavailable && <p role="status" className="text-sm text-muted-foreground">{compaction.unavailable}</p>}
       </ConfirmDialog>
 
-      <ConversationBody notice={localOwner ? <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>
+      <ConversationBody starting={creating && !newChat.preview} notice={localOwner ? <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>
         : task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}>
         <PinkyChatActions.Provider value={inPinky ? { decisions, thread: task, projects: pinkyProjects,
           choose, conversation, openReplies: !busy && !edit ? openReplies : undefined,
@@ -265,8 +263,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           research: !activeReply && canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
-          empty={creating ? <div className="text-center"><p className="font-sans text-lg text-muted-foreground">{inPinky ? (ko ? "무엇을 도와드릴까요?" : "What’s on your mind?") : "What should we work on?"}</p>
-            {inPinky && <PinkyQuickReply messageId="pinky-note:welcome" />}</div> : undefined}
+          empty={creating ? <ConversationWelcome title={inPinky ? (ko ? "무엇을 도와드릴까요?" : "What’s on your mind?") : "What should we work on?"}>
+            {inPinky && <PinkyQuickReply messageId="pinky-note:welcome" />}
+          </ConversationWelcome> : undefined}
           initialTask={showingFirstMessage ? undefined : task}
           delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} /></PinkyChatActions.Provider>
 

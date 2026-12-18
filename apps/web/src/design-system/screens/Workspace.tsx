@@ -31,10 +31,14 @@ export function ConversationScreen({ room, lang, panel, companion, children }: {
 
 // Floating controls share one parent with the transcript. Notices use the
 // header inset first, leaving the first message a normal reading gap.
-export function ConversationBody({ notice, children }: { notice?: ReactNode; children: ReactNode }) {
+export function ConversationBody({ starting, notice, children }: { starting?: boolean; notice?: ReactNode; children: ReactNode }) {
   return <>
     {notice && <div className="shrink-0 pt-(--pds-header-height)">{notice}</div>}
-    <div className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col", notice && "[--pds-header-height:0px]")}>
+    <div className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col",
+      // Balance the empty transcript with space below the editor. Keep the
+      // same editor mounted when the first optimistic message arrives.
+      starting && "md:[@media(min-height:32rem)]:after:flex-1",
+      notice && "[--pds-header-height:0px]")}>
       {children}
     </div>
   </>;

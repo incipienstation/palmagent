@@ -13,7 +13,7 @@ import { useUpdateFeedback } from "./update-feedback-context";
 // Standard focused views preserve Back; conversations use a compact floating toolbar.
 function HeaderActions({ children, className }: { children: ReactNode; className?: string }) {
   return <div role="group" aria-label="Header actions" className={cn(radius.pill,
-    "pointer-events-auto relative z-10 inline-flex items-center border border-border bg-card/85 backdrop-blur-md [&_button]:touch-pan-y",
+    "pointer-events-auto relative z-10 inline-flex items-center empty:hidden border border-border bg-background/95 backdrop-blur-md [&_button]:touch-pan-y",
     className)}>{children}</div>;
 }
 
@@ -49,16 +49,16 @@ export function AppBar({
   className?: string;
   children?: ReactNode;
 }) {
-  const floatingButton = "pointer-events-auto relative z-10 touch-pan-y border-border bg-card/85 backdrop-blur-md";
+  const floatingButton = "pointer-events-auto relative z-10 touch-pan-y border-border bg-background/95 backdrop-blur-md";
   return (
     <header ref={conversation ? measureHeader : undefined}
-      className={cn("sticky top-0 shrink-0 z-(--pds-layer-sticky) flex items-center gap-2 px-3 pt-[calc(10px+var(--safe-top))] pb-2.5", conversation ? "isolate justify-between pointer-events-none" : "bg-background/95 backdrop-blur-md md:px-4 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[var(--safe-top)] before:bg-background before:content-['']", className)}
+      className={cn("sticky top-0 shrink-0 z-(--pds-layer-sticky) flex items-center gap-2 px-3 pt-[calc(10px+var(--safe-top))] pb-2.5", conversation ? "isolate pointer-events-none" : "bg-background/95 backdrop-blur-md md:px-4 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[var(--safe-top)] before:bg-background before:content-['']", className)}
       style={conversation ? { marginBottom: "calc(-1 * var(--pds-header-height))" } : undefined}
     >
       {conversation && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[calc(100%+2rem)] bg-linear-to-b from-background/70 via-background/35 to-transparent" />}
       {conversation ? <>
         <IconButton className={cn(floatingButton, "md:hidden")} onClick={onBack ?? goBack} aria-label={backLabel}><ChevronLeft /></IconButton>
-        <div className="relative z-10 flex h-11 min-w-0 max-w-fit flex-col justify-center rounded-full border border-border bg-card/90 px-3 backdrop-blur-md md:sr-only">
+        <div className="relative z-10 flex h-11 min-w-0 max-w-fit flex-col justify-center rounded-full border border-border bg-background/95 px-3 backdrop-blur-md md:sr-only">
           <h1 className="truncate text-sm font-semibold leading-tight text-strong">{title}</h1>
           {subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">{subtitle}</div>}
         </div>
@@ -75,7 +75,7 @@ export function AppBar({
             <ChevronLeft />
           </IconButton>
         )}
-        <h1 className={cn(typeStyle.title, "flex min-w-0 flex-1 items-center gap-2 truncate text-strong")}>
+        <h1 className={cn(typeStyle.title, "flex min-w-0 flex-1 flex-wrap items-center gap-x-2 truncate text-strong")}>
           <span className="min-w-0 truncate">{title}</span>
           {conn && <ReconnectStatus conn={conn} />}
         </h1>
