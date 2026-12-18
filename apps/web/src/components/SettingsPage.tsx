@@ -19,7 +19,8 @@ import { useUpdateState } from "../update-state";
 import { PushToggle } from "./PushToggle";
 import { RepoSettings } from "./RepoSettings";
 import { SecuritySettings } from "./SecuritySettings";
-import { SettingsAction, SettingsCard, SettingsGroup, SettingsPageHeader, SettingsPanel, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
+import { SettingsIndex } from "@/design-system/patterns/SettingsIndex";
+import { SettingsAction, SettingsPageHeader, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
 import { SpaceSettings } from "./SpaceSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
 import { UpdateSettings } from "./UpdateSettings";
@@ -83,50 +84,47 @@ function SettingsPanels({ section, link }: {
   const sharing = metrics.status;
   return <>
     <Pane active={section === "general"}>
-      <SettingsPanel aria-label="General settings">
-        <SettingsGroup label="Account"><SettingsCard divided>{link("security", ShieldCheck)}{link("accounts", UsersRound)}</SettingsCard></SettingsGroup>
-        <SettingsGroup label="On this device">
-          <SettingsCard divided>
-            <PreferenceSelect label="Appearance" icon={SunMoon} value={theme} options={{ system: "System", light: "Light", dark: "Dark" }} onChange={setTheme} />
-            <PreferenceSelect label="Send message with" icon={CornerDownLeft} value={shortcut} options={{ "modifier-enter": "Cmd/Ctrl + Enter", enter: "Enter" }} onChange={setShortcut}>
-              Send <span className="sr-only">message </span>with
-            </PreferenceSelect>
-            <VoiceAccountSetting />
-            <PushToggle />
-          </SettingsCard>
-        </SettingsGroup>
-        <SettingsGroup label="Installation">
-          <SettingsCard divided>
-            {link("base-branches", GitBranch)}
-            {link("spaces", FolderSearch)}
-            {link("updates", ArrowUpCircle)}
-            {link("metrics", Activity, sharing?.available ? (sharing.pendingDisclosure ? "Review" : sharing.enabled ? "On" : "Off") : undefined)}
-          </SettingsCard>
-        </SettingsGroup>
-        <SettingsGroup label="Experimental">
-          <SettingsCard divided>
-            <SettingsSwitchRow icon={Sparkles} label="Pinky" id={pinkyId}
-              checked={pinky} onCheckedChange={setPinky}
-              description="A room for project reminders and agent threads." />
-            <SettingsSwitchRow icon={Gamepad2} label="Arcade mode" id={arcadeId}
-              checked={enabled} onCheckedChange={setEnabled}
-              description="Auto-open games" />
-            <SettingsSwitchRow icon={AudioLines} label="Shake to dictate" id={shakeId}
-              checked={shake.enabled} disabled={shake.status === "requesting"}
-              onCheckedChange={value => void shake.setEnabled(value)}
-              description={shake.enabled ? "Shake again to stop dictation." : "Requires motion and microphone access."}
-              error={shake.error} aria-busy={shake.status === "requesting"} />
-          </SettingsCard>
-        </SettingsGroup>
-        <SettingsCard>
-          <ConfirmDialog
+      <SettingsIndex groups={[
+        { label: "Account", rows: {
+          [titles.security]: link("security", ShieldCheck),
+          [titles.accounts]: link("accounts", UsersRound),
+        } },
+        { label: "On this device", rows: {
+          "Appearance theme light dark system": <PreferenceSelect label="Appearance" icon={SunMoon} value={theme} options={{ system: "System", light: "Light", dark: "Dark" }} onChange={setTheme} />,
+          "Send message with keyboard shortcut enter": <PreferenceSelect label="Send message with" icon={CornerDownLeft} value={shortcut} options={{ "modifier-enter": "Cmd/Ctrl + Enter", enter: "Enter" }} onChange={setShortcut}>
+            Send <span className="sr-only">message </span>with
+          </PreferenceSelect>,
+          "Voice input account": <VoiceAccountSetting />,
+          "Push notifications": <PushToggle />,
+        } },
+        { label: "Installation", rows: {
+          [titles["base-branches"]]: link("base-branches", GitBranch),
+          [titles.spaces]: link("spaces", FolderSearch),
+          [titles.updates]: link("updates", ArrowUpCircle),
+          [titles.metrics]: link("metrics", Activity, sharing?.available ? (sharing.pendingDisclosure ? "Review" : sharing.enabled ? "On" : "Off") : undefined),
+        } },
+        { label: "Experimental", rows: {
+          "Pinky reminders threads": <SettingsSwitchRow icon={Sparkles} label="Pinky" id={pinkyId}
+            checked={pinky} onCheckedChange={setPinky}
+            description="A room for project reminders and agent threads." />,
+          "Arcade mode games": <SettingsSwitchRow icon={Gamepad2} label="Arcade mode" id={arcadeId}
+            checked={enabled} onCheckedChange={setEnabled}
+            description="Auto-open games" />,
+          "Shake to dictate microphone": <SettingsSwitchRow icon={AudioLines} label="Shake to dictate" id={shakeId}
+            checked={shake.enabled} disabled={shake.status === "requesting"}
+            onCheckedChange={value => void shake.setEnabled(value)}
+            description={shake.enabled ? "Shake again to stop dictation." : "Requires motion and microphone access."}
+            error={shake.error} aria-busy={shake.status === "requesting"} />,
+        } },
+        { rows: {
+          "Sign out": <ConfirmDialog
             trigger={<SettingsAction icon={LogOut} disabled={signingOut} showChevron={false} className="text-destructive">{signingOut ? <Pending>Signing out…</Pending> : "Sign out"}</SettingsAction>}
             title="Sign out?"
             description="You'll need your passkey to sign back in on this device."
             cancel="Stay" confirm="Sign out"
-            destructive disabled={signingOut} onConfirm={signOut} />
-        </SettingsCard>
-      </SettingsPanel>
+            destructive disabled={signingOut} onConfirm={signOut} />,
+        } },
+      ]} />
     </Pane>
     <Pane active={section === "spaces"}><RepoSettings /></Pane>
     <Pane active={section === "base-branches"}><SpaceSettings /></Pane>

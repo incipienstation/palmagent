@@ -15,9 +15,9 @@ import { Preview } from "./Preview";
 import { PreviewComposer } from "./ProductExamples";
 import { DetailList } from "./patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
+import { Activity } from "./product/Activity";
 import { Message } from "./product/Message";
 import { TaskAccountPicker } from "@/components/TaskAccountPicker";
-import { SelectItem } from "@/components/ui/select";
 import { TaskDestination } from "./product/TaskDestination";
 import { SpaceRow } from "./product/SpaceRow";
 import { CollectionScreen } from "./screens/CollectionScreen";
@@ -143,7 +143,7 @@ export function NewTaskExample() {
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
   const starting = !messages.length;
-  return <Screen title="New task" summary="Choose a Space and account, then send a sample prompt. The editor stays mounted when the conversation starts."
+  return <Screen title="New task" summary="Choose a Space and account, then type a draft. On touch screens, change the model or effort while keeping your place in the text."
     code={'<ConversationBody starting={starting}>\n  {transcript}\n  <ConversationDock floating={!starting} context={starting && destination}>\n    {composer}\n  </ConversationDock>\n</ConversationBody>'}
     properties={{ starting: "Group the prompt and editor on desktop until the first message.", context: "Keep the destination beside the editor." }}>
     {inbox ? <DetailScreen header={<AppBar title="Tasks" />}>
@@ -159,11 +159,11 @@ export function NewTaskExample() {
           {messages.map((text, index) => <Message key={index} author="user">{text}</Message>)}
         </div>}
         <ConversationDock floating={!starting} context={starting && <TaskDestination space={{ value: space, onChange: choose,
-          options: ["Website", "Docs"].map(name => <SelectItem value={name} key={name}>{name}</SelectItem>) }}>
+          options: ["Website", "Docs"].map(name => ({ value: name, label: name })) }}>
           <TaskAccountPicker settings={{ accounts: [...accounts], defaults: {} }} agent={account.agent} account={account}
             repoId={space} disabled={false} onChoose={agent => select(accounts.find(item => item.agent === agent)!)} />
         </TaskDestination>}>
-          <PreviewComposer mode={starting ? "New task" : "Task"} draft={draft} change={edit} send={text => send([...messages, text])} />
+          <PreviewComposer agent={account.agent} mode={starting ? "New task" : "Task"} draft={draft} change={edit} send={text => send([...messages, text])} />
         </ConversationDock>
       </ConversationBody>
     </ConversationScreen>}
@@ -171,6 +171,7 @@ export function NewTaskExample() {
 }
 
 function Thread({ side }: { side?: boolean }) {
+  const [activity, expand] = useState(false);
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
   const viewport = useRef<HTMLDivElement>(null);
@@ -179,6 +180,9 @@ function Thread({ side }: { side?: boolean }) {
       className="dock-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-[calc(var(--dock-bottom,0px)+1rem)]">
       {side ? <Message author="assistant">What would you like to check?</Message> : <>
         <Message author="user">What changed in search?</Message>
+        <Activity kind="tool" title="Activity · 1 tool" open={activity} onOpenChange={expand}>
+          Checked the search layout at phone and desktop widths.
+        </Activity>
         <Message author="assistant">The search field stays within reach at the bottom of the phone. On desktop it sits above the results.</Message>
         <Message author="user">Does the last result stay visible?</Message>
         <Message author="assistant">Yes. The list reserves space for the search field, even with larger text.</Message>
@@ -186,7 +190,7 @@ function Thread({ side }: { side?: boolean }) {
       {messages.map((text, index) => <Message key={index} author="user">{text}</Message>)}
     </div>
     <ConversationDock floating side={side}>
-      <PreviewComposer mode={side ? "Side chat" : "Task"} draft={draft} change={edit} send={text => {
+      <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"} draft={draft} change={edit} send={text => {
         send([...messages, text]);
         requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight));
       }} />

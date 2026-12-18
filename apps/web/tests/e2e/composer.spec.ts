@@ -143,6 +143,14 @@ test("composer controls stay reachable with a keyboard and long drafts", async (
   await page.setViewportSize({ width, height: 480 });
   await prompt.tap();
   await onScreen(prompt);
+  await prompt.fill("Review notes");
+  await prompt.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 6));
+  await page.getByRole("combobox", { name: "Space", exact: true }).tap();
+  await page.getByRole("dialog").getByRole("option", { name: "notes", exact: true }).tap();
+  await expect(page).toHaveURL(/new\/space\/repo-notes/);
+  await expect(prompt).toBeFocused();
+  await page.keyboard.type("Edit");
+  await expect(prompt).toHaveValue("Edit notes");
   await page.getByRole("button", { name: "Add attachments" }).tap();
   await onScreen(page.getByRole("menuitem", { name: "Camera" }));
   await onScreen(page.getByRole("menuitem", { name: "Photos" }));
@@ -167,7 +175,13 @@ test("visual viewport keyboard resize keeps the composer visible without reflowi
   await page.goto("/#/task/t-idle-rich");
   const composer = page.getByRole("group", { name: "Message composer", exact: true });
   const bottom = () => composer.evaluate(el => el.getBoundingClientRect().bottom);
-  await composer.getByRole("textbox", { name: "Message", exact: true }).tap();
+  const editor = composer.getByRole("textbox", { name: "Message", exact: true });
+  await editor.tap();
+  await editor.fill("입력 중");
+  await editor.evaluate((el: HTMLTextAreaElement) => {
+    el.setSelectionRange(1, 2);
+    el.addEventListener("blur", () => el.dataset.lostFocus = "true");
+  });
   const originalBottom = await bottom();
   await page.evaluate(() => {
     Object.defineProperty(window.visualViewport, "height", { configurable: true, value: 480 });
@@ -177,7 +191,10 @@ test("visual viewport keyboard resize keeps the composer visible without reflowi
   expect((await page.getByLabel("Session transcript").boundingBox())!.height).toBeGreaterThan(100);
   await page.getByRole("button", { name: "Configure task settings" }).tap();
   await expect.poll(() => page.getByRole("dialog").boundingBox().then((r) => r!.y + r!.height)).toBeLessThanOrEqual(480);
-  await page.getByRole("button", { name: "Done", exact: true }).tap();
+  await page.getByRole("dialog").getByRole("option").first().tap();
+  await expect(editor).toBeFocused();
+  await expect(editor).not.toHaveAttribute("data-lost-focus");
+  expect(await editor.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([1, 2]);
   await page.evaluate(() => {
     Object.defineProperty(window.visualViewport, "scale", { configurable: true, value: 2 });
     window.visualViewport!.dispatchEvent(new Event("resize"));

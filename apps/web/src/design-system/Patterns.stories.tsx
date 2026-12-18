@@ -9,7 +9,8 @@ import { FormField } from "../components/ui/field";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useRef, useState } from "react";
 import { Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, ShieldCheck, Sparkles } from "lucide-react";
-import { SettingsAction, SettingsCard, SettingsGroup, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
+import { SettingsIndex } from "./patterns/SettingsIndex";
+import { SettingsAction, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
 import { SelectItem } from "../components/ui/select";
 import { NavigationEntry, NavigationList, NavigationSection } from "../components/NavigationSection";
 import { SearchField } from "../components/SearchField";
@@ -67,7 +68,7 @@ function SidebarExample() {
         {Array.from(new Set(matches.map(row => row.group)), group =>
           <NavigationSection key={group} title={group}>
             {matches.filter(row => row.group === group).map(row =>
-              <NavigationEntry key={row.id} current={row === active} description={row.detail}
+              <NavigationEntry key={row.id} current={row === active} labelLines={query.trim() ? 2 : undefined} description={row.detail}
                 title={row.title} onClick={() => setActive(row)}
                 start={group === "Needs you" ? <CircleAlert className="text-warning" /> : <MessageSquare />}
                 end={group === "Pinned" && <Icon icon={Pin} size="inline" />}>
@@ -93,35 +94,31 @@ function SettingsRows() {
   const [shortcut, setShortcut] = useState("modified");
   const [expanded, setExpanded] = useState(false);
   return <Preview title="Settings" dark={appearance === "dark"}>
-    <SettingsGroup label="Account">
-      <SettingsCard divided>
-        <SettingsAction icon={ShieldCheck} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Security</SettingsAction>
-        {expanded && <SettingsSwitchRow id="alerts" label="Sign-in alerts" defaultChecked />}
-      </SettingsCard>
-    </SettingsGroup>
-    <SettingsGroup label="On this device">
-      <SettingsCard divided>
-        <SettingsSelectRow label="Appearance" icon={Moon} value={appearance} onValueChange={setAppearance}>
+    <SettingsIndex groups={[
+      { label: "Account", rows: {
+        "Security alerts": <><SettingsAction icon={ShieldCheck} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Security</SettingsAction>
+        {expanded && <SettingsSwitchRow id="alerts" label="Sign-in alerts" defaultChecked />}</>,
+      } },
+      { label: "On this device", rows: {
+        "Appearance theme": <SettingsSelectRow label="Appearance" icon={Moon} value={appearance} onValueChange={setAppearance}>
           <SelectItem value="light">Light</SelectItem>
           <SelectItem value="dark">Dark</SelectItem>
-        </SettingsSelectRow>
-        <SettingsSelectRow label="Send with" icon={CornerDownLeft} value={shortcut} onValueChange={setShortcut}>
+        </SettingsSelectRow>,
+        "Send with enter": <SettingsSelectRow label="Send with" icon={CornerDownLeft} value={shortcut} onValueChange={setShortcut}>
           <SelectItem value="enter">Enter</SelectItem>
           <SelectItem value="modified">Cmd/Ctrl + Enter</SelectItem>
-        </SettingsSelectRow>
-        <SettingsSwitchRow id="push" label="Push notifications" icon={Bell} defaultChecked />
-      </SettingsCard>
-    </SettingsGroup>
-    <SettingsGroup label="Experimental">
-      <SettingsCard divided>
-        <SettingsSwitchRow id="pinky" label="Pinky" icon={Sparkles} defaultChecked
-          description="A room for project reminders and agent threads." />
-        <SettingsSwitchRow id="arcade" label="Arcade mode" icon={Gamepad2}
-          description="Auto-open games" />
-      </SettingsCard>
-    </SettingsGroup>
-    <Reference code={'<SettingsCard divided>\n  <SettingsSwitchRow id="push" label="Push notifications" />\n</SettingsCard>'}
-      properties={{ divided: "Separate neighboring settings.", label: "Visible setting name.", id: "Links a switch to its label.", icon: "Optional leading Lucide icon.", description: "Explain the effect of a preference.", error: "Announce a failed change." }} />
+        </SettingsSelectRow>,
+        "Push notifications": <SettingsSwitchRow id="push" label="Push notifications" icon={Bell} defaultChecked />,
+      } },
+      { label: "Experimental", rows: {
+        "Pinky reminders": <SettingsSwitchRow id="pinky" label="Pinky" icon={Sparkles} defaultChecked
+          description="A room for project reminders and agent threads." />,
+        "Arcade mode games": <SettingsSwitchRow id="arcade" label="Arcade mode" icon={Gamepad2}
+          description="Auto-open games" />,
+      } },
+    ]} />
+    <Reference code={'<SettingsIndex groups={[{ label: "On this device",\n  rows: { "Push notifications": <SettingsSwitchRow id="push" label="Push notifications" /> }\n}]} />'}
+      properties={{ groups: "Group related controls. Each row key supplies search terms.", label: "Visible setting name.", id: "Links a switch to its label.", icon: "Optional leading Lucide icon.", description: "Explain the effect of a preference.", error: "Announce a failed change." }} />
   </Preview>;
 }
 

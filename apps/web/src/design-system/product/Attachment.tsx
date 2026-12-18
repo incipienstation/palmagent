@@ -19,7 +19,7 @@ export function FileAttachment({ name, size, href }: { name: string; size?: numb
   </>;
   return href ? <Button asChild variant="outline" className="h-auto max-w-full py-2">
     <a href={href} download={name} aria-label={`Download ${name}`}>{content}<Download data-icon="inline-end" /></a>
-  </Button> : <span className="inline-flex h-16 min-w-0 max-w-[min(15rem,100%)] items-center gap-2 rounded-xl border border-input px-3 text-sm">{content}</span>;
+  </Button> : <span className="inline-flex min-h-16 min-w-0 max-w-[min(15rem,100%)] items-center gap-2 rounded-xl border border-input px-3 text-sm">{content}</span>;
 }
 
 type Preview =
@@ -34,7 +34,7 @@ export function Attachment(props: Preview) {
   if (props.kind === "file") return <FileAttachment name={props.name} size={props.size} href={props.href} />;
   if (props.kind === "video") return <VideoPreview src={props.src} poster={props.poster} label={props.label}
     compact={props.draft} onLoad={props.onLoad} />;
-  if (props.draft) return <img className="aspect-5/4 w-[min(36vw,9rem)] rounded-2xl object-cover" src={props.src} alt={props.label} />;
+  if (props.draft) return <img className="size-20 rounded-2xl border border-border/60 bg-muted object-cover md:size-24" src={props.src} alt={props.label} />;
   return <ImagePreview src={props.src} alt={props.label} width={props.width} height={props.height}
     layout={props.layout} onLoad={props.onLoad} localUpload={props.localUpload} />;
 }

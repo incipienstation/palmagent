@@ -23,6 +23,8 @@
   --pds-radius-surface: var(--pds-radius-container);
   --pds-radius-overlay: var(--pds-radius-container);
   --pds-radius-panel: var(--pds-radius-page);
+  --pds-radius-large: --spacing(5);
+  --pds-radius-message: var(--pds-radius-large);
   --pds-radius-row: var(--pds-radius-element);
 
   --pds-field-size: var(--pds-type-sm);

@@ -175,9 +175,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   const portal = inSpaces || route.name === "routines" || route.name === "terminals" || route.name === "usage";
   const drawerBody = <>
     <ScrollArea className="min-h-0 flex-1" contentClassName="pb-4">
-      {navigationLinks}
-      <div className="mx-5 border-t border-border" />
-      <DrawerSessions {...sessions} onNavigate={id => go("/task/" + encodeURIComponent(id))} />
+      <DrawerSessions {...sessions} destinations={navigationLinks} onNavigate={id => go("/task/" + encodeURIComponent(id))} />
     </ScrollArea>
     <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-[calc(16px+var(--safe-bottom))]">
       <Button shape="pill" size="lg" onClick={newTask}><SquarePen data-icon="inline-start" />New task</Button>

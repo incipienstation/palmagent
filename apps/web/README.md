@@ -521,6 +521,9 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
 - Use `Page` to constrain the width and `PageBody` for a scrolling detail pane.
   A transcript or refreshable list already owns its viewport. Keep editable
   settings panes mounted with `hidden` so Back restores the draft and position.
+- Use [SettingsIndex](https://pds.palmagent.dev/?path=/story/pds-patterns--settings)
+  for grouped preferences. Include the visible name and useful search terms
+  in each row key. Filtering keeps controls mounted and hides empty groups.
 - Keep selection and search state with the screen. Use `DetailList` for the
   secondary sidebar. Keep its header and footer outside the scrolling rows.
   On mobile, return to the selected row. Collapsing the sidebar keeps the rail.
@@ -630,10 +633,17 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
 
 - Use `TaskRow` for task lists and `SessionEntry` for navigation. Keep the
   open action, related links and menu independently focusable. When a group
-  heading conveys status, omit the repeated badge.
+  heading conveys status, omit the repeated badge. Allow two lines for
+  the current session and search results. Keep the conversation title visible
+  when the desktop list is collapsed.
 - Use `ComposerField` and `useComposerLayout` for task, new task, Pinky and
   side chat input. Keep the textarea mounted as controls and line count change
   to preserve focus, selection and ongoing IME composition.
+- Use `ComposerMenu` for touch choices in a focused draft. Anchor the menu
+  to its control, keep the textarea focused throughout selection and constrain
+  the options to the visible viewport. Keyboard activation keeps the full
+  picker and its normal focus order. Try this in
+  [New task](https://pds.palmagent.dev/?path=/story/pds-screens--new-task).
 - Let `ConversationDock` order feedback, questions, queued messages, context
   and the editor. A reply replaces the queue until dismissed or sent.
   Keep approvals with the relevant transcript item. Measure the transparent
@@ -641,7 +651,8 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
 - Use `Message` for author layout, attachments and actions. Resolve media
   and supply rendered text or code from the caller. Pass resolved URLs to
   `Attachment`. Give draft files a name and size, and offer an explicit
-  download action once the file is stored.
+  download action once the file is stored. Keep image previews compact in
+  drafts so the user can still read the conversation while composing.
 - Use `QuestionCard` for a task that must wait for an answer. In Pinky,
   place `InlineQuestion`, `InlineOptions` and `DecisionActions` with the original
   message. Key drafts and pending actions by request. A worker waiting for

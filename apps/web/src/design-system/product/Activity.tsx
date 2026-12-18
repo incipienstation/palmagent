@@ -13,7 +13,7 @@ export function Activity({ kind, title, label, summary, status, step, open, onOp
   return <TraceCollapsible open={open} onOpenChange={onOpenChange}>
     <TraceCollapsibleTrigger data-trace-step={step} title={summary ?? title} aria-label={label ?? title}>
       <TraceLine status={status}>
-        <TraceIcon><Icon /></TraceIcon><TraceTitle>{title}</TraceTitle>
+        <TraceIcon><Icon /></TraceIcon><TraceTitle className={open ? "whitespace-normal wrap-anywhere font-medium text-foreground" : undefined}>{title}</TraceTitle>
       </TraceLine>
       {summary && summary !== title && <span className="sr-only">{summary}</span>}
     </TraceCollapsibleTrigger>

@@ -1,6 +1,6 @@
 import { ListState, Status } from "@/design-system/patterns/ViewState";
 import { DetailList } from "@/design-system/patterns/DetailList";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { Search } from "lucide-react";
 import { useActionState } from "../action-state";
@@ -9,7 +9,7 @@ import { useListPosition } from "../hooks/useListPosition";
 import { compareTasks, matchesTask } from "../lib/task-order";
 import { SessionEntry, sessionQualifiers } from "@/design-system/product/SessionEntry";
 import { navigate } from "../router";
-import { NavigationSection } from "./NavigationSection";
+import { NavigationList, NavigationSection } from "./NavigationSection";
 import { SearchField } from "./SearchField";
 import { PinnedNavigation } from "./PinnedNavigation";
 import { Button } from "./ui/button";
@@ -83,10 +83,10 @@ function SessionRows({ attention, pinned, recent, activeId, repos, loading, onNa
   // Manual ordering includes pins temporarily displayed in Needs you.
   const allPins = useMemo(() => pinned.concat(attention.filter(task => task.pinnedAt !== undefined)).sort(compareTasks), [pinned, attention]);
   const visible = matches.slice(0, limit);
-  const selected = activeId && !needle && !drawer ? recent.find(task => task.taskId === activeId) : undefined;
+  const selected = activeId && !needle ? recent.find(task => task.taskId === activeId) : undefined;
   const entries = (tasks: TaskState[]) => tasks.map(task => (
     <SessionEntry key={task.taskId} task={task} repos={repos} drawer={drawer}
-      current={task.taskId === activeId} description={details.get(task.taskId)}
+      current={task.taskId === activeId} labelLines={needle ? 2 : undefined} description={details.get(task.taskId)}
       onClick={event => onNavigate(task.taskId, event.detail === 0)} />
   ));
   return <>
@@ -104,8 +104,17 @@ function SessionRows({ attention, pinned, recent, activeId, repos, loading, onNa
   </>;
 }
 
-export function DrawerSessions(props: Sessions & { onNavigate: (id: string) => void }) {
-  return <SessionRows {...props} drawer limit={20} />;
+export function DrawerSessions({ destinations, ...props }: Sessions & { destinations: ReactNode; onNavigate: (id: string) => void }) {
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(20);
+  const input = useRef<HTMLInputElement>(null);
+  const needle = query.trim().toLocaleLowerCase();
+  return <NavigationList>
+    <SearchField compact inputRef={input} label="Search sessions" placeholder="Search sessions" clearLabel="Clear session search"
+      className="mx-3 mb-2" value={query} onChange={value => { setQuery(value); setLimit(20); }} />
+    {!needle && <>{destinations}<div className="mx-5 border-t border-border" /></>}
+    <SessionRows {...props} drawer needle={needle} limit={limit} onMore={() => setLimit(limit + pageSize)} />
+  </NavigationList>;
 }
 
 export function SessionNavigation({ switching, ...sessions }: Sessions & { switching: ReturnType<typeof useSessionSwitching> }) {

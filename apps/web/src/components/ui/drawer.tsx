@@ -30,7 +30,7 @@ function DrawerOverlay({
   return (
     <DrawerPrimitive.Overlay
       data-slot="drawer-overlay"
-      className={cn("fixed inset-0 z-(--pds-layer-portal) bg-black/30 supports-backdrop-filter:backdrop-blur-sm", className)}
+      className={cn("fixed inset-0 z-(--pds-layer-portal) bg-black/30 supports-backdrop-filter:backdrop-blur-[2px]", className)}
       {...props}
     />
   );
@@ -79,7 +79,7 @@ function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="drawer-header"
-      className={cn("flex shrink-0 flex-col gap-1 px-4 pt-2 pb-1", className)}
+      className={cn("flex shrink-0 flex-col gap-1 px-4 pt-2 pb-1 md:px-6 md:pt-5", className)}
       {...props}
     />
   );
@@ -94,11 +94,11 @@ function DrawerHeaderRow({ className, ...props }: React.ComponentProps<"div">) {
 // so short sheets fit their content and long sheets keep their actions reachable.
 function DrawerBody({ className, hidden, ...props }: Omit<React.ComponentProps<typeof ScrollArea>, "contentClassName" | "viewportProps">) {
   return <ScrollArea data-slot="drawer-body" hidden={hidden} className={cn("flex-1", hidden && "hidden")}
-    contentClassName={cn("min-w-0 px-4 pt-3 pb-4", className)} {...props} />;
+    contentClassName={cn("min-w-0 px-4 pt-3 pb-4 md:px-6 md:pt-4 md:pb-5", className)} {...props} />;
 }
 
 function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <OverlayActions data-slot="drawer-footer" className={cn("px-4 pt-1 pb-4", className)} {...props} />;
+  return <OverlayActions data-slot="drawer-footer" className={cn("px-4 pt-1 pb-4 md:px-6 md:pb-5", className)} {...props} />;
 }
 
 function DrawerTitle({ className, leading, actions, closeRef, closeLabel, ...props }: React.ComponentProps<typeof DrawerPrimitive.Title> & {
@@ -108,7 +108,7 @@ function DrawerTitle({ className, leading, actions, closeRef, closeLabel, ...pro
   const title = (
     <DrawerPrimitive.Title
       data-slot="drawer-title"
-      className={cn(typeStyle.heading, "min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]", className)}
+      className={cn(typeStyle.heading, "min-w-0 flex-1 md:text-xl text-foreground [overflow-wrap:anywhere]", className)}
       {...props}
     />
   );

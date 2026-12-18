@@ -12,14 +12,14 @@ type MessageProps =
 // Media resolution and markdown parsing belong to the conversation. Layout,
 // including photo-only messages without an empty bubble, is shared.
 export function Message(props: MessageProps) {
-  if (props.author === "assistant") return <MessageRoot className="mb-(--pds-space-group)">
+  if (props.author === "assistant") return <MessageRoot className="mb-(--pds-space-section) leading-relaxed">
     <MessageContent>{props.children}{props.actions}</MessageContent>
   </MessageRoot>;
 
   const { children, pinky, meta, skills, attachments, photosOnly, landscapePair } = props;
   const tiled = attachments && attachments.length > 1;
   const files = !photosOnly && !!attachments?.length;
-  return <MessageRoot align="end" role="group" aria-label="Your message" className="mb-(--pds-space-row)">
+  return <MessageRoot align="end" role="group" aria-label="Your message" className="mb-(--pds-space-section)">
     <MessageContent className={photosOnly ? "gap-1.5" : undefined}>
       {meta && <MessageHeader>
         <span className={cn(typeStyle.note, "rounded bg-muted px-1.5 py-px text-muted-foreground")}>{meta}</span>
@@ -29,8 +29,8 @@ export function Message(props: MessageProps) {
         : "flex w-full max-w-[min(88%,32rem)] justify-end", landscapePair && "[&>button]:aspect-video")}>
         {attachments}
       </div>}
-      {(children || skills || files) ? <Bubble align="end" variant={pinky ? "default" : "secondary"} className="max-w-[88%]">
-        <BubbleContent className={cn("whitespace-pre-wrap [overflow-wrap:anywhere]", pinky && "py-2")}>
+      {(children || skills || files) ? <Bubble align="end" variant={pinky ? "default" : "secondary"} className="max-w-[88%] md:max-w-[80%]">
+        <BubbleContent className={cn("whitespace-pre-wrap rounded-(--pds-radius-message) py-2.5 [overflow-wrap:anywhere]", pinky && "py-2")}>
           {skills}{children}
           {files && <div className={cn("flex min-w-0 flex-wrap", spacing.compact)}>{attachments}</div>}
         </BubbleContent>

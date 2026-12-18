@@ -40,5 +40,4 @@ export function probeAuth(): Promise<void> {
 export { PERMISSIONS, DEFAULT_PERMISSION, PERMISSION_CLI_FLAG } from "@palmagent/shared";
 export type { PermissionOption } from "@palmagent/shared";
 
-// Default delegates to the server/CLI for both providers.
-export const DEFAULT_OPTION = "default";
+export { DEFAULT_OPTION } from "./model-choices";

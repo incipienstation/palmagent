@@ -62,6 +62,16 @@ test("mobile settings scroll, preserve preferences, and keep sign-out cancellabl
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/");
   const settings = await openSettings(page);
+  const search = settings.getByRole("searchbox", { name: "Search settings" });
+  await search.fill("account");
+  await expect(settings.getByRole("region", { name: "Experimental" })).toBeHidden();
+  const accounts = settings.getByRole("button", { name: "Coding accounts", exact: true });
+  await accounts.click();
+  await page.getByRole("button", { name: "Back to settings" }).click();
+  await expect(accounts).toBeFocused();
+  await expect(search).toHaveValue("account");
+  await settings.getByRole("button", { name: "Clear settings search" }).click();
+  await expect(search).toBeFocused();
   await expect(settings.getByRole("region", { name: "On this device" })).toBeVisible();
   const experimental = settings.getByRole("region", { name: "Experimental" });
   await expect(experimental).toBeVisible();

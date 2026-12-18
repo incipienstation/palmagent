@@ -30,6 +30,7 @@ export function AppBar({
   onBack,
   conn,
   conversation,
+  showDesktopTitle,
   subtitle,
   compactHeader,
   className,
@@ -43,6 +44,7 @@ export function AppBar({
   conn?: ConnState;
   /** Minimal navigation and task actions over a scrolling conversation. */
   conversation?: boolean;
+  showDesktopTitle?: boolean;
   subtitle?: ReactNode;
   /** Let the header action replace the visible title on narrow views. */
   compactHeader?: boolean;
@@ -52,18 +54,21 @@ export function AppBar({
   const floatingButton = "pointer-events-auto relative z-10 touch-pan-y border-border bg-background/95 backdrop-blur-md";
   return (
     <header ref={conversation ? measureHeader : undefined}
-      className={cn("sticky top-0 shrink-0 z-(--pds-layer-sticky) flex items-center gap-2 px-3 pt-[calc(10px+var(--safe-top))] pb-2.5", conversation ? "isolate pointer-events-none" : "bg-background/95 backdrop-blur-md md:px-4 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[var(--safe-top)] before:bg-background before:content-['']", className)}
+      className={cn("sticky top-0 shrink-0 z-(--pds-layer-sticky) flex items-center gap-2 px-3 pt-[calc(10px+var(--safe-top))] pb-2.5", conversation ? "isolate pointer-events-none flex-col" : "bg-background/95 backdrop-blur-md md:px-4 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-[var(--safe-top)] before:bg-background before:content-['']", className)}
       style={conversation ? { marginBottom: "calc(-1 * var(--pds-header-height))" } : undefined}
     >
       {conversation && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[calc(100%+2rem)] bg-linear-to-b from-background/70 via-background/35 to-transparent" />}
       {conversation ? <>
-        <IconButton className={cn(floatingButton, "md:hidden")} onClick={onBack ?? goBack} aria-label={backLabel}><ChevronLeft /></IconButton>
-        <div className="relative z-10 flex h-11 min-w-0 max-w-fit flex-col justify-center rounded-full border border-border bg-background/95 px-3 backdrop-blur-md md:sr-only">
-          <h1 className="truncate text-sm font-semibold leading-tight text-strong">{title}</h1>
-          {subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">{subtitle}</div>}
+        <div className="@container/appbar flex w-full min-w-0 items-center gap-2">
+          <IconButton className={cn(floatingButton, "md:hidden")} onClick={onBack ?? goBack} aria-label={backLabel}><ChevronLeft /></IconButton>
+          <div className={cn("relative z-10 flex min-h-11 min-w-0 max-w-fit flex-col justify-center rounded-full border border-border bg-background/95 px-3 backdrop-blur-md",
+            !showDesktopTitle && "md:sr-only")}>
+            <h1 className="line-clamp-2 wrap-anywhere text-sm font-semibold leading-tight text-strong @[21rem]/appbar:line-clamp-1">{title}</h1>
+            {subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground @max-[21rem]/appbar:sr-only">{subtitle}</div>}
+          </div>
+          {children && <HeaderActions className="ml-auto shrink-0">{children}</HeaderActions>}
         </div>
-        {children && <HeaderActions className="ml-auto shrink-0">{children}</HeaderActions>}
-        {conn && <ReconnectStatus conn={conn} visuallyHidden />}
+        {conn && <ReconnectStatus conn={conn} className="relative self-start rounded-full bg-background px-3 py-1 shadow-xs" />}
       </> : compactHeader ? <>
         {back && <IconButton className={floatingButton} onClick={onBack ?? (() => goBack())} aria-label={backLabel}><ChevronLeft /></IconButton>}
         <h1 className="sr-only">{title}</h1>
@@ -93,7 +98,7 @@ export function ReconnectStatus({ conn, visuallyHidden, className }: { conn: Con
   if (visuallyHidden) return <span role="status" title="Reconnecting…" className="sr-only">Reconnecting…</span>;
   return (
     <span role="status" title="Reconnecting…" className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium text-warning", className)}>
-      <span aria-hidden className="size-2 shrink-0 motion-safe:animate-pulse rounded-full bg-warning" />
+      <Spinner className="size-3" />
       Reconnecting…
     </span>
   );
