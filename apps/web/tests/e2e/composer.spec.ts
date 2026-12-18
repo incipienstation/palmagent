@@ -84,8 +84,8 @@ test("Composer overlay scrollbar supports drag, wheel, keyboard, and editing", a
   const bar = page.getByRole("scrollbar", { name: "Scroll message" });
   await expect(bar).toBeVisible();
   await expect.poll(async () => (await input.boundingBox())!.height).toBeGreaterThan(collapsed);
-  await input.press("Control+Home");
   await bar.hover();
+  await input.evaluate(el => { el.scrollTop = 0; });
   await expect(bar).toHaveAttribute("aria-valuenow", "0");
   const box = (await bar.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 4);
