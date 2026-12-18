@@ -34,7 +34,7 @@ export function BackExample() {
     {detail ? <div className="relative isolate h-52 overflow-y-auto">
       <div className="pointer-events-none sticky top-0 flex items-center gap-2 px-3 py-2">
         <BackButton ref={back} aria-label="Back to Spaces" onClick={() => navigate(false)} />
-        <h2 className="pds-navigation-glass flex min-h-11 items-center rounded-full px-4 text-sm font-semibold">Website</h2>
+        <h2 className="border pds-navigation-glass flex min-h-11 items-center rounded-full px-4 text-sm font-semibold">Website</h2>
       </div>
       {["Review mobile navigation", "Confirm search behavior", "Update content", "Test keyboard focus", "Check dark mode", "Publish changes"].map(label =>
         <p key={label} className="px-4 py-3">{label}</p>)}

@@ -12,7 +12,7 @@ import { useUpdateFeedback } from "./update-feedback-context";
 // Standard focused views preserve Back; conversations use a compact floating toolbar.
 function HeaderActions({ children, className }: { children: ReactNode; className?: string }) {
   return <div role="group" aria-label="Header actions" className={cn(radius.pill,
-    "pointer-events-auto relative z-10 inline-flex items-center empty:hidden pds-navigation-glass [&_button]:touch-pan-y",
+    "pointer-events-auto relative z-10 inline-flex items-center empty:hidden border pds-navigation-glass [&_button]:touch-pan-y",
     className)}>{children}</div>;
 }
 
@@ -59,7 +59,7 @@ export function AppBar({
       {conversation ? <>
         <div className="@container/appbar flex w-full min-w-0 items-center gap-2">
           <BackButton className="md:hidden" onClick={onBack ?? goBack} aria-label={backLabel} />
-          <div className={cn("relative z-10 flex min-h-11 min-w-0 max-w-fit flex-col justify-center rounded-full pds-navigation-glass px-3",
+          <div className={cn("relative z-10 flex min-h-11 min-w-0 max-w-fit flex-col justify-center rounded-full border pds-navigation-glass px-3",
             !showDesktopTitle && "md:sr-only")}>
             <h1 className="line-clamp-2 wrap-anywhere text-sm font-semibold leading-tight text-strong @[21rem]/appbar:line-clamp-1">{title}</h1>
             {subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground @max-[21rem]/appbar:sr-only">{subtitle}</div>}
