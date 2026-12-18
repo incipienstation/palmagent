@@ -15,10 +15,7 @@ import { SettingsAction, SettingsCard, SettingsGroup, SettingsPanel } from "./Se
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
 import { useReadStream } from "../hooks/useReadStream";
 import { useAgentUpdate } from "../hooks/useAgentUpdate";
 import { agentInstallationsQueryOptions, agentLimitsQueryOptions, usageQueryOptions } from "../client-queries";
@@ -75,20 +72,15 @@ function Installation({ status, canUpdate, stale, mutation }: {
     {status.update.state === "failed" && <Alert variant="destructive">{status.update.message}</Alert>}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span role="status" className="text-xs text-muted-foreground">{running ? <Pending>Updating…</Pending> : status.update.message ?? `Checked ${new Date(status.checkedAt).toLocaleTimeString()}`}</span>
-      {status.installation === "native" && <AlertDialog>
-        <AlertDialogTrigger asChild><Button variant="outline" size="sm" disabled={!canUpdate || stale || running || status.latestVersion === status.version || status.releaseState === "error"} aria-label={`Update ${agentName(status.agent)}`}>Update</Button></AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Update {agentName(status.agent)}?</AlertDialogTitle>
-            <AlertDialogDescription>Run the host’s CLI updater for the installation currently at {status.version}. It follows the CLI’s configured release channel. Palmagent will verify the installed version when it finishes.</AlertDialogDescription>
-            {status.latestCompatible === false && <Alert variant="warning">The latest release is outside Palmagent’s tested CLI range. Some agent features may not work.</Alert>}
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={running || stale} onClick={() => mutation.mutate()}>Update {agentName(status.agent)}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>}
+      {status.installation === "native" &&
+        <ConfirmDialog
+          trigger={<Button variant="outline" size="sm" disabled={!canUpdate || stale || running || status.latestVersion === status.version || status.releaseState === "error"} aria-label={`Update ${agentName(status.agent)}`}>Update</Button>}
+          title={<>Update {agentName(status.agent)}?</>}
+          description={<>Run the host’s CLI updater for the installation currently at {status.version}. It follows the CLI’s configured release channel. Palmagent will verify the installed version when it finishes.</>}
+          confirm={<>Update {agentName(status.agent)}</>}
+          disabled={running || stale} onConfirm={() => mutation.mutate()}>
+          {status.latestCompatible === false && <Alert variant="warning">The latest release is outside Palmagent’s tested CLI range. Some agent features may not work.</Alert>}
+        </ConfirmDialog>}
     </div>
     {!canUpdate && status.installation === "native" && <p className="text-xs text-muted-foreground">Enable sign-in to manage host updates.</p>}
   </div>;

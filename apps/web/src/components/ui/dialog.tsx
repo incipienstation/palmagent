@@ -1,3 +1,4 @@
+import { returnFocusTo, type FocusReturn } from "@/design-system/patterns/FocusReturn";
 import { OverlayActions } from "@/design-system/patterns/OverlayActions";
 import { useBlockNavigationGestures } from "@/NavigationGestureProvider";
 import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
@@ -46,19 +47,21 @@ function DialogContent({
   children,
   showClose = true,
   layout = "panel",
+  returnFocus, onCloseAutoFocus,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { showClose?: boolean; layout?: "panel" | "page" }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { showClose?: boolean; layout?: "panel" | "page"; returnFocus?: FocusReturn }) {
   return (
     <DialogPortal>
       {layout === "page" ? <DialogPrimitive.Overlay className="fixed inset-0 z-(--pds-layer-portal)" /> : <DialogOverlay />}
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        onCloseAutoFocus={returnFocusTo(returnFocus, onCloseAutoFocus)}
         data-close={showClose || undefined}
         className={cn(
           layout === "page"
             ? "fixed inset-x-0 top-0 z-(--pds-layer-portal) flex h-app flex-col overflow-hidden bg-background text-foreground"
             : cn(radius.panel, elevation.panel, motion.reveal,
-              "fixed top-1/2 left-1/2 z-(--pds-layer-portal) flex max-h-[calc(var(--app-height,100dvh)-2rem)] flex-col overflow-hidden w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 gap-3 bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/5 sm:p-6 dark:ring-foreground/10 [&[data-close]_[data-slot=dialog-header]]:pr-10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"),
+              "fixed top-[calc(var(--visual-top,0px)+var(--app-height,100dvh)/2)] left-1/2 z-(--pds-layer-portal) flex max-h-[calc(var(--app-height,100dvh)-2rem)] flex-col overflow-hidden w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 gap-3 bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/5 sm:p-6 dark:ring-foreground/10 [&[data-close]_[data-slot=dialog-header]]:pr-10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"),
           className,
         )}
         {...props}

@@ -10,10 +10,7 @@ import { useUpdateBlocker } from "../update-state";
 import { Button } from "@/components/ui/button";
 import { FieldContent } from "@/components/ui/field";
 import { Separator } from "@/components/ui/separator";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
 import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel } from "./SettingsLayout";
 
 type Passkey = Awaited<ReturnType<ReturnType<typeof useSecurityOperations>["passkeys"]>>[number];
@@ -28,6 +25,8 @@ export function SecuritySettings() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const panel = useRef<HTMLElement>(null);
+  const confirmationTrigger = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [link, setLink] = useState<{ url: string; expiresAt: number }>();
   const [copied, setCopied] = useState(false);
@@ -96,10 +95,15 @@ export function SecuritySettings() {
       setConfirmation(undefined);
     }
   }
+  function ask(trigger: HTMLButtonElement, request: Confirmation) {
+    confirmationTrigger.current = trigger;
+    setError(undefined);
+    setConfirmation(request);
+  }
   const canRevoke = !!passkeys?.length;
   const selected = confirmation && "device" in confirmation ? confirmation.device : undefined;
   if (!enabled) return <p className="text-sm text-muted-foreground">Enable sign-in to manage passkeys and devices.</p>;
-  return <SettingsPanel aria-label="Security settings">
+  return <SettingsPanel ref={panel} tabIndex={-1} aria-label="Security settings">
     {github && <SettingsGroup label="Sign-in methods">
       <SettingsCard><SettingsField icon={LogIn}>
         <span className="flex-1">GitHub login</span>
@@ -118,7 +122,7 @@ export function SecuritySettings() {
                 <span className="text-xs text-muted-foreground">Added {new Date(passkey.createdAt).toLocaleDateString()}</span>
               </FieldContent>
               <Button variant="outline" size="sm" disabled={busy || passkeys.length < 2}
-                aria-label={`Remove ${passkey.label || "passkey"}`} onClick={() => { setError(undefined); setConfirmation({ action: "remove-passkey", passkey }); }}>Remove</Button>
+                aria-label={`Remove ${passkey.label || "passkey"}`} onClick={event => ask(event.currentTarget, { action: "remove-passkey", passkey })}>Remove</Button>
             </SettingsField>
             <Separator />
           </div>)}
@@ -151,34 +155,27 @@ export function SecuritySettings() {
             </FieldContent>
             {!device.current && canRevoke && <Button variant="outline" size="sm" disabled={busy}
               aria-label={`Sign out ${device.label}, signed in ${signedIn}`}
-              onClick={() => { setError(undefined); setConfirmation({ action: `revoke-device:${device.id}`, device }); }}>Sign out</Button>}
+              onClick={event => ask(event.currentTarget, { action: `revoke-device:${device.id}`, device })}>Sign out</Button>}
           </SettingsField>;
         })}
         {canRevoke && devices && devices.length > 1 &&
           <SettingsAction icon={LogOut} showChevron={false} className="text-destructive" disabled={busy}
-            onClick={() => { setError(undefined); setConfirmation({ action: "revoke-others" }); }}>Sign out all other devices</SettingsAction>}
+            onClick={event => ask(event.currentTarget, { action: "revoke-others" })}>Sign out all other devices</SettingsAction>}
       </SettingsCard>
       {github && passkeys?.length === 0 && <p className="px-3 text-sm text-muted-foreground">To sign out all devices, run <code>palmagent auth logout-all</code> on the installation host.</p>}
     </SettingsGroup>
     {busy && !confirmation && <p role="status" className="text-sm"><Pending>Waiting for passkey verification…</Pending></p>}
     {error && !confirmation && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <AlertDialog open={!!confirmation} onOpenChange={open => { if (!open && !busy) setConfirmation(undefined); }}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{confirmation?.action === "remove-passkey" ? "Remove this passkey?" : selected ? `Sign out ${selected.label}?` : "Sign out all other devices?"}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {confirmation?.action === "remove-passkey"
+    <ConfirmDialog open={!!confirmation} onOpenChange={open => { if (!open && !busy) setConfirmation(undefined); }}
+      returnFocus={() => confirmationTrigger.current?.isConnected ? confirmationTrigger.current : panel.current}
+      title={confirmation?.action === "remove-passkey" ? "Remove this passkey?" : selected ? `Sign out ${selected.label}?` : "Sign out all other devices?"}
+      description={<>{confirmation?.action === "remove-passkey"
               ? "Verify with a different passkey. This removes the selected passkey, signs out every device including this one, and invalidates unused enrollment links."
               : <>{selected && `Signed in ${new Date(selected.createdAt).toLocaleString()}. `}Verify your passkey to sign out {selected ? "this session" : "all other sessions"}. You’ll stay signed in here.</>}
-            {" "}Running tasks continue.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={busy} onClick={event => { event.preventDefault(); void run(confirm); }}>{busy && <Spinner />}Verify and continue</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+            {" "}Running tasks continue.</>}
+      confirm={<>{busy && <Spinner />}Verify and continue</>}
+      destructive busy={busy} onConfirm={event => { event.preventDefault(); void run(confirm); }}>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </ConfirmDialog>
   </SettingsPanel>;
 }

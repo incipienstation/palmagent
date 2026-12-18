@@ -411,7 +411,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.6 catalog
+## PDS 0.7 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -532,6 +532,33 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
 - Place dialog and sheet actions in their footer after the scrolling body.
   Use a toast for brief confirmation, a status for pending work and an inline
   alert for a failure the user needs to resolve.
+
+### Overlay patterns
+
+- [ResponsiveOverlay](https://pds.palmagent.dev/?path=/story/pds-patterns--responsive-overlay)
+  powers Sheet and Drawer. A bottom sheet becomes a centered dialog at 768px.
+  Keep one instance mounted during resize to retain the draft, selection,
+  focus and scroll position. Navigation and records panels stay on their
+  chosen edge. Full-page settings and content viewers keep their own layouts.
+- [ConfirmDialog](https://pds.palmagent.dev/?path=/story/pds-patterns--confirm-dialog)
+  puts the consequences before the actions and focuses the safe choice first.
+  Use destructive styling for actions that remove data or access. To verify
+  asynchronously, prevent the default close, keep the dialog controlled and
+  show failures inside it. Block dismissal while verification is pending.
+- [FormOverlay](https://pds.palmagent.dev/?path=/story/pds-patterns--form-overlay)
+  keeps the title and actions visible while fields scroll. It handles Enter
+  during text composition and keeps errors beside the fields. Use a submit
+  action for staged edits and a single Done button for immediate preferences.
+  The app measures the visible viewport once for keyboard clearance.
+- [FocusReturn](https://pds.palmagent.dev/?path=/story/pds-patterns--focus-return)
+  uses the native trigger when possible. When opening from a temporary menu,
+  pass the persistent button ref or a function that resolves the current
+  target at dismissal. A transition to another overlay can take over focus.
+  Back and Escape should dismiss the innermost layer first.
+
+Check the supported flows at 767px and 768px with an editor already open.
+Also verify short viewports, larger text, keyboard and touch dismissal,
+nested confirmations, a failed submit and retry.
 
 ### Screen layouts
 

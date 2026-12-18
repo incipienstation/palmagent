@@ -1,3 +1,4 @@
+import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
 import { useUpdateState } from "../update-state";
 import type { TaskState } from "@palmagent/shared";
 import { RenameTaskSchema } from "@palmagent/shared/requests";
@@ -108,17 +109,17 @@ export function SessionActionsMenu({ task, children, lifecycle, label = "Task ac
         taskId={task.taskId}
         initialTitle={initialTitle}
         onClose={() => setInitialTitle(null)}
-        restoreFocus={() => trigger.current?.focus({ preventScroll: true })}
+        returnFocus={trigger}
       />}
     </>
   );
 }
 
-function RenameSessionDialog({ taskId, initialTitle, onClose, restoreFocus }: {
+function RenameSessionDialog({ taskId, initialTitle, onClose, returnFocus }: {
   taskId: string;
   initialTitle: string;
   onClose: () => void;
-  restoreFocus: () => void;
+  returnFocus: FocusReturn;
 }) {
   const saving = useRef(false);
   const [title, setTitle] = useUpdateState(`rename:${taskId}:title`, getRenameDraft(taskId) ?? initialTitle);
@@ -136,5 +137,5 @@ function RenameSessionDialog({ taskId, initialTitle, onClose, restoreFocus }: {
 
   const cancel = () => { clearRenameDraft(taskId); onClose(); };
   return <RenameDialog entity="Session" title={title} onChange={setTitle} valid={valid} fieldError={fieldError}
-    onSave={() => void save()} onCancel={cancel} restoreFocus={restoreFocus} />;
+    onSave={() => void save()} onCancel={cancel} returnFocus={returnFocus} />;
 }

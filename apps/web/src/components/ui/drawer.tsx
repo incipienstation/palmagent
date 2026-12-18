@@ -1,6 +1,6 @@
 import { OverlayActions } from "@/design-system/patterns/OverlayActions";
-import { useBlockNavigationGestures } from "@/NavigationGestureProvider";
-import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
+import { CenteredOverlay, ResponsiveOverlay as Drawer } from "@/design-system/patterns/ResponsiveOverlay";
+import { returnFocusTo, type FocusReturn } from "@/design-system/patterns/FocusReturn";
 import * as React from "react";
 import { ScrollArea } from "./scroll-area";
 import { Drawer as DrawerPrimitive } from "vaul";
@@ -9,23 +9,6 @@ import { X } from "lucide-react";
 import { IconButton } from "./button";
 import { elevation, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
-
-// Keep one primitive tree through viewport changes so drafts, focus and scroll survive.
-const desktopQuery = "(min-width: 640px)";
-const subscribeDesktop = (notify: () => void) => {
-  const query = window.matchMedia(desktopQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-};
-const isDesktop = () => window.matchMedia(desktopQuery).matches;
-function Drawer(props: React.ComponentProps<typeof DrawerPrimitive.Root>) {
-  const { depth, ...back } = useBackDismiss(props);
-  useBlockNavigationGestures(back.open && props.modal !== false);
-  const desktop = React.useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
-  const centered = desktop && (!props.direction || props.direction === "bottom");
-  return <BackLayerScope depth={depth}><DrawerPrimitive.Root data-slot="drawer" {...props} {...back}
-    handleOnly={centered || props.handleOnly} repositionInputs={centered ? false : props.repositionInputs} /></BackLayerScope>;
-}
 
 function DrawerTrigger(props: React.ComponentProps<typeof DrawerPrimitive.Trigger>) {
   return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />;
@@ -64,23 +47,27 @@ function DrawerContent({
   side = "bottom",
   size = "content",
   showClose = true,
+  returnFocus, onCloseAutoFocus,
   ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Content> & { side?: "bottom" | "left" | "right"; size?: "content" | "panel"; showClose?: boolean }) {
+}: React.ComponentProps<typeof DrawerPrimitive.Content> & { side?: "bottom" | "left" | "right"; size?: "content" | "panel"; showClose?: boolean; returnFocus?: FocusReturn }) {
+  const centered = React.useContext(CenteredOverlay) && side === "bottom";
   return (
     <DrawerPortal>
       <DrawerOverlay />
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         data-side={side}
+        data-centered={centered || undefined}
+        onCloseAutoFocus={returnFocusTo(returnFocus, onCloseAutoFocus)}
         className={cn(
           elevation.panel, "responsive-drawer fixed z-(--pds-layer-portal) flex min-h-0 flex-col bg-popover text-sm text-popover-foreground",
-          side === "left" ? "inset-y-0 left-0 h-app w-[min(88vw,340px)] border-r border-border" : side === "right" ? "inset-y-0 right-0 h-app w-full border-l border-border pt-[var(--safe-top,0px)] pb-[var(--safe-bottom,0px)] sm:max-w-2xl" : "inset-x-0 bottom-0 mx-auto h-auto max-h-[min(90dvh,calc(var(--app-height,100dvh)-16px))] w-full max-w-[720px] rounded-t-(--pds-radius-panel) border border-b-0 border-border pb-[var(--safe-bottom,0px)]",
+          side === "left" ? "inset-y-0 left-0 h-app w-[min(88vw,340px)] border-r border-border" : side === "right" ? "inset-y-0 right-0 h-app w-full border-l border-border pt-[var(--safe-top,0px)] pb-[var(--safe-bottom,0px)] sm:max-w-2xl" : "inset-x-0 bottom-[var(--keyboard-inset,0px)] mx-auto h-auto max-h-[min(90dvh,calc(var(--app-height,100dvh)-16px))] w-full max-w-(--pds-page-standard) rounded-t-(--pds-radius-panel) border border-b-0 border-border pb-[var(--safe-bottom,0px)]",
           side === "bottom" && size === "panel" && "h-[680px]",
           className,
         )}
         {...props}
       >
-        {side === "bottom" && <div aria-hidden="true" data-slot="drawer-handle" className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-input sm:hidden" />}
+        {side === "bottom" && <div hidden={centered} aria-hidden="true" data-slot="drawer-handle" className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-input" />}
         <ShowClose.Provider value={showClose}>{children}</ShowClose.Provider>
       </DrawerPrimitive.Content>
     </DrawerPortal>

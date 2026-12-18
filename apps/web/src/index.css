@@ -495,23 +495,30 @@
   .navigation-drawer-popup, .navigation-drawer-backdrop { transition-duration: 0ms; }
 }
 
+/* Leave room for fields while the software keyboard occupies the lower viewport.
+   Wide actions can still wrap with the primary action above Cancel. */
+[data-keyboard-open] [data-slot="drawer-footer"] {
+  flex-flow: row wrap-reverse;
+  justify-content: flex-end;
+}
+
 /* A bottom drawer becomes a centered dialog without remounting its contents.
    Vaul's translate animation and overscroll filler belong only to mobile sheets. */
-@media (min-width: 640px) {
-  .responsive-drawer[data-side="bottom"] {
-    inset: 50% auto auto 50%;
-    width: calc(100% - 2rem);
-    max-height: calc(var(--app-height, 100dvh) - 2rem);
-    margin: 0;
-    padding-bottom: 0;
-    border-bottom-width: 1px;
-    border-radius: var(--pds-radius-panel);
-    translate: -50% -50%;
-    transform: none !important;
-    animation: none !important;
-  }
-  .responsive-drawer[data-side="bottom"]::after { display: none; }
+.responsive-drawer[data-side="bottom"]:not([data-centered]) { max-width: none; }
+
+.responsive-drawer[data-centered] {
+  inset: calc(var(--visual-top, 0px) + var(--app-height, 100dvh) / 2) auto auto 50%;
+  width: calc(100% - 2rem);
+  max-height: calc(var(--app-height, 100dvh) - 2rem);
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom-width: 1px;
+  border-radius: var(--pds-radius-panel);
+  translate: -50% -50%;
+  transform: none !important;
+  animation: none !important;
 }
+.responsive-drawer[data-centered]::after { display: none; }
 
 /* Touch frames only translate the list. Once released, the indicator keeps its
    own space above the scroll viewport until the refresh settles. */

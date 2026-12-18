@@ -1,5 +1,5 @@
 import type { Repo } from "@palmagent/shared";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
+import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
 
 export function RemoveSpaceDialog({ repo, onClose, onConfirm, returnFocus }: {
   repo: Repo;
@@ -7,19 +7,12 @@ export function RemoveSpaceDialog({ repo, onClose, onConfirm, returnFocus }: {
   onConfirm: () => void;
   returnFocus: () => HTMLButtonElement | null;
 }) {
-  return <AlertDialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <AlertDialogContent onCloseAutoFocus={event => {
-      event.preventDefault();
-      returnFocus()?.focus({ preventScroll: true });
-    }}>
-      <AlertDialogHeader>
-        <AlertDialogTitle>Remove {repo.name} from Spaces?</AlertDialogTitle>
-        <AlertDialogDescription>Its archived task history and routines will be deleted. The folder will stay on disk.</AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>Keep Space</AlertDialogCancel>
-        <AlertDialogAction variant="destructive" onClick={onConfirm}>Remove Space</AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>;
+  return (
+    <ConfirmDialog open onOpenChange={open => { if (!open) onClose(); }}
+      returnFocus={returnFocus}
+      title={<>Remove {repo.name} from Spaces?</>}
+      description="Its archived task history and routines will be deleted. The folder will stay on disk."
+      cancel="Keep Space" confirm="Remove Space"
+      destructive onConfirm={onConfirm} />
+  );
 }

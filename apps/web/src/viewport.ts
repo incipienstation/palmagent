@@ -46,6 +46,7 @@ function apply() {
   const height = viewport && viewport.scale === 1 ? Math.min(window.innerHeight, viewport.height) : window.innerHeight;
   document.documentElement.style.setProperty("--app-height", `${height}px`);
   if (window.matchMedia("(pointer: coarse)").matches) measureKeyboard(height);
+  document.documentElement.style.setProperty("--visual-top", (viewport?.scale === 1 ? viewport.offsetTop : 0) + "px");
   const keyboardInset = viewport && viewport.scale === 1 ? Math.max(0, window.innerHeight - height - viewport.offsetTop) : 0;
   document.documentElement.style.setProperty("--keyboard-inset", `${keyboardInset}px`);
 }

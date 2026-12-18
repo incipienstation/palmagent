@@ -5,7 +5,7 @@ import { CodingAccounts } from "./CodingAccounts";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Activity, ArrowUpCircle, UsersRound, Sparkles, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
 import { SelectItem } from "@/components/ui/select";
 import { Pending } from "@/components/ui/spinner";
 import { useSignOut } from "../auth/useSignOut";
@@ -119,17 +119,12 @@ function SettingsPanels({ section, link }: {
           </SettingsCard>
         </SettingsGroup>
         <SettingsCard>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <SettingsAction icon={LogOut} disabled={signingOut} showChevron={false} className="text-destructive">{signingOut ? <Pending>Signing out…</Pending> : "Sign out"}</SettingsAction>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader><AlertDialogTitle>Sign out?</AlertDialogTitle>
-                <AlertDialogDescription>You'll need your passkey to sign back in on this device.</AlertDialogDescription></AlertDialogHeader>
-              <AlertDialogFooter><AlertDialogCancel>Stay</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" disabled={signingOut} onClick={signOut}>Sign out</AlertDialogAction></AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <ConfirmDialog
+            trigger={<SettingsAction icon={LogOut} disabled={signingOut} showChevron={false} className="text-destructive">{signingOut ? <Pending>Signing out…</Pending> : "Sign out"}</SettingsAction>}
+            title="Sign out?"
+            description="You'll need your passkey to sign back in on this device."
+            cancel="Stay" confirm="Sign out"
+            destructive disabled={signingOut} onConfirm={signOut} />
         </SettingsCard>
       </SettingsPanel>
     </Pane>

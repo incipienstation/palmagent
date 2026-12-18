@@ -72,10 +72,7 @@ export function PrChip({ prs, subtle = false }: { prs?: PrRef[]; subtle?: boolea
 export function PrSheet({ prs, open, onOpenChange, returnFocus }: { prs: PrRef[]; open: boolean; onOpenChange: (o: boolean) => void; returnFocus?: RefObject<HTMLButtonElement | null> }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent onCloseAutoFocus={returnFocus ? event => {
-        event.preventDefault();
-        returnFocus.current?.focus({ preventScroll: true });
-      } : undefined}>
+      <SheetContent returnFocus={returnFocus}>
         <SheetHeader>
           <SheetTitle>Pull requests</SheetTitle>
           <SheetDescription>{prs.length} opened in this task</SheetDescription>

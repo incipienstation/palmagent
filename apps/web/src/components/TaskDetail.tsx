@@ -30,16 +30,7 @@ import { Archive, Check, Folder, Minimize2, Gamepad2, ListTodo, ListTree, Info, 
 import { openAllTasks } from "../session-search";
 import { useAppNavigation } from "./AppNavigation";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
 import { Dialog, DialogContent } from "./ui/dialog";
 import { Button, IconButton } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -233,10 +224,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           </IconButton>}
           {taskActions()}
         </AppBar>}
-        <SheetContent onCloseAutoFocus={event => {
-          event.preventDefault();
-          headerTrigger.current?.focus({ preventScroll: true });
-        }}>
+        <SheetContent returnFocus={headerTrigger}>
           <SheetHeader><SheetTitle>Session details</SheetTitle><SheetDescription className="break-words">{heading}</SheetDescription></SheetHeader>
           <SheetBody className="flex flex-col gap-4 text-sm [overflow-wrap:anywhere]">
             {task && <div className="flex flex-wrap items-center gap-2"><AgentTag agent={task.agent} /><StatusBadge status={task.status} interrupted={task.interrupted} sessionControl={task.sessionControl} /><ConnPill conn={conn} /></div>}
@@ -258,23 +246,15 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
 
       {!creating && <ExecutionRecords taskId={taskId} open={recordsOpen} onOpenChange={setRecordsOpen} trigger={headerTrigger} />}
 
-      <AlertDialog open={compaction.intro !== null} onOpenChange={open => { if (!open) compaction.closeIntro(); }}>
-        <AlertDialogContent onCloseAutoFocus={event => {
-          event.preventDefault();
-          const target = compaction.source.current === "command" ? document.getElementById(`task-compose-${taskId}`) : compaction.source.current === "statusline" ? statuslineTrigger.current : headerTrigger.current;
-          target?.focus({ preventScroll: true });
-        }}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Compact context?</AlertDialogTitle>
-            <AlertDialogDescription>The agent’s summary may omit details. Your chat history stays visible.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Not now</AlertDialogCancel>
-            <AlertDialogAction variant="default" disabled={!!compaction.unavailable} onClick={compaction.confirm}>Compact context</AlertDialogAction>
-          </AlertDialogFooter>
-          {compaction.unavailable && <p role="status" className="text-sm text-muted-foreground">{compaction.unavailable}</p>}
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog open={compaction.intro !== null} onOpenChange={open => { if (!open) compaction.closeIntro(); }}
+        returnFocus={() => compaction.source.current === "command" ? document.getElementById(`task-compose-${taskId}`)
+          : compaction.source.current === "statusline" ? statuslineTrigger.current : headerTrigger.current}
+        title="Compact context?"
+        description="The agent’s summary may omit details. Your chat history stays visible."
+        cancel="Not now" confirm="Compact context"
+        disabled={!!compaction.unavailable} onConfirm={compaction.confirm}>
+        {compaction.unavailable && <p role="status" className="text-sm text-muted-foreground">{compaction.unavailable}</p>}
+      </ConfirmDialog>
 
       <ConversationBody notice={localOwner ? <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>
         : task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}>
@@ -292,7 +272,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
 
         {viewing && <Dialog open onOpenChange={open => { if (!open) setViewing(null); }}>
           <DialogContent showClose={false} aria-describedby={undefined} className="max-w-2xl gap-0 p-2 sm:p-3"
-            onCloseAutoFocus={event => { event.preventDefault(); historyTrigger.current?.focus({ preventScroll: true }); }}>
+            returnFocus={historyTrigger}>
             <PinkyReplyHistory key={branch?.root.key ?? viewing.key} taskId={taskId} worktreePath={task?.worktreePath} legacy={legacyPinky} task={task} selected={viewing} branch={branch} choose={choose} decisions={decisions} conversation={conversation}
               pending={pendingDeliveries.filter(message => message.replyTo && (branch ? branches?.get(message.replyTo.key) === branch : message.replyTo.key === viewing.key) && !branch?.delivered.has(message.id))}
               delivery={delivery} history={history} onClose={() => setViewing(null)} />
@@ -426,24 +406,13 @@ function TaskActionsMenu({
         <DropdownMenuItem onSelect={onDetails}><Info />{ko ? "세션 정보" : "Session details"}</DropdownMenuItem>
       </SessionActionsMenu>
 
-      <AlertDialog open={confirm === "cancel"} onOpenChange={(o) => !o && setConfirm(null)}>
-        <AlertDialogContent onCloseAutoFocus={event => {
-          event.preventDefault();
-          triggerRef.current?.focus({ preventScroll: true });
-        }}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this task?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This kills the running turn. Its worktree is removed after any open terminals close. The work in progress
-              cannot be resumed. This can't be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={onCancel}>Cancel task</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog open={confirm === "cancel"} onOpenChange={(o) => !o && setConfirm(null)}
+        returnFocus={triggerRef}
+        title="Cancel this task?"
+        description={<>This kills the running turn. Its worktree is removed after any open terminals close. The work in progress
+              cannot be resumed. This can't be undone.</>}
+        cancel="Keep" confirm="Cancel task"
+        destructive onConfirm={onCancel} />
 
       {confirm === "archive" && <ArchiveTaskDialog triggerRef={triggerRef} disabled={busy || !canArchive || !!mutationPending}
         onArchive={onArchive} onClose={() => setConfirm(null)} />}

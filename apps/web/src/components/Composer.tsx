@@ -108,7 +108,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     actions={<>
       {voice.state === "starting" && <span role="status" className="mr-auto text-xs text-muted-foreground"><Pending>{ko ? "마이크 여는 중…" : "Opening microphone"}</Pending></span>}
       {(voice.state === "recording" || voice.state === "stopping") && <VoiceWaveform levels={voice.meter} />}
-      <Sheet open={configure && !settingsReadOnly} onOpenChange={setConfigure} repositionInputs={false} autoFocus>
+      <Sheet open={configure && !settingsReadOnly} onOpenChange={setConfigure} autoFocus>
         {!compact && !voice.active && <span className="composer-settings min-w-0" inert={!layout.expanded}><SheetTrigger asChild>
           <Button type="button" variant="ghost"
             disabled={disabled || busy || !!settingsReadOnly}

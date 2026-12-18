@@ -116,7 +116,7 @@ function PinkyBubble({ target, text, self, children }: {
       </>}
     </PopoverContent>}
     {selecting && <Dialog open onOpenChange={setSelecting}>
-      <DialogContent aria-describedby={undefined} onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}>
+      <DialogContent aria-describedby={undefined} returnFocus={trigger}>
         <DialogHeader><DialogTitle>{ko ? "텍스트 선택" : "Select text"}</DialogTitle></DialogHeader>
         <DialogBody><p className="whitespace-pre-wrap [overflow-wrap:anywhere] select-text">{text}</p></DialogBody>
       </DialogContent>

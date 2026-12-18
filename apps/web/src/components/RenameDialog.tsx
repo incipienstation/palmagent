@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { Alert } from "./ui/alert";
-import { Button } from "./ui/button";
-import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
+import { useId, useRef } from "react";
+import { FormOverlay } from "@/design-system/patterns/FormOverlay";
+import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
+import { Sheet, SheetContent } from "./ui/sheet";
 import { FieldGroup, FormField } from "./ui/field";
 import { Input } from "./ui/input";
 
-export function RenameDialog({ entity, title, onChange, valid, fieldError, error, busy, maxLength, onSave, onCancel, restoreFocus }: {
+export function RenameDialog({ entity, title, onChange, valid, fieldError, error, busy, maxLength, onSave, onCancel, returnFocus }: {
   entity: "Session" | "Terminal";
   title: string;
   onChange: (title: string) => void;
@@ -16,62 +16,25 @@ export function RenameDialog({ entity, title, onChange, valid, fieldError, error
   maxLength?: number;
   onSave: () => void;
   onCancel: () => void;
-  restoreFocus: () => void;
+  returnFocus: FocusReturn;
 }) {
   const id = useId();
-  const form = useRef<HTMLFormElement>(null);
-  const [viewport, setViewport] = useState<{ top: number; maxHeight: number }>();
-
-  useEffect(() => {
-    const visual = window.visualViewport;
-    if (!visual) return;
-    // iOS may resize only the visual viewport when the keyboard opens.
-    const update = () => setViewport({ top: visual.offsetTop + visual.height / 2, maxHeight: Math.max(0, visual.height - 32) });
-    update();
-    visual.addEventListener("resize", update);
-    visual.addEventListener("scroll", update);
-    return () => {
-      visual.removeEventListener("resize", update);
-      visual.removeEventListener("scroll", update);
-    };
-  }, []);
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent
-        showClose={false}
-        aria-describedby={undefined}
-        className="flex flex-col overflow-hidden"
-        style={viewport}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          const input = form.current?.querySelector("input");
-          input?.focus({ preventScroll: true });
-          if (window.matchMedia("(pointer: fine)").matches) input?.select();
-        }}
-        onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}
-      >
-        <DialogHeader><DialogTitle>Rename {entity.toLowerCase()}</DialogTitle></DialogHeader>
-        <form ref={form} className="flex min-h-0 flex-col gap-4" onSubmit={(event) => { event.preventDefault(); if (valid && !busy) onSave(); }}>
-          <DialogBody className="-mx-1 -mb-1" contentClassName="px-1 pb-1"><FieldGroup>
-            <FormField id={id} label={entity + " name"} error={fieldError} disabled={busy}>
-              <Input
-                name="title"
-                value={title}
-                maxLength={maxLength}
-                onChange={(event) => onChange(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
-                }}
-              />
-            </FormField>
-          </FieldGroup>{error && <Alert variant="destructive">{error}</Alert>}</DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>
-            <Button type="submit" disabled={!valid || busy}>Save</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
+  const input = useRef<HTMLInputElement>(null);
+  return <Sheet open dismissible={!busy} onOpenChange={open => { if (!open && !busy) onCancel(); }}>
+    <SheetContent showClose={false} aria-describedby={undefined} className="max-w-sm" returnFocus={returnFocus}
+      onOpenAutoFocus={event => {
+        event.preventDefault();
+        input.current?.focus({ preventScroll: true });
+        if (window.matchMedia("(pointer: fine)").matches) input.current?.select();
+      }}>
+      <FormOverlay title={"Rename " + entity.toLowerCase()} action="Save" cancel="Cancel"
+        busy={busy} disabled={!valid} error={error} onSubmit={onSave}>
+        <FieldGroup>
+          <FormField id={id} label={entity + " name"} error={fieldError} disabled={busy}>
+            <Input ref={input} name="title" value={title} maxLength={maxLength} onChange={event => onChange(event.target.value)} />
+          </FormField>
+        </FieldGroup>
+      </FormOverlay>
+    </SheetContent>
+  </Sheet>;
 }
