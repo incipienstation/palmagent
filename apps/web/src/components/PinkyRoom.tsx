@@ -1,11 +1,12 @@
+import { PinkyHeader } from "@/design-system/product/PinkyHeader";
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
 import { LoadError, Status } from "@/design-system/patterns/ViewState";
-import { Page, CenteredHeader } from "@/design-system/patterns/Page";
+import { Page } from "@/design-system/patterns/Page";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import { usePinkyBrain } from "../pinky-preference";
-import { Bell, Brain, Ellipsis, Info, ListTree, Search, SlidersHorizontal, Sparkles, UserRound } from "lucide-react";
+import { Bell, Brain, Ellipsis, Info, ListTree, Search, SlidersHorizontal, UserRound } from "lucide-react";
 import { useNewChat } from "../hooks/useNewChat";
 import { usePinkyHome, useCurrentPinkyHome } from "../hooks/remote-operations";
 import { goBackTo, navigate } from "../router";
@@ -45,14 +46,9 @@ export function PinkyHome() {
 export function PinkyRoomHeader({ title, conn, children, activity, nested }: { title: string; nested?: boolean; activity?: ReactNode; conn?: ConnState; children?: ReactNode }) {
   const navigation = useAppNavigation();
   const ko = usePinkyLanguage() === "ko";
-  return <CenteredHeader className="pt-[calc(.375rem+var(--safe-top))] pb-1" trailing={children}
-    leading={nested && navigation && !navigation.desktop && <BackButton aria-label={ko ? "뒤로" : "Back"} onClick={() => goBackTo("/pinky")} />}>
-    <h1 className="flex min-w-0 max-w-full items-center gap-2 text-base font-semibold">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Sparkles aria-hidden className="size-4" /></span>
-      {activity ?? <span className="truncate">{title}</span>}
-    </h1>
-    {conn && <ReconnectStatus conn={conn} />}
-  </CenteredHeader>;
+  return <PinkyHeader title={title} activity={activity} trailing={children}
+    status={conn && <ReconnectStatus conn={conn} />}
+    leading={nested && navigation && !navigation.desktop && <BackButton aria-label={ko ? "뒤로" : "Back"} onClick={() => goBackTo("/pinky")} />} />;
 }
 
 export function PinkyRoomMenu({ task, trigger, settings, description, settingsDisabled, busy, onDetails, onRecords, onReply }: {

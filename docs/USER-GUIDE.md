@@ -281,8 +281,8 @@ to following the conversation. Pinky’s controls follow your device’s languag
 project check-ins and reminder notices have Korean and English translations.
 
 Pinky opens your main chat and can send the first message. On mobile, leave the main
-chat using the bottom navigation. New and historical conversations have a Back button.
-If you open one from a direct link, Back returns to Pinky home. Reply there to discuss a
+chat using the bottom navigation. If you open an earlier conversation from a direct
+link, Back returns to Pinky home. Reply there to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
 Pinky can answer a status question directly or take on work and tell you what it will do.
 When Pinky promises a follow-up, you can leave the chat. Its result appears in the
