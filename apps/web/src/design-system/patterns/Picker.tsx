@@ -24,6 +24,10 @@ export function Picker({ title, description, trigger, children, open, onOpenChan
   return <Sheet open={open} onOpenChange={onOpenChange}>
     {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
     <SheetContent {...(!description && { "aria-describedby": undefined })} size={size} className={size === "panel" ? undefined : "max-w-lg"}
+      onCloseAutoFocus={event => {
+        // The exit animation can finish after the user has resumed editing.
+        if (document.activeElement?.matches("textarea, input, [contenteditable=true]")) event.preventDefault();
+      }}
       onEscapeKeyDown={onEscapeKeyDown} onOpenAutoFocus={event => { event.preventDefault(); close.current?.focus(); }}>
       <SheetHeader>
         <SheetTitle leading={leading} actions={actions} closeRef={close} closeLabel={closeLabel}>{title}</SheetTitle>
