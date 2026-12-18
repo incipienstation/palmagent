@@ -9,7 +9,6 @@ test("Pinky uses the device language for controls alongside a reply in another l
   const task = { ...tasks[0], taskId, agent: "codex", origin: "pinky", title: "Pinky", prompt: "", status: "idle" };
   await installScopedStream(page);
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
-  await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [task] } }));
   await page.route("**/api/pinky/threads/*/history?**", route => route.fulfill({ json: { events: [], cursor: 0, before: null } }));
   await page.goto("/#/pinky/" + taskId);
   await expect.poll(() => page.evaluate(id => (window as unknown as Harness).hasScopedStream(id), taskId)).toBe(true);
@@ -19,6 +18,6 @@ test("Pinky uses the device language for controls alongside a reply in another l
   await expect(page.getByText("The design review is ready.", { exact: true })).toBeVisible();
   await expect(page.getByLabel("메시지", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Pinky 메뉴" }).click();
-  await expect(page.getByRole("menuitem", { name: "대화 기록" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "메시지 검색" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /언어|language/i })).toHaveCount(0);
 });

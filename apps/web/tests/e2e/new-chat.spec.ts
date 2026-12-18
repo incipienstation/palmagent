@@ -189,7 +189,6 @@ test("a failed initial history read keeps the accepted first message visible", a
 async function mockPinkyHome(page: Page) {
   const home = { ...tasks[0], taskId: "p_home_example", agent: "codex", origin: "pinky", title: "Pinky", prompt: "", status: "idle" };
   await installScopedStream(page);
-  await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [] } }));
   await page.route("**/api/pinky/home", route => route.fulfill({ json: { task: home } }));
   await page.route("**/api/pinky/threads/p_home_example/history?**", route => route.fulfill({ json: { events: [], before: null, cursor: 0 } }));
   return home;
@@ -480,7 +479,7 @@ test("Pinky can answer a second worker and send a message while the first answer
   await expect(choices[0]).toHaveCount(0);
 });
 
-test("Pinky changes its coding account and opens a conversation without choosing a Space", async ({ page }) => {
+test("Pinky keeps one chat and its draft across account changes, search and old new-chat links", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 860 });
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
   const home = await mockPinkyHome(page);
@@ -520,34 +519,32 @@ test("Pinky changes its coding account and opens a conversation without choosing
   await expect(page).toHaveURL(/#\/pinky\/p_home_example$/);
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
   await roomMenu.click();
-  await page.getByRole("menuitem", { name: "Conversation history" }).click();
-  await page.getByRole("button", { name: "Manage conversation" }).click();
+  await expect(page.getByRole("menuitem", { name: "Conversation history" })).toHaveCount(0);
+  await expect(page.getByText("Main chat", { exact: true })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Session details" }).click();
   await expect(page.getByRole("dialog", { name: "Session details" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(roomMenu).toBeFocused();
   await roomMenu.click();
-  await page.getByRole("menuitem", { name: "Conversation history" }).click();
-  await page.getByRole("button", { name: "New conversation" }).click();
-  const prompt = page.getByLabel("Prompt", { exact: true });
-  await expect(prompt).toBeEmpty();
-  await prompt.fill("Research a project idea");
-  await page.goto("/#/new/space/repo-app");
-  await expect(prompt).toHaveValue("Keep this ordinary draft");
-  await page.goto("/#/pinky/new");
-  let posted: any;
-  await page.route("**/api/pinky/threads", async route => {
-    if (route.request().method() !== "POST") return route.continue();
-    posted = route.request().postDataJSON();
-    await route.fulfill({ status: 201, json: { task: { ...tasks[0], taskId: "p_test", origin: "pinky" } } });
+  await page.route("**/api/pinky/search", async route => {
+    expect(route.request().postDataJSON()).toEqual({ query: "launch" });
+    await route.fulfill({ json: { messages: [{ room: home.taskId, key: 1, role: "assistant",
+      text: "The launch checklist is ready.", ts: Date.now() }] } });
   });
-  await page.getByRole("button", { name: "Send now", exact: true }).click();
-  await expect(page).toHaveURL(/#\/pinky\/p_test$/);
-  expect(posted.origin).toBe("pinky");
-  expect(posted).not.toHaveProperty("repoId");
-  expect(posted.pinkyDevice.brain).toBe("codex");
-  expect(posted.prompt).toBe("Research a project idea");
-  expect(posted.prompt).not.toContain("/#/task/");
+  await page.getByRole("menuitem", { name: "Search messages" }).click();
+  const search = page.getByRole("dialog", { name: "Search messages" });
+  await search.getByRole("searchbox").fill("launch");
+  await expect(search.getByText("The launch checklist is ready.")).toBeVisible();
+  await search.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Cancel reply" })).toBeVisible();
+  await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Cancel reply" }).click();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
+  await page.goto("/#/new/space/repo-app");
+  await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("Keep this ordinary draft");
+  await page.goto("/#/pinky/new");
+  await expect(page).toHaveURL(/#\/pinky\/p_home_example$/);
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
 });
 
 test("Pinky replaces tool activity with the final chat message, including on reopen", async ({ page }) => {
@@ -561,7 +558,6 @@ test("Pinky replaces tool activity with the final chat message, including on reo
   const final = { text: answer, phase: "final", replyTo: { key: 1, text: prompt, role: "user" } };
   await installScopedStream(page);
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
-  await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [task] } }));
   const history = "**/api/pinky/threads/p_home_example/history?**";
   await page.route(history, route => route.fulfill({ json: { events: [], before: null, cursor: 0 } }));
   await page.goto("/#/pinky/" + taskId);
@@ -602,7 +598,6 @@ test("a legacy Pinky opening shows the greeting and preserves the same text in a
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
   await installScopedStream(page);
   const task = { ...tasks[0], taskId, origin: "pinky", prompt: text };
-  await page.route("**/api/pinky/threads", route => route.fulfill({ json: { tasks: [task] } }));
   await page.goto("/#/pinky/" + taskId);
   await expect.poll(() => page.evaluate(id => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream(id), taskId)).toBe(true);
   await send(page, taskId, { type: "tasks", tasks: [task], historyThrough: 0 });

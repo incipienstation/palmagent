@@ -1,4 +1,4 @@
-import { pinkyOperation, pinkyOperations } from "@palmagent/shared";
+import { isPinkyHome, pinkyOperation, pinkyOperations } from "@palmagent/shared";
 import { pinkyDecisions } from "./pinky-decisions.js";
 import { join } from "node:path";
 import type { RunHandle, RunnerBackend, RawEvent } from "../modules/agents/api.js";
@@ -157,6 +157,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
   });
   function activity(room: string) {
     const snapshot = decisions.activity(room);
+    if (isPinkyHome(room)) snapshot.earlierDecisionRoom = jobs.earlierDecisionRoom(room);
     const owner = room.startsWith("p_") ? service : legacy;
     const task = owner.getTask(room);
     const runId = task.messageQueue?.runId;

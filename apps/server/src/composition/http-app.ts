@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import { parseAccept } from "hono/utils/accept";
 import { authBudget } from "../platform/http/auth-budget.js";
 import { bodyLimit } from "hono/body-limit";
-import { ModelCatalogQuerySchema, PinkyActionSchema, PinkyHomeSchema, PinkyLanguageSettingsSchema, StreamQuerySchema } from "@palmagent/shared/requests";
+import { ModelCatalogQuerySchema, PinkyActionSchema, PinkySearchSchema, PinkyHomeSchema, PinkyLanguageSettingsSchema, StreamQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query } from "../platform/http/input.js";
 import { securityHeaders, versionHeader, authenticate, requireCurrentClient, requestAdmission } from "../platform/http/middleware.js";
 import { SkillContextSchema } from "@palmagent/shared";
@@ -107,6 +107,14 @@ export function createApp(deps: HttpDependencies, view?: import("hono").Middlewa
       const settings = c.req.valid("json");
       deps.pinky!.service.setPinkyLanguage(settings.language);
       return c.json(settings, 200);
+    })
+    .get("/api/pinky/home", c => {
+      c.header("Cache-Control", "no-store");
+      return c.json({ task: deps.pinky!.service.pinkyHome() ?? null });
+    })
+    .post("/api/pinky/search", jsonBody(PinkySearchSchema), c => {
+      c.header("Cache-Control", "no-store");
+      return c.json({ messages: deps.pinky!.service.searchPinkyMessages(c.req.valid("json").query) });
     })
     .post("/api/pinky/home", jsonBody(PinkyHomeSchema), c => c.json({ task: deps.pinky!.service.openPinkyHome(c.req.valid("json")) }))
     .route("/api/pinky/threads", taskRoutes({ service: deps.pinky?.service ?? service, legacyThreads: () => service.listPinkyThreads(),

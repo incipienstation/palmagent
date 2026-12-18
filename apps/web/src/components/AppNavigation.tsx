@@ -1,4 +1,3 @@
-import { DetailList } from "@/design-system/patterns/DetailList";
 import { Workspace } from "@/design-system/screens/Workspace";
 import { useDesktop } from "@/design-system/screens/responsive";
 import { MobileNavigation } from "./MobileNavigation";
@@ -15,7 +14,6 @@ import { navigate, type Route } from "../router";
 import { compareTasks, groupTasks } from "../lib/task-order";
 import { DesktopNavigation, NavigationTarget, type Destination } from "./DesktopNavigation";
 import { DrawerSessions, SessionNavigation, useSessionSwitching } from "./SessionNavigation";
-import { PinkyThreadList } from "./PinkyRoom";
 import { useRepos } from "../hooks/useRepos";
 import { newTaskPath, selectedSpaceKey, spacePath } from "../space-context";
 import { ScrollArea } from "./ui/scroll-area";
@@ -194,11 +192,9 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
         }}
         onSettings={element => { trigger.current = element; setSettingsOpen(true); }}
         newAction={newAction} onArcade={arcadeMode ? event => openGame(event.currentTarget) : undefined}>
-        {listOnly ? null : portal ?
+        {listOnly || inPinky ? null : portal ?
           <div key={inSpaces ? "spaces" : route.name} className="flex min-h-0 flex-1 flex-col" ref={setTarget} />
-        : inPinky ? <DetailList key="pinky">
-          <PinkyThreadList current={route.name === "task" ? route.id : undefined} onNavigate={go} />
-        </DetailList> : <SessionNavigation {...sessions} switching={switching} />}
+        : <SessionNavigation {...sessions} switching={switching} />}
       </DesktopNavigation> :
       <MobileNavigation route={route} pinky={pinky} attention={!!groups.attention.length} open={open} onOpen={openNavigation} />}>
       <NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider>

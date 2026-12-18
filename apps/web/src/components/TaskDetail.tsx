@@ -57,12 +57,12 @@ import { taskTitle } from "@/lib/task-title";
 import { TaskStatusline } from "./TaskStatusline";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
 
-export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated, initialRepoId, pinkyRoom, pinkyThread, pinkyProjects }: { pinkyProjects?: TaskState[]; pinkyRoom?: boolean; pinkyThread?: boolean; initialRepoId?: string; taskId?: string; task?: TaskState; onCreated?: (task: TaskState) => void }) {
+export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated, initialRepoId, pinkyThread, pinkyProjects }: { pinkyProjects?: TaskState[]; pinkyThread?: boolean; initialRepoId?: string; taskId?: string; task?: TaskState; onCreated?: (task: TaskState) => void }) {
   const taskId = existingId ?? "new";
   const navigation = useAppNavigation();
   const creating = !existingId;
-  const messageRetry = useMessageRetry(creating ? pinkyRoom ? "pinky" : "dispatch" : taskId);
-  const newChat = useNewChat(creating, onCreated, initialRepoId, !!pinkyRoom);
+  const messageRetry = useMessageRetry(creating ? "dispatch" : taskId);
+  const newChat = useNewChat(creating, onCreated, initialRepoId);
   const [terminalOpen, setTerminalOpen] = useUpdateState(`task:${taskId}:terminal-open`, false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [recordsOpen, setRecordsOpen] = useState(false);
@@ -85,7 +85,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     }
   }, [task?.origin, task?.taskId]);
   const language = usePinkyLanguage();
-  const inPinky = pinkyRoom || pinkyThread || task?.origin === "pinky";
+  const inPinky = pinkyThread || task?.origin === "pinky";
   const ko = inPinky && language === "ko";
   const decisions = useActivityControls(taskId, !!inPinky && !!task && !isClosedTaskStatus(task.status), task?.status === "running", task?.lastActivityAt);
   const headerTrigger = inPinky ? roomMenuTrigger : taskActionsTrigger;
@@ -158,7 +158,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     setViewing(target);
   }
   useBackLayer(!!activeReply && !busy, () => setReply(null));
-  const heading = pinkyRoom ? (ko ? "새 대화" : "New conversation") : inPinky ? (task ? taskTitle(task, "Pinky") : "Pinky") : creating ? "New task" : task ? taskTitle(task) : "Conversation";
+  const heading = inPinky ? "Pinky" : creating ? "New task" : task ? taskTitle(task) : "Conversation";
   const canResearch = creating ? !newChat.composer.busy && !newChat.composer.value.trim() : !busy && !edit && !compose.trim() && !!composeMode;
   function researchProject(title: string) {
     setCompose(ko ? `“${title}” 프로젝트에 도움이 될 만한 최근 동향을 조사해 줘. 출처를 알려주고 시도할 만한 작은 실험 하나를 제안해 줘.`
@@ -183,10 +183,10 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     ? (ko ? "대기 중인 이 메시지에 적용됩니다." : "Applies to this queued message.")
     : (ko ? "작업이 끝난 뒤 보낼 다음 메시지에 적용됩니다." : "Applies to your next message while idle.");
   const hasComposer = creating || !localOwner && status !== "archived" && status !== "cancelled";
-  const taskActions = (leaveHistory?: () => void) => task && <TaskActionsMenu task={task} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { leaveHistory?.(); side.hide(); setTerminalOpen(true); }}
+  const taskActions = () => task && <TaskActionsMenu task={task} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { side.hide(); setTerminalOpen(true); }}
     onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread} sideChatOpen={side.open}
-    onDetails={() => { leaveHistory?.(); setDetailsOpen(true); }} onRecords={() => { leaveHistory?.(); setRecordsOpen(true); }}
-    onCompact={() => { leaveHistory?.(); compaction.request(); }} compactReason={compaction.unavailable}
+    onDetails={() => { setDetailsOpen(true); }} onRecords={() => { setRecordsOpen(true); }}
+    onCompact={() => { compaction.request(); }} compactReason={compaction.unavailable}
     onCancel={() => void cancel()}
     onArchive={() => { void mutateTask(taskId, { hidden: true }); navigate(task.origin === "pinky" ? "/pinky" : "/"); }} />;
 
@@ -204,10 +204,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
         {inPinky ? <PinkyRoomHeader title={heading}
           activity={task && !isClosedTaskStatus(task.status) ? <PinkyActivityTitle title={heading} controls={decisions} /> : undefined} conn={creating ? undefined : conn}>
-          <PinkyRoomMenu key={taskId} task={task} trigger={roomMenuTrigger} manage={taskActions} draftAccount={creating ? newChat.workspace : undefined}
-            settings={creating ? newChat.composer.settings : settings} description={creating ? newChat.composer.description : description}
-            settingsDisabled={creating ? !!(newChat.composer.busy || newChat.composer.disabled) : !!(settingsReadOnly || !composeMode || busy)}
-            busy={creating ? !!newChat.composer.busy : busy} />
+          <PinkyRoomMenu key={taskId} task={task} trigger={roomMenuTrigger} onDetails={() => setDetailsOpen(true)} onRecords={() => setRecordsOpen(true)}
+            onReply={!activeReply && !busy && !edit && hasComposer ? selectReply : undefined}
+            settings={settings} description={description}
+            settingsDisabled={!!(settingsReadOnly || !composeMode || busy)}
+            busy={busy} />
         </PinkyRoomHeader> : <AppBar title={heading} conn={creating ? undefined : conn} conversation showDesktopTitle={!creating && !navigation?.desktopSidebar}
           subtitle={!navigation?.desktop && task && <>
             {spaceName && <><Folder className="size-3 shrink-0" /><span className="truncate">{spaceName}</span><span>·</span></>}
@@ -228,13 +229,12 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             {task && <div className="flex flex-wrap items-center gap-2"><AgentTag agent={task.agent} /><StatusBadge status={task.status} interrupted={task.interrupted} sessionControl={task.sessionControl} /><ConnPill conn={conn} /></div>}
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
               {task?.sessionControl?.accountName && <><dt>Account</dt><dd>{task.sessionControl.accountName}</dd></>}
-              {task?.worktreePath && <><dt>Directory</dt><dd>{task.worktreePath}</dd></>}
+              {!inPinky && task?.worktreePath && <><dt>Directory</dt><dd>{task.worktreePath}</dd></>}
               {task?.branch && <><dt>Branch</dt><dd>{task.branch}</dd></>}
               {task?.model && <><dt>Model</dt><dd>{task.model}</dd></>}
               {task?.effort && <><dt>Effort</dt><dd>{task.effort}</dd></>}
               {task && <><dt>Permission</dt><dd>{permissionLabel(task.agent, task.permission)}</dd></>}
-              {task && usesTemporaryCodexThread(task) ? <><dt>Pinky thread</dt><dd>{task.taskId}</dd></>
-                : task?.sessionId && <><dt>Session</dt><dd>{task.sessionId}</dd></>}
+              {!inPinky && task?.sessionId && <><dt>Session</dt><dd>{task.sessionId}</dd></>}
             </dl>
             {!!task?.prs?.length && <section aria-label="Pull requests"><h3 className="text-sm font-semibold">Pull requests</h3><PrList prs={task.prs} /></section>}
             {task?.sessionId && !usesTemporaryCodexThread(task) && task.agent !== "antigravity" && <><Separator /><SessionHandoff task={task} /></>}

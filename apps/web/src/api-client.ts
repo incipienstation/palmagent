@@ -193,7 +193,9 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
     pinkyAction: (id: string, json: import("@palmagent/shared").PinkyAction) => write<import("@palmagent/shared").PinkyActivity>(() =>
       client.pinky.activity[":id"].$post({ param: idParam(id), json })),
     openPinkyHome: (json: import("@palmagent/shared").PinkyHomeRequest) => write<{ task: TaskState }>(() => client.pinky.home.$post({ json })).then(r => r.task),
-    listPinkyThreads: (signal?: AbortSignal) => read(() => client.pinky.threads.$get({ query: {} }, requestOptions(signal)), signal).then(r => r.tasks),
+    pinkyHome: (signal?: AbortSignal) => read<{ task: TaskState | null }>(() => client.pinky.home.$get({}, requestOptions(signal)), signal).then(r => r.task),
+    searchPinkyMessages: (query: string, signal?: AbortSignal) => read<{ messages: import("@palmagent/shared").PinkyMessageMatch[] }>(
+      () => client.pinky.search.$post({ json: { query } }, requestOptions(signal)), signal).then(r => r.messages),
     listTasks: (status?: TaskStatus) => read(() => client.tasks.$get({ query: { status } })).then((r) => r.tasks),
     taskHistory: (id: string, before?: number, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false) => read(() => conversation(id).history.$get({
       param: idParam(id), query: { ...(transcript ? { format: "transcript" as const } : {}), ...(before === undefined ? {} : { before: String(before) }), ...(details === "summary" ? { details } : {}) },
