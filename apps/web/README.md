@@ -411,7 +411,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.7 catalog
+## PDS 0.8 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -532,6 +532,29 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
 - Place dialog and sheet actions in their footer after the scrolling body.
   Use a toast for brief confirmation, a status for pending work and an inline
   alert for a failure the user needs to resolve.
+
+### Selection patterns
+
+- [OptionItem](https://pds.palmagent.dev/?path=/story/pds-patterns--option-item)
+  pairs a label with an optional icon, qualifier and availability state.
+  Use a check for a chosen value. Keep independent actions beside the option.
+- [OptionList](https://pds.palmagent.dev/?path=/story/pds-patterns--option-list)
+  groups related choices. Arrow keys move focus past disabled items.
+  Home and End reach the first and last enabled options. Enter or Space selects.
+  For slash suggestions, keep focus and composition in the editor, point
+  `aria-activedescendant` at the highlighted option and pass its ID as `activeId`.
+- [Picker](https://pds.palmagent.dev/?path=/story/pds-patterns--picker)
+  uses a bottom sheet below 768px and a centered dialog at 768px and wider. A single
+  choice closes the picker. Multiple choices apply immediately and Done closes it.
+  Keep a simple field on `Select` when it needs no extra controls.
+- [SearchPicker](https://pds.palmagent.dev/?path=/story/pds-patterns--search-picker)
+  accepts the caller’s query and matching logic. Keep results available on
+  a failed refresh. Distinguish a filtered list with no matches from an empty
+  source. Use the footer for a separate confirmation before connecting a folder.
+- [FilterPanel](https://pds.palmagent.dev/?path=/story/pds-patterns--filter-panel)
+  shares active filters with `FilterChips`. Derive the count, visible labels
+  and reset actions from the same entries. Apply changes as fields change and
+  return focus to the trigger when the panel closes or a chip is cleared.
 
 ### Overlay patterns
 

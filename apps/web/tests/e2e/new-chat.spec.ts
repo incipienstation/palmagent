@@ -499,9 +499,9 @@ test("Pinky changes its coding account and opens a conversation without choosing
   await roomMenu.click();
   await page.getByRole("menuitem", { name: /Pinky Brain/ }).click();
   const brain = page.getByRole("dialog", { name: "Pinky Brain · Beta" });
-  await expect(brain.getByRole("button", { name: "Use chat account" })).toHaveAttribute("aria-pressed", "true");
-  await expect(brain.getByRole("button", { name: "Off", exact: true })).toHaveCount(0);
-  await brain.getByRole("button", { name: "Codex · Local" }).click();
+  await expect(brain.getByRole("option", { name: "Use chat account" })).toHaveAttribute("aria-selected", "true");
+  await expect(brain.getByRole("option", { name: "Off", exact: true })).toHaveCount(0);
+  await brain.getByRole("option", { name: "Codex · Local" }).click();
   await expect(roomMenu).toBeFocused();
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
   await roomMenu.click();

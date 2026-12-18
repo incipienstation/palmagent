@@ -12,21 +12,12 @@ import type { DiscoveredRepo, FsListResponse, Repo, ValidateRepoPathResponse } f
 import { type LucideIcon, ArrowUp, ChevronLeft, Ellipsis, Folder, FolderSearch, GitBranch, Keyboard, RefreshCw, Trash2 } from "lucide-react";
 
 import { Button, IconButton } from "@/components/ui/button";
-import {
-  Drawer,
-  DrawerBody,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer";
+import { SearchPicker } from "@/design-system/patterns/Picker";
+import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
 import { RemoveSpaceDialog } from "./RemoveSpaceDialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { SearchField } from "./SearchField";
 import { FormField } from "@/components/ui/field";
-import { cn } from "@/lib/utils";
 import { ApiError } from "../api";
 import { useRepositoryBrowserOperations } from "../hooks/remote-operations";
 
@@ -89,15 +80,11 @@ function Row(props: {
   selected?: boolean;
   trailing?: ReactNode;
 }) {
-  return <Inline gap="related" density="comfortable"
-    className={cn("border-b pr-2.5", props.selected && "bg-accent")}>
-    <button type="button" className="min-w-0 flex-1 focus-visible:inset-focus active:bg-accent disabled:opacity-55"
-      onClick={props.onPress} disabled={props.disabled} role="option" aria-selected={props.selected ?? false}>
-      <Item start={<Icon icon={props.icon} tone="muted" />}
-        label={<Text weight={props.selected === false ? "medium" : "semibold"} tone="strong">{props.title}</Text>} labelLines={1}
-        description={props.sub && <PathText>{props.sub}</PathText>}
-        value={props.connected ? <Text variant="caption" tone="success">Connected</Text> : undefined} />
-    </button>
+  return <Inline gap="related" density="comfortable">
+    <OptionItem start={<Icon icon={props.icon} tone="muted" />} label={props.title} labelLines={2}
+      description={props.sub && <PathText>{props.sub}</PathText>}
+      status={props.connected ? <Text variant="caption" tone="success">Connected</Text> : undefined}
+      selected={props.selected} disabled={props.disabled} onSelect={props.onPress} />
     {props.trailing}
   </Inline>;
 }
@@ -131,7 +118,6 @@ function SpaceActions({ repo, onRequestRemove }: {
 
 export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
   const actionTrigger = useRef<HTMLButtonElement | null>(null);
   const [removeTarget, setRemoveTarget] = useState<Repo | null>(null);
   const browser = useRepositoryBrowserOperations();
@@ -293,195 +279,177 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
     onChanged();
   }
 
-  return (
-    <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
-      <DrawerContent size="panel" onOpenAutoFocus={event => { event.preventDefault(); closeRef.current?.focus(); }}>
-        <DrawerHeader>
-          <DrawerTitle closeRef={closeRef}
-            leading={mode !== "search" && <IconButton className="-ml-1.5" aria-label="Back to Spaces" onClick={backToSearch}>
-              <ChevronLeft />
-            </IconButton>}
-            actions={mode === "search" && <IconButton onClick={() => void refresh(true)} disabled={scanning} aria-label="Rescan folders">
-              <RefreshCw className={scanning ? "motion-safe:animate-spin" : undefined} />
-            </IconButton>}
-          >Add Space</DrawerTitle>
-          <DrawerDescription className="sr-only">
-            Connect a discovered folder, browse folders, or enter a path manually.
-          </DrawerDescription>
-          {mode === "search" && (
-            <SearchField inputRef={searchRef} label="Search folders" placeholder="Search folders…"
-              clearLabel="Clear folder search" value={query} onChange={setQuery} />
-          )}
-        </DrawerHeader>
+  const visible = results.filter(row => {
+    const repo = registeredByPath.get(row.path);
+    return !repo || !mutations.removed.has(repo.id);
+  });
+  return <SearchPicker open={open} onOpenChange={next => { if (!next) onClose(); }} size="panel"
+    title="Add Space" closeRef={closeRef} listLabel="Folders"
+    description="Connect a discovered folder, browse folders, or enter a path manually."
+    leading={mode !== "search" && <IconButton className="-ml-1.5" aria-label="Back to Spaces" onClick={backToSearch}>
+      <ChevronLeft />
+    </IconButton>}
+    actions={mode === "search" && <IconButton onClick={() => void refresh(true)} disabled={scanning} aria-label="Rescan folders">
+      <RefreshCw className={scanning ? "motion-safe:animate-spin" : undefined} />
+    </IconButton>}
+    search={mode === "search" ? { label: "Search folders", placeholder: "Search folders…",
+      clearLabel: "Clear folder search", value: query, onChange: setQuery } : undefined}
+    results={{ loading: scanning, loadingLabel: "Scanning folders…", error: scanError, onRetry: () => void refresh(true),
+      empty: !visible.length && !error, emptyLabel: query.trim() ? "No folders match." : "No folders found." }}
+    before={<>
+      {mutations.removing.size > 0 && <Feedback state="pending" className="block px-4 py-2">Removing Space…</Feedback>}
+      {[...mutations.registering].map(path => <Feedback key={path} state="pending" className="block break-all px-4 py-2">{tilde(path)} · Connecting…</Feedback>)}
+      {error && <Feedback state="error" className="mx-4 my-2.5 w-auto">{error}</Feedback>}
+    </>}
+    after={<>
+      {picked && <Stack gap="row" ref={selectionRef} className="px-4 pt-4">
+        <Item as="div" inset={false} align="start" start={<Icon icon={picked.branch ? GitBranch : Folder} tone="muted" />}
+          label={<Text weight="semibold" tone="strong">{picked.name}</Text>} labelLines={1}
+          description={<PathText>{tilde(picked.path)}</PathText>}
+          status={<Text role="status" tone={validating ? "muted" : selectionReady ? "success" : "warning"}>
+            {validating ? <Pending>Checking selected path…</Pending> : !selectionReady ? "Choose a valid directory to continue." : picked.branch ? `✓ git repo · branch ${picked.branch}` : "✓ plain folder · tasks run in place"}
+          </Text>} />
+        {picked.branch && !registeredByPath.has(picked.path) &&
+          <FormField id="register-base-branch" label="Base branch (optional)" disabled={busy || validating || !selectionReady}
+            description="Starting point for isolated tasks and routines. Leave blank to detect the remote default, with a local fallback.">
+            <Input value={baseRef} onChange={event => setBaseRef(event.target.value)}
+              placeholder="Automatic" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          </FormField>}
+      </Stack>}
+      {removeTarget && <RemoveSpaceDialog repo={removeTarget} onClose={() => setRemoveTarget(null)}
+        onConfirm={() => void removeRepo(removeTarget)} returnFocus={() => {
+          const target = actionTrigger.current;
+          return target?.isConnected ? target : closeRef.current;
+        }} />}
+    </>}
+    footer={picked &&
+      <Button onClick={() => void register()} disabled={busy || validating || !selectionReady}>
+        {busy ? "Connect Space" : registeredByPath.has(picked.path) ? "Open Space" : "Connect Space"}
+      </Button>
+    }>
+    {mode === "search" && (
+      <>
+        {visible.map((r) => {
+          const reg = registeredByPath.get(r.path);
+          return (
+            <Row
+              key={r.path}
+              icon={GitBranch}
+              title={r.name}
+              connected={!!reg}
+              sub={tilde(r.path)}
+              disabled={busy}
+              selected={picked?.path === r.path}
+              onPress={() => {
+                window.clearTimeout(debounceRef.current);
+                validationRequest.cancel(); setValidating(false); setSelectionReady(true);
+                if (reg) { onRegistered(reg); return; }
+                setError("");
+                setValidation(null);
+                setPicked({ path: r.path, name: r.name, branch: r.branch });
+              }}
+              trailing={reg && <SpaceActions repo={reg} onRequestRemove={(target, trigger) => {
+                actionTrigger.current = trigger;
+                setRemoveTarget(target);
+              }} />}
+            />
+          );
+        })}
+        <Row icon={FolderSearch} title="Browse folders…" onPress={() => void openBrowse()} />
+        <Row icon={Keyboard} title="Enter a path manually…" onPress={() => setMode("manual")} />
+      </>
+    )}
 
-        <DrawerBody className="px-0">
-          {mutations.removing.size > 0 && <Feedback state="pending" className="block px-4 py-2">Removing Space…</Feedback>}
-          {[...mutations.registering].map(path => <Feedback key={path} state="pending" className="block break-all px-4 py-2">{tilde(path)} · Connecting…</Feedback>)}
-          {error && <Feedback state="error" className="mx-4 my-2.5 w-auto">{error}</Feedback>}
-          {mode === "search" && (scanError
-            ? <Feedback state="error" className="mx-4 my-2.5 w-auto" retry={{ busy: scanning, onRetry: () => void refresh(true) }}>{scanError}</Feedback>
-            : scanning && <Feedback state="pending" className="block px-4 py-2">Scanning folders…</Feedback>)}
-
-          <div role="listbox" aria-label="Folders">
-
-          {mode === "search" && (
-            <>
-              {results.map((r) => {
-                const reg = registeredByPath.get(r.path);
-                if (reg && mutations.removed.has(reg.id)) return null;
-                return (
-                  <Row
-                    key={r.path}
-                    icon={GitBranch}
-                    title={r.name}
-                    connected={!!reg}
-                    sub={tilde(r.path)}
-                    disabled={busy}
-                    selected={picked?.path === r.path}
-                    onPress={() => {
-                      window.clearTimeout(debounceRef.current);
-                      validationRequest.cancel(); setValidating(false); setSelectionReady(true);
-                      if (reg) { onRegistered(reg); return; }
-                      setError("");
-                      setValidation(null);
-                      setPicked({ path: r.path, name: r.name, branch: r.branch });
-                    }}
-                    trailing={reg && <SpaceActions repo={reg} onRequestRemove={(target, trigger) => {
-                      actionTrigger.current = trigger;
-                      setRemoveTarget(target);
-                    }} />}
-                  />
-                );
-              })}
-              {results.length === 0 && !error && !scanError && !scanning && (
-                <div className="px-6 py-12 text-center text-sm text-faint">
-                  No folders match — try Browse or a manual path.
-                </div>
-              )}
-              <Row icon={FolderSearch} title="Browse folders…" onPress={() => void openBrowse()} />
-              <Row icon={Keyboard} title="Enter a path manually…" onPress={() => setMode("manual")} />
-            </>
-          )}
-
-          {mode === "browse" && browsing && <Feedback state="pending" className="block px-4 py-2">Loading folders</Feedback>}
-          {mode === "browse" && !browsing && (
-            <>
-              <div className="px-4 pt-2.5 pb-1 font-mono text-xs break-all text-muted-foreground">
-                {tilde(browse?.path ?? "")}
-              </div>
-              {browse?.parent && <Row icon={ArrowUp} title="Up" onPress={() => void openBrowse(browse.parent)} />}
-              {browse?.root && (
-                <Row
-                  icon={GitBranch}
-                  title="Select this folder"
-                  sub={tilde(browse.root)}
-                  onPress={() => void pickPath(browse.root ?? "")}
-                />
-              )}
-              {browse && !browse.root && (
-                <Row
-                  icon={Folder}
-                  title="Select this folder"
-                  sub={`${tilde(browse.path)} · no git — tasks run in place`}
-                  onPress={() => void pickPath(browse.path)}
-                />
-              )}
-              {browse?.entries.map((e) => (
-                <Row
-                  key={e.path}
-                  icon={e.isGitRepo ? GitBranch : Folder}
-                  title={e.name}
-                  sub={e.isGitRepo ? "git repository · tap row to browse inside" : undefined}
-                  onPress={() => void openBrowse(e.path)}
-                  trailing={
-                    e.isGitRepo && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="shrink-0"
-                        aria-label={`Choose ${e.name} as Space`}
-                        onClick={() => void pickPath(e.path)}
-                      >
-                        Choose
-                      </Button>
-                    )
-                  }
-                />
-              ))}
-              {browse && browse.entries.length === 0 && (
-                <div className="px-6 py-12 text-center text-sm text-faint">No subfolders.</div>
-              )}
-            </>
-          )}
-
-          {mode === "manual" && (
-            <Stack className="px-4 py-3">
-              <FormField id="manual-path" label="Absolute path (or ~/…)"
-                error={validation && !validation.isDir && <>
-                  {validation.exists ? "Not a directory" : "No such directory"} — {tilde(validation.resolved)}
-                </>}
-                description={<span role="status" className="block min-h-5">
-                  {validating ? <Pending>Checking…</Pending> : validation?.isDir && !validation.isGit ?
-                    <Text tone="warning">No git here — registers as a plain folder (tasks run in place)</Text> :
-                    validation?.isGit && validation.root && validation.root !== validation.resolved &&
-                      <Text tone="warning">Inside a repo — using its root {tilde(validation.root)}</Text>}
-                </span>}>
-                <Input className="font-mono" value={manualPath} onChange={e => onManualChange(e.target.value)}
-                  placeholder="~/code/my-repo" inputMode="text" enterKeyHint="done"
-                  autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus />
-              </FormField>
-              {validation && !validation.isDir && validation.suggestions.length > 0 && (
-                <Inline wrap>
-                  <Text tone="muted">Did you mean?</Text>
-                  {validation.suggestions.map((s) => (
-                    <Button
-                      key={s}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      shape="pill" className="max-w-full"
-                      onClick={() => {
-                        setManualPath(s);
-                        void pickPath(s);
-                      }}
-                    >
-                      <PathText>{tilde(s)}</PathText>
-                    </Button>
-                  ))}
-                </Inline>
-              )}
-            </Stack>
-          )}
-          </div>
-          {picked && <Stack gap="row" ref={selectionRef} className="px-4 pt-4">
-            <Item as="div" inset={false} align="start" start={<Icon icon={picked.branch ? GitBranch : Folder} tone="muted" />}
-              label={<Text weight="semibold" tone="strong">{picked.name}</Text>} labelLines={1}
-              description={<PathText>{tilde(picked.path)}</PathText>}
-              status={<Text role="status" tone={validating ? "muted" : selectionReady ? "success" : "warning"}>
-                {validating ? <Pending>Checking selected path…</Pending> : !selectionReady ? "Choose a valid directory to continue." : picked.branch ? `✓ git repo · branch ${picked.branch}` : "✓ plain folder · tasks run in place"}
-              </Text>} />
-            {picked.branch && !registeredByPath.has(picked.path) &&
-              <FormField id="register-base-branch" label="Base branch (optional)" disabled={busy || validating || !selectionReady}
-                description="Starting point for isolated tasks and routines. Leave blank to detect the remote default, with a local fallback.">
-                <Input value={baseRef} onChange={event => setBaseRef(event.target.value)}
-                  placeholder="Automatic (remote default)" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-              </FormField>}
-          </Stack>}
-        </DrawerBody>
-
-        {picked && (
-          <DrawerFooter>
-            <Button onClick={() => void register()} disabled={busy || validating || !selectionReady}>
-              {busy ? "Connect Space" : registeredByPath.has(picked.path) ? "Open Space" : "Connect Space"}
-            </Button>
-          </DrawerFooter>
+    {mode === "browse" && browsing && <Feedback state="pending" className="block px-4 py-2">Loading folders</Feedback>}
+    {mode === "browse" && !browsing && (
+      <>
+        <div className="px-4 pt-2.5 pb-1 font-mono text-xs break-all text-muted-foreground">
+          {tilde(browse?.path ?? "")}
+        </div>
+        <OptionList label="Folders">
+        {browse?.parent && <Row icon={ArrowUp} title="Up" onPress={() => void openBrowse(browse.parent)} />}
+        {browse?.root && (
+          <Row
+            icon={GitBranch}
+            title="Select this folder"
+            sub={tilde(browse.root)}
+            onPress={() => void pickPath(browse.root ?? "")}
+          />
         )}
-        {removeTarget && <RemoveSpaceDialog repo={removeTarget} onClose={() => setRemoveTarget(null)}
-          onConfirm={() => void removeRepo(removeTarget)} returnFocus={() => {
-            const target = actionTrigger.current;
-            return target?.isConnected ? target : closeRef.current;
-          }} />}
-      </DrawerContent>
-    </Drawer>
-  );
+        {browse && !browse.root && (
+          <Row
+            icon={Folder}
+            title="Select this folder"
+            sub={`${tilde(browse.path)} · no git — tasks run in place`}
+            onPress={() => void pickPath(browse.path)}
+          />
+        )}
+        {browse?.entries.map((e) => (
+          <Row
+            key={e.path}
+            icon={e.isGitRepo ? GitBranch : Folder}
+            title={e.name}
+            sub={e.isGitRepo ? "git repository · tap row to browse inside" : undefined}
+            onPress={() => void openBrowse(e.path)}
+            trailing={
+              e.isGitRepo && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0"
+                  aria-label={`Choose ${e.name} as Space`}
+                  onClick={() => void pickPath(e.path)}
+                >
+                  Choose
+                </Button>
+              )
+            }
+          />
+        ))}
+        </OptionList>
+        {browse && browse.entries.length === 0 && (
+          <div className="px-6 py-12 text-center text-sm text-faint">No subfolders.</div>
+        )}
+      </>
+    )}
+
+    {mode === "manual" && (
+      <Stack className="px-4 py-3">
+        <FormField id="manual-path" label="Absolute path (or ~/…)"
+          error={validation && !validation.isDir && <>
+            {validation.exists ? "Not a directory" : "No such directory"} — {tilde(validation.resolved)}
+          </>}
+          description={<span role="status" className="block min-h-5">
+            {validating ? <Pending>Checking…</Pending> : validation?.isDir && !validation.isGit ?
+              <Text tone="warning">No git here — registers as a plain folder (tasks run in place)</Text> :
+              validation?.isGit && validation.root && validation.root !== validation.resolved &&
+                <Text tone="warning">Inside a repo — using its root {tilde(validation.root)}</Text>}
+          </span>}>
+          <Input className="font-mono" value={manualPath} onChange={e => onManualChange(e.target.value)}
+            placeholder="~/code/my-repo" inputMode="text" enterKeyHint="done"
+            autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus />
+        </FormField>
+        {validation && !validation.isDir && validation.suggestions.length > 0 && (
+          <Inline wrap>
+            <Text tone="muted">Did you mean?</Text>
+            {validation.suggestions.map((s) => (
+              <Button
+                key={s}
+                type="button"
+                variant="outline"
+                size="sm"
+                shape="pill" className="max-w-full"
+                onClick={() => {
+                  setManualPath(s);
+                  void pickPath(s);
+                }}
+              >
+                <PathText>{tilde(s)}</PathText>
+              </Button>
+            ))}
+          </Inline>
+        )}
+      </Stack>
+    )}
+  </SearchPicker>;
 }

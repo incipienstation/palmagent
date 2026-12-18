@@ -112,8 +112,12 @@ test("the first message uses an explicit account and switching tools preserves t
   const picker = page.getByRole("button", { name: /^Choose account,/ });
   await picker.click();
   await page.getByRole("radio", { name: "Codex", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Send now" })).toBeDisabled();
-  await page.getByRole("button", { name: workAccount, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Send now", includeHidden: true })).toBeDisabled();
+  const accounts = page.getByRole("listbox", { name: "Choose account" });
+  await accounts.getByRole("option", { name: "Personal" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(accounts.getByRole("option", { name: workAccount, exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
   const space = page.getByRole("combobox", { name: "Space", exact: true });
   await expect(space).toContainText("sample-app");
   // The account must leave room for the Space name between the folder and dropdown icons.

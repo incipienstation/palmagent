@@ -1,9 +1,11 @@
 import { usePinkyLanguage } from "../pinky-language";
 import { useState } from "react";
 import { AGENT_NAMES, taskAccount, type AgentKind, type TaskAccount, type TaskAccounts } from "@palmagent/shared";
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "./ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { Picker } from "@/design-system/patterns/Picker";
+import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
+import { Feedback } from "@/design-system/patterns/Feedback";
 import { AgentPicker } from "./AgentSettings";
 
 export function TaskAccountPicker({ settings, agent, account, repoId, selectedId, disabled, onChoose }: {
@@ -17,23 +19,25 @@ export function TaskAccountPicker({ settings, agent, account, repoId, selectedId
   const expectedId = selectedId ?? settings?.defaults[repoId]?.[agent];
   const missing = !account && expectedId && settings?.accounts.find(a => a.id === expectedId);
   const label = account?.name ?? (missing ? missing.name + (korean ? " (사용 불가)" : " unavailable") : settings ? options.length ? choose : (korean ? "계정 없음" : "No account") : (korean ? "불러오는 중…" : "Loading…"));
-  return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><Button variant="ghost" disabled={disabled || !settings} aria-label={`${choose}, ${AGENT_NAMES[agent]} · ${label}`} shape="pill" className="min-w-0 max-w-full shrink gap-1">
+  return <Picker title={choose} open={open} onOpenChange={setOpen} closeLabel={korean ? "닫기" : "Close"}
+    selection={{ value: account?.id, onChange: (id: string) => onChoose(agent, id) }}
+    trigger={<Button variant="ghost" disabled={disabled || !settings} aria-label={`${choose}, ${AGENT_NAMES[agent]} · ${label}`} shape="pill" className="min-w-0 max-w-full shrink gap-1">
       <span className="truncate">{AGENT_NAMES[agent]} <span aria-hidden="true" className="text-muted-foreground">·</span>{" "}
         <span className={account ? undefined : "text-primary"}>{label}</span>
       </span><ChevronDown data-icon="inline-end" />
-    </Button></PopoverTrigger>
-    <PopoverContent align="end" side="top" aria-label={choose} className="max-w-[calc(100vw-1rem)] gap-2">
+    </Button>}>
+    <div className="grid gap-2 px-2 pb-2">
       <AgentPicker label={korean ? "코딩 도구" : "Coding tool"} agent={agent} onChange={next => {
         if (!settings) return;
         onChoose(next);
         if (taskAccount(settings, next, repoId)) setOpen(false);
       }} />
       {missing && <p className="text-sm wrap-anywhere text-muted-foreground">{korean ? `${missing.name} 계정을 사용할 수 없어요. 다른 계정을 선택하거나 설정을 확인해 주세요.` : `${missing.name} is unavailable. Choose another account or check your settings.`}</p>}
-      {options.map(a => <Button key={a.id} variant="ghost" className="h-auto min-h-11 min-w-0 justify-between text-left whitespace-normal" onClick={() => { onChoose(agent, a.id); setOpen(false); }}>
-        <span className="wrap-anywhere">{a.name}</span>{account?.id === a.id && <Check aria-label={korean ? "선택됨" : "Selected"} />}
-      </Button>)}
-      {!options.length && <p className="text-sm text-muted-foreground">{korean ? "사용 가능한 계정이 없어요. 설정에서 코딩 계정을 확인해 주세요." : "No available accounts. Check Coding accounts in Settings."}</p>}
-    </PopoverContent>
-  </Popover>;
+    </div>
+    {options.length ? <OptionList label={choose}>
+      {options.map(a => <OptionItem key={a.id} value={a.id} label={a.name} />)}
+    </OptionList> : <Feedback state="notice" className="block px-2">
+      {korean ? "사용 가능한 계정이 없어요. 설정에서 코딩 계정을 확인해 주세요." : "No available accounts. Check Coding accounts in Settings."}
+    </Feedback>}
+  </Picker>;
 }

@@ -16,19 +16,25 @@ export type SearchFieldProps = {
   onChange(value: string): void;
 };
 
-export function SearchField({ inputRef, label, clearLabel, placeholder, value, onChange, compact, shortcut, className }: SearchFieldProps & {
-  compact?: boolean; shortcut?: boolean; className?: string;
+export function SearchField({ inputRef, label, clearLabel, placeholder, value, onChange, compact, shortcut, className, controls, onNavigate }: SearchFieldProps & {
+  controls?: string; onNavigate?(last: boolean): void; compact?: boolean; shortcut?: boolean; className?: string;
 }) {
   return <InputGroup className={cn(floatingField, "flex-nowrap", spacing.compact,
     compact ? cn(controlSize.large, "pr-1 pl-2.5") : "min-h-12 pr-1 pl-4", className)}
     onClick={() => inputRef.current?.focus()}>
-    <InputGroupInput data-blur-on-dismiss ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
+    <InputGroupInput data-blur-on-dismiss aria-controls={controls} ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
       onChange={event => onChange(event.target.value)} className={compact ? undefined : "text-base"}
       inputMode="search" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
       aria-keyshortcuts={shortcut ? "Control+k Meta+k" : undefined}
       onKeyDown={event => {
         // The sidebar handles result selection and cancellation on the surrounding list.
         if (compact || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        if (onNavigate && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+          event.preventDefault();
+          onNavigate(event.key === "ArrowUp");
+          return;
+        }
+        if (event.defaultPrevented) return;
         if (event.key === "Escape" || event.key === "Enter") {
           event.preventDefault();
           inputRef.current?.blur();
