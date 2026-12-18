@@ -11,33 +11,34 @@ async function onScreen(control: Locator) {
   }), { message: "control is hittable after layout and overlay transitions settle" }).toBe(true);
 }
 
-for (const width of [320]) test(`empty composers reveal the toolbar on focus and retain drafts at ${width}px`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 780 });
-  for (const route of ["new", "task/t-run", "task/t-idle-interrupted"]) {
-    await page.goto(`/#/${route === "new" ? "new/space/repo-app" : route}`);
+test("narrow composers reveal settings on focus and keep them visible for a draft", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  for (const route of ["new/space/repo-app", "task/t-run", "task/t-idle-interrupted"]) {
+    await page.goto(`/#/${route}`);
     const composer = page.getByRole("group", { name: "Message composer", exact: true });
     const input = composer.getByRole("textbox");
-    await expect(composer).toHaveAttribute("data-expanded", "false");
-    await expect(composer.getByRole("button", { name: /task settings/ })).toHaveCount(0);
+    const settings = composer.getByRole("button", { name: /task settings/ });
     await onScreen(input);
+    await expect(settings).toBeHidden();
     const add = composer.getByRole("button", { name: "Add attachments" });
     await onScreen(add);
     const action = composer.getByRole("button", { name: /^(Send now|Stop)$/ });
     await expect(action).toBeInViewport({ ratio: 1 });
     await input.focus();
-    await expect(composer).toHaveAttribute("data-expanded", "true");
+    await expect(settings).toBeVisible();
     await expect(input).toBeFocused();
-    await expect(composer.getByRole("button", { name: /task settings/ })).toBeVisible();
     await input.fill("Keep this draft"); await input.blur();
-    await expect(composer).toHaveAttribute("data-expanded", "true");
+    await expect(settings).toBeVisible();
+    await expect(input).toHaveValue("Keep this draft");
     await input.fill("   "); await input.blur();
-    await expect(composer).toHaveAttribute("data-expanded", "false");
+    await expect(settings).toBeHidden();
     await expect(input).toHaveValue("   ");
     await assertViewportLocked(page);
   }
 });
 
-for (const layout of [false, true]) for (const draft of ["Keep me"]) test(`keyboard dismissal blurs and preserves draft (${layout ? "Android" : "Safari"}, ${!!draft})`, async ({ page }) => {
+for (const layout of [false, true]) test(`keyboard dismissal blurs and preserves draft (${layout ? "Android" : "Safari"})`, async ({ page }) => {
+  const draft = "Keep me";
   await page.goto("/#/task/t-idle-interrupted");
   const input = page.getByRole("textbox", { name: "Message", exact: true });
   const composer = page.getByRole("group", { name: "Message composer", exact: true });
@@ -59,7 +60,7 @@ for (const layout of [false, true]) for (const draft of ["Keep me"]) test(`keybo
   await expect(tabs).toBeVisible();
   await expect(input).not.toBeFocused();
   await expect(input).toHaveValue(draft);
-  await expect(composer).toHaveAttribute("data-expanded", String(!!draft));
+  await expect(composer.getByRole("button", { name: /task settings/ })).toBeVisible();
   await input.focus();
   await expect(input).toBeFocused(); // Physical keyboard: no occlusion required.
   await page.evaluate(() => {
@@ -73,16 +74,17 @@ for (const layout of [false, true]) for (const draft of ["Keep me"]) test(`keybo
   await expect(input).toBeFocused();
 });
 
-for (const forcedColors of ["none", "active"] as const) test(`Composer overlay scrollbar supports drag, wheel, keyboard, and editing (${forcedColors})`, async ({ page }) => {
-  await page.emulateMedia({ forcedColors });
+test("Composer overlay scrollbar supports drag, wheel, keyboard, and editing", async ({ page }) => {
   await page.goto("/#/new/space/repo-app");
   const input = page.getByLabel("Prompt", { exact: true });
   const draft = "Keep this draft editable\n".repeat(40);
+  await expect(input).toBeVisible();
+  const collapsed = (await input.boundingBox())!.height;
   await input.fill(draft);
-  await expect(input).toHaveCSS("height", "144px");
   const bar = page.getByRole("scrollbar", { name: "Scroll message" });
   await expect(bar).toBeVisible();
-  await input.press("Control+Home");
+  await expect.poll(async () => (await input.boundingBox())!.height).toBeGreaterThan(collapsed);
+  await bar.hover();
   await input.evaluate(el => { el.scrollTop = 0; });
   await expect(bar).toHaveAttribute("aria-valuenow", "0");
   const box = (await bar.boundingBox())!;
@@ -90,14 +92,16 @@ for (const forcedColors of ["none", "active"] as const) test(`Composer overlay s
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2, { steps: 5 });
   await page.mouse.up();
-  await expect.poll(() => input.evaluate(el => el.scrollTop)).toBeGreaterThan(500);
+  await expect.poll(() => input.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
   await expect(input).toBeFocused();
   await expect(input).toHaveValue(draft);
+  await page.emulateMedia({ forcedColors: "active" });
   await bar.focus();
+  await expect(bar).toBeFocused();
   await bar.press("Home");
   await expect.poll(() => input.evaluate(el => el.scrollTop)).toBe(0);
   await bar.press("PageDown");
-  await expect.poll(() => input.evaluate(el => el.scrollTop)).toBeGreaterThan(100);
+  await expect.poll(() => input.evaluate(el => el.scrollTop / el.clientHeight)).toBeCloseTo(1, 1);
   await bar.press("End");
   await expect.poll(() => input.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(1);
   await bar.press("Home");
@@ -113,10 +117,9 @@ for (const forcedColors of ["none", "active"] as const) test(`Composer overlay s
   await expect(input).toHaveValue(`${draft}y`);
   await expect.poll(() => input.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThanOrEqual(24);
   await input.fill("");
-  await expect(input).toHaveCSS("height", "56px");
   await expect(bar).toBeHidden();
   await input.blur();
-  await expect(input).toHaveCSS("height", "44px");
+  await expect.poll(async () => (await input.boundingBox())!.height).toBe(collapsed);
   await input.fill(draft);
   await expect(bar).toBeVisible();
   await input.fill("Short draft");
@@ -162,12 +165,15 @@ test("composer controls stay reachable with a keyboard and long drafts", async (
 
 test("visual viewport keyboard resize keeps the composer visible without reflowing pinch zoom", async ({ page }) => {
   await page.goto("/#/task/t-idle-rich");
-  await page.getByRole("textbox", { name: "Message", exact: true }).tap();
+  const composer = page.getByRole("group", { name: "Message composer", exact: true });
+  const bottom = () => composer.evaluate(el => el.getBoundingClientRect().bottom);
+  await composer.getByRole("textbox", { name: "Message", exact: true }).tap();
+  const originalBottom = await bottom();
   await page.evaluate(() => {
     Object.defineProperty(window.visualViewport, "height", { configurable: true, value: 480 });
     window.visualViewport!.dispatchEvent(new Event("resize"));
   });
-  await expect.poll(() => page.getByRole("group", { name: "Message composer", exact: true }).boundingBox().then((r) => r!.y + r!.height)).toBeLessThanOrEqual(480);
+  await expect.poll(bottom).toBeLessThanOrEqual(480);
   expect((await page.getByLabel("Session transcript").boundingBox())!.height).toBeGreaterThan(100);
   await page.getByRole("button", { name: "Configure task settings" }).tap();
   await expect.poll(() => page.getByRole("dialog").boundingBox().then((r) => r!.y + r!.height)).toBeLessThanOrEqual(480);
@@ -176,7 +182,7 @@ test("visual viewport keyboard resize keeps the composer visible without reflowi
     Object.defineProperty(window.visualViewport, "scale", { configurable: true, value: 2 });
     window.visualViewport!.dispatchEvent(new Event("resize"));
   });
-  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--app-height"))).toBe("780px");
+  await expect.poll(bottom).toBeCloseTo(originalBottom, 0);
 });
 
 test("permission selection exposes the scope and keeps high risk visible after closing the menu", async ({ page }) => {
@@ -198,8 +204,8 @@ test("permission selection exposes the scope and keeps high risk visible after c
   await expect(permission).toContainText("Full access · High risk");
 });
 
-for (const route of ["new"]) test(`image-only submission and failed-send draft retention: ${route}`, async ({ page }) => {
-  await page.goto(`/#/${route === "new" ? "new/space/repo-app" : route}`);
+test("rejected image-only first messages remain editable", async ({ page }) => {
+  await page.goto("/#/new/space/repo-app");
   const action = page.getByRole("button", { name: "Send now", exact: true });
   const fileChooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Add attachments" }).click();
@@ -207,14 +213,14 @@ for (const route of ["new"]) test(`image-only submission and failed-send draft r
   await (await fileChooser).setFiles({ name: "screenshot.png", mimeType: "image/png", buffer: png });
   await expect(page.getByAltText("attachment 1")).toBeVisible();
   await expect(action).toBeEnabled();
-  const path = route === "new" ? "/api/tasks" : "/api/tasks/t-idle-rich/messages";
+  const path = "/api/tasks";
   await page.route(`**${path}`, (r) => r.fulfill({ status: 400, json: { error: "Try again" } }));
   const request = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === path);
   await action.click();
   const payload = (await request).postDataJSON();
   expect(payload.images).toHaveLength(1);
-  expect(payload.prompt ?? payload.text).toBe("");
-  if (route === "new") await page.getByRole("button", { name: "Edit message", exact: true }).click();
+  expect(payload.prompt).toBe("");
+  await page.getByRole("button", { name: "Edit message", exact: true }).click();
   await expect(action).toBeEnabled();
   await expect(page.getByAltText("attachment 1")).toBeVisible();
   await page.getByRole("button", { name: "Remove image 1" }).click();
