@@ -1,9 +1,10 @@
+import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
 import { ListState, LoadError, Status } from "@/design-system/patterns/ViewState";
 import { Page, CenteredHeader } from "@/design-system/patterns/Page";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, taskTitle, type TaskState } from "@palmagent/shared";
 import { usePinkyBrain } from "../pinky-preference";
-import { Bell, Brain, Check, Ellipsis, History, ChevronLeft, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
+import { Bell, Brain, Ellipsis, History, ChevronLeft, MessagesSquare, SlidersHorizontal, Sparkles, SquarePen, UserRound } from "lucide-react";
 import { useNewChat } from "../hooks/useNewChat";
 import { usePinkyHome, usePinkyThreads } from "../hooks/remote-operations";
 import { goBack, navigate } from "../router";
@@ -118,9 +119,10 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
           {brain === "chat" && settings.agent === "antigravity" && <p role="alert" className="mb-3 text-sm">
             {ko ? "Brain에 사용할 로컬 계정을 선택해 주세요." : "Choose a local account for Brain."}
           </p>}
-          {brainOptions.map(([id, label]) => <Button key={id} variant="ghost" className="w-full justify-between"
-            disabled={id === "chat" && settings.agent === "antigravity"} aria-pressed={brain === id}
-            onClick={() => { selectBrain(id); close(); }}>{label}{brain === id && <Check />}</Button>)}
+          <OptionList label="Pinky Brain">
+            {brainOptions.map(([id, label]) => <OptionItem key={id} label={label} selected={brain === id}
+              disabled={id === "chat" && settings.agent === "antigravity"} onSelect={() => { selectBrain(id); close(); }} />)}
+          </OptionList>
         </SheetBody>
       </SheetContent>
     </Sheet>

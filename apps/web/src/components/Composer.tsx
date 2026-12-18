@@ -1,3 +1,4 @@
+import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
 import { AGENT_NAMES, PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { VoiceWaveform } from "./VoiceWaveform";
@@ -7,7 +8,7 @@ import { usePinkyLanguage } from "../pinky-language";
 import { useVoiceInput } from "../use-voice-input";
 import { Alert } from "./ui/alert";
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Loader2, Mic, Square } from "lucide-react";
+import { ChevronDown, Loader2, Mic, SlidersHorizontal, Square } from "lucide-react";
 import { SkillChips } from "./SkillChips";
 import { SkillMenu, SkillTrigger, useSkillPicker } from "./SkillPicker";
 import { Popover, PopoverAnchor } from "./ui/popover";
@@ -92,7 +93,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
       cannotSend, onSend, submitOnEnter: !controls,
       onChange: e => { onChange(e.target.value); picker.cursor(e.target, true); }, onPaste: attachments.onPaste,
       onSelect: e => picker.cursor(e.currentTarget),
-      "aria-autocomplete": skillContext ? "list" : undefined, "aria-controls": picker.open ? picker.id : undefined,
+      "aria-autocomplete": skillContext ? "list" : undefined, "aria-controls": picker.open && picker.matches.length && !picker.loading ? picker.id : undefined,
       "aria-haspopup": skillContext ? "listbox" : undefined,
       "aria-activedescendant": picker.open && picker.matches.length && !picker.loading ? `${picker.id}-${picker.selected}` : undefined,
       onKeyDown: event => { if (!event.defaultPrevented) picker.keyDown(event); },
@@ -115,10 +116,13 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
             aria-label={settingsReadOnly ? "Current task settings" : "Configure task settings"}
             title={settingsReadOnly ? `${model}${effort ? ` · ${effort}` : ""} · ${permission} — ${settingsReadOnly}` : `${model}${effort ? ` · ${effort}` : ""} · ${permission}`}
             shape="pill" className="max-w-full min-w-0 gap-1 px-2">
-            <span className="truncate">{model}</span>
-            {effort && <span className="shrink-0 font-normal text-muted-foreground"> · {effort}</span>}
-            <span className="hidden shrink-0 font-normal text-muted-foreground sm:inline"> · {permission}</span>
-            {!settingsReadOnly && <ChevronDown data-icon="inline-end" />}
+            <SlidersHorizontal aria-hidden className="hidden @max-[12rem]/commands:block" />
+            <span className="contents @max-[12rem]/commands:hidden">
+              <span className="truncate">{model}</span>
+              {effort && <span className="shrink-0 font-normal text-muted-foreground"> · {effort}</span>}
+              <span className="hidden shrink-0 font-normal text-muted-foreground sm:inline"> · {permission}</span>
+              {!settingsReadOnly && <ChevronDown data-icon="inline-end" />}
+            </span>
           </Button>
         </SheetTrigger></span>}
         <AgentSettingsSheetContent settings={settings} description={description} onCloseAutoFocus={event => {
@@ -139,8 +143,9 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
           </SheetHeader>
           <SheetBody className="flex flex-col gap-2">
             {voice.prompt.unavailable && <p className="wrap-anywhere">{ko ? `${voice.prompt.unavailable} 계정을 사용할 수 없어요.` : `${voice.prompt.unavailable} is unavailable.`}</p>}
-            {voice.prompt.options.map(a => <Button key={a.id} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal wrap-anywhere"
-              onClick={() => voice.toggle(a.id)}><Mic />{a.name}</Button>)}
+            {voice.prompt.options.length > 0 && <OptionList label={ko ? "음성 입력 계정" : "Voice input account"}>
+              {voice.prompt.options.map(a => <OptionItem key={a.id} start={<Mic />} label={a.name} onSelect={() => voice.toggle(a.id)} />)}
+            </OptionList>}
             {voice.prompt.retry ? <Button onClick={voice.prompt.retry}>{ko ? "계정 다시 불러오기" : "Retry loading accounts"}</Button> :
               !voice.prompt.options.length && <p>{ko ? "Settings → Coding accounts에서 Codex 프로필을 확인하세요." : "Check your Codex profiles in Settings → Coding accounts."}</p>}
           </SheetBody>

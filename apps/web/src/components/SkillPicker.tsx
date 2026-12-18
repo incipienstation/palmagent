@@ -1,12 +1,12 @@
-import { Pending } from "@/components/ui/spinner";
-import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction, type KeyboardEvent, type RefObject } from "react";
+import { nextOption, OptionItem, OptionList } from "@/design-system/patterns/OptionList";
+import { Feedback } from "@/design-system/patterns/Feedback";
+import { useEffect, useId, useState, type Dispatch, type SetStateAction, type KeyboardEvent, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SkillIcon } from "./SkillChips";
 import { Square } from "lucide-react";
 import { SelectedSkillsSchema, type AvailableSkill, type SkillContext, type SkillSelection } from "@palmagent/shared";
 import { skillsQueryOptions } from "../client-queries";
 import { useDraft } from "../hooks/useDraft";
-import { ScrollArea } from "./ui/scroll-area";
 import { Button } from "./ui/button";
 import { PopoverContent } from "./ui/popover";
 
@@ -69,7 +69,7 @@ export function useSkillPicker({ value, onChange, context, onSelect, textarea, d
     if (!open) return false;
     if (event.key === "Escape") { event.preventDefault(); setDismissed(true); return true; }
     if (["ArrowDown", "ArrowUp"].includes(event.key)) {
-      event.preventDefault(); setActive(i => matches.length ? (i + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length : 0); return true;
+      event.preventDefault(); setActive(i => nextOption(i, matches.length, event.key === "ArrowDown" ? 1 : -1)); return true;
     }
     if (event.key === "Enter" && !event.shiftKey && !event.altKey) {
       event.preventDefault(); if (!event.repeat && matches[selected] && !loading) pick(matches[selected]); return true;
@@ -89,27 +89,22 @@ export function useSkillPicker({ value, onChange, context, onSelect, textarea, d
   };
 }
 export function SkillMenu({ picker, textarea }: { picker: ReturnType<typeof useSkillPicker>; textarea: RefObject<HTMLTextAreaElement | null> }) {
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }); }, [picker.selected]);
-  return <PopoverContent side="top" align="start" className="w-[min(26rem,calc(100vw-2rem))] p-1" aria-label="Skills"
+  const activeId = picker.matches.length ? `${picker.id}-${picker.selected}` : undefined;
+  return <PopoverContent side="top" align="start" className="w-[min(26rem,calc(100vw-2rem))] gap-1 p-1" aria-label="Skills"
     onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}
     onInteractOutside={e => { if (e.target === textarea.current) e.preventDefault(); }}>
     <div className="flex items-center justify-between px-2 py-1 text-xs text-muted-foreground"><span>Skills</span><span>Type / to search</span></div>
-    {picker.loading ? <p role="status" className="p-2 text-sm"><Pending>Loading skills…</Pending></p>
-      : picker.error ? <div className="p-2"><p role="alert" className="text-sm text-destructive">{picker.error}</p><Button type="button" variant="ghost" onClick={picker.retry}>Try again</Button></div>
-      : <ScrollArea className="max-h-[min(16rem,35dvh)]" viewportProps={{ ref: list, id: picker.id, role: "listbox", "aria-label": "Available skills" }}>
-        {picker.matches.length === 0 && <p role="status" className="p-2 text-sm text-muted-foreground">No matching skills in this environment.</p>}
-        {picker.matches.map((skill, index) => <Button key={skill.id} type="button" role="option" id={`${picker.id}-${index}`}
-          aria-selected={picker.selected === index} tabIndex={-1} variant={picker.selected === index ? "selected" : "ghost"}
-          className="h-auto min-h-12 w-full justify-start gap-2 rounded-[6px] px-2 py-1.5 text-left"
-          title={`${skill.name}\n${skill.source} · ${skill.description}`}
-          onMouseDown={e => e.preventDefault()} onClick={() => picker.pick(skill)}>
-          <SkillIcon skill={skill} /><span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate">{skill.name}</span>
-            <span className="truncate text-xs font-normal text-muted-foreground">{skill.source} · {skill.description}</span>
-          </span>
-        </Button>)}
-      </ScrollArea>}
+    {picker.loading ? <Feedback state="pending" className="block p-2">Loading skills…</Feedback>
+      : picker.error ? <div className="p-2"><Feedback state="error">{picker.error}</Feedback>
+        <Button type="button" variant="ghost" onMouseDown={event => event.preventDefault()} onClick={picker.retry}>Try again</Button></div>
+      : picker.matches.length === 0 ? <Feedback state="notice" className="block p-2">No matching skills in this environment.</Feedback>
+      : <OptionList label="Available skills" id={picker.id} activeId={activeId}
+        className="native-scrollbar max-h-[min(16rem,35dvh)] overflow-y-auto overscroll-contain">
+        {picker.matches.map((skill, index) => <OptionItem key={skill.id} id={`${picker.id}-${index}`} suggestion
+          selected={picker.selected === index} start={<SkillIcon skill={skill} />} label={skill.name} labelLines={1}
+          description={`${skill.source} · ${skill.description}`} descriptionLines={1}
+          title={`${skill.name}\n${skill.source} · ${skill.description}`} onSelect={() => picker.pick(skill)} />)}
+      </OptionList>}
     {picker.warning && <p role="status" className="p-2 text-xs text-muted-foreground">{picker.warning}</p>}
   </PopoverContent>;
 }
