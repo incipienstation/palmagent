@@ -97,7 +97,7 @@ export function PinkyActivityTitle({ title, controls }: { title: string; control
   return <Sheet onOpenChange={open => { if (open) void query.refetch(); }}>
     <SheetTrigger asChild>
       <button type="button" title={name} aria-label={title + " · " + name + (count ? " (" + count + ")" : "")}
-        className="flex min-h-10 min-w-0 items-center gap-1 rounded-full focus-visible:control-focus">
+        className="flex min-h-10 min-w-0 items-center gap-1 rounded-full after:absolute after:inset-0 after:rounded-full focus-visible:control-focus">
         <span className="truncate">{title}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         {count > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{count}</span>}
       </button>

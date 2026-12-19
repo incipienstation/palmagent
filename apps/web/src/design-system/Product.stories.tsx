@@ -72,7 +72,7 @@ function PinkyExample() {
   return <Example title="Pinky" usage="Answer either worker in the conversation or send a separate message. Choosing an answer keeps your draft intact."
     code={'<PinkyMessage>\n  <ProductMessage author="assistant" actions={inlineQuestion}>\n    {question}\n  </ProductMessage>\n</PinkyMessage>'}
     properties={{ actions: "Render the question with its message.", draft: "Keep answers by request, separate from the main draft.", busy: "Disable only the pending request." }}>
-    <PinkyHeader as="h2" title="Pinky" />
+    <PinkyHeader floating={false} as="h2" title="Pinky" />
     <PinkyChatActions.Provider value={{}}>
       {[{ id: "layout", question: "Which layout should I review?", labels: ["Mobile", "Desktop"] },
         { id: "report", question: "Which report should I prepare?", labels: ["Weekly", "Monthly"] }].map(({ id, question, labels }) => {

@@ -14,6 +14,7 @@ import { Choice, Example, Flag, Reference } from "./Example";
 import { Preview } from "./Preview";
 import { DetailList } from "./patterns/DetailList";
 import { FloatingSearch } from "./patterns/FloatingSearch";
+import { HeaderTitle, NavigationHeader } from "./patterns/NavigationHeader";
 import { CenteredHeader, Page, PageBody } from "./patterns/Page";
 import { ListState, LoadError, Status } from "./patterns/ViewState";
 import { Text } from "./primitives/layout";
@@ -29,15 +30,17 @@ export function BackExample() {
     requestAnimationFrame(() => (next ? back : entry).current?.focus());
   }
   return <Example title="Back button" usage="Scroll the list behind the header, then return to Spaces. The previous row receives focus."
-    code={'<BackButton aria-label="Back to Spaces" onClick={goBack} />'}
+    code={'<NavigationHeader className="flex items-center gap-2">\n  <BackButton aria-label="Back to Spaces" onClick={goBack} />\n  <HeaderTitle><h2>Website</h2></HeaderTitle>\n</NavigationHeader>\n<PageBody>{rows}</PageBody>'}
     properties={{ "aria-label": "Name the destination.", showLabel: "Keep the label visible for a standalone return action." }}>
-    {detail ? <div className="relative isolate h-52 overflow-y-auto">
-      <div className="pointer-events-none sticky top-0 flex items-center gap-2 px-3 py-2">
+    {detail ? <div className="flex h-52 flex-col">
+      <NavigationHeader className="flex items-center gap-2">
         <BackButton ref={back} aria-label="Back to Spaces" onClick={() => navigate(false)} />
-        <h2 className="border pds-navigation-glass flex min-h-11 items-center rounded-full px-4 text-sm font-semibold">Website</h2>
-      </div>
-      {["Review mobile navigation", "Confirm search behavior", "Update content", "Test keyboard focus", "Check dark mode", "Publish changes"].map(label =>
-        <p key={label} className="px-4 py-3">{label}</p>)}
+        <HeaderTitle><h2 className="truncate text-sm font-semibold">Website</h2></HeaderTitle>
+      </NavigationHeader>
+      <PageBody>
+        {["Review mobile navigation", "Confirm search behavior", "Update content", "Test keyboard focus", "Check dark mode", "Publish changes"].map(label =>
+          <p key={label}>{label}</p>)}
+      </PageBody>
     </div> : <NavigationEntry ref={entry} current={false} start={<Folder />} onClick={() => navigate(true)}>Website</NavigationEntry>}
   </Example>;
 }
@@ -51,13 +54,13 @@ export function PageExample() {
     edit(open);
     requestAnimationFrame(() => (open ? input : trigger).current?.focus());
   }
-  return <Example title="Page layout" usage="Center the heading between equal action slots. Keep editable panes mounted when moving between sections."
+  return <Example title="Page layout" usage="Center the heading and let long titles use the space beside the actions. Keep editable panes mounted when moving between sections."
     code={'<Page width="detail">\n  <CenteredHeader leading={back}>{title}</CenteredHeader>\n  <PageBody hidden={!active}>{fields}</PageBody>\n</Page>'}
     properties={{ width: "Detail forms, standard pages, rooms and wide lists.", leading: "Back or Close.", trailing: "Optional page action.", hidden: "Preserve the scroll position and draft of an inactive pane." }}>
     <div className="h-56">
       <Page width="detail">
         <CenteredHeader leading={editing && <BackButton aria-label="Back to Spaces" onClick={() => change(false)} />}>
-          <Text asChild variant="heading" className="py-3"><h2>{editing ? "Edit Space" : "Spaces"}</h2></Text>
+          <Text asChild variant="heading" className="py-1"><h2>{editing ? "Edit Space" : "Spaces"}</h2></Text>
         </CenteredHeader>
         <PageBody hidden={editing}>
           <SettingsCard>
@@ -96,7 +99,7 @@ export function ListDetailExample() {
           setShowDetail(false);
           requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus());
         }} />}>
-          <Text asChild variant="heading" className="py-3"><h2>Space</h2></Text>
+          <Text asChild variant="heading" className="py-1"><h2>Space</h2></Text>
         </CenteredHeader>
         <PageBody><Text weight="semibold">{current}</Text><Text variant="detail" tone="muted">No open tasks</Text></PageBody>
       </div>

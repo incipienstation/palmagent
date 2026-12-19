@@ -39,7 +39,7 @@ function ImageViewerBody({ src, label, kind, onError }: ImageViewerProps) {
     }
   }
   return <>
-    <OverlayHeader className="border-b border-border px-3 py-1"
+    <OverlayHeader className="px-3 py-2"
       title={<DialogTitle className="min-w-0 truncate" title={label}>{label}</DialogTitle>}
       actions={kind === "image" && (isRemoteImage(src) ? <Button asChild variant="ghost" size="icon-lg">
           <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open original image" title="Open original image"><ExternalLink /></a>

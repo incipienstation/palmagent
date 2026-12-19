@@ -21,7 +21,7 @@ function ToggleGroup({
         segmented: cn(radius.control, "w-full overflow-hidden border border-input"),
         pills: "w-full flex-wrap gap-2",
         outline: cn(radius.control, "w-fit"),
-        inline: cn(radius.pill, "w-fit shrink-0 bg-muted px-1"),
+        inline: cn(radius.pill, "w-fit shrink-0 px-1"),
         floating: cn(radius.pill, elevation.raised, "w-fit border bg-background/95 p-0.5 backdrop-blur-md"),
       }[variant], className)}
       {...props}
@@ -47,7 +47,7 @@ function ToggleGroupItem({
         controlSize.button, typeStyle.control,
         controlState.feedback, controlState.inset, motion.feedback, "flex items-center justify-center transition-colors data-[state=on]:font-semibold disabled:pointer-events-none",
         itemVariant === "inline"
-          ? "min-h-(--pds-touch) min-w-(--pds-touch) rounded-full border-y-4 border-transparent bg-clip-padding px-1.5 text-muted-foreground min-[360px]:px-2.5 hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-strong"
+          ? "min-h-(--pds-touch) min-w-(--pds-touch) rounded-full border-y-4 border-transparent bg-clip-padding px-1.5 text-muted-foreground min-[360px]:px-2.5 hover:text-foreground data-[state=on]:bg-muted data-[state=on]:text-strong"
           : itemVariant === "floating"
             ? "min-w-16 rounded-full px-3 text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
             : itemVariant === "outline"

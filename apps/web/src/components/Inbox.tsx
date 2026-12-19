@@ -21,7 +21,7 @@ import { useRepos } from "../hooks/useRepos";
 
 import { goBackTo, navigate } from "../router";
 import { useAppNavigation } from "./AppNavigation";
-import { AppBar, ReconnectStatus } from "./AppShell";
+import { AppBar } from "./AppShell";
 import { SpaceDetails, TaskFilterChips, TaskFilters, taskFilterDirectories, type TaskFilter } from "./SpaceTools";
 import { useActionState } from "../action-state";
 import { sessionSearchScope } from "../session-search";
@@ -144,7 +144,7 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
   if (!tasks.length) return null;
   return <Collapsible asChild open={open} onOpenChange={toggle}>
     <section aria-label={accessibleName} className="overflow-clip bg-background md:mx-4">
-      <div className="sticky top-[var(--dock-top,0px)] z-10 flex items-center bg-background/95 backdrop-blur-md">
+      <div className="sticky top-(--list-inset) z-10 flex items-center bg-background/95 backdrop-blur-md">
         <h2 className="min-w-0 flex-1">
           <CollapsibleTrigger asChild>
             <Button variant="ghost" className="h-auto min-h-11 w-full justify-start px-4 py-1 text-left font-semibold text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted">
@@ -282,10 +282,10 @@ export const InboxView = memo(function InboxView({
 
   return (
     <ReposContext.Provider value={repos}>
-      <CollectionScreen grouped header={<>
-        <AppBar className={mobileHome ? "gap-1" : undefined} title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
+      <CollectionScreen grouped header={
+        <AppBar title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
-          conn={mobileHome ? undefined : conn}>
+          conn={conn} notice={archiving && <p role="status"><Pending>Archiving task…</Pending></p>}>
           {mobileHome && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={grouping}
             onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
             <ToggleGroupItem value="status">Status</ToggleGroupItem>
@@ -293,10 +293,7 @@ export const InboxView = memo(function InboxView({
           </ToggleGroup>}
           {!loading && <TaskFilters {...filters} />}
           {space ? <SpaceDetails key={space.id} repo={space} /> : desktop && <IconButton aria-label="Open Spaces" onClick={openSpaces}><Folder /></IconButton>}
-        </AppBar>
-        {mobileHome && <ReconnectStatus conn={conn} className="px-4 pb-2" />}
-        {archiving && <p role="status" className="px-4 py-2 text-xs text-muted-foreground"><Pending>Archiving task…</Pending></p>}
-      </>}
+        </AppBar>}
         desktop={!!desktop} inputRef={searchInput} label="Search tasks" clearLabel="Clear task search"
           placeholder="Search tasks" value={query} onChange={setQuery} action={
             <Button type="button" size="icon-lg" className="size-12 shrink-0 rounded-full"

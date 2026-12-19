@@ -18,6 +18,7 @@ import { useRepos } from "../hooks/useRepos";
 import { newTaskPath, selectedSpaceKey, spacePath } from "../space-context";
 import { ScrollArea } from "./ui/scroll-area";
 import { Button, IconButton } from "./ui/button";
+import { HeaderActions } from "@/design-system/patterns/NavigationHeader";
 import { NavigationDrawer, NavigationDrawerDescription, NavigationDrawerTitle } from "./NavigationDrawer";
 import { SettingsPage } from "./SettingsPage";
 import { useArcadeMode } from "../ArcadeModeProvider";
@@ -210,7 +211,9 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
       }}>
         <div className="flex shrink-0 items-center gap-2 px-4 pt-[calc(12px+var(--safe-top))] pb-4">
           <NavigationDrawerTitle className="flex min-w-0 flex-1 items-center gap-2.5 text-lg font-semibold">{logo}<span>Palmagent</span></NavigationDrawerTitle>
-          <IconButton aria-label="Close navigation" onClick={() => setOpen(false)}><PanelLeftClose /></IconButton>
+          <HeaderActions>
+            <IconButton aria-label="Close navigation" onClick={() => setOpen(false)}><PanelLeftClose /></IconButton>
+          </HeaderActions>
         </div>
         <NavigationDrawerDescription className="sr-only">Navigate your tasks, spaces, and settings.</NavigationDrawerDescription>
         {drawerBody}

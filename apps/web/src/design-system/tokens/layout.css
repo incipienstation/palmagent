@@ -56,24 +56,39 @@
   --pds-layer-tooltip: 70;
 }
 
+/* Let the pane scroll behind the controls. Keep the space between them
+   transparent and allow touch gestures to reach the pane. */
+.pds-navigation-floating {
+  margin-bottom: calc(-1 * var(--pds-header-height));
+}
+.pds-navigation-floating::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -1rem;
+  background: linear-gradient(to bottom, var(--background) var(--safe-top),
+    color-mix(in oklab, var(--background) 55%, transparent) 55%, transparent);
+}
+
 /* A quiet rim keeps floating navigation legible over both text and media.
    Start opaque so the controls also work without backdrop filtering. */
 .pds-navigation-glass {
   --glass-rim: rgb(255 255 255 / .8);
-  --glass-fill: 75%;
+  --glass-fill: 60%;
   color: var(--foreground);
   background-color: var(--background);
-  border-color: color-mix(in oklab, var(--foreground) 7%, transparent);
-  box-shadow: inset 0 1px 1px var(--glass-rim), 0 2px 8px rgb(0 0 0 / .07);
+  border-color: color-mix(in oklab, var(--foreground) 9%, transparent);
+  box-shadow: inset 0 1px 1px var(--glass-rim), 0 2px 10px rgb(0 0 0 / .07);
 }
 .dark .pds-navigation-glass {
   --glass-rim: rgb(255 255 255 / .13);
-  --glass-fill: 82%;
+  --glass-fill: 68%;
 }
 @supports (backdrop-filter: blur(1px)) {
   .pds-navigation-glass {
     background-color: color-mix(in oklab, var(--background) var(--glass-fill), transparent);
-    backdrop-filter: blur(18px) saturate(155%);
+    background-image: linear-gradient(155deg, color-mix(in srgb, var(--glass-rim) 28%, transparent), transparent 55%);
+    backdrop-filter: blur(18px) saturate(160%);
   }
 }
 @media (hover: hover) {
@@ -83,6 +98,7 @@ button.pds-navigation-glass:active { background-color: var(--muted); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .pds-navigation-glass {
     background-color: var(--background);
+    background-image: none;
     backdrop-filter: none;
     border-color: currentColor;
     box-shadow: none;

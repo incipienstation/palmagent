@@ -1,3 +1,4 @@
+import { HeaderActions } from "@/design-system/patterns/NavigationHeader";
 import { DetailList } from "@/design-system/patterns/DetailList";
 import { Inline, Stack, Text } from "@/design-system/primitives/layout";
 import { createContext, useContext, type ComponentProps, type MouseEventHandler, type ReactNode, type Ref } from "react";
@@ -47,7 +48,7 @@ export function DesktopNavigation({ destinations, logo, expanded, toggleRef, set
   const collapsed = children && !expanded;
   const label = expanded ? "Collapse navigation" : "Open navigation";
   const ToggleIcon = expanded ? PanelLeftClose : PanelLeftOpen;
-  const toggle = <IconButton ref={toggleRef} size="default" shape="control" aria-label={label}
+  const toggle = <IconButton ref={toggleRef} size="default" aria-label={label}
     title={label} aria-expanded={expanded} onClick={onToggle}><ToggleIcon /></IconButton>;
   return <aside data-pds-density="compact" data-app-navigation aria-label="Space navigation"
     className={cn("group/dock flex h-full shrink-0 bg-card/60 pt-[var(--safe-top)] pb-[var(--safe-bottom)]", panel && "w-(--pds-navigation-width) border-r lg:w-(--pds-navigation-wide)")}>
@@ -65,10 +66,11 @@ export function DesktopNavigation({ destinations, logo, expanded, toggleRef, set
     {panel && <div className="flex min-w-0 flex-1 flex-col">
       <Inline gap="related" className="h-14 shrink-0 pr-2 pl-4">
         <Text variant="reading" weight="semibold" lines={1} className="flex-1">{title}</Text>
-        {newAction && <IconButton size="default" shape="control"
-          aria-label={newAction.label} title={newAction.label}
-          onClick={newAction.onClick}><SquarePen /></IconButton>}
-        {toggle}
+        <HeaderActions>
+          {newAction && <IconButton size="default" aria-label={newAction.label} title={newAction.label}
+            onClick={newAction.onClick}><SquarePen /></IconButton>}
+          {toggle}
+        </HeaderActions>
       </Inline>
       {panel}
     </div>}

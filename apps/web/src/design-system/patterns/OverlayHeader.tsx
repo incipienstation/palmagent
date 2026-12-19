@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { HeaderActions } from "./NavigationHeader";
 import { cn } from "@/lib/utils";
 
 // Keep the primitive's own title and dismissal semantics. Only the title yields
@@ -14,7 +15,7 @@ export function OverlayHeader({ leading, title, actions, close, className }: {
       <div className={cn("min-w-0 flex-1 wrap-anywhere", stacked && "@max-[18rem]:order-last @max-[18rem]:flex-[0_0_100%]")}>
         {title}
       </div>
-      {(actions || close) && <div className="flex shrink-0 items-center gap-1">{actions}{close}</div>}
+      {(actions || close) && <HeaderActions>{actions}{close}</HeaderActions>}
     </div>
   </div>;
 }
