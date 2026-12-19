@@ -157,10 +157,10 @@ reload or a new agent session before its new skills become active.
 The settings skill exposes `auto-update enable|disable|status`. Enabling stores
 `autoUpdate: true` in the shared user file; an absent value means off. Enabling
 requires an installed package, its owner, and non-interactive service-management
-access. Signed-in app connection and foreground return check the saved channel.
-Ordinary access reuses a 15-minute result; **Check again** bypasses the cache.
-Time passing never triggers a check. Existing recurring timers are removed on
-package activation and update-setting changes.
+access. The [user guide](../../../../docs/USER-GUIDE.md#updates) covers connection
+and foreground checks, version mismatches, discovery cache lifetimes and **Check again**.
+Time passing never triggers a check. Package activation and update-setting changes
+remove existing recurring timers.
 
 **Update** pins the displayed version in `update-access.json`. Automatic access
 checks can request eligible updates when enabled; changing channel only checks

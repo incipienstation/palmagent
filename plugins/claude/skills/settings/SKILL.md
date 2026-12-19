@@ -53,8 +53,10 @@ channel when available; an existing user file always wins. Pass the same custom
 
 Automatic updates are off unless the user explicitly enables them. The optional
 `autoUpdate` boolean lives in the same user file and defaults to false. Before
-enabling it, explain that the signed-in app checks on connection and foreground
-return. Updates follow the saved channel within the existing `x.x.x` compatibility
+enabling it, explain that the visible, signed-in app checks for releases on
+connection and foreground return. A tab that detects a server version mismatch
+skips this check until versions match.
+Updates follow the saved channel within the existing `x.x.x` compatibility
 line and refresh older compatible installed plugins even when the app is current.
 An installation failure pauses automatic retries. Active runs on independent
 execution hosts continue through updates. The first legacy migration waits for idle.

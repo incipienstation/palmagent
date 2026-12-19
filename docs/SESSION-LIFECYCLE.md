@@ -116,8 +116,8 @@ create a replacement invocation. Store or identity access errors retain ownershi
 
 File notifications trigger reconciliation. A one-second repair interval covers
 missed filesystem notifications for local execution state; it never checks release
-availability. Releases are checked only on app connection/foreground return or an
-explicit check, with the existing access cache.
+availability. The [update guide](USER-GUIDE.md#updates) explains what triggers
+release checks and when the app reuses cached results.
 
 Execution hosts watch command hints addressed to their own invocation. Hints are
 written after the command commits; losing a hint or using an older web client is

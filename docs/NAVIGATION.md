@@ -7,6 +7,11 @@ Palmagent page, the default fallback is `#/`. The [router](../apps/web/src/route
 opens the task list there on mobile and the new task composer on desktop.
 Individual screens can specify another fallback. Plain browser Back can still leave the site.
 
+The [phone navigation bar](USER-GUIDE.md#switch-views-on-a-phone) switches pages.
+Returning to a tab can restore a cached conversation reading position. Back, Forward
+and fresh conversation links normally open at the latest message. A saved update
+checkpoint takes precedence over the tab position.
+
 The installed PWA has one exit floor below the root page. A direct task link gets a root
 entry first. Existing page entries survive reloads without another floor. Only
 Back at that floor shows the two-second exit hint; page changes and opening a
@@ -44,7 +49,7 @@ submitted draft values, preserving newer edits.
 
 ## Temporary surfaces
 
-Dialog, AlertDialog, Sheet, Drawer, Popover, DropdownMenu and Select roots use
+Dialog, AlertDialog, Sheet, Drawer, the navigation drawer, Popover, DropdownMenu and Select roots use
 `useBackDismiss`. It retains their controlled/uncontrolled open contracts and
 lets the primitives handle focus restoration, Escape, scrim and drag dismissal.
 Back only requests closure; it never confirms destructive actions. A consumer may
@@ -58,9 +63,10 @@ Closing through the UI removes the cover before a queued page navigation runs.
 Forward does not reopen dismissed surfaces. Reload steps back from the old cover before restoring any update
 checkpoint, whose open surfaces reuse that cover when they register again.
 
-Nested primitive surfaces inherit a higher priority through React context. Inline
-terminal panels use priority 50. Settings and repository-picker subpages use 150,
-between their containing surface (100) and nested overlays (200). Folder browsing
+Nested primitive surfaces inherit a higher priority through React context. The inline
+terminal, side chat and Pinky reply composer use priority 50. Settings and
+repository-picker subpages use 150, between their containing surface (100)
+and nested overlays (200). Folder browsing
 uses 160 to retrace visited directories before returning to repository search.
 Registration cleanup is deferred to a microtask so StrictMode remounts and
 menu-to-dialog transitions do not accumulate entries.
@@ -69,8 +75,9 @@ menu-to-dialog transitions do not accumulate entries.
 
 | Surface | Back behavior |
 | --- | --- |
-| Navigation drawer, Spaces drawer | Close, retaining the underlying page |
-| Settings subpages (Space settings, Repository search paths, Updates, Security) | Return to general settings, then close |
+| Navigation drawer | Close, retaining the underlying page |
+| Coding accounts, Security, Space settings, Repository search paths, Updates, Performance metrics | Return to the [Settings overview](USER-GUIDE.md#find-a-setting), then close |
+| Spaces, All Spaces and individual Space pages | Return through page history. With no prior page, the Space Back arrow opens Spaces on mobile or All Spaces on desktop |
 | Repository picker → browse / manual path | Return to search; browsing first retraces visited folders |
 | Session details and pull-request sheets | Close, retaining the conversation |
 | Rename dialog, image and diagram previews | Dismiss; pending saves retain their close guard |
@@ -78,8 +85,10 @@ menu-to-dialog transitions do not accumulate entries.
 | Composer configuration, attachment menus, skill and delivery popovers, queue editor | Dismiss the top surface, retaining drafts |
 | Model/effort/permission/terminal selectors | Dismiss without navigating away |
 | Embedded conversation terminal | Return to the conversation without terminating its shell |
+| [Side chat](USER-GUIDE.md#side-questions-in-codex) | Hide the panel and keep its conversation and draft |
+| [Pinky](USER-GUIDE.md#pinky-experimental) reply composer | Return to the chat draft when a reply is selected, no queue edit is open and the composer is idle |
 | Standalone Terminals, Agents (including old Usage links), Routines, New task, conversation | Return through page history |
-| Tooltips, transcript disclosures and ordinary tabs | Remain local controls, not navigation steps |
+| Tooltips, transcript disclosures and tabs within a view | Remain local controls without adding page history |
 | Native browser confirmation and file pickers | Remain browser-owned |
 
 `back-navigation.spec.ts` covers browser and emulated standalone sequences,

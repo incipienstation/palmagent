@@ -33,15 +33,16 @@ only when publication intervention or host verification is requested.
 
 ## Local cleanup
 
-Complete cleanup in the same delivery turn after confirming the merge. From outside the task worktree, run:
+Complete cleanup in the same delivery turn after confirming the merge. For a manual
+`feature/*` worktree under `.harness/worktrees/`, run this from outside the task worktree:
 
 ```bash
 node scripts/finish-task.mjs --pr <number> --worktree <absolute-task-path>
 ```
 
 The helper previews Git safety checks. After releasing task sessions and pending tools, add
-`--apply` for a manual `.harness/worktrees/` worktree. It refreshes and fast-forwards a clean primary
-`develop`, removes only a clean merged task worktree with no ignored files or observable process use,
+`--apply`. It refreshes and fast-forwards a clean primary `develop`, removes only a clean
+merged task worktree with no ignored files or observable process use,
 and deletes the local branch only while its ref exactly matches the merged PR head and the PR merge
 commit is in `origin/develop`. This covers squash merges without relying on branch ancestry. The
 same command can finish branch cleanup after the worktree is gone. Changed or checked-out branches
@@ -55,18 +56,23 @@ passive tool, rerun with `--passive-primary-pid <pid>` (repeatable). This permit
 reference during primary updates; file, executable and argument checks still apply. An external
 executable alone does not prove passivity. Keep servers, builds, tests and uncertain processes blocked.
 
-For Claude Code- or Codex app-managed worktrees, use the native lifecycle controls instead of
-external deletion. Unknown ignored files, private data, or active task sessions require retention;
-remove identified reproducible output only when safe. Report remaining cleanup without forcing it.
+For worktrees managed by Claude Code, Codex or Palmagent, use native lifecycle controls
+for the worktree and registered branch. [`finish-task.mjs`](../../../scripts/finish-task.mjs)
+rejects paths outside `.harness/worktrees/` and branches outside `feature/*` before
+updating `develop`. Fetch `origin/develop` separately and confirm it contains the merge
+commit. Fast-forward the clean primary `develop` only after the same Git and process
+checks as the helper. Retain the worktree and branch while the task session is active
+or native cleanup is unavailable.
 
-A `RETAIN` result is a finding to inspect, not the end of cleanup. Resolve recoverable causes within
-the task's authorization: release finished task processes, remove identified reproducible output,
-and inspect passive primary-cwd holders as above. Rerun the helper after resolving them. Preserve
-user retention requests, uncommitted or unknown data, active work and uncertain processes; do not
-terminate unrelated processes or bypass the helper's safeguards to finish.
+Investigate each `RETAIN` result. Within the task's authorization, release finished task
+processes, remove identified reproducible output when safe, and inspect passive primary-cwd
+holders as above. Rerun the helper after resolving recoverable causes. Preserve
+user retention requests, uncommitted or unknown data (including ignored files), private data,
+active work and uncertain processes. Do not terminate unrelated processes or bypass the
+helper's safeguards to finish.
 
 Before the final report, verify the primary branch and working-tree status, compare local `develop`
-with the fetched `origin/develop`, and check that the task worktree registration, directory and local
-branch ref are gone. Check actual Git/filesystem state even when a repeated helper run reports a
-resource retained or removed. Report the merge commit, cleanup completed, and each genuinely retained
-resource with its concrete reason. A successful merge alone does not establish completed cleanup.
+with the fetched `origin/develop`, and check the task worktree registration, directory and local
+branch ref for removal or retention. Verify actual Git and filesystem state even after
+repeated helper runs. Report the merge commit, cleanup completed, and each retained resource
+with its concrete reason. A successful merge alone does not establish completed cleanup.
