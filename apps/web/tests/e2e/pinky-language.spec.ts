@@ -34,6 +34,9 @@ test("Pinky keeps localized actions clear of wrapped drafts after an English rep
   expect(track.x + track.width).toBeLessThanOrEqual(mic.x);
 
   await page.setViewportSize({ width: 320, height: 480 });
+  // A resize event can land between two measurements. Wait for the toolbar
+  // to enter the shorter viewport before comparing it with the draft.
+  await expect(microphone).toBeInViewport({ ratio: 1 });
   const narrow = (await editor.boundingBox())!;
   expect(narrow.y + narrow.height).toBeLessThanOrEqual((await microphone.boundingBox())!.y);
   await expect(editor).toHaveValue(draft.repeat(8));
