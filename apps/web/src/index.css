@@ -310,7 +310,7 @@
 }
 /* Keep room and reply actions beside a naturally wrapping draft. */
 .composer[data-inline-compose="true"] {
-  flex-wrap: nowrap;
+  container: inline-composer / inline-size;
   border-color: var(--border);
   background: var(--background);
 }
@@ -329,9 +329,18 @@
   field-sizing: content;
   height: auto;
   min-height: 44px;
-  padding-inline: 0.25rem;
+  padding-inline: 0.25rem var(--scrollbar-size);
   white-space: pre-wrap;
   overflow-y: auto;
+}
+/* Keep a usable line length when the field is narrow or text is enlarged. */
+@container inline-composer (width < 20rem) {
+  .composer[data-inline-compose="true"] .composer-entry {
+    order: 0;
+    flex-basis: 100%;
+  }
+  .composer[data-inline-compose="true"] .composer-entry .composer-input { padding-inline: 0.75rem; }
+  .composer-actions { margin-inline-start: auto; }
 }
 /* The textarea leaves the layout immediately during empty dictation. Do not
    slide its controls through the removed row while recording starts. */
