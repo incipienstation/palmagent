@@ -35,8 +35,9 @@ opens a new task composer. Select a chat in the sidebar to resume it, or choose
 **All tasks** to use filters, browse by Space, or find archived tasks.
 
 Use **↑** and **↓** to move through a sidebar list and **Enter** to select a row.
-In **Tasks**, the compose button sits above the list or in the header when the sidebar
-is closed. **Pinky** opens directly into your ongoing chat.
+In **Tasks**, the compose button sits above the list or in the conversation header
+when the sidebar is closed. Collapsing the list keeps the navigation icons visible.
+**Pinky** opens directly into your ongoing chat.
 
 Questions and approvals you can answer appear under **Needs you**. A pinned chat
 moves there temporarily and returns to its saved position once answered.
@@ -62,10 +63,15 @@ conversation or **Spaces** inside a Space to return to its list. A dot on
 Tap the grid icon or swipe from the left edge to open the navigation drawer.
 It shows **Needs you** above pins and recent tasks, including questions and
 approvals from older chats. Use **Search sessions** to find an active task.
-Clear the search to see Routines, Terminals, Agents and Settings again.
+Clear the search to see **Routines**, **Terminals** and **Agents** again.
+**New task** and **Settings** stay at the bottom of the drawer while you search.
 
-In **Settings**, search by preference or group name. Open a result and go
-back to return to the filtered list.
+## Find a setting
+
+In **Settings**, search by preference or group name. Change **Appearance** directly
+under **On this device**. Under **Installation**, **Space settings**, **Repository search
+paths** and **Updates** open their own screens. Back returns to the filtered list and
+keeps any folder path you were entering.
 
 ## Spaces
 
@@ -280,10 +286,11 @@ to translate a document applies to that output. Say “Forget my language prefer
 to following the conversation. Pinky’s controls follow your device’s language. Built-in
 project check-ins and reminder notices have Korean and English translations.
 
-Pinky opens your main chat and can send the first message. On mobile, leave the main
-chat using the bottom navigation. If you open an earlier conversation from a direct
-link, Back returns to Pinky home. Reply there to discuss a
+Pinky opens your main chat and can send the first message. Reply to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
+On mobile, use the bottom navigation to leave the main chat. In an earlier conversation,
+the Back arrow returns to the previous page or to your main chat on a direct link
+with no previous page.
 Pinky can answer a status question directly or take on work and tell you what it will do.
 When Pinky promises a follow-up, you can leave the chat. Its result appears in the
 chat, and devices with notifications enabled receive an alert. On installations with independent
@@ -294,17 +301,19 @@ When several tasks need a decision, a single check-in links up to three of them.
 Pinky spaces project suggestions at least an hour apart. Toggle **⋯ → Project check-ins**
 in your main chat to pause or resume suggestions for that room. Scheduled reminders still arrive.
 
-**Pinky Brain** handles every new chat message, including in existing conversations. It uses
+**Pinky Brain** handles new chat messages, including in existing conversations. It uses
 the chat’s Codex or Claude account and model by default. Open **⋯ → Pinky Brain** to choose
 a separate local CLI login on this device. With Antigravity as the coding agent, select a
 local Codex or Claude login for Brain. Existing local login choices carry over. A previous
 **Off** setting becomes **Use chat account**. There is no need to restart the conversation.
 
-Brain receives recent messages, can look up Space and task titles, and can save reminders
-and reply language preferences. It sees the names of attachments and selected skills.
+Brain receives your message and up to 12 recent messages from this chat, with up to
+1,600 characters from each. It can look up earlier messages, Space names and task titles,
+save reminders and remember your reply language. It sees the names of attachments and selected skills.
 When it delegates, the chat’s coding agent receives the original inputs and works with
-the permissions in effect when you sent the request. You can keep chatting while it runs.
-Switching accounts affects future requests.
+the account and permissions in effect when you sent the request. Switching accounts
+affects future requests. A message sent during a chat turn waits for that turn to finish.
+Once Pinky delegates the work, you can keep chatting while the agent runs.
 
 While Pinky works, the dots in chat can show an icon for the current action, such as
 searching, reading files or checking GitHub. The indicator clears when work finishes
@@ -327,11 +336,10 @@ request** shows the details supplied by the agent. Only the approval buttons gra
 permission. You can also find pending requests in **Activity** after a compatible update.
 Agents configured to decline actions automatically may report a blocker directly.
 
-For Codex, Pinky starts a temporary thread for each turn. New turns stay out of the
-saved Codex session list. Older sessions already saved by Codex remain there. Pinky
-keeps the full conversation and supplies up to 12 recent messages, with up to 1,600
-characters from each, alongside your new message. Quote an earlier reply or reattach
-a file if Pinky needs it again. Continue in Pinky to keep this history.
+Pinky keeps the full conversation. Brain uses temporary Codex or Claude sessions.
+Delegated Codex work also uses a temporary thread. New turns stay out of the saved
+Codex session list. Older sessions already saved by Codex remain there. Continue in
+Pinky to keep this history. Quote an earlier reply or reattach a file if Pinky needs it again.
 
 Use **Review for archive** on a merged project suggestion to confirm archiving from the chat.
 Ask for research in any message. **Research an idea** prepares an editable request across
@@ -341,8 +349,7 @@ that names the project and asks for a recent source and a small experiment.
 Messages go to the chat by default. To quote a message, press and hold its bubble
 or choose **⋯** beside it, then select **Reply**. Check the quote above the input.
 Sending the reply or selecting **×** returns you to your chat draft. If sending fails,
-the reply and its draft stay together for another attempt. Messages sent while Pinky
-is working wait their turn.
+the reply and its draft stay together for another attempt.
 
 Select a quote or the reply count under a message to read the exchange. Opening
 this history leaves your draft and reply target unchanged.
@@ -353,17 +360,18 @@ chat text. Your messages and reminders stay in place. Finish or stop any active 
 pending messages before switching.
 
 To revisit a topic, ask Pinky about it or open **⋯ → Search messages**. A word or phrase
-finds up to 20 recent matches across Pinky, including earlier conversations. Reply to a match
-in the current chat or open the original conversation from an older result. Existing links
-and notifications still work. If an older request needs an answer, select **Pinky → Activity → Answer earlier request**.
-Pinky Brain can look up earlier messages when it needs context
-and ask a clarifying question if several requests fit. Pinky works across registered Spaces and can answer general questions
-with zero Spaces registered. Its chat history lives in Pinky.
+finds up to 20 recent matches across Pinky, including earlier conversations. Choose **Reply**
+for a match in this chat or **Open original** for a match in another conversation. Existing
+links and notifications still work. If an older request needs an answer, select
+**Pinky → Activity → Answer earlier request**. Brain can ask a clarifying question if
+several requests fit. Pinky works across registered Spaces and can answer general questions
+with zero Spaces registered.
 
 Tell Pinky what to remind you about and when. For example, ask “Remind me to review the draft on Sunday.”
 If Pinky asks for a time, reply “At noon.” Pinky saves the reminder and confirms the time in the chat.
-Dates and clock times use the requesting device’s time zone. You can also type `/remind 30m Review the draft`
-or `/리마인드 내일 09:00 초안 확인`. To revisit a message, choose **Reply** from its menu and select the bell above the input.
+Dates and clock times use the requesting device’s time zone. Explicit commands such as
+`/remind 30m Review the draft` or `/리마인드 내일 09:00 초안 확인` go directly to the scheduler.
+To revisit a message, choose **Reply** from its menu and select the bell above the input.
 Pick a time there or enter a date and time. Each message can have its own reminder.
 
 **⋯ → Reminders** lists the upcoming reminders for this conversation. Select one to change
@@ -586,8 +594,11 @@ a successful manual recovery.
 
 In the web app, open **Settings → Updates** to see the running server version,
 choose Stable or Preview, toggle automatic updates, and inspect the last check.
-The app checks on connection and foreground return. It reuses a successful check for
-15 minutes and a failed check for one minute. **Check again** checks immediately.
+The visible app checks for releases when it connects or returns to the foreground.
+A tab that detects a different server version skips this check until versions match.
+Ordinary visits reuse a successful check for 15 minutes and a failed check for one minute.
+**Check again**, changing channels and enabling automatic updates in Settings all
+bypass the cache. A channel change alone checks availability without installing.
 With automatic updates enabled, an eligible release installs and the screen switches automatically. Plugin updates
 also run when the app is current; start a new agent session to load new skills.
 Managed installations retain their policy and scope. If a read-only plugin check fails,

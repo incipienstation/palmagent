@@ -10,17 +10,20 @@ follow each provider's quota structure.
 Tailwind CSS v4 (`@tailwindcss/vite`, [PDS colors](#palmagent-design-system-colors) in `src/design-system/`) with
 **vendored shadcn/ui components** in `src/components/ui/` (Radix primitives +
 `cva`/`tailwind-merge`, `cn()` in `src/lib/utils.ts`, `@/*` path alias,
-`components.json` for the shadcn CLI). The bottom-sheet repo picker is a `vaul`
-drawer; transient feedback uses Sonner, and icons are `lucide-react`. Components
-are sized mobile-first (44px tap targets); add new ones with `pnpm dlx shadcn@latest add <name>` or by hand in
+`components.json` for the shadcn CLI). The repository picker uses a responsive
+`vaul` drawer that centers on desktop. Transient feedback uses Sonner. Most icons come from
+`lucide-react`. Pinky's GitHub activity indicator uses `@primer/octicons-react`.
+Components are sized mobile-first (44px tap targets). Add new ones with `pnpm dlx shadcn@latest add <name>` or by hand in
 the same style. Gotcha to keep: Radix `Select` inside a `<form>` echoes a stale
 `""` through `onValueChange` when value + items land in the same render — keep
 the `v && set…(v)` guards.
 
 The CLI uses `radix-rhea`. Components use rounded surfaces, filled inputs and visible
-focus rings with Palmagent's theme colors, system font and mobile control sizes. The radius scale lives in `src/index.css`; the Tailwind spacing
-scale is unchanged. When refreshing components, merge the visual changes and retain
-Back handling, non-modal menus, drawer scrolling, composer refs and draft continuity.
+focus rings with Palmagent's theme colors, system font and mobile control sizes.
+[PDS foundations](#using-pds-in-the-app) generate the radius and spacing scales.
+`src/index.css` maps radius roles to Tailwind utilities. When refreshing components,
+merge the visual changes and retain Back handling, non-modal menus, drawer scrolling,
+composer refs and draft continuity.
 
 ## Run
 
@@ -89,7 +92,7 @@ node apps/web/scripts/run-e2e.mjs --grep 'draft'  # from the repository root
   and execute visual snapshot assertions.
 - The repository's `pnpm verify` gate runs this suite and the service-worker
   update smoke before a PWA change can be delivered.
-- Read-only tests share a mock server and use up to two workers. Rename tests run
+- Read-only tests share a mock server and use up to two workers. Rename and pin tests run
   sequentially on a separate server, so their requests and cleanup cannot change
   other tests' fixtures. Add any other suites that mutate backend fixtures to
   `statefulSpecs` in `playwright.config.ts`. The runner supplies both server URLs;
@@ -99,10 +102,10 @@ node apps/web/scripts/run-e2e.mjs --grep 'draft'  # from the repository root
 
 ## Features
 
-Navigation includes Tasks, Spaces, Routines, Terminals, Agents, recent tasks and
-Settings. Use **New task** at the bottom of the drawer or **+** beside task search.
 The root route (`#/`) opens the task list on mobile and the composer on desktop.
-See [desktop session navigation](../../docs/USER-GUIDE.md#switch-sessions-on-desktop)
+Use **New task** at the bottom of the phone drawer or **+** beside task search.
+See [phone navigation](../../docs/USER-GUIDE.md#switch-views-on-a-phone),
+[desktop session navigation](../../docs/USER-GUIDE.md#switch-sessions-on-desktop)
 and [Back behavior](../../docs/NAVIGATION.md).
 
 1. **Dispatch** (`#/new`) — [choose a Space and coding account](../../docs/USER-GUIDE.md#start-a-chat).
@@ -260,10 +263,6 @@ including absolute paths and `file:` URLs, must remain inside that directory or
 the registered session output directory after symlink resolution. SVG files and
 unrelated temporary paths are excluded. Missing or unsupported images display
 their description. The app does not cache previews for offline use.
-
-Settings groups device preferences separately from installation settings. Appearance
-changes directly in the overview. Space settings and Updates open their own screens.
-Back returns to the overview without losing a folder draft.
 
 See [Read a conversation](../../docs/USER-GUIDE.md#read-a-conversation) for progress
 classification and access to the original execution records. Collapsed Activity
@@ -531,6 +530,7 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
 - Use [SettingsIndex](https://pds.palmagent.dev/?path=/story/pds-patterns--settings)
   for grouped preferences. Include the visible name and useful search terms
   in each row key. Filtering keeps controls mounted and hides empty groups.
+  See the [Settings overview](../../docs/USER-GUIDE.md#find-a-setting) for device and installation preferences.
 - Keep selection and search state with the screen. Use `DetailList` for the
   secondary sidebar. Keep its header and footer outside the scrolling rows.
   On mobile, return to the selected row. Collapsing the sidebar keeps the rail.

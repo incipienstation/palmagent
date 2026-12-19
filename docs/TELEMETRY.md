@@ -42,10 +42,12 @@ Received aggregates cannot be attributed to an installation for retrospective de
 
 ### Client device categories
 
-Each freshly loaded signed-in app reports once after the installation enables sharing.
-Reloads and new tabs count as new opens. Navigating inside the app, returning to the foreground,
-and resizing the window do not produce additional observations. These counts measure usage
-by page opens. A person who reloads frequently contributes more observations.
+Each signed-in page attempts at most one report when sharing and device reporting are enabled.
+If the tab detects a [server version mismatch](USER-GUIDE.md#updates) before reporting,
+it can send its report on a later settings check once versions match. Reloads and new tabs count as
+new opens. Navigation, foreground returns and resizing do not repeat a report.
+These counts measure usage by page opens. A person who reloads frequently contributes
+more observations.
 
 The browser derives five categories locally from its reported browser identity, touch support,
 and viewport width. Device type is phone, tablet, desktop, or other. OS and browser are families. Browser versions include only the family and reported major version

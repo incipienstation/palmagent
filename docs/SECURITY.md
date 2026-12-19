@@ -49,8 +49,8 @@ a normal Palmagent session. Signing out of GitHub does not end this local sessio
 Use `palmagent auth remove-github` to unlink GitHub, or `palmagent auth remove-passkeys`
 to delete all registered passkeys. First verify the method you plan to keep. Removing
 a method ends its sessions and invalidates pending authentication and enrollment links.
-The host refuses to remove the last method. Use `palmagent auth logout-all` to end
-all sessions on a GitHub-only installation. If GitHub is unavailable, use an enrolled
+The host refuses to remove the last method. On a GitHub-only installation, use the
+[host command to end all sessions](#managing-access). If GitHub is unavailable, use an enrolled
 passkey or run `palmagent passkey` on the host to register one.
 
 ## Managing access
@@ -73,12 +73,14 @@ on the user agent. Palmagent stores the display label and approximate activity
 time, without the raw user agent, IP address or location. Older sessions show
 their sign-in time until they next contact Palmagent.
 
-Choose **Sign out** next to a device or **Sign out all other devices** to keep
-only the session marked **This device**. The affected sessions lose access and
-their enrollment links stop working. Registered passkeys remain valid. To end
-your current session, use **Settings → Sign out**. On the installation host,
-`palmagent auth logout-all` ends all sessions and invalidates unused enrollment
-links and pending sign-ins.
+With a registered passkey, choose **Sign out** next to a device to end only that
+browser session. **Sign out all other devices** ends every session except **This device**.
+Both actions keep you signed in here. Enrollment links issued by the affected sessions
+stop working. Registered passkeys remain valid.
+
+To end your current session, use **Settings → Sign out**. On the installation host,
+`palmagent auth logout-all` ends all sessions, including the current one, and
+invalidates unused enrollment links and pending sign-ins.
 
 To remove a lost passkey, verify with a different registered passkey. Removing a
 passkey also ends every session and invalidates enrollment links. Running tasks

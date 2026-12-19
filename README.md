@@ -128,8 +128,9 @@ pnpm dev
 ```
 
 To run the web app, start `pnpm web:dev` in another terminal.
-After committing and before pushing, run `node scripts/verify-local.mjs` to scan outgoing Git
-history for possible leaks. Review assets and private context that pattern matching cannot identify.
+Before opening an ordinary PR into `develop`, merge the latest `origin/develop` into your
+clean, committed branch. Run `node scripts/verify-local.mjs` before each push to scan
+outgoing Git history for possible leaks. Review assets and private context that pattern matching cannot identify.
 Verify device, host, or upgrade behavior locally when it depends on conditions CI cannot reproduce.
 PR CI checks the diff, architecture, and applicable regression suites; see
 [CI architecture and queue rules](docs/CI.md).
