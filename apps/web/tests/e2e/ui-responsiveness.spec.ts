@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { tasks } from "../fixtures.mjs";
+import { installInbox, send as sendInbox, type InboxHarness } from "./_inbox-stream";
 import { installScopedStream, open, send, event, viewport } from "./_session-stream";
 
 test.use({ serviceWorkers: "block" });
@@ -76,22 +77,28 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   const sample = tasks.find(task => task.taskId === "t-idle-rich")!;
   const list = Array.from({ length: 60 }, (_, index) => ({ ...sample, taskId: `reading-${index}`,
     title: `Reading position ${index}`, repoId: index % 2 ? "repo-app" : "repo-notes", prs: [], branch: undefined, worktreePath: undefined }));
-  await page.route("**/api/stream*", route => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ type: "tasks", tasks: list })}\n\n` }));
+  await installInbox(page, { manualSnapshot: true });
   await page.goto("/");
   await page.getByRole("radio", { name: "Space", exact: true }).click();
+  await sendInbox(page, { type: "tasks", tasks: list });
   const pane = inboxViewport(page);
   const groups = page.getByTestId("inbox-content").getByRole("region");
   await expect(groups).toHaveCount(2);
-  // The list scrolls behind the main header. Its scrollbar must remain reachable.
+  // The scrollbar must remain reachable alongside the toolbar.
   await pane.hover();
   const thumb = pane.locator("..").locator('[data-slot="scroll-area-thumb"]');
   await thumb.click({ position: { x: 3, y: 4 }, trial: true });
   const header = (await page.locator("header").boundingBox())!;
   const listTop = header.y + header.height;
-  expect((await pane.boundingBox())!.y).toBeLessThan(listTop);
   const firstHeader = groups.first().getByRole("heading");
   const secondHeader = groups.last().getByRole("heading");
   await pane.evaluate(el => { el.scrollTop = 600; });
+  // Taps in the gap below the floating controls must never reach a scrolled row.
+  const rowBehindToolbar = await pane.evaluate((el, y) => {
+    const { left, width } = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(left + width / 2, y));
+  }, listTop - 4);
+  expect(rowBehindToolbar).toBe(false);
   const pinnedTop = (await firstHeader.boundingBox())!.y;
   expect(pinnedTop).toBeGreaterThanOrEqual(listTop);
   expect(pinnedTop).toBeLessThan(listTop + 44);
@@ -103,12 +110,17 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   const lastActions = groups.last().getByRole("button", { name: /^Actions for / }).last();
   await lastActions.focus();
   await expect(lastActions).toBeInViewport({ ratio: 1 });
-  const last = (await lastActions.boundingBox())!;
+  // A reconnect notice increases the header inset while the last menu has focus.
+  await page.evaluate(() => (window as unknown as InboxHarness).inbox.onerror?.(new Event("error")));
+  await expect(page.getByText("Reconnecting…", { exact: true })).toBeVisible();
   const grouping = (await page.getByRole("radio", { name: "Space", exact: true }).boundingBox())!;
   const search = (await page.getByRole("searchbox", { name: "Search tasks" }).boundingBox())!;
   // Grouping stays above the list, with room to scroll the final task clear of search.
   expect(grouping.y + grouping.height).toBeLessThanOrEqual(pinnedTop);
-  expect(last.y + last.height).toBeLessThanOrEqual(search.y);
+  await expect.poll(async () => {
+    const last = (await lastActions.boundingBox())!;
+    return last.y + last.height;
+  }).toBeLessThanOrEqual(search.y);
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Pin", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");

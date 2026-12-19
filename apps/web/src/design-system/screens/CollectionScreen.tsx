@@ -14,9 +14,15 @@ export function CollectionScreen({ header, grouped, scrollKey, onRefresh, childr
     {header}
     <FloatingSearch {...search}>
       <PullToRefresh scrollKey={scrollKey} onRefresh={onRefresh}
-        className={cn("dock-scroll min-h-0 min-w-0 flex-1", grouped && "[--sticky-height:3.5rem]")}>
+        className={cn("dock-scroll min-h-0 min-w-0 flex-1", grouped && "list-grouped [--sticky-height:3.5rem]")}>
         {children}
       </PullToRefresh>
     </FloatingSearch>
   </Page>;
+}
+
+export function CollectionGroupHeader({ children }: { children: ReactNode }) {
+  return <div className="sticky top-(--list-inset) z-(--pds-layer-sticky) flex items-center bg-background">
+    {children}
+  </div>;
 }

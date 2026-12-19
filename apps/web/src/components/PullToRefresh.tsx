@@ -57,6 +57,7 @@ export function PullToRefresh({ onRefresh, scrollKey, className, children }: {
   const updating = useUpdateFeedback();
   const scrollRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const isBusy = useEffectEvent(() => refresh.busy);
   const runRefresh = useEffectEvent(() => { void refresh.run(); });
@@ -65,6 +66,24 @@ export function PullToRefresh({ onRefresh, scrollKey, className, children }: {
     : refresh.phase === "success" ? "Refreshed" : ready ? "Release to refresh" : "";
 
   useListPosition(scrollRef, scrollKey);
+
+  // The top padding tracks the toolbar. When a notice makes it taller, keep
+  // readers already at the end above search without following new list items.
+  useEffect(() => {
+    const viewport = scrollRef.current;
+    const content = contentRef.current;
+    if (!viewport || !content) return;
+    let inset: number | undefined;
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      const growth = contentRect.y - (inset ?? contentRect.y);
+      inset = contentRect.y;
+      if (growth <= 0 || viewport.scrollTop <= 0) return;
+      const end = viewport.scrollHeight - viewport.clientHeight;
+      if (Math.abs(end - viewport.scrollTop - growth) <= 1) viewport.scrollTop = end;
+    });
+    observer.observe(content, { box: "border-box" });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -141,7 +160,7 @@ export function PullToRefresh({ onRefresh, scrollKey, className, children }: {
       <div aria-hidden="true" className="list-refresh-space shrink-0" />
       <ScrollAreaPrimitive.Viewport ref={scrollRef} style={{ overflowAnchor: "none" }}
         className="isolate min-h-0 w-full flex-1 overscroll-contain">
-        <div className="list-refresh-content">
+        <div ref={contentRef} className="list-refresh-content">
           {refresh.phase === "error" && <p role="alert" className="px-4 py-2 text-sm text-destructive">Could not refresh. Try again.</p>}
           {children}
         </div>

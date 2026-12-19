@@ -230,6 +230,12 @@
     var(--dock-bottom, 0px);
 }
 
+/* Stop rows and their hit targets at the sticky group edge. The scrollbar
+   and refresh indicator are siblings of the viewport and stay accessible. */
+.list-grouped > [data-radix-scroll-area-viewport] {
+  clip-path: inset(var(--list-inset) 0 0);
+}
+
 /* Keep Korean words together, with a fallback for URLs and long tokens. */
 .pds-bubble, .pds-reply :is(p, li, blockquote, h1, h2, h3, h4) {
   word-break: keep-all;
