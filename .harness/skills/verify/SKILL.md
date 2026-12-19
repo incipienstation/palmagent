@@ -8,6 +8,10 @@ description: Run Palmagent checks appropriate to the change scope before deliver
 For changed tests, review distinct risks and existing coverage under the
 [test selection policy](../plan/references/testing.md); record coverage decisions in the PR.
 
+When checking an editor beside controls, try wrapped and scrolling drafts in the product at narrow
+mobile and desktop widths. Check that text, the caret and the scrollbar clear the buttons. Page
+overflow checks alone can miss overlaps inside the editor.
+
 Use the Node version in `.nvmrc`. Before opening an ordinary task PR into `develop`,
 bring the clean, committed task branch up to date and scan the resulting head before its
 first PR check starts.

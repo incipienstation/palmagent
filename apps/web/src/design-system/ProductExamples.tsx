@@ -2,7 +2,7 @@ import sampleImage from "../../public/icon-192.png?inline";
 import { TaskTitleGroup } from "@/components/TaskTitle";
 import { useRef, useState } from "react";
 import type { PendingMessage, Repo, TaskState, TaskStatus } from "@palmagent/shared";
-import { Ellipsis, Paperclip, Pin, X } from "lucide-react";
+import { Ellipsis, Mic, Paperclip, Pin, X } from "lucide-react";
 import { NavigationList } from "@/components/NavigationSection";
 import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings";
 import type { AgentKind } from "@palmagent/shared";
@@ -123,6 +123,11 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
           catalog: { source: "default", models: ["Standard", "Fast"].map(value => ({ value, label: value })),
             effortsByModel: { default: ["default", "Low", "Medium", "High", "Extra High", "Max", "Ultra"].map(value => ({ value, label: value })) } },
         }} expanded={layout.expanded} configure={configure} setConfigure={setConfigure} textarea={textarea} />}
+        {mode === "Pinky" && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={busy}
+          onClick={() => {
+            change([draft, "Check whether a longer message wraps beside the voice and send buttons."].filter(Boolean).join(" "));
+            textarea.current?.focus();
+          }}><Mic /></IconButton>}
         {action === "Stop" ? <ComposerAction stop aria-label="Stop" onClick={stop} /> :
         <ComposerAction aria-label={action} queue={action === "Queue"} busy={busy} disabled={disabled} onClick={submit} />}
       </>}>
