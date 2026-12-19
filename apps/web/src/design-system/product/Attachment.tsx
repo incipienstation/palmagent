@@ -1,6 +1,7 @@
 import { ImagePreview } from "@/components/ImagePreview";
 import { VideoPreview } from "@/components/VideoPreview";
-import { Download, FileText } from "lucide-react";
+import type { ReactNode } from "react";
+import { Download, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function formatFileSize(size: number) {
@@ -37,4 +38,17 @@ export function Attachment(props: Preview) {
   if (props.draft) return <img className="composer-thumbnail size-20 rounded-2xl border border-border/60 bg-muted object-cover md:size-24" src={props.src} alt={props.label} />;
   return <ImagePreview src={props.src} alt={props.label} width={props.width} height={props.height}
     layout={props.layout} onLoad={props.onLoad} localUpload={props.localUpload} />;
+}
+
+// Keep the remove button at the edge of even the smallest preview.
+export function DraftAttachment({ children, removeLabel, disabled, onRemove }: {
+  children: ReactNode; removeLabel: string; disabled?: boolean; onRemove(): void;
+}) {
+  return <span className="relative inline-flex shrink-0 pr-2 pt-2">
+    {children}
+    <Button type="button" variant="secondary" size="icon-sm" aria-label={removeLabel} disabled={disabled} onClick={onRemove}
+      className="absolute top-0 right-0 size-6 rounded-full border-border bg-background shadow-xs after:absolute after:-inset-2.5 hover:bg-muted">
+      <X />
+    </Button>
+  </span>;
 }

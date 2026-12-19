@@ -163,9 +163,33 @@ test("composer controls stay reachable with a keyboard and long drafts", async (
     return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
   })).toBe(true);
   await page.getByRole("button", { name: "Done", exact: true }).tap();
-  await prompt.fill("Keep this draft\n".repeat(20));
+  // With a short keyboard viewport and larger text, the header used to cover
+  // the destination when both the attachment strip and the editor were full.
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.getByLabel("Attach photos", { exact: true }).setInputFiles({ name: "note.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByAltText("attachment 1")).toBeVisible();
+  await prompt.focus();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "20px";
+    Object.defineProperty(window.visualViewport, "height", { configurable: true, value: 372 });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  });
+  const draft = "긴 메시지를 입력할 때 마지막 줄과 전송 버튼을 확인합니다.\n".repeat(12);
+  await prompt.fill(draft);
+  await prompt.press("Control+End");
+  const space = page.getByRole("combobox", { name: "Space", exact: true });
+  await expect.poll(async () => {
+    const header = (await page.locator("header").boundingBox())!;
+    return (await space.boundingBox())!.y - header.y - header.height;
+  }).toBeGreaterThanOrEqual(0);
+  await expect.poll(async () => {
+    const box = (await prompt.boundingBox())!;
+    const send = (await page.getByRole("button", { name: "Send now", exact: true }).boundingBox())!;
+    return box.y + box.height <= send.y && send.y + send.height <= 372;
+  }).toBe(true);
+  await expect(prompt).toBeFocused();
   await prompt.blur();
-  await expect(prompt).toHaveValue("Keep this draft\n".repeat(20));
+  await expect(prompt).toHaveValue(draft);
   await onScreen(prompt);
   await onScreen(page.getByRole("button", { name: "Send now", exact: true }));
   await assertViewportLocked(page);

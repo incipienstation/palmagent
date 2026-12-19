@@ -411,7 +411,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.9 catalog
+## PDS 0.10 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -618,7 +618,9 @@ drafts and actions. The layout owns placement, reading width and scroll boundari
 - **CollectionScreen** keeps one search input and one scrolling list for Tasks and Spaces.
   Search moves from bottom to top at the workspace breakpoint. Give each filter
   a stable scroll key. Place grouping beside filters in the header so it stays
-  reachable during search and never covers a row. Reserve space for sticky headings.
+  reachable during search and never covers a row. For grouped results, use
+  `CollectionGroup` inside a grouped screen. Each heading stays within its own
+  section and can collapse independently.
 - **DetailScreen** keeps the header visible while the form or report scrolls.
   Routines and Agents use the same 36rem reading width as Settings.
 - **ConversationScreen** fits two panes when at least 48rem remains after navigation.
@@ -632,6 +634,26 @@ drafts and actions. The layout owns placement, reading width and scroll boundari
 Use the [layout tokens](src/design-system/tokens/layout.css) for reading widths
 and rail sizes. Check a narrow phone with enlarged text, the desktop breakpoint
 and a desktop window with the secondary list both open and closed.
+
+#### Scrolling and editing
+
+Lists and forms use the measured toolbar edge for visibility, touch and keyboard
+focus. On desktop this includes the search field. A short fade softens the edge
+of a flat list or form. A grouped list keeps the heading opaque. Conversation
+text may pass behind the glass controls and fades above the composer.
+
+- In [Collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
+  switch between Tasks and Spaces, scroll past a row, then tap the space between
+  header controls. The previous row must stay hidden and inactive. Check the
+  scrollbar and use **Refresh error** to try recovery with existing results.
+- In [New task](https://pds.palmagent.dev/?path=/story/pds-screens--new-task),
+  enable **Short viewport**, fill the sample draft and attach the sample image.
+  Check the destination and account, then change the model while editing.
+  The editor keeps its selection. The caret, scrollbar and Send button stay
+  separate. The short preview models the available height above a keyboard.
+- In [Conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation),
+  open side chat with a draft in progress. A crowded dock scrolls from its
+  bottom edge so earlier notices remain reachable above the editor.
 
 ### Product components
 

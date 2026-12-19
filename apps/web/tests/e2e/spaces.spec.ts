@@ -265,6 +265,25 @@ for (const width of [320]) test(`mobile search stays reachable below the list an
   await assertViewportLocked(page);
 });
 
+test("a scrolled Space cannot be opened between the desktop title and search", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 280 });
+  await page.goto("/#/all-spaces");
+  const list = page.getByRole("region", { name: "Spaces list" });
+  const first = list.getByRole("button").first();
+  const search = (await page.getByRole("searchbox", { name: "Search Spaces" }).boundingBox())!;
+  const gap = search.y - 4;
+  const viewport = page.locator("[data-radix-scroll-area-viewport]").filter({ has: list });
+  const row = (await first.boundingBox())!;
+  await viewport.evaluate((el, offset) => { el.scrollTop = offset; }, row.y + row.height / 2 - gap);
+  await expect.poll(async () => (await first.boundingBox())!.y).toBeLessThan(gap);
+  const x = search.x + search.width / 2;
+  expect(await list.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), { x, y: gap })).toBe(false);
+  await page.mouse.click(x, gap);
+  await expect(page).toHaveURL(/#\/all-spaces$/);
+  await first.focus();
+  await expect(first).toBeInViewport({ ratio: 1 });
+});
+
 test("desktop search stays above the list and resizing preserves the same query and input", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await setup(page, "/#/spaces");

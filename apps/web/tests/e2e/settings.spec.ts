@@ -40,6 +40,15 @@ test("an existing update checkpoint restores native settings scroll into the new
   await expect(settings).toBeVisible();
   const viewport = settings.locator('[data-slot="settings-scroll"]:visible [data-radix-scroll-area-viewport]');
   await expect.poll(() => viewport.evaluate(el => el.scrollTop)).toBe(120);
+  // The restored rows must not show through or receive taps between the glass controls.
+  const accounts = settings.getByRole("button", { name: "Coding accounts", exact: true });
+  const header = (await settings.locator("header").boundingBox())!;
+  const row = (await accounts.boundingBox())!;
+  const y = header.y + header.height / 2;
+  await viewport.evaluate((el, delta) => { el.scrollTop += delta; }, row.y + row.height / 2 - y);
+  await expect(accounts).not.toBeInViewport();
+  await page.touchscreen.tap(header.x + header.width * 0.28, y);
+  await expect(settings).toBeVisible();
   await assertViewportLocked(page);
 });
 
