@@ -219,11 +219,14 @@
 .dock-scroll {
   mask-image: linear-gradient(transparent, black var(--dock-top, 0px), black calc(100% - var(--dock-bottom, 0px)), transparent);
 }
+.list-refresh.dock-scroll {
+  --list-inset: calc(var(--pds-header-height) + var(--dock-top, 0px));
+}
 .list-refresh.dock-scroll .list-refresh-content {
-  padding-block: var(--dock-top, 0px) var(--dock-bottom, 0px);
+  padding-block: var(--list-inset) var(--dock-bottom, 0px);
 }
 .list-refresh.dock-scroll > [data-radix-scroll-area-viewport] {
-  scroll-padding-block: calc(var(--dock-top, 0px) + var(--sticky-height, 0px))
+  scroll-padding-block: calc(var(--list-inset) + var(--sticky-height, 0px))
     var(--dock-bottom, 0px);
 }
 
@@ -584,6 +587,7 @@
   --pull-progress: 0;
 }
 .list-refresh-indicator {
+  top: var(--list-inset, 0px);
   opacity: var(--pull-progress);
   translate: 0 calc(var(--list-pull) / 2 - 50%);
 }

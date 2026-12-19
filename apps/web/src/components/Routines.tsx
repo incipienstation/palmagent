@@ -174,7 +174,7 @@ export function RoutinesView() {
       </NavigationPanel>}
       header={<AppBar title={showForm ? "New routine" : "Routines"} back={!!selected && !docked && !showForm}
         backLabel="All routines" onBack={() => showRoutine()}>
-        <Button ref={createToggle} variant="secondary" shape="pill" disabled={busy}
+        <Button ref={createToggle} variant="ghost" shape="pill" disabled={busy}
           aria-expanded={showForm} onClick={toggleForm}>
           {showForm ? <><X data-icon="inline-start" />Close</> : <><Plus data-icon="inline-start" />New routine</>}
         </Button>

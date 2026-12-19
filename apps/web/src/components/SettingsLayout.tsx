@@ -17,8 +17,8 @@ export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
   title: string; titleRef: Ref<HTMLHeadingElement>; backLabel: string; onBack(): void;
 }) {
   return <CenteredHeader className="max-w-(--pds-page-detail)" leading={<BackButton aria-label={backLabel} onClick={onBack} />}>
-    <DialogTitle ref={titleRef} tabIndex={-1} className="w-full py-4 text-center outline-none">
-      <Text variant="title" lines={2}>{title}</Text>
+    <DialogTitle ref={titleRef} tabIndex={-1} className="min-w-0 max-w-full py-1 text-center outline-none">
+      <Text variant="heading" lines={2}>{title}</Text>
     </DialogTitle>
   </CenteredHeader>;
 }

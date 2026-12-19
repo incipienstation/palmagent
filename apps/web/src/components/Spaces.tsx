@@ -68,7 +68,7 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
   </>;
   return <>
     <CollectionScreen header={<AppBar title={desktop && all ? "All Spaces" : "Spaces"} back={!!desktop && all} onBack={() => goBackTo("/spaces")} conn={conn}>
-      <Button variant="secondary" shape="pill" onClick={add}><Plus data-icon="inline-start" />Add Space</Button>
+      <Button variant="ghost" shape="pill" onClick={add}><Plus data-icon="inline-start" />Add Space</Button>
     </AppBar>}
       desktop={!!desktop} inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery}
       scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>

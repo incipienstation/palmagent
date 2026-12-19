@@ -294,14 +294,13 @@ function HistoryHeader({ context }: { context?: HistoryControls }) {
     : earlier?.status === "error" ? { message: earlier.message, retry: loadEarlier, label: "Retry loading earlier messages" } : undefined;
   const paused = initial?.status === "paused" || earlier?.status === "paused";
   const sentinel = useHistoryPrefetch({ earlier, loadEarlier });
-  const pinky = !!useContext(PinkyChatActions);
   // Keep the first message below the floating toolbar even when no older page
   // remains. The fixed height also avoids anchor shifts as history exhausts.
   return <div data-transcript-top-inset className={cn(
     "relative font-sans",
     error
       ? "flex flex-col items-center gap-1 px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-3"
-      : pinky ? "h-3" : "h-[calc(var(--pds-header-height)+var(--pds-space-group))]",
+      : "h-[calc(var(--pds-header-height)+var(--pds-space-group))]",
   )}>
     <div ref={sentinel} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px" />
     {error ? <Feedback state="error" retry={error.retry && { busy: false, onRetry: error.retry, label: error.label }}>

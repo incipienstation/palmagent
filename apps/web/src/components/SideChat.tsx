@@ -1,3 +1,4 @@
+import { HeaderActions, HeaderTitle, NavigationHeader } from "@/design-system/patterns/NavigationHeader";
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { MoreVertical, Plus } from "lucide-react";
@@ -8,7 +9,6 @@ import { ConversationDock } from "@/design-system/product/ConversationDock";
 import { useBackLayer } from "../hooks/useBackLayer";
 import { Button } from "./ui/button";
 import { Alert } from "./ui/alert";
-import { Badge } from "./ui/badge";
 import { ScrollArea } from "./ui/scroll-area";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { ImageTaskContext } from "./ImagePreview";
@@ -49,21 +49,26 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
   return <aside hidden={!side.open} aria-label="Side chat"
     onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); onClose(); } }}
     className={side.open ? "flex h-full min-w-0 flex-1 flex-col bg-background" : "hidden"}>
-    <header className="flex shrink-0 items-center gap-2 border-b px-3 pb-2 pt-[calc(8px+var(--safe-top))]">
+    <NavigationHeader className="flex items-center gap-2">
       <BackButton aria-label="Back to main chat" onClick={onClose} />
-      <div className="min-w-0 flex-1"><h2 className="text-base font-semibold">Side chat</h2>
-        <Button variant="link" size="sm" className="h-auto p-0" onClick={onClose}>{mainStatus}</Button>
-      </div>
-      <Badge variant="secondary">Read only</Badge>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-lg" aria-label="Side chat actions"><MoreVertical /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end"><DropdownMenuGroup>
-          <DropdownMenuItem disabled={!side.hasSession || busy} onSelect={() => void side.end()}>End side chat</DropdownMenuItem>
-        </DropdownMenuGroup></DropdownMenuContent>
-      </DropdownMenu>
-    </header>
-    <ScrollArea className="dock-scroll flex-1" contentClassName="flex flex-col px-4 pt-3 pb-[calc(0.75rem+var(--dock-bottom,0px))]" viewportProps={{
-      className: "scroll-pb-(--dock-bottom)",
+      <HeaderTitle className="py-1">
+        <h2 className="truncate text-sm font-semibold">Side chat</h2>
+        <Button variant="link" size="sm" className="h-auto min-w-0 justify-start p-0 text-xs" onClick={onClose}>
+          <span className="truncate">{mainStatus}</span>
+        </Button>
+      </HeaderTitle>
+      <HeaderActions className="ml-auto pl-3">
+        <span className="text-xs text-muted-foreground">Read only</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-lg" aria-label="Side chat actions"><MoreVertical /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end"><DropdownMenuGroup>
+            <DropdownMenuItem disabled={!side.hasSession || busy} onSelect={() => void side.end()}>End side chat</DropdownMenuItem>
+          </DropdownMenuGroup></DropdownMenuContent>
+        </DropdownMenu>
+      </HeaderActions>
+    </NavigationHeader>
+    <ScrollArea className="dock-scroll flex-1" contentClassName="flex flex-col px-4 pt-[calc(var(--pds-header-height)+0.75rem)] pb-[calc(0.75rem+var(--dock-bottom,0px))]" viewportProps={{
+      className: "scroll-pt-(--pds-header-height) scroll-pb-(--dock-bottom)",
       ref: viewport, "aria-label": "Side conversation", onScroll: event => {
         const el = event.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
       },

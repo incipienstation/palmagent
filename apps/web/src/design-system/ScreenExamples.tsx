@@ -19,6 +19,7 @@ import { Activity } from "./product/Activity";
 import { Message } from "./product/Message";
 import { TaskAccountPicker } from "@/components/TaskAccountPicker";
 import { TaskDestination } from "./product/TaskDestination";
+import { PinkyHeader } from "./product/PinkyHeader";
 import { SpaceRow } from "./product/SpaceRow";
 import { CollectionScreen } from "./screens/CollectionScreen";
 import { DetailScreen } from "./screens/DetailScreen";
@@ -71,7 +72,8 @@ export function WorkspaceExample() {
         <DetailList>{list}</DetailList>
       </DesktopNavigation> :
       <QuickNavigation current={current} select={open} pinky attention={false} open={settings} onOpen={() => showSettings(!settings)} />}>
-      <DetailScreen header={<AppBar title={settings ? "Settings" : section.label} back={settings} onBack={() => showSettings(false)} />}>
+      <DetailScreen header={!settings && current === "pinky" ? <PinkyHeader title="Pinky" /> :
+        <AppBar title={settings ? "Settings" : section.label} back={settings} onBack={() => showSettings(false)} />}>
         {settings ? <Preferences /> : <>
           {!desktop && <div>{list}</div>}
           <label className="grid gap-2 text-sm font-medium">{name}
@@ -96,7 +98,7 @@ export function CollectionExample() {
   const matches = spaces.filter(space => space.name.toLowerCase().includes(query.trim().toLowerCase()));
   return <Screen title="Collection" summary="Filter Spaces and resize the view. Search floats below the list on mobile and above it on desktop."
     code={'<CollectionScreen header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  {rows}\n</CollectionScreen>'}
-    properties={{ header: "Keep actions outside the scrolling list.", desktop: "Move the same input and reserve its measured height.", scrollKey: "Restore the reading position for each filter.", grouping: "Place a mobile grouping control above search." }}>
+    properties={{ header: "Float the header above the list and keep the first row clear.", desktop: "Move the same input and reserve its measured height.", scrollKey: "Restore the reading position for each filter.", grouping: "Place a mobile grouping control above search." }}>
     <CollectionScreen header={<AppBar title="Spaces" />} desktop={desktop} inputRef={input}
       label="Search Spaces" clearLabel="Clear search" placeholder="Search Spaces…" value={query} onChange={search}
       onRefresh={async () => { select(""); }}>

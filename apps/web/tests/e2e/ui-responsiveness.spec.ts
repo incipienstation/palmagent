@@ -82,19 +82,21 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   const pane = inboxViewport(page);
   const groups = page.getByTestId("inbox-content").getByRole("region");
   await expect(groups).toHaveCount(2);
-  // The first sticky header shares the top edge with the scrollbar thumb.
+  // The list scrolls behind the main header. Its scrollbar must remain reachable.
   await pane.hover();
   const thumb = pane.locator("..").locator('[data-slot="scroll-area-thumb"]');
   await thumb.click({ position: { x: 3, y: 4 }, trial: true });
-  const paneTop = (await pane.boundingBox())!.y;
+  const header = (await page.locator("header").boundingBox())!;
+  const listTop = header.y + header.height;
+  expect((await pane.boundingBox())!.y).toBeLessThan(listTop);
   const firstHeader = groups.first().getByRole("heading");
   const secondHeader = groups.last().getByRole("heading");
   await pane.evaluate(el => { el.scrollTop = 600; });
   const pinnedTop = (await firstHeader.boundingBox())!.y;
-  expect(pinnedTop).toBeGreaterThanOrEqual(paneTop);
-  expect(pinnedTop).toBeLessThan(paneTop + 44);
+  expect(pinnedTop).toBeGreaterThanOrEqual(listTop);
+  expect(pinnedTop).toBeLessThan(listTop + 44);
   const secondTop = (await groups.last().boundingBox())!.y;
-  await pane.evaluate((el, delta) => { el.scrollTop += delta; }, secondTop - paneTop + 100);
+  await pane.evaluate((el, delta) => { el.scrollTop += delta; }, secondTop - listTop + 100);
   await expect(firstHeader).not.toBeInViewport();
   await expect.poll(async () => (await secondHeader.boundingBox())!.y).toBeCloseTo(pinnedTop, 0);
   await groups.last().getByRole("button", { name: /^New task in/ }).click({ trial: true });
@@ -105,7 +107,7 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   const grouping = (await page.getByRole("radio", { name: "Space", exact: true }).boundingBox())!;
   const search = (await page.getByRole("searchbox", { name: "Search tasks" }).boundingBox())!;
   // Grouping stays above the list, with room to scroll the final task clear of search.
-  expect(grouping.y + grouping.height).toBeLessThanOrEqual(paneTop);
+  expect(grouping.y + grouping.height).toBeLessThanOrEqual(pinnedTop);
   expect(last.y + last.height).toBeLessThanOrEqual(search.y);
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Pin", exact: true })).toBeFocused();

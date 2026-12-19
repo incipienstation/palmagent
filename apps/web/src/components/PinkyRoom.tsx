@@ -34,7 +34,7 @@ export function PinkyHome() {
   useEffect(() => {
     if (id && (location.hash === "#/pinky" || location.hash === "#/pinky/new")) navigate("/pinky/" + encodeURIComponent(id), { replace: true, preserveLayers: true });
   }, [id]);
-  return <Page width="room"><PinkyRoomHeader title="Pinky" /><div className="flex flex-1 flex-col items-center justify-center gap-3 px-4">
+  return <Page width="room"><PinkyHeader title="Pinky" floating={false} /><div className="flex flex-1 flex-col items-center justify-center gap-3 px-4">
     {home.isError || opening.isError ? <LoadError busy={home.isFetching || opening.isFetching} label={ko ? "다시 시도" : "Try again"}
       onRetry={() => void (home.isError ? home.refetch() : opening.refetch())}>
       {ko ? "대화를 열 수 없어요." : "Couldn’t open the conversation."}
