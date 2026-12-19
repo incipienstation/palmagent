@@ -56,8 +56,8 @@
   --pds-layer-tooltip: 70;
 }
 
-/* Let the pane scroll behind the controls. Keep the space between them
-   transparent and allow touch gestures to reach the pane. */
+/* A short fade softens text passing behind conversation controls. Lists
+   and forms end at the same measured edge as the toolbar. */
 .pds-navigation-floating {
   margin-bottom: calc(-1 * var(--pds-header-height));
 }
@@ -65,9 +65,11 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 0 -1rem;
+  inset: 0;
+  backdrop-filter: blur(4px);
+  mask-image: linear-gradient(black 48%, transparent);
   background: linear-gradient(to bottom, var(--background) var(--safe-top),
-    color-mix(in oklab, var(--background) 55%, transparent) 55%, transparent);
+    color-mix(in oklab, var(--background) 72%, transparent) 52%, transparent);
 }
 
 /* A quiet rim keeps floating navigation legible over both text and media.
@@ -96,6 +98,7 @@
 }
 button.pds-navigation-glass:active { background-color: var(--muted); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .pds-navigation-floating::before { backdrop-filter: none; }
   .pds-navigation-glass {
     background-color: var(--background);
     background-image: none;

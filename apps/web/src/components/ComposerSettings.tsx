@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { ChevronDown, ShieldAlert, SlidersHorizontal } from "lucide-react";
 import { AGENT_NAMES, PERMISSIONS, permissionAlias } from "@palmagent/shared";
+import { cn } from "@/lib/utils";
 import { useDesktop } from "@/design-system/screens/responsive";
 import { ComposerMenu, useComposerMenu } from "@/design-system/product/ComposerMenu";
 import { DEFAULT_OPTION, effortChoices, modelChoices } from "../model-choices";
@@ -32,10 +33,11 @@ export function ComposerSettings({ menu, settings, expanded, disabled, configure
     title={settingsReadOnly ? `${summary} — ${settingsReadOnly}` : summary}
     shape="pill" className="max-w-full min-w-0 shrink gap-1 px-1.5">
     {highRisk && <ShieldAlert role="img" aria-label={permission} className="text-destructive" />}
-    <span className="truncate">{model}</span>
+    {!quick && !highRisk && <SlidersHorizontal className="hidden @max-[11rem]/commands:block" />}
+    <span className={cn("truncate", !quick && "@max-[11rem]/commands:hidden")}>{model}</span>
     {effort && <span className="hidden shrink-0 font-normal text-muted-foreground @min-[16rem]/commands:inline"> · {effort}</span>}
     <span className="hidden shrink-0 font-normal text-muted-foreground @min-[34rem]/commands:inline"> · {permission}</span>
-    {!settingsReadOnly && <ChevronDown data-icon="inline-end" />}
+    {!settingsReadOnly && <ChevronDown className={quick ? undefined : "@max-[11rem]/commands:hidden"} data-icon="inline-end" />}
   </Button>;
   return <>
     <Sheet open={configure && !settingsReadOnly} onOpenChange={setConfigure} autoFocus>

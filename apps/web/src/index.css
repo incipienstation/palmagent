@@ -219,21 +219,32 @@
 .dock-scroll {
   mask-image: linear-gradient(transparent, black var(--dock-top, 0px), black calc(100% - var(--dock-bottom, 0px)), transparent);
 }
-.list-refresh.dock-scroll {
-  --list-inset: calc(var(--pds-header-height) + var(--dock-top, 0px));
+/* Pages reserve the same measured edge for painting, hit testing, sticky
+   headings and keyboard focus. Only clip the viewport, leaving the scrollbar
+   and refresh indicator reachable. Conversations keep their transparent dock. */
+.pds-page-scroll {
+  --pds-scroll-top: calc(var(--pds-header-height) + var(--dock-top, 0px));
+  --pds-scroll-fade: 0.5rem;
 }
-.list-refresh.dock-scroll .list-refresh-content {
-  padding-block: var(--list-inset) var(--dock-bottom, 0px);
+.pds-page-scroll.pds-grouped { --pds-scroll-fade: 0px; }
+.pds-page-scroll > [data-radix-scroll-area-viewport] {
+  clip-path: inset(var(--pds-scroll-top) 0 0);
+  scroll-padding-block: calc(var(--pds-scroll-top) + var(--sticky-height, 0px)) var(--dock-bottom, 0px);
+  mask-image: linear-gradient(transparent var(--pds-scroll-top),
+    black calc(var(--pds-scroll-top) + var(--pds-scroll-fade)),
+    black calc(100% - var(--dock-bottom, 0px)), transparent);
 }
-.list-refresh.dock-scroll > [data-radix-scroll-area-viewport] {
-  scroll-padding-block: calc(var(--list-inset) + var(--sticky-height, 0px))
-    var(--dock-bottom, 0px);
+.pds-page-scroll .list-refresh-content {
+  padding-block: var(--pds-scroll-top) var(--dock-bottom, 0px);
 }
-
-/* Stop rows and their hit targets at the sticky group edge. The scrollbar
-   and refresh indicator are siblings of the viewport and stay accessible. */
-.list-grouped > [data-radix-scroll-area-viewport] {
-  clip-path: inset(var(--list-inset) 0 0);
+/* The search field floats over the rows. Gaps around the controls must
+   never open a partially hidden result. */
+.pds-search-dock::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--scrollbar-size) 0 0;
+  z-index: -1;
+  pointer-events: auto;
 }
 
 /* Keep Korean words together, with a fallback for URLs and long tokens. */
@@ -243,7 +254,37 @@
   text-wrap: pretty;
 }
 
+/* A crowded dock scrolls from its bottom edge. Keep the editor mounted
+   and the send action visible while notices, queue and context grow. */
+.pds-conversation-dock:has(.composer) {
+  flex-direction: column-reverse;
+  max-height: calc(100% - var(--pds-header-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.pds-conversation-dock > * { pointer-events: none; }
+.pds-conversation-dock > * > * { pointer-events: auto; }
+
 [data-keyboard-open] .composer-thumbnail { width: 3.5rem; height: 3.5rem; }
+@container workspace (height < 26rem) {
+  .pds-navigation-floating { padding-block: calc(var(--safe-top) + 6px) 6px; }
+  .pds-conversation-bar { flex-wrap: nowrap; }
+  .pds-conversation-title { order: initial; flex-basis: auto; }
+  .pds-conversation-title h1 { -webkit-line-clamp: 1; }
+  .pds-conversation-dock { padding-block-start: var(--pds-space-related); }
+  .pds-conversation-dock > * { gap: 0.4rem; }
+  .pds-conversation-dock .composer [data-align="block-start"]:has(.composer-thumbnail) {
+    padding-block: var(--pds-space-related) 0;
+  }
+  .pds-conversation-dock .composer-thumbnail {
+    width: clamp(44px, 12cqh, 3.5rem);
+    height: clamp(44px, 12cqh, 3.5rem);
+  }
+  .pds-conversation-dock .composer:has(.composer-thumbnail) .composer-input {
+    max-height: calc(2lh + 1.25rem);
+  }
+}
 [data-keyboard-open]:has(.composer [data-align="block-start"]) .conversation-welcome { @apply sr-only; }
 .composer-toolbar svg.lucide { stroke-width: 1.85; }
 
@@ -257,6 +298,10 @@
   max-height: clamp(calc(2lh + 1.25rem), calc(round(down, var(--app-height, 100dvh) * .25 - 1.25rem, 1lh) + 1.25rem), 9rem);
   scrollbar-width: none;
   transition: height var(--pds-duration-feedback) var(--pds-ease), padding var(--pds-duration-feedback) var(--pds-ease);
+}
+/* Soften partial lines at the edges of a scrolled draft. */
+.composer-entry:has([role="scrollbar"]:not([hidden])) .composer-input {
+  mask-image: linear-gradient(transparent, black 0.5rem, black calc(100% - 0.5rem), transparent);
 }
 .composer-input::-webkit-scrollbar {
   display: none;
@@ -593,7 +638,7 @@
   --pull-progress: 0;
 }
 .list-refresh-indicator {
-  top: var(--list-inset, 0px);
+  top: var(--pds-scroll-top, 0px);
   opacity: var(--pull-progress);
   translate: 0 calc(var(--list-pull) / 2 - 50%);
 }

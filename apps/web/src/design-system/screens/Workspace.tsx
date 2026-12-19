@@ -18,7 +18,7 @@ export function ConversationScreen({ room, lang, panel, companion, children }: {
   room?: boolean; lang?: string; panel?: "terminal" | "chat"; companion?: ReactNode; children: ReactNode;
 }) {
   return <div lang={lang} data-fullscreen-panel={panel}
-    className="@container/workspace mx-auto flex h-full min-h-0 min-w-0 max-w-(--pds-page-workspace)">
+    className="[container:workspace/size] mx-auto flex h-full min-h-0 min-w-0 max-w-(--pds-page-workspace)">
     <div className={cn("min-h-0 min-w-0 flex-1", panel && "hidden @min-[48rem]/workspace:block")}>
       <Page width={room ? "room" : "standard"}>{children}</Page>
     </div>

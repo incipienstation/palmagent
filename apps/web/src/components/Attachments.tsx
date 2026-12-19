@@ -4,7 +4,7 @@ import { useActionState } from "../action-state";
 import { beginBrowserWork } from "../update-state";
 import { useCallback, useRef, type ClipboardEvent } from "react";
 import type { InputAttachment, PinkyLanguage } from "@palmagent/shared";
-import { Camera, ImagePlus, Loader2, Plus, X, Video, FilePlus } from "lucide-react";
+import { Camera, ImagePlus, Loader2, Plus, Video, FilePlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,7 @@ import {
   imageFilesFromClipboard,
   MAX_ATTACHMENTS,
 } from "../images";
-import { Attachment } from "@/design-system/product/Attachment";
+import { Attachment, DraftAttachment } from "@/design-system/product/Attachment";
 
 // Leave room for the prompt and JSON envelope before the shared upload cap.
 const WIRE_WARN_BYTES = INPUT_IMAGE_POLICY.maxWireBytes * 0.9;
@@ -133,13 +133,11 @@ export function AttachmentTray({ language, images, disabled, onRemove }: {
   const ko = language === "ko";
   return <div className="min-w-0 w-full">
     <ScrollArea orientation="horizontal" contentClassName="flex w-max min-w-full gap-2 py-1" viewportProps={{ "aria-label": ko ? "첨부" : "Attachments" }}>
-      {images.map((img, i) => <span className={cn("relative inline-flex shrink-0", (img.file || img.video) && "pr-2 pt-2")} key={i}>
+      {images.map((img, i) => <DraftAttachment key={i} disabled={disabled} onRemove={() => onRemove(i)}
+        removeLabel={img.file ? `Remove file ${img.file.name}` : `Remove ${img.video ? "video" : "image"} ${i + 1}`}>
         {img.file ? <Attachment kind="file" name={img.file.name} size={attachmentSize(img)} /> : img.video ? <Attachment kind="video" src={attachmentPreviewUrl(img)} poster={attachmentPreviewUrl(img.video.frames[0].image)} label={`attachment ${i + 1}`} draft />
           : <Attachment kind="image" draft src={attachmentPreviewUrl(img)} label={`attachment ${i + 1}`} />}
-        <Button type="button" variant="secondary" size="icon-sm" className={cn("absolute rounded-full border-border bg-background shadow-xs hover:bg-muted",
-            img.file || img.video ? "top-0 right-0" : "top-1 right-1 size-6 after:absolute after:-inset-2")}
-          aria-label={img.file ? `Remove file ${img.file.name}` : `Remove ${img.video ? "video" : "image"} ${i + 1}`} disabled={disabled} onClick={() => onRemove(i)}><X /></Button>
-      </span>)}
+      </DraftAttachment>)}
     </ScrollArea>
     {images.some(image => image.video) && <p className="py-1 text-xs text-muted-foreground">{ko ? "에이전트는 동영상에서 추출한 프레임을 받습니다. 오디오는 포함되지 않습니다." : "Agents receive sampled frames. Audio is not included."}</p>}
     {attachmentsWireSize(images) > WIRE_WARN_BYTES && <p className="py-1 text-xs text-warning">{ko ? "첨부 용량이 업로드 한도에 가까워요." : "Large attachments are close to the upload limit."}</p>}

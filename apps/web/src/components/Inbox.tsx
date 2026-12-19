@@ -1,16 +1,15 @@
 import { TaskTitleGroup } from "./TaskTitle";
 import { ListState, LoadError } from "@/design-system/patterns/ViewState";
-import { CollectionGroupHeader, CollectionScreen } from "@/design-system/screens/CollectionScreen";
+import { CollectionGroup, CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
 import { isActiveTaskStatus, type Repo, type TaskState, type TaskStatus } from "@palmagent/shared";
-import { Archive, ChevronRight, Inbox as InboxIcon, Search, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
+import { Archive, Inbox as InboxIcon, Search, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button, IconButton } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { useStoredPreference } from "../hooks/useStoredPreference";
 import { compareTasks, groupTasks, matchesTask, needsResponse } from "@/lib/task-order";
@@ -142,31 +141,10 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
     } catch { /* Keep the header usable when storage is unavailable. */ }
   }
   if (!tasks.length) return null;
-  return <Collapsible asChild open={open} onOpenChange={toggle}>
-    <section aria-label={accessibleName} className="overflow-clip bg-background md:mx-4">
-      <CollectionGroupHeader>
-        <h2 className="min-w-0 flex-1">
-          <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="h-auto min-h-11 w-full justify-start px-4 py-1 text-left font-semibold text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted">
-              <ChevronRight aria-hidden="true" className="order-last size-3.5 group-aria-expanded/button:rotate-90" />
-              {attention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
-              <span className="min-w-0">
-                <span className="flex items-center gap-1.5">
-                  <span className="truncate">{label}</span>
-                  <span className="shrink-0 text-xs font-normal tabular-nums">· {tasks.length}</span>
-                </span>
-                {description && <span className="block truncate text-xs font-normal text-muted-foreground">{description}</span>}
-              </span>
-            </Button>
-          </CollapsibleTrigger>
-        </h2>
-        {actions && <div className="flex shrink-0 items-center gap-1 pr-2">{actions}</div>}
-      </CollectionGroupHeader>
-      <CollapsibleContent ref={ref} className="md:divide-y md:divide-border/60">
-        {rows.map(task => <InboxRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
-      </CollapsibleContent>
-    </section>
-  </Collapsible>;
+  return <CollectionGroup label={label} accessibleName={accessibleName} description={description}
+    open={open} onOpenChange={toggle} count={tasks.length} contentRef={ref} attention={attention} actions={actions}>
+    {rows.map(task => <InboxRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
+  </CollectionGroup>;
 }
 
 function SpaceTaskGroup({ repoId, tasks, compact, preferenceKey }: { preferenceKey?: string; repoId: string; tasks: TaskState[]; compact: boolean }) {

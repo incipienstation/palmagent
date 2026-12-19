@@ -8,7 +8,7 @@ import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings
 import type { AgentKind } from "@palmagent/shared";
 import { ComposerAction } from "@/components/ComposerPrimitives";
 import { CodeBlock } from "@/components/CodeBlock";
-import { Attachment, FileAttachment } from "@/design-system/product/Attachment";
+import { Attachment, DraftAttachment, FileAttachment } from "@/design-system/product/Attachment";
 import { MessageQueue } from "@/design-system/product/MessageQueue";
 import { QuestionCard } from "@/design-system/product/Question";
 import { Button, IconButton } from "@/components/ui/button";
@@ -28,7 +28,7 @@ const repos = new Map<string, Repo>(["Website", "Documentation"].map(name => [na
   id: name, name, path: "/projects/" + name, vcs: "git", defaultBaseRef: "main", createdAt: 0,
 }]));
 
-function task(id: string, title: string, status: TaskStatus, repoId = "Website"): TaskState {
+export function sampleTask(id: string, title: string, status: TaskStatus, repoId = "Website"): TaskState {
   const time = Date.now() - 120000;
   return { taskId: id, repoId, title, agent: "codex", status, prompt: title, interrupted: false,
     permission: "default", createdAt: time, updatedAt: time, lastActivityAt: time };
@@ -41,7 +41,7 @@ export function TaskRowExample() {
   const [long, setLong] = useState(false);
   const [pinned, pin] = useState(false);
   const [result, setResult] = useState("");
-  const row = task("review", long ? "Review how the new navigation behaves on smaller screens with larger text" : "Review search", status);
+  const row = sampleTask("review", long ? "Review how the new navigation behaves on smaller screens with larger text" : "Review search", status);
   if (pinned) row.pinnedAt = 1;
   return <Example title="Task row" usage="Keep compact lists on one line. Group headings can carry status. Open a task and manage it through separate controls."
     controls={<>
@@ -66,10 +66,10 @@ export function TaskRowExample() {
 export function SessionEntryExample() {
   const [drawer, setDrawer] = useState(false);
   const [active, setActive] = useState("notes");
-  const tasks = [task("notes", "Review search", "awaiting_input"), task("docs", "Review search", "running", "Documentation"),
-    task("build", "Check release build", "failed"), task("test", "Test keyboard navigation on narrow screens", "queued"),
-    task("input", "모바일 입력창에서 키보드가 닫히는 문제 재현", "queued"),
-    task("fix", "모바일 입력창에서 키보드가 닫히는 문제 수정", "queued")];
+  const tasks = [sampleTask("notes", "Review search", "awaiting_input"), sampleTask("docs", "Review search", "running", "Documentation"),
+    sampleTask("build", "Check release build", "failed"), sampleTask("test", "Test keyboard navigation on narrow screens", "queued"),
+    sampleTask("input", "모바일 입력창에서 키보드가 닫히는 문제 재현", "queued"),
+    sampleTask("fix", "모바일 입력창에서 키보드가 닫히는 문제 수정", "queued")];
   const details = sessionQualifiers(tasks, repos);
   return <Example title="Session entry" usage="Move focus with the arrow keys. Activate a session with Enter. Matching titles show the shortest distinguishing detail."
     controls={<Flag label="Mobile drawer" value={drawer} change={setDrawer} />}
@@ -111,7 +111,7 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
   };
   const placeholder = { Task: "Message…", "New task": "Start a task…", Pinky: "Message Pinky…", "Side chat": "Ask a side question…" };
   return <SendShortcutProvider>
-    <ComposerField layout={layout} pending={busy} aria-label="Message composer"
+    <ComposerField layout={layout} pending={busy} aria-label="Message composer" data-voice={!!agent || mode === "Pinky"}
       input={{ textarea, value: draft, "aria-label": "Message", placeholder: placeholder[mode],
         onChange: e => change(e.target.value), cannotSend: disabled, disabled: busy, onSend: submit }}
       leading={mode !== "Side chat" && <IconButton aria-label="Attach sample file" disabled={busy} aria-pressed={attached}
@@ -123,7 +123,7 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
           catalog: { source: "default", models: ["Standard", "Fast"].map(value => ({ value, label: value })),
             effortsByModel: { default: ["default", "Low", "Medium", "High", "Extra High", "Max", "Ultra"].map(value => ({ value, label: value })) } },
         }} expanded={layout.expanded} configure={configure} setConfigure={setConfigure} textarea={textarea} />}
-        {mode === "Pinky" && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={busy}
+        {(mode === "Pinky" || agent) && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={busy}
           onClick={() => {
             change([draft, "Check whether a longer message wraps beside the voice and send buttons."].filter(Boolean).join(" "));
             textarea.current?.focus();
@@ -132,9 +132,12 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
         <ComposerAction aria-label={action} queue={action === "Queue"} busy={busy} disabled={disabled} onClick={submit} />}
       </>}>
       {attached && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
-        {agent ? <Attachment kind="image" draft src={sampleImage} label="icon.png" />
-          : <span className="min-w-0 truncate">notes.txt</span>}
-        <IconButton aria-label="Remove attachment" disabled={busy} onClick={() => setFile(false)}><X /></IconButton>
+        <div className="min-w-0 py-1">
+          <DraftAttachment removeLabel="Remove attachment" disabled={busy} onRemove={() => setFile(false)}>
+            {agent ? <Attachment kind="image" draft src={sampleImage} label="icon.png" />
+              : <span className="min-w-0 truncate">notes.txt</span>}
+          </DraftAttachment>
+        </div>
       </InputGroupAddon>}
     </ComposerField>
   </SendShortcutProvider>;

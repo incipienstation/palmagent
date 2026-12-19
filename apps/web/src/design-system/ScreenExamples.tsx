@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Bell, Folder, ListTodo, MessagesSquare, PanelsTopLeft, Sparkles } from "lucide-react";
+import { Bell, Ellipsis, Folder, Pin, ListTodo, MessagesSquare, PanelsTopLeft, Sparkles } from "lucide-react";
 import { AppBar } from "@/components/AppShell";
 import { DesktopNavigation } from "@/components/DesktopNavigation";
 import { QuickNavigation } from "@/components/MobileNavigation";
@@ -7,12 +7,18 @@ import { NavigationEntry } from "@/components/NavigationSection";
 import { SettingsCard, SettingsSwitchRow } from "@/components/SettingsLayout";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TaskTitleGroup } from "@/components/TaskTitle";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { TaskRow } from "./product/TaskRow";
+import { LoadError } from "./patterns/Feedback";
+import { ContextExample } from "./ProductDetails";
 import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NavigationGestureProvider } from "@/NavigationGestureProvider";
-import { Reference } from "./Example";
+import { Choice, Flag, Reference } from "./Example";
 import { Preview } from "./Preview";
-import { PreviewComposer } from "./ProductExamples";
+import { PreviewComposer, sampleTask } from "./ProductExamples";
 import { DetailList } from "./patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
 import { Activity } from "./product/Activity";
@@ -21,19 +27,21 @@ import { TaskAccountPicker } from "@/components/TaskAccountPicker";
 import { TaskDestination } from "./product/TaskDestination";
 import { PinkyHeader } from "./product/PinkyHeader";
 import { SpaceRow } from "./product/SpaceRow";
-import { CollectionGroupHeader, CollectionScreen } from "./screens/CollectionScreen";
+import { CollectionGroup, CollectionScreen } from "./screens/CollectionScreen";
 import { DetailScreen } from "./screens/DetailScreen";
 import { ConversationBody, ConversationScreen, Workspace } from "./screens/Workspace";
 import { useDesktop } from "./screens/responsive";
 
-function Screen({ title, summary, children, ...reference }: ComponentProps<typeof Reference> & {
-  title: string; summary: string; children: ReactNode;
+function Screen({ title, summary, children, controls, short, ...reference }: ComponentProps<typeof Reference> & {
+  title: string; summary: string; children: ReactNode; controls?: ReactNode; short?: boolean;
 }) {
   return <Preview title={title} screen>
     <p className="max-w-2xl text-sm text-muted-foreground">{summary}</p>
     <NavigationGestureProvider>
       <TooltipProvider>
-        <div className="relative isolate h-[min(65dvh,36rem)] overflow-hidden rounded-2xl border bg-background">
+        {controls && <section aria-label="Preview controls" className="flex flex-wrap items-center gap-x-5 gap-y-2">{controls}</section>}
+        <div className="relative isolate -mx-4 overflow-hidden border-y bg-background sm:mx-0 sm:rounded-2xl sm:border"
+          style={{ height: short ? "min(65dvh, 372px)" : "min(72dvh, 40rem)" }}>
           {children}
         </div>
       </TooltipProvider>
@@ -90,35 +98,80 @@ const spaces = ["Design", "Documentation", "Research", "Website", "Mobile", "Des
   id: name, name, path: "/projects/" + name.toLowerCase(), vcs: "git" as const, defaultBaseRef: "main", createdAt: 0,
 }));
 
+const titles = [
+  "Update the onboarding flow", "Review the release checklist", "Improve keyboard navigation",
+  "모바일 입력창에서 긴 문장을 편집하는 동안 선택한 텍스트 유지하기", "Run the accessibility checks",
+  "Fix search after switching spaces", "Read the migration notes", "Check the deployment logs",
+  "Review the new file browser", "Add examples to the guide", "Investigate the slow build", "Verify the update",
+];
+
 export function CollectionExample() {
   const desktop = useDesktop();
   const input = useRef<HTMLInputElement>(null);
+  const [list, setList] = useState<"Tasks" | "Spaces">("Tasks");
   const [query, search] = useState("");
+  const [error, fail] = useState(false);
   const [current, select] = useState("");
-  const matches = (space: typeof spaces[number]) => space.name.toLowerCase().includes(query.trim().toLowerCase());
-  const groups = [
-    { label: "Pinned", rows: spaces.slice(0, 3).filter(matches) },
-    { label: "Other Spaces", rows: spaces.slice(3).filter(matches) },
-  ].filter(group => group.rows.length);
-  return <Screen title="Collection" summary="Scroll through the groups. Each heading stays below the toolbar and, on desktop, the search field."
-    code={'<CollectionScreen grouped header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  <section>\n    <CollectionGroupHeader>{heading}</CollectionGroupHeader>\n    {rows}\n  </section>\n</CollectionScreen>'}
-    properties={{ header: "Reserve the measured height of the floating controls.", desktop: "Move the same search input above the list.", scrollKey: "Restore the reading position for each filter.", grouped: "Keep rows and their tap targets below the sticky group boundary." }}>
-    <CollectionScreen grouped header={<AppBar title="Spaces" />} desktop={desktop} inputRef={input}
-      label="Search Spaces" clearLabel="Clear search" placeholder="Search Spaces…" value={query} onChange={search}
-      onRefresh={async () => { select(""); }}>
-      <div data-pds-density="comfortable" className="px-4">
-        {groups.map(({ label, rows }) => <section key={label}>
-          <CollectionGroupHeader>
-            <h2 className="flex min-h-11 items-center px-2 text-sm font-semibold text-muted-foreground">{label}</h2>
-          </CollectionGroupHeader>
-          <div className="divide-y">
-            {rows.map(space => <SpaceRow key={space.id} repo={space} current={space.id === current}
-              qualifier={space.id === current ? space.path : undefined} onSelect={() => select(space.id)} />)}
+  const [group, groupBy] = useState("Space");
+  const [items, update] = useState(() => titles.map((title, i) => ({
+    ...sampleTask(String(i), title, i % 3 ? "idle" : "running", i % 2 ? "Website" : "Documentation"),
+    pinnedAt: i < 4 ? i : undefined,
+  })));
+  const grouped = list === "Tasks";
+  const matches = (label: string) => label.toLowerCase().includes(query.trim().toLowerCase());
+  const filtered = items.filter(task => matches(task.prompt) || matches(task.repoId));
+  const groups = new Map<string, typeof items>([["Pinned", []]]);
+  for (const task of filtered) {
+    const name = task.pinnedAt !== undefined ? "Pinned" :
+      group === "Space" ? task.repoId : task.status === "running" ? "Working" : "Done";
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name)!.push(task);
+  }
+  if (!groups.get("Pinned")!.length) groups.delete("Pinned");
+  const results = spaces.filter(space => matches(space.name));
+  const label = grouped ? "Search tasks" : "Search Spaces";
+  const retry = () => fail(false);
+  return <Screen title="Collection" summary="Scroll a long list, pin a task or search Spaces. Try a failed refresh while reading an existing result."
+    controls={<>
+      <Choice label="List" options={["Tasks", "Spaces"]} value={list} change={next => { setList(next); search(""); select(""); }} />
+      <Flag label="Refresh error" value={error} change={fail} />
+    </>}
+    code={'<CollectionScreen grouped header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  <CollectionGroup label={label} count={rows.length}>\n    {rows}\n  </CollectionGroup>\n</CollectionScreen>'}
+    properties={{ header: "Reserve the measured height of the floating controls.", desktop: "Move the same search input above the list.", scrollKey: "Restore the reading position for each filter.", grouped: "Reserve space for the sticky heading when moving focus." }}>
+    <div className="h-full" hidden={!!current}>
+      <CollectionScreen grouped={grouped} header={<AppBar title={list}>
+        {grouped && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={group}
+          onValueChange={value => { if (value) groupBy(value); }}>
+          <ToggleGroupItem value="Status">Status</ToggleGroupItem>
+          <ToggleGroupItem value="Space">Space</ToggleGroupItem>
+        </ToggleGroup>}
+      </AppBar>} desktop={desktop} inputRef={input} label={label} clearLabel="Clear search" placeholder={label}
+        value={query} onChange={search} onRefresh={async () => retry()} scrollKey={JSON.stringify(["preview", list, group, query])}>
+        {error && <LoadError busy={false} className="mx-4 my-2 w-auto" onRetry={retry}>Couldn’t refresh the list.</LoadError>}
+        {grouped ? <TaskTitleGroup tasks={filtered}>
+          <div className="flex flex-col gap-2 pb-4 md:gap-4">
+            {Array.from(groups, ([name, rows]) => <CollectionGroup key={name} label={name} count={rows.length}>
+              {rows.map(task => <TaskRow key={task.taskId} task={task} compact={!desktop}
+                space={name === task.repoId ? undefined : task.repoId} onOpen={() => select(task.prompt)}
+                actions={<DropdownMenu>
+                  <DropdownMenuTrigger asChild><IconButton aria-label={`Actions for ${task.prompt}`}><Ellipsis /></IconButton></DropdownMenuTrigger>
+                  <DropdownMenuContent><DropdownMenuItem onSelect={() => update(items.map(item => item === task ?
+                    { ...item, pinnedAt: item.pinnedAt === undefined ? Date.now() : undefined } : item))}>
+                    <Pin />{task.pinnedAt === undefined ? "Pin" : "Unpin"}
+                  </DropdownMenuItem></DropdownMenuContent>
+                </DropdownMenu>} />)}
+            </CollectionGroup>)}
           </div>
-        </section>)}
-        {!groups.length && <p role="status" className="py-4 text-sm">No Spaces found</p>}
-      </div>
-    </CollectionScreen>
+        </TaskTitleGroup> : <div className="divide-y px-4 py-2">
+          {results.map(space => <SpaceRow key={space.id} repo={space} onSelect={() => select(space.name)} />)}
+        </div>}
+        {!(grouped ? filtered.length : results.length) && <p role="status" className="p-4 text-sm">No matches</p>}
+      </CollectionScreen>
+    </div>
+    {current && <ConversationScreen>
+      <AppBar title={current} back onBack={() => select("")} />
+      <Thread />
+    </ConversationScreen>}
   </Screen>;
 }
 
@@ -156,7 +209,12 @@ export function NewTaskExample() {
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
   const starting = !messages.length;
+  const [short, shorten] = useState(false);
   return <Screen title="New task" summary="Attach an image and type a draft. Tap the model while editing to change effort. Tap outside or press Enter to dismiss it safely."
+    short={short} controls={<>
+      <Flag label="Short viewport" value={short} change={shorten} />
+      <Button variant="outline" disabled={!!draft} onClick={() => edit("긴 문장을 작성하면서 이미지를 첨부하고 설정을 바꿔 보세요. 마지막 줄이 잘 보이나요?\n".repeat(5).trim())}>Fill sample draft</Button>
+    </>}
     code={'<ConversationBody starting={starting}>\n  {transcript}\n  <ConversationDock floating={!starting} context={starting && destination}>\n    {composer}\n  </ConversationDock>\n</ConversationBody>'}
     properties={{ starting: "Group the prompt and editor on desktop until the first message.", context: "Keep the destination beside the editor." }}>
     {inbox ? <DetailScreen header={<AppBar title="Tasks" />}>
@@ -168,7 +226,7 @@ export function NewTaskExample() {
       <ConversationBody starting={starting}>
         {starting ? <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pt-(--pds-header-height)">
           <ConversationWelcome title="What should we work on?" />
-        </div> : <div role="log" className="dock-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-(--pds-header-height)">
+        </div> : <div role="log" className="dock-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-(--pds-header-height) pb-[calc(var(--dock-bottom,0px)+1rem)]">
           {messages.map((text, index) => <Message key={index} author="user">{text}</Message>)}
         </div>}
         <ConversationDock floating={!starting} context={starting && <TaskDestination space={{ value: space, onChange: choose,
@@ -202,7 +260,7 @@ function Thread({ side }: { side?: boolean }) {
       </>}
       {messages.map((text, index) => <Message key={index} author="user">{text}</Message>)}
     </div>
-    <ConversationDock floating side={side}>
+    <ConversationDock floating side={side} context={!side && <ContextExample />}>
       <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"} draft={draft} change={edit} send={text => {
         send([...messages, text]);
         requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight));
@@ -213,6 +271,7 @@ function Thread({ side }: { side?: boolean }) {
 
 export function ConversationExample() {
   const [open, show] = useState(false);
+  const [short, shorten] = useState(false);
   const [inbox, showInbox] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -221,6 +280,7 @@ export function ConversationExample() {
     requestAnimationFrame(() => (next ? close : trigger).current?.focus({ preventScroll: true }));
   };
   return <Screen title="Conversation" summary="Open side chat and type a draft in each editor. Both panes fit when the workspace has at least 48rem available."
+    short={short} controls={<Flag label="Short viewport" value={short} change={shorten} />}
     code={'<ConversationScreen panel={open ? "chat" : undefined}\n  companion={sideChat}>\n  {header}\n  <ConversationBody>{transcript}{dock}</ConversationBody>\n</ConversationScreen>'}
     properties={{ panel: "Show chat or terminal beside the thread, or alone in a narrow pane.", companion: "Keep both drafts mounted while switching panes.", room: "Use the wider reading column for Pinky." }}>
     {inbox && <DetailScreen header={<AppBar title="Tasks" />}>
@@ -232,7 +292,7 @@ export function ConversationExample() {
           <AppBar title="Side chat"><Button ref={close} variant="ghost" onClick={() => toggle(false)}>Close</Button></AppBar>
           <Thread side />
         </aside>}>
-        <AppBar title="Review search" conversation onBack={() => { if (open) toggle(false); else showInbox(true); }}>
+        <AppBar title="Review the updated search experience on mobile and desktop" conversation showDesktopTitle onBack={() => { if (open) toggle(false); else showInbox(true); }}>
           <IconButton ref={trigger} aria-label="Side chat" aria-expanded={open} onClick={() => toggle(!open)}><MessagesSquare /></IconButton>
         </AppBar>
         <Thread />

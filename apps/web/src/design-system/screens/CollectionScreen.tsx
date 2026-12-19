@@ -1,4 +1,7 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
+import { ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { cn } from "@/lib/utils";
 import { FloatingSearch } from "../patterns/FloatingSearch";
@@ -14,15 +17,44 @@ export function CollectionScreen({ header, grouped, scrollKey, onRefresh, childr
     {header}
     <FloatingSearch {...search}>
       <PullToRefresh scrollKey={scrollKey} onRefresh={onRefresh}
-        className={cn("dock-scroll min-h-0 min-w-0 flex-1", grouped && "list-grouped [--sticky-height:3.5rem]")}>
+        className={cn("pds-page-scroll min-h-0 min-w-0 flex-1", grouped && "pds-grouped [--sticky-height:3.5rem]")}>
         {children}
       </PullToRefresh>
     </FloatingSearch>
   </Page>;
 }
 
-export function CollectionGroupHeader({ children }: { children: ReactNode }) {
-  return <div className="sticky top-(--list-inset) z-(--pds-layer-sticky) flex items-center bg-background">
-    {children}
-  </div>;
+// The section bounds the sticky heading. Consumers own the row actions,
+// persisted disclosure state and any list motion.
+export function CollectionGroup({ label, accessibleName = label, description, count, attention, actions,
+  open, onOpenChange, contentRef, children }: {
+  label: string; accessibleName?: string; description?: string; count: number; attention?: boolean;
+  actions?: ReactNode; open?: boolean; onOpenChange?(open: boolean): void;
+  contentRef?: Ref<HTMLDivElement>; children: ReactNode;
+}) {
+  return <Collapsible asChild defaultOpen open={open} onOpenChange={onOpenChange}>
+    <section aria-label={accessibleName} className="overflow-clip bg-background md:mx-4">
+      <div className="sticky top-(--pds-scroll-top) z-(--pds-layer-sticky) flex items-center bg-background">
+        <h2 className="min-w-0 flex-1">
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" className="h-auto min-h-11 w-full justify-start px-4 py-1 text-left font-semibold text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted">
+              <ChevronRight aria-hidden="true" className="order-last size-3.5 group-aria-expanded/button:rotate-90" />
+              {attention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate">{label}</span>
+                  <span className="shrink-0 text-xs font-normal tabular-nums">· {count}</span>
+                </span>
+                {description && <span className="block truncate text-xs font-normal text-muted-foreground">{description}</span>}
+              </span>
+            </Button>
+          </CollapsibleTrigger>
+        </h2>
+        {actions && <div className="flex shrink-0 items-center gap-1 pr-2">{actions}</div>}
+      </div>
+      <CollapsibleContent ref={contentRef} className="md:divide-y md:divide-border/60">
+        {children}
+      </CollapsibleContent>
+    </section>
+  </Collapsible>;
 }
