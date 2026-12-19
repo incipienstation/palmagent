@@ -282,7 +282,8 @@
     height: clamp(44px, 12cqh, 3.5rem);
   }
   .pds-conversation-dock .composer:has(.composer-thumbnail) .composer-input {
-    max-height: calc(2lh + 1.25rem);
+    padding-block: calc(var(--pds-space-row) / 2);
+    max-height: calc(2lh + var(--pds-space-row));
   }
 }
 [data-keyboard-open]:has(.composer [data-align="block-start"]) .conversation-welcome { @apply sr-only; }
