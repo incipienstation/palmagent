@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { tasks } from "../fixtures.mjs";
+import { installInbox, send as sendInbox, type InboxHarness } from "./_inbox-stream";
 import { installScopedStream, open, send, event, viewport } from "./_session-stream";
 
 test.use({ serviceWorkers: "block" });
@@ -76,9 +77,10 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   const sample = tasks.find(task => task.taskId === "t-idle-rich")!;
   const list = Array.from({ length: 60 }, (_, index) => ({ ...sample, taskId: `reading-${index}`,
     title: `Reading position ${index}`, repoId: index % 2 ? "repo-app" : "repo-notes", prs: [], branch: undefined, worktreePath: undefined }));
-  await page.route("**/api/stream*", route => route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ type: "tasks", tasks: list })}\n\n` }));
+  await installInbox(page, { manualSnapshot: true });
   await page.goto("/");
   await page.getByRole("radio", { name: "Space", exact: true }).click();
+  await sendInbox(page, { type: "tasks", tasks: list });
   const pane = inboxViewport(page);
   const groups = page.getByTestId("inbox-content").getByRole("region");
   await expect(groups).toHaveCount(2);
@@ -108,12 +110,17 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   const lastActions = groups.last().getByRole("button", { name: /^Actions for / }).last();
   await lastActions.focus();
   await expect(lastActions).toBeInViewport({ ratio: 1 });
-  const last = (await lastActions.boundingBox())!;
+  // A reconnect notice increases the header inset while the last menu has focus.
+  await page.evaluate(() => (window as unknown as InboxHarness).inbox.onerror?.(new Event("error")));
+  await expect(page.getByText("Reconnecting…", { exact: true })).toBeVisible();
   const grouping = (await page.getByRole("radio", { name: "Space", exact: true }).boundingBox())!;
   const search = (await page.getByRole("searchbox", { name: "Search tasks" }).boundingBox())!;
   // Grouping stays above the list, with room to scroll the final task clear of search.
   expect(grouping.y + grouping.height).toBeLessThanOrEqual(pinnedTop);
-  expect(last.y + last.height).toBeLessThanOrEqual(search.y);
+  await expect.poll(async () => {
+    const last = (await lastActions.boundingBox())!;
+    return last.y + last.height;
+  }).toBeLessThanOrEqual(search.y);
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Pin", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
