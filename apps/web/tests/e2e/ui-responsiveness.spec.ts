@@ -82,16 +82,21 @@ test("Space headers hand off as the list scrolls and each Space retains its read
   const pane = inboxViewport(page);
   const groups = page.getByTestId("inbox-content").getByRole("region");
   await expect(groups).toHaveCount(2);
-  // The list scrolls behind the main header. Its scrollbar must remain reachable.
+  // The scrollbar must remain reachable alongside the toolbar.
   await pane.hover();
   const thumb = pane.locator("..").locator('[data-slot="scroll-area-thumb"]');
   await thumb.click({ position: { x: 3, y: 4 }, trial: true });
   const header = (await page.locator("header").boundingBox())!;
   const listTop = header.y + header.height;
-  expect((await pane.boundingBox())!.y).toBeLessThan(listTop);
   const firstHeader = groups.first().getByRole("heading");
   const secondHeader = groups.last().getByRole("heading");
   await pane.evaluate(el => { el.scrollTop = 600; });
+  // Taps in the gap below the floating controls must never reach a scrolled row.
+  const rowBehindToolbar = await pane.evaluate((el, y) => {
+    const { left, width } = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(left + width / 2, y));
+  }, listTop - 4);
+  expect(rowBehindToolbar).toBe(false);
   const pinnedTop = (await firstHeader.boundingBox())!.y;
   expect(pinnedTop).toBeGreaterThanOrEqual(listTop);
   expect(pinnedTop).toBeLessThan(listTop + 44);

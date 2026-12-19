@@ -21,7 +21,7 @@ import { TaskAccountPicker } from "@/components/TaskAccountPicker";
 import { TaskDestination } from "./product/TaskDestination";
 import { PinkyHeader } from "./product/PinkyHeader";
 import { SpaceRow } from "./product/SpaceRow";
-import { CollectionScreen } from "./screens/CollectionScreen";
+import { CollectionGroupHeader, CollectionScreen } from "./screens/CollectionScreen";
 import { DetailScreen } from "./screens/DetailScreen";
 import { ConversationBody, ConversationScreen, Workspace } from "./screens/Workspace";
 import { useDesktop } from "./screens/responsive";
@@ -95,17 +95,28 @@ export function CollectionExample() {
   const input = useRef<HTMLInputElement>(null);
   const [query, search] = useState("");
   const [current, select] = useState("");
-  const matches = spaces.filter(space => space.name.toLowerCase().includes(query.trim().toLowerCase()));
-  return <Screen title="Collection" summary="Filter Spaces and resize the view. Search floats below the list on mobile and above it on desktop."
-    code={'<CollectionScreen header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  {rows}\n</CollectionScreen>'}
-    properties={{ header: "Float the header above the list and keep the first row clear.", desktop: "Move the same input and reserve its measured height.", scrollKey: "Restore the reading position for each filter.", grouping: "Place a mobile grouping control above search." }}>
-    <CollectionScreen header={<AppBar title="Spaces" />} desktop={desktop} inputRef={input}
+  const matches = (space: typeof spaces[number]) => space.name.toLowerCase().includes(query.trim().toLowerCase());
+  const groups = [
+    { label: "Pinned", rows: spaces.slice(0, 3).filter(matches) },
+    { label: "Other Spaces", rows: spaces.slice(3).filter(matches) },
+  ].filter(group => group.rows.length);
+  return <Screen title="Collection" summary="Scroll through the groups. Each heading stays below the toolbar and, on desktop, the search field."
+    code={'<CollectionScreen grouped header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  <section>\n    <CollectionGroupHeader>{heading}</CollectionGroupHeader>\n    {rows}\n  </section>\n</CollectionScreen>'}
+    properties={{ header: "Reserve the measured height of the floating controls.", desktop: "Move the same search input above the list.", scrollKey: "Restore the reading position for each filter.", grouped: "Keep rows and their tap targets below the sticky group boundary." }}>
+    <CollectionScreen grouped header={<AppBar title="Spaces" />} desktop={desktop} inputRef={input}
       label="Search Spaces" clearLabel="Clear search" placeholder="Search Spaces…" value={query} onChange={search}
       onRefresh={async () => { select(""); }}>
-      <div data-pds-density="comfortable" className="divide-y px-4 py-2">
-        {matches.map(space => <SpaceRow key={space.id} repo={space} current={space.id === current}
-          qualifier={space.id === current ? space.path : undefined} onSelect={() => select(space.id)} />)}
-        {!matches.length && <p role="status" className="py-4 text-sm">No Spaces found</p>}
+      <div data-pds-density="comfortable" className="px-4">
+        {groups.map(({ label, rows }) => <section key={label}>
+          <CollectionGroupHeader>
+            <h2 className="flex min-h-11 items-center px-2 text-sm font-semibold text-muted-foreground">{label}</h2>
+          </CollectionGroupHeader>
+          <div className="divide-y">
+            {rows.map(space => <SpaceRow key={space.id} repo={space} current={space.id === current}
+              qualifier={space.id === current ? space.path : undefined} onSelect={() => select(space.id)} />)}
+          </div>
+        </section>)}
+        {!groups.length && <p role="status" className="py-4 text-sm">No Spaces found</p>}
       </div>
     </CollectionScreen>
   </Screen>;

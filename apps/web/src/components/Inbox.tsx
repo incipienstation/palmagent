@@ -1,6 +1,6 @@
 import { TaskTitleGroup } from "./TaskTitle";
 import { ListState, LoadError } from "@/design-system/patterns/ViewState";
-import { CollectionScreen } from "@/design-system/screens/CollectionScreen";
+import { CollectionGroupHeader, CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
@@ -144,7 +144,7 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
   if (!tasks.length) return null;
   return <Collapsible asChild open={open} onOpenChange={toggle}>
     <section aria-label={accessibleName} className="overflow-clip bg-background md:mx-4">
-      <div className="sticky top-(--list-inset) z-10 flex items-center bg-background/95 backdrop-blur-md">
+      <CollectionGroupHeader>
         <h2 className="min-w-0 flex-1">
           <CollapsibleTrigger asChild>
             <Button variant="ghost" className="h-auto min-h-11 w-full justify-start px-4 py-1 text-left font-semibold text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted">
@@ -161,7 +161,7 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
           </CollapsibleTrigger>
         </h2>
         {actions && <div className="flex shrink-0 items-center gap-1 pr-2">{actions}</div>}
-      </div>
+      </CollectionGroupHeader>
       <CollapsibleContent ref={ref} className="md:divide-y md:divide-border/60">
         {rows.map(task => <InboxRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
       </CollapsibleContent>
