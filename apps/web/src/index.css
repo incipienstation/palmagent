@@ -286,6 +286,11 @@
     max-height: calc(2lh + var(--pds-space-row));
   }
 }
+/* Leave the available space to the destination and editor when the
+   welcome heading would only show a fragment of its first line. */
+@container workspace (height < 22rem) {
+  .conversation-welcome { @apply sr-only; }
+}
 [data-keyboard-open]:has(.composer [data-align="block-start"]) .conversation-welcome { @apply sr-only; }
 .composer-toolbar svg.lucide { stroke-width: 1.85; }
 
