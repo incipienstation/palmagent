@@ -219,6 +219,73 @@ test.describe("Pinky with a mouse", () => {
   });
 });
 
+test("Pinky swipes quote either author on release and leave vertical scrolling native", async ({ page }) => {
+  const home = await mockPinkyHome(page);
+  const { taskId } = home;
+  await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+  await page.goto("/#/pinky/" + taskId);
+  await expect.poll(() => page.evaluate(id => (window as unknown as Harness).hasScopedStream(id), taskId)).toBe(true);
+  await send(page, taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
+  const incoming = "The review is ready. Would you like me to check the changes before publishing?";
+  const outgoing = "Check the changes";
+  await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
+    payload: { text: incoming, phase: "final" } } }, 1);
+  await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: Date.now(), kind: "status",
+    payload: { subtype: "followup", text: outgoing } } }, 2);
+  const room = page.getByLabel("Session transcript", { exact: true });
+  const field = page.getByLabel("Message", { exact: true });
+  const panel = page.getByRole("region", { name: "Replying to message" });
+  await field.fill("Keep this draft");
+  const touch = await page.context().newCDPSession(page);
+  const end = (cancel = false) => touch.send("Input.dispatchTouchEvent", {
+    type: cancel ? "touchCancel" : "touchEnd", touchPoints: [],
+  });
+  async function drag(text: string, steps: number[], dy = 0) {
+    const message = room.getByText(text, { exact: true });
+    await expect(message).toBeInViewport();
+    const box = (await message.boundingBox())!;
+    const x = box.x + 20, y = box.y + box.height / 2;
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const [i, dx] of steps.entries()) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove",
+        touchPoints: [{ x: x + dx, y: y + dy * (i + 1) / steps.length }] });
+    }
+    return { message, left: box.x };
+  }
+
+  const { message, left } = await drag(incoming, [20, 50, 80, 12]);
+  await end();
+  await expect.poll(async () => (await message.boundingBox())!.x).toBeCloseTo(left);
+  await expect(panel).toHaveCount(0);
+  await drag(incoming, [20, 50, 80]);
+  await end(true);
+  await expect.poll(async () => (await message.boundingBox())!.x).toBeCloseTo(left);
+  await expect(panel).toHaveCount(0);
+
+  for (const [text, name] of [[incoming, "incoming"], [outgoing, "outgoing"]] as const) {
+    const bubble = await drag(text, [16, 32, 48, 64, 80]);
+    await expect.poll(async () => (await bubble.message.boundingBox())!.x).toBeGreaterThan(bubble.left + 10);
+    await expect(panel).toHaveCount(0);
+    await captureForReview(page, `pinky-swipe-${name}.png`);
+    await end();
+    await expect(panel).toContainText(text);
+    await expect(field).toBeFocused();
+    await captureForReview(page, `pinky-quote-${name}.png`);
+    await panel.getByRole("button", { name: "Cancel reply" }).click();
+    await expect(field).toHaveValue("Keep this draft");
+  }
+
+  await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
+    payload: { text: "Review notes. ".repeat(120) + "\n\nSummary", phase: "final" } } }, 3);
+  await expect(room.getByText("Summary", { exact: true })).toBeInViewport();
+  const before = await room.evaluate(el => el.scrollTop);
+  await drag("Summary", [10, 25, 40, 60], 130);
+  await end();
+  await expect.poll(() => room.evaluate(el => el.scrollTop)).toBeLessThan(before);
+  await expect(panel).toHaveCount(0);
+  await touch.detach();
+});
+
 test("Pinky keeps room and reply drafts across task navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.emulateMedia({ colorScheme: "light" });
