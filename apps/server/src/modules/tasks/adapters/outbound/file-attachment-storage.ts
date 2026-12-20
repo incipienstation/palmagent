@@ -9,10 +9,10 @@ import { ATTACHMENT_DEFAULTS, type AttachmentPolicy } from "../../domain/attachm
 import { ApplicationError } from "../../../../kernel/errors.js";
 import { MAX_IMAGE_BYTES, rasterMediaType } from "../../application/attachments/output-images.js";
 import { ensurePrivateDirectory, writePrivateFileAtomic } from "../../../../platform/filesystem/private-files.js";
-import { sanitizeImages } from "../../application/attachments/image-input.js";
+import { sanitizeImages, takeUploadedBytes } from "../../application/attachments/image-input.js";
 import { videoMediaType } from "../../application/attachments/video-input.js";
 
-const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const reference = ({ id, mediaType, size }: AttachmentRecord, image: InputAttachment): Attachment => ({ id, mediaType, size,
   ...(image.file ? { file: image.file } : {}),
   ...(image.width && image.height ? { width: image.width, height: image.height } : {}) });
@@ -28,7 +28,7 @@ export class LocalAttachmentFiles implements AttachmentContentStorage, Attachmen
     if (!normalized) return undefined;
     const flat = normalized.flatMap(image => [image, ...(image.video?.frames.map(frame => frame.image) ?? [])]);
     const records = this.store(taskId, flat.map(image => ({
-      bytes: Buffer.from(image.data, "base64"), mediaType: image.mediaType as Attachment["mediaType"],
+      bytes: takeUploadedBytes(image) ?? Buffer.from(image.data, "base64"), mediaType: image.mediaType as Attachment["mediaType"],
     })), deliveryPaths);
     let offset = 0;
     return normalized.map(image => {
@@ -44,7 +44,7 @@ export class LocalAttachmentFiles implements AttachmentContentStorage, Attachmen
     const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     return this.store(taskId, [{ mediaType, bytes: buffer }], [key ?? digest(buffer)])[0].id;
   }
-  private store(taskId: string, files: { bytes: Buffer; mediaType: Attachment["mediaType"] }[], deliveryPaths?: readonly string[]) {
+  private store(taskId: string, files: { bytes: Uint8Array; mediaType: Attachment["mediaType"] }[], deliveryPaths?: readonly string[]) {
     ensurePrivateDirectory(this.directory);
     const created: string[] = [];
     try {
