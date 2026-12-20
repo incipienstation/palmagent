@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 
 export function NavigationSection({ title, children }: { title: string; children: ReactNode }) {
-  return <section aria-label={title} className="px-3 pt-4 group-data-app-navigation/dock:px-2 group-data-app-navigation/dock:pt-4">
+  return <section aria-label={title} className="px-3 pt-4 group-data-app-navigation/dock:px-2 group-data-app-navigation/dock:pt-3">
     <Text asChild variant="caption" tone="muted" weight="semibold" className="px-(--pds-item-inset) pb-1.5"><h2>{title}</h2></Text>
     {children}
   </section>;
@@ -38,9 +38,16 @@ export function NavigationList({ onCancel, density, ...props }: ComponentProps<"
     }
     if (target !== input && !target.matches("[data-navigation-entry]")) return;
     const enter = event.key === "Enter" && target === input;
-    if (!enter && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    // Home and End still edit the search field. On an entry they jump to
+    // the boundaries of the loaded list without changing the active session.
+    const boundary = target !== input && (event.key === "Home" || event.key === "End");
+    if (!enter && !boundary && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
     const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-navigation-entry]:not(:disabled)"));
+    if (boundary) {
+      rows.at(event.key === "Home" ? 0 : -1)?.focus();
+      return;
+    }
     const index = rows.findIndex(row => row === target);
     const next = event.key === "ArrowUp" ? (index < 0 ? rows.length - 1 : index - 1) : index + 1;
     const row = rows[next];

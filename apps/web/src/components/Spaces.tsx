@@ -72,7 +72,7 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
     </AppBar>}
       desktop={!!desktop} inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery}
       scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
-        <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
+        <div className="flex flex-col gap-4 px-2 pt-2 pb-4 md:px-4">
           <ListState loading={pending} label="Loading Spaces" hasRows={!!matches.length} error={failure}
             empty={<EmptyState icon={needle ? Search : Folder} title={needle ? "No Spaces found" : "Connect your first Space"}
               subtitle={needle ? "Try another name or folder." : "Connect a folder to start working with Palmagent."}
@@ -81,7 +81,7 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
             {needle && <p role="status" className="px-2 pb-1 text-xs text-muted-foreground">
               {matches.length} {matches.length === 1 ? "match" : "matches"}
             </p>}
-            <ul data-pds-density="comfortable" className="divide-y divide-border/60">
+            <ul>
               {matches.map(repo => <li key={repo.id}><SpaceRow repo={repo} activity={activities.get(repo.id)} loading={loading}
                 onSelect={() => navigate(spacePath(repo.id))} qualifier={spaceDetail(repo, repos, needle)} /></li>)}
             </ul>

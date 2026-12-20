@@ -2,10 +2,11 @@
 // Typography uses the generated rem scale. Each role sets size, line height and weight together.
 export const typeStyle = {
   page: "text-2xl font-semibold tracking-tight",
-  title: "text-xl font-semibold",
+  title: "text-xl font-semibold tracking-tight",
   heading: "text-lg font-semibold",
   reading: "text-base font-normal",
   body: "text-sm font-normal",
+  list: "text-(length:--pds-type-list)/(--pds-leading-list) font-normal",
   field: "text-(length:--pds-field-size)/(--pds-field-leading) font-normal",
   control: "text-sm font-medium",
   detail: "text-sm font-normal",

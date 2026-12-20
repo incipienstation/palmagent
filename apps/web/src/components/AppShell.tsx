@@ -50,8 +50,8 @@ export function AppBar({
         </HeaderTitle>}
       {children && <HeaderActions className={compactHeader ? "min-w-0 flex-1" : "ml-auto"}>{children}</HeaderActions>}
     </div>
-    {conn && <ReconnectStatus conn={conn} visuallyHidden={compactHeader} className="pds-navigation-glass mt-2 rounded-full border px-3 py-1" />}
-    {notice && <div className="pds-navigation-glass mt-2 w-fit rounded-full border px-3 py-1 text-xs">{notice}</div>}
+    {conn && <ReconnectStatus conn={conn} visuallyHidden={compactHeader} className="pds-navigation-control mt-2 rounded-full border px-3 py-1" />}
+    {notice && <div className="pds-navigation-control mt-2 w-fit rounded-full border px-3 py-1 text-xs">{notice}</div>}
   </NavigationHeader>;
 }
 

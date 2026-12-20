@@ -466,14 +466,17 @@ shows how the same roles work together in the app and Storybook.
    utilities to primitives and components. Pass local overrides last to `cn()`.
 3. Compose product patterns from those components. Keep product data and actions
    in the calling screen. Use `BackButton` for a return action and give it a destination label.
-   Use the navigation glass surface only on floating header controls. It becomes opaque
-   when the user requests stronger contrast or reduced transparency.
+   A floating `NavigationHeader` supplies the glass surface to its controls.
+   Menus, sheets, the navigation drawer and desktop sidebar use plain buttons
+   on their own surfaces. Keep the full touch target in either context.
+   Floating controls become opaque with stronger contrast or reduced transparency.
 4. Group related single-line tasks in `TaskTitleGroup` so similar titles keep their endings.
    Use `useComposerMenu` for quick settings while editing. Keep full forms and permission
    descriptions available for deliberate changes.
 
 The default type scale starts at 14px, advances by a factor of 1.2 for headings
-and rounds line heights to a 4px grid. Use `reading` for 16px settings labels.
+and rounds line heights to 2px steps. Use `list` for 15px compact titles,
+`reading` for 16px settings labels and `note` for 12px supporting copy with 18px leading.
 Editable fields use that larger size on touch devices. Try the ratio slider in
 [Typography](https://pds.palmagent.dev/?path=/story/pds-foundations--typography)
 to compare your own text at different scales.
@@ -580,7 +583,9 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
 - [OverlayMotion](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay-motion)
   uses the reveal duration for centered surfaces and menus, and the panel
   duration for sliding sheets. Backdrops follow their surface. Let the
-  primitive handle entry, exit and reduced motion.
+  primitive handle entry, exit and reduced motion. Pages and nested menu
+  steps use a brief fade that leaves pointer targets in place. A menu opens
+  from its anchor and dismisses more quickly than it enters.
 
 - [ResponsiveOverlay](https://pds.palmagent.dev/?path=/story/pds-patterns--responsive-overlay)
   powers Sheet and Drawer. A bottom sheet becomes a centered dialog at 768px.
@@ -662,9 +667,17 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
 
 - Use `TaskRow` for task lists and `SessionEntry` for navigation. Keep the
   open action, related links and menu independently focusable. When a group
-  heading conveys status, omit the repeated badge. Allow two lines for
-  the current session and search results. Keep the conversation title visible
+  heading conveys status, omit the repeated badge. Compact rows keep the Space
+  beside the task title. Below 18rem of available width, the Space moves below
+  the title so both labels are easier to read. Allow two lines for
+  the current session and search results. Show their Space when there is
+  no other distinguishing detail. Keep the conversation title visible
   when the desktop list is collapsed.
+- In [Workspace](https://pds.palmagent.dev/?path=/story/pds-screens--workspace),
+  use the desktop session list to search and switch between drafts. Arrow
+  keys move focus. Home and End reach the first and last loaded entries
+  while a row has focus. Enter opens the focused session. The active session
+  keeps its selection when focus moves. The rail stays available when the list closes.
 - Use `ComposerField` and `useComposerLayout` for task, new task, Pinky and
   side chat input. Keep the textarea mounted as controls and line count change
   to preserve focus, selection and ongoing IME composition.

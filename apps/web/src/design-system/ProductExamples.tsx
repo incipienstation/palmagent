@@ -43,7 +43,7 @@ export function TaskRowExample() {
   const [result, setResult] = useState("");
   const row = sampleTask("review", long ? "Review how the new navigation behaves on smaller screens with larger text" : "Review search", status);
   if (pinned) row.pinnedAt = 1;
-  return <Example title="Task row" usage="Keep compact lists on one line. Group headings can carry status. Open a task and manage it through separate controls."
+  return <Example title="Task row" usage="Compact rows keep the Space beside the title until large text or a narrow pane needs a second line. Open a task and manage it through separate controls."
     controls={<>
       <Choice label="Status" options={["awaiting_input", "awaiting_approval", "running", "queued", "idle", "failed", "cancelled"]} value={status} change={setStatus} />
       <Flag label="Compact" value={compact} change={setCompact} />
@@ -51,7 +51,7 @@ export function TaskRowExample() {
       <Flag label="Long title" value={long} change={setLong} />
     </>}
     code={'<TaskRow task={task} space={space} compact={compact}\n  onOpen={open} actions={menu} />'}
-    properties={{ compact: "Use a single line on mobile.", groupedByStatus: "Omit a repeated attention badge.", related: "Optional desktop link beside the open button.", actions: "Keep the menu independently focusable." }}>
+    properties={{ compact: "Prioritize the task title and keep the action reachable.", groupedByStatus: "Omit a repeated attention badge.", related: "Optional desktop link beside the open button.", actions: "Keep the menu independently focusable." }}>
     <div className="-mx-4"><Row task={row} compact={compact} groupedByStatus={grouped} space={row.repoId} onOpen={() => setResult("Opened " + row.title)}
       actions={<DropdownMenu>
         <DropdownMenuTrigger asChild><IconButton aria-label="Task actions"><Ellipsis /></IconButton></DropdownMenuTrigger>
@@ -71,7 +71,7 @@ export function SessionEntryExample() {
     sampleTask("input", "모바일 입력창에서 키보드가 닫히는 문제 재현", "queued"),
     sampleTask("fix", "모바일 입력창에서 키보드가 닫히는 문제 수정", "queued")];
   const details = sessionQualifiers(tasks, repos);
-  return <Example title="Session entry" usage="Move focus with the arrow keys. Activate a session with Enter. Matching titles show the shortest distinguishing detail."
+  return <Example title="Session entry" usage="Use arrows, Home or End to move focus. Enter opens a session. The current session shows its Space, and matching titles show their distinguishing detail."
     controls={<Flag label="Mobile drawer" value={drawer} change={setDrawer} />}
     code={'<NavigationList>\n  <SessionEntry task={task} current={selected}\n    description={detail} onClick={open} />\n</NavigationList>'}
     properties={{ current: "Expose the active page independently of focus.", drawer: "Keep attention icons in the mobile drawer.", pinnedGroup: "Use the dedicated pin group and reorder controls.", repos: "Include the project in the accessible description." }}>

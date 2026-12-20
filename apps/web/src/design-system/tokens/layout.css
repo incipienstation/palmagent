@@ -72,34 +72,35 @@
     color-mix(in oklab, var(--background) 72%, transparent) 52%, transparent);
 }
 
-/* A quiet rim keeps floating navigation legible over both text and media.
+/* Scope the surface to the rendered header so a portalled menu stays plain,
+   even when its trigger is in the header. A quiet rim keeps floating navigation legible over both text and media.
    Start opaque so the controls also work without backdrop filtering. */
-.pds-navigation-glass {
+:where(.pds-navigation-floating) .pds-navigation-control {
   --glass-rim: rgb(255 255 255 / .8);
   --glass-fill: 60%;
   color: var(--foreground);
   background-color: var(--background);
-  border-color: color-mix(in oklab, var(--foreground) 9%, transparent);
-  box-shadow: inset 0 1px 1px var(--glass-rim), 0 2px 10px rgb(0 0 0 / .07);
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  box-shadow: inset 0 1px 1px var(--glass-rim), 0 1px 5px rgb(0 0 0 / .055);
 }
-.dark .pds-navigation-glass {
+.dark :where(.pds-navigation-floating) .pds-navigation-control {
   --glass-rim: rgb(255 255 255 / .13);
   --glass-fill: 68%;
 }
 @supports (backdrop-filter: blur(1px)) {
-  .pds-navigation-glass {
+  :where(.pds-navigation-floating) .pds-navigation-control {
     background-color: color-mix(in oklab, var(--background) var(--glass-fill), transparent);
     background-image: linear-gradient(155deg, color-mix(in srgb, var(--glass-rim) 28%, transparent), transparent 55%);
     backdrop-filter: blur(18px) saturate(160%);
   }
 }
 @media (hover: hover) {
-  button.pds-navigation-glass:hover { background-color: var(--accent); }
+  :where(.pds-navigation-floating) button.pds-navigation-control:hover { background-color: var(--accent); }
 }
-button.pds-navigation-glass:active { background-color: var(--muted); }
+:where(.pds-navigation-floating) button.pds-navigation-control:active { background-color: var(--muted); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .pds-navigation-floating::before { backdrop-filter: none; }
-  .pds-navigation-glass {
+  :where(.pds-navigation-floating) .pds-navigation-control {
     background-color: var(--background);
     background-image: none;
     backdrop-filter: none;

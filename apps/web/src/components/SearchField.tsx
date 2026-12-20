@@ -19,8 +19,8 @@ export type SearchFieldProps = {
 export function SearchField({ inputRef, label, clearLabel, placeholder, value, onChange, compact, shortcut, className, controls, onNavigate }: SearchFieldProps & {
   controls?: string; onNavigate?(last: boolean): void; compact?: boolean; shortcut?: boolean; className?: string;
 }) {
-  return <InputGroup className={cn(floatingField, "flex-nowrap", spacing.compact,
-    compact ? cn(controlSize.large, "pr-1 pl-2.5") : "min-h-12 pr-1 pl-4", className)}
+  return <InputGroup className={cn(!compact && floatingField, "flex-nowrap", spacing.compact,
+    compact ? cn(controlSize.large, "rounded-full border-border pr-1 pl-2.5") : "min-h-12 pr-1 pl-4", className)}
     onClick={() => inputRef.current?.focus()}>
     <InputGroupInput data-blur-on-dismiss aria-controls={controls} ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
       onChange={event => onChange(event.target.value)} className={compact ? undefined : "text-base"}
