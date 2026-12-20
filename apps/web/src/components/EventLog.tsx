@@ -202,7 +202,7 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
 
   const legacyPinky = useContext(LegacyPinkyContext);
   const pinky = useContext(PinkyChatActions);
-  if (!("kind" in item)) return <PinkyMessage self parent={item.replyTo}><UserBubble {...item} pinky={!!pinky} onImageLoad={onImageLoad} /></PinkyMessage>;
+  if (!("kind" in item)) return <PinkyMessage self pending parent={item.replyTo}><UserBubble {...item} pinky={!!pinky} onImageLoad={onImageLoad} /></PinkyMessage>;
   const target = pinky && !raw ? pinkyReplyTarget(item, legacyPinky) : undefined;
 
   // status events with subtype steer/followup + text → render as a user bubble
@@ -751,6 +751,9 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
   const prompt = initialTask?.prompt.trim() ?? "";
   const skills = initialTask?.skills;
   const authoredText = initialTask?.sessionControl?.authoredPrompt;
+  // Show the same date divider on the preview until the event supplies its timestamp.
+  const sendingId = pinky ? delivery?.messages.find(message => message.status === "sending")?.id : undefined;
+  const sendingTime = useMemo(() => sendingId ? Date.now() : undefined, [sendingId]);
   const transcriptRows = useMemo<TranscriptRow[]>(() => {
     const rows: TranscriptRow[] = [];
     const hasDispatch = log.some((item) => item.kind === "status" &&
@@ -807,7 +810,10 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
     if (pending.length) {
       // A new optimistic message starts after the current activity.
       for (const row of rows) if (row.type === "activity" && row.activity.live) row.activity = { ...row.activity, live: false };
-      for (const message of pending) rows.push({ key: `delivery-${message.id}`, seq: seq + 1, type: "delivery", delivery: message });
+      for (const message of pending) {
+        const timeBreak = message.id === sendingId && pinkyTimeBreak(sendingTime, lastTime) ? sendingTime : undefined;
+        rows.push({ key: `delivery-${message.id}`, seq: seq + 1, type: "delivery", delivery: message, timeBreak });
+      }
     }
     if (approval) {
       const requestId = approval.request?.requestId;
@@ -832,7 +838,7 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
       rows.push({ key: "working", seq: seq + 2, type: "working", operation: operation ?? background });
     }
     return rows;
-  }, [pinky, folded, currentTool, worker, background, log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
+  }, [pinky, sendingId, sendingTime, folded, currentTool, worker, background, log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
   const rows = transcriptRows;
   // Initial loading, connection waits, and errors replace only an empty
   // transcript. Keep optimistic messages; a synthetic Working row is not data.
