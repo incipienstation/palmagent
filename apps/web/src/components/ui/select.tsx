@@ -64,7 +64,7 @@ function SelectContent({
         data-slot="select-content"
         className={cn(
           "nested-surface", elevation.overlay,
-          "relative z-(--pds-layer-portal) max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[var(--radix-select-content-available-width)] min-w-[8rem] overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 pds-reveal",
+          "relative z-(--pds-layer-portal) origin-(--radix-select-content-transform-origin) max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[var(--radix-select-content-available-width)] min-w-[8rem] overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 pds-reveal",
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1 w-full min-w-[var(--radix-select-trigger-width)]",
           className,

@@ -556,14 +556,23 @@
 @keyframes pds-enter { from { opacity: 0; scale: var(--overlay-scale, 1); } }
 @keyframes pds-exit { to { opacity: 0; scale: var(--overlay-scale, 1); } }
 
-.pds-reveal, .responsive-drawer[data-centered] { --overlay-scale: .985; }
+.pds-reveal, .responsive-drawer[data-centered] { --overlay-scale: .99; }
+
+/* A page or a menu step may replace an existing view. Keep the layout,
+   scroll position and pointer coordinates stable through that change. */
+@keyframes pds-arrive { from { opacity: .72; } }
 
 @media (prefers-reduced-motion: no-preference) {
+  .pds-page, .pds-menu-step {
+    animation: pds-arrive var(--pds-duration-reveal) var(--pds-ease);
+  }
   .pds-backdrop, .pds-reveal, .responsive-drawer[data-centered]:not([data-vaul-animate="false"]) {
     animation: pds-enter var(--pds-duration-reveal) var(--pds-ease) !important;
   }
   :is(.pds-backdrop, .pds-reveal, .responsive-drawer[data-centered])[data-state="closed"] {
     animation-name: pds-exit !important;
+    animation-duration: calc(var(--pds-duration-reveal) * .75) !important;
+    animation-timing-function: ease-in !important;
   }
 }
 

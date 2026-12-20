@@ -32,14 +32,17 @@ export function TaskRow({ task, space, compact, groupedByStatus, onOpen, related
   return <div className="@container/task flex min-w-0 items-center pr-1">
     <button type="button" data-swipe-surface="" onClick={onOpen}
       className={cn("min-h-(--pds-touch) min-w-0 flex-1 pl-(--pds-space-group) pr-2 text-left transition-colors hover:bg-accent active:bg-accent",
-        controlState.inset, motion.feedback, compact ? "flex items-center text-sm @min-[21rem]/task:text-base" : "block py-(--pds-space-row)", spacing.compact)}>
-      <span className={cn("min-w-0 truncate text-strong", compact ? "font-normal" : "flex items-center gap-2 text-base font-medium leading-6")}>
+        controlState.inset, motion.feedback, spacing.compact,
+        compact ? ["flex items-center", typeStyle.list] : "block py-(--pds-space-compact)",
+        compact && space && "@max-[18rem]/task:grid @max-[18rem]/task:grid-cols-[minmax(0,1fr)_auto] @max-[18rem]/task:gap-y-0 @max-[18rem]/task:py-1")}>
+      <span className={cn("min-w-0 truncate text-strong", !compact && "flex items-center gap-2 text-base font-medium")}>
         {!compact && task.pinnedAt !== undefined && <Pin className="size-4 shrink-0 text-muted-foreground" role="img" aria-label="Pinned" />}
         <span className="truncate"><TaskTitle task={task} singleLine={compact} /></span>
       </span>
       {compact ? <>
-        {space && <span className={cn("ml-auto max-w-[27%] shrink-0 truncate text-muted-foreground", typeStyle.note)} title={space}>{space}</span>}
-        {attention && <span className="ml-auto inline-flex shrink-0">
+        {space && <span className={cn(typeStyle.note, "ml-auto max-w-[24%] shrink-0 truncate text-muted-foreground",
+          "@max-[18rem]/task:row-start-2 @max-[18rem]/task:ml-0 @max-[18rem]/task:max-w-full")} title={space}>{space}</span>}
+        {attention && <span className={cn("inline-flex shrink-0", space ? "@max-[18rem]/task:row-span-2 @max-[18rem]/task:col-start-2" : "ml-auto")}>
           <span aria-hidden className="inline-flex @min-[22rem]/task:hidden [&>svg]:size-4"><SessionIcon task={task} /></span>
           <Badge variant={task.status === "awaiting_input" ? "input" : "attention"} className="@max-[22rem]/task:sr-only">
             {statusLabel(task.status)}

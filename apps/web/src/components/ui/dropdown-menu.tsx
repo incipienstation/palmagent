@@ -46,7 +46,7 @@ function DropdownMenuContent({
         align={align}
         className={cn(
           "nested-surface", elevation.overlay,
-          "z-(--pds-layer-portal) flex max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[10rem] flex-col overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 pds-reveal",
+          "z-(--pds-layer-portal) flex max-h-[var(--radix-dropdown-menu-content-available-height)] origin-(--radix-dropdown-menu-content-transform-origin) min-w-[10rem] flex-col overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 pds-reveal",
           className,
         )}
         {...props}

@@ -12,7 +12,7 @@ const widths = {
 };
 
 export function Page({ width = "standard", children }: { width?: keyof typeof widths; children: ReactNode }) {
-  return <div className={cn("mx-auto flex h-full min-h-0 min-w-0 flex-col", widths[width])}>{children}</div>;
+  return <div className={cn("pds-page mx-auto flex h-full min-h-0 min-w-0 flex-col", widths[width])}>{children}</div>;
 }
 
 // Equal flexible sides keep short titles centered. Long titles can borrow

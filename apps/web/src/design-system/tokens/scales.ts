@@ -16,6 +16,7 @@ export function generateScales(config: typeof foundationConfig) {
   const sizes = {
     xs: Math.round(typography.base / typography.ratio),
     sm: typography.base,
+    list: (typography.base + typography.reading) / 2,
     base: typography.reading,
     lg: Math.round(typography.base * typography.ratio),
     xl: Math.round(typography.base * typography.ratio ** 2),
@@ -23,7 +24,8 @@ export function generateScales(config: typeof foundationConfig) {
   };
   const type = Object.entries(sizes).flatMap(([key, px]) => [
     ["--pds-type-" + key, rem(px)],
-    ["--pds-leading-" + key, step(Math.round(px * (px >= sizes.xl ? 1.35 : 1.45) / spacing.unit))],
+    // Give small supporting copy breathing room, then tighten larger headings.
+    ["--pds-leading-" + key, rem(Math.round(px * (px <= sizes.xs ? 1.5 : px >= sizes.xl ? 1.3 : 1.45) / 2) * 2)],
   ]);
   return {
     ...Object.fromEntries(type),
@@ -36,9 +38,9 @@ export function generateScales(config: typeof foundationConfig) {
     "--pds-size-md": step(8),
     "--pds-size-lg": step(9),
     "--pds-touch": rem(touch.minimum),
-    "--pds-time-fast": duration(175),
-    "--pds-time-medium": duration(250),
-    "--pds-time-slow": duration(410),
+    "--pds-time-fast": duration(140),
+    "--pds-time-medium": duration(200),
+    "--pds-time-slow": duration(320),
     "--pds-ease": motion.easing,
   };
 }

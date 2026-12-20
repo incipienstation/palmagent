@@ -297,7 +297,7 @@ export const InboxView = memo(function InboxView({
                   />} />
               {!!filtered.length && (
                 <TaskTitleGroup tasks={filtered}>
-                  <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col gap-2 max-md:first:mt-0 md:gap-4">
+                  <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col gap-1 max-md:first:mt-0 md:gap-3">
                     <TaskGroup preferenceKey={groupPreference("attention")} label="Needs you" tasks={attentionTasks} showSpace attention />
                     <TaskGroup preferenceKey={groupPreference("pinned")} label="Pinned" accessibleName="Pinned tasks" tasks={pinnedTasks} showSpace={!repoId} compact={!desktop} />
                     {orderedGroups.map(([key, group]) => {

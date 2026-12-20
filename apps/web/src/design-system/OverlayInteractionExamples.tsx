@@ -16,7 +16,7 @@ export function HeaderExample() {
     setNested(next);
     setUpdated(false);
   }
-  return <Example title="Overlay header" usage="Open a folder to try Back, Refresh and Close. The title moves below the controls when space is tight."
+  return <Example title="Overlay header" usage="Open a folder to try Back, Refresh and Close. These controls share the sheet surface. The title moves below them when space is tight."
     controls={<Flag label="Long folder name" value={long} change={setLong} />}
     code={'<SheetHeader>\n  <SheetTitle leading={back} actions={refresh}>{name}</SheetTitle>\n  <SheetDescription>{path}</SheetDescription>\n</SheetHeader>'}
     properties={{ leading: "Back moves up one level.", title: "Keep the native dialog or sheet title.", actions: "Reserve space for a frequent action.", close: "SheetTitle supplies Close automatically. Use closeLabel to name its destination." }}>

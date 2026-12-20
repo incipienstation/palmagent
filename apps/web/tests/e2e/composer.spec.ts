@@ -226,7 +226,10 @@ test("visual viewport keyboard resize keeps the composer visible without reflowi
   await expect(dialog).toBeHidden();
   await expect(editor).toHaveValue("입력 중");
   await settings.tap();
-  await page.getByRole("dialog").getByRole("option").first().tap();
+  await dialog.getByRole("button", { name: /^Permission/ }).tap();
+  await dialog.getByRole("button", { name: "Back", exact: true }).tap();
+  await expect(editor).toBeFocused();
+  await dialog.getByRole("option").first().tap();
   await expect(editor).toBeFocused();
   await expect(editor).not.toHaveAttribute("data-lost-focus");
   expect(await editor.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([1, 2]);

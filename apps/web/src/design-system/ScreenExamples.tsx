@@ -3,6 +3,7 @@ import { Bell, Ellipsis, Folder, Pin, ListTodo, MessagesSquare, PanelsTopLeft, S
 import { AppBar } from "@/components/AppShell";
 import { DesktopNavigation } from "@/components/DesktopNavigation";
 import { QuickNavigation } from "@/components/MobileNavigation";
+import { SessionList } from "./product/SessionList";
 import { NavigationEntry } from "@/components/NavigationSection";
 import { SettingsCard, SettingsSwitchRow } from "@/components/SettingsLayout";
 import { Button, IconButton } from "@/components/ui/button";
@@ -50,8 +51,20 @@ function Screen({ title, summary, children, controls, short, ...reference }: Com
   </Preview>;
 }
 
+const spaces = ["Design", "Documentation", "Research", "Website", "Mobile", "Desktop", "Infrastructure",
+  "Illustrations", "Accessibility", "Analytics", "Localization", "Release tools"].map(name => ({
+  id: name, name, path: "/projects/" + name.toLowerCase(), vcs: "git" as const, defaultBaseRef: "main", createdAt: 0,
+}));
+
+const titles = [
+  "Update the onboarding flow", "Review the release checklist", "Improve keyboard navigation",
+  "모바일 입력창에서 긴 문장을 편집하는 동안 선택한 텍스트 유지하기", "Run the accessibility checks",
+  "Fix search after switching spaces", "Read the migration notes", "Check the deployment logs",
+  "Review the new file browser", "Add examples to the guide", "Investigate the slow build", "Verify the update",
+];
+
 const sections = [
-  { id: "tasks", label: "Tasks", icon: ListTodo, entries: ["Review search", "Update notes", "Check release"] },
+  { id: "tasks", label: "Tasks", icon: ListTodo, entries: titles },
   { id: "pinky", label: "Pinky", icon: Sparkles, entries: ["Daily plan", "Project reminders"] },
   { id: "spaces", label: "Spaces", icon: Folder, entries: ["Design", "Documentation", "Research"] },
 ] as const;
@@ -66,10 +79,23 @@ export function WorkspaceExample() {
   const [notes, edit] = useState<Record<string, string>>({});
   const name = section.entries[entry] ?? section.entries[0];
   const toggle = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const [query, search] = useState("");
+  const [tasks] = useState(() => titles.map((title, i) => sampleTask(String(i), title,
+    i === 1 ? "awaiting_input" : i === 2 ? "running" : i === 4 ? "failed" : "idle", i % 2 ? "Website" : "Documentation")));
+  const sessions = <SessionList input={input} query={query} onChange={search} loading={false}
+    attention={[tasks[1]]} pinned={[]} recent={tasks.filter(task => task !== tasks[1])}
+    repos={new Map(spaces.map(space => [space.id, space]))} activeId={settings ? undefined : String(entry)}
+    onCancel={() => editor.current?.focus()} onNavigate={(id, keyboard) => {
+      choose(Number(id));
+      showSettings(false);
+      if (keyboard) requestAnimationFrame(() => editor.current?.focus());
+    }} />;
   const open = (tab: typeof current) => { select(tab); choose(0); showSettings(false); };
-  const list = section.entries.map((label, i) =>
+  const list = section.entries.slice(0, desktop ? undefined : 3).map((label, i) =>
     <NavigationEntry key={label} current={!settings && entry === i} onClick={() => { choose(i); showSettings(false); }}>{label}</NavigationEntry>);
-  return <Screen title="Workspace" summary="Switch sections and edit a note. At 768px the shortcuts move to the left rail. Collapse the list to give the editor more space."
+  return <Screen title="Workspace" summary="Switch sessions and edit a note in each. In the desktop list, search or move with the arrow keys, Home and End. Enter opens a session."
     code={'<Workspace desktop={desktop} navigation={navigation}>\n  {screen}\n</Workspace>'}
     properties={{ desktop: "Use the shared window breakpoint.", navigation: "Keep the domain rail available when the secondary list closes.", children: "Preserve the active view across layout changes." }}>
     <Workspace desktop={desktop} navigation={desktop ?
@@ -77,7 +103,7 @@ export function WorkspaceExample() {
         logo={<PanelsTopLeft aria-hidden />} expanded={expanded} toggleRef={toggle} settingsRef={null}
         onToggle={() => { expand(!expanded); requestAnimationFrame(() => toggle.current?.focus()); }}
         onSettings={() => showSettings(!settings)}>
-        <DetailList>{list}</DetailList>
+        {current === "tasks" ? sessions : <DetailList>{list}</DetailList>}
       </DesktopNavigation> :
       <QuickNavigation current={current} select={open} pinky attention={false} open={settings} onOpen={() => showSettings(!settings)} />}>
       <DetailScreen header={!settings && current === "pinky" ? <PinkyHeader title="Pinky" /> :
@@ -85,25 +111,13 @@ export function WorkspaceExample() {
         {settings ? <Preferences /> : <>
           {!desktop && <div>{list}</div>}
           <label className="grid gap-2 text-sm font-medium">{name}
-            <Textarea placeholder="Write a note…" value={notes[name] ?? ""} onChange={e => edit({ ...notes, [name]: e.target.value })} />
+            <Textarea ref={editor} placeholder="Write a note…" value={notes[name] ?? ""} onChange={e => edit({ ...notes, [name]: e.target.value })} />
           </label>
         </>}
       </DetailScreen>
     </Workspace>
   </Screen>;
 }
-
-const spaces = ["Design", "Documentation", "Research", "Website", "Mobile", "Desktop", "Infrastructure",
-  "Illustrations", "Accessibility", "Analytics", "Localization", "Release tools"].map(name => ({
-  id: name, name, path: "/projects/" + name.toLowerCase(), vcs: "git" as const, defaultBaseRef: "main", createdAt: 0,
-}));
-
-const titles = [
-  "Update the onboarding flow", "Review the release checklist", "Improve keyboard navigation",
-  "모바일 입력창에서 긴 문장을 편집하는 동안 선택한 텍스트 유지하기", "Run the accessibility checks",
-  "Fix search after switching spaces", "Read the migration notes", "Check the deployment logs",
-  "Review the new file browser", "Add examples to the guide", "Investigate the slow build", "Verify the update",
-];
 
 export function CollectionExample() {
   const desktop = useDesktop();
@@ -149,7 +163,7 @@ export function CollectionExample() {
         value={query} onChange={search} onRefresh={async () => retry()} scrollKey={JSON.stringify(["preview", list, group, query])}>
         {error && <LoadError busy={false} className="mx-4 my-2 w-auto" onRetry={retry}>Couldn’t refresh the list.</LoadError>}
         {grouped ? <TaskTitleGroup tasks={filtered}>
-          <div className="flex flex-col gap-2 pb-4 md:gap-4">
+          <div className="flex flex-col gap-1 pb-4 md:gap-3">
             {Array.from(groups, ([name, rows]) => <CollectionGroup key={name} label={name} count={rows.length}>
               {rows.map(task => <TaskRow key={task.taskId} task={task} compact={!desktop}
                 space={name === task.repoId ? undefined : task.repoId} onOpen={() => select(task.prompt)}
@@ -162,7 +176,7 @@ export function CollectionExample() {
                 </DropdownMenu>} />)}
             </CollectionGroup>)}
           </div>
-        </TaskTitleGroup> : <div className="divide-y px-4 py-2">
+        </TaskTitleGroup> : <div className="px-2 py-2 md:px-4">
           {results.map(space => <SpaceRow key={space.id} repo={space} onSelect={() => select(space.name)} />)}
         </div>}
         {!(grouped ? filtered.length : results.length) && <p role="status" className="p-4 text-sm">No matches</p>}

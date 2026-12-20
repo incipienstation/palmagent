@@ -1,7 +1,7 @@
 import { NavigationSection } from "./NavigationSection";
 import { SessionEntry } from "@/design-system/product/SessionEntry";
 import { useRef, useState, type DragEvent } from "react";
-import type { Repo, TaskState } from "@palmagent/shared";
+import type { PinnedGroupProps } from "@/design-system/product/SessionList";
 import { ArrowDown, ArrowUp, MoreVertical } from "lucide-react";
 import { taskTitle } from "../lib/task-title";
 import { cn } from "../lib/utils";
@@ -10,10 +10,7 @@ import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 
 type Destination = { id: string; placement: "before" | "after" };
-export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activeId, onNavigate }: {
-  allPins: TaskState[]; repos: Map<string, Repo>; drawer?: boolean; details: Map<string, string>;
-  tasks: TaskState[]; activeId?: string; onNavigate: (id: string, keyboard: boolean) => void;
-}) {
+export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activeId, onNavigate }: PinnedGroupProps) {
   const mutations = useTaskMutations();
   const busy = allPins.some(task => mutations.get(task.taskId)?.pending);
   const dragging = useRef<string | null>(null);
