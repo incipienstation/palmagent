@@ -1,8 +1,9 @@
 import { createPortal } from "react-dom";
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Copy, Ellipsis, Reply, TextSelect } from "lucide-react";
+import { Copy, CornerDownRight, Ellipsis, Reply, TextSelect } from "lucide-react";
 import type { PinkyReplyTarget } from "@palmagent/shared";
 import { useLongPress } from "../hooks/useLongPress";
+import { useSwipeToReply } from "../hooks/useSwipeToReply";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyChatActions } from "./PinkyChatActions";
 import { Button, IconButton } from "./ui/button";
@@ -56,6 +57,8 @@ function PinkyBubble({ target, text, self, children }: {
   const transferFocus = useRef(false);
   const label = ko ? "메시지 메뉴" : "Message actions";
   const press = useLongPress(() => setMenu("hold"), undefined, !chat?.reply);
+  const swipe = useSwipeToReply(target.key, chat?.reply && !open && !selecting ? () => chat.reply?.(target) : undefined);
+  const { feedback } = swipe;
   // An answer can be taller than the screen. Keep enough space for the action list on either side.
   const anchor = useRef({ getBoundingClientRect() {
     const box = bubble.current?.getBoundingClientRect();
@@ -77,19 +80,30 @@ function PinkyBubble({ target, text, self, children }: {
   }
   return <Popover open={open} onOpenChange={value => setMenu(value ? "trigger" : null)}>
     <PopoverAnchor virtualRef={anchor} />
-    <div ref={bubble} className={cn(bubbleStyle, !self && "bg-muted px-4 py-2.5",
+    <div ref={bubble} style={feedback ? { transform: `translateX(${feedback.offset}px)` } : undefined}
+      className={cn(bubbleStyle, "relative", chat?.reply && "[touch-action:pan-y_pinch-zoom]",
+        !feedback && "motion-safe:transition-transform motion-safe:duration-150", !self && "bg-muted px-4 py-2.5",
         chat?.reply && text && "[@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none]",
         open && "ring-2 ring-primary/40")}
       onPointerDown={event => {
-        if (chat?.reply && isMessage(event.target, event.currentTarget)) press.handlers.onPointerDown(event);
+        if (!chat?.reply || !isMessage(event.target, event.currentTarget)) return;
+        press.handlers.onPointerDown(event);
+        swipe.down(event);
       }}
-      onPointerMove={press.handlers.onPointerMove} onPointerUp={press.handlers.onPointerUp}
-      onPointerCancel={press.handlers.onPointerCancel} onPointerLeave={press.handlers.onPointerLeave}
+      onPointerMove={event => { press.handlers.onPointerMove(event); swipe.move(event); }}
+      onPointerUp={event => { press.handlers.onPointerUp(); swipe.up(event); }}
+      onPointerCancel={() => { press.handlers.onPointerCancel(); swipe.cancel(); }}
+      onPointerLeave={press.handlers.onPointerLeave}
+      onLostPointerCapture={swipe.cancel}
       onContextMenu={event => {
         if (!chat?.reply || !isMessage(event.target, event.currentTarget) || window.getSelection()?.toString()) return;
         if (event.button === 2) { event.preventDefault(); setMenu("trigger"); }
         else press.handlers.onContextMenu(event);
       }}>
+      {feedback && <CornerDownRight aria-hidden
+        className={cn("pointer-events-none absolute -left-7 size-5 -translate-y-1/2",
+          feedback.ready ? "text-primary" : "scale-90 text-muted-foreground")}
+        style={{ top: feedback.arrowY, opacity: Math.min(1, feedback.offset / 32) }} />}
       {children}
     </div>
     {open && bubble.current && <MessageBackdrop bubble={bubble.current} />}
