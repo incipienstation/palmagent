@@ -127,7 +127,8 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit,
       if (last) submit();
       else if (!busy && answered[current]) setPage(current + 1);
     }}
-    className={cn("flex min-h-0 flex-col gap-3 bg-background px-1 py-2 font-sans", docked && "max-h-[min(435px,60dvh)] border-t")}>
+    data-pds-question={docked || undefined}
+    className={cn("flex min-h-0 flex-col gap-3 bg-background px-1 py-2 font-sans", docked && "max-h-[min(435px,60dvh,60cqh)] border-t")}>
     <div className="flex shrink-0 items-center justify-between">
       <Questionnaire.Progress className="text-xs font-medium text-muted-foreground tabular-nums"
         {...(ko && { "aria-label": "질문 진행 상황", "aria-valuetext": progress })}>{progress}</Questionnaire.Progress>

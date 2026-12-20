@@ -30,10 +30,18 @@ test("large Markdown preserves cross-block references, tables, literal HTML and 
   await send(page, "t-run", { type: "tasks", tasks, historyThrough: 0 });
   const text = "Paragraph with **emphasis**.\n\n".repeat(180) +
     "[Late reference][target]\n\n<script>window.markdownExecuted=true</script>\n\n" +
-    "[Unsafe](javascript:alert(1))\n\n| A | B |\n|---|---|\n| one | two |\n\n```ts\nconst sample = 1;\n";
+    "[Unsafe](javascript:alert(1))\n\n| Check | Method | Result |\n|---|---|---|\n| Layout overflow | caught by `assertViewportLocked` | easy to miss |\n\n```ts\nconst sample = 1;\n";
   await event(page, "t-run", 1, text);
   await expect(page.getByText("Rendering message…", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("cell", { name: "two", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "easy to miss", exact: true })).toBeVisible();
+  const identifier = viewport(page).locator("td code");
+  await expect(identifier).toHaveText("assertViewportLocked");
+  // A narrow column used to split the last two letters onto another line.
+  expect(await identifier.evaluate(node => {
+    const text = document.createRange();
+    text.selectNodeContents(node);
+    return text.getClientRects().length;
+  })).toBe(1);
   await event(page, "t-run", 2, "```\n\n[target]: https://example.invalid/docs\n\nFinal streamed answer");
   await expect(page.getByRole("link", { name: "Late reference" })).toHaveAttribute("href", "https://example.invalid/docs");
   await expect(page.getByRole("link", { name: "Unsafe", exact: true })).toHaveAttribute("href", "");
@@ -55,7 +63,7 @@ test("large Markdown preserves cross-block references, tables, literal HTML and 
   await expect(page.getByRole("link", { name: "Unsafe", exact: true })).toHaveAttribute("href", "");
   await expect(viewport(page)).toContainText("<script>window.markdownExecuted=true</script>");
   await expect(viewport(page).locator("script")).toHaveCount(0);
-  await expect(page.getByRole("cell", { name: "two", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "easy to miss", exact: true })).toBeVisible();
   await expect(page.locator("pre code")).toHaveText("const sample = 1;\n");
   await expect(page.getByText("Update 10", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("A draft while streaming");

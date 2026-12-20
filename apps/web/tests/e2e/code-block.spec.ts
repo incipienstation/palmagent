@@ -23,6 +23,11 @@ test("static code is highlighted, contained and copied exactly", async ({ page }
   await expect(keyword).toBeVisible();
   await expect(frame.locator("pre code")).toHaveText(source);
   await expect(frame.locator("script")).toHaveCount(0);
+  const wrap = frame.getByRole("button", { name: "Wrap lines" });
+  await wrap.click();
+  await expect(wrap).toHaveAttribute("aria-pressed", "true");
+  const code = frame.getByLabel("Code", { exact: true });
+  expect(await code.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await frame.getByRole("button", { name: "Copy code", exact: true }).click();
   await expect(frame.getByRole("button", { name: "Code copied", exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { copiedCode?: string }).copiedCode)).toBe(source);
