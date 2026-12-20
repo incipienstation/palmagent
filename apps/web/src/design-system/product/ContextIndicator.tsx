@@ -60,7 +60,7 @@ export function ContextIndicator({ task, report: received, failed, now, compacti
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <ContextTrigger ref={triggerRef} aria-label="Usage details" aria-describedby={summaryId}>
-          <span id={summaryId} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-xs font-normal text-muted-foreground">
+          <span id={summaryId} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-xs/4 font-normal text-muted-foreground">
             <span className="flex flex-wrap items-center gap-x-2">
               {task.sessionControl?.accountName && <span className="max-w-full truncate" title="Account fixed for this task">
                 {AGENT_NAMES[task.agent]} · {task.sessionControl.accountName}

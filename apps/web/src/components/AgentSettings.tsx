@@ -85,6 +85,17 @@ export function ComposerSettingsMenu({ settings, close }: { settings: AgentSetti
   const korean = usePinkyLanguage() === "ko";
   const { agent, catalog, model, effort, permission } = settings;
   const [page, setPage] = useState<"model" | "permission">();
+  const back = useRef<HTMLButtonElement>(null);
+  const modelLink = useRef<HTMLButtonElement>(null);
+  const permissionLink = useRef<HTMLButtonElement>(null);
+  const focusAfterStep = useRef<"back" | "model" | "permission" | undefined>(undefined);
+  useLayoutEffect(() => {
+    // A keyboard step replaces the focused button. A tap may be keeping the
+    // IME open, in which case focus must stay in the editor.
+    const target = focusAfterStep.current;
+    if (target) ({ back, model: modelLink, permission: permissionLink })[target].current?.focus({ preventScroll: true });
+    focusAfterStep.current = undefined;
+  }, [page]);
   const models = modelChoices(catalog, model);
   const modelName = korean ? "모델" : "Model";
   const permissionName = korean ? "권한" : "Permission";
@@ -109,8 +120,13 @@ export function ComposerSettingsMenu({ settings, close }: { settings: AgentSetti
       // Keep the selected row in this scrollport without moving the document
       // or stealing focus from the editor when the keyboard is up.
       const center = () => {
-        box.scrollTop += chosen.getBoundingClientRect().top - box.getBoundingClientRect().top
-          - (box.clientHeight - chosen.offsetHeight) / 2;
+        const row = chosen.getBoundingClientRect();
+        const previous = chosen.previousElementSibling?.getBoundingClientRect();
+        const height = box.clientHeight;
+        const centered = row.top - Math.max(0, height - row.height) / 2;
+        // On a short screen, avoid showing a description without its label.
+        const top = previous && row.bottom - previous.top <= height ? Math.min(centered, previous.top) : centered;
+        box.scrollTop += top - box.getBoundingClientRect().top;
       };
       center();
       const observer = new ResizeObserver(center);
@@ -121,18 +137,24 @@ export function ComposerSettingsMenu({ settings, close }: { settings: AgentSetti
 
   function detail(target: "model" | "permission", label: string, value: string, disabled = false) {
     return <Button type="button" variant="ghost" className="h-auto min-h-(--pds-control-height) justify-between gap-2 px-3 text-left"
-      disabled={disabled} onClick={() => setPage(target)}>
+      ref={target === "model" ? modelLink : permissionLink} disabled={disabled} onClick={event => {
+        if (!event.detail) focusAfterStep.current = "back";
+        setPage(target);
+      }}>
       {label}<span className="ml-auto truncate font-normal text-muted-foreground" title={value}>{value}</span>
       {!disabled && <ChevronRight />}
     </Button>;
   }
   return <>
-    {page ? <div className="flex shrink-0 items-center gap-2">
-      <BackButton aria-label={korean ? "뒤로" : "Back"} onClick={() => setPage(undefined)} />
-      <span className="font-medium">{title}</span>
+    {page ? <div className="flex shrink-0 items-center">
+      <BackButton ref={back} aria-label={korean ? "뒤로" : "Back"} onClick={event => {
+        if (!event.detail) focusAfterStep.current = page;
+        setPage(undefined);
+      }} />
+      <span className="text-sm font-semibold">{title}</span>
     </div>
       : <span className="px-3 pt-1 text-sm text-muted-foreground">{title}</span>}
-    <div ref={list} key={selected} className="min-h-12 overflow-y-auto overscroll-contain scroll-fade-y">
+    <div ref={list} key={selected} className="pds-menu-step min-h-12 overflow-y-auto overscroll-contain scroll-fade-y">
       <OptionList label={title} selection={{ value, onChange: (next: string) => { change(next); close(); } }}>
         {choices.map((choice: Choice) => <OptionItem key={choice.value} value={choice.value} description={choice.description}
           label={<>{name(choice)}{choice.danger && <span className="text-destructive"> · {korean ? "높은 위험" : "High risk"}</span>}</>} />)}

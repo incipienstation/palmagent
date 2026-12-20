@@ -29,7 +29,7 @@ export function BackExample() {
     open(next);
     requestAnimationFrame(() => (next ? back : entry).current?.focus());
   }
-  return <Example title="Back button" usage="Scroll the list behind the header, then return to Spaces. The previous row receives focus."
+  return <Example title="Back button" usage="Scroll the list and return to Spaces. Only a floating page header gives Back a glass surface. Inside menus and sheets the chevron stays flat."
     code={'<NavigationHeader className="flex items-center gap-2">\n  <BackButton aria-label="Back to Spaces" onClick={goBack} />\n  <HeaderTitle><h2>Website</h2></HeaderTitle>\n</NavigationHeader>\n<PageBody>{rows}</PageBody>'}
     properties={{ "aria-label": "Name the destination.", showLabel: "Keep the label visible for a standalone return action." }}>
     {detail ? <div className="flex h-52 flex-col">

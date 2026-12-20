@@ -76,7 +76,7 @@ function TypeScale() {
   const { typography } = foundationConfig;
   const [ratio, setRatio] = useState(typography.ratio);
   const variables = generateScales({ ...foundationConfig, typography: { ...typography, ratio } });
-  return <Page title="Typography" intro={`Headings grow from a ${typography.base}px base. Line heights snap to the ${foundationConfig.spacing.unit}px grid. Compare size, line height and weight below.`}>
+  return <Page title="Typography" intro={`Headings grow from a ${typography.base}px base. Line heights use two-pixel steps, with extra space for small descriptions. Compare size, line height and weight below.`}>
     <Inline wrap>
       <label className="grid min-w-0 flex-1 gap-1">
         <Text variant="control">Scale ratio · {ratio.toFixed(2)}</Text>
@@ -92,7 +92,7 @@ function TypeScale() {
     </Stack>
     <Scale name="typeStyle" roles={typeStyle}
       hints={{ page: "Page heading", title: "Screen or sheet title", heading: "Section or dialog title",
-        reading: "Long text and settings labels", body: "Default body text", field: "Editable text, larger on touch devices", control: "Button or tab label", detail: "Supporting text or list value",
+        reading: "Long text and settings labels", body: "Default body text", list: "Compact list title", field: "Editable text, larger on touch devices", control: "Button or tab label", detail: "Supporting text or list value",
         caption: "Short category label", note: "Secondary row description", code: "Code or token name" }}
       measure={s => [s.fontSize, s.lineHeight, s.fontWeight].join(" · ")}
       sample={style => <span style={variables as CSSProperties} className={cn("min-w-0 whitespace-pre-wrap", style)}>{text || "Project notes"}</span>} />
@@ -193,7 +193,7 @@ function MotionScale() {
   return <Page title="Motion" intro="Toggle the examples together. Durations follow the device’s reduced motion preference.">
     <Flag label="Preview transition" value={on} change={setOn} />
     <Scale name="motion" roles={motion}
-      hints={{ panel: "Large drawer movement", feedback: "State or color change", slide: "Change of position", reveal: "Menu or dialog appearance" }}
+      hints={{ panel: "Large drawer movement", feedback: "State or color change", slide: "Change of position", reveal: "Page, menu or dialog entry" }}
       measure={s => Math.round(parseFloat(s.transitionDuration) * 1000) + "ms"}
       sample={(style, key) => <div className={cn(style, "h-9 w-24", radius.pill,
         key === "panel" && ["transition-transform bg-primary", on && "translate-x-10"],

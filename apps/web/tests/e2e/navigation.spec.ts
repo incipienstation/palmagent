@@ -251,6 +251,15 @@ test.describe("desktop navigation", () => {
     const search = dock.getByRole("searchbox", { name: "Search sessions" });
     await search.fill("Another session");
     await dock.getByRole("button", { name: "Show more" }).click();
+    const results = dock.getByRole("region", { name: "Results" }).getByRole("button");
+    await search.press("ArrowDown");
+    await expect(results.first()).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(results.last()).toBeFocused();
+    await expect(results.last()).toBeInViewport();
+    await page.keyboard.press("Home");
+    await expect(results.first()).toBeFocused();
+    await expect(message).toHaveValue("Keep this draft");
     const viewport = dock.locator("[data-radix-scroll-area-viewport]").last();
     await viewport.evaluate(el => { el.scrollTop = 500; });
     await expect(dock.getByText("Another session 0", { exact: true })).toBeVisible();

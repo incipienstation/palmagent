@@ -52,7 +52,7 @@ export function DesktopNavigation({ destinations, logo, expanded, toggleRef, set
     title={label} aria-expanded={expanded} onClick={onToggle}><ToggleIcon /></IconButton>;
   return <aside data-pds-density="compact" data-app-navigation aria-label="Space navigation"
     className={cn("group/dock flex h-full shrink-0 bg-card/60 pt-[var(--safe-top)] pb-[var(--safe-bottom)]", panel && "w-(--pds-navigation-width) border-r lg:w-(--pds-navigation-wide)")}>
-    <div className="flex w-(--pds-rail-width) shrink-0 flex-col items-center border-r">
+    <div className="flex w-(--pds-rail-width) shrink-0 flex-col items-center">
       <div className="flex h-14 shrink-0 items-center" title={collapsed ? undefined : "Palmagent"}>{collapsed ? toggle : logo}</div>
       <ScrollArea className="w-full flex-1">
         <Stack asChild align="center" gap="related" className="py-1"><nav aria-label="Main navigation">
@@ -63,7 +63,7 @@ export function DesktopNavigation({ destinations, logo, expanded, toggleRef, set
       <IconButton ref={settingsRef} shape="control" className="my-2" title="Settings" aria-label="Settings"
         onClick={event => onSettings(event.currentTarget)}><Settings /></IconButton>
     </div>
-    {panel && <div className="flex min-w-0 flex-1 flex-col">
+    {panel && <div className="pds-menu-step flex min-w-0 flex-1 flex-col">
       <Inline gap="related" className="h-14 shrink-0 pr-2 pl-4">
         <Text variant="reading" weight="semibold" lines={1} className="flex-1">{title}</Text>
         <HeaderActions>
