@@ -2,6 +2,7 @@ import type { IdentifierGenerator } from "../../../../kernel/identifiers.js";
 import type { MessageAction, MessageQueue, MessageSettings, PendingMessage, SubmitMessage } from "@palmagent/shared";
 import type { QueueOperation, QueueReceipt, RetainedTurns } from "../ports/outbound/retained-turns.js";
 import type { MessageState, StoredMessage } from "../../domain/models.js";
+import { isUploadedFile } from "../attachments/image-input.js";
 import { clearEmptyQueuePause, MessagePolicy } from "../../domain/message-policy.js";
 import type { AttachmentContentStorage } from "../ports/outbound/attachments.js";
 import type { MessageStateRepository } from "../ports/outbound/persistence.js";
@@ -16,6 +17,24 @@ interface Host {
   start(id: string, message: StoredMessage): void;
   steer(id: string, message: StoredMessage): Promise<"delivered" | "rejected" | "unknown">;
   changed(id: string): void;
+}
+
+// Match the persisted JSON fingerprint byte-for-byte without expanding a large
+// Base64 string into a second, potentially two-byte, copy alongside the caption.
+function submissionFingerprint(ids: IdentifierGenerator, req: SubmitMessage): string {
+  if (!req.images?.some(isUploadedFile)) return ids.digest(JSON.stringify(req));
+  const bodies: string[] = [];
+  const images = req.images.map(image => {
+    if (!isUploadedFile(image)) return image;
+    bodies.push(image.data);
+    return { ...image, data: null };
+  });
+  // Attachment data is always a string. Quotes in user text are JSON-escaped.
+  const metadata = JSON.stringify({ ...req, images }).split('"data":null');
+  if (metadata.length !== bodies.length + 1) return ids.digest(JSON.stringify(req));
+  const parts: string[] = [];
+  bodies.forEach((body, index) => parts.push('"data":"', body, '"', metadata[index + 1]));
+  return ids.digest(metadata[0], ...parts);
 }
 
 // One controller owns ordering for both agents. Persist claims synchronously
@@ -97,7 +116,7 @@ export class MessageController {
       policy => policy.deliveryFailed(messageId, status));
   }
   submit(id: string, req: SubmitMessage) {
-    const policy = this.policy(id), fingerprint = this.ids.digest(JSON.stringify(req));
+    const policy = this.policy(id), fingerprint = submissionFingerprint(this.ids, req);
     // A lost HTTP receipt reads the accepted submission, even during maintenance
     // or after ownership changes. It never sends the provider command again.
     if (policy.hasSubmission(req.clientMessageId, fingerprint)) return policy.snapshot();

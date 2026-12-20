@@ -9,7 +9,7 @@ import test from "node:test";
 import { stageImageFile } from "../../src/modules/tasks/adapters/outbound/image-delivery.js";
 import { createAttachmentStorage } from "../../src/composition/attachments.js";
 import { INPUT_FILE_POLICY, INPUT_IMAGE_POLICY, INPUT_VIDEO_POLICY, AttachmentSchema, type InputAttachment } from "@palmagent/shared";
-import { sanitizeImages } from "../../src/modules/tasks/application/attachments/image-input.js";
+import { sanitizeImages, uploadedFile } from "../../src/modules/tasks/application/attachments/image-input.js";
 import { buildClaudeUserMessage } from "../../src/modules/agents/adapters/outbound/claude-messages.js";
 import { codexInput } from "../../src/modules/agents/adapters/outbound/codex-interactive.js";
 import { Db } from "../../src/composition/database.js";
@@ -392,7 +392,12 @@ test("general files preserve names, bytes, queue editing, and retention across r
   const c = new MessageController(f.db, { assertWritable() {}, canStart() { return false; }, settings() { return {}; },
     changed() {}, start() {}, async steer() { return "delivered"; } }, f.storage, new NodeIdentifierGenerator(), { now: Date.now, every: () => () => {} });
   t.after(() => c.close());
-  const message = c.submit("one", { clientMessageId: randomUUID(), mode: "queue", text: "Read files", images: [file, empty], expectedRunId: null }).messages[0];
+  const request = { clientMessageId: randomUUID(), mode: "queue" as const, text: '확인 "data":null', images: [file, empty], expectedRunId: null };
+  const upload = (input: typeof file) => uploadedFile(input.file, Buffer.from(input.data, "base64"), bytes => bytes.toString("base64"));
+  const message = c.submit("one", { ...request, images: sanitizeImages(request.images.map(upload)) }).messages[0];
+  // A legacy retry after an update must match the multipart receipt exactly.
+  assert.deepEqual(c.submit("one", request).messages, [message]);
+  assert.throws(() => c.submit("one", { ...request, images: [upload({ ...file, data: "AA==" }), empty] }), /different content/);
   const refs = message.attachments!;
   assert(refs.every(ref => AttachmentSchema.safeParse(ref).success));
   assert.deepEqual(refs.map(ref => ref.file?.name), ["report.html", "empty.txt"]);

@@ -2,5 +2,6 @@
 export interface IdentifierGenerator {
   next(prefix: string): string;
   uuid(): string;
-  digest(value: string): string;
+  /** Hash consecutive UTF-8 chunks without joining large payloads. */
+  digest(value: string, ...rest: string[]): string;
 }

@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { FILE_MEDIA_TYPE, INPUT_FILE_POLICY, INPUT_IMAGE_POLICY, type InputAttachment } from "@palmagent/shared";
 import { ATTACHMENT_METADATA_FIELD, attachmentPartName } from "@palmagent/shared/http";
 import { ApplicationError } from "../../../../kernel/errors.js";
+import { uploadedFile } from "../../application/attachments/image-input.js";
 import { jsonBody } from "../../../../platform/http/input.js";
 
 /** Decode binary file parts at the HTTP boundary; services retain their input contract. */
@@ -22,7 +23,7 @@ export function attachmentBody<T extends z.ZodType<object>>(schema: T): ReturnTy
     const markers = (raw as { images?: { binary?: unknown }[] }).images;
     if (!input.images || input.images.length > INPUT_IMAGE_POLICY.maxCount) throw invalid();
     const expected = new Set([ATTACHMENT_METADATA_FIELD]);
-    const parts: { image: InputAttachment; blob: Blob }[] = [];
+    const parts: { index: number; file: NonNullable<InputAttachment["file"]>; blob: Blob }[] = [];
     let bytes = 0;
     for (const [index, image] of input.images.entries()) {
       if (markers?.[index]?.binary !== true) {
@@ -36,12 +37,14 @@ export function attachmentBody<T extends z.ZodType<object>>(schema: T): ReturnTy
       const blob = values[0];
       if (blob.size > INPUT_FILE_POLICY.maxBytes) throw new ApplicationError("payload_too_large", "File exceeds attachment limit");
       bytes += Math.ceil(blob.size / 3) * 4;
-      parts.push({ image, blob });
+      parts.push({ index, file: image.file, blob });
     }
     if (!parts.length || [...form.keys()].some(key => !expected.has(key))) throw invalid();
     if (bytes > INPUT_IMAGE_POLICY.maxWireBytes - 100_000) throw new ApplicationError("payload_too_large", "Attachments exceed request limit");
     // Validate the complete batch before allocating encoded service inputs.
-    for (const { image, blob } of parts) image.data = Buffer.from(await blob.arrayBuffer()).toString("base64");
+    for (const { index, file, blob } of parts) {
+      input.images[index] = uploadedFile(file, Buffer.from(await blob.arrayBuffer()), bytes => bytes.toString("base64"));
+    }
     c.req.addValidatedData("json", parsed.data);
     await next();
   };
