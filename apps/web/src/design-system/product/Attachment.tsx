@@ -20,7 +20,7 @@ export function FileAttachment({ name, size, href }: { name: string; size?: numb
   </>;
   return href ? <Button asChild variant="outline" className="h-auto max-w-full py-2">
     <a href={href} download={name} aria-label={`Download ${name}`}>{content}<Download data-icon="inline-end" /></a>
-  </Button> : <span className="inline-flex min-h-16 min-w-0 max-w-[min(15rem,100%)] items-center gap-2 rounded-xl border border-input px-3 text-sm">{content}</span>;
+  </Button> : <span className="inline-flex min-h-16 min-w-0 max-w-60 items-center gap-2 rounded-xl border border-input px-3 text-sm">{content}</span>;
 }
 
 type Preview =

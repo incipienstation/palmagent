@@ -11,7 +11,13 @@ for (const route of ["task/t-idle-rich"]) test(`file-only messages preserve draf
   await page.getByRole("button", { name: "Add attachments" }).click();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("menuitem", { name: "Files", exact: true }).click();
-  await (await chooser).setFiles(file);
+  const longName = "project-archive-with-a-long-name-that-needs-truncating-on-a-phone.zip";
+  await (await chooser).setFiles([{ ...file, name: longName }, file]);
+  const remove = page.getByRole("button", { name: `Remove file ${longName}`, exact: true });
+  // Check before tapping, since Playwright can scroll a clipped control into view.
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  await remove.tap();
+  await expect(remove).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Remove file notes.txt", exact: true })).toBeVisible();
   const path = route.startsWith("new") ? "/api/tasks" : "/api/tasks/t-idle-rich/messages";
   await page.route(`**${path}`, route => route.fulfill({ status: 400, json: { error: "Try again" } }));
