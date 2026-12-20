@@ -346,8 +346,10 @@ Ask for research in any message. **Research an idea** prepares an editable reque
 Spaces. On a quiet project suggestion, **Research this project** prepares a message
 that names the project and asks for a recent source and a small experiment.
 
-Messages go to the chat by default. To quote a message, press and hold its bubble
-or choose **⋯** beside it, then select **Reply**. Check the quote above the input.
+Messages go to the chat by default. To quote a message on a touchscreen, swipe
+its bubble to the right and release when the arrow lights up. Slide back before
+releasing to cancel. You can also press and hold the bubble or choose **⋯**
+beside it, then select **Reply**. Check the quote above the input.
 Sending the reply or selecting **×** returns you to your chat draft. If sending fails,
 the reply and its draft stay together for another attempt.
 
