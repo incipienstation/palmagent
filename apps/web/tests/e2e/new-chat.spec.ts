@@ -614,6 +614,48 @@ test("Pinky keeps one chat and its draft across account changes, search and old 
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
 });
 
+test("Pinky keeps sent bubbles in place while delivery enables message actions", async ({ page }) => {
+  const ts = new Date().setHours(12, 0, 0, 0);
+  await page.clock.setFixedTime(ts);
+  const home = await mockPinkyHome(page);
+  const { taskId } = home;
+  await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+  await page.goto("/#/pinky/" + taskId);
+  await page.waitForFunction(id => (window as unknown as Harness).hasScopedStream(id), taskId);
+  await send(page, taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
+  const editor = page.getByLabel("Message", { exact: true });
+  const bubbles = page.getByRole("group", { name: "Your message" }).locator('[data-slot="bubble"]');
+  const boxes = () => bubbles.evaluateAll(nodes => nodes.map(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return { x, y, width, height };
+  }));
+  let seq = 0;
+  for (const text of ["Hi", "Keep the layout steady while this longer message wraps across lines.\nCheck again."]) {
+    const url = "**/api/pinky/threads/p_home_example/messages";
+    const held = Promise.withResolvers<void>();
+    await page.route(url, async route => {
+      await held.promise;
+      await route.fulfill({ json: { runId: null, paused: false, revision: seq, messages: [] } });
+    }, { times: 1 });
+    await editor.fill(text);
+    const before = await boxes();
+    const [request] = await Promise.all([page.waitForRequest(url), editor.press("Control+Enter")]);
+    const { clientMessageId } = request.postDataJSON();
+    await expect(bubbles.last()).toHaveText(text);
+    const pending = await boxes();
+    await send(page, taskId, { type: "event", event: { taskId, agent: "codex", kind: "status", ts,
+      payload: { subtype: "followup", text, messageId: clientMessageId } } }, ++seq);
+    await expect(page.locator('[data-message-key="' + seq + '"]')).toContainText(text);
+    const received = await boxes();
+    held.resolve();
+    await expect(page.getByRole("button", { name: /^Message actions:/ })).toHaveCount(seq);
+
+    expect(pending.slice(0, -1)).toEqual(before);
+    expect(received).toEqual(pending);
+    expect(await boxes()).toEqual(pending);
+  }
+});
+
 test("Pinky replaces tool activity with the final chat message, including on reopen", async ({ page }) => {
   const taskId = "p_home_example";
   const task = { ...tasks[0], taskId, origin: "pinky", agent: "codex", prompt: "", title: "Pinky", status: "idle" };

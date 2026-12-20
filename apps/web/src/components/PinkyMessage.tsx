@@ -10,6 +10,7 @@ import { Button, IconButton } from "./ui/button";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { toast } from "./ui/toaster";
+import { controlSize } from "@/design-system/tokens/foundations";
 import { cn } from "../lib/utils";
 
 const interactive = "a,button,input,textarea,select,summary,video,[role=button],[contenteditable=true]";
@@ -138,8 +139,8 @@ function PinkyBubble({ target, text, self, children }: {
   </Popover>;
 }
 
-export function PinkyMessage({ self, target, text, parent, children }: {
-  self?: boolean; target?: PinkyReplyTarget; text?: string; parent?: PinkyReplyTarget; children: ReactNode;
+export function PinkyMessage({ self, pending, target, text, parent, children }: {
+  self?: boolean; pending?: boolean; target?: PinkyReplyTarget; text?: string; parent?: PinkyReplyTarget; children: ReactNode;
 }) {
   const chat = useContext(PinkyChatActions);
   const ko = usePinkyLanguage() === "ko";
@@ -154,6 +155,9 @@ export function PinkyMessage({ self, target, text, parent, children }: {
     <div className={cn("group/reply flex max-w-[96%] min-w-0 items-end gap-1 sm:max-w-[89%]", self && "flex-row-reverse")}>
       {target ? <PinkyBubble target={target} text={text} self={self}>{children}</PinkyBubble> :
         <div className={cn(bubbleStyle, !self && "bg-muted px-4 py-2.5")}>{children}</div>}
+      {/* Keep the same line breaks and row height before the menu is available. */}
+      {!chat.insideReplies && (pending || (target && !chat.reply)) &&
+        <span aria-hidden className={cn(controlSize.touch, "shrink-0")} />}
     </div>
     {count > 0 && target && <button type="button" className="rounded px-3 py-1 text-xs text-muted-foreground hover:underline"
       disabled={!chat.openReplies} onClick={event => chat.openReplies?.(target, event.currentTarget)}>{ko ? `답장 ${count}개` : `${count} ${count === 1 ? "reply" : "replies"}`}</button>}
