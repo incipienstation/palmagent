@@ -70,11 +70,8 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   const hasDraft = !!value.trim() || attachments.images.length > 0 || !!skills?.length;
   const compactVoice = voice.active && !hasDraft;
   const cannotSend = voice.active || disabled || busy || sendDisabled || attachments.preparing || !hasDraft;
-  const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || settingsMenu.open || (!compact && menuOpen) || attachments.preparing;
-  const layout = useComposerLayout(textarea, {
-    hasDraft, forceExpanded: needsToolbar,
-    allowInline: compact && !skills?.length && !attachments.images.length,
-  });
+  const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || settingsMenu.open || menuOpen || attachments.preparing;
+  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: needsToolbar });
   const voiceLabel = voice.active
     ? (ko ? "음성 입력 중지" : "Stop voice input")
     : (ko ? "음성 입력 시작" : "Start voice input");

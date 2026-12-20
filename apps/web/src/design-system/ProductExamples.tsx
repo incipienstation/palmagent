@@ -101,7 +101,7 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
   const attached = file && mode !== "Side chat";
   const busy = action === "Sending";
   const hasDraft = !!draft.trim() || attached;
-  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: attached || configure || settingsMenu.open, allowInline: mode === "Pinky" });
+  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: attached || configure || settingsMenu.open });
   const disabled = !hasDraft || busy || action === "Stop";
   const submit = () => {
     if (disabled) return;
@@ -125,7 +125,7 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
         }} expanded={layout.expanded} configure={configure} setConfigure={setConfigure} textarea={textarea} />}
         {(mode === "Pinky" || agent) && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={busy}
           onClick={() => {
-            change([draft, "Check whether a longer message wraps beside the voice and send buttons."].filter(Boolean).join(" "));
+            change([draft, "Check whether a longer message wraps above the voice and send buttons."].filter(Boolean).join(" "));
             textarea.current?.focus();
           }}><Mic /></IconButton>}
         {action === "Stop" ? <ComposerAction stop aria-label="Stop" onClick={stop} /> :
