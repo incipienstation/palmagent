@@ -19,7 +19,7 @@ export function Message(props: MessageProps) {
   const { children, pinky, meta, skills, attachments, photosOnly, landscapePair } = props;
   const tiled = attachments && attachments.length > 1;
   const files = !photosOnly && !!attachments?.length;
-  return <MessageRoot align="end" role="group" aria-label="Your message" className="mb-(--pds-space-section)">
+  return <MessageRoot align="end" role="group" aria-label="Your message" className="mb-(--pds-space-group)">
     <MessageContent className={photosOnly ? "gap-1.5" : undefined}>
       {meta && <MessageHeader>
         <span className={cn(typeStyle.note, "rounded bg-muted px-1.5 py-px text-muted-foreground")}>{meta}</span>
@@ -29,8 +29,8 @@ export function Message(props: MessageProps) {
         : "flex w-full max-w-[min(88%,32rem)] justify-end", landscapePair && "[&>button]:aspect-video")}>
         {attachments}
       </div>}
-      {(children || skills || files) ? <Bubble align="end" variant={pinky ? "default" : "secondary"} className="max-w-[88%] md:max-w-[80%]">
-        <BubbleContent className={cn("pds-bubble whitespace-pre-wrap rounded-(--pds-radius-message) py-2.5 [overflow-wrap:anywhere]", pinky && "py-2")}>
+      {(children || skills || files) ? <Bubble align="end" variant={pinky ? "default" : "muted"} className="max-w-[min(88%,34rem)]">
+        <BubbleContent className={cn("pds-bubble leading-relaxed whitespace-pre-wrap rounded-(--pds-radius-message) py-2.5 [overflow-wrap:anywhere]", pinky && "py-2")}>
           {skills}{children}
           {files && <div className={cn("flex min-w-0 flex-wrap", spacing.compact)}>{attachments}</div>}
         </BubbleContent>

@@ -315,7 +315,7 @@ function HistoryHeader({ context }: { context?: HistoryControls }) {
 const TranscriptScroller = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { context: HistoryControls }>(
   function TranscriptScroller({ context, onScroll, children, ...props }, ref) {
     return <ScrollAreaPrimitive.Viewport asChild>
-      <MessageScrollerViewport {...props} ref={ref} aria-label="Session transcript"
+      <MessageScrollerViewport {...props} ref={ref} data-transcript-viewport="" aria-label="Session transcript"
         preserveScrollOnPrepend={false}
         className="h-full w-full scroll-pb-(--dock-bottom) text-[13px] [overflow-anchor:none]"
         onScroll={(event) => {

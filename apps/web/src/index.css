@@ -217,7 +217,18 @@
 .floating-dock > * { pointer-events: auto; }
 
 .dock-scroll {
-  mask-image: linear-gradient(transparent, black var(--dock-top, 0px), black calc(100% - var(--dock-bottom, 0px)), transparent);
+  --transcript-top: calc(var(--pds-header-height, 0px) + var(--dock-top, 0px));
+  --transcript-bottom: var(--dock-bottom, 0px);
+  /* The toolbar owns its full height, including the gaps between controls.
+     Let text recede sooner under the transparent composer and usage row. */
+  mask-image: linear-gradient(transparent var(--transcript-top),
+    black calc(var(--transcript-top) + var(--pds-space-compact)),
+    black calc(100% - var(--transcript-bottom)),
+    transparent calc(100% - var(--transcript-bottom) * .4));
+}
+.dock-scroll [data-transcript-viewport], .dock-scroll[role="log"] {
+  scroll-padding-top: var(--transcript-top);
+  clip-path: inset(var(--transcript-top) 0 0);
 }
 /* Pages reserve the same measured edge for painting, hit testing, sticky
    headings and keyboard focus. Only clip the viewport, leaving the scrollbar
@@ -265,6 +276,17 @@
 }
 .pds-conversation-dock > * { pointer-events: none; }
 .pds-conversation-dock > * > * { pointer-events: auto; }
+/* Reserve a full queue row when a question and the editor share a short pane.
+   Use the pane height so the keyboard and split layouts get the same rules. */
+.pds-conversation-dock:has([data-pds-question]) > * {
+  gap: var(--pds-space-related);
+}
+.pds-conversation-dock [data-pds-queue] {
+  max-height: clamp(var(--pds-touch), 18cqh, 9rem);
+}
+.pds-conversation-dock:has([data-pds-question]) [data-pds-queue] {
+  max-height: calc(var(--pds-touch) + var(--pds-space-related));
+}
 
 [data-keyboard-open] .composer-thumbnail { width: 3.5rem; height: 3.5rem; }
 @container workspace (height < 26rem) {

@@ -66,7 +66,7 @@ export const CodeBlock = memo(function CodeBlock({ source, language, filename, f
     {lines && cited && cited > lines.length && <p role="status" className="px-4">Line {cited} is past the end of this file ({lines.length} lines).</p>}
     <ScrollArea orientation={isFile ? "both" : "horizontal"} contentClassName={wrap ? "w-full" : "w-max min-w-full"}
       viewportProps={{ tabIndex: 0, "aria-label": isFile ? "File contents" : "Code",
-        className: wrap ? "[&>div]:w-full [&>div]:table-fixed" : undefined }}>
+        className: wrap ? "[&>div]:w-full [&>div]:table-fixed" : "scroll-fade-x" }}>
       <CodeBlockContent tabIndex={-1} wrap={wrap} lineNumbers={numbered} className="overflow-visible">{content}</CodeBlockContent>
     </ScrollArea>
   </CodeBlockRoot>;

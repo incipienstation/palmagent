@@ -45,12 +45,12 @@ export function CodeBlockToolbar({ source, filename, language, wrap, onWrap, dow
     <CodeBlockHeader>
       <CodeBlockTitle title={title}><FileCodeIcon />{title}</CodeBlockTitle>
       <CodeBlockActions>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label="Wrap lines" title="Wrap lines"
-          aria-pressed={wrap} className="aria-pressed:bg-accent aria-pressed:border-indicator aria-pressed:inset-ring aria-pressed:inset-ring-indicator" onClick={onWrap}><WrapTextIcon /></Button>
-        {downloadAction ?? <Button type="button" variant="ghost" size="icon-xs" aria-label="Download code" title="Download code"
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Wrap lines" title="Wrap lines"
+          aria-pressed={wrap} className="aria-pressed:bg-accent aria-pressed:text-accent-foreground" onClick={onWrap}><WrapTextIcon /></Button>
+        {downloadAction ?? <Button type="button" variant="ghost" size="icon-sm" aria-label="Download code" title="Download code"
           onClick={download}><DownloadIcon /></Button>}
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={copied ? "Code copied" : "Copy code"} title="Copy code"
-          onClick={copy}>{copied ? <CheckIcon /> : <CopyIcon />}</Button>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={copied ? "Code copied" : "Copy code"} title={copied ? "Code copied" : "Copy code"}
+          onClick={copy}>{copied ? <CheckIcon className="text-primary" /> : <CopyIcon />}</Button>
         {children}
       </CodeBlockActions>
     </CodeBlockHeader>

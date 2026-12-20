@@ -9,7 +9,7 @@ const codeBlockVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-muted text-foreground ring-1 ring-foreground/5 dark:ring-foreground/10",
+          "bg-muted text-foreground",
         destructive:
           "bg-danger-subtle text-on-danger-subtle ring-1 ring-destructive/15 dark:ring-destructive/20",
       },
@@ -43,7 +43,7 @@ function CodeBlockHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="code-block-header"
       className={cn(
-        "flex min-w-0 shrink-0 items-center gap-2 px-4 pt-4 text-muted-foreground group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pt-3 group-data-[variant=destructive]/code-block:text-destructive *:has-[>[data-slot=code-block-title]]:min-w-0",
+        "flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 pt-2 text-muted-foreground group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pt-3 group-data-[variant=destructive]/code-block:text-destructive *:has-[>[data-slot=code-block-title]]:min-w-0",
         className
       )}
       {...props}
@@ -56,7 +56,7 @@ function CodeBlockTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="code-block-title"
       className={cn(
-        "min-w-0 truncate font-sans text-sm font-medium text-foreground group-data-[size=sm]/code-block:text-xs group-data-[variant=destructive]/code-block:text-destructive [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle [&_svg:not([class*='size-'])]:size-4 group-data-[size=sm]/code-block:[&_svg:not([class*='size-'])]:size-3.5 *:[svg]:me-1.5",
+        "min-w-0 flex-[1_1_6rem] truncate font-sans text-sm font-medium text-muted-foreground group-data-[size=sm]/code-block:text-xs group-data-[variant=destructive]/code-block:text-destructive [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle [&_svg:not([class*='size-'])]:size-4 group-data-[size=sm]/code-block:[&_svg:not([class*='size-'])]:size-3.5 *:[svg]:me-1.5",
         className
       )}
       {...props}
@@ -66,7 +66,7 @@ function CodeBlockTitle({ className, ...props }: React.ComponentProps<"div">) {
 
 function CodeBlockActions({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="code-block-actions"
-    className={cn("-mt-1 ms-auto -me-1.5 flex shrink-0 items-center gap-1 *:data-[slot=button]:text-muted-foreground *:data-[slot=button]:hover:bg-foreground/5", className)} {...props} />
+    className={cn("ms-auto -me-1.5 flex max-w-full flex-wrap items-center justify-end gap-0.5 *:data-[slot=button]:text-muted-foreground *:data-[slot=button]:hover:bg-foreground/5", className)} {...props} />
 }
 
 function CodeBlockContent({

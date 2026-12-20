@@ -21,7 +21,7 @@ export function ActivityTrace({ activity, running: executing, waiting, sourceLog
   const steps = activity.details ? query.data?.pages.flatMap(page => page.steps) ?? [] : (activity.operations ?? []).slice(0, localCount);
   const running = executing && (activity.summary?.running ?? steps.find(step => step.state === "running")?.title);
   const label = activityLabel(activity);
-  return <Trace data-activity className="mb-1">
+  return <Trace data-activity className="mb-2">
     <ActivityRow kind="tool" open={open} onOpenChange={next => onToggle(activity, next)}
       title={running ? `Running: ${running}` : label} summary={label}
       label={running ? `${label} · Running: ${running}` : executing && waiting ? label + " · Working" : label}

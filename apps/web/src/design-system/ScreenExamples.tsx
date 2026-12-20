@@ -24,6 +24,7 @@ import { DetailList } from "./patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
 import { Activity } from "./product/Activity";
 import { Message } from "./product/Message";
+import { ReplyMarkdown } from "./product/ReplyMarkdown";
 import { TaskAccountPicker } from "@/components/TaskAccountPicker";
 import { TaskDestination } from "./product/TaskDestination";
 import { PinkyHeader } from "./product/PinkyHeader";
@@ -255,22 +256,46 @@ export function NewTaskExample() {
   </Screen>;
 }
 
-function Thread({ side }: { side?: boolean }) {
+const replies = ["Table and code", "한국어", "Short reply"] as const;
+type Reply = typeof replies[number];
+
+function searchReview(korean: boolean) {
+  return [
+    korean ? "## 검색 결과를 더 읽기 쉽게 바꿨어요" : "## Mobile search results",
+    korean ? "입력창을 화면 아래에 고정하고, 키보드가 올라와도 **마지막 결과까지** 볼 수 있게 여백을 조절했어요."
+      : "The field stays at the bottom. The **last result** stays in reach when the keyboard opens.",
+    korean ? "| 항목 | 확인 방법 | 결과 |\n| --- | --- | --- |\n| 화면 너비 | `assertViewportLocked` | 통과 |\n| 검색어 | 이전 입력 복원 | 통과 |\n| 키보드 | 마지막 행 선택 | 통과 |"
+      : "| Check | Method | Result |\n| --- | --- | --- |\n| Width | `assertViewportLocked` | Passed |\n| Search | Restore query | Passed |\n| Keyboard | Select last row | Passed |",
+    korean ? "### 직접 확인하는 방법" : "### Try it",
+    korean ? "1. 검색창에 `모바일`을 입력하세요.\n2. 결과를 열고 돌아와 검색어와 스크롤 위치가 그대로인지 확인하세요."
+      : "1. Search for `mobile`.\n2. Open a result and go back. Check the search text and reading position.",
+    korean ? "> 검색어를 지우면 처음 보던 목록으로 돌아갑니다." : "> Clearing the search restores the original list.",
+    korean ? "### 화면 너비 검사" : "### Check the width",
+    korean ? "아래 테스트는 문서 전체가 가로로 밀리는 경우를 찾아냅니다." : "This check catches horizontal overflow of the whole document.",
+    '```ts filename="viewport.spec.ts"\nconst width = await page.evaluate(() => {\n  const root = document.documentElement;\n  return root.scrollWidth - root.clientWidth;\n});\n\nexpect(width).toBeLessThanOrEqual(1);\n```',
+    korean ? "테이블이 긴 경우에는 표 안에서만 좌우로 스크롤할 수 있어요." : "Wide tables scroll inside the reply.",
+  ].join("\n\n");
+}
+
+function Thread({ side, reply = "Short reply" }: { side?: boolean; reply?: Reply }) {
+  const korean = reply === "한국어";
   const [activity, expand] = useState(false);
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
   const viewport = useRef<HTMLDivElement>(null);
   return <ConversationBody>
-    <div ref={viewport} role="log" aria-label={side ? "Side messages" : "Messages"}
+    <div ref={viewport} role="log" lang={korean ? "ko" : "en"} aria-label={side ? "Side messages" : "Messages"}
       className="dock-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-[calc(var(--dock-bottom,0px)+1rem)]">
       {side ? <Message author="assistant">What would you like to check?</Message> : <>
-        <Message author="user">What changed in search?</Message>
+        <Message author="user">{korean ? "모바일 검색에서 바뀐 점이랑 테스트 결과를 정리해줘." : "What changed in search?"}</Message>
         <Activity kind="tool" title="Activity · 1 tool" open={activity} onOpenChange={expand}>
           Checked the search layout at phone and desktop widths.
         </Activity>
-        <Message author="assistant">The search field stays within reach at the bottom of the phone. On desktop it sits above the results.</Message>
-        <Message author="user">Does the last result stay visible?</Message>
-        <Message author="assistant">Yes. The list reserves space for the search field, even with larger text.</Message>
+        {reply === "Short reply" ? <>
+          <Message author="assistant">The search field stays within reach at the bottom of the phone. On desktop it sits above the results.</Message>
+          <Message author="user">Does the last result stay visible?</Message>
+          <Message author="assistant">Yes. The list reserves space for the search field, even with larger text.</Message>
+        </> : <Message author="assistant"><ReplyMarkdown>{searchReview(korean)}</ReplyMarkdown></Message>}
       </>}
       {messages.map((text, index) => <Message key={index} author="user">{text}</Message>)}
     </div>
@@ -284,6 +309,7 @@ function Thread({ side }: { side?: boolean }) {
 }
 
 export function ConversationExample() {
+  const [reply, setReply] = useState<Reply>("Table and code");
   const [open, show] = useState(false);
   const [short, shorten] = useState(false);
   const [inbox, showInbox] = useState(false);
@@ -293,8 +319,11 @@ export function ConversationExample() {
     show(next);
     requestAnimationFrame(() => (next ? close : trigger).current?.focus({ preventScroll: true }));
   };
-  return <Screen title="Conversation" summary="Open side chat and type a draft in each editor. Both panes fit when the workspace has at least 48rem available."
-    short={short} controls={<Flag label="Short viewport" value={short} change={shorten} />}
+  return <Screen title="Conversation" summary="Try a long reply, wrap or copy its code, then open side chat and type a draft in each editor."
+    short={short} controls={<>
+      <Choice label="Reply" options={replies} value={reply} change={setReply} />
+      <Flag label="Short viewport" value={short} change={shorten} />
+    </>}
     code={'<ConversationScreen panel={open ? "chat" : undefined}\n  companion={sideChat}>\n  {header}\n  <ConversationBody>{transcript}{dock}</ConversationBody>\n</ConversationScreen>'}
     properties={{ panel: "Show chat or terminal beside the thread, or alone in a narrow pane.", companion: "Keep both drafts mounted while switching panes.", room: "Use the wider reading column for Pinky." }}>
     {inbox && <DetailScreen header={<AppBar title="Tasks" />}>
@@ -309,7 +338,7 @@ export function ConversationExample() {
         <AppBar title="Review the updated search experience on mobile and desktop" conversation showDesktopTitle onBack={() => { if (open) toggle(false); else showInbox(true); }}>
           <IconButton ref={trigger} aria-label="Side chat" aria-expanded={open} onClick={() => toggle(!open)}><MessagesSquare /></IconButton>
         </AppBar>
-        <Thread />
+        <Thread reply={reply} />
       </ConversationScreen>
     </div>
   </Screen>;

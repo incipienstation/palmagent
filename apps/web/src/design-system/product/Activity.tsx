@@ -12,8 +12,8 @@ export function Activity({ kind, title, label, summary, status, step, open, onOp
   const Icon = kind === "tool" ? Wrench : kind === "reasoning" ? Brain : FileText;
   return <TraceCollapsible open={open} onOpenChange={onOpenChange}>
     <TraceCollapsibleTrigger data-trace-step={step} title={summary ?? title} aria-label={label ?? title}>
-      <TraceLine status={status}>
-        <TraceIcon><Icon /></TraceIcon><TraceTitle className={open ? "whitespace-normal wrap-anywhere font-medium text-foreground" : undefined}>{title}</TraceTitle>
+      <TraceLine status={status} className="gap-1.5">
+        <TraceIcon className="size-3.5"><Icon className="size-3.5" /></TraceIcon><TraceTitle className={open ? "whitespace-normal wrap-anywhere font-medium text-foreground" : "font-medium"}>{title}</TraceTitle>
       </TraceLine>
       {summary && summary !== title && <span className="sr-only">{summary}</span>}
     </TraceCollapsibleTrigger>

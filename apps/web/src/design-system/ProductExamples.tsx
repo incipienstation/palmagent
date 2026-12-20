@@ -7,7 +7,7 @@ import { NavigationList } from "@/components/NavigationSection";
 import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings";
 import type { AgentKind } from "@palmagent/shared";
 import { ComposerAction } from "@/components/ComposerPrimitives";
-import { CodeBlock } from "@/components/CodeBlock";
+import { ReplyMarkdown } from "./product/ReplyMarkdown";
 import { Attachment, DraftAttachment, FileAttachment } from "@/design-system/product/Attachment";
 import { MessageQueue } from "@/design-system/product/MessageQueue";
 import { QuestionCard } from "@/design-system/product/Question";
@@ -175,8 +175,9 @@ export function MessageExample() {
         How should we name the selected page?
       </Message>
       <Message author="assistant" actions={<Button className="self-start" size="sm" variant="ghost" onClick={() => setDraft(true)}>Add to draft</Button>}>
-        Use the visible page title.
-        {code && <CodeBlock language="ts" filename="page.ts" source={'const title = selectedPage.title.trim() || "Untitled page";'} />}
+        <ReplyMarkdown>{code
+          ? 'Use the visible page title.\n\n```ts filename="page.ts"\nconst title = selectedPage.title.trim() || "Untitled page";\n```'
+          : "Use the visible page title."}</ReplyMarkdown>
       </Message>
       {draft && <Message author="user" meta="Draft">Use the visible page title.</Message>}
     </div>
@@ -189,14 +190,18 @@ export function DockExample() {
   const [draft, change] = useState("");
   const [error, setError] = useState(false);
   const [question, ask] = useState(false);
-  const [queuedVisible, showQueue] = useState(true);
+  const [messages, setMessages] = useState([queued]);
+  const remove = (message: PendingMessage) => setMessages(items => items.filter(item => item.id !== message.id));
   const [replying, reply] = useState(false);
   const [result, setResult] = useState("");
   return <Example title="Conversation dock" usage="Questions reserve space in the layout. The queue stays above context. A reply temporarily replaces the queue while the draft stays mounted."
     controls={<>
       <Flag label="Retry notice" value={error} change={setError} />
       <Flag label="Question" value={question} change={ask} />
-      <Flag label="Queued message" value={queuedVisible} change={showQueue} />
+      <Flag label="Queued message" value={messages.length > 0} change={on => setMessages(on ? [queued] : [])} />
+      {messages.length > 0 && <Flag label="Multiple messages" value={messages.length > 1} change={on => setMessages(on
+        ? [queued, { ...queued, id: "split", text: "Check the desktop split view" }, { ...queued, id: "report", text: "Summarize results" }]
+        : messages.slice(0, 1))} />}
       <Flag label="Pinky reply" value={replying} change={reply} />
     </>}
     code={'<ConversationDock floating={!question} feedback={notice}\n  interaction={question} queue={queue} context={usage} reply={reply}>\n  {composer}\n</ConversationDock>'}
@@ -211,10 +216,10 @@ export function DockExample() {
         interaction={question && <QuestionCard docked checkpointKey="preview" busy={false}
           questions={[{ question: "Choose a screen", options: [{ label: "Tasks" }, { label: "Spaces" }] }]}
           onSubmit={(answers, skip) => { ask(false); setResult(skip ? "Skipped" : answers[0].selected.join(", ")); }} />}
-        queue={queuedVisible && <MessageQueue queue={{ messages: [queued], runId: null, paused: false, revision: 1 }}
+        queue={<MessageQueue queue={{ messages, runId: null, paused: false, revision: 1 }}
           disabled={false} resumeDisabled={false} onResume={() => {}}
-          onDelete={() => showQueue(false)} onSend={message => { showQueue(false); setResult(message.text); }}
-          onEdit={message => { showQueue(false); change([draft, message.text].filter(Boolean).join("\n")); }} />}
+          onDelete={remove} onSend={message => { remove(message); setResult(message.text); }}
+          onEdit={message => { remove(message); change([draft, message.text].filter(Boolean).join("\n")); }} />}
         context={!replying && <ContextExample />}
         reply={replying && <div className="flex min-w-0 items-center gap-2 px-2">
           <span className="min-w-0 flex-1 truncate text-sm">Which screens should we review?</span>

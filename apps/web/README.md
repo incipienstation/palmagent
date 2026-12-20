@@ -410,7 +410,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.10 catalog
+## PDS 0.11 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -645,7 +645,8 @@ and a desktop window with the secondary list both open and closed.
 Lists and forms use the measured toolbar edge for visibility, touch and keyboard
 focus. On desktop this includes the search field. A short fade softens the edge
 of a flat list or form. A grouped list keeps the heading opaque. Conversation
-text may pass behind the glass controls and fades above the composer.
+text fades at the measured edge of the header and beneath the floating dock.
+The gaps between the header controls do not expose transcript actions.
 
 - In [Collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
   switch between Tasks and Spaces, scroll past a row, then tap the space between
@@ -657,8 +658,16 @@ text may pass behind the glass controls and fades above the composer.
   The editor keeps its selection. The caret, scrollbar and Send button stay
   separate. The short preview models the available height above a keyboard.
 - In [Conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation),
-  open side chat with a draft in progress. A crowded dock scrolls from its
-  bottom edge so earlier notices remain reachable above the editor.
+  compare **Table and code** with **한국어**. Try a 320px phone at 125% text
+  and a desktop with side chat open. Check the same reply in both themes.
+  Identifiers stay intact inside tables. A wide table scrolls horizontally
+  while a vertical swipe still reads the thread. Wrap a code block and copy it
+  to check that the original line breaks survive. Switch panes with a draft
+  in each editor and check both selections.
+- In [Conversation dock](https://pds.palmagent.dev/?path=/story/pds-product--conversation-dock),
+  turn on **Question** and **Multiple messages**. Review the queue while
+  typing. A crowded dock scrolls from its bottom edge so earlier notices
+  remain reachable above the editor.
 
 ### Product components
 
@@ -690,8 +699,10 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   and the editor. A reply replaces the queue until dismissed or sent.
   Keep approvals with the relevant transcript item. Measure the transparent
   floating dock for scroll clearance. Keep blocking interactions in page flow.
-- Use `Message` for author layout, attachments and actions. Resolve media
-  and supply rendered text or code from the caller. Pass resolved URLs to
+- Use `Message` for author layout, attachments and actions. `ReplyMarkdown`
+  supplies the shared reading layout for headings, lists, quotations, tables
+  and code. The product's `Markdown` adds navigation and interactive file,
+  diagram and image previews. Resolve media in the caller. Pass resolved URLs to
   `Attachment`. Give draft files a name and size, and offer an explicit
   download action once the file is stored. Keep image previews compact in
   drafts so the user can still read the conversation while composing.
