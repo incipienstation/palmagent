@@ -35,16 +35,21 @@ import { DetailScreen } from "./screens/DetailScreen";
 import { ConversationBody, ConversationScreen, Workspace } from "./screens/Workspace";
 import { useDesktop } from "./screens/responsive";
 
-function Screen({ title, summary, children, controls, short, ...reference }: ComponentProps<typeof Reference> & {
-  title: string; summary: string; children: ReactNode; controls?: ReactNode; short?: boolean;
+function Screen({ title, summary, children, controls, keyboardPreview, ...reference }: ComponentProps<typeof Reference> & {
+  title: string; summary: string; children: ReactNode; controls?: ReactNode; keyboardPreview?: boolean;
 }) {
+  const [keyboard, setKeyboard] = useState(false);
   return <Preview title={title} screen>
     <p className="max-w-2xl text-sm text-muted-foreground">{summary}</p>
     <NavigationGestureProvider>
       <TooltipProvider>
-        {controls && <section aria-label="Preview controls" className="flex flex-wrap items-center gap-x-5 gap-y-2">{controls}</section>}
+        {(controls || keyboardPreview) && <section aria-label="Preview controls" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {controls}
+          {keyboardPreview && <Flag label="Keyboard open" value={keyboard} change={setKeyboard} />}
+        </section>}
         <div className="relative isolate -mx-4 overflow-hidden border-y bg-background sm:mx-0 sm:rounded-2xl sm:border"
-          style={{ height: short ? "min(65dvh, 372px)" : "min(72dvh, 40rem)" }}>
+          data-keyboard-open={keyboard ? "" : undefined}
+          style={{ height: keyboard ? "min(65dvh, 372px)" : "min(72dvh, 40rem)" }}>
           {children}
         </div>
       </TooltipProvider>
@@ -147,7 +152,7 @@ export function CollectionExample() {
   const results = spaces.filter(space => matches(space.name));
   const label = grouped ? "Search tasks" : "Search Spaces";
   const retry = () => fail(false);
-  return <Screen title="Collection" summary="Scroll a long list, pin a task or search Spaces. Try a failed refresh while reading an existing result."
+  return <Screen title="Collection" keyboardPreview summary="Scroll a long list, pin a task or search Spaces. Try a failed refresh while reading an existing result."
     controls={<>
       <Choice label="List" options={["Tasks", "Spaces"]} value={list} change={next => { setList(next); search(""); select(""); }} />
       <Flag label="Refresh error" value={error} change={fail} />
@@ -225,10 +230,8 @@ export function NewTaskExample() {
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
   const starting = !messages.length;
-  const [short, shorten] = useState(false);
   return <Screen title="New task" summary="Attach an image and type a draft. Tap the model while editing to change effort. Tap outside or press Enter to dismiss it safely."
-    short={short} controls={<>
-      <Flag label="Short viewport" value={short} change={shorten} />
+    keyboardPreview controls={<>
       <Button variant="outline" disabled={!!draft} onClick={() => edit("긴 문장을 작성하면서 이미지를 첨부하고 설정을 바꿔 보세요. 마지막 줄이 잘 보이나요?\n".repeat(5).trim())}>Fill sample draft</Button>
     </>}
     code={'<ConversationBody starting={starting}>\n  {transcript}\n  <ConversationDock floating={!starting} context={starting && destination}>\n    {composer}\n  </ConversationDock>\n</ConversationBody>'}
@@ -336,7 +339,6 @@ export function ConversationExample() {
   const [session, switchSession] = useState<typeof sessions[number]>("Search");
   const [reply, setReply] = useState<Reply>("Table and code");
   const [open, show] = useState(false);
-  const [short, shorten] = useState(false);
   const [inbox, showInbox] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -345,10 +347,9 @@ export function ConversationExample() {
     requestAnimationFrame(() => (next ? close : trigger).current?.focus({ preventScroll: true }));
   };
   return <Screen title="Conversation" summary="Jump to a message, expand a table or code block, then switch sessions with a draft in each editor."
-    short={short} controls={<>
+    keyboardPreview controls={<>
       <Choice label="Session" options={sessions} value={session} change={switchSession} />
       <Choice label="Reply" options={replies} value={reply} change={setReply} />
-      <Flag label="Short viewport" value={short} change={shorten} />
     </>}
     code={'<ConversationScreen panel={open ? "chat" : undefined}\n  companion={sideChat}>\n  {header}\n  <ConversationBody>{transcript}{dock}</ConversationBody>\n</ConversationScreen>'}
     properties={{ panel: "Show chat or terminal beside the thread, or alone in a narrow pane.", companion: "Keep both drafts mounted while switching panes.", room: "Use the wider reading column for Pinky." }}>

@@ -288,6 +288,15 @@
   max-height: calc(var(--pds-touch) + var(--pds-space-related));
 }
 
+/* The visual viewport already ends at the keyboard. Leave one inset beyond
+   the focus outline, inside the measured dock, without adding the home inset. */
+[data-keyboard-open] :is(.pds-conversation-dock, .pds-search-dock) {
+  padding-block-end: var(--pds-keyboard-padding);
+}
+[data-keyboard-open] :is([data-slot="input"], [data-slot="textarea"]) {
+  scroll-margin-block-end: var(--pds-keyboard-padding);
+}
+
 [data-keyboard-open] .composer-thumbnail { width: 3.5rem; height: 3.5rem; }
 @container workspace (height < 26rem) {
   .pds-navigation-floating { padding-block: calc(var(--safe-top) + 6px) 6px; }

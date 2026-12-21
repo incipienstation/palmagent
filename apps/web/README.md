@@ -650,12 +650,18 @@ of a flat list or form. A grouped list keeps the heading opaque. Conversation
 text fades at the measured edge of the header and beneath the floating dock.
 The gaps between the header controls do not expose transcript actions.
 
+In Collection, New task and Conversation, **Keyboard open** simulates the visible
+area above a software keyboard. The bottom composer and mobile search field
+reserve one standard inset below the focus outline. This space is part of the
+measured dock, so the last message or result stays reachable. With a physical
+keyboard, focusing an input preserves the usual navigation and safe area.
+
 - In [Collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
   switch between Tasks and Spaces, scroll past a row, then tap the space between
   header controls. The previous row must stay hidden and inactive. Check the
   scrollbar and use **Refresh error** to try recovery with existing results.
 - In [New task](https://pds.palmagent.dev/?path=/story/pds-screens--new-task),
-  enable **Short viewport**, fill the sample draft and attach the sample image.
+  enable **Keyboard open**, fill the sample draft and attach the sample image.
   Check the destination and account, then change the model while editing.
   The editor keeps its selection. The caret, scrollbar and Send button stay
   separate. The short preview models the available height above a keyboard.

@@ -1,5 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
-import { assertViewportLocked } from "./_helpers";
+import { assertViewportLocked, expectKeyboardClearance } from "./_helpers";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
 
@@ -56,6 +56,7 @@ for (const layout of [false, true]) test(`keyboard dismissal blurs and preserves
   await viewport(480);
   await expect(tabs).toBeHidden();
   await expect(input).toBeFocused();
+  await expectKeyboardClearance(composer);
   await viewport(780); // Android Back can leave the textarea focused natively.
   await expect(tabs).toBeVisible();
   await expect(input).not.toBeFocused();
