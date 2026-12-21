@@ -43,5 +43,5 @@ open. [#823](https://github.com/incipienstation/palmagent/pull/823) added the au
 
 ## References
 
-- Implementation PRs: [#787](https://github.com/incipienstation/palmagent/pull/787), [#823](https://github.com/incipienstation/palmagent/pull/823)
+- Implementation PRs: [#787](https://github.com/incipienstation/palmagent/pull/787), [#823](https://github.com/incipienstation/palmagent/pull/823), [#1100](https://github.com/incipienstation/palmagent/pull/1100)
 - Tests: [Record consistency and lifecycle checks](../../scripts/tests/decisions.test.mjs)
