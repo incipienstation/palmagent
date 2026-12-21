@@ -1,9 +1,9 @@
-# 0010. Let the Pinky agent choose how to deliver a reply
+# 0010. Pinky’s original same-run delivery and recovery
 
 - Date: 2026-12-15
 - Status: Proposed
 - Implementation: Implemented
-- Review question: Withdraw the original same-run proposal now that Brain delegates new work, or retain a narrower recovery rule?
+- Review question: Should we withdraw the same-run proposal or narrow it to the recovery of promises already made?
 
 ## Question and constraints
 
@@ -13,17 +13,15 @@ a follow-up, and keep that promise through a compatible application update?
 
 ## Decision
 
-Palmagent owns the Pinky instructions, tools, conversation history, and follow-up delivery.
-The selected provider interprets the request. It can answer directly or invoke
-`begin_background_work` with its own message, then continue the assignment in the same run.
+The original proposal let the active provider answer directly or call `begin_background_work`
+with its own acknowledgment and continue in the same run. Palmagent owned the instructions,
+tools, history and delivery. The run occupied the conversation until it settled.
 
-On managed installations, the execution host starts the provider and its Pinky tool process from
-the release that admitted the run. The tool commits its decision to the execution journal before
-returning to the model. The journal and the execution process survive application replacement.
-The conversation owner reads the journal in order, saves the acknowledgment with a stable run
-receipt, and publishes the outcome when the execution settles. Existing stored promises still
-use their original receipts. Development sessions with an in-process provider use the local
-conversation owner to record the same decision.
+For an independent execution, the release that admitted the run starts the provider and its
+[Pinky tool](../../apps/server/src/bootstrap/pinky-agent.ts). Before returning to the model,
+the tool commits a receipt and a `pinky_background` event together in the
+[execution journal](../../apps/server/src/modules/agents/adapters/outbound/execution-store.ts).
+An in-process provider used the local conversation owner directly.
 
 ## Options and rationale
 
@@ -40,13 +38,23 @@ requirements from a compatible application replacement.
 
 ## Follow-up
 
-[#1003](https://github.com/incipienstation/palmagent/pull/1003) moved new turns to
-[ADR 0011](0011-pinky-brain.md). The same-run delivery path describes previously admitted work. Both
-records remain proposals, so this is a follow-up without formal supersession.
+Since [#1003](https://github.com/incipienstation/palmagent/pull/1003), [every new chat turn](../../apps/server/src/modules/tasks/domain/pinky-harness.ts)
+uses [Brain](0011-pinky-brain.md), including turns from older clients in existing rooms.
+Brain has no `begin_background_work` tool. A provider failure cannot activate the old path.
+
+A compatible update can still [reattach](../../apps/server/src/modules/tasks/application/use-cases/task-execution.ts)
+to an earlier execution. The [conversation owner](../../apps/server/src/modules/tasks/application/use-cases/task-service.ts)
+deduplicates the acknowledgment using `pinky-note:working:<runId>`. It keeps the original
+answer or posts a failed or unconfirmed outcome. Recovery never submits that work to the new queue.
+Check for outstanding executions and receipts before removing this compatibility path.
+
+Both records remain Proposed. A maintainer can [withdraw this proposal](README.md#decision-status)
+or narrow its scope. Formal supersession requires two accepted decisions.
 
 ## References
 
-- Implementation PRs: [#991](https://github.com/incipienstation/palmagent/pull/991)
-- Tests: [Model-selected background work, offline journaling and recovery](../../apps/server/tests/integration/http.test.ts)
+- Implementation PRs: [#991](https://github.com/incipienstation/palmagent/pull/991), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
+- Tests: [Same-run acknowledgment, offline journal replay and lost execution handling](../../apps/server/tests/integration/http.test.ts)
+- [Earlier timer-based acknowledgment](https://github.com/incipienstation/palmagent/pull/989)
 - [Pinky conversation ownership](0005-separate-assistant-conversations.md)
 - [Task owner and view lifecycle](../TASK_RUNTIME.md)

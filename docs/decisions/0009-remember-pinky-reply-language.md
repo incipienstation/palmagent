@@ -3,7 +3,7 @@
 - Date: 2026-12-15
 - Status: Proposed
 - Implementation: Implemented
-- Review question: Keep one explicit reply-language preference across chats and coding accounts?
+- Review question: Should a general reply preference follow the user across devices, rooms and accounts until changed or cleared?
 
 ## Question and constraints
 
@@ -11,26 +11,42 @@ How can a user express a usual reply language once and still request a translati
 
 ## Decision
 
-The assistant conversation store owns one optional reply-language preference across rooms and provider accounts. An active Pinky turn may remember, replace or forget it on the strength of a request from its current user message. A newer correction takes precedence over an older turn that finishes late. Store the language tag and source ordering. The quoted evidence already belongs to the conversation.
+Store one optional reply language in [Pinky storage](../../apps/server/src/composition/pinky.ts)
+for the main chat and earlier rooms, across devices and provider accounts. For a general
+request, Brain calls `remember_reply_language` with a language tag or a reset and an exact
+quote. The [conversation owner](../../apps/server/src/modules/tasks/application/use-cases/task-service.ts)
+checks the active run, source key and quote against the current user message.
+
+The [store](../../apps/server/src/modules/tasks/adapters/outbound/sqlite-tasks.ts)
+orders writes by message timestamp, room and key. A reset keeps that ordering with an
+empty preference so a late retry cannot restore an older language.
 
 ## Options and rationale
 
-A room menu required a separate interaction. Inferring the preference from every message would also change the default during translation or bilingual work. The provider interprets the scope in conversation. A dedicated tool persists a general preference and confirms the write. A scoped request only affects the requested output.
+A room menu required a separate interaction. Inferring the preference from every message
+would change the default during translation or bilingual work. Brain must distinguish a
+general preference from a one-off request. The quote check verifies the source of the
+words. Interpreting their scope still depends on the model.
 
 ## Consequences
 
-Each turn receives the current preference even after a provider switch. With no saved preference, Pinky follows the language of the conversation. An upgrade carries the previous effective language forward once. Older versions stored browser detection and manual selection in the same field. Fresh installations and explicit resets start with empty reply-language memory. Built-in notices can still use the existing browser fallback. Device locale controls interface text independently.
+[Brain](0011-pinky-brain.md) receives the current preference on each new turn and
+prioritizes the current request. A [delegated job](../../apps/server/src/composition/pinky-workers.ts)
+keeps the language captured with its input. With no preference, Pinky follows the
+conversation. Device locale controls the interface independently. Built-in notices can
+use the Korean or English browser fallback.
 
 ## Follow-up
 
-[ADR 0011](0011-pinky-brain.md) passes the preference to Brain. The one-chat flow in
-[#1069](https://github.com/incipienstation/palmagent/pull/1069) retains earlier conversation
-history. The [language controls](../USER-GUIDE.md#pinky-experimental) distinguish a one-answer
-request from changing the default.
+[#979](https://github.com/incipienstation/palmagent/pull/979) shared a single field for browser detection and manual selection.
+The [migration](../../apps/server/src/platform/sqlite/migrations/schema.ts) copied that
+effective value once, so the initial value may have come from the browser. Fresh installs
+start with empty memory. The [legacy settings endpoint](../../apps/server/src/composition/http-app.ts)
+can still save a preference for older clients. [One main chat](0005-separate-assistant-conversations.md)
+preserves the shared preference.
 
 ## References
 
-- Implementation PRs: [#984](https://github.com/incipienstation/palmagent/pull/984), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
-- Tests: [Language corrections, stale retries and reset across rooms](../../apps/server/tests/integration/http.test.ts)
-- [Assistant conversation ownership](0005-separate-assistant-conversations.md)
+- Implementation PRs: [#984](https://github.com/incipienstation/palmagent/pull/984), [#997](https://github.com/incipienstation/palmagent/pull/997), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
+- Tests: [Quote checks, stale retries, resets and legacy fallback](../../apps/server/tests/integration/http.test.ts), [Localized controls after an English reply](../../apps/web/tests/e2e/pinky-language.spec.ts)
 - [Pinky in the user guide](../USER-GUIDE.md#pinky-experimental)

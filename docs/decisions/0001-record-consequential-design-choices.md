@@ -3,7 +3,7 @@
 - Date: 2026-11-28
 - Status: Proposed
 - Implementation: Implemented
-- Review question: Should the indexed pilot become the standing rule for consequential choices?
+- Review question: Should we keep indexed ADRs and track design approval separately from implementation?
 
 ## Question and constraints
 
@@ -14,7 +14,11 @@ the trade-off.
 ## Decision
 
 We propose indexing short, numbered records for choices whose trade-offs a future maintainer
-will need. A proposed record gives an open question a stable home during planning, as the
+will need. Keep the proposal, alternatives and rationale in the record. Track delivery with
+implementation PRs and tests. Change the decision status only with the evidence required by
+the [lifecycle rules](README.md#decision-status).
+
+A proposed record gives an open question a stable home during planning, as the
 [CLI and plugin compatibility discussion](https://github.com/incipienstation/palmagent/issues/481)
 illustrates. When a guide already explains the reasoning, the record can point to it.
 
@@ -37,11 +41,21 @@ material that would be easier to maintain in a guide.
 
 The [proposal](https://github.com/incipienstation/palmagent/issues/786) closed when the pilot
 landed. [#787](https://github.com/incipienstation/palmagent/pull/787) explicitly left adoption
-open. [#823](https://github.com/incipienstation/palmagent/pull/823) added the authoring skill.
+open. [#823](https://github.com/incipienstation/palmagent/pull/823) added the [authoring skill](../../.harness/skills/adr/SKILL.md).
 [ADR 0002](0002-select-a-provider-account-at-task-start.md) and
 [ADR 0003](0003-start-with-manual-provider-account-selection.md) exercised explicit acceptance.
+
+[#1100](https://github.com/incipienstation/palmagent/pull/1100) connected planning, verification and shipping to the
+[PR template](../../.github/pull_request_template.md), [CI](../../.github/workflows/ci.yml)
+and [weekly audit](README.md#weekly-audit). CI checks the form of confirmations.
+Maintainers still verify who agreed to which decision.
+
+The follow-up request on 2026-12-21 covered the ten proposals open at that merge
+(0001 and 0004–0012). It called for checking the records against the implementation
+and left design approval open. The evidence update preserves human review dates.
 
 ## References
 
 - Implementation PRs: [#787](https://github.com/incipienstation/palmagent/pull/787), [#823](https://github.com/incipienstation/palmagent/pull/823), [#1100](https://github.com/incipienstation/palmagent/pull/1100)
-- Tests: [Record consistency and lifecycle checks](../../scripts/tests/decisions.test.mjs)
+- Tests: [Index, transitions, approval evidence and review age](../../scripts/tests/decisions.test.mjs), [Documentation and PR template scope](../../scripts/tests/ci-scope.test.mjs)
+- [Record validation](../../scripts/lib/decisions.mjs) and [audit output](../../scripts/check-decisions.mjs)
