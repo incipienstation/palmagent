@@ -16,6 +16,8 @@ export interface ExecutionRecord {
   args: ExecutionStart; state: "queued" | "starting" | "running" | "finished" | "lost";
   pid: number | null; identity: string | null; question: string | null; lastSeq: number;
 }
+const descriptor = (args: ExecutionStart) => JSON.stringify({ ...args, prompt: "", images: undefined });
+
 interface Stored extends Omit<ExecutionRecord, "args"> { args: string }
 export interface CommandRecord { id: string; execution: string; body: ExecutionCommand; result: ExecutionCommandResult }
 
@@ -136,13 +138,20 @@ export class ExecutionStore {
   }
   pendingLaunches(): ExecutionRecord[] {
     return (this.db.prepare("SELECT id FROM executions WHERE state='starting' AND pid IS NULL ORDER BY rowid").all() as { id: string }[])
-      .map(({ id }) => this.get(id));
+      .map(({ id }) => this.get(id, false));
+  }
+  private ensureLaunchInputs() {
+    // Reopening an older database for observation must not require a schema write.
+    this.db.exec("CREATE TABLE IF NOT EXISTS launch_inputs (execution TEXT PRIMARY KEY, body TEXT NOT NULL)");
   }
   reserve(input: ExecutionStart, release: string, node: string, skills?: SkillSelection[], executionId?: string, ephemeral = false): ExecutionRecord {
     const args = ExecutionStartSchema.parse(input);
     if (ephemeral && (args.agent !== "codex" || args.resumeId || args.operation)) throw new Error("Temporary execution requires a fresh Codex turn");
     const selected = SelectedSkillsSchema.parse(skills);
     const body = JSON.stringify(args);
+    // The cursor and admission state change before the worker claims the turn.
+    // Keep file bodies out of those SQLite row rewrites from the first event.
+    const compact = args.images?.some(image => image.file) ? descriptor(args) : undefined;
     const reserved = this.db.transaction(() => {
       const live = this.db.prepare("SELECT id FROM executions WHERE taskId=? AND state IN ('queued','starting','running')").pluck().get(args.taskId) as string | undefined;
       if (live) {
@@ -153,7 +162,11 @@ export class ExecutionStore {
       const id = executionId === undefined ? randomUUID() : ExecutionIdSchema.parse(executionId);
       const ownerKey = createHash("sha256").update(JSON.stringify([args.agent, args.providerHome ?? "", args.resumeId ?? id])).digest("hex");
       this.db.prepare("INSERT INTO executions(id,taskId,protocol,release,node,args,state,ownerKey,createdAt) VALUES (?,?,?,?,?,?,'queued',?,?)")
-        .run(id, args.taskId, EXECUTION_PROTOCOL, release, node, body, ownerKey, Date.now());
+        .run(id, args.taskId, EXECUTION_PROTOCOL, release, node, compact ?? body, ownerKey, Date.now());
+      if (compact) {
+        this.ensureLaunchInputs();
+        this.db.prepare("INSERT INTO launch_inputs VALUES (?,?)").run(id, body);
+      }
       // Keep optional inputs outside the strict v1 argument object. Older web
       // packages can still read retained executions during a rollback.
       if (ephemeral) this.db.prepare("INSERT INTO ephemeral_executions VALUES (?)").run(id);
@@ -161,7 +174,8 @@ export class ExecutionStore {
       this.append(id, { taskId: args.taskId, kind: "status", payload: { subtype: "execution_queued" } });
       return id;
     }).immediate();
-    return this.get(reserved);
+    // The validated input is already in memory, including on an identical retry.
+    return compact ? { ...this.get(reserved, false), args } : this.get(reserved);
   }
   setCapacity(capacity: number) {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new Error("Invalid execution capacity");
@@ -191,18 +205,15 @@ export class ExecutionStore {
   claim(id: string, input = this.get(id).args): boolean {
     const identity = processIdentity(process.pid);
     if (!identity) throw new Error("Cannot establish execution host identity");
-    // Keep the complete v1 input until the retained worker has loaded it.
-    // After claim no client can launch this execution again. Keep a valid
-    // reattachment descriptor in the progress row for older web clients.
-    const compact = input.images?.length || input.prompt.length > 64 * 1024
-      ? JSON.stringify({ ...input, prompt: "", images: undefined }) : undefined;
+    const compact = input.images?.length || input.prompt.length > 64 * 1024 ? descriptor(input) : undefined;
     return this.db.transaction(() => {
       if (compact) {
-        // Create lazily so reopening an older database never needs a schema write.
-        this.db.exec("CREATE TABLE IF NOT EXISTS launch_inputs (execution TEXT PRIMARY KEY, body TEXT NOT NULL)");
-        const saved = this.db.prepare(`INSERT INTO launch_inputs SELECT id,args FROM executions
-          WHERE id=? AND state='starting' AND pid IS NULL`).run(id);
-        if (!saved.changes) return false;
+        // Older reservations and inline media still have the full v1 input.
+        // A file reservation already has its immutable input, even on retry.
+        this.ensureLaunchInputs();
+        this.db.prepare(`INSERT INTO launch_inputs SELECT id,args FROM executions
+          WHERE id=? AND state='starting' AND pid IS NULL
+          AND NOT EXISTS (SELECT 1 FROM launch_inputs WHERE execution=executions.id)`).run(id);
       }
       return this.db.prepare(`UPDATE executions SET state='running',pid=?,identity=?,args=coalesce(?,args)
         WHERE id=? AND state='starting' AND pid IS NULL`)

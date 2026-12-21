@@ -1,5 +1,5 @@
 import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
-import { attachmentFetch, snapshotRequest } from "./attachment-request";
+import { attachmentFetch, snapshotRequest, type UploadProgress } from "./attachment-request";
 import type { CreateTerminalRequest } from "@palmagent/shared/terminals";
 import { cacheSession, invalidateClientReads, type ClientReadScope } from "./query-lifecycle";
 import { hc } from "hono/client";
@@ -30,9 +30,9 @@ interface ApiLifecycle {
   onUnauthorized(): void;
 }
 
-export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...args) => fetch(...args)) {
+export function createApi(lifecycle: ApiLifecycle, fetcher?: typeof fetch) {
   const { observeServerVersion, beginBrowserWork, onUnauthorized } = lifecycle;
-  const client = hc<AppType>("/", { fetch: (input: RequestInfo | URL, init?: RequestInit) => fetcher(input, { ...init, cache: "no-store" }), headers: () => ({ "x-palmagent-version": lifecycle.version() }) }).api;
+  const client = hc<AppType>("/", { fetch: (input: RequestInfo | URL, init?: RequestInit) => (fetcher ?? fetch)(input, { ...init, cache: "no-store" }), headers: () => ({ "x-palmagent-version": lifecycle.version() }) }).api;
   const conversation = (id: string) => id.startsWith("p_") ? client.pinky.threads[":id"] : client.tasks[":id"];
   const routines = client.routines[":id"];
   // hc substitutes path parameters verbatim; preserve the previous URL encoding.
@@ -44,7 +44,7 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
   // Hono owns paths, query encoding, bodies, and response types. Keep the product's
   // auth/update lifecycle around the typed call, including response consumption.
   type AdmissionReceipt = { state: "accepted"; requestId?: string };
-  async function request<T>(send: (signal?: AbortSignal) => Promise<JsonResponse<T>>, opts?: {
+  async function request<T>(send: (signal?: AbortSignal, progress?: UploadProgress) => Promise<JsonResponse<T>>, opts?: {
     write?: boolean; authProbe?: boolean; sessionChange?: boolean; invalidates?: readonly ClientReadScope[];
     messageScope?: string; onAccepted?(): void; images?: readonly InputAttachment[];
   }): Promise<Exclude<T, AdmissionReceipt>> {
@@ -54,9 +54,9 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
     // Keep a pending sign-out on its current screen. Retire the session only
     // when the auth write succeeds (or a 401 confirms it is already invalid).
     const generation = cacheSession();
-    const load = async (signal?: AbortSignal) => {
+    const load = async (signal?: AbortSignal, progress?: UploadProgress) => {
       if (generation !== cacheSession()) throw new ApiError(401, "Session changed. Please try again.");
-      const res = await send(signal);
+      const res = await send(signal, progress);
       if (generation !== cacheSession()) throw new ApiError(401, "Session changed. Please try again.");
       observeServerVersion(res.headers.get("x-palmagent-version"));
       if (!res.ok) {
@@ -111,8 +111,8 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
   };
   const write = <T>(send: () => Promise<JsonResponse<T>>, authProbe = false, sessionChange = false, invalidates: readonly ClientReadScope[] = []) =>
     request(send, { write: true, authProbe, sessionChange, invalidates });
-  const attachmentOptions = (input: object) => {
-    const upload = attachmentFetch(input, fetcher);
+  const attachmentOptions = (input: object, progress?: UploadProgress) => {
+    const upload = attachmentFetch(input, fetcher, progress);
     return upload ? { fetch: upload } : {};
   };
   const requestOptions = (signal?: AbortSignal) => signal ? { init: { signal } } : undefined;
@@ -156,11 +156,11 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
     submitMessage: (id: string, input: SubmitMessage) => {
       const json = snapshotRequest(input);
       let accepted = false;
-      return request<MessageQueue | AdmissionReceipt>(signal => accepted
+      return request<MessageQueue | AdmissionReceipt>((signal, progress) => accepted
         ? conversation(id).messages[":messageId"].receipt.$get({ param: { ...idParam(id), messageId: json.clientMessageId } }, requestOptions(signal))
         : conversation(id).messages.$post({ param: idParam(id), json }, {
         headers: { [MESSAGE_PROTOCOL_HEADER]: MESSAGE_PROTOCOL_VERSION, prefer: "respond-async" }, init: { signal },
-        ...attachmentOptions(json),
+        ...attachmentOptions(json, progress),
       }), { write: true, messageScope: id, images: json.images, onAccepted: () => { accepted = true; } });
     },
     messageAction: (id: string, messageId: string, json: MessageAction) => write(() => conversation(id).messages[":messageId"].$post({ param: { ...idParam(id), messageId: encodeURIComponent(messageId) }, json }, attachmentOptions(json))),
@@ -232,7 +232,7 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
       const json = snapshotRequest(input.origin === "pinky" && input.repoId === PINKY_WORKSPACE_ID ? { ...input, repoId: undefined } : input);
       // Legacy callers without an idempotency key must never be replayed.
       let attempted = false, accepted = false;
-      return (json.clientRequestId ? request<{ task: TaskState } | AdmissionReceipt>(async signal => {
+      return (json.clientRequestId ? request<{ task: TaskState } | AdmissionReceipt>(async (signal, progress) => {
         if (accepted) return collection["creation-receipts"][":id"].$get({ param: idParam(json.clientRequestId!) }, requestOptions(signal));
         if (attempted && !json.pinkyReminder) {
           const found = await conversation(threadId).$get({ param: idParam(threadId) }, requestOptions(signal));
@@ -242,7 +242,7 @@ export function createApi(lifecycle: ApiLifecycle, fetcher: typeof fetch = (...a
         attempted = true;
         return collection.$post({ json }, {
           headers: { [MESSAGE_PROTOCOL_HEADER]: MESSAGE_PROTOCOL_VERSION, prefer: "respond-async" }, init: { signal },
-          ...attachmentOptions(json),
+          ...attachmentOptions(json, progress),
         });
       }, { write: true, messageScope: input.origin === "pinky" ? "pinky" : "dispatch", images: json.images, onAccepted: () => { accepted = true; } }) : write<{ task: TaskState } | AdmissionReceipt>(() => collection.$post({ json }, attachmentOptions(json)))).then(r => r.task);
     },

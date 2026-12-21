@@ -112,7 +112,7 @@ test("a slow attachment send can be stopped before any retry and restores its dr
     name: "archive.zip", mimeType: "application/zip", buffer: Buffer.from("fixture"),
   });
   await page.getByRole("button", { name: "Send now", exact: true }).click();
-  await expect(page.getByText("Sending attachments…", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Uploading \d+%$|^Confirming send…$/)).toBeVisible();
   await expect.poll(() => calls).toBe(1);
   await page.getByRole("button", { name: "Stop sending", exact: true }).click();
   await expect(input).toHaveValue("Keep this archive");

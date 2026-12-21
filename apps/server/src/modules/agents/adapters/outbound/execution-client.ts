@@ -80,10 +80,18 @@ class ExecutionHandle implements RunHandle {
   private complete!: () => void;
   private waiters = new Map<string, { resolve: (result: "delivered" | "rejected" | "unknown") => void; timer: NodeJS.Timeout }>();
   readonly done = new Promise<void>((resolve) => { this.complete = resolve; });
-  constructor(private readonly store: ExecutionStore, private readonly record: ExecutionRecord, private readonly emit: Emit) {}
+  // The control handle outlives launch. Retain no file bodies or prompt here.
+  private readonly id: string;
+  private readonly agent: AgentKind;
+  private readonly supportsSkills: boolean;
+  constructor(private readonly store: ExecutionStore, record: ExecutionRecord, private readonly emit: Emit) {
+    this.id = record.id;
+    this.agent = record.args.agent;
+    this.supportsSkills = record.skills !== undefined;
+  }
   reconcile() {
     if (this.ended) return;
-    let current = this.store.progress(this.record.id);
+    let current = this.store.progress(this.id);
     if (current.state === "running" && current.pid && current.identity && processIdentity(current.pid) !== current.identity) {
       this.store.append(current.id, { taskId: current.taskId, kind: "status", payload: { subtype: "process_exit", code: -1 } });
       this.store.finish(current.id, true);
@@ -106,7 +114,7 @@ class ExecutionHandle implements RunHandle {
   }
   private command(body: ExecutionCommand, id: string = randomUUID()): ExecutionCommandResult {
     if (this.ended) return "rejected";
-    return this.store.enqueue(this.record.id, id, body);
+    return this.store.enqueue(this.id, id, body);
   }
   private async deliveredCommand(body: ExecutionCommand, id: string): Promise<"delivered" | "rejected" | "unknown"> {
     const result = this.command(body, id);
@@ -119,18 +127,18 @@ class ExecutionHandle implements RunHandle {
   send = (text: string, images: StartArgs["images"], messageId: string, skills?: StartArgs["skills"]) => {
     // Runs retained from older packages do not carry this capability marker.
     // Their command parser would silently discard a newly added skills field.
-    if (skills?.length && this.record.skills === undefined) return Promise.resolve("rejected" as const);
+    if (skills?.length && !this.supportsSkills) return Promise.resolve("rejected" as const);
     return this.deliveredCommand({ kind: "send", text, images, messageId, skills }, messageId);
   };
-  steer = (text: string, images?: StartArgs["images"]) => this.record.args.agent === "claude" && this.command({ kind: "steer", text, images }) !== "rejected";
-  interrupt = () => this.record.args.agent !== "codex" && this.command({ kind: "interrupt" }) !== "rejected";
+  steer = (text: string, images?: StartArgs["images"]) => this.agent === "claude" && this.command({ kind: "steer", text, images }) !== "rejected";
+  interrupt = () => this.agent !== "codex" && this.command({ kind: "interrupt" }) !== "rejected";
   approve = (decision: string, scope?: string, requestId?: string) => this.command({ kind: "approve", decision, scope, requestId }) !== "rejected";
   confirmApproval = async (decision: "approve" | "deny", requestId: string) =>
     await this.deliveredCommand({ kind: "approve", decision, requestId }, randomUUID()) === "delivered";
   answer: RunHandle["answer"] = async (answer) =>
     await this.deliveredCommand({ kind: "answer", answer }, `answer:${answer.requestId}:${randomUUID()}`) === "delivered";
   cancel = () => {
-    if (!this.store.cancelBeforeStart(this.record.id)) this.command({ kind: "cancel" });
+    if (!this.store.cancelBeforeStart(this.id)) this.command({ kind: "cancel" });
   };
   close() {
     this.ended = true;
