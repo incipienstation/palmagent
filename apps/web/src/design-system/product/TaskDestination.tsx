@@ -13,7 +13,7 @@ type SpaceChoice = {
 
 export function TaskDestination({ space, children }: { space: SpaceChoice | false; children: ReactNode }) {
   const menu = useComposerMenu();
-  return <div className="@container/destination flex max-w-full min-w-0 items-center justify-center gap-2">
+  return <div className="@container/destination flex w-full max-w-full min-w-0 items-center justify-center gap-2">
     {space && <Select value={space.value} disabled={space.disabled} onValueChange={space.onChange}>
       <SelectTrigger {...menu.trigger} variant="toolbar" aria-label="Space" aria-description={space.isolated ? "Isolated worktree" : undefined}
         className="w-auto min-w-0 max-w-1/2 shrink justify-start rounded-full bg-muted px-3 font-medium hover:bg-secondary @max-[18rem]/destination:px-2">

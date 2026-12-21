@@ -93,12 +93,12 @@ export function IndicatorExample() {
   </Example>;
 }
 
-const samples: PendingMessage[] = ["Review mobile search", "Check keyboard navigation"].map(text => ({
+export const sampleQueue: PendingMessage[] = ["Review mobile search", "Check keyboard navigation"].map(text => ({
   id: text, version: 1, mode: "queue", status: "queued", text,
 }));
 
 export function QueueExample() {
-  const [messages, setMessages] = useState(samples);
+  const [messages, setMessages] = useState(sampleQueue);
   const [paused, pause] = useState(false);
   const [edit, setEdit] = useState<PendingMessage>();
   const [result, setResult] = useState("");
@@ -113,10 +113,10 @@ export function QueueExample() {
     {delivery === "Queued" ? messages.length ? <MessageQueue queue={{ messages, revision: 1, paused, runId: null }}
       disabled={!!edit} resumeDisabled={false} onResume={() => pause(false)}
       onDelete={remove} onEdit={setEdit} onSend={message => { remove(message); setResult("Sent " + message.text); }} />
-      : <Button variant="outline" onClick={() => { setMessages(samples); setResult(""); }}>Reset queue</Button>
-      : <MessageDelivery message={{ ...samples[0], status: delivery === "Rejected" ? "rejected" : "unknown" }}
+      : <Button variant="outline" onClick={() => { setMessages(sampleQueue); setResult(""); }}>Reset queue</Button>
+      : <MessageDelivery message={{ ...sampleQueue[0], status: delivery === "Rejected" ? "rejected" : "unknown" }}
           paused={false} disabled={false} resumeDisabled onResume={() => pause(false)}
-          onDelete={message => { setDelivery("Queued"); setMessages(samples); setEdit(message); }}
+          onDelete={message => { setDelivery("Queued"); setMessages(sampleQueue); setEdit(message); }}
           recovery={{ check: () => setDelivery("Rejected"), retry: () => { setResult("Retried delivery"); setDelivery("Queued"); } }} />}
     {edit && <>
       <Textarea aria-label="Edit prompt" value={edit.text} onChange={event => setEdit({ ...edit, text: event.target.value })} />

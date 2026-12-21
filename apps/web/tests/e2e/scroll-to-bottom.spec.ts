@@ -57,6 +57,35 @@ test("returning to latest preserves the draft and resumes streaming follow", asy
   }).toBe(true);
 });
 
+test("the latest reply stays readable with an attachment and queued prompts above the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await longConversation(page);
+  const editor = page.getByRole("textbox", { name: "Message", exact: true });
+  const draft = "좁은 화면에서도 마지막 답변과 입력 중인 문장이 보여야 합니다.\n".repeat(5);
+  await page.getByLabel("Attach photos", { exact: true }).setInputFiles("public/icon-192.png");
+  await expect(page.getByAltText("attachment 1")).toBeVisible();
+  await editor.fill(draft);
+  const messages = ["First", "Second"].map((text, i) => ({ id: String(i), version: 1, mode: "queue", status: "queued", text }));
+  await send(page, "t-idle-rich", { type: "tasks", tasks: [{ ...tasks.find(t => t.taskId === "t-idle-rich"),
+    messageQueue: { revision: 2, paused: false, runId: null, messages } }] });
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport, "height", { configurable: true, value: 435 });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  });
+  const queue = page.getByRole("button", { name: /Queue · 2/ });
+  await expect(queue).toHaveAttribute("aria-expanded", "false");
+  await expectBottom(page);
+  await expect.poll(async () => {
+    const header = (await page.locator("header").first().boundingBox())!;
+    const reply = (await page.getByText("Reading a long conversation", { exact: true }).last().boundingBox())!;
+    return reply.y >= header.y + header.height && reply.y + reply.height <= (await queue.boundingBox())!.y;
+  }).toBe(true);
+  await expect(editor).toBeFocused();
+  await queue.tap();
+  await expect(page.getByRole("button", { name: "Actions for queued message 2" })).toBeVisible();
+  await expect(editor).toHaveValue(draft);
+});
+
 test("switching mobile tabs resumes the conversation draft and reading position", async ({ page }) => {
   await longConversation(page);
   const input = page.getByRole("textbox", { name: "Message", exact: true });

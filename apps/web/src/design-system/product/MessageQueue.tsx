@@ -1,8 +1,9 @@
 import { Alert } from "@/components/ui/alert";
-import { Ellipsis, List } from "lucide-react";
+import { ChevronDown, ChevronUp, Ellipsis, List } from "lucide-react";
 import { Pending } from "@/components/ui/spinner";
 import { SkillChips } from "@/components/SkillChips";
-import { useState } from "react";
+import { CompactQueue } from "./ConversationDock";
+import { useContext, useState } from "react";
 import { messageCaption, type MessageQueue as Queue, type PendingMessage } from "@palmagent/shared";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button, IconButton } from "@/components/ui/button";
@@ -52,13 +53,17 @@ export function MessageQueue({ queue, disabled, resumeDisabled, pending, onEdit,
   queue: Queue; disabled: boolean; resumeDisabled: boolean; pending?: { id?: string; label: string }; onEdit: (m: PendingMessage) => void; onSend: (m: PendingMessage) => void;
   onDelete: (m: PendingMessage) => void; onResume: () => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
+  const compact = useContext(CompactQueue);
+  const [preference, setExpanded] = useState<boolean>();
+  const expanded = preference ?? !compact;
   if (!queue.messages.length) return null;
   const showHeader = queue.paused || queue.messages.length > 1;
-  return <section aria-label="Message queue" className="flex flex-col gap-1">
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+  return <section aria-label="Message queue" className={cn("ml-auto flex min-w-0 max-w-full flex-col gap-1", (!showHeader || expanded) && "w-full")}>
     {showHeader && <div className="flex w-fit max-w-full flex-wrap items-center justify-end gap-1 self-end rounded-2xl bg-background">
-      <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        {queue.paused ? "Queue paused" : "Queue"} · {queue.messages.length}
+      <Button variant="ghost" size="sm" shape="pill" aria-expanded={expanded}
+        onMouseDown={event => event.preventDefault()} onClick={() => setExpanded(!expanded)}>
+        <List />{queue.paused ? "Queue paused" : "Queue"} · {queue.messages.length}<Chevron />
       </Button>
       {queue.paused && <Button variant="ghost" size="sm" disabled={disabled || resumeDisabled} onClick={onResume}>Resume queue</Button>}
     </div>}
