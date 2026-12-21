@@ -38,7 +38,12 @@ test("launch reconciliation reads only candidates and retries uncertain launches
   }
   const running = store.reserve(request("running"), "/opt/releases/one", process.execPath);
   store.admit(1); store.claim(running.id);
-  const starting = store.reserve(request("starting"), "/opt/releases/one", process.execPath);
+  const input = { ...request("starting"), messageId: "with-file", images: [
+    { mediaType: "application/octet-stream", data: "AGFiYw==", file: { name: "notes.bin" } },
+  ] };
+  const starting = store.reserve(input, "/opt/releases/one", process.execPath);
+  assert.deepEqual(starting.args, input);
+  assert.equal(store.get(starting.id, false).args.images, undefined, "admission updates only a small descriptor");
   store.admit(2);
   store.reserve(request("queued"), "/opt/releases/one", process.execPath);
   // A reopened client must recover an existing reservation, not just newly admitted rows.
@@ -51,6 +56,7 @@ test("launch reconciliation reads only candidates and retries uncertain launches
   const pending = new Promise<void>(resolve => { resolveLaunch = resolve; });
   const launch = (record: ReturnType<ExecutionStore["get"]>) => {
     assert.equal(record.id, starting.id);
+    assert.equal(record.args.images, undefined, "launch polling never hydrates file bytes");
     attempts++;
     if (attempts === 1) throw new Error("Uncertain launch");
     return pending;
@@ -67,7 +73,10 @@ test("launch reconciliation reads only candidates and retries uncertain launches
   assert.equal(attempts, 2, "an in-flight launch is not repeated after the retry delay");
   assert.deepEqual(reads.mock.calls.map(call => call.arguments[0]), Array(4).fill(starting.id),
     "retained history, queued and running executions are not decoded");
-  store.claim(starting.id);
+  const worker = store.get(starting.id);
+  assert.deepEqual(worker.args, input);
+  assert(store.claim(starting.id, worker.args));
+  assert.deepEqual(store.get(starting.id).args, input, "claim preserves the full input for duplicate checks");
   resolveLaunch(); await pending; await Promise.resolve();
   admitExecutions(client, 2, launch);
   assert.equal(attempts, 2, "claimed executions stop being launch candidates");

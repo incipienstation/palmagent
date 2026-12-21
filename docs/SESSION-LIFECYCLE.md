@@ -133,11 +133,13 @@ provider commands are never resent because receipt persistence was delayed.
 Permanent errors or an exhausted retry window stop the host with an explicit
 storage failure, leaving uncertain delivery for reconciliation.
 
-The retained worker loads its complete input before claiming an execution. At claim,
-the same transaction moves attachment-bearing or large launch arguments into
-`launch_inputs` in the execution database. The execution row keeps a compatible
-descriptor for reattachment. Updating the event cursor no longer rewrites the input.
-Earlier workers continue using their own release and the original row format.
+When a turn includes a general file, the reservation transaction saves its full
+input in `launch_inputs` in the execution database. The execution row holds a
+compact descriptor so queue updates and launch polling avoid copying the file.
+The retained worker loads the full input before claiming the execution. For older
+reservations, inline media and large prompts, the claim transaction moves any
+remaining large input out of the execution row. Earlier workers keep their own
+release and original row format.
 
 The API skips unchanged control writes at turn completion. If the database writer
 is busy, the API owner atomically stages the latest stop and steering state in a
