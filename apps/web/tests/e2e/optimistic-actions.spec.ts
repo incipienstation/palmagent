@@ -161,7 +161,7 @@ test("sending a queued message moves it immediately and restores its position on
     await delayed.wait; await route.fulfill({ status: 409, json: { error: "The active run changed" } });
   });
   await queueMenu(page, message.text);
-  await page.getByRole("button", { name: "Send now", exact: true }).last().click();
+  await page.getByRole("button", { name: "Steer instead", exact: true }).click();
   await expect(page.getByRole("status", { name: "Pending message" })).toContainText(message.text);
   await expect(page.getByRole("button", { name: "Queued message 1: Following turn" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Queued message / })).toHaveCount(1);
@@ -224,7 +224,7 @@ for (const action of ["delete", "send"] as const) test(`queued ${action} is imme
   const delayed = gate();
   await page.route(`**/api/tasks/t-run/messages/${message.id}`, async route => { await delayed.wait; await route.fulfill({ status: 409, json: { error: "Message already delivered" } }); });
   await queueMenu(page, message.text);
-  await page.getByRole("button", { name: action === "delete" ? "Remove from queue" : "Send now", exact: true }).last().click();
+  await page.getByRole("button", { name: action === "delete" ? "Cancel message" : "Steer instead", exact: true }).click();
   if (action === "delete") await expect(page.getByRole("button", { name: /Queued message 1:/ })).toBeHidden();
   else {
     await expect(page.getByRole("button", { name: /Queued message 1:/ })).toBeHidden();
@@ -245,7 +245,7 @@ for (const save of [true, false]) test(`queue edit ${save ? "save" : "release"} 
     task.messageQueue.revision++;
     await route.fulfill({ json: task.messageQueue });
   });
-  await queueMenu(page, message.text); await page.getByRole("button", { name: "Edit prompt", exact: true }).click();
+  await queueMenu(page, message.text); await page.getByRole("button", { name: "Edit message", exact: true }).click();
   await expect(page.getByRole("textbox")).toHaveValue(message.text);
   await page.getByRole("textbox").fill("Edited pending text");
   await page.getByRole("button", { name: save ? "Save queued message" : "Cancel editing", exact: true }).click();

@@ -1,9 +1,9 @@
-# 0006. Allow manual provider changes in Pinky conversations
+# 0006. Switch Pinky coding accounts between turns
 
 - Date: 2026-12-06
 - Status: Proposed
 - Implementation: Implemented
-- Review question: Approve between-turn switches with bounded history while admitted jobs retain their account?
+- Review question: Should a coding account change affect future turns while queued and running jobs keep their original profile?
 
 ## Question and constraints
 
@@ -12,9 +12,17 @@ its reminders and its place in history? Each provider owns its native session an
 
 ## Decision
 
-Offer an explicit account change between turns within the same Pinky thread. Start a fresh native
-session in the selected profile on the next message. Carry over a bounded excerpt of recent
-visible user and assistant text. Describe this transfer at the point of selection.
+Allow an explicit change of coding provider or account in the same Pinky room. Check the
+previous account and [wait for the chat turn and message queue to settle](../../packages/shared/src/task.ts).
+[Save the new binding](../../apps/server/src/modules/tasks/application/use-cases/task-service.ts)
+and clear the room's reference to the old native session. A provider change also resets
+the model, effort and permissions to that provider's defaults.
+
+Explain the context transfer in the picker. A new turn carries up to 12 recent visible
+messages, each limited to 1,600 characters of text, plus
+[quote references](../../apps/server/src/modules/tasks/domain/pinky-handoff.ts).
+Brain follows the chat account by default. An explicit local Brain login on the
+device stays independent of the coding account.
 
 ## Options and rationale
 
@@ -24,21 +32,24 @@ identity in Palmagent allows the next provider to start independently.
 
 ## Consequences
 
-The full conversation stays available in Pinky. A switch requires a settled turn and message
-queue so earlier submissions reach their intended account. Ordinary Tasks follow their existing
-account selection policy. Revisit the size of the excerpt if longer conversations routinely
-lose relevant context.
+The chat, reminders and draft stay in place. A delegated job may still be running or
+waiting for review when the user switches. Its saved coding profile and permissions
+continue to apply. The next provider can receive prior conversation text. Explicit
+quotes and [on-demand recall](0005-separate-assistant-conversations.md) can add context
+beyond the recent excerpt. Revisit the disclosure if that scope expands.
 
 ## Follow-up
 
-[ADR 0007](0007-pinky-codex-history.md) describes temporary sessions. Under
-[ADR 0011](0011-pinky-brain.md), Brain can have its own login. Switching the coding account affects
-future work. [ADR 0012](0012-pinky-worker-decisions.md) keeps earlier decisions with their
-admitted job.
+The original switch started a fresh native session. [ADR 0007](0007-pinky-codex-history.md)
+and [ADR 0011](0011-pinky-brain.md) now separate inference from coding work.
+[ADR 0012](0012-pinky-worker-decisions.md) binds pending requests to the job.
+The accepted [Task pinning](0002-select-a-provider-account-at-task-start.md) and
+[initial selection](0003-start-with-manual-provider-account-selection.md) rules still
+apply to ordinary Tasks.
 
 ## References
 
-- Implementation PRs: [#915](https://github.com/incipienstation/palmagent/pull/915), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
-- Tests: [Stale selections, active turns and profile changes](../../apps/server/tests/integration/http.test.ts), [Switching accounts with a draft](../../apps/web/tests/e2e/new-chat.spec.ts)
-- [Provider accounts for ordinary Tasks](0002-select-a-provider-account-at-task-start.md)
-- [Pinky conversation history](0005-separate-assistant-conversations.md)
+- Implementation PRs: [#915](https://github.com/incipienstation/palmagent/pull/915), [#997](https://github.com/incipienstation/palmagent/pull/997), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
+- Tests: [Stale selections, profile changes and distinct Brain and worker accounts](../../apps/server/tests/integration/http.test.ts), [Switching accounts with a draft](../../apps/web/tests/e2e/new-chat.spec.ts)
+- [Worker inputs saved at delegation](../../apps/server/src/composition/pinky-brain.ts)
+- [Pinky account controls](../USER-GUIDE.md#pinky-experimental)

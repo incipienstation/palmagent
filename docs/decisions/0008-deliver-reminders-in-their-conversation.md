@@ -1,9 +1,9 @@
-# 0008. Deliver reminders in their conversation
+# 0008. Keep Pinky reminders with their source message or chat
 
 - Date: 2026-12-15
 - Status: Proposed
 - Implementation: Implemented
-- Review question: Retain one due time per source message alongside an independent chat reminder?
+- Review question: Should each message have one due time alongside a separate reminder for the whole chat?
 
 ## Question and constraints
 
@@ -13,20 +13,25 @@ can change between scheduling and delivery.
 
 ## Decision
 
-Let the conversation store own a reminder's due time and its source message. Scheduling
-another reminder for the same message changes its due time. Separate messages can be
-scheduled independently. Keep existing conversation-wide reminders as their own subject.
+Let the [conversation store](../../apps/server/src/modules/tasks/adapters/outbound/sqlite-tasks.ts)
+own a reminder's due time and source message. Rescheduling the same message changes its
+due time. Other message reminders and the chat-wide reminder stay independent.
 
-Give Pinky a scheduling tool scoped to the active conversation turn. After a user supplies
-the subject and time, the agent calls the tool with the current user message as its source.
-The conversation store commits the reminder and a receipt together. Pinky confirms the saved
-time after the tool returns. Replaying the same call returns its receipt even after delivery
-or cancellation. Use the requesting device’s time zone and push subscription when available.
+For a conversational request, [Brain](0011-pinky-brain.md) can ask for a missing detail,
+then call `schedule_reminder` with the current user message as the source. The
+[conversation owner](../../apps/server/src/modules/tasks/application/use-cases/task-service.ts)
+checks the active turn, requires a future time and validates the offset against the
+supplied or device time zone. It saves the reminder and receipt together before
+confirming. During that turn an identical retry returns the receipt, even if the
+reminder has fired. A conflicting retry fails.
 
-When a reminder comes due, write an assistant message to the conversation and use its
-saved quote to connect it to the original exchange. Use a stable delivery identifier so
-a restart between writing the message and acknowledging the timer can safely retry.
-Device push is a secondary alert for a device subscribed at scheduling time.
+Explicit commands and reminder controls go directly to the scheduler. Commands carry a
+client message ID so replay after delivery cannot schedule the same request again.
+
+When due, post to the original open room and quote the source for a message reminder.
+The delivery key includes the due time and, when present, the source key. A restart
+between posting and acknowledging the timer can safely retry. A device subscribed at
+scheduling time can also receive a push alert.
 
 ## Options and rationale
 
@@ -44,14 +49,13 @@ users need several independent due times for the same source message.
 
 ## Follow-up
 
-[ADR 0011](0011-pinky-brain.md) routes conversational scheduling through Brain. Explicit
-scheduling commands and timer delivery stay with the scheduler.
-[#1069](https://github.com/incipienstation/palmagent/pull/1069) preserves access to earlier
-conversations.
+[#982](https://github.com/incipienstation/palmagent/pull/982) exposed scheduling to the active agent.
+[#1003](https://github.com/incipienstation/palmagent/pull/1003) moved conversational requests to Brain. The server still [checks both stores for due reminders](../../apps/server/src/composition/server-runtime.ts)
+after the [one-chat change](0005-separate-assistant-conversations.md). Pausing project
+check-ins leaves reminder delivery active.
 
 ## References
 
-- Implementation PRs: [#976](https://github.com/incipienstation/palmagent/pull/976), [#982](https://github.com/incipienstation/palmagent/pull/982), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
-- Tests: [Independent reminders, retries and scheduling after clarification](../../apps/server/tests/integration/http.test.ts), [Brain and explicit commands](../../apps/web/tests/e2e/pinky-reminder-command.spec.ts)
-- [Pinky conversation history](0005-separate-assistant-conversations.md)
+- Implementation PRs: [#913](https://github.com/incipienstation/palmagent/pull/913), [#976](https://github.com/incipienstation/palmagent/pull/976), [#982](https://github.com/incipienstation/palmagent/pull/982), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
+- Tests: [Independent reminders, retries and scheduling after clarification](../../apps/server/tests/integration/http.test.ts), [Conversational requests and explicit commands](../../apps/web/tests/e2e/pinky-reminder-command.spec.ts), [Clearing a message reminder while retaining the chat reminder](../../apps/web/tests/e2e/pinky-reminders.spec.ts)
 - [Pinky in the user guide](../USER-GUIDE.md#pinky-experimental)

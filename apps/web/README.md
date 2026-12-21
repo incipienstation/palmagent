@@ -881,10 +881,10 @@ appears once at the conversation end while sending or waiting for the agent to
 produce output. It hides during reply output and while waiting for your answer
 or approval. New tool or reasoning activity can show it again; usage updates,
 late message metadata, and pauses between text chunks cannot. Activity summaries
-remain available separately from this waiting state. Queue lists only waiting turns;
-Send now moves a queued message into the conversation immediately and restores
-its queue position if the action fails. Unconfirmed or rejected delivery keeps
-recovery controls beside the affected message.
+remain available separately from this waiting state. Queue lists only waiting turns.
+**Steer instead** (or **Send now** when idle) moves a queued message into the
+conversation immediately and restores its queue position if the action fails.
+Unconfirmed or rejected delivery keeps recovery controls beside the affected message.
 Holding a queued message opens the same [queue actions](../../docs/MESSAGES.md#queue-and-editing)
 as its **…** menu. Editing uses the composer while preserving the ordinary text
 and attachment draft.
