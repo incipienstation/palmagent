@@ -9,6 +9,11 @@ Authorized implementation includes squash merge into `develop`, updating local `
 safe task cleanup. Honor draft, PR-only, merge-hold, and retention requests. `main` merges,
 merge-policy changes, and repository visibility changes use [release](../release/SKILL.md).
 
+Use the [PR template](../../../.github/pull_request_template.md) even when supplying a body
+from the CLI. Link affected ADRs, conflicts, implementation and test evidence, or state why
+no decision record applies. Once a PR number exists, add any missing implementation link to
+the record before queueing if possible. Verify subsequent commits as usual.
+
 Preserve intended author and committer identities. Push the verified commit and open a PR
 using the [queue's branch requirements](../../../docs/CI.md#merging-into-develop), including
 for managed worktrees. Once the task is ready to merge, local-only verification is complete, and
@@ -27,6 +32,11 @@ Follow the returned Actions run if interrupted. A conflict or changed head requi
 of the affected changes before a new request. Confirm the merged PR head and merge commit.
 If the queue updated the task branch, fetch the PR head ref and fast-forward the clean
 task worktree to the confirmed merged PR head before running cleanup.
+
+After merge, reconcile the actual merge commit, tests and delivered scope with the linked
+records. Report any missing evidence, unresolved decision or changed assumption with the PR
+link. Use [adr](../adr/SKILL.md) for a scoped follow-up when needed. Keep approval and review
+dates tied to explicit maintainer evidence.
 
 Ordinary delivery ends with merge and cleanup; CI/CD handles Preview. Load Release or check a host
 only when publication intervention or host verification is requested.

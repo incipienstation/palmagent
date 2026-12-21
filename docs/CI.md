@@ -12,8 +12,10 @@ gated by the required `validate` job:
 
 - **Entry (`scope` + overlapping `pwa`):** `scope` classifies the complete PR diff via
   [`scripts/ci-scope.mjs`](../scripts/ci-scope.mjs) and validates metadata, skills, links, and
-  public-content checks. For web or trusted package scopes, `pwa` starts alongside `scope` so its
-  build overlaps scope validation and downstream runner setup.
+  public-content checks. The [ADR check](../scripts/check-decisions.mjs) compares the checkout
+  with the base index even for documentation-only PRs. See [blocking errors and advisory
+  warnings](decisions/README.md#implementation-and-review). For web or trusted package scopes,
+  `pwa` starts alongside `scope` so its build overlaps scope validation and downstream runner setup.
 - **Verification lanes:** `tooling` (`typecheck` and `pkg:check`), `server` (`native` and `node`
   lanes), and `web` (four Playwright shards plus an independent `sw` runner) run concurrently after
   `scope`.

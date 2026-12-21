@@ -38,6 +38,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: git diff --check "$BASE_SHA...$HEAD_SHA" --
+      - name: Check decision records against the PR base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-decisions.mjs --base "$BASE_SHA"
       - name: Verify repository metadata, skills, links, and public content
         env:
           PALMAGENT_DOC_EXCLUDED_NAMES: ${{ vars.PALMAGENT_DOC_EXCLUDED_NAMES }}
