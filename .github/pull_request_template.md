@@ -6,7 +6,8 @@
 
 <!-- Link affected ADRs and their status, or explain why no record applies.
 Identify new trade-offs, conflicts and any maintainer decision still needed.
-Link the implementation PRs and tests. Note what to confirm or backfill after merge. -->
+For adoption, cite explicit approval or the reviewed, merged implementation and its current scope.
+Link tests and note anything to verify or record after merge. -->
 
 ## Verification
 

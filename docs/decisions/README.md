@@ -8,19 +8,19 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 
 | Record | Status | Date |
 | --- | --- | --- |
-| [0001. Record consequential design choices in the repository](0001-record-consequential-design-choices.md) | Proposed | 2026-11-28 |
+| [0001. Record consequential design choices in the repository](0001-record-consequential-design-choices.md) | Accepted | 2026-11-28 |
 | [0002. Select a provider account at Task start](0002-select-a-provider-account-at-task-start.md) | Accepted | 2026-11-29 |
 | [0003. Start with manual provider account selection](0003-start-with-manual-provider-account-selection.md) | Accepted | 2026-11-30 |
-| [0004. Count client-device categories independently](0004-client-device-categories.md) | Proposed | 2026-11-30 |
-| [0005. Keep Pinky history separate from project Tasks](0005-separate-assistant-conversations.md) | Proposed | 2026-12-06 |
-| [0006. Switch Pinky coding accounts between turns](0006-switch-accounts-in-pinky.md) | Proposed | 2026-12-06 |
-| [0007. Keep Pinky conversation continuity outside Codex history](0007-pinky-codex-history.md) | Proposed | 2026-12-12 |
-| [0008. Keep Pinky reminders with their source message or chat](0008-deliver-reminders-in-their-conversation.md) | Proposed | 2026-12-15 |
-| [0009. Remember Pinky’s reply language across conversations](0009-remember-pinky-reply-language.md) | Proposed | 2026-12-15 |
-| [0010. Pinky’s original same-run delivery and recovery](0010-pinky-agent-delivery.md) | Proposed | 2026-12-15 |
-| [0011. Use a provider-independent Brain for new Pinky turns](0011-pinky-brain.md) | Proposed | 2026-12-15 |
-| [0012. Bind worker answers and approvals to the delegated Pinky job](0012-pinky-worker-decisions.md) | Proposed | 2026-12-16 |
-| [0013. Capture reply images from recorded output links](0013-capture-recorded-reply-images.md) | Proposed | 2026-12-21 |
+| [0004. Count client-device categories independently](0004-client-device-categories.md) | Accepted | 2026-11-30 |
+| [0005. Keep Pinky history separate from project Tasks](0005-separate-assistant-conversations.md) | Accepted | 2026-12-06 |
+| [0006. Switch Pinky coding accounts between turns](0006-switch-accounts-in-pinky.md) | Accepted | 2026-12-06 |
+| [0007. Keep Pinky conversation continuity outside Codex history](0007-pinky-codex-history.md) | Accepted | 2026-12-12 |
+| [0008. Keep Pinky reminders with their source message or chat](0008-deliver-reminders-in-their-conversation.md) | Accepted | 2026-12-15 |
+| [0009. Remember Pinky’s reply language across conversations](0009-remember-pinky-reply-language.md) | Accepted | 2026-12-15 |
+| [0010. Pinky’s original same-run delivery and recovery](0010-pinky-agent-delivery.md) | Superseded | 2026-12-15 |
+| [0011. Use a provider-independent Brain for new Pinky turns](0011-pinky-brain.md) | Accepted | 2026-12-15 |
+| [0012. Bind worker answers and approvals to the delegated Pinky job](0012-pinky-worker-decisions.md) | Accepted | 2026-12-16 |
+| [0013. Capture reply images from recorded output links](0013-capture-recorded-reply-images.md) | Accepted | 2026-12-21 |
 
 ## Recording a choice
 
@@ -35,30 +35,47 @@ Update the index in the same PR, in number order. Keep current behavior in the o
 | From | To | What to record |
 | --- | --- | --- |
 | New | Proposed | The direction, actual alternatives, trade-offs and question a maintainer should answer. |
-| Proposed | Accepted | A maintainer's explicit agreement to this choice, with their handle and dated confirmation. |
+| Proposed | Accepted | Explicit maintainer approval or a reviewed, merged implementation that still governs the recorded scope. |
+| Proposed | Superseded | Backfill both adoption and replacement with two reviewed implementations in merge order. |
 | Proposed | Withdrawn | Who closed the proposal before acceptance, the evidence and the reason. |
 | Accepted | Deprecated | Who retired the choice without a replacement, the evidence and the impact. |
-| Accepted | Superseded | The accepted replacement and what changed. Preserve the original approval and reasoning. |
+| Accepted | Superseded | The accepted replacement and what changed. Preserve the original adoption evidence and reasoning. |
 
-A planning PR may merge while the decision is Proposed. A merge, test pass or closed issue
-establishes no design approval. Keep historical entries, including their dates and approval
-evidence. To revisit a closed decision, propose a new one.
+Keep a choice Proposed while adoption is unresolved. A planning PR, a partial rollout, a
+passing test or a closed issue alone cannot establish adoption. Preserve historical dates
+and evidence. To revisit a closed decision, propose a new one.
 
-Add the relevant fields to the opening list. Each field occupies one line.
+Use one of these routes for acceptance. Put each field on one line in the opening list.
+Remove the resolved `Review question` and update the index in the same change.
 
-- `Approved by` holds the maintainer's GitHub handle. `Approval` links the UTC decision date to
-  their explicit issue comment or PR review. See [ADR 0002](0002-select-a-provider-account-at-task-start.md).
-  Check the author's authority and the exact scope they confirmed. A review of the implementation
-  alone is insufficient.
-- `Reviewed` optionally links the date of the last substantive human review using the same format.
-  A new commit, evidence backfill or automated audit leaves that date alone.
-- `Closed by` and `Closure` use the same handle and dated evidence format for Withdrawn
-  and Deprecated. Explain why in Follow-up. Keep the original approval when deprecating.
+- **Explicit approval.** `Approved by` holds the maintainer's GitHub handle. `Approval` links
+  the UTC decision date to their explicit issue comment or PR review. Check their authority
+  and the exact scope they confirmed. This can precede delivery. Preserve existing confirmations
+  such as [ADR 0002](0002-select-a-provider-account-at-task-start.md).
+- **Adoption through implementation.** Review the merged PR diff, current code, relevant tests
+  and later changes. Confirm that the choice is implemented and still applies. Identify the PR
+  that put that scope into effect. Include it in `Implementation PRs` and set `Implementation`
+  to `Implemented`. In `Adopted via`, link its `#number`, then write `on` and link the UTC
+  merge date to the full squash commit. In `Implementation review`, link a concrete finding to
+  the reviewed file at a full commit SHA. See [ADR 0011](0011-pinky-brain.md). A retrospective
+  review of the merged implementation qualifies. It makes no claim about a maintainer vote.
+
+Keep the remaining fields separate from the adoption evidence.
+
+- `Reviewed` optionally links the date of the last substantive human review using the explicit
+  confirmation format. A new commit, evidence backfill or automated audit leaves that date alone.
+- `Closed by` and `Closure` use the explicit handle and dated evidence format for Withdrawn
+  and Deprecated. Explain why in Follow-up. Keep the original adoption evidence when deprecating.
 - `Superseded by` links to one higher-numbered record. Put the reciprocal `Supersedes` link on
   the accepted successor in the same change. Use the four-digit number as link text and the
   sibling filename as target. Separate multiple predecessors with commas. A successor can later
   be superseded or deprecated in its own right. Use ordinary links in Follow-up for proposals,
   partial changes and related choices. Only an accepted replacement retires an accepted decision.
+
+When a record missed both adoption and replacement, document both in one update. A Proposed
+record may move directly to Superseded only with reviewed implementation evidence for the
+original choice and a later, Accepted successor. Pin the original finding to the historical
+code. Explain any surviving compatibility obligations, as in [ADR 0010](0010-pinky-agent-delivery.md).
 
 ### Implementation and review
 
@@ -70,14 +87,17 @@ against the relevant code, tests and guide before relying on it.
 Under References, list implementation PRs as linked `#number` labels and tests as relative
 links with the behavior in the label. Keep each list on one line. See
 [ADR 0003](0003-start-with-manual-provider-account-selection.md). Record actual results and
-limits in the PR. After merge, verify the merge commit and reconcile missing links in a
-follow-up. A proposal with implementation evidence still needs an explicit decision.
+limits in the PR. After merge, verify the squash commit and review the effective scope.
+Record any newly established adoption in a follow-up. Keep a proposal open and explain the
+gap if delivery or the review remains incomplete.
 
 Run `node scripts/check-decisions.mjs` from the repository root. Add `--base <full-commit-sha>`
-to check transitions and removals against the base index. PR CI runs this check even for
-documentation changes. It blocks duplicate IDs, index drift, invalid status or dates, missing
-approval or closure evidence and inconsistent replacement links. It checks the form of public
-confirmations offline. Reviewers verify their meaning.
+to check transitions, removals and implementation evidence against Git history. PR CI runs
+this check even for documentation changes. It blocks duplicate IDs, index drift, invalid status
+or dates, missing adoption or closure evidence and inconsistent replacement links. For adoption
+through implementation it matches each PR number, SHA and UTC date to a squash on `develop`
+and checks that the cited file exists at a snapshot at or after that merge. Reviewers check
+the meaning of confirmations and whether the code still enforces the recorded choice.
 
 Warnings flag implementation on a proposal, 30 or more UTC days since its last review
 (or proposal date), and missing PR or test evidence on open, accepted or implemented work.
@@ -87,8 +107,9 @@ checks still reject broken local Markdown links.
 ### Weekly audit
 
 Run `node scripts/check-decisions.mjs --audit` in a checkout with `develop` history for the
-open questions, implementation commits and linked tests. A missing local commit may indicate
-incomplete history. The report leaves records and review dates unchanged.
+open questions, implementation commits and linked tests. The audit reports unverifiable
+adoption evidence as a gap. A missing local commit may indicate incomplete history.
+The report leaves records and review dates unchanged.
 
 The [weekly routine](../../.harness/skills/adr/references/weekly-audit.json) runs a read-only
 Codex review in the Palmagent Space for this repository. Its weekly preset uses Monday at

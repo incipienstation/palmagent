@@ -11,8 +11,9 @@ request stops before implementation; authorized implementation continues to [sta
 When ownership, persistence, public contracts, permissions or workflow policy change, check
 the [decision index](../../../docs/decisions/README.md) and follow replacement links. Cite the
 applicable ADRs and the constraints to verify. Flag conflicts with Accepted decisions and
-new trade-offs through [adr](../adr/SKILL.md). Identify the choice a maintainer needs to make.
-Keep proposals distinct from settled constraints. For routine work, give a brief reason in the PR.
+new trade-offs through [adr](../adr/SKILL.md). For implemented proposals, check whether
+explicit approval or a reviewed, merged implementation already establishes adoption in
+the current scope. Identify any remaining choice. For routine work, give a brief reason in the PR.
 
 ## Repository boundaries
 

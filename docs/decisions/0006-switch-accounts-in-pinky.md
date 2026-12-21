@@ -1,9 +1,10 @@
 # 0006. Switch Pinky coding accounts between turns
 
 - Date: 2026-12-06
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should a coding account change affect future turns while queued and running jobs keep their original profile?
+- Adopted via: [#915](https://github.com/incipienstation/palmagent/pull/915) on [2026-12-06](https://github.com/incipienstation/palmagent/commit/d96b4a47fac016d733bd9b63627a8883ed6e0fd5)
+- Implementation review: [Switching accounts checks the current turn and clears the old session](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/apps/server/src/modules/tasks/application/use-cases/task-service.ts#L794-L823)
 
 ## Question and constraints
 

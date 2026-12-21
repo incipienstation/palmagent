@@ -1,9 +1,10 @@
 # 0001. Record consequential design choices in the repository
 
 - Date: 2026-11-28
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should we keep indexed ADRs and track design approval separately from implementation?
+- Adopted via: [#1100](https://github.com/incipienstation/palmagent/pull/1100) on [2026-12-21](https://github.com/incipienstation/palmagent/commit/b9786e1c0b3717b9c0684b96712adb5be8c99d99)
+- Implementation review: [CI checks the decision index against the PR base](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/.github/workflows/ci.yml#L40-L44)
 
 ## Question and constraints
 
@@ -13,10 +14,11 @@ the trade-off.
 
 ## Decision
 
-We propose indexing short, numbered records for choices whose trade-offs a future maintainer
-will need. Keep the proposal, alternatives and rationale in the record. Track delivery with
-implementation PRs and tests. Change the decision status only with the evidence required by
-the [lifecycle rules](README.md#decision-status).
+Index short, numbered records for choices whose trade-offs a future maintainer will need.
+Keep the choice, alternatives and rationale in the record. Track delivery with implementation
+PRs and tests. Record adoption when a maintainer explicitly agrees or a review of a merged
+implementation shows that the choice governs current behavior. The
+[lifecycle rules](README.md#decision-status) describe the evidence for each route.
 
 A proposed record gives an open question a stable home during planning, as the
 [CLI and plugin compatibility discussion](https://github.com/incipienstation/palmagent/issues/481)
@@ -47,15 +49,14 @@ open. [#823](https://github.com/incipienstation/palmagent/pull/823) added the [a
 
 [#1100](https://github.com/incipienstation/palmagent/pull/1100) connected planning, verification and shipping to the
 [PR template](../../.github/pull_request_template.md), [CI](../../.github/workflows/ci.yml)
-and [weekly audit](README.md#weekly-audit). CI checks the form of confirmations.
-Maintainers still verify who agreed to which decision.
-
-The follow-up request on 2026-12-21 covered the ten proposals open at that merge
-(0001 and 0004–0012). It called for checking the records against the implementation
-and left design approval open. The evidence update preserves human review dates.
+and [weekly audit](README.md#weekly-audit). [#1106](https://github.com/incipienstation/palmagent/pull/1106)
+checked ten proposals against the implementation under the earlier explicit-approval rule.
+[#1110](https://github.com/incipienstation/palmagent/pull/1110) adds a second way to record
+adoption. The review links the decision to the implementation that put it into effect
+and a source snapshot showing the behavior.
 
 ## References
 
-- Implementation PRs: [#787](https://github.com/incipienstation/palmagent/pull/787), [#823](https://github.com/incipienstation/palmagent/pull/823), [#1100](https://github.com/incipienstation/palmagent/pull/1100)
-- Tests: [Index, transitions, approval evidence and review age](../../scripts/tests/decisions.test.mjs), [Documentation and PR template scope](../../scripts/tests/ci-scope.test.mjs)
+- Implementation PRs: [#787](https://github.com/incipienstation/palmagent/pull/787), [#823](https://github.com/incipienstation/palmagent/pull/823), [#1100](https://github.com/incipienstation/palmagent/pull/1100), [#1110](https://github.com/incipienstation/palmagent/pull/1110)
+- Tests: [Index, transitions, both adoption routes, merge history and review age](../../scripts/tests/decisions.test.mjs), [Documentation and PR template scope](../../scripts/tests/ci-scope.test.mjs)
 - [Record validation](../../scripts/lib/decisions.mjs) and [audit output](../../scripts/check-decisions.mjs)
