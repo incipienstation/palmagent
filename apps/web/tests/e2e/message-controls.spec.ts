@@ -76,7 +76,7 @@ for (const keyboard of [false, true]) test(`queue editing saves in place and res
   await page.getByRole("textbox").fill("Unsent ordinary draft");
   if (keyboard) await hold(page, page.getByRole("button", { name: /Queued message 1:/ }));
   else await page.getByRole("button", { name: "Actions for queued message 1" }).tap();
-  await page.getByRole("button", { name: "Edit prompt", exact: true }).click();
+  await page.getByRole("button", { name: "Edit message", exact: true }).click();
   await expect(page.getByRole("textbox")).toHaveValue("Original queued prompt");
   await page.getByRole("textbox").fill("Edited queued prompt");
   if (keyboard) await page.getByRole("textbox").press("Meta+Enter");
@@ -186,7 +186,7 @@ test("touch release keeps queued-message actions open and editing preserves the 
   const queued = page.getByRole("button", { name: /Queued message 1:/ });
   await queued.tap({ trial: true });
   await touchHold(page, queued);
-  const edit = page.getByRole("button", { name: "Edit prompt", exact: true });
+  const edit = page.getByRole("button", { name: "Edit message", exact: true });
   await expect(edit).toBeVisible();
   await expect(page.getByRole("textbox")).toBeFocused();
   expect(calls.filter(call => call.mode)).toHaveLength(1);

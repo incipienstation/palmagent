@@ -104,13 +104,13 @@ export function QueueExample() {
   const [result, setResult] = useState("");
   const [delivery, setDelivery] = useState<"Queued" | "Rejected" | "Unconfirmed">("Queued");
   const remove = (message: PendingMessage) => setMessages(current => current.filter(m => m.id !== message.id));
-  return <Example title="Message queue" usage="Edit a waiting message or send it now. A delivery receipt stays beside its message so you can check an uncertain result."
+  return <Example title="Message queue" usage="Edit or cancel a waiting message, steer the active run or send now when idle. A delivery receipt stays beside its message so you can check an uncertain result."
     controls={<><Choice label="Delivery" options={["Queued", "Rejected", "Unconfirmed"]} value={delivery}
       change={value => { setDelivery(value); setEdit(undefined); setResult(""); }} />
       <Flag label="Paused" value={paused} change={pause} /></>}
     code={'<MessageQueue queue={queue} disabled={busy} resumeDisabled={blocked}\n  onResume={resume} onEdit={edit} onDelete={remove} onSend={send} />'}
     properties={{ queue: "Only waiting messages belong in the queue.", onEdit: "Edit a copy until saved.", onResume: "Resume a paused queue.", recovery: "Pass retry and status checks to MessageDelivery when safe." }}>
-    {delivery === "Queued" ? messages.length ? <MessageQueue queue={{ messages, revision: 1, paused, runId: null }}
+    {delivery === "Queued" ? messages.length ? <MessageQueue queue={{ messages, revision: 1, paused, runId: paused ? null : "example-run" }}
       disabled={!!edit} resumeDisabled={false} onResume={() => pause(false)}
       onDelete={remove} onEdit={setEdit} onSend={message => { remove(message); setResult("Sent " + message.text); }} />
       : <Button variant="outline" onClick={() => { setMessages(samples); setResult(""); }}>Reset queue</Button>
@@ -119,7 +119,7 @@ export function QueueExample() {
           onDelete={message => { setDelivery("Queued"); setMessages(samples); setEdit(message); }}
           recovery={{ check: () => setDelivery("Rejected"), retry: () => { setResult("Retried delivery"); setDelivery("Queued"); } }} />}
     {edit && <>
-      <Textarea aria-label="Edit prompt" value={edit.text} onChange={event => setEdit({ ...edit, text: event.target.value })} />
+      <Textarea aria-label="Edit message" value={edit.text} onChange={event => setEdit({ ...edit, text: event.target.value })} />
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={() => setEdit(undefined)}>Cancel</Button>
         <Button disabled={!edit.text.trim()} onClick={() => {
