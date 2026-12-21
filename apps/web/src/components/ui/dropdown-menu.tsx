@@ -1,3 +1,4 @@
+import { preserveNewFocus } from "@/design-system/patterns/FocusReturn";
 import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
 import * as React from "react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
@@ -42,6 +43,7 @@ function DropdownMenuContent({
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
+        onCloseAutoFocus={preserveNewFocus}
         sideOffset={sideOffset}
         align={align}
         className={cn(

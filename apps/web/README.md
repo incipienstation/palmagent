@@ -611,7 +611,8 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
   uses the native trigger when possible. When opening from a temporary menu,
   pass the persistent button ref or a function that resolves the current
   target at dismissal. A transition to another overlay can take over focus.
-  Back and Escape should dismiss the innermost layer first.
+  If the user returns to an editor as a menu or popover closes, leave
+  focus in the editor. Back and Escape should dismiss the innermost layer first.
 
 Check the supported flows at 767px and 768px with an editor already open.
 Also verify short viewports, larger text, keyboard and touch dismissal,
