@@ -1,9 +1,9 @@
-# 0012. Keep decisions with the delegated Pinky job
+# 0012. Bind worker answers and approvals to the delegated Pinky job
 
 - Date: 2026-12-16
 - Status: Proposed
 - Implementation: Implemented
-- Review question: Keep explicit answers bound to the waiting job and execution event through updates?
+- Review question: Should each job keep its own start review and provider requests across updates, even while other jobs proceed?
 
 ## Question and constraints
 
@@ -12,14 +12,18 @@ keep a pending decision through an application update?
 
 ## Decision
 
-Keep the execution host in charge of the interactive provider session. The Pinky
-queue records each decision by job and execution event sequence. The room and
-Activity show the same request. A user response targets that request directly.
-Brain can ask a question before delegation and consult the queue for progress.
-It has no tool to authorize a worker action.
+Keep the execution host in charge of the interactive provider session. Distinguish
+three requests that can appear in the same chat.
 
-A room may require review before each new delegation. Capture that requirement
-when accepting the job. Starting a job leaves provider permissions intact.
+- A Brain clarification receives a targeted chat reply. That reply grants no permission.
+- The [queue](../../apps/server/src/modules/pinky/adapters/outbound/sqlite-jobs.ts) reads
+  the room's review policy when saving a job. If required, it creates a start review
+  keyed by job ID. Denial ends the job before launch. Approval only queues the work.
+- A running worker's question or permission request uses the job ID and execution event
+  sequence. Chat and Activity address the same pending request. The server checks the
+  room and response type, then sends the answer to the original provider request ID.
+
+Brain can read job status. Its tools cannot authorize worker actions.
 
 ## Options and rationale
 
@@ -30,20 +34,24 @@ on the original account.
 
 ## Consequences
 
-A waiting worker occupies an execution slot. Recovery requires a compatible,
-independent host. A missing host yields an unconfirmed outcome. An uncertain
-provider write cannot be retried automatically. Revisit this if providers expose
-durable, transferable checkpoints.
+A running worker waiting for the user occupies an execution slot. A pending start review
+uses no slot. The queue keeps resolved request IDs until final delivery so replay
+cannot reopen them. A second job and the main draft remain available while an answer is
+pending. Recovery of a running worker requires a compatible independent host. An uncertain
+provider write cannot be retried automatically. Revisit this if providers expose durable,
+transferable checkpoints.
 
 ## Follow-up
 
-This extends [ADR 0011](0011-pinky-brain.md).
-[#1028](https://github.com/incipienstation/palmagent/pull/1028) moved answers into chat bubbles.
-[#1069](https://github.com/incipienstation/palmagent/pull/1069) added access to pending requests
-in earlier conversations.
+This extends the [Brain queue](0011-pinky-brain.md) to support interactive work.
+[#1028](https://github.com/incipienstation/palmagent/pull/1028) added answers in chat bubbles.
+[#1045](https://github.com/incipienstation/palmagent/pull/1045) made pending actions independent.
+After the move to [one main chat](0005-separate-assistant-conversations.md), Activity
+links back to the earlier room that owns a pending request. A
+[coding account change](0006-switch-accounts-in-pinky.md) leaves that job on its original profile.
 
 ## References
 
-- Implementation PRs: [#1023](https://github.com/incipienstation/palmagent/pull/1023), [#1028](https://github.com/incipienstation/palmagent/pull/1028)
-- Tests: [Worker review, denial and replay after update](../../apps/server/tests/integration/http.test.ts), [Independent replies and preserved drafts](../../apps/web/tests/e2e/new-chat.spec.ts)
+- Implementation PRs: [#1023](https://github.com/incipienstation/palmagent/pull/1023), [#1028](https://github.com/incipienstation/palmagent/pull/1028), [#1045](https://github.com/incipienstation/palmagent/pull/1045), [#1069](https://github.com/incipienstation/palmagent/pull/1069)
+- Tests: [Start review, earlier room lookup, denial and duplicate rejection after update](../../apps/server/tests/integration/http.test.ts), [Brain clarification, independent worker answers and preserved drafts](../../apps/web/tests/e2e/new-chat.spec.ts)
 - [Worker controls](../../apps/server/src/composition/pinky-decisions.ts)

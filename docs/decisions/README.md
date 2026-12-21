@@ -12,14 +12,14 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0002. Select a provider account at Task start](0002-select-a-provider-account-at-task-start.md) | Accepted | 2026-11-29 |
 | [0003. Start with manual provider account selection](0003-start-with-manual-provider-account-selection.md) | Accepted | 2026-11-30 |
 | [0004. Count client-device categories independently](0004-client-device-categories.md) | Proposed | 2026-11-30 |
-| [0005. Give Pinky its own conversation history](0005-separate-assistant-conversations.md) | Proposed | 2026-12-06 |
-| [0006. Allow manual provider changes in Pinky conversations](0006-switch-accounts-in-pinky.md) | Proposed | 2026-12-06 |
+| [0005. Keep Pinky history separate from project Tasks](0005-separate-assistant-conversations.md) | Proposed | 2026-12-06 |
+| [0006. Switch Pinky coding accounts between turns](0006-switch-accounts-in-pinky.md) | Proposed | 2026-12-06 |
 | [0007. Keep Pinky conversation continuity outside Codex history](0007-pinky-codex-history.md) | Proposed | 2026-12-12 |
-| [0008. Deliver reminders in their conversation](0008-deliver-reminders-in-their-conversation.md) | Proposed | 2026-12-15 |
+| [0008. Keep Pinky reminders with their source message or chat](0008-deliver-reminders-in-their-conversation.md) | Proposed | 2026-12-15 |
 | [0009. Remember Pinky’s reply language across conversations](0009-remember-pinky-reply-language.md) | Proposed | 2026-12-15 |
-| [0010. Let the Pinky agent choose how to deliver a reply](0010-pinky-agent-delivery.md) | Proposed | 2026-12-15 |
-| [0011. Keep Pinky decisions independent of the inference provider](0011-pinky-brain.md) | Proposed | 2026-12-15 |
-| [0012. Keep decisions with the delegated Pinky job](0012-pinky-worker-decisions.md) | Proposed | 2026-12-16 |
+| [0010. Pinky’s original same-run delivery and recovery](0010-pinky-agent-delivery.md) | Proposed | 2026-12-15 |
+| [0011. Use a provider-independent Brain for new Pinky turns](0011-pinky-brain.md) | Proposed | 2026-12-15 |
+| [0012. Bind worker answers and approvals to the delegated Pinky job](0012-pinky-worker-decisions.md) | Proposed | 2026-12-16 |
 | [0013. Capture reply images from recorded output links](0013-capture-recorded-reply-images.md) | Proposed | 2026-12-21 |
 
 ## Recording a choice

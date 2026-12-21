@@ -1,9 +1,9 @@
-# 0011. Keep Pinky decisions independent of the inference provider
+# 0011. Use a provider-independent Brain for new Pinky turns
 
 - Date: 2026-12-15
 - Status: Proposed
 - Implementation: Implemented
-- Review question: Adopt the provider-independent Brain and durable queue for every new turn?
+- Review question: Should Brain handle every new chat turn and acknowledge delegated work only after the queue saves it?
 
 ## Question and constraints
 
@@ -20,10 +20,19 @@ provider, profile and model at composition time. Keep the same Brain through a
 turn's tool calls. Pass only the selected visible context and observations. Keep
 native session handles, profile paths and provider output formats in adapters.
 
-A message can delegate work. Commit the decision, obtain durable worker acceptance,
-then publish the model's acknowledgment. Release the room for the next message.
-A worker reports its result as a separate event. A scheduled wakeup can request a
-later check or remain silent. The host supplies the available tools for each event.
+Route each new chat turn through Brain, including turns in older rooms. The
+[decision loop](../../apps/server/src/modules/pinky/application/use-cases/pinky-agent.ts)
+can reply, clarify, call a tool or delegate. On delegation, save the decision in the journal
+and the assignment in the [job queue](../../apps/server/src/modules/pinky/adapters/outbound/sqlite-jobs.ts)
+before posting the acknowledgment. The room can then accept another turn. The job
+may still need [user review](0012-pinky-worker-decisions.md) before launch.
+
+The [chat host](../../apps/server/src/composition/pinky-brain.ts) gives Brain attachment
+and skill names. The worker receives the actual inputs, coding profile and permissions saved
+with the assignment. A worker result enters as a separate event with no tools or authority
+to delegate again. Only a scheduled wakeup can request a later check or remain silent.
+[Reminder commands and timer delivery](0008-deliver-reminders-in-their-conversation.md)
+use the scheduler directly.
 
 ## Options and rationale
 
@@ -34,41 +43,38 @@ call but allows a different implementation to resume from a recorded observation
 
 ## Consequences
 
-Use one runtime owner per journal. The journal stores the admitted event, tool
-decisions, results and undelivered outcomes. Tools must deduplicate by call ID.
-Workers, messages and timers must deduplicate by room and event ID. A crash between
-an external effect and its receipt can repeat delivery. Recovery retries unfinished
-turns and leaves failed deliveries pending. Aborting an attempt leaves it recoverable.
+The device can select a local Codex or Claude login. A missing selection defaults to the
+chat account. An unsupported chat provider requires an explicit supported login. A failed
+inference ends the chat turn without switching accounts.
 
-The standalone developer preview uses temporary storage and simulated delivery.
-Every new Pinky conversation turn uses the decision loop. The server defaults
-missing selections to the chat account, including requests from older clients.
-Existing rooms retain their history and identity. A provider without a Brain
-adapter requires an explicit supported account before sending conversation data.
-Provider errors end the turn without retrying on a different account.
-The server resolves the account from the device choice, binds the chat's
-worker settings at admission and owns a durable job queue. After a compatible
-application update the new server attaches to the same execution and replays its
-events. A missing execution produces an uncertain outcome. Workers originally stopped for
-interactive approval or clarification. [Worker decisions](0012-pinky-worker-decisions.md)
-describes how a retained execution now receives a user response. Room delivery deduplicates by
-the original run ID. Already admitted ADR 0010 turns finish on their original
-hosts. New turns keep attachment data and skill selections with the worker input.
-Brain sees descriptive metadata and decides when to delegate. Conversational
-reminders use Brain. Explicit scheduling commands and timers use the scheduler.
+The [journal](../../apps/server/src/modules/pinky/adapters/outbound/sqlite-journal.ts)
+uses the room and event IDs to recover recorded decisions and tool observations. A crash between
+a side effect and its receipt can repeat the effect. Tools need stable request identities.
+The job ID is the original run ID. The queue gives the worker a separate execution ID.
+
+After a compatible update the [worker manager](../../apps/server/src/composition/pinky-workers.ts)
+reattaches to that independent execution without resending its inputs. An uncertain launch
+or a lost execution can yield an unconfirmed result. If Brain cannot compose the follow-up,
+the manager can still deliver a completed worker summary. The room deduplicates delivery
+using `pinky-note:worker:<jobId>` and quotes the original request.
 
 ## Follow-up
 
-[#995](https://github.com/incipienstation/palmagent/pull/995) started with a preview,
-[#997](https://github.com/incipienstation/palmagent/pull/997) added retained jobs and
-[#1003](https://github.com/incipienstation/palmagent/pull/1003) routed all new turns through
-Brain. [ADR 0010](0010-pinky-agent-delivery.md) describes the earlier path.
-[ADR 0012](0012-pinky-worker-decisions.md) extends the queue with interactive decisions.
+[#995](https://github.com/incipienstation/palmagent/pull/995) simulated delivery in a
+standalone preview. [#997](https://github.com/incipienstation/palmagent/pull/997) introduced
+opt-in delegation. [#1003](https://github.com/incipienstation/palmagent/pull/1003) removed
+the opt-out. Only runs already admitted under [ADR 0010](0010-pinky-agent-delivery.md) can
+finish through the earlier path. Both proposals remain open.
+
+[ADR 0012](0012-pinky-worker-decisions.md) lets a retained worker wait for an answer
+where the original implementation would stop the job. [ADR 0013](0013-capture-recorded-reply-images.md)
+covers preserving worker images before cleanup and reply composition.
 
 ## References
 
-- Implementation PRs: [#995](https://github.com/incipienstation/palmagent/pull/995), [#997](https://github.com/incipienstation/palmagent/pull/997), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
-- Tests: [Provider isolation and durable handoff](../../apps/server/tests/modules/pinky/agent.test.ts), [Retained worker delivery after update](../../apps/server/tests/integration/http.test.ts)
+- Implementation PRs: [#995](https://github.com/incipienstation/palmagent/pull/995), [#997](https://github.com/incipienstation/palmagent/pull/997), [#1003](https://github.com/incipienstation/palmagent/pull/1003), [#1069](https://github.com/incipienstation/palmagent/pull/1069)
+- Tests: [Provider isolation and durable handoff](../../apps/server/tests/modules/pinky/agent.test.ts), [Admission, worker replay and a single quoted result after update](../../apps/server/tests/integration/http.test.ts), [Chat default and device override](../../apps/web/tests/e2e/new-chat.spec.ts)
 - [Conversation ownership](0005-separate-assistant-conversations.md)
 - [Account changes](0006-switch-accounts-in-pinky.md)
+- [Temporary provider sessions](0007-pinky-codex-history.md)
 - [Brain contract](../../apps/server/src/modules/pinky/application/ports/outbound/brain.ts)
