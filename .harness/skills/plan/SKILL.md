@@ -8,8 +8,11 @@ description: Scope a Palmagent implementation or an explicitly requested plan. G
 Identify the affected contracts, proportionate verification, and delivery boundary. A plan-only
 request stops before implementation; authorized implementation continues to [start](../start/SKILL.md).
 
-When a plan depends on a lasting design trade-off, check the [decision index](../../../docs/decisions/README.md)
-and link the relevant record. If a lasting choice needs a new or revised record, use [adr](../adr/SKILL.md).
+When ownership, persistence, public contracts, permissions or workflow policy change, check
+the [decision index](../../../docs/decisions/README.md) and follow replacement links. Cite the
+applicable ADRs and the constraints to verify. Flag conflicts with Accepted decisions and
+new trade-offs through [adr](../adr/SKILL.md). Identify the choice a maintainer needs to make.
+Keep proposals distinct from settled constraints. For routine work, give a brief reason in the PR.
 
 ## Repository boundaries
 

@@ -2,6 +2,12 @@
 
 <!-- What changed and why? Mention relevant release or deployment boundaries. -->
 
+## Decisions
+
+<!-- Link affected ADRs and their status, or explain why no record applies.
+Identify new trade-offs, conflicts and any maintainer decision still needed.
+Link the implementation PRs and tests. Note what to confirm or backfill after merge. -->
+
 ## Verification
 
 <!-- Commands, evidence, and remaining limits. For test changes, name the distinct risk,

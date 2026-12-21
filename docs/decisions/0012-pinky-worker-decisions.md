@@ -2,6 +2,8 @@
 
 - Date: 2026-12-16
 - Status: Proposed
+- Implementation: Implemented
+- Review question: Keep explicit answers bound to the waiting job and execution event through updates?
 
 ## Question and constraints
 
@@ -33,8 +35,15 @@ independent host. A missing host yields an unconfirmed outcome. An uncertain
 provider write cannot be retried automatically. Revisit this if providers expose
 durable, transferable checkpoints.
 
+## Follow-up
+
+This extends [ADR 0011](0011-pinky-brain.md).
+[#1028](https://github.com/incipienstation/palmagent/pull/1028) moved answers into chat bubbles.
+[#1069](https://github.com/incipienstation/palmagent/pull/1069) added access to pending requests
+in earlier conversations.
+
 ## References
 
-- [Brain ownership](0011-pinky-brain.md)
+- Implementation PRs: [#1023](https://github.com/incipienstation/palmagent/pull/1023), [#1028](https://github.com/incipienstation/palmagent/pull/1028)
+- Tests: [Worker review, denial and replay after update](../../apps/server/tests/integration/http.test.ts), [Independent replies and preserved drafts](../../apps/web/tests/e2e/new-chat.spec.ts)
 - [Worker controls](../../apps/server/src/composition/pinky-decisions.ts)
-- [Recovery tests](../../apps/server/tests/integration/http.test.ts)
