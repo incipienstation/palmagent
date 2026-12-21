@@ -6,13 +6,15 @@ const transitions = new Map([
   ['Accepted', ['Superseded', 'Deprecated']],
   ['Withdrawn', []], ['Superseded', []], ['Deprecated', []],
 ]);
-const approved = new Set(['Accepted', 'Superseded', 'Deprecated']);
+const adopted = new Set(['Accepted', 'Superseded', 'Deprecated']);
 const metadata = new Set(['Date', 'Status', 'Implementation', 'Review question', 'Approved by', 'Approval',
-  'Reviewed', 'Closed by', 'Closure', 'Supersedes', 'Superseded by']);
+  'Adopted via', 'Implementation review', 'Reviewed', 'Closed by', 'Closure', 'Supersedes', 'Superseded by']);
 const recordFile = /^(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const decisionLink = /^\[(\d{4})\]\(([^)]+)\)$/;
 const maintainer = /^@[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
 const evidence = /^\[(\d{4}-\d\d-\d\d)\]\(https:\/\/github\.com\/incipienstation\/palmagent\/(?:issues\/[1-9]\d*#issuecomment-\d+|pull\/[1-9]\d*#(?:pullrequestreview-|issuecomment-|discussion_r)\d+)\)$/;
+const adoptionLink = /^\[#([1-9]\d*)\]\(https:\/\/github\.com\/incipienstation\/palmagent\/pull\/\1\) on \[(\d{4}-\d\d-\d\d)\]\(https:\/\/github\.com\/incipienstation\/palmagent\/commit\/([a-f0-9]{40})\)$/;
+const reviewLink = /^\[([^\]]+)\]\(https:\/\/github\.com\/incipienstation\/palmagent\/blob\/([a-f0-9]{40})\/([\w./-]+)(?:#L\d+(?:-L\d+)?)?\)$/;
 
 function validDate(value) {
   return /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value))
@@ -27,7 +29,7 @@ function indexRows(markdown) {
 }
 
 // Metadata belongs to the opening list. Examples and quotations later in the
-// document cannot supply an approval, reset the review date or create a link.
+// document cannot establish adoption, reset the review date or create a link.
 function parseRecord(dir, file, today, errors) {
   const text = readFileSync(join(dir, file), 'utf8');
   const [heading, ...lines] = text.split(/^## /m)[0].trim().split(/\r?\n/);
@@ -59,28 +61,46 @@ function parseRecord(dir, file, today, errors) {
     }
     return when;
   }
-  const reviewed = fields.has('Reviewed') ? confirm('Reviewed') : date;
-  const approval = approved.has(status) && confirm('Approval', 'Approved by');
-  if (!approved.has(status) && (fields.has('Approval') || fields.has('Approved by'))) {
-    fail('unaccepted decision has approval metadata');
-  }
-  if (status === 'Withdrawn' || status === 'Deprecated') {
-    const closure = confirm('Closure', 'Closed by');
-    if (approval && closure < approval) fail('closure precedes approval');
-  } else if (fields.has('Closure') || fields.has('Closed by')) fail('unexpected closure metadata');
-
-  const successor = fields.get('Superseded by');
-  const predecessors = fields.get('Supersedes')?.split(/,\s*/) ?? [];
-  if (status === 'Superseded' ? !successor : fields.has('Superseded by')) fail('only Superseded records require a successor');
-  if (predecessors.length && (!approved.has(status) || new Set(predecessors).size !== predecessors.length)) {
-    fail('only approved decisions can replace distinct predecessors');
-  }
-
   const references = text.split(/^## References\r?$/m)[1]?.split(/^## /m)[0] ?? '';
   const implementationLinks = references.match(/^- Implementation PRs: (.+)$/m)?.[1] ?? '';
   const prLink = /\[#([1-9]\d*)\]\(https:\/\/github\.com\/incipienstation\/palmagent\/pull\/\1\)/g;
   const prs = [...implementationLinks.matchAll(prLink)].map(m => m[1]);
   const tests = references.match(/^- Tests: (.+)$/m)?.[1] ?? '';
+
+  const reviewed = fields.has('Reviewed') ? confirm('Reviewed') : date;
+  const explicit = fields.has('Approval') || fields.has('Approved by');
+  const viaImplementation = fields.has('Adopted via') || fields.has('Implementation review');
+  let adoption, acceptedOn;
+  if (!adopted.has(status)) {
+    if (explicit || viaImplementation) fail('unaccepted decision has adoption metadata');
+  } else if (viaImplementation) {
+    if (explicit) fail('keep explicit approval separate from implementation adoption');
+    const [, pr, when, sha] = adoptionLink.exec(fields.get('Adopted via')) ?? [];
+    const [, finding, snapshot, path] = reviewLink.exec(fields.get('Implementation review')) ?? [];
+    if (implementation !== 'Implemented') fail('implementation adoption requires Implemented delivery');
+    if (!prs.includes(pr) || !validDate(when) || when < date || when > today) {
+      fail('Adopted via requires a listed implementation PR and its dated squash commit');
+    } else if (!finding?.trim() || path.includes('..')) {
+      fail('Implementation review requires a finding linked to a pinned repository file');
+    } else {
+      adoption = { pr, when, sha, snapshot, path };
+      acceptedOn = when;
+    }
+  } else {
+    acceptedOn = confirm('Approval', 'Approved by');
+  }
+  if (status === 'Withdrawn' || status === 'Deprecated') {
+    const closure = confirm('Closure', 'Closed by');
+    if (acceptedOn && closure < acceptedOn) fail('closure precedes adoption');
+  } else if (fields.has('Closure') || fields.has('Closed by')) fail('unexpected closure metadata');
+
+  const successor = fields.get('Superseded by');
+  const predecessors = fields.get('Supersedes')?.split(/,\s*/) ?? [];
+  if (status === 'Superseded' ? !successor : fields.has('Superseded by')) fail('only Superseded records require a successor');
+  if (predecessors.length && (!adopted.has(status) || new Set(predecessors).size !== predecessors.length)) {
+    fail('only adopted decisions can replace distinct predecessors');
+  }
+
   const delivered = ['Implemented', 'Partial'].includes(implementation);
   const warnings = [];
   if (status === 'Proposed') {
@@ -94,7 +114,7 @@ function parseRecord(dir, file, today, errors) {
       && statSync(join(dir, '../..', path), { throwIfNoEntry: false })?.isFile())) warnings.push('missing test evidence');
   }
   return { id, file, title: heading.slice(2), date, status, implementation, reviewed, successor, predecessors,
-    question: fields.get('Review question'), prs, tests, warnings };
+    question: fields.get('Review question'), adoption, prs, tests, warnings };
 }
 
 export function inspectDecisions(dir, { today = new Date().toISOString().slice(0, 10), baseIndex } = {}) {
@@ -119,6 +139,16 @@ export function inspectDecisions(dir, { today = new Date().toISOString().slice(0
     errors.push(`README.md: index must list records in order with matching title, path, status and date (row ${row})`);
   }
 
+  const resolve = value => records.get(decisionLink.exec(value)?.[1]);
+  // A delayed update can document both adoption and replacement together.
+  // The paired links and both squash commits still have to pass validation.
+  function historicalReplacement(record) {
+    if (record.status !== 'Superseded' || !record.adoption) return false;
+    const next = resolve(record.successor);
+    return next?.status === 'Accepted' && next.adoption && next.adoption.sha !== record.adoption.sha
+      && next.adoption.pr !== record.adoption.pr && next.adoption.when >= record.adoption.when;
+  }
+
   // Historical index rows predate the date column. Compare the identities and
   // states on the PR base so deleting or reopening a decision cannot hide it.
   if (baseIndex) {
@@ -128,7 +158,8 @@ export function inspectDecisions(dir, { today = new Date().toISOString().slice(0
       const [, id, previous] = match;
       const record = records.get(id);
       if (!record) errors.push(`README.md: cannot remove ADR ${id}`);
-      else if (previous !== record.status && !transitions.get(previous)?.includes(record.status)) {
+      else if (previous !== record.status && !transitions.get(previous)?.includes(record.status)
+        && !(previous === 'Proposed' && historicalReplacement(record))) {
         errors.push(`${record.file}: invalid status transition from ${previous}`);
       }
     }
@@ -136,11 +167,10 @@ export function inspectDecisions(dir, { today = new Date().toISOString().slice(0
 
   // A higher number on every forward edge rules out self-links and cycles.
   const link = record => `[${record.id}](${record.file})`;
-  const resolve = value => records.get(decisionLink.exec(value)?.[1]);
   for (const record of records.values()) {
     if (record.successor) {
       const next = resolve(record.successor);
-      if (!next || link(next) !== record.successor || next.id <= record.id || !approved.has(next.status)
+      if (!next || link(next) !== record.successor || next.id <= record.id || !adopted.has(next.status)
         || !next.predecessors.includes(link(record))) errors.push(`${record.file}: invalid or unpaired Superseded by link`);
     }
     for (const value of record.predecessors) {

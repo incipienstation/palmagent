@@ -12,7 +12,8 @@ merge-policy changes, and repository visibility changes use [release](../release
 Use the [PR template](../../../.github/pull_request_template.md) even when supplying a body
 from the CLI. Link affected ADRs, conflicts, implementation and test evidence, or state why
 no decision record applies. Once a PR number exists, add any missing implementation link to
-the record before queueing if possible. Verify subsequent commits as usual.
+the record before queueing if possible. Keep a proposal open until you can verify adoption.
+The PR being queued cannot supply its own merge evidence. Verify subsequent commits as usual.
 
 Preserve intended author and committer identities. Push the verified commit and open a PR
 using the [queue's branch requirements](../../../docs/CI.md#merging-into-develop), including
@@ -33,10 +34,10 @@ of the affected changes before a new request. Confirm the merged PR head and mer
 If the queue updated the task branch, fetch the PR head ref and fast-forward the clean
 task worktree to the confirmed merged PR head before running cleanup.
 
-After merge, reconcile the actual merge commit, tests and delivered scope with the linked
-records. Report any missing evidence, unresolved decision or changed assumption with the PR
-link. Use [adr](../adr/SKILL.md) for a scoped follow-up when needed. Keep approval and review
-dates tied to explicit maintainer evidence.
+After merge, review the actual squash, tests and effective scope against the linked records.
+Use [adr](../adr/SKILL.md) for a scoped follow-up when a reviewed implementation establishes
+adoption or replaces an earlier decision. Preserve explicit approval evidence and human
+review dates. Report gaps, unresolved decisions or changed assumptions with the PR link.
 
 Ordinary delivery ends with merge and cleanup; CI/CD handles Preview. Load Release or check a host
 only when publication intervention or host verification is requested.

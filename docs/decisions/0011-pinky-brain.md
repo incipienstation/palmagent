@@ -1,9 +1,11 @@
 # 0011. Use a provider-independent Brain for new Pinky turns
 
 - Date: 2026-12-15
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should Brain handle every new chat turn and acknowledge delegated work only after the queue saves it?
+- Adopted via: [#1003](https://github.com/incipienstation/palmagent/pull/1003) on [2026-12-16](https://github.com/incipienstation/palmagent/commit/9d4f47db9ea4bac5c620c1b78052a85eb624b609)
+- Implementation review: [Every new Pinky turn requires a Brain and only older executions reattach without one](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/apps/server/src/modules/tasks/domain/pinky-harness.ts#L4-L16)
+- Supersedes: [0010](0010-pinky-agent-delivery.md)
 
 ## Question and constraints
 
@@ -63,8 +65,9 @@ using `pinky-note:worker:<jobId>` and quotes the original request.
 [#995](https://github.com/incipienstation/palmagent/pull/995) simulated delivery in a
 standalone preview. [#997](https://github.com/incipienstation/palmagent/pull/997) introduced
 opt-in delegation. [#1003](https://github.com/incipienstation/palmagent/pull/1003) removed
-the opt-out. Only runs already admitted under [ADR 0010](0010-pinky-agent-delivery.md) can
-finish through the earlier path. Both proposals remain open.
+the opt-out and replaced [ADR 0010](0010-pinky-agent-delivery.md) for new turns. Let runs
+already admitted under that decision finish through the earlier recovery path. Reattach
+to the original execution and replay its receipts without submitting a second job.
 
 [ADR 0012](0012-pinky-worker-decisions.md) lets a retained worker wait for an answer
 where the original implementation would stop the job. [ADR 0013](0013-capture-recorded-reply-images.md)

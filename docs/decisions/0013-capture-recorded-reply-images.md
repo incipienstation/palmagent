@@ -1,9 +1,10 @@
 # 0013. Capture reply images from recorded output links
 
 - Date: 2026-12-21
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should saved assistant output links authorize capture within the checked export root without prior image inspection?
+- Adopted via: [#1104](https://github.com/incipienstation/palmagent/pull/1104) on [2026-12-21](https://github.com/incipienstation/palmagent/commit/b94cfcdd9b6c903feca3901cc19a1ed0ed0e07dd)
+- Implementation review: [Reply image capture checks the exported file and its bytes directly](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/apps/server/src/modules/tasks/adapters/outbound/task-previews.ts#L25-L57)
 
 ## Question and constraints
 
@@ -47,8 +48,9 @@ previews retain their existing directory boundaries.
 
 ## Follow-up
 
-Public maintainer review remains pending. The implementation covers local reply images
-and completed Pinky worker results; remote worker filesystems remain outside this scope.
+The [worker manager](../../apps/server/src/composition/pinky-workers.ts) captures linked images
+before releasing a completed worker. This decision covers local reply images and completed
+Pinky worker results. Remote worker filesystems remain outside its scope.
 
 ## References
 

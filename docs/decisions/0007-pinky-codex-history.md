@@ -1,9 +1,10 @@
 # 0007. Keep Pinky conversation continuity outside Codex history
 
 - Date: 2026-12-12
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should each Codex inference and delegated job stay temporary while Pinky owns recall and recovery?
+- Adopted via: [#946](https://github.com/incipienstation/palmagent/pull/946) on [2026-12-12](https://github.com/incipienstation/palmagent/commit/ed73af528faca9596858aeeca570d7adb20ea5c2)
+- Implementation review: [The adapter withholds input until Codex confirms a temporary thread](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/apps/server/src/modules/agents/adapters/outbound/codex-interactive.ts#L115-L125)
 
 ## Question and constraints
 
