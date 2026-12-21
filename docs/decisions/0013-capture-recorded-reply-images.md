@@ -52,6 +52,6 @@ and completed Pinky worker results; remote worker filesystems remain outside thi
 
 ## References
 
-- Implementation PRs: pending PR creation.
+- Implementation PRs: [#1104](https://github.com/incipienstation/palmagent/pull/1104).
 - Tests: [Export capture, path rejection and restart retention](../../apps/server/tests/integration/shared-session.test.ts), [Pinky worker handoff before cleanup](../../apps/server/tests/integration/http.test.ts).
 - Discussion and other evidence: [Conversation previews](../USER-GUIDE.md#conversation-previews).
