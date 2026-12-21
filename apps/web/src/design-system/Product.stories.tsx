@@ -1,17 +1,13 @@
 import { PinkyHeader } from "./product/PinkyHeader";
 import { ActivityExample, AttachmentExample, DecisionExample, IndicatorExample, QuestionExample, QueueExample } from "./ProductDetails";
-import { InlineOptions, InlineQuestion, InlineResponse } from "./product/Question";
 import { RoutineRow as Row, RoutineHistory, RoutineSchedule, scheduleLabel } from "./product/RoutineRow";
 import { Button } from "@/components/ui/button";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Folder } from "lucide-react";
-import type { QuestionAnswer, Repo, Routine as RoutineModel, RoutinePreset, RoutineRun, TaskStatus } from "@palmagent/shared";
+import type { Repo, Routine as RoutineModel, RoutinePreset, RoutineRun, TaskStatus } from "@palmagent/shared";
 import { AgentTag, RepoChip, StatusBadge } from "../components/chips";
-import { PinkyMessage } from "../components/PinkyMessage";
-import { PinkyChatActions } from "../components/PinkyChatActions";
-import { Message as ProductMessage } from "./product/Message";
-import { ComposerExample, DockExample, MessageExample, PreviewComposer, SessionEntryExample, TaskRowExample } from "./ProductExamples";
+import { ComposerExample, DockExample, MessageExample, PinkyThread, PreviewComposer, SessionEntryExample, TaskRowExample } from "./ProductExamples";
 import { SettingsCard, SettingsSelectRow } from "../components/SettingsLayout";
 import { SpaceRow as WorkspaceRow } from "@/design-system/product/SpaceRow";
 import { spaceQualifier } from "../space-context";
@@ -66,33 +62,12 @@ function SpaceExample() {
 
 function PinkyExample() {
   const [draft, setDraft] = useState("");
-  const [answers, setAnswers] = useState<Record<string, QuestionAnswer[]>>({});
-  const [drafts, setDrafts] = useState<Record<string, QuestionAnswer[]>>({});
   const [messages, setMessages] = useState<string[]>([]);
   return <Example title="Pinky" usage="Answer either worker in the conversation or send a separate message. Choosing an answer keeps your draft intact."
-    code={'<PinkyMessage>\n  <ProductMessage author="assistant" actions={inlineQuestion}>\n    {question}\n  </ProductMessage>\n</PinkyMessage>'}
+    code={'<PinkyMessage>\n  <Message author="assistant" actions={inlineQuestion}>\n    {question}\n  </Message>\n</PinkyMessage>'}
     properties={{ actions: "Render the question with its message.", draft: "Keep answers by request, separate from the main draft.", busy: "Disable only the pending request." }}>
     <PinkyHeader floating={false} as="h2" title="Pinky" />
-    <PinkyChatActions.Provider value={{}}>
-      <PinkyMessage><ProductMessage author="assistant">I’ve checked the search results. The last row stays visible.</ProductMessage></PinkyMessage>
-      {[{ id: "layout", question: "Which layout should I review?", labels: ["Mobile", "Desktop"] },
-        { id: "report", question: "Which report should I prepare?", labels: ["Weekly", "Monthly"] }].map(({ id, question, labels }) => {
-        const options = labels.map(label => ({ label }));
-        const response = answers[id];
-        const actions = response ? response.length ? <InlineResponse answered>
-          <InlineOptions options={options} selected={response[0].selected} />
-          {response[0].notes && <p className="whitespace-pre-wrap wrap-anywhere">{response[0].notes}</p>}
-        </InlineResponse>
-          : <Text variant="note" tone="muted">Skipped</Text>
-          : <InlineQuestion questions={[{ question, options, multiSelect: id === "layout" }]}
-            draft={drafts[id]} change={values => setDrafts(current => ({ ...current, [id]: values }))} busy={false}
-            send={values => setAnswers(current => ({ ...current, [id]: values }))} />;
-        return <PinkyMessage key={id}><ProductMessage author="assistant" actions={actions}>{question}</ProductMessage></PinkyMessage>;
-      })}
-      {messages.map((text, index) => <PinkyMessage key={index} self>
-        <ProductMessage author="user" pinky>{text}</ProductMessage>
-      </PinkyMessage>)}
-    </PinkyChatActions.Provider>
+    <PinkyThread messages={messages} />
     <PreviewComposer mode="Pinky" draft={draft} change={setDraft} send={text => setMessages([...messages, text])} />
   </Example>;
 }

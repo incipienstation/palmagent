@@ -1,7 +1,7 @@
 import sampleImage from "../../public/icon-192.png?inline";
 import { TaskTitleGroup } from "@/components/TaskTitle";
 import { useRef, useState } from "react";
-import type { PendingMessage, Repo, TaskState, TaskStatus } from "@palmagent/shared";
+import type { PendingMessage, QuestionAnswer, Repo, TaskState, TaskStatus } from "@palmagent/shared";
 import { Ellipsis, Mic, Paperclip, Pin, X } from "lucide-react";
 import { NavigationList } from "@/components/NavigationSection";
 import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings";
@@ -10,7 +10,10 @@ import { ComposerAction } from "@/components/ComposerPrimitives";
 import { ReplyMarkdown } from "./product/ReplyMarkdown";
 import { Attachment, DraftAttachment, FileAttachment } from "@/design-system/product/Attachment";
 import { MessageQueue } from "@/design-system/product/MessageQueue";
-import { QuestionCard } from "@/design-system/product/Question";
+import { PinkyMessage } from "@/components/PinkyMessage";
+import { PinkyChatActions } from "@/components/PinkyChatActions";
+import { Text } from "./primitives/layout";
+import { InlineOptions, InlineQuestion, InlineResponse, QuestionCard } from "@/design-system/product/Question";
 import { Button, IconButton } from "@/components/ui/button";
 import { InputGroupAddon } from "@/components/ui/input-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -87,8 +90,8 @@ export function SessionEntryExample() {
 type Mode = "Task" | "New task" | "Pinky" | "Side chat";
 type Action = "Send" | "Stop" | "Queue" | "Sending";
 
-export function PreviewComposer({ mode, draft, change, send, action = "Send", stop, agent }: {
-  mode: Mode; agent?: AgentKind; draft: string; change(value: string): void; send(text: string): void; action?: Action; stop?(): void;
+export function PreviewComposer({ mode, draft, change, send, action = "Send", stop, agent, blocked }: {
+  mode: Mode; agent?: AgentKind; draft: string; change(value: string): void; send(text: string): void; action?: Action; stop?(): void; blocked?: boolean;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [file, setFile] = useState(false);
@@ -102,10 +105,11 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
   const busy = action === "Sending";
   const hasDraft = !!draft.trim() || attached;
   const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: attached || configure || settingsMenu.open });
-  const disabled = !hasDraft || busy || action === "Stop";
+  const locked = busy || blocked;
+  const disabled = !hasDraft || locked || action === "Stop";
   const submit = () => {
     if (disabled) return;
-    send([draft.trim(), attached && (agent ? "icon.png" : "notes.txt")].filter(Boolean).join(" · "));
+    send([draft.trim(), attached && (agent || mode === "Pinky" ? "icon.png" : "notes.txt")].filter(Boolean).join(" · "));
     change("");
     setFile(false);
   };
@@ -113,8 +117,8 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
   return <SendShortcutProvider>
     <ComposerField layout={layout} pending={busy} aria-label="Message composer" data-voice={!!agent || mode === "Pinky"}
       input={{ textarea, value: draft, "aria-label": "Message", placeholder: placeholder[mode],
-        onChange: e => change(e.target.value), cannotSend: disabled, disabled: busy, onSend: submit }}
-      leading={mode !== "Side chat" && <IconButton aria-label="Attach sample file" disabled={busy} aria-pressed={attached}
+        onChange: e => change(e.target.value), cannotSend: disabled, disabled: locked, onSend: submit }}
+      leading={mode !== "Side chat" && <IconButton aria-label="Attach sample file" disabled={locked} aria-pressed={attached}
         onClick={() => setFile(!file)}><Paperclip /></IconButton>}
       actions={<>
         {agent && <ComposerSettings menu={settingsMenu} settings={{
@@ -122,8 +126,8 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
           worktree: mode === "New task" ? { checked: isolated, onCheckedChange: isolate } : undefined,
           catalog: { source: "default", models: ["Standard", "Fast"].map(value => ({ value, label: value })),
             effortsByModel: { default: ["default", "Low", "Medium", "High", "Extra High", "Max", "Ultra"].map(value => ({ value, label: value })) } },
-        }} expanded={layout.expanded} configure={configure} setConfigure={setConfigure} textarea={textarea} />}
-        {(mode === "Pinky" || agent) && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={busy}
+        }} expanded={layout.expanded} disabled={locked} configure={configure} setConfigure={setConfigure} textarea={textarea} />}
+        {(mode === "Pinky" || agent) && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={locked}
           onClick={() => {
             change([draft, "Check whether a longer message wraps above the voice and send buttons."].filter(Boolean).join(" "));
             textarea.current?.focus();
@@ -133,8 +137,8 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
       </>}>
       {attached && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
         <div className="min-w-0 py-1">
-          <DraftAttachment removeLabel="Remove attachment" disabled={busy} onRemove={() => setFile(false)}>
-            {agent ? <Attachment kind="image" draft src={sampleImage} label="icon.png" />
+          <DraftAttachment removeLabel="Remove attachment" disabled={locked} onRemove={() => setFile(false)}>
+            {agent || mode === "Pinky" ? <Attachment kind="image" draft src={sampleImage} label="icon.png" />
               : <span className="min-w-0 truncate">notes.txt</span>}
           </DraftAttachment>
         </div>
@@ -184,6 +188,31 @@ export function MessageExample() {
   </Example>;
 }
 
+export function PinkyThread({ messages }: { messages: string[] }) {
+  const [answers, setAnswers] = useState<Record<string, QuestionAnswer[]>>({});
+  const [drafts, setDrafts] = useState<Record<string, QuestionAnswer[]>>({});
+  return <PinkyChatActions.Provider value={{}}>
+    <PinkyMessage><Message author="assistant">I’ve checked the search results. The last row stays visible.</Message></PinkyMessage>
+    {[{ id: "layout", question: "Which layout should I review?", labels: ["Mobile", "Desktop"] },
+      { id: "report", question: "Which report should I prepare?", labels: ["Weekly", "Monthly"] }].map(({ id, question, labels }) => {
+      const options = labels.map(label => ({ label }));
+      const response = answers[id];
+      const actions = response ? response.length ? <InlineResponse answered>
+        <InlineOptions options={options} selected={response[0].selected} />
+        {response[0].notes && <p className="whitespace-pre-wrap wrap-anywhere">{response[0].notes}</p>}
+      </InlineResponse>
+        : <Text variant="note" tone="muted">Skipped</Text>
+        : <InlineQuestion questions={[{ question, options, multiSelect: id === "layout" }]}
+          draft={drafts[id]} change={values => setDrafts(current => ({ ...current, [id]: values }))} busy={false}
+          send={values => setAnswers(current => ({ ...current, [id]: values }))} />;
+      return <PinkyMessage key={id}><Message author="assistant" actions={actions}>{question}</Message></PinkyMessage>;
+    })}
+    {messages.map((text, index) => <PinkyMessage key={index} self>
+      <Message author="user" pinky>{text}</Message>
+    </PinkyMessage>)}
+  </PinkyChatActions.Provider>;
+}
+
 const queued: PendingMessage = { id: "review", version: 1, mode: "queue", text: "Check the mobile layout", status: "queued" };
 
 export function DockExample() {
@@ -194,7 +223,7 @@ export function DockExample() {
   const remove = (message: PendingMessage) => setMessages(items => items.filter(item => item.id !== message.id));
   const [replying, reply] = useState(false);
   const [result, setResult] = useState("");
-  return <Example title="Conversation dock" usage="Questions reserve space in the layout. The queue stays above context. A reply temporarily replaces the queue while the draft stays mounted."
+  return <Example title="Conversation dock" usage="A question takes priority over the queue. A reply temporarily replaces the queue and keeps your draft."
     controls={<>
       <Flag label="Retry notice" value={error} change={setError} />
       <Flag label="Question" value={question} change={ask} />
@@ -205,7 +234,7 @@ export function DockExample() {
       <Flag label="Pinky reply" value={replying} change={reply} />
     </>}
     code={'<ConversationDock floating={!question} feedback={notice}\n  interaction={question} queue={queue} context={usage} reply={reply}>\n  {composer}\n</ConversationDock>'}
-    properties={{ floating: "Measure the bottom inset for a live conversation.", feedback: "Surface failures and delivery status.", interaction: "Keep a blocking question above the queue.", context: "Show usage or the new task destination next to the editor.", reply: "Temporarily replace the queue with the reply target." }}>
+    properties={{ floating: "Measure the bottom inset for a live conversation.", feedback: "Surface failures and delivery status.", interaction: "Keep a blocking question above the queue.", context: "Show the destination or session usage. On short screens the usage control fits into the editor toolbar.", reply: "Temporarily replace the queue with the reply target." }}>
     <div className="-mx-3 flex min-w-0 flex-col">
       <div className="px-3 pb-[calc(1rem+var(--dock-bottom,0px))]">
         <Message author="assistant">Which screens should we review?</Message>

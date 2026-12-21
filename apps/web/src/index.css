@@ -275,9 +275,13 @@
   scrollbar-width: thin;
 }
 .pds-conversation-dock > * { pointer-events: none; }
-.pds-conversation-dock > * > * { pointer-events: auto; }
-/* Reserve a full queue row when a question and the editor share a short pane.
-   Use the pane height so the keyboard and split layouts get the same rules. */
+.pds-conversation-dock > * > :not(.pds-dock-tools),
+.pds-dock-tools > * { pointer-events: auto; }
+/* While a task waits for an answer, start at the question. A draft with
+   attachments may still fill the space below it. Keep both scrollable. */
+.pds-conversation-dock:has([data-pds-question]) {
+  flex-direction: column;
+}
 .pds-conversation-dock:has([data-pds-question]) > * {
   gap: var(--pds-space-related);
 }
@@ -297,25 +301,44 @@
   scroll-margin-block-end: var(--pds-keyboard-padding);
 }
 
+/* Spend the short pane on the transcript and complete lines of the draft.
+   Keep a removable preview and all touch targets, even with a software keyboard. */
 [data-keyboard-open] .composer-thumbnail { width: 3.5rem; height: 3.5rem; }
-@container workspace (height < 26rem) {
+@container workspace (height < 32rem) {
   .pds-navigation-floating { padding-block: calc(var(--safe-top) + 6px) 6px; }
-  .pds-conversation-bar { flex-wrap: nowrap; }
-  .pds-conversation-title { order: initial; flex-basis: auto; }
-  .pds-conversation-title h1 { -webkit-line-clamp: 1; }
   .pds-conversation-dock { padding-block-start: var(--pds-space-related); }
-  .pds-conversation-dock > * { gap: 0.4rem; }
   .pds-conversation-dock .composer [data-align="block-start"]:has(.composer-thumbnail) {
     padding-block: var(--pds-space-related) 0;
   }
   .pds-conversation-dock .composer-thumbnail {
-    width: clamp(44px, 12cqh, 3.5rem);
-    height: clamp(44px, 12cqh, 3.5rem);
+    width: var(--pds-touch);
+    height: var(--pds-touch);
+    border-radius: var(--pds-radius-control);
   }
-  .pds-conversation-dock .composer:has(.composer-thumbnail) .composer-input {
-    padding-block: calc(var(--pds-space-row) / 2);
+  .pds-conversation-dock .composer[data-expanded="true"] .composer-input {
+    --draft-edge: calc(var(--pds-space-row) / 2);
+    padding-block: var(--draft-edge);
+    max-height: calc(3lh + var(--pds-space-row));
+  }
+  .pds-conversation-dock .composer:has([data-align="block-start"]) .composer-input {
     max-height: calc(2lh + var(--pds-space-row));
   }
+  .pds-conversation-dock [data-pds-question] {
+    gap: var(--pds-space-related);
+    padding-block: 0;
+  }
+  /* Reserve the active answer first, even with a full draft parked below it. */
+  [data-keyboard-open] .pds-conversation-dock [data-pds-question] {
+    max-height: calc(100cqh - var(--pds-header-height) - var(--pds-keyboard-padding) - var(--pds-space-related));
+  }
+}
+@container workspace (26rem <= height < 32rem) {
+  [data-starting] > .pds-conversation-dock .composer:has([data-align="block-start"]) .composer-input {
+    max-height: calc(3lh + var(--pds-space-row));
+  }
+}
+@container workspace (height < 26rem) {
+  [data-starting] > .pds-conversation-dock > * { gap: 0.4rem; }
 }
 /* Leave the available space to the destination and editor when the
    welcome heading would only show a fragment of its first line. */
@@ -323,6 +346,18 @@
   .conversation-welcome { @apply sr-only; }
 }
 [data-keyboard-open]:has(.composer [data-align="block-start"]) .conversation-welcome { @apply sr-only; }
+/* At larger text sizes six controls can exceed the smallest phone. Keep
+   a full touch target for each one, including settings and the usage gauge. */
+@container conversation (width < 20rem) {
+  .composer[data-expanded="true"] .composer-toolbar {
+    --pds-touch: 44px;
+    --pds-control-height: 44px;
+  }
+  .composer-toolbar :is([data-send-visual], [data-stop-visual]) {
+    max-width: 40px;
+    max-height: 40px;
+  }
+}
 .composer-toolbar svg.lucide { stroke-width: 1.85; }
 
 @keyframes pinky-shimmer {
@@ -353,7 +388,9 @@
 }
 /* Soften partial lines at the edges of a scrolled draft. */
 .composer-entry:has([role="scrollbar"]:not([hidden])) .composer-input {
-  mask-image: linear-gradient(transparent, black 0.5rem, black calc(100% - 0.5rem), transparent);
+  --fade: var(--draft-edge, 0.625rem);
+  mask-image: linear-gradient(transparent var(--fade), black calc(var(--fade) + 2px),
+    black calc(100% - var(--fade) - 2px), transparent calc(100% - var(--fade)));
 }
 .composer-input::-webkit-scrollbar {
   display: none;

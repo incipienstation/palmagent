@@ -413,7 +413,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.11 catalog
+## PDS 0.12 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -451,7 +451,7 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   filter a [collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
   edit a [detail form](https://pds.palmagent.dev/?path=/story/pds-screens--detail)
   or jump to a reply in a [conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation).
-  Try expanding code and tables, then switch sessions with a draft in each. Open side chat to
+  In [Pinky](https://pds.palmagent.dev/?path=/story/pds-screens--pinky), answer an inline question while drafting an unrelated message. In a task, open side chat to
   check how the two editors and their messages fit the remaining space.
 
 Register new pages in [the catalog](.storybook/catalog.ts) in sidebar order.
@@ -611,7 +611,8 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
   uses the native trigger when possible. When opening from a temporary menu,
   pass the persistent button ref or a function that resolves the current
   target at dismissal. A transition to another overlay can take over focus.
-  Back and Escape should dismiss the innermost layer first.
+  If the user returns to an editor as a menu or popover closes, leave
+  focus in the editor. Back and Escape should dismiss the innermost layer first.
 
 Check the supported flows at 767px and 768px with an editor already open.
 Also verify short viewports, larger text, keyboard and touch dismissal,
@@ -634,6 +635,7 @@ drafts and actions. The layout owns placement, reading width and scroll boundari
 - **DetailScreen** keeps the header visible while the form or report scrolls.
   Routines and Agents use the same 36rem reading width as Settings.
 - **ConversationScreen** fits two panes when at least 48rem remains after navigation.
+  Side chat takes 38% of that space, bounded between 24rem and 30rem.
   Narrower windows show the open chat or terminal alone. Keep the main view
   mounted to preserve the draft. ConversationBody shares measured header and
   dock insets with the transcript. Set `starting` for an empty conversation
@@ -669,8 +671,12 @@ keyboard, focusing an input preserves the usual navigation and safe area.
   The editor keeps its selection. The caret, scrollbar and Send button stay
   separate. The short preview models the available height above a keyboard.
 - In [Conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation),
-  compare **Table and code** with **한국어**. Try a 320px phone at 125% text
-  and a desktop with side chat open. Check the same reply in both themes.
+  compare **Table and code** with **한국어**. Review the same conversation
+  at default text size on a 390–412px phone and a desktop with side chat open.
+  Check both themes. Test 320px with 125% text separately for accessibility.
+  Turn on **Keyboard open**, add an attachment, and type a long reply.
+  Compare **Queue**, **Question and queue**, and **Low limit**. Check that
+  the latest lines, queued actions, and warning remain reachable.
   Identifiers stay intact inside tables. A wide table scrolls horizontally
   while a vertical swipe still reads the thread. Wrap a code block and copy it
   to check that the original line breaks survive. Switch panes with a draft
@@ -708,6 +714,10 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   [New task](https://pds.palmagent.dev/?path=/story/pds-screens--new-task).
 - Let `ConversationDock` order feedback, questions, queued messages, context
   and the editor. A reply replaces the queue until dismissed or sent.
+  In panes shorter than 32rem or while a question is open, multiple queued
+  messages start folded. Respect the user's choice to expand them.
+  When a draft has an attachment, keep the preview removable and leave
+  room for the previous reply. A new task can use more space for writing.
   Keep approvals with the relevant transcript item. Measure the transparent
   floating dock for scroll clearance. Keep blocking interactions in page flow.
 - Use `Message` for author layout, attachments and actions. `ReplyMarkdown`
@@ -728,6 +738,9 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   affected message for failed or uncertain delivery. Only offer recovery
   when the caller can safely check or retry the original request.
 - Pass context usage, account limits and the current time to `ContextIndicator`.
+  Show the remaining context at rest. In a short pane, the expanded editor
+  has a usage button in the toolbar. Keep warnings, stale readings and
+  compaction progress visible. Open usage details for the account and limits.
   The task owns refresh and compaction. Return focus to the trigger before
   opening the compaction flow.
 - Use `SpaceRow` with a unique path qualifier for duplicate names.
