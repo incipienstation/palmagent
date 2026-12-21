@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { freshRun, step, chooseUpgrade, chooseReward, openChest, restore, serialize, weaponCount,
-  ELITE_TIMES, type Enemy, type Run } from "../../src/games/scrap-survivor/engine";
+import { baseRig, freshRun, step, chooseUpgrade, chooseReward, openChest, restore, serialize, weaponCount,
+  type Enemy, type Run, type Robot } from "../../src/games/scrap-survivor/engine";
 
 function arena() {
   const r = freshRun(42); r.enemies = []; r.spawn = 10; r.bolt = 10;
@@ -13,13 +13,32 @@ function enemy(r: Run, x: number, y: number, kind: Enemy["kind"] = "drone", hp =
 }
 
 test("three weapon slots constrain offers and claims, while supports remain available", () => {
-  const r = arena(); r.upgrades.mine = 1; r.upgrades.drone = 1;
+  const r = arena(); r.upgrades.bolt = r.upgrades.mine = r.upgrades.drone = 5;
   r.choices = ["blade"]; assert.equal(chooseUpgrade(r, "blade"), false);
   r.choices = []; r.xp = r.nextXp; step(r, { x: 0, y: 0 });
-  assert.ok(r.choices.every(k => k !== "blade" && k !== "arc"));
+  assert.deepEqual(r.choices.slice().sort(), ["boots", "magnet", "reactor"]);
+  assert.equal(chooseUpgrade(r, "reactor"), true);
+  assert.equal(r.upgrades.reactor, 1);
   assert.equal(weaponCount(r), 3);
-  r.choices = ["reactor"]; assert.equal(chooseUpgrade(r, "reactor"), true);
-  assert.equal(weaponCount(r), 3);
+});
+
+test("upgraded bolts pierce a line, lightning chains and blades finish nearby targets", () => {
+  const r = arena(); r.upgrades.bolt = 5; r.bolt = 0;
+  // Only the central bolt of the five can hit this line of stationary enemies.
+  const line = [125, 135, 145, 155, 165].map(x => enemy(r, x, 0, "sentry"));
+  step(r, { x: 0, y: 0 });
+  assert.equal(r.bullets.length, 5);
+  r.bolt = 10;
+  for (let i = 0; i < 12; i++) step(r, { x: 0, y: 0 });
+  assert.deepEqual(line.map(e => e.hp), [94, 94, 94, 94, 100]);
+
+  r.rig.workshop.power = 3; r.upgrades.arc = 2;
+  step(r, { x: 0, y: 0 });
+  assert.ok(r.effects.some(f => f.kind === "arc"));
+  assert.deepEqual(line.map(e => Number(e.hp.toFixed(2))), [89.04, 89.04, 89.04, 94, 100]);
+  line[0].hp = 2; line[0].x = r.player.x + 30; r.upgrades.blade = 2;
+  step(r, { x: 0, y: 0 });
+  assert.equal(r.kills, 1);
 });
 
 test("mines arm before detonating, damage a group, and expire once", () => {
@@ -31,19 +50,32 @@ test("mines arm before detonating, damage a group, and expire once", () => {
   step(r, { x: 0, y: 0 }); assert.equal(a.hp, 90);
 });
 
-test("support drones gain distinct projectiles at levels three and five", () => {
-  for (const [level, count] of [[1, 1], [3, 2], [5, 3]]) {
-    const r = arena(); r.upgrades.drone = level; enemy(r, 120, 0);
-    step(r, { x: 0, y: 0 }); assert.equal(r.bullets.filter(b => b.kind === "drone").length, count);
-    for (let i = 0; i < 20; i++) step(r, { x: 0, y: 0 });
-    assert.ok(r.enemies[0].hp < 100);
-  }
+test("support drone volleys gain shots with levels and mastery and apply damage bonuses on impact", () => {
+  const volley = (level: number, robot: Robot = "scout", mastery = 0, power = 0) => {
+    const r = freshRun(42, { ...baseRig(), robot, mastery, workshop: { hull: 0, power, salvage: 0 } }, "drone");
+    r.enemies = []; r.spawn = 10; r.upgrades.drone = level;
+    const target = enemy(r, 120, 0, "sentry");
+    step(r, { x: 0, y: 0 });
+    const shots = r.bullets.filter(b => b.kind === "drone").length;
+    // A stationary target is within one volley's reach before the next shot.
+    for (let i = 0; i < 13; i++) step(r, { x: 0, y: 0 });
+    return { shots, damage: 100 - target.hp };
+  };
+  assert.deepEqual(volley(1), { shots: 1, damage: 2.5 });
+  assert.deepEqual(volley(3), { shots: 2, damage: 9 });
+  assert.deepEqual(volley(5), { shots: 3, damage: 19.5 });
+  assert.deepEqual(volley(1, "engineer"), { shots: 1, damage: 3.125 });
+  assert.deepEqual(volley(1, "engineer", 2), { shots: 2, damage: 6.25 });
+  assert.ok(Math.abs(volley(1, "scout", 0, 3).damage - 3.1) < 1e-10);
 });
 
 test("elite thresholds spawn once, kills drop chests, and rewards pause and survive reload", () => {
   let r = arena(); r.upgrades.bolt = 5; r.upgrades.reactor = 1;
-  for (const [index, time] of ELITE_TIMES.entries()) {
-    r.time = time; step(r, { x: 0, y: 0 });
+  for (const [index, time] of [55, 105].entries()) {
+    r.time = time - 0.05;
+    step(r, { x: 0, y: 0 });
+    assert.ok(!r.enemies.some(e => e.kind === "elite"));
+    step(r, { x: 0, y: 0 });
     assert.equal(r.eliteWave, index + 1);
     const elite = r.enemies.find(e => e.kind === "elite")!;
     assert.ok(elite); step(r, { x: 0, y: 0 }); assert.equal(r.enemies.filter(e => e.kind === "elite").length, 1);
