@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CodeBlock as CodeBlockRoot, CodeBlockContent, CodeBlockLine } from "./ui/code-block";
 import { ScrollArea } from "./ui/scroll-area";
+import { ReadingView } from "@/design-system/product/ReadingView";
 import { CodeBlockToolbar } from "./CodeBlockToolbar";
 
 // Bound the numbered DOM for newline-heavy files up to the preview size limit.
@@ -59,15 +60,20 @@ export const CodeBlock = memo(function CodeBlock({ source, language, filename, f
     content = <Renderer source={source} language={language!} />;
   }
 
-  return <CodeBlockRoot data-code-block className={isFile ? "min-h-0" : "my-3"}>
-    <CodeBlockToolbar downloadAction={filePreview?.downloadAction} source={source} filename={filename} language={language} wrap={wrap} onWrap={() => setWrap(!wrap)}>
-      {filePreview?.close}
-    </CodeBlockToolbar>
-    {lines && cited && cited > lines.length && <p role="status" className="px-4">Line {cited} is past the end of this file ({lines.length} lines).</p>}
-    <ScrollArea orientation={isFile ? "both" : "horizontal"} contentClassName={wrap ? "w-full" : "w-max min-w-full"}
-      viewportProps={{ tabIndex: 0, "aria-label": isFile ? "File contents" : "Code",
-        className: wrap ? "[&>div]:w-full [&>div]:table-fixed" : "scroll-fade-x" }}>
-      <CodeBlockContent tabIndex={-1} wrap={wrap} lineNumbers={numbered} className="overflow-visible">{content}</CodeBlockContent>
-    </ScrollArea>
-  </CodeBlockRoot>;
+  const render = (close?: ReactNode) => {
+    const expanded = !!close;
+    return <CodeBlockRoot data-code-block className={expanded ? "min-h-0 flex-1 rounded-none bg-background" : isFile ? "min-h-0" : "my-3"}>
+      <CodeBlockToolbar downloadAction={filePreview?.downloadAction} source={source} filename={filename} language={language} wrap={wrap} onWrap={() => setWrap(!wrap)}>
+        {isFile ? filePreview.close : close ?? <ReadingView kind="code" title={filename || language || "Code"}>{render}</ReadingView>}
+      </CodeBlockToolbar>
+      {lines && cited && cited > lines.length && <p role="status" className="px-4">Line {cited} is past the end of this file ({lines.length} lines).</p>}
+      <ScrollArea orientation={isFile || expanded ? "both" : "horizontal"} contentClassName={wrap ? "w-full" : "w-max min-w-full"}
+        className={expanded ? "flex-1" : undefined}
+        viewportProps={{ tabIndex: 0, "aria-label": isFile ? "File contents" : "Code",
+          className: wrap ? "[&>div]:w-full [&>div]:table-fixed" : "scroll-fade-x" }}>
+        <CodeBlockContent tabIndex={-1} wrap={wrap} lineNumbers={numbered} className="overflow-visible">{content}</CodeBlockContent>
+      </ScrollArea>
+    </CodeBlockRoot>;
+  };
+  return render();
 });

@@ -52,7 +52,7 @@ function FileContents({ taskId, path, line }: FileReference) {
 }
 
 export function TaskFileViewer(props: FileReference) {
-  return <DialogContent aria-describedby={undefined} showClose={false} className="has-data-[code-block]:max-w-4xl gap-0 p-0 sm:p-0">
+  return <DialogContent aria-describedby={undefined} showClose={false} className="has-data-[code-block]:max-w-6xl has-data-[code-block]:max-sm:w-full has-data-[code-block]:max-sm:max-h-[calc(var(--app-height,100dvh)-var(--safe-top)-var(--safe-bottom))] gap-0 p-0 sm:p-0">
     <FileContents {...props} />
   </DialogContent>;
 }

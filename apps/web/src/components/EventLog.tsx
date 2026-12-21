@@ -52,7 +52,8 @@ import { ApprovalCard, type ApprovalControls } from "@/design-system/product/Dec
 import { payload } from "../transcript";
 import type { TaskHistoryControls } from "../task-history-state";
 import { shouldResumeReading } from "../navigation";
-import { desktopQuery } from "@/design-system/screens/responsive";
+import { createPortal } from "react-dom";
+import { MessageIndex, type MessageLink } from "@/design-system/product/MessageIndex";
 import { queryClient, taskHistoryKey } from "../task-history-query";
 import { useHistoryPrefetch } from "../hooks/useHistoryPrefetch";
 
@@ -159,7 +160,26 @@ type TranscriptRow = { key: string; seq: number; timeBreak?: number; content?: C
   | { type: "activity"; activity: Activity; open: boolean; waiting?: boolean; detailsLoading?: boolean; detailsError?: boolean; retryDetails?: () => unknown }
   | { type: "failure"; failure: RunFailure; open: boolean }
 );
+function messageLink(row: TranscriptRow, legacyPinky: boolean): MessageLink | undefined {
+  const { key } = row;
+  if (row.type === "prompt") return { key, author: "user", text: row.text };
+  if (row.type !== "message") return;
+  const { item } = row;
+  if (item.kind === "assistant_text") return { key, author: "assistant", text: item.text };
+  if (item.kind === "question" && item.event.kind === "question") {
+    return { key, author: "assistant", text: item.event.payload.questions.map(q => q.question).join(" ") };
+  }
+  if (item.kind !== "status") return;
+  const p = payload(item);
+  if (p.subtype !== "dispatch" && p.subtype !== "followup" && p.subtype !== "steer") return;
+  const text = typeof p.text === "string" ? p.text.trim() : "";
+  if (!text && !p.attachments && !p.skills) return;
+  const caption = legacyPinky && p.subtype === "dispatch" ? legacyPinkyCaption(text) : text;
+  return { key, author: "user", text: caption || (p.attachments ? "Attachment" : "Skill") };
+}
+
 type HistoryControls = {
+  indexSlot?: HTMLElement | null;
   taskId?: string;
   history: TaskHistoryControls;
   onScrollPosition?: (element: HTMLElement) => void;
@@ -355,15 +375,15 @@ function activityRowKey(activity: Activity, historyFloor?: number): string {
 
 type ReadingPosition = { state: StateSnapshot; following: boolean; first: number };
 // A position belongs to the same cached history and expires with it.
-const mobilePositions = new WeakMap<object, ReadingPosition>();
+const readingPositions = new WeakMap<object, ReadingPosition>();
 function cachedHistory(taskId?: string) {
-  if (!taskId || matchMedia(desktopQuery).matches) return;
+  if (!taskId) return;
   return queryClient.getQueryCache().find({ queryKey: taskHistoryKey(taskId), exact: true });
 }
 
 // Keep the existing Radix viewport/scrollbar, with Virtuoso measuring dynamic
 // rows inside it. Whole-message page boundaries keep existing row keys stable.
-function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled, toggle, toggleStep, toggleActivity, following, onFollowingChange, delivery, ...context }: {
+function VirtualTranscript({ taskId, indexSlot, rows, running, sourceLog, liveKey, toggled, toggle, toggleStep, toggleActivity, following, onFollowingChange, delivery, ...context }: {
   rows: TranscriptRow[]; running: boolean; sourceLog: LogItem[]; liveKey?: number; delivery?: DeliveryControls;
   toggled: Set<number>; toggle: (key: number) => void;
   toggleStep: (key: number, open: boolean) => void;
@@ -383,7 +403,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   });
   const [saved] = useState(() => {
     const history = shouldResumeReading() && cachedHistory(taskId);
-    return readUpdateSnapshot<ReadingPosition>(`scroll:${location.hash}`) ?? (history ? mobilePositions.get(history) : undefined);
+    return readUpdateSnapshot<ReadingPosition>(`scroll:${location.hash}`) ?? (history ? readingPositions.get(history) : undefined);
   });
   const initialized = useRef(!!saved);
   const [positioned, setPositioned] = useState(false);
@@ -420,8 +440,8 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     const history = cachedHistory(taskId);
     if (!history) return;
     const position = !following.current && snapshot();
-    if (position) mobilePositions.set(history, position);
-    else mobilePositions.delete(history);
+    if (position) readingPositions.set(history, position);
+    else readingPositions.delete(history);
   }, [taskId, following, snapshot]);
 
   const restoring = useRef(false);
@@ -625,7 +645,45 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
     return () => cancelAnimationFrame(frame);
   }, [rows, toggled]);
   useLayoutEffect(followBottom, [rows, followBottom]);
-  return <><Virtuoso<TranscriptRow, HistoryControls>
+  const { earlier, loadEarlier } = context.history;
+  // The header owns placement, the virtual list owns the visible row keys.
+  const legacyPinky = useContext(LegacyPinkyContext);
+  const canJump = useMemo(() => {
+    if (earlier.hasMore) return true;
+    let count = 0;
+    for (const row of rows) {
+      const message = messageLink(row, legacyPinky);
+      if (message && (++count >= 3 || message.text.length > 2000)) return true;
+    }
+    return false;
+  }, [rows, earlier.hasMore, legacyPinky]);
+  function jumpToMessage(key: string) {
+    const index = rows.findIndex(row => row.key === key);
+    const el = viewport.current;
+    if (index < 0 || !el || !virtuoso.current) return;
+    const inset = parseFloat(getComputedStyle(el).scrollPaddingTop) || 0;
+    initialized.current = true;
+    jumping.current = false;
+    onFollowingChange(false);
+    restoring.current = true;
+    virtuoso.current.scrollIntoView({ index, align: "start",
+      calculateViewLocation: ({ locationParams }) => ({ ...locationParams, offset: -inset - 8 }),
+      done: () => {
+        lastScrollTop.current = el.scrollTop;
+        // A short last reply can only align at the end. Keep following it.
+        if (restoring.current && el.scrollHeight - el.clientHeight - el.scrollTop < 8) onFollowingChange(true);
+        restoring.current = false;
+        updateJump();
+      },
+    });
+  }
+  return <>{indexSlot && canJump && createPortal(
+    <MessageIndex ko={pinky && ko} messages={() => rows.flatMap(row => messageLink(row, legacyPinky) ?? [])}
+      onJump={jumpToMessage} earlier={earlier.hasMore ? {
+        busy: earlier.status === "loading", paused: earlier.status === "paused",
+        error: earlier.status === "error" ? earlier.message : undefined, load: loadEarlier,
+      } : undefined} />, indexSlot)}
+    <Virtuoso<TranscriptRow, HistoryControls>
     ref={virtuoso}
     scrollerRef={(element) => { viewport.current = element instanceof HTMLElement ? element : null; }}
     style={{ height: "100%" }}
@@ -697,7 +755,7 @@ function VirtualTranscript({ taskId, rows, running, sourceLog, liveKey, toggled,
   </>;
 }
 
-export function EventLog({ log, transcript, approval, activeQuestionId, live, blocked = false, initialTask, legacyPinky = false, taskId, worktreePath, delivery, empty, history }: {
+export function EventLog({ log, indexSlot, transcript, approval, activeQuestionId, live, blocked = false, initialTask, legacyPinky = false, taskId, worktreePath, delivery, empty, history }: {
   log: LogItem[]; transcript?: ConversationItem[]; approval?: ApprovalControls; activeQuestionId?: string; live: boolean; blocked?: boolean; initialTask?: TaskState; legacyPinky?: boolean; taskId?: string; worktreePath?: string; delivery?: DeliveryControls; empty?: ReactNode;
 } & HistoryControls) {
   const chat = useContext(PinkyChatActions);
@@ -849,7 +907,7 @@ export function EventLog({ log, transcript, approval, activeQuestionId, live, bl
         disclosures. Keep the controller's independent automatic follower off. */}
     <MessageScrollerProvider autoScroll={false} defaultScrollPosition="start" scrollEdgeThreshold={80}>
       <MessageScroller className="dock-scroll">
-    {!showInitialState && rows.length > 0 ? <VirtualTranscript rows={rows} running={live} sourceLog={log}
+    {!showInitialState && rows.length > 0 ? <VirtualTranscript indexSlot={indexSlot} rows={rows} running={live} sourceLog={log}
       taskId={taskId} liveKey={live && (!transcript || history.activity === "output") ? log.at(-1)?.key : undefined} toggled={toggled} toggle={toggle} toggleStep={toggleStep} toggleActivity={toggleActivity} following={following} onFollowingChange={onFollowingChange} delivery={delivery} history={history} /> : !showInitialState && empty ?
       <div role="region" aria-label="Session transcript" className="flex h-full flex-col items-center overflow-y-auto px-4 pt-(--pds-header-height)">{empty}</div> :
       <ScrollAreaPrimitive.Viewport aria-label="Session transcript" className="h-full w-full px-4 pb-(--dock-bottom) text-[13px]">

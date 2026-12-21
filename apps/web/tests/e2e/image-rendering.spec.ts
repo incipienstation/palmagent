@@ -378,7 +378,12 @@ for (const viewport of [{ width: 360, height: 780 }]) {
     await expect.poll(() => preview.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(512);
     await preview.click();
     await expectImageDownload(page, page.getByRole("dialog", { name: "Attached image 4", exact: true }), "image.png");
+    await page.getByRole("button", { name: "Previous image" }).click();
+    await expect(page.getByRole("dialog", { name: "Attached image 3" })).toBeVisible();
+    await page.getByRole("button", { name: "Next image" }).click();
+    await expect(page.getByRole("dialog", { name: "Attached image 4" })).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(preview).toBeFocused();
     await page.reload();
     await expect.poll(() => page.evaluate(id => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream(id), taskId)).toBe(true);
     await replay();
