@@ -721,6 +721,18 @@ export class TaskService implements PrStatusSink {
     return { recorded: true };
   }
 
+  savePinkyMemory?: (input: import("@palmagent/shared").PinkyRemember, receipt: string, at: number) => string;
+
+  updatePinkyMemory(id: string, runId: string, input: import("@palmagent/shared").PinkyRemember) {
+    const { request } = this.activePinkyToolRequest(id, runId, input.requestKey);
+    if (!request.sourceText?.includes(input.evidence)) throw badRequest("Quote the current user's own words.");
+    const space = input.note?.space;
+    if (space && (this.pinkySource ?? this).listRepos().filter(repo => repo.name === space).length !== 1)
+      throw badRequest("Check the Space name with search_context.");
+    if (!this.savePinkyMemory) throw new ApplicationError("service_unavailable", "Pinky memory is unavailable.");
+    return { result: this.savePinkyMemory(input, JSON.stringify([id, runId, input.callId]), request.sourceTs) };
+  }
+
   rememberPinkyLanguage(id: string, runId: string, input: import("@palmagent/shared").PinkyRememberLanguage) {
     const { request } = this.activePinkyToolRequest(id, runId, input.requestKey);
     if (!request.sourceText?.includes(input.evidence))
@@ -856,6 +868,28 @@ export class TaskService implements PrStatusSink {
     task.pinkyCheckInsPaused = enabled ? undefined : true;
     this.broadcastTask(id);
     return task;
+  }
+
+  pinkyResearchProfile(brain: "codex" | "claude" | "chat", now: number) {
+    const home = this.pinkyHome();
+    if (!home || home.status !== "idle" || this.updating || home.pinkyCheckInsPaused ||
+        now - home.lastActivityAt < 300_000 || this.hasPinkyWork?.(home.taskId)) return;
+    const last = this.db.recentPinkyNotes(home.taskId, true).at(-1);
+    if (last && now - last.ts < 3_600_000) return;
+    const provider = brain === "chat" ? home.agent : brain;
+    if (provider === "antigravity") return;
+    return { room: home.taskId, provider, language: this.pinkyPreferences?.rememberedReplyLanguage() ?? this.pinkyLanguage() ?? "en",
+      home: brain === "chat" && home.sessionControl?.home ? home.sessionControl.home : this.nativeSession.home(provider),
+      model: brain === "chat" ? home.model : undefined };
+  }
+
+  deliverPinkyInsight(room: string, digest: string, taskId: string, message: string, now: number) {
+    const home = this.pinkyHome();
+    if (home?.taskId !== room) return;
+    const label = pinkyText[this.pinkyLanguage() ?? "en"].openTask;
+    const link = "/#/task/" + encodeURIComponent(taskId).replaceAll("(", "%28").replaceAll(")", "%29");
+    if (this.postPinkyMessage(home, "insight:" + digest, message + "\n\n[" + label + "](" + link + ")", now))
+      this.notifyPinkyOutcome(room, "insight:" + digest, message);
   }
 
   deliverPinkySuggestion(now: number, home = this.pinkyHome()): void {

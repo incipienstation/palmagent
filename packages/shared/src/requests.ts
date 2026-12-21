@@ -30,6 +30,32 @@ export const CreateRepoSchema = z.object({ path: required, name: text.optional()
 export const UpdateRepoSchema = z.object({ defaultBaseRef: text.trim().min(1).max(255) });
 const pinkyLanguage = z.enum(["en", "ko"]);
 export type PinkyLanguage = z.infer<typeof pinkyLanguage>;
+const memoryId = z.number().int().positive();
+const memoryText = text.trim().min(1).max(200).regex(/^[^\r\n]+$/);
+export const PinkyNoteSchema = z.strictObject({
+  kind: z.enum(["preference", "decision", "knowledge", "commitment"]),
+  space: text.trim().min(1).max(255).nullable(),
+  topic: memoryText.max(64), text: memoryText,
+});
+export type PinkyNote = z.infer<typeof PinkyNoteSchema>;
+export type PinkyMemory = PinkyNote & { id: number; source: "chat" | "worker"; updatedAt: number };
+export const PinkyRememberSchema = z.strictObject({
+  requestKey: memoryId, callId: required.max(512),
+  evidence: text.trim().min(1).max(500), replace: z.array(memoryId).max(48),
+  note: PinkyNoteSchema.nullable(),
+}).refine(input => input.note || input.replace.length);
+export type PinkyRemember = z.infer<typeof PinkyRememberSchema>;
+export const PinkyMemoryActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("forget"), id: memoryId }),
+  z.object({ type: z.literal("memory"), enabled: z.boolean() }),
+  z.object({ type: z.literal("research"), brain: z.enum(["chat", "codex", "claude"]).nullable() }),
+]);
+export type PinkyMemoryAction = z.infer<typeof PinkyMemoryActionSchema>;
+export interface PinkyMemoryState {
+  enabled: boolean;
+  research: "chat" | "codex" | "claude" | null;
+  notes: PinkyMemory[];
+}
 export const PinkySearchSchema = z.object({ query: z.string().trim().min(1).max(160) });
 export const PinkyBackgroundSchema = z.object({
   message: text.trim().min(1).max(1200).describe("Your brief acknowledgment describing the actual work and when you will follow up"),

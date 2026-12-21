@@ -331,6 +331,26 @@ the account and permissions in effect when you sent the request. Switching accou
 affects future requests. A message sent during a chat turn waits for that turn to finish.
 Once Pinky delegates the work, you can keep chatting while the agent runs.
 
+Open **⋯ → Memory** in the main chat to inspect or forget individual notes.
+**Long-term memory** starts on. Pinky can save preferences, decisions, project facts
+and commitments from your own messages. Tell Pinky when a decision changes or ask
+it to forget one. The selected Brain receives up to 48 short notes across Spaces,
+devices and accounts. It matches them by meaning. A saved note never approves work
+or schedules a reminder. Turning memory off pauses saving and recall. Forgetting a
+note leaves the original messages and execution records intact. Your usual reply
+language stays separate.
+
+**Project ideas** starts off. Turning it on saves the current Brain choice for
+background use across devices. **Use chat account** follows the main chat account.
+To change the background choice, turn ideas off, select a Brain and turn ideas
+back on. Each review uses that account's quota. While the chat is idle, Pinky can
+review changes up to once every 24 hours. It compares saved notes with titles,
+Space names, activity times and pull request status for up to 20 recent idle tasks,
+plus up to eight completed work summaries. It can remember a short excerpt from a
+result and send one idea with a task link, or stay quiet. This review uses local
+project information and makes no web searches or project changes. Pausing memory
+or project check-ins pauses reviews.
+
 While Pinky works, the dots in chat can show an icon for the current action, such as
 searching, reading files or checking GitHub. The indicator clears when work finishes
 or waits for your answer. If several jobs run together, the chat shows one indicator.
