@@ -6,7 +6,7 @@ import { Page } from "@/design-system/patterns/Page";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import { usePinkyBrain } from "../pinky-preference";
-import { Bell, Brain, Ellipsis, Info, ListTree, Search, SlidersHorizontal, UserRound } from "lucide-react";
+import { Bell, BookMarked, Brain, Ellipsis, Info, ListTree, Search, SlidersHorizontal, UserRound } from "lucide-react";
 import { useNewChat } from "../hooks/useNewChat";
 import { usePinkyHome, useCurrentPinkyHome } from "../hooks/remote-operations";
 import { goBackTo, navigate } from "../router";
@@ -19,6 +19,7 @@ import { PinkyAccountSheet } from "./PinkyAccountSheet";
 import { PinkyReminder } from "./PinkyReminder";
 import { PinkyCheckIns } from "./PinkyCheckIns";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { PinkyMemorySheet } from "./PinkyMemorySheet";
 import { PinkyMessageSearch } from "./PinkyMessageSearch";
 import { IconButton } from "./ui/button";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
@@ -62,7 +63,7 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
     ["codex", "Codex · Local"],
     ["claude", "Claude · Local"],
   ] as const;
-  const [panel, setPanel] = useState<"search" | "account" | "settings" | "reminders" | "brain" | null>(null);
+  const [panel, setPanel] = useState<"search" | "account" | "settings" | "reminders" | "memory" | "brain" | null>(null);
   const close = () => setPanel(null);
   const closed = task && isClosedTaskStatus(task.status);
   return <>
@@ -71,6 +72,7 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
       <DropdownMenuContent onCloseAutoFocus={event => { if (panel) event.preventDefault(); }}>
         {task && <DropdownMenuItem onSelect={() => setPanel("search")}><Search />{ko ? "메시지 검색" : "Search messages"}</DropdownMenuItem>}
         {task && <DropdownMenuItem onSelect={() => setPanel("reminders")}><Bell />{ko ? "리마인더" : "Reminders"}</DropdownMenuItem>}
+        {task && isPinkyHome(task.taskId) && <DropdownMenuItem onSelect={() => setPanel("memory")}><BookMarked />{ko ? "기억" : "Memory"}</DropdownMenuItem>}
         {task && !closed && isPinkyHome(task.taskId) && <PinkyCheckIns task={task} />}
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={busy || closed} onSelect={() => setPanel("brain")}>
@@ -85,6 +87,7 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
         </>}
       </DropdownMenuContent>
     </DropdownMenu>
+    {task && panel === "memory" && <PinkyMemorySheet task={task} trigger={trigger} onClose={close} />}
     {task && panel === "search" && <PinkyMessageSearch room={task.taskId} trigger={trigger} onClose={close} onReply={onReply} />}
     {task && panel === "reminders" && <PinkyReminder task={task} open onOpenChange={open => { if (!open) close(); }} trigger={trigger} />}
     {task && panel === "account" && <PinkyAccountSheet task={task} trigger={trigger} onClose={close} />}
@@ -93,8 +96,8 @@ export function PinkyRoomMenu({ task, trigger, settings, description, settingsDi
         <SheetHeader><SheetTitle>Pinky Brain · Beta</SheetTitle></SheetHeader>
         <SheetBody>
           <p className="mb-3 text-sm text-muted-foreground">{ko
-            ? "Pinky는 항상 Brain을 사용해요. 선택한 계정에 최근 대화와 필요할 때 검색한 이전 메시지가 전달돼요. 긴 작업은 채팅의 코딩 에이전트가 처리해요."
-            : "Pinky always uses Brain. The selected account receives recent messages and relevant earlier messages retrieved on demand. The chat’s coding agent handles long jobs."}</p>
+            ? "Pinky는 항상 Brain을 사용해요. 선택한 계정에 저장한 기억, 최근 대화와 필요할 때 검색한 이전 메시지가 전달돼요. 긴 작업은 채팅의 코딩 에이전트가 처리해요."
+            : "Pinky always uses Brain. The selected account receives saved memories, recent messages and relevant earlier messages retrieved on demand. The chat’s coding agent handles long jobs."}</p>
           {brain === "chat" && settings.agent === "antigravity" && <p role="alert" className="mb-3 text-sm">
             {ko ? "Brain에 사용할 로컬 계정을 선택해 주세요." : "Choose a local account for Brain."}
           </p>}

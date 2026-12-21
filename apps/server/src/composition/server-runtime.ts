@@ -185,8 +185,13 @@ export async function createRuntime(runtimeLease: number) {
       start() {
         routines.start(); github?.start(); terminals.start(); pinky.workers.start();
         const deliver = () => {
-          try { service.deliverPinkyReminders(Date.now()); pinky.service.deliverPinkyReminders(Date.now()); pinky.service.deliverPinkySuggestion(Date.now()); }
-          catch (error) { console.error("[reminders] Could not check due reminders", error); }
+          const now = Date.now();
+          try {
+            service.deliverPinkyReminders(now);
+            pinky.service.deliverPinkyReminders(now);
+            pinky.service.deliverPinkySuggestion(now);
+            void pinky.memory.tick(now);
+          } catch (error) { console.error("[reminders] Could not check due reminders", error); }
         };
         deliver();
         const timer = setInterval(deliver, 30_000);

@@ -546,6 +546,45 @@ test("Pinky can answer a second worker and send a message while the first answer
   await expect(choices[0]).toHaveCount(0);
 });
 
+test("Pinky memory controls keep the main draft and require confirmation before deletion", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+  const home = await mockPinkyHome(page);
+  const notes = [{ id: 1, source: "chat", kind: "preference", topic: "Release notes", space: "Planner",
+    text: "Keep release notes short and include a link to the full changes.", updatedAt: Date.now() }];
+  let research: string | null = null;
+  await page.route("**/api/pinky/memory", async route => {
+    if (route.request().method() === "POST") {
+      const input = route.request().postDataJSON();
+      if (input.type === "research") research = input.brain;
+      if (input.type === "forget" && input.id === 1) notes.pop();
+    }
+    await route.fulfill({ json: { enabled: true, research, notes } });
+  });
+  await page.goto("/#/pinky/" + home.taskId);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Harness).hasScopedStream("p_home_example"))).toBe(true);
+  await send(page, home.taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
+  const editor = page.getByLabel("Message", { exact: true });
+  await editor.fill("Keep this draft");
+  const menu = page.getByRole("button", { name: "Pinky menu" });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Memory" }).click();
+  const sheet = page.getByRole("dialog", { name: "Memory" });
+  const ideas = sheet.getByRole("switch", { name: "Project ideas" });
+  await expect(ideas).not.toBeChecked();
+  await ideas.click();
+  await expect(ideas).toBeChecked();
+  expect(research).toBe("chat");
+  await captureForReview(page, "pinky-memory.png");
+  await sheet.getByRole("button", { name: "Forget Release notes" }).click();
+  expect(notes).toHaveLength(1);
+  await sheet.getByRole("button", { name: "Delete" }).click();
+  await expect(sheet.getByText("No saved memories yet.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(editor).toHaveValue("Keep this draft");
+});
+
 test("Pinky keeps one chat and its draft across account changes, search and old new-chat links", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 860 });
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));

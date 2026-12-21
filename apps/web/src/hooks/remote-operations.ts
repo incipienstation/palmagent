@@ -110,6 +110,18 @@ export function useCurrentPinkyHome() {
     gcTime: 0, retry: false, refetchOnMount: "always" });
 }
 
+export function usePinkyMemory() {
+  const queryKey = ["pinky", "memory"];
+  const client = useQueryClient();
+  const state = useQuery({ queryKey, queryFn: ({ signal }) => api.pinkyMemory(signal), gcTime: 0, retry: false });
+  const change = useMutation({
+    mutationFn: api.updatePinkyMemory,
+    onMutate: () => client.cancelQueries({ queryKey }),
+    onSuccess: next => client.setQueryData(queryKey, next),
+  });
+  return { state, change };
+}
+
 export function usePinkyMessageSearch(query: string) {
   return useQuery({ queryKey: ["pinky", "search", query], enabled: !!query, gcTime: 0, retry: false,
     queryFn: ({ signal }) => api.searchPinkyMessages(query, signal) });
