@@ -1,9 +1,10 @@
 # 0014. Keep a bounded memory across Pinky conversations
 
 - Date: 2026-12-21
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should Pinky share a bounded set of editable facts across Brain accounts and require separate consent for background project reviews?
+- Adopted via: [#1112](https://github.com/incipienstation/palmagent/pull/1112) on [2026-12-21](https://github.com/incipienstation/palmagent/commit/033de3a0af7281583f614cdf46267bd25ba87c9b)
+- Implementation review: [Chat and project reviews share one memory store. A background inference requires separate consent, changed activity and a quota reservation.](https://github.com/incipienstation/palmagent/blob/033de3a0af7281583f614cdf46267bd25ba87c9b/apps/server/src/composition/pinky-memory.ts#L29-L71)
 
 ## Question and constraints
 
