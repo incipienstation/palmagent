@@ -300,6 +300,16 @@ function transcriptExample(reply: Reply, layout: boolean): MessageLink[] {
 const dockStates = ["Normal", "Queue", "Question and queue", "Low limit"] as const;
 type DockState = typeof dockStates[number];
 
+// Put insets inside the scrolling content. The viewport itself must be
+// able to shrink to the header when a question needs all remaining space.
+function PreviewLog({ children, ...props }: ComponentProps<"div">) {
+  return <div {...props} role="log" className="dock-scroll min-h-0 flex-1 overflow-y-auto">
+    <div className="px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-[calc(var(--dock-bottom,0px)+1rem)]">
+      {children}
+    </div>
+  </div>;
+}
+
 function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", changeDock, header }: {
   dock?: DockState; changeDock?(next: DockState): void;
   side?: boolean; layout?: boolean; reply?: Reply; header?: (index: ReactNode) => ReactNode;
@@ -323,12 +333,11 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
   function jump(key: string) {
     const el = viewport.current;
     const row = el?.querySelector<HTMLElement>(`[data-row-key="${key}"]`);
-    if (el && row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).paddingTop);
+    if (el && row?.parentElement) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(row.parentElement).paddingTop);
   }
   return <>{header?.(<MessageIndex messages={() => rows} onJump={jump} />)}
   <ConversationBody>
-    <div ref={viewport} role="log" lang={korean ? "ko" : "en"} aria-label={side ? "Side messages" : "Messages"}
-      className="dock-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-[calc(var(--dock-bottom,0px)+1rem)]">
+    <PreviewLog ref={viewport} lang={korean ? "ko" : "en"} aria-label={side ? "Side messages" : "Messages"}>
       {rows.map(({ key, author, text }) => <div key={key} data-row-key={key} className="flow-root">
         {key === "3" && <Activity kind="tool" title="Activity · 1 tool" open={activity} onOpenChange={expand}>
           Checked the search layout at phone and desktop widths.
@@ -336,7 +345,7 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
         {author === "assistant" ? <Message author="assistant"><ReplyMarkdown>{text}</ReplyMarkdown></Message>
           : <Message author="user">{text}</Message>}
       </div>)}
-    </div>
+    </PreviewLog>
     <ConversationDock floating={!asking} side={side}
       interaction={asking && <QuestionCard docked checkpointKey={layout ? "layout-review" : "search-review"} busy={false}
         questions={[{ question: "Which layout should I check?", options: [{ label: "Mobile" }, { label: "Desktop" }] }]}
@@ -404,10 +413,9 @@ export function PinkyScreenExample() {
     <ConversationScreen room>
       <PinkyHeader title="Pinky" />
       <ConversationBody>
-        <div ref={viewport} role="log" aria-label="Pinky messages"
-          className="dock-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-[calc(var(--dock-bottom,0px)+1rem)]">
+        <PreviewLog ref={viewport} aria-label="Pinky messages">
           <PinkyThread messages={messages} />
-        </div>
+        </PreviewLog>
         <ConversationDock floating>
           <PreviewComposer mode="Pinky" draft={draft} change={edit} send={text => {
             send(current => [...current, text]);
