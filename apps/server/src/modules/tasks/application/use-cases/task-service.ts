@@ -26,7 +26,7 @@ import { isPinkyHome, type PinkyChoice, type PinkyHomeRequest, type PinkyLanguag
 import { decodeBase64 } from "../../../../kernel/binary.js";
 import { ImageDeliveryReceipts } from "../attachments/image-delivery.js";
 import { extractOutputImages, toolImagePayload } from "../attachments/output-images.js";
-import type { AttachmentStorage, TaskPreviewReader } from "../ports/outbound/attachments.js";
+import type { AttachmentStorage, PreviewSession, TaskPreviewReader } from "../ports/outbound/attachments.js";
 import type { PrStatusSink, TaskDefaults, TaskSupervisor, TaskWorktreeManager, TerminalTaskLifecycle } from "../ports/outbound/task-runtime.js";
 import type { TaskAccountLimitReader, TaskSkillCatalog, TaskSkillEnvironment, TaskVoiceOperations } from "../../../agents/api.js";
 import type { EventRow, TaskEventPublisher } from "../../../../kernel/events.js";
@@ -43,6 +43,7 @@ import { ApplicationError } from "../../../../kernel/errors.js";
 const badRequest = (m: string) => new ApplicationError("bad_request", m);
 const notFound = (m: string) => new ApplicationError("not_found", m);
 const conflict = (m: string) => new ApplicationError("conflict", m);
+const workerImageKey = (runId: string, path: string) => JSON.stringify(["pinky-worker", runId, path]);
 
 function brainProvider(agent: AgentKind, device?: import("@palmagent/shared").PinkyDevice) {
   // Older clients omitted the selection, including when the previous toggle was off.
@@ -160,8 +161,8 @@ export class TaskService implements PrStatusSink {
     return this.captureReplyImage(task, message, requestedPath, snapshot);
   }
 
-  // Workspace captures stay synchronous so cleanup cannot race publication.
-  // A slower provider lookup can also be joined by the first browser request.
+  // Capture before publication. The stored reply supplies path authority; image
+  // inspection and native transcript availability are not delivery requirements.
   private async captureReplyImage(task: TaskState, key: number, path: string, snapshot: string) {
     const pendingKey = JSON.stringify([task.taskId, task.sessionId, snapshot]);
     const pending = this.pendingImages.get(pendingKey);
@@ -170,20 +171,16 @@ export class TaskService implements PrStatusSink {
     const session = this.previewSession(task);
     const cwd = task.worktreePath, previews = this.taskPreviews!;
     const capture = async () => {
+      const reply = this.db.replyImageMessage(task.taskId, key, path);
+      const id = reply?.id;
+      const worker = id?.startsWith("pinky-note:worker:")
+        ? this.attachments.deliveredImageId(task.taskId, workerImageKey(id.slice("pinky-note:worker:".length), path)) : undefined;
       let image;
       try {
-        image = previews.readImage(cwd, path, session);
+        image = worker ? this.attachments.read(task.taskId, worker) : previews.readImage(cwd, path, session);
       } catch (error) {
-        if (!(error instanceof ApplicationError) || error.code !== "not_found" || !session || !cwd || !previews.readProviderImage) throw error;
-        const id = this.db.replyImageMessageId(task.taskId, key, path);
-        if (!id) throw error;
-        image = await previews.readProviderImage(cwd, path, session, id);
-        const current = this.cache.get(task.taskId);
-        if (this.shuttingDown || !this.db.isOpen || current?.sessionId !== session.sessionId ||
-            current.sessionControl?.home !== session.home || current.worktreePath !== cwd ||
-            this.db.replyImageMessageId(task.taskId, key, path) !== id) throw error;
-        const existing = this.attachments.deliveredImageId(task.taskId, snapshot);
-        if (existing) return this.attachments.read(task.taskId, existing);
+        if (worker || !(error instanceof ApplicationError) || error.code !== "not_found" || !reply || !previews.readReplyImage) throw error;
+        image = previews.readReplyImage(path);
       }
       this.attachments.savePreview(task.taskId, snapshot, image.bytes);
       return image;
@@ -2048,6 +2045,29 @@ export class TaskService implements PrStatusSink {
     const body = text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
     if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey)))
       this.notifyPinkyOutcome(id, runId, body);
+  }
+
+  capturePinkyWorkerImages(id: string, runId: string, paths: Iterable<string>,
+    source: { cwd: string; directories?: string[]; session?: PreviewSession }) {
+    const task = this.cache.get(id), previews = this.taskPreviews;
+    if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status) || !previews) return;
+    for (const path of paths) {
+      const key = workerImageKey(runId, path);
+      if (this.attachments.deliveredImageId(id, key)) continue;
+      try {
+        let image;
+        // Relative links belong to the worker's cwd, never a different Space.
+        const roots = [source.cwd, ...(path.startsWith("/") ? source.directories ?? [] : [])];
+        for (const root of roots) {
+          try { image = previews.readImage(root, path, source.session); break; }
+          catch (error) {
+            if (!(error instanceof ApplicationError) || error.code !== "not_found") throw error;
+          }
+        }
+        image ??= previews.readReplyImage?.(path);
+        if (image) this.attachments.savePreview(id, key, image.bytes);
+      } catch { /* Keep the result readable. Reply capture can retry an available output file. */ }
+    }
   }
 
   private notifyPinkyOutcome(taskId: string, runId: string, body: string): void {

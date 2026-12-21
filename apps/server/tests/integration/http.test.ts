@@ -2285,15 +2285,22 @@ test("Pinky only acknowledges a model-selected background run and reports its ou
 test("Pinky Brain releases the room and reports a retained worker once after an update", async t => {
   const f = fixture(t, false);
   const directory = join(f.dir, "executions");
+  const workspace = join(f.dir, "worker-workspace"), image = join(workspace, "preview.png");
+  mkdirSync(workspace);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=", "base64");
+  const summary = `Draft B fixes the date.\n\n![Preview](<${image}>)`;
   const pushes = t.mock.method(f.push, "notify", () => {});
   const open = async (release: string) => {
     const resources = new ResourceScope();
     const backend = new ExecutionBackend(directory, release, process.execPath, 2, () => {});
-    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(2), backend, new WorktreeManager(), f.push);
+    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(2), backend, new WorktreeManager(), f.push, undefined, taskPreviews);
     await service.init();
     const workers = createPinkyWorkers(f.dir, service, backend, resources, input => ({
       async think({ event }) {
         if (input.provider !== "codex" || event.type !== "worker_result") throw new Error("Unexpected event");
+        // Cleanup can occur while Brain rewrites the result. The worker's image
+        // must already belong to this room even though its cwd is elsewhere.
+        rmSync(workspace, { recursive: true, force: true });
         return { type: "reply", message: event.outcome + " · " + event.summary };
       },
     }));
@@ -2309,7 +2316,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   assert.equal(run.args.pinkyTool?.brain?.provider, "codex");
   await initial.workers.act(room.taskId, { type: "policy", review: true });
   let foreground: string | undefined;
-  await startBrain(run.args.agent, run.args, event => store.append(run.id, event), () => ({
+  await startBrain(run.args.agent, { ...run.args, additionalDirectories: [workspace] }, event => store.append(run.id, event), () => ({
     async think({ observations }) {
       if (!observations.length) return { type: "tool_call", name: "work_status", args: {} };
       foreground = initial.workers.activity(room.taskId).foreground?.operation;
@@ -2395,7 +2402,8 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
 
   const journal = new ExecutionStore(directory);
   try {
-    journal.append(job.id, { taskId: job.taskId, kind: "result", payload: { is_error: false, result: "Draft B fixes the date." } });
+    writeFileSync(image, png);
+    journal.append(job.id, { taskId: job.taskId, kind: "result", payload: { is_error: false, result: summary } });
     journal.finish(job.id);
   } finally { journal.close(); }
 
@@ -2417,8 +2425,14 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     assert.equal(messages[0].text, "I’ll check both drafts.");
     assert.equal(messages[2].text, "Which draft?");
     assert.equal(messages[2].replyTo?.text, room.prompt);
-    assert.equal(messages.at(-1)?.text, "completed · Draft B fixes the date.");
+    assert.equal(messages.at(-1)?.text, "completed · " + summary);
     assert.equal(messages.at(-1)?.replyTo?.text, room.prompt);
+    assert.equal(existsSync(image), false);
+    const reply = page.transcript!.findLast(row => row.type === "message" && row.item.kind === "assistant_text");
+    assert.ok(reply?.type === "message");
+    assert.deepEqual((await replacement.service.readTaskImage(room.taskId, image, reply.item.key)).bytes, png);
+    await assert.rejects(replacement.service.readTaskImage(room.taskId, image), /unavailable/);
+    await assert.rejects(replacement.service.readTaskImage(room.taskId, image, reply.item.key + 1), /unavailable/);
     assert.equal(pushes.mock.callCount(), 5);
     assert.equal(replacement.backend.store.list().length, 2);
     assert.deepEqual(f.service.listTasks(), []);

@@ -518,12 +518,16 @@ as a JSON string in a standalone paragraph in the reply:
 visualize{"path":"/absolute/path/to/preview.html"}
 ```
 
-On Linux, Palmagent can also recover a Codex reply image under `/mnt/data/` when
-the same turn returned the exact image bytes as tool output before the reply.
-The link must match the original message in the registered session. This requires
-the source file and local session history to remain available until capture.
-For reliable delivery, especially for animations or files the agent did not inspect,
-use the task workspace, the session output directory or an explicit attachment.
+On Linux, Palmagent also captures reply images under `/mnt/data/` when the path
+matches a link in the saved assistant reply. Images do not need prior tool inspection
+or local provider history. This includes animations and files replaced after inspection.
+The file must be a supported image owned by the application user, with no symbolic
+or hard links, and remain available until capture succeeds.
+
+Pinky saves images linked in a completed worker result before composing its reply or
+releasing the worker. It reads them from the worker's workspace, allowed directories,
+registered session output directory or `/mnt/data/` and retains them in the conversation's
+attachment store. Reply links to those images remain readable after worker cleanup.
 
 For a temporary image outside the preview directories, the producing session can run
 `palmagent session attach-image --file <path>` (up to 4.5 MiB) and use the printed link.

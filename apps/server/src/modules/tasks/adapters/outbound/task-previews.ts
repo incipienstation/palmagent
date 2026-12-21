@@ -5,7 +5,6 @@ import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import type { TaskFileDetails } from "@palmagent/shared";
 import { ApplicationError } from "../../../../kernel/errors.js";
 import { MAX_IMAGE_BYTES, rasterMediaType } from "../../application/attachments/output-images.js";
-import { readCodexReplyImage } from "./codex-reply-images.js";
 import { sessionOutputPath } from "./session-output-directory.js";
 import type { PreviewSession } from "../../application/ports/outbound/attachments.js";
 
@@ -19,12 +18,29 @@ const MAX_VISUALIZATION_BYTES = 5 * 1024 * 1024;
 
 export function readTaskImage(cwd: string | undefined, path: string, nativeSession?: PreviewSession) {
   // Acquire the bytes before the reply can be published and its workspace cleaned up.
-  const target = taskFileTarget(cwd, path, "Image", nativeSession);
+  return readImageTarget(taskFileTarget(cwd, path, "Image", nativeSession));
+}
+
+// The caller verifies the exact link against a stored assistant reply. An exported
+// image need not have been inspected by a tool, which may resize it or flatten a GIF.
+export function readReplyImage(path: string, root = "/mnt/data") {
+  try {
+    if (process.platform !== "linux" || !isAbsolute(path) || resolve(path) !== path || !inside(root, path)
+      || realpathSync(root) !== root || realpathSync(path) !== path) throw unavailable("Image");
+    return readImageTarget({ file: path, root, label: "Image" }, true);
+  } catch (error) {
+    if (error instanceof ApplicationError) throw error;
+    throw unavailable("Image");
+  }
+}
+
+function readImageTarget(target: ReturnType<typeof taskFileTarget>, owned = false) {
   let fd: number;
   try { fd = openSync(target.file, flags); } catch { throw unavailable("Image"); }
   try {
     const stat = fstatSync(fd);
-    checkOpenedFile(target, fd, stat);
+    const openedFile = checkOpenedFile(target, fd, stat);
+    if (owned && (openedFile !== target.file || stat.uid !== process.getuid!() || stat.nlink !== 1)) throw unavailable("Image");
     if (stat.size > MAX_IMAGE_BYTES) throw new ApplicationError("payload_too_large", `Image exceeds the ${MAX_IMAGE_BYTES / (1024 * 1024)} MB preview limit`);
     const bytes = Buffer.alloc(stat.size + 1);
     let length = 0;
@@ -168,6 +184,6 @@ async function openTaskFile(cwd: string | undefined, path: string, label: string
 
 export const taskPreviews = {
   inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile,
-  readProviderImage: readCodexReplyImage,
+  readReplyImage,
   readImage: readTaskImage, readVisualization: readTaskVisualization,
 };
