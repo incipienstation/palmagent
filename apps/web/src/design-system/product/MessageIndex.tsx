@@ -15,6 +15,18 @@ type Props = {
 
 const pageSize = 40;
 
+// Keep the introduction (or the matching passage) in the picker. Rendering a
+// second Markdown tree here would also mount every attachment and code block.
+function excerpt(text: string, needle: string, self: boolean) {
+  const start = needle ? Math.max(0, text.toLowerCase().indexOf(needle) - 14) : 0;
+  const sample = text.slice(start, start + 180).trim();
+  const summary = self ? sample : (needle ? sample : sample.split(/\n\s*\n/, 1)[0])
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/^\s*\|?\s*:?-{3,}[-:| \t]*$/gm, "")
+    .replace(/\*\*|`/g, "");
+  return (start ? "…" : "") + (summary || sample).replace(/\s+/g, " ");
+}
+
 // Read the transcript only while browsing. A long running task can change
 // several times per second, even when nobody is using the index.
 export function MessageIndex({ ko, messages, onJump, earlier }: Props) {
@@ -55,12 +67,9 @@ export function MessageIndex({ ko, messages, onJump, earlier }: Props) {
     {matches.slice(0, limit).map(({ key, author, text }) => {
       const self = author === "user";
       const name = self ? (ko ? "나" : "You") : (ko ? "답변" : "Assistant");
-      const start = needle ? Math.max(0, text.toLowerCase().indexOf(needle) - 14) : 0;
-      const excerpt = text.slice(start, start + 180).replace(/\s+/g, " ");
-      const preview = self ? excerpt : excerpt.replace(/^#{1,6}\s+/, "").replace(/\*\*|`/g, "");
       const Icon = self ? UserRound : MessageSquare;
       return <OptionItem key={key} value={key} align="start" start={<Icon className="text-muted-foreground" />}
-        labelLines={2} label={<><span className="sr-only">{name} </span>{start ? "…" : ""}{preview}</>} />;
+        labelLines={2} label={<><span className="sr-only">{name} </span>{excerpt(text, needle, self)}</>} />;
     })}
   </SearchPicker>;
 }
