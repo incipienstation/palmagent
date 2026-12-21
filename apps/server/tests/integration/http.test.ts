@@ -2428,7 +2428,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     assert.equal(messages.at(-1)?.text, "completed · " + summary);
     assert.equal(messages.at(-1)?.replyTo?.text, room.prompt);
     assert.equal(existsSync(image), false);
-    const reply = page.transcript!.findLast(row => row.type === "message" && row.item.kind === "assistant_text");
+    const reply = [...page.transcript!].reverse().find(row => row.type === "message" && row.item.kind === "assistant_text");
     assert.ok(reply?.type === "message");
     assert.deepEqual((await replacement.service.readTaskImage(room.taskId, image, reply.item.key)).bytes, png);
     await assert.rejects(replacement.service.readTaskImage(room.taskId, image), /unavailable/);
