@@ -33,8 +33,7 @@ export function PinkyWorking({ operation }: { operation?: PinkyOperation }) {
     {Icon && <Icon size={16} aria-hidden />}
     <span className="sr-only">{label}</span>
     <span className="flex gap-1 text-muted-foreground" aria-hidden>
-      {[0, 1, 2].map(i => <span key={i} className="size-2 rounded-full bg-current opacity-60 motion-safe:animate-pulse"
-        style={{ animationDelay: i * 160 + "ms", animationDuration: "1.2s" }} />)}
+      {[0, 1, 2].map(i => <span key={i} className="pinky-working-dot size-2 rounded-full bg-current opacity-60" />)}
     </span>
   </div>;
 }
