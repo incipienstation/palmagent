@@ -1,9 +1,10 @@
 # 0004. Count client-device categories independently
 
 - Date: 2026-11-30
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should we count each category independently per eligible page load after renewed consent?
+- Adopted via: [#839](https://github.com/incipienstation/palmagent/pull/839) on [2026-11-30](https://github.com/incipienstation/palmagent/commit/811067a07020315282c1965df711898ca31d6870)
+- Implementation review: [The producer counts each client category independently](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/apps/server/src/modules/telemetry/adapters/outbound/producer.ts#L72-L82)
 
 ## Question and constraints
 

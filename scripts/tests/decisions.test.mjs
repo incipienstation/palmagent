@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -8,6 +9,12 @@ import { inspectDecisions } from '../lib/decisions.mjs';
 const review = '[2026-02-01](https://github.com/incipienstation/palmagent/pull/12#pullrequestreview-34)';
 const approval = `\n- Approved by: @reviewer\n- Approval: ${review}`;
 const closure = `\n- Closed by: @reviewer\n- Closure: ${review}`;
+const repository = 'https://github.com/incipienstation/palmagent';
+const squash = 'a'.repeat(40);
+const snapshot = 'b'.repeat(40);
+const adopted = `
+- Adopted via: [#12](${repository}/pull/12) on [2026-02-01](${repository}/commit/${squash})
+- Implementation review: [The queue saves the job before acknowledging](${repository}/blob/${snapshot}/src/queue.ts)`;
 const refs = `
 ## References
 
@@ -24,16 +31,16 @@ function fixture(t) {
   const header = '## Index\n\n| Record | Status | Date |\n| --- | --- | --- |\n';
   const row = (id, status) => `| [${id}. Choice](${id}-choice.md) | ${status} | 2026-01-31 |\n`;
   return {
-    dir, header, row,
+    root, dir, header, row,
     check(records, options = {}) {
       let index = header;
-      for (const [id, status, extra = ''] of records) {
+      for (const [id, status, extra = '', stage = 'Implemented'] of records) {
         index += row(id, status);
         writeFileSync(join(dir, id + '-choice.md'), `# ${id}. Choice
 
 - Date: 2026-01-31
 - Status: ${status}
-- Implementation: Implemented${extra}
+- Implementation: ${stage}${extra}
 
 ## Decision
 
@@ -57,17 +64,90 @@ test('renumbering, duplicate records and stale index entries fail even when link
   assert.match(findings, /index must list/);
 });
 
-test('implementation and test links cannot authorize acceptance or erase a prior decision', t => {
+test('bare links cannot authorize acceptance or erase a prior decision', t => {
   const { check, header, row } = fixture(t);
   for (const extra of [refs, approval.replace('@reviewer', ''), approval.replace('#pullrequestreview-34', ''), '\n## Example' + approval]) {
-    assert.match(check([['0001', 'Accepted', extra]]).errors.join(), /Approval requires/);
+    assert.match(check([['0001', 'Accepted', extra]]).errors.join(), /Approval requires|adoption requires/);
   }
   const baseIndex = header + row('0001', 'Accepted');
+  assert.deepEqual(check([['0001', 'Accepted', approval, 'Planned']]).errors, []);
   assert.match(check([['0001', 'Proposed', refs]], { baseIndex }).errors.join(), /invalid status transition/);
   assert.deepEqual(check([['0001', 'Deprecated', approval + closure]], { baseIndex }).errors, []);
-  assert.match(check([['0001', 'Deprecated', closure]]).errors.join(), /Approval requires/);
+  assert.match(check([['0001', 'Deprecated', closure]]).errors.join(), /adoption requires/);
   assert.match(check([['0001', 'Withdrawn']], { baseIndex }).errors.join(), /Closure requires.*invalid status transition/);
   assert.deepEqual(check([['0001', 'Withdrawn', closure]], { baseIndex: header + row('0001', 'Proposed') }).errors, []);
+});
+
+test('implementation adoption requires the reviewed scope and a matching merged implementation PR', t => {
+  const { check, header, row } = fixture(t);
+  const baseIndex = header + row('0001', 'Proposed');
+  const inspect = (extra, stage, status = 'Accepted') => check([['0001', status, extra, stage]], { baseIndex });
+  const valid = adopted + refs;
+  assert.deepEqual(inspect(valid).errors, []);
+  assert.deepEqual(inspect(valid).records[0].warnings, []);
+  for (const stage of ['Partial', 'Planned', 'Deferred']) assert.match(inspect(valid, stage).errors.join(), /Implemented/);
+  for (const invalid of [
+    adopted, adopted + refs.replaceAll('12', '13'), valid.replace('/pull/12', '/pull/13'),
+    valid.replace('/commit/', '/tree/'), valid.replace('2026-02-01', '2026-01-30'),
+    valid.replace('2026-02-01', '2026-03-04'), valid.replace(snapshot, 'develop'),
+    valid.replace(/- Implementation review:.*/, ''), approval + valid,
+  ]) assert.ok(inspect(invalid).errors.length, invalid);
+  assert.ok(inspect(valid, 'Implemented', 'Proposed').errors.length);
+  assert.ok(inspect(adopted + closure + refs, 'Implemented', 'Withdrawn').errors.length);
+  const retired = extra => check([['0001', 'Deprecated', adopted + extra + refs]]);
+  assert.deepEqual(retired(closure).errors, []);
+  assert.match(retired(closure.replace('2026-02-01', '2026-01-31')).errors.join(), /closure precedes/);
+});
+
+test('a retrospective replacement requires evidence of both implementations in order', t => {
+  const { check, header, row } = fixture(t);
+  const baseIndex = header + row('0001', 'Proposed') + row('0002', 'Proposed');
+  const pair = (old, current) => check([
+    ['0001', 'Superseded', old + '\n- Superseded by: [0002](0002-choice.md)' + refs],
+    ['0002', 'Accepted', current + '\n- Supersedes: [0001](0001-choice.md)' + refs.replaceAll('12', '13')],
+  ], { baseIndex });
+  const replacement = adopted.replaceAll('12', '13').replace(squash, snapshot).replace('02-01', '02-02');
+  assert.deepEqual(pair(adopted, replacement).errors, []);
+  assert.match(pair(approval, replacement).errors.join(), /invalid status transition/);
+  assert.match(pair(adopted, approval).errors.join(), /invalid status transition/);
+  assert.match(pair(adopted, replacement.replace(snapshot, squash)).errors.join(), /invalid status transition/);
+  assert.match(pair(adopted, replacement.replace('02-02', '01-31')).errors.join(), /invalid status transition/);
+});
+
+test('CI checks the PR, date and reviewed file against the base, excluding later commits', t => {
+  const { root, check } = fixture(t);
+  const env = { ...process.env, GITHUB_BASE_REF: 'develop', GIT_COMMITTER_DATE: '2026-02-02T01:00:00+09:00' };
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args],
+    { cwd: root, encoding: 'utf8', env }).trim();
+  git('init', '-q');
+  mkdirSync(join(root, 'scripts/lib'), { recursive: true });
+  for (const file of ['check-decisions.mjs', 'lib/decisions.mjs']) {
+    copyFileSync(join(import.meta.dirname, '..', file), join(root, 'scripts', file));
+  }
+  check([['0001', 'Proposed']]);
+  git('add', '.');
+  git('commit', '-qm', 'Implement the queue (#12)');
+  const base = git('rev-parse', 'HEAD');
+  git('commit', '--allow-empty', '-qm', 'On the PR branch (#13)');
+  const head = git('rev-parse', 'HEAD');
+  const run = (fields, ...args) => {
+    check([['0001', 'Accepted', fields]]);
+    return spawnSync(process.execPath, ['scripts/check-decisions.mjs', ...args], { cwd: root, encoding: 'utf8', env });
+  };
+  const valid = (adopted + refs).replace(squash, base).replace(snapshot, base).replace('src/queue.ts', 'tests/check.test.mjs');
+  const ci = fields => run(fields, '--base', base);
+  const passing = ci(valid);
+  assert.equal(passing.status, 0, passing.stderr);
+  for (const invalid of [valid.replaceAll('#12', '#13').replaceAll('pull/12', 'pull/13'),
+    valid.replace('2026-02-01', '2026-02-02'), valid.replace('/blob/' + base, '/blob/' + head),
+    valid.replace('tests/check.test.mjs', 'tests/gone.test.mjs')]) {
+    const result = ci(invalid);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /cannot verify/);
+  }
+  const audit = run(valid.replace('/commit/' + base, '/commit/' + squash), '--audit');
+  assert.equal(audit.status, 0);
+  assert.match(audit.stdout, /Evidence gaps[\s\S]*cannot verify #12/);
 });
 
 test('replacements need reciprocal, chronological links through the entire approved chain', t => {

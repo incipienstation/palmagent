@@ -1,9 +1,10 @@
 # 0012. Bind worker answers and approvals to the delegated Pinky job
 
 - Date: 2026-12-16
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should each job keep its own start review and provider requests across updates, even while other jobs proceed?
+- Adopted via: [#1023](https://github.com/incipienstation/palmagent/pull/1023) on [2026-12-16](https://github.com/incipienstation/palmagent/commit/e4281c35e141ec0a5cdcede1aaba88b617fd8f0a)
+- Implementation review: [Each job routes start reviews and provider responses separately](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/apps/server/src/composition/pinky-decisions.ts#L50-L99)
 
 ## Question and constraints
 

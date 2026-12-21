@@ -1,9 +1,10 @@
 # 0008. Keep Pinky reminders with their source message or chat
 
 - Date: 2026-12-15
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should each message have one due time alongside a separate reminder for the whole chat?
+- Adopted via: [#976](https://github.com/incipienstation/palmagent/pull/976) on [2026-12-15](https://github.com/incipienstation/palmagent/commit/47e9fdc899f5f3bb0df9e9983080ab91212faf99)
+- Implementation review: [Message reminders use a source key separate from the chat timer](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/apps/server/src/modules/tasks/adapters/outbound/sqlite-tasks.ts#L361-L380)
 
 ## Question and constraints
 
