@@ -130,7 +130,7 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
     const target = trigger.current?.getClientRects().length ? trigger.current : desktop ? desktopTarget : visibleNavigationTrigger();
     target?.focus();
   };
-  const go = (path: string) => { setOpen(false); navigate(path); };
+  const go = (path: string) => { setOpen(false); navigate(path, { resumeReading: path.startsWith("/task/") }); };
   const showAfterClose = (action: () => void) => { afterClose.current = action; setOpen(false); };
   const inSpaces = route.name === "spaces" || route.name === "space";
   const inTasks = route.name === "inbox" || (desktop && !inPinky && (route.name === "new" || route.name === "task" || route.name === "pinky"));

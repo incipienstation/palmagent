@@ -31,6 +31,13 @@ test("static code is highlighted, contained and copied exactly", async ({ page }
   await frame.getByRole("button", { name: "Copy code", exact: true }).click();
   await expect(frame.getByRole("button", { name: "Code copied", exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { copiedCode?: string }).copiedCode)).toBe(source);
+  const expand = frame.getByRole("button", { name: "Expand code" });
+  await expand.click();
+  const viewer = page.getByRole("dialog");
+  await expect(viewer.getByRole("button", { name: "Wrap lines" })).toHaveAttribute("aria-pressed", "true");
+  await expect(viewer.locator("pre code")).toHaveText(source);
+  await page.keyboard.press("Escape");
+  await expect(expand).toBeFocused();
   const dark = await keyword.evaluate(el => getComputedStyle(el).color);
   expect(dark).not.toBe(await frame.locator("pre code").evaluate(el => getComputedStyle(el).color));
   await page.emulateMedia({ colorScheme: "light" });

@@ -14,7 +14,7 @@ const listeners = new Set<() => void>();
 let current: Entry;
 let layerCover: Entry | undefined;
 let visibleHash = "#/";
-// Only an explicit tab return resumes a paused transcript. History navigation
+// Explicit session switches and tab returns resume reading. History navigation
 // and fresh task links continue to open at the latest message.
 let resumeReading = false;
 let standalone = false;

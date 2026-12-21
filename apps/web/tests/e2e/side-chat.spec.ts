@@ -16,7 +16,7 @@ async function setup(page: Page) {
   await page.route(`**/api/tasks/${task.taskId}`, route => route.fulfill({ json: { task } }));
   const events: TaskHistoryEvent[] = Array.from({ length: 20 }, (_, index) => ({ seq: index + 1, event: {
     taskId: task.taskId, agent: "codex", kind: "assistant_text", ts: index + 1,
-    payload: { text: `Earlier response ${index + 1}.\n\n${"Keep the reading position while asking a side question. ".repeat(12)}` },
+    payload: { messageId: `reply-${index}`, text: `Earlier response ${index + 1}.\n\n${"Keep the reading position while asking a side question. ".repeat(12)}` },
   } }));
   await page.route(new RegExp(`/api/tasks/${task.taskId}/history(?:\\?.*)?$`), route => route.fulfill({ json: { events, before: null, cursor: events.length } }));
   await page.route(`**/api/tasks/${task.taskId}/side-chat**`, async route => {
@@ -138,6 +138,30 @@ test("desktop side chat preserves both drafts as navigation changes the space fo
   await expect(question).toHaveValue("Keep my side draft");
   if (process.env.SIDE_CHAT_REVIEW_DIR) await page.screenshot({ path: `${process.env.SIDE_CHAT_REVIEW_DIR}/side-chat-1280.png` });
   await assertViewportLocked(page);
+});
+
+test("jumping to an older reply survives a desktop session switch with both drafts", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 800 });
+  const { task } = await setup(page);
+  const main = page.getByRole("textbox", { name: "Message", exact: true });
+  await main.fill("Main draft");
+  await show(page);
+  const side = page.getByRole("textbox", { name: "Side question" });
+  await side.fill("Side draft");
+  await page.getByRole("button", { name: "Back to main chat" }).click();
+  await page.getByRole("button", { name: "Jump to message" }).click();
+  await page.getByRole("searchbox", { name: "Find in conversation" }).fill("Earlier response 4.");
+  await page.getByRole("option", { name: /Earlier response 4\./ }).click();
+  const answer = page.getByText(/^Earlier response 4\./);
+  await expect(answer).toBeInViewport();
+  const sessions = page.getByRole("complementary", { name: "Space navigation" });
+  await sessions.getByRole("button", { name: "Refactor the SSE hub fan-out" }).click();
+  await expect(main).toHaveValue("");
+  await sessions.getByRole("button", { name: task.title!, exact: true }).click();
+  await expect(main).toHaveValue("Main draft");
+  await expect(answer).toBeInViewport();
+  await show(page, true);
+  await expect(side).toHaveValue("Side draft");
 });
 
 test("btw sends only a side question and provider loss keeps the visible conversation", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { ImagePreview } from "@/components/ImagePreview";
+import { ImagePreview, type ImageGroup } from "@/components/ImagePreview";
 import { VideoPreview } from "@/components/VideoPreview";
 import type { ReactNode } from "react";
 import { Download, FileText, X } from "lucide-react";
@@ -27,7 +27,7 @@ type Preview =
   | { kind: "file"; name: string; href?: string; size?: number }
   | { kind: "video"; src: string; poster?: string; label: string; draft?: boolean; onLoad?(): void }
   | { kind: "image"; src: string; label: string; draft?: boolean; localUpload?: boolean;
-      width?: number; height?: number; layout?: "inline" | "single" | "tile"; onLoad?(): void };
+      gallery?: ImageGroup; width?: number; height?: number; layout?: "inline" | "single" | "tile"; onLoad?(): void };
 
 // The screen resolves local and stored URLs. Keep the same viewer mounted
 // while the server assigns the attachment ID to a submitted photo.
@@ -35,9 +35,9 @@ export function Attachment(props: Preview) {
   if (props.kind === "file") return <FileAttachment name={props.name} size={props.size} href={props.href} />;
   if (props.kind === "video") return <VideoPreview src={props.src} poster={props.poster} label={props.label}
     compact={props.draft} onLoad={props.onLoad} />;
-  if (props.draft) return <img className="composer-thumbnail size-20 rounded-2xl border border-border/60 bg-muted object-cover md:size-24" src={props.src} alt={props.label} />;
+  if (props.draft) return <img className="composer-thumbnail size-20 rounded-2xl border border-border/60 bg-muted object-cover @min-[30rem]/conversation:size-24" src={props.src} alt={props.label} />;
   return <ImagePreview src={props.src} alt={props.label} width={props.width} height={props.height}
-    layout={props.layout} onLoad={props.onLoad} localUpload={props.localUpload} />;
+    layout={props.layout} gallery={props.gallery} onLoad={props.onLoad} localUpload={props.localUpload} />;
 }
 
 // Keep the remove button at the edge of even the smallest preview.

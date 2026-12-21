@@ -97,7 +97,7 @@ const InboxRow = memo(function InboxRow({ task, showSpace, compact, groupedBySta
   return (
     <SwipeToArchive disabled={!canArchive || confirmArchive} onArchive={requestArchive}>
       <TaskRow task={task} space={spaceLabel} compact={compact} groupedByStatus={groupedByStatus}
-        onOpen={() => navigate(`/task/${encodeURIComponent(task.taskId)}`)}
+        onOpen={() => navigate(`/task/${encodeURIComponent(task.taskId)}`, { resumeReading: true })}
         related={!!prs?.length && <PrChip prs={prs} subtle />}
         actions={
           <SessionActionsMenu deferMount task={task} label={`Actions for ${taskTitle(task)}`} triggerRef={menuTrigger} restoreFocus={!prsOpen && !confirmArchive} lifecycle={

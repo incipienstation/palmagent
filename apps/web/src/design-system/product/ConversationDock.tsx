@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { spacing, typeStyle } from "../tokens/foundations";
 
 export function ConversationWelcome({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="my-auto flex max-w-full flex-col items-center text-center md:[@media(min-height:32rem)]:mb-3">
+  return <div className="my-auto flex max-w-full flex-col items-center text-center @min-[30rem]/conversation:[@container_workspace_(height>=32rem)]:mb-3">
     <h2 className={cn(typeStyle.page, "conversation-welcome text-balance text-strong")}>{title}</h2>
     {children}
   </div>;
