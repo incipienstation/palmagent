@@ -86,8 +86,10 @@ function parseRecord(dir, file, today, errors) {
       adoption = { pr, when, sha, snapshot, path };
       acceptedOn = when;
     }
-  } else {
+  } else if (explicit) {
     acceptedOn = confirm('Approval', 'Approved by');
+  } else {
+    fail('adoption requires explicit approval or a reviewed, merged implementation');
   }
   if (status === 'Withdrawn' || status === 'Deprecated') {
     const closure = confirm('Closure', 'Closed by');

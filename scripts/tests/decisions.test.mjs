@@ -67,13 +67,13 @@ test('renumbering, duplicate records and stale index entries fail even when link
 test('bare links cannot authorize acceptance or erase a prior decision', t => {
   const { check, header, row } = fixture(t);
   for (const extra of [refs, approval.replace('@reviewer', ''), approval.replace('#pullrequestreview-34', ''), '\n## Example' + approval]) {
-    assert.match(check([['0001', 'Accepted', extra]]).errors.join(), /Approval requires/);
+    assert.match(check([['0001', 'Accepted', extra]]).errors.join(), /Approval requires|adoption requires/);
   }
   const baseIndex = header + row('0001', 'Accepted');
   assert.deepEqual(check([['0001', 'Accepted', approval, 'Planned']]).errors, []);
   assert.match(check([['0001', 'Proposed', refs]], { baseIndex }).errors.join(), /invalid status transition/);
   assert.deepEqual(check([['0001', 'Deprecated', approval + closure]], { baseIndex }).errors, []);
-  assert.match(check([['0001', 'Deprecated', closure]]).errors.join(), /Approval requires/);
+  assert.match(check([['0001', 'Deprecated', closure]]).errors.join(), /adoption requires/);
   assert.match(check([['0001', 'Withdrawn']], { baseIndex }).errors.join(), /Closure requires.*invalid status transition/);
   assert.deepEqual(check([['0001', 'Withdrawn', closure]], { baseIndex: header + row('0001', 'Proposed') }).errors, []);
 });

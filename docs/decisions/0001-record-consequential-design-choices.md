@@ -51,11 +51,12 @@ open. [#823](https://github.com/incipienstation/palmagent/pull/823) added the [a
 [PR template](../../.github/pull_request_template.md), [CI](../../.github/workflows/ci.yml)
 and [weekly audit](README.md#weekly-audit). [#1106](https://github.com/incipienstation/palmagent/pull/1106)
 checked ten proposals against the implementation under the earlier explicit-approval rule.
-The convention now governs every PR. Reviewing the merged changes also lets us record
-decisions already in use while preserving the provenance of explicit approvals.
+[#1110](https://github.com/incipienstation/palmagent/pull/1110) adds a second way to record
+adoption. The review links the decision to the implementation that put it into effect
+and a source snapshot showing the behavior.
 
 ## References
 
-- Implementation PRs: [#787](https://github.com/incipienstation/palmagent/pull/787), [#823](https://github.com/incipienstation/palmagent/pull/823), [#1100](https://github.com/incipienstation/palmagent/pull/1100)
+- Implementation PRs: [#787](https://github.com/incipienstation/palmagent/pull/787), [#823](https://github.com/incipienstation/palmagent/pull/823), [#1100](https://github.com/incipienstation/palmagent/pull/1100), [#1110](https://github.com/incipienstation/palmagent/pull/1110)
 - Tests: [Index, transitions, both adoption routes, merge history and review age](../../scripts/tests/decisions.test.mjs), [Documentation and PR template scope](../../scripts/tests/ci-scope.test.mjs)
 - [Record validation](../../scripts/lib/decisions.mjs) and [audit output](../../scripts/check-decisions.mjs)
