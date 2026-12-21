@@ -1,9 +1,9 @@
-# 0005. Give Pinky its own conversation history
+# 0005. Keep Pinky history separate from project Tasks
 
 - Date: 2026-12-06
 - Status: Proposed
 - Implementation: Implemented
-- Review question: Keep separate storage and adopt one main chat with search across earlier conversations?
+- Review question: Should one main chat search earlier Pinky rooms while their transcripts stay in their original stores?
 
 ## Question and constraints
 
@@ -13,9 +13,16 @@ work done in those projects.
 
 ## Decision
 
-Give Pinky an independent history, URL namespace and working directory for each new
-thread. Let it consult the registered Spaces and their tasks when answering. Keep the
-existing session's provider account and permission settings for the turn.
+Keep Pinky conversations separate from project Tasks. Open one ongoing main chat
+and reuse its identity, workspace and history on return. Each new room has its own URL and
+working directory. [Pinky storage](../../apps/server/src/composition/pinky.ts) owns
+its events and attachments.
+Existing links still open the room that owns the exchange.
+
+[Message search](../../apps/server/src/modules/tasks/application/use-cases/task-service.ts)
+looks only in Pinky rooms, including earlier ones in the project database. The user
+can see up to 20 matches. Brain can request up to six as reference text during an
+active turn. The separate Space and Task index supplies project context.
 
 ## Options and rationale
 
@@ -26,20 +33,22 @@ It also lets Pinky reuse the agent execution and transcript code.
 
 ## Consequences
 
-Readers can reopen earlier experimental threads from Pinky. Their original transcripts
-stay in place for compatibility. New threads, events and attachments live in the assistant
-store. Backups that retain conversation history must cover both stores.
+A single entry point removes the need to choose a thread. A short follow-up can still
+match several earlier requests. A quote, a search or a clarification can identify the
+intended exchange. Backups need both stores while earlier transcripts remain in place.
 
 ## Follow-up
 
-[#1069](https://github.com/incipienstation/palmagent/pull/1069) replaced the new-thread picker
-with one ongoing chat and on-demand recall. Older URLs and stored conversations survive without a
-storage migration. Review the original per-thread entry flow separately from store ownership.
-[ADR 0007](0007-pinky-codex-history.md) covers provider history and [ADR 0011](0011-pinky-brain.md)
-covers turn execution.
+[#905](https://github.com/incipienstation/palmagent/pull/905) separated storage while users still chose individual threads.
+[#913](https://github.com/incipienstation/palmagent/pull/913) added a persistent home.
+[#1069](https://github.com/incipienstation/palmagent/pull/1069) removed the picker and routed the old new-chat link to that home
+without merging transcripts. [ADR 0007](0007-pinky-codex-history.md)
+covers provider history. [Brain](0011-pinky-brain.md) can look up earlier messages.
+[Reminders](0008-deliver-reminders-in-their-conversation.md) and
+[pending decisions](0012-pinky-worker-decisions.md) stay in their original rooms.
 
 ## References
 
-- Implementation PRs: [#905](https://github.com/incipienstation/palmagent/pull/905), [#1069](https://github.com/incipienstation/palmagent/pull/1069)
-- Tests: [Zero Spaces and isolation from Tasks](../../apps/server/tests/integration/http.test.ts), [One chat and legacy links](../../apps/web/tests/e2e/new-chat.spec.ts)
+- Implementation PRs: [#905](https://github.com/incipienstation/palmagent/pull/905), [#913](https://github.com/incipienstation/palmagent/pull/913), [#1069](https://github.com/incipienstation/palmagent/pull/1069)
+- Tests: [Home reuse, zero Spaces and exclusion of ordinary Tasks from recall](../../apps/server/tests/integration/http.test.ts), [One chat and legacy links](../../apps/web/tests/e2e/new-chat.spec.ts)
 - [Pinky in the user guide](../USER-GUIDE.md#pinky-experimental)

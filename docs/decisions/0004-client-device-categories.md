@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Status: Proposed
 - Implementation: Implemented
-- Review question: Should independent counts per app open remain the reporting unit after renewed consent?
+- Review question: Should we count each category independently per eligible page load after renewed consent?
 
 ## Question and constraints
 
@@ -12,9 +12,15 @@ consent, bounded metric storage and the distinction between server and client me
 
 ## Decision
 
-Count one open per loaded app after the owner accepts device reporting. Aggregate each
-category independently on the installation. Keep browser family and major version together so
-a version number identifies a meaningful compatibility group.
+After the owner accepts device reporting, let each signed-in page attempt one report.
+The [client](../../apps/web/src/hooks/useTelemetrySettings.ts) checks that sharing is
+available and enabled. It defers reporting while it detects a server version mismatch.
+Once it attempts a report, navigation and returning to the tab cannot repeat it.
+
+For each received report the [producer](../../apps/server/src/modules/telemetry/adapters/outbound/producer.ts)
+counts device class, OS family, browser family, browser version and viewport width range
+independently. Include the family with the major version so a version identifies a
+meaningful compatibility group.
 
 ## Options and rationale
 
@@ -25,16 +31,19 @@ without retaining a device identifier or combinations of unrelated attributes.
 
 ## Consequences
 
-Reloads contribute additional opens. Counts support distribution estimates for each
-dimension. Investigating latency for a particular client environment would need a separate
-measurement and review of its disclosure and series limits.
+Reloads and new tabs can contribute additional opens. A failed report can leave an
+open uncounted. The producer limits new browser-version series and caps counts per
+batch. Estimate shares within one dimension at a time. Measuring latency for a specific
+client environment would need a separate disclosure and review of series limits.
 
 ## Follow-up
 
-The [collection policy](../TELEMETRY.md#client-device-categories) describes the current consent
-boundary. A change to unique-device counts would reopen this choice.
+The [version 3 preference](../../apps/server/src/modules/telemetry/adapters/outbound/preference.ts)
+preserves earlier opt-outs. Earlier opt-ins need a new disclosure covering device
+categories and 180-day retention. Revisit the [collection policy](../TELEMETRY.md#client-device-categories)
+before counting unique devices or combining dimensions.
 
 ## References
 
 - Implementation PRs: [#839](https://github.com/incipienstation/palmagent/pull/839)
-- Tests: [Bounded client opens and renewed consent](../../apps/server/tests/modules/telemetry/telemetry.test.ts), [Disclosure before sharing](../../apps/web/tests/e2e/telemetry.spec.ts)
+- Tests: [Independent counts, opt-outs and renewed consent](../../apps/server/tests/modules/telemetry/telemetry.test.ts), [Disclosure and one report across visibility changes](../../apps/web/tests/e2e/telemetry.spec.ts)
