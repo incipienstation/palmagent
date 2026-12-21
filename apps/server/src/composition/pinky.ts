@@ -1,3 +1,4 @@
+import { createPinkyMemory } from "./pinky-memory.js";
 import { createPinkyWorkers } from "./pinky-workers.js";
 import { join } from "node:path";
 import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
@@ -38,5 +39,7 @@ export function createPinkyConversations(directory: string, source: TaskService,
   service.pinkySource = source;
   service.accountProfiles = source.accountProfiles;
   resources.onStop(() => service.beginShutdown());
-  return { service, hub, workers: createPinkyWorkers(directory, service, backend, resources, undefined, source) };
+  const workers = createPinkyWorkers(directory, service, backend, resources, undefined, source);
+  const memory = createPinkyMemory(directory, service, source, resources, workers.activity);
+  return { service, hub, workers, memory };
 }

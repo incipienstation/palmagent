@@ -14,7 +14,8 @@ import type { LiveEventStream } from "../kernel/events.js";
 export type HttpTaskUseCases = TaskUseCases;
 
 export type HttpDependencies = {
-  pinky?: { service: HttpDependencies["service"]; hub: LiveEventStream; workers: Pick<ReturnType<typeof import("./pinky-workers.js").createPinkyWorkers>, "activity" | "act"> };
+  pinky?: { memory: Pick<ReturnType<typeof import("./pinky-memory.js").createPinkyMemory>, "read" | "act">;
+    service: HttpDependencies["service"]; hub: LiveEventStream; workers: Pick<ReturnType<typeof import("./pinky-workers.js").createPinkyWorkers>, "activity" | "act"> };
   admission?: import("../modules/tasks/adapters/inbound/update-admission.js").UpdateAdmission;
   view?: Pick<import("../modules/installation/api.js").ViewControl, "status">;
   telemetry?: import("../modules/telemetry/api.js").TelemetrySettings;

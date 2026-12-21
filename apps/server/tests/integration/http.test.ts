@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { pinkyToolProcess } from "../../src/modules/agents/adapters/outbound/pinky-tool.js";
+import { PinkyJobs } from "../../src/modules/pinky/adapters/outbound/sqlite-jobs.js";
 import { startBrain } from "../../src/composition/pinky-brain.js";
 import { createPinkyWorkers } from "../../src/composition/pinky-workers.js";
 import { createPinkyConversations } from "../../src/composition/pinky.js";
@@ -2163,7 +2164,7 @@ test("a chat reminder survives command replay before and after it fires without 
   assert.deepEqual(confirmation.payload.replyTo, (await reply.json()).task.pinkyReminders[0].replyTo);
 });
 
-test("Pinky remembers a user's reply language across rooms and keeps a late tool retry from undoing a correction", async t => {
+async function pinkyToolFixture(t: test.TestContext) {
   const launches = new Map<string, import("../../src/modules/agents/domain/execution.js").StartArgs>();
   const backend: RunnerBackend = { independent: true, listLive: async () => [], agentRunner: agent => ({ agent, start(args) {
     launches.set(args.taskId, args);
@@ -2181,6 +2182,110 @@ test("Pinky remembers a user's reply language across rooms and keeps a late tool
     const { language, requestKey } = launch.pinkyTool!.brain!;
     return { id: task.taskId, language, run: launch.pinkyTool!.runId, key: requestKey, launch };
   };
+  return { f, pinky, room };
+}
+
+test("Pinky consolidates grounded memories across rooms and a retry cannot restore a forgotten note", async t => {
+  const { f, pinky, room } = await pinkyToolFixture(t);
+  const first = room("Prefer short changelogs");
+  const note = { kind: "preference" as const, topic: "Release summaries", space: null, text: "Keep changelogs concise." };
+  const change = { note, evidence: "short changelogs", replace: [] };
+  const output: string[] = [];
+  await startBrain("codex", first.launch, event => {
+    if (event.kind === "assistant_text") output.push(event.payload.text);
+  }, () => ({
+    async think({ observations, memory }) {
+      if (!observations.length) return { type: "tool_call", name: "update_memory", args: change };
+      return { type: "reply", message: observations[0].result + memory.join(" ") };
+    },
+  })).done;
+  assert.match(output[0], /Saved.*Keep changelogs concise/);
+  const next = room("For version announcements use two bullets");
+  let prior = "";
+  await startBrain("codex", next.launch, () => {}, () => ({
+    async think({ memory }) { prior = memory.join(" "); return { type: "reply", message: "OK" }; },
+  })).done;
+  assert.match(prior, /Keep changelogs concise/);
+  const memory = f.pinky!.memory;
+  const old = memory.read().notes[0];
+  const correction = { note: { ...note, topic: "Release format", text: "Use two bullets." }, replace: [old.id],
+    evidence: "two bullets", requestKey: next.key, callId: "correction" };
+  assert.throws(() => pinky.updatePinkyMemory(next.id, next.run, { ...correction, evidence: "from quoted text" }));
+  assert.throws(() => pinky.updatePinkyMemory(next.id, first.run, correction));
+  pinky.updatePinkyMemory(next.id, next.run, correction);
+  const read = await f.app.request("/api/pinky/memory");
+  assert.equal(read.headers.get("cache-control"), "no-store");
+  const { notes } = await read.json();
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].text, "Use two bullets.");
+  const write = (body: object) => f.app.request("/api/pinky/memory", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await write({ type: "forget", id: notes[0].id })).status, 200);
+  pinky.updatePinkyMemory(next.id, next.run, correction);
+  assert.deepEqual(memory.read().notes, []);
+  await write({ type: "memory", enabled: false });
+  const other = room("Prefer short changelogs");
+  pinky.updatePinkyMemory(other.id, other.run, { ...change, requestKey: other.key, callId: "disabled" });
+  assert.deepEqual(memory.read().notes, []);
+});
+
+test("Pinky only reviews changed projects with consent and posts one grounded idea across restarts", async t => {
+  const f = fixture(t, false, { withPinky: true });
+  const { service, memory } = f.pinky!;
+  const push = t.mock.method(f.push, "notify", () => {});
+  await service.init();
+  const home = service.openPinkyHome({ agent: "claude" });
+  const now = home.lastActivityAt + 3_600_001;
+  const project: TaskState = { ...home, origin: undefined, taskId: "sample", repoId: "repo", title: "Calendar tests" };
+  t.mock.method(f.service, "pinkyProjects", () => [project]);
+  t.mock.method(f.service, "listRepos", () => [{ id: "repo", name: "Planner", path: f.dir, defaultBaseRef: "", createdAt: 0, vcs: "none" as const }]);
+  const jobs = new PinkyJobs(join(f.dir, "pinky", "jobs.sqlite"));
+  const quote = "Date tests use UTC.";
+  try {
+    jobs.enqueue(home.taskId, "example", { agent: "codex", assignment: "Check dates", request: "Check dates",
+      cwd: f.dir, brain: { provider: "codex", home: f.dir, requestKey: 1, history: [], index: "" } });
+    jobs.claim("example");
+    jobs.finish("example", "completed", quote);
+    jobs.delivered("example");
+  } finally { jobs.close(); }
+  const profiles: string[] = [];
+  const select: typeof import("../../src/composition/pinky-brain.js").cliBrain = profile => ({
+    async think(context) {
+      profiles.push(profile.provider + "/" + context.tools.map(t => t.name));
+      return { type: "tool_call", name: "project_insight", args: { project: 0, message: "Check midnight boundaries.",
+        finding: { topic: "Timezone", outcome: 0, quote, replace: [] } } };
+    },
+  });
+  await memory.tick(now, select);
+  memory.act({ type: "research", brain: "codex" });
+  service.setPinkyCheckIns(home.taskId, false);
+  await memory.tick(now, select);
+  assert.deepEqual(profiles, []);
+  service.setPinkyCheckIns(home.taskId, true);
+  await Promise.all([memory.tick(now, select), memory.tick(now, select)]);
+  assert.deepEqual(profiles, ["codex/project_insight"]);
+  assert.equal(memory.read().notes[0].text, quote);
+  assert.equal(push.mock.calls.length, 1);
+  assert.match((await pinkyAnswers(service, home.taskId)).at(-1)!.text, /midnight boundaries.*\/task\/sample/s);
+  const resources = new ResourceScope();
+  try {
+    const reopened = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(1), new InProcessBackend(), new WorktreeManager(), f.push);
+    await reopened.service.init();
+    assert.equal(reopened.memory.read().notes[0].source, "worker");
+    const day = 86_400_000;
+    await reopened.memory.tick(now + day, select);
+    assert.equal(profiles.length, 1);
+    project.lastActivityAt = now + day;
+    await reopened.memory.tick(now + day, () => ({ async think() {
+      reopened.memory.act({ type: "research", brain: null });
+      return { type: "tool_call", name: "project_insight", args: { project: 0, message: "Stale suggestion" } };
+    } }));
+    assert.equal(push.mock.calls.length, 1);
+    assert.equal(reopened.memory.read().research, null);
+  } finally { await resources.close(); }
+});
+
+test("Pinky remembers a user's reply language across rooms and keeps a late tool retry from undoing a correction", async t => {
+  const { f, pinky, room } = await pinkyToolFixture(t);
   const first = room("Please reply in English.");
   assert.equal(first.language, undefined);
   const client = new Client({ name: "test-provider", version: "1" });

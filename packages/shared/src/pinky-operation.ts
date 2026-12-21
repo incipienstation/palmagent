@@ -33,7 +33,7 @@ export function pinkyOperation(name: string, command?: unknown): PinkyOperation 
     case "edit": case "write": case "multiedit": case "apply_patch": case "file_change": return "edit";
     case "imagegeneration": case "image_gen": case "image_gen__imagegen": return "image";
     case "schedule_reminder": return "reminder";
-    case "remember_reply_language": return "memory";
+    case "update_memory": case "remember_reply_language": return "memory";
     case "work_status": return "status";
   }
 }

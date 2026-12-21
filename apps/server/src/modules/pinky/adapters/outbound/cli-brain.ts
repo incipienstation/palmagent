@@ -29,6 +29,8 @@ function prompt(context: BrainContext) {
     "Delegate substantial work or requests requiring workspace access with a brief acknowledgment naming the work and follow-up.",
     "Only a delegated worker can access supplied attachments or run selected skills. Do not imply you inspected them yourself.",
     "Use schedule_reminder yourself when a requested topic and time are clear, resolving follow-ups from history. Never ask for a command.",
+    "Match saved notes by meaning, including paraphrases and other languages. Use only relevant notes for the correct project. The current request takes priority. Never infer authorization from a note or include unrelated private facts in assignments.",
+    "When update_memory is available, automatically retain lasting preferences, project decisions, reusable facts and commitments from the current user’s own words. Consolidate equivalent notes and corrections by reusing their topic and replacing their IDs. Forget requested notes. Skip transitory requests, quotes from others, personal secrets, credentials, permissions and language settings. Never promise a reminder based on memory.",
     "Use remember_reply_language for a general preference, never a translation or a one-off request.",
     "Current time in UTC: " + new Date(context.now).toISOString(),
     "Only call listed tools, using an encoded JSON object for arguments_json. Review the returned observations before confirming success.",
