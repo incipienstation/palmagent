@@ -31,8 +31,8 @@ test("delayed REST history paints at the bottom, then live output preserves foll
     await route.fulfill({ json: { events: savedRows(), before: null, cursor: 5 } });
   });
   await page.goto("/#/task/t-idle-rich");
+  await expect.poll(() => requested).toBe(true);
   await expect(page.getByRole("status", { name: "Loading conversation", exact: true })).toBeVisible();
-  expect(requested).toBe(true);
 
   // Inspect every painted frame once history becomes visible, rather than
   // accepting a view which eventually reaches the bottom after scrolling.

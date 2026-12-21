@@ -35,7 +35,7 @@ export function ComposerSettings({ menu, settings, expanded, disabled, configure
     {highRisk && <ShieldAlert role="img" aria-label={permission} className="text-destructive" />}
     {!quick && !highRisk && <SlidersHorizontal className="hidden @max-[11rem]/commands:block" />}
     <span className={cn("truncate", !quick && "@max-[11rem]/commands:hidden")}>{model}</span>
-    {effort && <span className="hidden shrink-0 font-normal text-muted-foreground @min-[16rem]/commands:inline"> · {effort}</span>}
+    {effort && <span className="hidden shrink-0 font-normal text-muted-foreground @min-[13.5rem]/commands:inline"> · {effort}</span>}
     <span className="hidden shrink-0 font-normal text-muted-foreground @min-[34rem]/commands:inline"> · {permission}</span>
     {!settingsReadOnly && <ChevronDown className={quick ? undefined : "@max-[11rem]/commands:hidden"} data-icon="inline-end" />}
   </Button>;

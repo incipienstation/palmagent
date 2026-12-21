@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { ShortConversation } from "../product/ConversationDock";
 import { Page } from "../patterns/Page";
 
 export function Workspace({ desktop, navigation, children }: {
@@ -17,16 +18,28 @@ export function Workspace({ desktop, navigation, children }: {
 export function ConversationScreen({ room, lang, panel, companion, children }: {
   room?: boolean; lang?: string; panel?: "terminal" | "chat"; companion?: ReactNode; children: ReactNode;
 }) {
-  return <div lang={lang} data-fullscreen-panel={panel}
+  const [short, setShort] = useState(false);
+  const measure = useCallback((pane: HTMLDivElement | null) => {
+    if (!pane) return;
+    // Measure the available pane after the keyboard and navigation take space.
+    // Ignore hidden sessions. Changes within the dock cannot resize this frame.
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.height) setShort(contentRect.height < 32 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    });
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, []);
+  return <ShortConversation value={short}><div ref={measure} lang={lang} data-fullscreen-panel={panel}
     className="[container:workspace/size] mx-auto flex h-full min-h-0 min-w-0 max-w-(--pds-page-workspace)">
     <div className={cn("@container/conversation min-h-0 min-w-0 flex-1", panel && "hidden @min-[48rem]/workspace:block")}>
       <Page width={room ? "room" : "standard"}>{children}</Page>
     </div>
     {companion && <div hidden={!panel} className={cn("@container/conversation min-h-0 min-w-0 flex-1 @min-[48rem]/workspace:border-l",
-      panel === "chat" && "@min-[48rem]/workspace:max-w-(--pds-page-companion)")}>
+      // Keep the main reading column wider until it reaches its reading measure.
+      panel === "chat" && "@min-[48rem]/workspace:flex-[0_0_clamp(24rem,38%,var(--pds-page-companion))]")}>
       {companion}
     </div>}
-  </div>;
+  </div></ShortConversation>;
 }
 
 // Floating controls share one parent with the transcript. Notices use the
@@ -34,7 +47,7 @@ export function ConversationScreen({ room, lang, panel, companion, children }: {
 export function ConversationBody({ starting, notice, children }: { starting?: boolean; notice?: ReactNode; children: ReactNode }) {
   return <>
     {notice && <div className="shrink-0 pt-(--pds-header-height)">{notice}</div>}
-    <div className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col",
+    <div data-starting={starting || undefined} className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col",
       // Balance the empty transcript with space below the editor. Keep the
       // same editor mounted when the first optimistic message arrives.
       starting && "@min-[30rem]/conversation:[@container_workspace_(height>=32rem)]:after:flex-1",

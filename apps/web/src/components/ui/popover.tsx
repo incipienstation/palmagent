@@ -1,3 +1,4 @@
+import { preserveNewFocus } from "@/design-system/patterns/FocusReturn";
 import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
 import * as React from "react"
 import { elevation, radius, typeStyle } from "@/design-system/tokens/foundations";
@@ -27,11 +28,7 @@ function PopoverContent({
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
         data-slot="popover-content"
-        onCloseAutoFocus={event => {
-          // Focus restoration runs after unmount. Keep a new focus chosen during that gap.
-          const active = document.activeElement;
-          if (active && active !== document.body && active !== document.documentElement) event.preventDefault();
-        }}
+        onCloseAutoFocus={preserveNewFocus}
         align={align}
         sideOffset={sideOffset}
         className={cn(

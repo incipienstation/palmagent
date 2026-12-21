@@ -13,13 +13,15 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TaskRow } from "./product/TaskRow";
 import { LoadError } from "./patterns/Feedback";
-import { ContextExample } from "./ProductDetails";
+import { ContextExample, sampleQueue } from "./ProductDetails";
+import { MessageQueue } from "./product/MessageQueue";
+import { QuestionCard } from "./product/Question";
 import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NavigationGestureProvider } from "@/NavigationGestureProvider";
 import { Choice, Flag, Reference } from "./Example";
 import { Preview } from "./Preview";
-import { PreviewComposer, sampleTask } from "./ProductExamples";
+import { PinkyThread, PreviewComposer, sampleTask } from "./ProductExamples";
 import { DetailList } from "./patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
 import { Activity } from "./product/Activity";
@@ -295,10 +297,27 @@ function transcriptExample(reply: Reply, layout: boolean): MessageLink[] {
   return conversation.map((text, i) => ({ key: String(i), text, author: i % 2 ? "assistant" : "user" }));
 }
 
-function Thread({ side, layout = false, reply = "Short reply", header }: {
+const dockStates = ["Normal", "Queue", "Question and queue", "Low limit"] as const;
+type DockState = typeof dockStates[number];
+
+// Put insets inside the scrolling content. The viewport itself must be
+// able to shrink to the header when a question needs all remaining space.
+function PreviewLog({ children, ...props }: ComponentProps<"div">) {
+  return <div {...props} role="log" className="dock-scroll min-h-0 flex-1 overflow-y-auto">
+    <div className="px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-[calc(var(--dock-bottom,0px)+1rem)]">
+      {children}
+    </div>
+  </div>;
+}
+
+function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", changeDock, header }: {
+  dock?: DockState; changeDock?(next: DockState): void;
   side?: boolean; layout?: boolean; reply?: Reply; header?: (index: ReactNode) => ReactNode;
 }) {
   const korean = reply === "한국어";
+  const [queue, updateQueue] = useState(sampleQueue);
+  const asking = dock === "Question and queue";
+  const remove = (id: string) => updateQueue(items => items.filter(item => item.id !== id));
   const [activity, expand] = useState(false);
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
@@ -307,15 +326,18 @@ function Thread({ side, layout = false, reply = "Short reply", header }: {
     ...side ? [{ key: "start", text: "What would you like to check?", author: "assistant" as const }] : transcriptExample(reply, layout),
     ...messages.map((text, i) => ({ key: "sent-" + i, author: "user" as const, text })),
   ];
+  function submit(text: string) {
+    send(current => [...current, text]);
+    requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight));
+  }
   function jump(key: string) {
     const el = viewport.current;
     const row = el?.querySelector<HTMLElement>(`[data-row-key="${key}"]`);
-    if (el && row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).paddingTop);
+    if (el && row?.parentElement) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(row.parentElement).paddingTop);
   }
   return <>{header?.(<MessageIndex messages={() => rows} onJump={jump} />)}
   <ConversationBody>
-    <div ref={viewport} role="log" lang={korean ? "ko" : "en"} aria-label={side ? "Side messages" : "Messages"}
-      className="dock-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-[calc(var(--dock-bottom,0px)+1rem)]">
+    <PreviewLog ref={viewport} lang={korean ? "ko" : "en"} aria-label={side ? "Side messages" : "Messages"}>
       {rows.map(({ key, author, text }) => <div key={key} data-row-key={key} className="flow-root">
         {key === "3" && <Activity kind="tool" title="Activity · 1 tool" open={activity} onOpenChange={expand}>
           Checked the search layout at phone and desktop widths.
@@ -323,12 +345,20 @@ function Thread({ side, layout = false, reply = "Short reply", header }: {
         {author === "assistant" ? <Message author="assistant"><ReplyMarkdown>{text}</ReplyMarkdown></Message>
           : <Message author="user">{text}</Message>}
       </div>)}
-    </div>
-    <ConversationDock floating side={side} context={!side && <ContextExample />}>
-      <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"} draft={draft} change={edit} send={text => {
-        send([...messages, text]);
-        requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight));
-      }} />
+    </PreviewLog>
+    <ConversationDock floating={!asking} side={side}
+      interaction={asking && <QuestionCard docked checkpointKey={layout ? "layout-review" : "search-review"} busy={false}
+        questions={[{ question: "Which layout should I check?", options: [{ label: "Mobile" }, { label: "Desktop" }] }]}
+        onSubmit={(answers, skip) => {
+          changeDock?.("Queue");
+          submit(skip ? "Skipped" : [...answers[0].selected, answers[0].notes].filter(Boolean).join(" "));
+        }} />}
+      queue={(asking || dock === "Queue") && <MessageQueue queue={{ messages: queue, paused: false, revision: 1, runId: null }}
+        disabled={false} resumeDisabled={false} onResume={() => {}}
+        onDelete={message => remove(message.id)} onSend={message => { remove(message.id); submit(message.text); }}
+        onEdit={message => { remove(message.id); edit([draft, message.text].filter(Boolean).join("\n")); }} />}
+      context={!side && <ContextExample reading={dock === "Low limit" ? "Low" : "Ready"} />}>
+      <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"} blocked={asking} draft={draft} change={edit} send={submit} />
     </ConversationDock>
   </ConversationBody></>;
 }
@@ -336,6 +366,7 @@ function Thread({ side, layout = false, reply = "Short reply", header }: {
 const sessions = ["Search", "Layout"] as const;
 
 export function ConversationExample() {
+  const [dock, changeDock] = useState<DockState>("Normal");
   const [session, switchSession] = useState<typeof sessions[number]>("Search");
   const [reply, setReply] = useState<Reply>("Table and code");
   const [open, show] = useState(false);
@@ -346,10 +377,11 @@ export function ConversationExample() {
     show(next);
     requestAnimationFrame(() => (next ? close : trigger).current?.focus({ preventScroll: true }));
   };
-  return <Screen title="Conversation" summary="Jump to a message, expand a table or code block, then switch sessions with a draft in each editor."
+  return <Screen title="Conversation" summary="Try an attachment and a long draft with the keyboard open. Switch sessions or open side chat to compare the two editors."
     keyboardPreview controls={<>
       <Choice label="Session" options={sessions} value={session} change={switchSession} />
       <Choice label="Reply" options={replies} value={reply} change={setReply} />
+      <Choice label="Dock" options={dockStates} value={dock} change={changeDock} />
     </>}
     code={'<ConversationScreen panel={open ? "chat" : undefined}\n  companion={sideChat}>\n  {header}\n  <ConversationBody>{transcript}{dock}</ConversationBody>\n</ConversationScreen>'}
     properties={{ panel: "Show chat or terminal beside the thread, or alone in a narrow pane.", companion: "Keep both drafts mounted while switching panes.", room: "Use the wider reading column for Pinky." }}>
@@ -362,11 +394,35 @@ export function ConversationExample() {
           <AppBar title="Side chat"><Button ref={session === name ? close : undefined} variant="ghost" onClick={() => toggle(false)}>Close</Button></AppBar>
           <Thread side />
         </aside>}>
-        <Thread reply={reply} layout={name === "Layout"} header={index => <AppBar title={name === "Search" ? "Review search" : "Review layout"} conversation showDesktopTitle onBack={() => { if (open) toggle(false); else showInbox(true); }}>
+        <Thread reply={reply} dock={dock} changeDock={changeDock} layout={name === "Layout"} header={index => <AppBar title={name === "Search" ? "Review search" : "Review layout"} conversation showDesktopTitle onBack={() => { if (open) toggle(false); else showInbox(true); }}>
           {index}
           <IconButton ref={session === name ? trigger : undefined} aria-label="Side chat" aria-expanded={open} onClick={() => toggle(!open)}><MessagesSquare /></IconButton>
         </AppBar>} />
       </ConversationScreen>
     </div>)}
+  </Screen>;
+}
+
+export function PinkyScreenExample() {
+  const [draft, edit] = useState("");
+  const [messages, send] = useState<string[]>([]);
+  const viewport = useRef<HTMLDivElement>(null);
+  return <Screen title="Pinky" keyboardPreview summary="Answer an inline question while drafting a separate message. Each answer stays with its request."
+    code={'<ConversationScreen room>\n  <PinkyHeader title="Pinky" />\n  <ConversationBody>{messages}{dock}</ConversationBody>\n</ConversationScreen>'}
+    properties={{ room: "Use the room reading width.", messages: "Place questions and replies in the transcript.", dock: "Keep the composer available while questions are open." }}>
+    <ConversationScreen room>
+      <PinkyHeader title="Pinky" />
+      <ConversationBody>
+        <PreviewLog ref={viewport} aria-label="Pinky messages">
+          <PinkyThread messages={messages} />
+        </PreviewLog>
+        <ConversationDock floating>
+          <PreviewComposer mode="Pinky" draft={draft} change={edit} send={text => {
+            send(current => [...current, text]);
+            requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight));
+          }} />
+        </ConversationDock>
+      </ConversationBody>
+    </ConversationScreen>
   </Screen>;
 }

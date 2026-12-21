@@ -102,6 +102,17 @@ export function InlineQuestion({ questions, draft, change, busy, send, reply }: 
   </div></InlineResponse>;
 }
 
+// Native focus scrolling can finish before the keyboard shrinks the list.
+// The notes field follows the last choice. Keep it visible during that resize.
+function followFocusedAnswer(viewport: HTMLDivElement | null) {
+  if (!viewport) return;
+  const observer = new ResizeObserver(() => {
+    if (viewport.querySelector("textarea:focus")) viewport.scrollTop = viewport.scrollHeight;
+  });
+  observer.observe(viewport);
+  return () => observer.disconnect();
+}
+
 export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit, docked }: {
   docked?: boolean;
   questions: AskQuestion[];
@@ -153,7 +164,7 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit,
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-    <ScrollArea contentClassName="ps-1 pe-2.5 pb-1" viewportProps={{ "aria-label": ko ? "질문과 답변" : "Question and answers", tabIndex: 0 }}>
+    <ScrollArea contentClassName="ps-1 pe-2.5 pb-1" viewportProps={{ ref: docked ? followFocusedAnswer : undefined, "aria-label": ko ? "질문과 답변" : "Question and answers", tabIndex: 0 }}>
       {questions.map((q, i) => <Questionnaire.Item key={i} name={String(i)} multiple={q.multiSelect} className="min-w-0 outline-none">
         <Questionnaire.Title className="text-base leading-snug font-medium text-foreground">{q.question}</Questionnaire.Title>
         <Questionnaire.Description className="mt-2 text-sm text-muted-foreground">

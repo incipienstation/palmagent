@@ -37,15 +37,14 @@ export function AppBar({
 }) {
   return <NavigationHeader floating={!compactHeader} className="@container/appbar">
     <div className={cn("flex w-full min-w-0 items-center", back || conversation ? "gap-2" : "gap-1",
-      conversation && "pds-conversation-bar @max-[18rem]/appbar:flex-wrap")}>
+      conversation && "@max-[22rem]/appbar:gap-1")}>
       {(conversation || back) && <BackButton className={conversation ? "md:hidden" : undefined}
         onClick={onBack ?? (() => goBack())} aria-label={backLabel} />}
       {compactHeader ? <h1 className="sr-only">{title}</h1> :
         <HeaderTitle className={cn("@max-[20rem]/appbar:px-2",
-          conversation && "pds-conversation-title @max-[18rem]/appbar:order-last @max-[18rem]/appbar:basis-full",
           conversation && !showDesktopTitle && "md:sr-only")}>
           <h1 title={title} className={cn("line-clamp-2 wrap-anywhere font-semibold leading-tight text-strong",
-            conversation ? "text-sm @max-[18rem]/appbar:line-clamp-1 @[21rem]/appbar:line-clamp-1" : "text-base @max-[20rem]/appbar:text-sm")}>{title}</h1>
+            conversation ? "text-sm line-clamp-1" : "text-base @max-[20rem]/appbar:text-sm")}>{title}</h1>
           {subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground @max-[21rem]/appbar:sr-only">{subtitle}</div>}
         </HeaderTitle>}
       {children && <HeaderActions className={compactHeader ? "min-w-0 flex-1" : "ml-auto"}>{children}</HeaderActions>}

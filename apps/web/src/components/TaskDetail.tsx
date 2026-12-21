@@ -184,7 +184,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     ? (ko ? "대기 중인 이 메시지에 적용됩니다." : "Applies to this queued message.")
     : (ko ? "작업이 끝난 뒤 보낼 다음 메시지에 적용됩니다." : "Applies to your next message while idle.");
   const hasComposer = creating || !localOwner && status !== "archived" && status !== "cancelled";
-  const taskActions = () => task && <TaskActionsMenu task={task} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { side.hide(); setTerminalOpen(true); }}
+  const startTask = () => navigate(newTaskPath(task?.repoId ?? initialRepoId));
+  const taskActions = () => task && <TaskActionsMenu task={task} onNewTask={!navigation?.desktop && !creating ? startTask : undefined} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { side.hide(); setTerminalOpen(true); }}
     onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread} sideChatOpen={side.open}
     onDetails={() => { setDetailsOpen(true); }} onRecords={() => { setRecordsOpen(true); }}
     onCompact={() => { compaction.request(); }} compactReason={compaction.unavailable}
@@ -211,17 +212,17 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             settings={settings} description={description}
             settingsDisabled={!!(settingsReadOnly || !composeMode || busy)}
             busy={busy} />
-        </PinkyRoomHeader> : <AppBar title={heading} conn={creating ? undefined : conn} conversation showDesktopTitle={!creating && !navigation?.desktopSidebar}
+        </PinkyRoomHeader> : <AppBar title={heading} conn={creating ? undefined : conn} conversation showDesktopTitle={!creating}
           subtitle={!navigation?.desktop && task && <>
             {spaceName && <><Folder className="size-3 shrink-0" /><span className="truncate">{spaceName}</span><span>·</span></>}
             <span className="shrink-0">{AGENT_NAMES[task.agent]}</span>
           </>}>
           {navigation?.openGame && !navigation.desktop && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
-          {navigation?.desktop && <Button variant="ghost" shape="pill" className="@max-[22rem]/appbar:px-3" title="All tasks, including archived"
-            onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo /><span className="@max-[22rem]/appbar:sr-only">All tasks</span></Button>}
+          {navigation?.desktop && <Button variant="ghost" shape="pill" className="@max-[30rem]/appbar:px-3" aria-label="All tasks" title="All tasks, including archived"
+            onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo /><span className="@max-[30rem]/appbar:sr-only">All tasks</span></Button>}
           <div ref={setIndexSlot} className="empty:hidden" />
-          {!navigation?.desktopSidebar && !creating && <IconButton className="pointer-events-auto touch-pan-y" aria-label="New task" title="New task"
-            onClick={() => navigate(newTaskPath(task?.repoId ?? initialRepoId))}>
+          {!navigation?.desktopSidebar && !creating && <IconButton className="pointer-events-auto touch-pan-y max-[22rem]:hidden" aria-label="New task" title="New task"
+            onClick={startTask}>
             <SquarePen />
           </IconButton>}
           {taskActions()}
@@ -349,6 +350,7 @@ function TaskActionsMenu({
   canCancel,
   canArchive,
   triggerRef,
+  onNewTask,
   onDetails,
   onRecords,
   onCancel,
@@ -366,6 +368,7 @@ function TaskActionsMenu({
   canCancel: boolean;
   canArchive: boolean;
   triggerRef: { current: HTMLButtonElement | null };
+  onNewTask?: () => void;
   onDetails: () => void;
   onRecords: () => void;
   onCancel: () => void;
@@ -392,6 +395,7 @@ function TaskActionsMenu({
           <Trash2 />{ko ? "취소…" : "Cancel…"}
         </DropdownMenuItem>
       </>}>
+        {onNewTask && <DropdownMenuItem className="min-[22rem]:hidden" onSelect={onNewTask}><SquarePen />New task</DropdownMenuItem>}
         {task.origin !== "pinky" && task.agent === "codex" && <DropdownMenuItem disabled={!task.sessionId || ["archived", "cancelled"].includes(task.status)} onSelect={onSideChat}>
           <MessageCircle /><span>{sideChatActive ? "Resume side chat" : "Side chat"}</span>
           {sideChatUnread && <span className="ml-auto text-xs text-muted-foreground">New reply</span>}
