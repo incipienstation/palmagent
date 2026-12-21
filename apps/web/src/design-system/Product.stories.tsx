@@ -1,6 +1,6 @@
 import { PinkyHeader } from "./product/PinkyHeader";
 import { ActivityExample, AttachmentExample, DecisionExample, IndicatorExample, QuestionExample, QueueExample } from "./ProductDetails";
-import { InlineOptions, InlineQuestion } from "./product/Question";
+import { InlineOptions, InlineQuestion, InlineResponse } from "./product/Question";
 import { RoutineRow as Row, RoutineHistory, RoutineSchedule, scheduleLabel } from "./product/RoutineRow";
 import { Button } from "@/components/ui/button";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -74,14 +74,15 @@ function PinkyExample() {
     properties={{ actions: "Render the question with its message.", draft: "Keep answers by request, separate from the main draft.", busy: "Disable only the pending request." }}>
     <PinkyHeader floating={false} as="h2" title="Pinky" />
     <PinkyChatActions.Provider value={{}}>
+      <PinkyMessage><ProductMessage author="assistant">I’ve checked the search results. The last row stays visible.</ProductMessage></PinkyMessage>
       {[{ id: "layout", question: "Which layout should I review?", labels: ["Mobile", "Desktop"] },
         { id: "report", question: "Which report should I prepare?", labels: ["Weekly", "Monthly"] }].map(({ id, question, labels }) => {
         const options = labels.map(label => ({ label }));
         const response = answers[id];
-        const actions = response ? response.length ? <>
+        const actions = response ? response.length ? <InlineResponse answered>
           <InlineOptions options={options} selected={response[0].selected} />
           {response[0].notes && <p className="whitespace-pre-wrap wrap-anywhere">{response[0].notes}</p>}
-        </>
+        </InlineResponse>
           : <Text variant="note" tone="muted">Skipped</Text>
           : <InlineQuestion questions={[{ question, options, multiSelect: id === "layout" }]}
             draft={drafts[id]} change={values => setDrafts(current => ({ ...current, [id]: values }))} busy={false}

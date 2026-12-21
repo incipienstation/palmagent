@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { markdownUrlTransform } from "@/image-source";
 import { linkedImagePreviews } from "@/linked-image-previews";
 import { visualizeMarkers } from "@/visualize-markers";
+import { ReplyTable } from "./ReadingView";
 import { Divider } from "../primitives/Divider";
 import { Text } from "../primitives/layout";
 
@@ -58,18 +59,7 @@ export function replyComponents({ Diagram, Preview }: {
         </Text>
       </ScrollArea>;
     },
-    // Let words determine each column's minimum. Only the table scrolls when
-    // a code identifier or an unbroken value cannot fit in the reading column.
-    table: ({ children }) => (
-      <ScrollArea orientation="horizontal" type="auto" className="my-4 @container/table [--scrollbar-size:0.375rem]"
-        viewportProps={{ tabIndex: 0, "aria-label": "Table", className: "scroll-fade-x" }}>
-        <Text asChild variant="detail">
-          <table className="w-full border-collapse break-keep [overflow-wrap:normal] [&_tr>:not(:first-child)]:pl-4 @max-[20rem]/table:[&_tr>:not(:first-child)]:pl-3 [&_code]:whitespace-nowrap [&_code]:bg-transparent [&_code]:px-0">
-            {children}
-          </table>
-        </Text>
-      </ScrollArea>
-    ),
+    table: ({ children }) => <ReplyTable>{children}</ReplyTable>,
     thead: ({ children }) => <thead className="text-muted-foreground">{children}</thead>,
     th: ({ children }) => (
       <th scope="col" className="border-b border-border py-2 text-left align-bottom font-medium">{children}</th>

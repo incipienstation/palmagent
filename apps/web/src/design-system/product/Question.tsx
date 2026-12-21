@@ -1,8 +1,8 @@
 import { usePinkyLanguage } from "@/pinky-language";
 import { cn } from "@/lib/utils";
 import { Questionnaire } from "@shadcn/react/questionnaire";
-import { useMemo } from "react";
-import { Check, Ellipsis, Reply } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { Check, CircleHelp, Ellipsis, Reply } from "lucide-react";
 import type { AskQuestion, AskQuestionOption, QuestionAnswer } from "@palmagent/shared";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,19 @@ function AnswerField({ value, onChange, disabled }: {
     disabled={disabled} value={value} onChange={event => onChange(event.target.value)} />;
 }
 
+// Only the prompt owns this state. The rest of the room stays interactive.
+export function InlineResponse({ answered, children }: { answered?: boolean; children: ReactNode }) {
+  const ko = usePinkyLanguage() === "ko";
+  const label = answered ? (ko ? "답변 완료" : "Answered") : (ko ? "질문" : "Question");
+  const Icon = answered ? Check : CircleHelp;
+  return <div data-inline-response="" className="mt-1 grid min-w-0 gap-2 border-t border-border pt-2.5">
+    <span className={cn("flex items-center gap-1.5 text-sm font-medium", answered ? "text-muted-foreground" : "text-primary")}>
+      <Icon aria-hidden className="size-4" />{label}
+    </span>
+    {children}
+  </div>;
+}
+
 // A worker can ask while other requests are open. Keep each answer in the
 // caller's request-specific draft, independent of the chat composer.
 export function InlineQuestion({ questions, draft, change, busy, send, reply }: {
@@ -61,7 +74,7 @@ export function InlineQuestion({ questions, draft, change, busy, send, reply }: 
   function edit(index: number, patch: Partial<QuestionAnswer>) {
     change(answers.map((a, i) => i === index ? { ...a, ...patch } : a));
   }
-  return <div className="grid min-w-0 gap-1.5" aria-busy={busy}>
+  return <InlineResponse><div className="grid min-w-0 gap-1.5" aria-busy={busy}>
     {questions.map((q, i) => {
       const { selected, notes } = answers[i];
       return <div key={i} role="group" aria-label={q.question} className="grid min-w-0 gap-1.5">
@@ -86,7 +99,7 @@ export function InlineQuestion({ questions, draft, change, busy, send, reply }: 
         {ko ? "답변 보내기" : "Send answers"}
       </Button>}
     </div>
-  </div>;
+  </div></InlineResponse>;
 }
 
 export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit, docked }: {

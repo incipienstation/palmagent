@@ -19,10 +19,10 @@ export function ConversationScreen({ room, lang, panel, companion, children }: {
 }) {
   return <div lang={lang} data-fullscreen-panel={panel}
     className="[container:workspace/size] mx-auto flex h-full min-h-0 min-w-0 max-w-(--pds-page-workspace)">
-    <div className={cn("min-h-0 min-w-0 flex-1", panel && "hidden @min-[48rem]/workspace:block")}>
+    <div className={cn("@container/conversation min-h-0 min-w-0 flex-1", panel && "hidden @min-[48rem]/workspace:block")}>
       <Page width={room ? "room" : "standard"}>{children}</Page>
     </div>
-    {companion && <div hidden={!panel} className={cn("min-h-0 min-w-0 flex-1 @min-[48rem]/workspace:border-l",
+    {companion && <div hidden={!panel} className={cn("@container/conversation min-h-0 min-w-0 flex-1 @min-[48rem]/workspace:border-l",
       panel === "chat" && "@min-[48rem]/workspace:max-w-(--pds-page-companion)")}>
       {companion}
     </div>}
@@ -37,7 +37,7 @@ export function ConversationBody({ starting, notice, children }: { starting?: bo
     <div className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col",
       // Balance the empty transcript with space below the editor. Keep the
       // same editor mounted when the first optimistic message arrives.
-      starting && "md:[@media(min-height:32rem)]:after:flex-1",
+      starting && "@min-[30rem]/conversation:[@container_workspace_(height>=32rem)]:after:flex-1",
       notice && "[--pds-header-height:0px]")}>
       {children}
     </div>

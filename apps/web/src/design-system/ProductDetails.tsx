@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { AccountLimits, PendingMessage } from "@palmagent/shared";
+import maskableImage from "../../public/icon-512-maskable.png?inline";
 import sampleImage from "../../public/icon-192.png?inline";
 import { Button } from "@/components/ui/button";
 import { Trace } from "@/components/ui/trace";
@@ -131,21 +132,28 @@ export function QueueExample() {
   </Example>;
 }
 
+const photos = [
+  { src: sampleImage, label: "App icon" },
+  { src: maskableImage, label: "Maskable icon" },
+];
+
 export function AttachmentExample() {
   const [kind, setKind] = useState<"File" | "Image" | "Video">("Image");
   const [draft, setDraft] = useState(false);
   const [long, setLong] = useState(false);
   const [video, setVideo] = useState<string>();
   useEffect(() => () => { if (video) URL.revokeObjectURL(video); }, [video]);
-  return <Example title="Attachment" usage="Open an image, download the sample text or choose a video to preview locally. Files stay on this device."
+  return <Example title="Attachment" usage="Open either photo and switch images, download the sample text or preview a video locally. Files stay on this device."
     controls={<><Choice label="Type" options={["File", "Image", "Video"]} value={kind} change={setKind} />
       <Flag label="Draft" value={draft} change={setDraft} />
       {kind === "File" && <Flag label="Long filename" value={long} change={setLong} />}</>}
     code={'<Attachment kind="image" src={url} label="Preview" layout="single" />'}
-    properties={{ kind: "File, image or video.", draft: "Use compact media in the attachment tray.", href: "Offer file download only for stored files.", onLoad: "Remeasure the transcript when media loads." }}>
+    properties={{ kind: "File, image or video.", draft: "Use compact media in the attachment tray.", gallery: "Move through photos from the same message.", href: "Offer file download only for stored files.", onLoad: "Remeasure the transcript when media loads." }}>
     {kind === "File" ? <Attachment kind="file" name={long ? "navigation-and-keyboard-review-notes.txt" : "notes.txt"}
       size={17} href={draft ? undefined : "data:text/plain,Review%20navigation"} />
-      : kind === "Image" ? <Attachment kind="image" src={sampleImage} width={192} height={192} layout="single" label="Palmagent" draft={draft} />
+      : kind === "Image" ? <div className="grid max-w-xs grid-cols-2 gap-2">
+        {photos.map(photo => <Attachment key={photo.label} kind="image" {...photo} layout="tile" gallery={photos} draft={draft} />)}
+      </div>
       : <>
         <Input type="file" aria-label="Select a video" accept="video/*" onChange={event => {
           const file = event.target.files?.[0];

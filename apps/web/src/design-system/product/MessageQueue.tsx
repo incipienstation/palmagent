@@ -23,7 +23,7 @@ function QueueItem({ message, index, disabled, pending, onEdit, onSend, onDelete
   const status = editing ? "Editing" : message.status === "queued" ? "" : message.status;
   return <Popover open={!!panel} onOpenChange={open => setPanel(open ? "actions" : null)}>
     <PopoverAnchor asChild>
-      <div className="ml-auto flex w-fit max-w-full sm:max-w-[85%] items-center rounded-full bg-muted">
+      <div className="ml-auto flex w-fit max-w-full @min-[30rem]/conversation:max-w-[85%] items-center rounded-full bg-muted">
         <Button type="button" variant="ghost" shape="pill" className={cn("min-w-0 shrink justify-start pr-0 text-sm touch-pan-y select-none [-webkit-touch-callout:none] focus-visible:ring-inset", press.pressing && "scale-[0.98]")}
           disabled={disabled} aria-label={`Queued message ${index + 1}: ${summary || `${imageCount} attachment(s)`}`} aria-haspopup="dialog" aria-expanded={panel === "detail"} {...press.handlers}>
           <List className="text-muted-foreground" />

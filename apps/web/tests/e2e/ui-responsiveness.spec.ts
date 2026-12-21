@@ -42,6 +42,12 @@ test("large Markdown preserves cross-block references, tables, literal HTML and 
     text.selectNodeContents(node);
     return text.getClientRects().length;
   })).toBe(1);
+  const expand = page.getByRole("button", { name: "Expand table" });
+  await expand.click();
+  const viewer = page.getByRole("dialog", { name: "Table" });
+  await expect(viewer.getByRole("cell", { name: "easy to miss" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(expand).toBeFocused();
   await event(page, "t-run", 2, "```\n\n[target]: https://example.invalid/docs\n\nFinal streamed answer");
   await expect(page.getByRole("link", { name: "Late reference" })).toHaveAttribute("href", "https://example.invalid/docs");
   await expect(page.getByRole("link", { name: "Unsafe", exact: true })).toHaveAttribute("href", "");

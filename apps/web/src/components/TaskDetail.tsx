@@ -65,6 +65,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const newChat = useNewChat(creating, onCreated, initialRepoId);
   const [terminalOpen, setTerminalOpen] = useUpdateState(`task:${taskId}:terminal-open`, false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [indexSlot, setIndexSlot] = useState<HTMLDivElement | null>(null);
   const [recordsOpen, setRecordsOpen] = useState(false);
   const statuslineTrigger = useRef<HTMLButtonElement>(null);
   const taskActionsTrigger = useRef<HTMLButtonElement>(null);
@@ -204,6 +205,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
         {inPinky ? <PinkyRoomHeader title={heading} nested={!isPinkyHome(taskId) || (!!task && isClosedTaskStatus(task.status))}
           activity={task && !isClosedTaskStatus(task.status) ? <PinkyActivityTitle title={heading} controls={decisions} /> : undefined} conn={creating ? undefined : conn}>
+          <div ref={setIndexSlot} className="empty:hidden" />
           <PinkyRoomMenu key={taskId} task={task} trigger={roomMenuTrigger} onDetails={() => setDetailsOpen(true)} onRecords={() => setRecordsOpen(true)}
             onReply={!activeReply && !busy && !edit && hasComposer ? selectReply : undefined}
             settings={settings} description={description}
@@ -215,8 +217,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             <span className="shrink-0">{AGENT_NAMES[task.agent]}</span>
           </>}>
           {navigation?.openGame && !navigation.desktop && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
-          {navigation?.desktop && <Button variant="ghost" shape="pill" title="All tasks, including archived"
-            onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo data-icon="inline-start" />All tasks</Button>}
+          {navigation?.desktop && <Button variant="ghost" shape="pill" className="@max-[22rem]/appbar:px-3" title="All tasks, including archived"
+            onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo /><span className="@max-[22rem]/appbar:sr-only">All tasks</span></Button>}
+          <div ref={setIndexSlot} className="empty:hidden" />
           {!navigation?.desktopSidebar && !creating && <IconButton className="pointer-events-auto touch-pan-y" aria-label="New task" title="New task"
             onClick={() => navigate(newTaskPath(task?.repoId ?? initialRepoId))}>
             <SquarePen />
@@ -260,7 +263,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           choose, conversation, openReplies: !busy && !edit ? openReplies : undefined,
           reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? selectReply : undefined,
           researchProject: !activeReply && canResearch ? researchProject : undefined,
-          research: !activeReply && canResearch ? research : undefined } : undefined}><EventLog taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+          research: !activeReply && canResearch ? research : undefined } : undefined}><EventLog indexSlot={indexSlot} taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
           empty={creating ? <ConversationWelcome title={inPinky ? (ko ? "무엇을 도와드릴까요?" : "What’s on your mind?") : "What should we work on?"}>

@@ -18,10 +18,12 @@ function rememberDimensions(src: string, width: number, height: number) {
   if (dimensionCache.size > 256) dimensionCache.delete(dimensionCache.keys().next().value!);
 }
 
+export type ImageGroup = readonly { src: string; label: string }[];
+
 type PreviewLayout = "inline" | "single" | "tile";
 
-export function ImagePreview({ src: source = "", alt = "", title, width, height, onLoad, layout = "inline", localUpload = false }: {
-  localUpload?: boolean; layout?: PreviewLayout; src?: string; alt?: string; title?: string; width?: number; height?: number; onLoad?: () => void;
+export function ImagePreview({ src: source = "", alt = "", title, width, height, onLoad, layout = "inline", localUpload = false, gallery }: {
+  gallery?: ImageGroup; localUpload?: boolean; layout?: PreviewLayout; src?: string; alt?: string; title?: string; width?: number; height?: number; onLoad?: () => void;
 }) {
   const taskId = useContext(ImageTaskContext);
   const linked = useContext(ImageLinkContext);
@@ -87,6 +89,6 @@ export function ImagePreview({ src: source = "", alt = "", title, width, height,
         {image}
       </Button>
     </DialogTrigger>
-    <ImageViewerContent src={fallback ?? src} label={label} kind="image" onError={onError} />
+    <ImageViewerContent src={fallback ?? src} label={label} kind="image" gallery={gallery} onError={onError} />
   </Dialog>;
 }

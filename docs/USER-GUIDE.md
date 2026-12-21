@@ -201,6 +201,19 @@ lifecycle metadata that does not appear in the conversation. Records load in pag
 with large record bodies loaded in chunks. Closing the panel keeps your draft and
 conversation position.
 
+### Finding earlier messages
+
+In longer conversations, choose **Jump to message** in the header. Search the loaded
+messages and select a question or reply. Use **Load earlier messages** to search farther
+back. **Scroll to bottom** returns to the latest output.
+
+When you switch tasks from the session list, each conversation keeps its reading position
+while its history is cached. Unsent messages and side questions stay separate in this tab.
+
+Use **Expand code** or **Expand table** to read a reply in a larger view. Close the view
+to return to the message. When a message contains several photos, open one and use
+**Previous image** or **Next image** to browse the others.
+
 ### Side questions in Codex
 
 Choose **Task actions → Side chat**, or send `/btw your question`, to ask a

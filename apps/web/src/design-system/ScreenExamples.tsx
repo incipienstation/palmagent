@@ -24,6 +24,7 @@ import { DetailList } from "./patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
 import { Activity } from "./product/Activity";
 import { Message } from "./product/Message";
+import { MessageIndex, type MessageLink } from "./product/MessageIndex";
 import { ReplyMarkdown } from "./product/ReplyMarkdown";
 import { TaskAccountPicker } from "@/components/TaskAccountPicker";
 import { TaskDestination } from "./product/TaskDestination";
@@ -277,27 +278,48 @@ function searchReview(korean: boolean) {
   ].join("\n\n");
 }
 
-function Thread({ side, reply = "Short reply" }: { side?: boolean; reply?: Reply }) {
+function transcriptExample(reply: Reply, layout: boolean): MessageLink[] {
+  const ko = reply === "한국어";
+  const conversation = layout ? [
+    "What happens in split view?", "When both editors fit, they appear side by side. Narrower spaces show one at a time.",
+    "How do I get back?", "Use the back button in side chat. Your main draft stays here.",
+  ] : [
+    ko ? "검색 결과에서 돌아오면 어떻게 되지?" : "Can I return to the results?",
+    ko ? "이전 검색어와 목록의 스크롤 위치를 복원합니다." : "The list keeps your search and reading position.",
+    ko ? "모바일 검색에서 바뀐 점이랑 테스트 결과를 정리해줘." : "What changed in search?",
+    reply === "Short reply" ? "The search field stays within reach at the bottom of the phone. On desktop it sits above the results." : searchReview(ko),
+  ];
+  return conversation.map((text, i) => ({ key: String(i), text, author: i % 2 ? "assistant" : "user" }));
+}
+
+function Thread({ side, layout = false, reply = "Short reply", header }: {
+  side?: boolean; layout?: boolean; reply?: Reply; header?: (index: ReactNode) => ReactNode;
+}) {
   const korean = reply === "한국어";
   const [activity, expand] = useState(false);
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
   const viewport = useRef<HTMLDivElement>(null);
-  return <ConversationBody>
+  const rows: MessageLink[] = [
+    ...side ? [{ key: "start", text: "What would you like to check?", author: "assistant" as const }] : transcriptExample(reply, layout),
+    ...messages.map((text, i) => ({ key: "sent-" + i, author: "user" as const, text })),
+  ];
+  function jump(key: string) {
+    const el = viewport.current;
+    const row = el?.querySelector<HTMLElement>(`[data-row-key="${key}"]`);
+    if (el && row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).paddingTop);
+  }
+  return <>{header?.(<MessageIndex messages={() => rows} onJump={jump} />)}
+  <ConversationBody>
     <div ref={viewport} role="log" lang={korean ? "ko" : "en"} aria-label={side ? "Side messages" : "Messages"}
       className="dock-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))] pb-[calc(var(--dock-bottom,0px)+1rem)]">
-      {side ? <Message author="assistant">What would you like to check?</Message> : <>
-        <Message author="user">{korean ? "모바일 검색에서 바뀐 점이랑 테스트 결과를 정리해줘." : "What changed in search?"}</Message>
-        <Activity kind="tool" title="Activity · 1 tool" open={activity} onOpenChange={expand}>
+      {rows.map(({ key, author, text }) => <div key={key} data-row-key={key} className="flow-root">
+        {key === "3" && <Activity kind="tool" title="Activity · 1 tool" open={activity} onOpenChange={expand}>
           Checked the search layout at phone and desktop widths.
-        </Activity>
-        {reply === "Short reply" ? <>
-          <Message author="assistant">The search field stays within reach at the bottom of the phone. On desktop it sits above the results.</Message>
-          <Message author="user">Does the last result stay visible?</Message>
-          <Message author="assistant">Yes. The list reserves space for the search field, even with larger text.</Message>
-        </> : <Message author="assistant"><ReplyMarkdown>{searchReview(korean)}</ReplyMarkdown></Message>}
-      </>}
-      {messages.map((text, index) => <Message key={index} author="user">{text}</Message>)}
+        </Activity>}
+        {author === "assistant" ? <Message author="assistant"><ReplyMarkdown>{text}</ReplyMarkdown></Message>
+          : <Message author="user">{text}</Message>}
+      </div>)}
     </div>
     <ConversationDock floating side={side} context={!side && <ContextExample />}>
       <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"} draft={draft} change={edit} send={text => {
@@ -305,10 +327,13 @@ function Thread({ side, reply = "Short reply" }: { side?: boolean; reply?: Reply
         requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight));
       }} />
     </ConversationDock>
-  </ConversationBody>;
+  </ConversationBody></>;
 }
 
+const sessions = ["Search", "Layout"] as const;
+
 export function ConversationExample() {
+  const [session, switchSession] = useState<typeof sessions[number]>("Search");
   const [reply, setReply] = useState<Reply>("Table and code");
   const [open, show] = useState(false);
   const [short, shorten] = useState(false);
@@ -319,8 +344,9 @@ export function ConversationExample() {
     show(next);
     requestAnimationFrame(() => (next ? close : trigger).current?.focus({ preventScroll: true }));
   };
-  return <Screen title="Conversation" summary="Try a long reply, wrap or copy its code, then open side chat and type a draft in each editor."
+  return <Screen title="Conversation" summary="Jump to a message, expand a table or code block, then switch sessions with a draft in each editor."
     short={short} controls={<>
+      <Choice label="Session" options={sessions} value={session} change={switchSession} />
       <Choice label="Reply" options={replies} value={reply} change={setReply} />
       <Flag label="Short viewport" value={short} change={shorten} />
     </>}
@@ -329,17 +355,17 @@ export function ConversationExample() {
     {inbox && <DetailScreen header={<AppBar title="Tasks" />}>
       <NavigationEntry current={false} onClick={() => showInbox(false)}>Review search</NavigationEntry>
     </DetailScreen>}
-    <div hidden={inbox} className="h-full">
+    {sessions.map(name => <div key={name} hidden={inbox || session !== name} className="h-full">
       <ConversationScreen panel={open ? "chat" : undefined} companion={
         <aside aria-label="Side chat" className="flex h-full flex-col">
-          <AppBar title="Side chat"><Button ref={close} variant="ghost" onClick={() => toggle(false)}>Close</Button></AppBar>
+          <AppBar title="Side chat"><Button ref={session === name ? close : undefined} variant="ghost" onClick={() => toggle(false)}>Close</Button></AppBar>
           <Thread side />
         </aside>}>
-        <AppBar title="Review the updated search experience on mobile and desktop" conversation showDesktopTitle onBack={() => { if (open) toggle(false); else showInbox(true); }}>
-          <IconButton ref={trigger} aria-label="Side chat" aria-expanded={open} onClick={() => toggle(!open)}><MessagesSquare /></IconButton>
-        </AppBar>
-        <Thread reply={reply} />
+        <Thread reply={reply} layout={name === "Layout"} header={index => <AppBar title={name === "Search" ? "Review search" : "Review layout"} conversation showDesktopTitle onBack={() => { if (open) toggle(false); else showInbox(true); }}>
+          {index}
+          <IconButton ref={session === name ? trigger : undefined} aria-label="Side chat" aria-expanded={open} onClick={() => toggle(!open)}><MessagesSquare /></IconButton>
+        </AppBar>} />
       </ConversationScreen>
-    </div>
+    </div>)}
   </Screen>;
 }
