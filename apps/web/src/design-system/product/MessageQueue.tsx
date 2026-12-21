@@ -1,5 +1,5 @@
 import { Alert } from "@/components/ui/alert";
-import { Ellipsis, List } from "lucide-react";
+import { CornerDownRight, Ellipsis, List, Pencil, Trash2 } from "lucide-react";
 import { Pending } from "@/components/ui/spinner";
 import { SkillChips } from "@/components/SkillChips";
 import { useState } from "react";
@@ -10,8 +10,10 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/compon
 import { useLongPress } from "@/hooks/useLongPress";
 import { cn } from "@/lib/utils";
 
-function QueueItem({ message, index, disabled, pending, onEdit, onSend, onDelete }: {
-  message: PendingMessage; index: number; disabled: boolean; pending?: string;
+const queueActionStyle = "min-h-(--pds-touch) gap-4 rounded-2xl px-4 py-1 text-left text-lg whitespace-normal wrap-anywhere";
+
+function QueueItem({ message, index, steering, disabled, pending, onEdit, onSend, onDelete }: {
+  message: PendingMessage; index: number; steering: boolean; disabled: boolean; pending?: string;
   onEdit: () => void; onSend: () => void; onDelete: () => void;
 }) {
   const [panel, setPanel] = useState<"detail" | "actions" | null>(null);
@@ -36,14 +38,28 @@ function QueueItem({ message, index, disabled, pending, onEdit, onSend, onDelete
         </PopoverTrigger>
       </div>
     </PopoverAnchor>
-    <PopoverContent onOpenAutoFocus={press.onOpenAutoFocus} side="top" align="end" className="p-0" aria-label="Queued message">
+    <PopoverContent onOpenAutoFocus={press.onOpenAutoFocus} side="top" align="end" collisionPadding={8}
+      className={cn("max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width) p-0",
+        panel !== "detail" && "w-56 rounded-(--pds-radius-large) shadow-xl")} aria-label="Queued message">
       <ScrollArea className="max-h-80" contentClassName="p-2">
-      {panel === "detail" ? <div className="flex flex-col gap-2 p-2"><SkillChips skills={message.skills} /><p className="whitespace-pre-wrap wrap-anywhere">{caption || (imageCount ? `${imageCount} attachment(s)` : "")}</p></div> : <div className="flex flex-col gap-1">
-        <Button variant="ghost" disabled={message.status !== "queued" || editing} onClick={() => { setPanel(null); onEdit(); }}>Edit prompt</Button>
-        <Button variant="ghost" disabled={message.status !== "queued" || editing} onClick={() => { setPanel(null); onSend(); }}>Send now</Button>
-        <Button variant="ghost" disabled={message.status === "sending" || editing} onClick={() => { setPanel(null); onDelete(); }}>Remove from queue</Button>
-      </div>}
-      {message.error && <p role="status" className="p-2 text-sm wrap-anywhere text-muted-foreground">{message.error}</p>}
+        {panel === "detail" ? <div className="flex flex-col gap-2 p-2">
+          <SkillChips skills={message.skills} />
+          <p className="whitespace-pre-wrap wrap-anywhere">{caption || (imageCount ? `${imageCount} attachment(s)` : "")}</p>
+        </div> : <div className="flex flex-col gap-1">
+          <Button variant="ghost" size="item" className={queueActionStyle} disabled={disabled || message.status !== "queued" || editing}
+            onClick={() => { setPanel(null); onEdit(); }}>
+            <Pencil className="size-5" />Edit message
+          </Button>
+          <Button variant="ghost" size="item" className={queueActionStyle} disabled={disabled || message.status !== "queued" || editing}
+            onClick={() => { setPanel(null); onSend(); }}>
+            <CornerDownRight className="size-5" />{steering ? "Steer instead" : "Send now"}
+          </Button>
+          <Button variant="ghost" size="item" className={cn(queueActionStyle, "text-destructive")} disabled={disabled || message.status === "sending" || editing}
+            onClick={() => { setPanel(null); onDelete(); }}>
+            <Trash2 className="size-5" />Cancel message
+          </Button>
+        </div>}
+        {message.error && <p role="status" className="p-2 text-sm wrap-anywhere text-muted-foreground">{message.error}</p>}
       </ScrollArea>
     </PopoverContent>
   </Popover>;
@@ -63,7 +79,7 @@ export function MessageQueue({ queue, disabled, resumeDisabled, pending, onEdit,
       {queue.paused && <Button variant="ghost" size="sm" disabled={disabled || resumeDisabled} onClick={onResume}>Resume queue</Button>}
     </div>}
     {(!showHeader || expanded) && <ScrollArea data-pds-queue="" className="max-h-36" contentClassName="flex flex-col gap-1">
-      {queue.messages.map((m, index) => <QueueItem key={m.id} message={m} index={index} disabled={disabled} pending={pending?.id === m.id ? pending.label : undefined}
+      {queue.messages.map((m, index) => <QueueItem key={m.id} message={m} index={index} steering={!!queue.runId} disabled={disabled} pending={pending?.id === m.id ? pending.label : undefined}
         onEdit={() => onEdit(m)} onSend={() => onSend(m)} onDelete={() => onDelete(m)} />)}
     </ScrollArea>}
   </section>;

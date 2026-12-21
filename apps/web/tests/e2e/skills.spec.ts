@@ -135,7 +135,7 @@ test("queue editing keeps skill selection and transcript displays the source log
   await open(page, "t-run");
   await send(page, "t-run", { type: "tasks", tasks: [{ ...tasks.find(t => t.taskId === "t-run")!, messageQueue: state }], historyThrough: 0 });
   await page.getByRole("button", { name: /Queued message 1:/ }).click({ button: "right" });
-  await page.getByRole("button", { name: "Edit prompt", exact: true }).click();
+  await page.getByRole("button", { name: "Edit message", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove palmagent:doctor skill" })).toBeVisible();
   await page.getByRole("textbox", { name: "Message" }).fill("Check again");
   await page.getByRole("button", { name: "Save queued message" }).click();

@@ -58,8 +58,10 @@ conversation, the operator can explicitly resume the remaining queue.
 ## Queue and editing
 
 Hold the send button or focus it and press **↓** to choose **Queue**, then submit
-the draft. Tap a queued message to read it. Its **…** menu offers **Edit prompt**,
-**Send now** and **Remove from queue**.
+the draft. Tap a queued message to read it. Open its **…** menu or hold the message
+to choose **Edit message**, **Steer instead** or **Cancel message**. **Steer instead**
+sends the message to the active run. When idle, **Send now** starts a new run.
+**Cancel message** removes only that waiting message.
 
 Queue entries run individually in FIFO order. Stop or a failed run pauses pending
 messages without deleting them. Resume is explicit while those messages remain;
