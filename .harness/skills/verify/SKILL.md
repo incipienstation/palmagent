@@ -7,9 +7,12 @@ description: Run Palmagent checks appropriate to the change scope before deliver
 
 For an affected decision, compare the diff with its constraints, linked tests and later
 decisions using [adr](../adr/SKILL.md). Flag new choices and unresolved conflicts. Check
-implementation stage, PR links and the specific assertions or manual evidence. State the
-checks actually run and any uncovered scope. Run `node scripts/check-decisions.mjs --base "$base"`
-with the fetched PR base below. Fix errors and explain warnings without inferring acceptance.
+implementation stage, PR links and the specific assertions or manual evidence. Verify the
+scope of explicit approval or review the merged diff against current behavior. For the latter,
+match the PR, dated squash and pinned finding to `develop`. Check whether a later change
+replaced the decision or retained only a compatibility path. State the checks actually run
+and any uncovered scope. Run `node scripts/check-decisions.mjs --base "$base"` with the
+fetched PR base below. Fix errors and explain remaining warnings.
 
 For changed tests, review distinct risks and existing coverage under the
 [test selection policy](../plan/references/testing.md); record coverage decisions in the PR.

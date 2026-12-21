@@ -1,9 +1,11 @@
 # 0010. Pinky’s original same-run delivery and recovery
 
 - Date: 2026-12-15
-- Status: Proposed
+- Status: Superseded
 - Implementation: Implemented
-- Review question: Should we withdraw the same-run proposal or narrow it to the recovery of promises already made?
+- Adopted via: [#991](https://github.com/incipienstation/palmagent/pull/991) on [2026-12-15](https://github.com/incipienstation/palmagent/commit/32a783f69164fcdbad4c7acb5ce02d8218f7eede)
+- Implementation review: [The original provider continued in the same run after promising a follow-up](https://github.com/incipienstation/palmagent/blob/32a783f69164fcdbad4c7acb5ce02d8218f7eede/apps/server/src/modules/tasks/domain/pinky-harness.ts#L20-L22)
+- Superseded by: [0011](0011-pinky-brain.md)
 
 ## Question and constraints
 
@@ -13,13 +15,13 @@ a follow-up, and keep that promise through a compatible application update?
 
 ## Decision
 
-The original proposal let the active provider answer directly or call `begin_background_work`
+[#991](https://github.com/incipienstation/palmagent/pull/991) let the active provider answer directly or call `begin_background_work`
 with its own acknowledgment and continue in the same run. Palmagent owned the instructions,
 tools, history and delivery. The run occupied the conversation until it settled.
 
-For an independent execution, the release that admitted the run starts the provider and its
+For an independent execution, the release that admitted the run started the provider and its
 [Pinky tool](../../apps/server/src/bootstrap/pinky-agent.ts). Before returning to the model,
-the tool commits a receipt and a `pinky_background` event together in the
+the tool committed a receipt and a `pinky_background` event together in the
 [execution journal](../../apps/server/src/modules/agents/adapters/outbound/execution-store.ts).
 An in-process provider used the local conversation owner directly.
 
@@ -47,9 +49,6 @@ to an earlier execution. The [conversation owner](../../apps/server/src/modules/
 deduplicates the acknowledgment using `pinky-note:working:<runId>`. It keeps the original
 answer or posts a failed or unconfirmed outcome. Recovery never submits that work to the new queue.
 Check for outstanding executions and receipts before removing this compatibility path.
-
-Both records remain Proposed. A maintainer can [withdraw this proposal](README.md#decision-status)
-or narrow its scope. Formal supersession requires two accepted decisions.
 
 ## References
 

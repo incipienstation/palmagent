@@ -1,9 +1,10 @@
 # 0009. Remember Pinky’s reply language across conversations
 
 - Date: 2026-12-15
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should a general reply preference follow the user across devices, rooms and accounts until changed or cleared?
+- Adopted via: [#984](https://github.com/incipienstation/palmagent/pull/984) on [2026-12-15](https://github.com/incipienstation/palmagent/commit/af8d322b0da5b286faa0955440c56ef119f7af37)
+- Implementation review: [Reply language changes and resets follow source message order](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/apps/server/src/modules/tasks/adapters/outbound/sqlite-tasks.ts#L324-L335)
 
 ## Question and constraints
 

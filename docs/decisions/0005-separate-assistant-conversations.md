@@ -1,9 +1,10 @@
 # 0005. Keep Pinky history separate from project Tasks
 
 - Date: 2026-12-06
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should one main chat search earlier Pinky rooms while their transcripts stay in their original stores?
+- Adopted via: [#1069](https://github.com/incipienstation/palmagent/pull/1069) on [2026-12-18](https://github.com/incipienstation/palmagent/commit/aa8563ba7e024aa81bb3a86b5066fc3b5d855c79)
+- Implementation review: [The main chat searches only Pinky rooms across both stores](https://github.com/incipienstation/palmagent/blob/071fada1b37b354c36eb54eb08a5b645fae407f1/apps/server/src/modules/tasks/application/use-cases/task-service.ts#L273-L297)
 
 ## Question and constraints
 
