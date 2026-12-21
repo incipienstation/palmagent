@@ -5,6 +5,12 @@ description: Run Palmagent checks appropriate to the change scope before deliver
 
 # Verify
 
+For an affected decision, compare the diff with its constraints, linked tests and later
+decisions using [adr](../adr/SKILL.md). Flag new choices and unresolved conflicts. Check
+implementation stage, PR links and the specific assertions or manual evidence. State the
+checks actually run and any uncovered scope. Run `node scripts/check-decisions.mjs --base "$base"`
+with the fetched PR base below. Fix errors and explain warnings without inferring acceptance.
+
 For changed tests, review distinct risks and existing coverage under the
 [test selection policy](../plan/references/testing.md); record coverage decisions in the PR.
 

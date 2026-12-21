@@ -1,0 +1,10 @@
+{
+  "title": "Palmagent weekly ADR audit",
+  "kind": "agent",
+  "agent": "codex",
+  "permission": "read-only",
+  "preset": "weekly",
+  "dayOfWeek": 1,
+  "hour": 9,
+  "prompt": "Audit ADRs read-only. Pin the latest locally available develop commit by comparing HEAD and refs/remotes/origin/develop with git merge-base --is-ancestor. Prefer the fetched tip if the checkout is behind. Report any divergence or uncertainty about freshness. Read the Weekly audit section with git show <sha>:.harness/skills/adr/SKILL.md at that commit. Run node scripts/check-decisions.mjs --audit when HEAD matches, otherwise use the documented Git snapshot checks. Verify evidence against history, source and tests at the same commit. Report only decisions that require a maintainer and any blockers. Never change files, refs, statuses, review dates, schedules or permissions, post externally, or request elevated access."
+}
