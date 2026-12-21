@@ -6,16 +6,20 @@ import { PinkyJobs, type Job } from "../modules/pinky/adapters/outbound/sqlite-j
 import { SqliteJournal } from "../modules/pinky/adapters/outbound/sqlite-journal.js";
 import { PinkyAgent } from "../modules/pinky/application/use-cases/pinky-agent.js";
 import type { TaskService } from "../modules/tasks/application/use-cases/task-service.js";
+import { replyImagePaths } from "../modules/tasks/adapters/outbound/reply-image-paths.js";
 import type { ResourceScope } from "../kernel/resource-scope.js";
 import { brainContext, cliBrain } from "./pinky-brain.js";
 
 function workerOutput() {
   const operations = pinkyOperations();
   let text = "", messageId: string | undefined, progress: string | undefined;
+  let sessionId: string | undefined;
   let result: boolean | undefined, lost = false;
   return {
     operation: operations.current,
+    sessionId: () => sessionId,
     observe(event: RawEvent) {
+      sessionId = event.sessionId ?? sessionId;
       operations.observe(event.kind, event.payload);
       if (event.kind === "assistant_text") {
         if (event.payload.phase === "progress") progress = event.payload.messageId;
@@ -58,8 +62,18 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
   const shutdown = new AbortController();
   const signal = shutdown.signal;
 
+  function captureImages(job: Job, text: string, sessionId?: string) {
+    const owner = job.room.startsWith("p_") ? service : legacy;
+    owner.capturePinkyWorkerImages(job.room, job.id, replyImagePaths(text), {
+      cwd: job.input.cwd, directories: job.input.directories,
+      session: sessionId && job.input.providerHome
+        ? { agent: job.input.agent, sessionId, home: job.input.providerHome } : undefined,
+    });
+  }
+
   async function report(job: Job) {
     const { brain, request } = job.input;
+    if (job.outcome === "completed" && job.summary) captureImages(job, job.summary);
     const deliver = (text?: string) => {
       signal.throwIfAborted();
       const owner = job.room.startsWith("p_") ? service : legacy;
@@ -122,9 +136,13 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       active.delete(job.id);
       outputs.delete(job.id);
       if (signal.aborted) return;
-      backend.release?.(taskId);
       if (failed) jobs.finish(job.id, "unconfirmed", "");
-      else jobs.finish(job.id, ...output.finish());
+      else {
+        const result = output.finish();
+        if (result[0] === "completed") captureImages(job, result[1], output.sessionId());
+        jobs.finish(job.id, ...result);
+      }
+      backend.release?.(taskId);
     };
     void handle.done.then(() => finish(false), () => finish(true)).catch(() => {
       if (!signal.aborted) console.error("Pinky worker completion pending");

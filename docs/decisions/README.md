@@ -20,6 +20,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0010. Let the Pinky agent choose how to deliver a reply](0010-pinky-agent-delivery.md) | Proposed | 2026-12-15 |
 | [0011. Keep Pinky decisions independent of the inference provider](0011-pinky-brain.md) | Proposed | 2026-12-15 |
 | [0012. Keep decisions with the delegated Pinky job](0012-pinky-worker-decisions.md) | Proposed | 2026-12-16 |
+| [0013. Capture reply images from recorded output links](0013-capture-recorded-reply-images.md) | Proposed | 2026-12-21 |
 
 ## Recording a choice
 

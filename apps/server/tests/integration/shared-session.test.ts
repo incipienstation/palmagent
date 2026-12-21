@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, symlinkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, linkSync, symlinkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -14,8 +14,7 @@ import { Hub } from "../../src/platform/events/hub.js";
 import { InProcessBackend } from "../../src/modules/agents/adapters/outbound/inproc-backend.js";
 import { LocalNativeSessionAdapter } from "../../src/modules/tasks/adapters/outbound/native-session-adapter.js";
 import { LocalRepositoryPaths } from "../../src/modules/spaces/adapters/outbound/repository-paths.js";
-import { readCodexReplyImage } from "../../src/modules/tasks/adapters/outbound/codex-reply-images.js";
-import { taskPreviews } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
+import { readReplyImage, taskPreviews } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
 import { stageImageFile } from "../../src/modules/tasks/adapters/outbound/image-delivery.js";
 import { NodeIdentifierGenerator } from "../../src/platform/process/id-generator.js";
 import { ProcessSupervisor } from "../../src/modules/agents/adapters/outbound/supervisor.js";
@@ -54,7 +53,7 @@ async function setup(t: test.TestContext, preview = false) {
     backend.agentRunner = () => { throw new Error("A shared session must not start a second writer"); };
     const service = createTaskService(db, new Hub(), new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db), new LocalRepositoryPaths(), native, new NodeIdentifierGenerator(), undefined, undefined, undefined, {
       ...taskPreviews,
-      readProviderImage: (cwd, path, session, messageId) => readCodexReplyImage(cwd, path, session, messageId, join(dir, "sandbox")),
+      readReplyImage: path => readReplyImage(path, join(dir, "sandbox")),
     });
     service.sharedSessions = { connect: async request => {
       opens++; taskId = request.taskId;
@@ -143,43 +142,48 @@ test("replies retain the linked and generated image versions before any preview 
   await assert.rejects(f.service.readTaskImage(id, "example.png", first), /unavailable/);
 });
 
-test("a sandbox link needs the same reply and matching image bytes from its own Codex turn", { skip: process.platform !== "linux" }, async t => {
+test("recorded replies retain final exported images without inspection or native history", { skip: process.platform !== "linux" }, async t => {
   const f = await setup(t), id = f.task.taskId;
   const { home } = f.task.sessionControl!;
   const transcript = join(home, "sessions/2026/01/01", `rollout-fixture-${f.task.sessionId}.jsonl`);
   const dir = join(dirname(home), "sandbox");
   mkdirSync(dir);
-  const path = join(dir, "answer.png"), other = join(dir, "other.png"), alias = join(dir, "alias.png");
+  const path = join(dir, "answer.png"), animation = join(dir, "animation.gif"), alias = join(dir, "alias.png");
+  const unlinked = join(dir, "unlinked.png"), outside = join(home, "outside.png"), hardlink = join(dir, "hardlink.png");
   const data = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=";
   const png = Buffer.from(data, "base64"), changed = Buffer.concat([png, Buffer.from("changed")]);
+  const gif = Buffer.from("R0lGODlhAQABAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAQABAAAIBAABBAQAIfkEAQoAAQAsAAAAAAEAAQCBAAD/AAAAAAAAAAAACAQAAQQEADs=", "base64");
   writeFileSync(path, png);
-  writeFileSync(other, changed);
+  writeFileSync(animation, gif);
+  writeFileSync(unlinked, png);
+  writeFileSync(outside, png);
+  linkSync(outside, hardlink);
   symlinkSync(path, alias);
-  const text = [path, other, alias].map(p => `![shot](sandbox:${p})`).join("\n");
-  const tool = (bytes: Buffer) => ({ type: "response_item", payload: { type: "custom_tool_call_output",
-    output: [{ type: "input_image", image_url: "data:image/png;base64," + bytes.toString("base64") }] } });
-  const start = (turn_id: string) => ({ type: "event_msg", payload: { type: "task_started", turn_id } });
-  const reply = { type: "event_msg", payload: { type: "item_completed", turn_id: "current",
-    item: { type: "AgentMessage", id: "proof", content: [{ type: "Text", text }] } } };
-  appendFileSync(transcript, [start("previous"), tool(changed), start("current"), tool(png), reply, tool(changed)]
-    .map(row => JSON.stringify(row) + "\n").join(""));
-  f.event("proof", "assistant_text", { messageId: "proof", text });
+  f.event("inspected", "tool_result", { tool_use_id: "preview", content: [{ type: "input_image", image_url: `data:image/png;base64,${data}` }] });
+  await f.refresh();
+  writeFileSync(path, changed);
+  rmSync(transcript);
+  const text = [path, animation, alias, hardlink, outside].map(p => `![shot](sandbox:${p})`).join("\n");
+  // A synthesized reply may have no provider message ID or saved native transcript.
+  f.event("proof", "assistant_text", { text });
   await f.refresh();
   const key = f.db.eventsAfterSeq(id, 0).find(row => row.event.kind === "assistant_text")!.seq;
   await eventually(() => !!f.db.deliveredImageId(id, JSON.stringify([key, path])));
-  const session = { agent: "codex" as const, sessionId: f.task.sessionId!, home };
-  await assert.rejects(readCodexReplyImage(home, path, session, "proof", dir), /unavailable/);
-  await assert.rejects(readCodexReplyImage(f.task.worktreePath!, path, session, "another-reply", dir), /unavailable/);
   await assert.rejects(f.service.readTaskImage(id, path), /unavailable/);
   await assert.rejects(f.service.readTaskImage(id, path, key + 1), /unavailable/);
-  await assert.rejects(f.service.readTaskImage(id, other, key), /unavailable/);
+  await assert.rejects(f.service.readTaskImage(id, unlinked, key), /unavailable/);
   await assert.rejects(f.service.readTaskImage(id, alias, key), /unavailable/);
+  await assert.rejects(f.service.readTaskImage(id, hardlink, key), /unavailable/);
+  await assert.rejects(f.service.readTaskImage(id, outside, key), /unavailable/);
   rmSync(path);
-  assert.deepEqual((await f.service.readTaskImage(id, path, key)).bytes, png);
-  writeFileSync(other, png);
-  assert.deepEqual((await f.service.readTaskImage(id, other, key)).bytes, png);
-  rmSync(other);
-  assert.equal(f.db.deliveredImageId(id, JSON.stringify([key, other])), f.db.deliveredImageId(id, JSON.stringify([key, path])));
+  rmSync(animation);
+  assert.deepEqual((await f.service.readTaskImage(id, path, key)).bytes, changed);
+  const stored = await f.service.readTaskImage(id, animation, key);
+  assert.equal(stored.mediaType, "image/gif");
+  assert.deepEqual(stored.bytes, gif);
+  f.service.beginShutdown();
+  const restarted = await f.make();
+  assert.deepEqual((await restarted.readTaskImage(id, animation, key)).bytes, gif);
 });
 
 test("dispatch joins the live writer; browser input, questions and stop use that connection", { skip: process.platform !== "linux" }, async t => {

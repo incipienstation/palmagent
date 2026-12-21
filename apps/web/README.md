@@ -258,10 +258,13 @@ images without one use `image` plus the format extension. External images offer
 The authenticated task image endpoint checks for a saved copy keyed by message
 and path before reading the original. See [conversation previews](../../docs/USER-GUIDE.md#conversation-previews)
 for capture timing, supported formats, size limits and session output directories.
-Relative paths resolve from the task's working directory. All local image paths,
-including absolute paths and `file:` URLs, must remain inside that directory or
-the registered session output directory after symlink resolution. SVG files and
-unrelated temporary paths are excluded. Missing or unsupported images display
+Relative paths resolve from the task's working directory. Local image paths,
+including absolute paths and `file:` URLs, ordinarily remain inside that directory or
+the registered session output directory after symlink resolution. On Linux, a saved
+assistant reply can also authorize capture of its exact image links under `/mnt/data/`;
+those files must be owned by the application user and have no symbolic or hard links.
+Pinky retains worker result images before composing the conversation reply.
+SVG files and unrelated temporary paths are excluded. Missing or unsupported images display
 their description. The app does not cache previews for offline use.
 
 See [Read a conversation](../../docs/USER-GUIDE.md#read-a-conversation) for progress
