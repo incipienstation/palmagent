@@ -2,6 +2,8 @@
 
 - Date: 2026-12-15
 - Status: Proposed
+- Implementation: Implemented
+- Review question: Withdraw the original same-run proposal now that Brain delegates new work, or retain a narrower recovery rule?
 
 ## Question and constraints
 
@@ -36,7 +38,15 @@ A missing provider result or lost local execution can be reported as unconfirmed
 requires a subscription. Physical host loss and incompatible upgrades have different recovery
 requirements from a compatible application replacement.
 
+## Follow-up
+
+[#1003](https://github.com/incipienstation/palmagent/pull/1003) moved new turns to
+[ADR 0011](0011-pinky-brain.md). The same-run delivery path describes previously admitted work. Both
+records remain proposals, so this is a follow-up without formal supersession.
+
 ## References
 
+- Implementation PRs: [#991](https://github.com/incipienstation/palmagent/pull/991)
+- Tests: [Model-selected background work, offline journaling and recovery](../../apps/server/tests/integration/http.test.ts)
 - [Pinky conversation ownership](0005-separate-assistant-conversations.md)
 - [Task owner and view lifecycle](../TASK_RUNTIME.md)

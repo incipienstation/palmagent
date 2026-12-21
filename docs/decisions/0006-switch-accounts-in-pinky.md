@@ -2,6 +2,8 @@
 
 - Date: 2026-12-06
 - Status: Proposed
+- Implementation: Implemented
+- Review question: Approve between-turn switches with bounded history while admitted jobs retain their account?
 
 ## Question and constraints
 
@@ -27,7 +29,16 @@ queue so earlier submissions reach their intended account. Ordinary Tasks follow
 account selection policy. Revisit the size of the excerpt if longer conversations routinely
 lose relevant context.
 
+## Follow-up
+
+[ADR 0007](0007-pinky-codex-history.md) describes temporary sessions. Under
+[ADR 0011](0011-pinky-brain.md), Brain can have its own login. Switching the coding account affects
+future work. [ADR 0012](0012-pinky-worker-decisions.md) keeps earlier decisions with their
+admitted job.
+
 ## References
 
+- Implementation PRs: [#915](https://github.com/incipienstation/palmagent/pull/915), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
+- Tests: [Stale selections, active turns and profile changes](../../apps/server/tests/integration/http.test.ts), [Switching accounts with a draft](../../apps/web/tests/e2e/new-chat.spec.ts)
 - [Provider accounts for ordinary Tasks](0002-select-a-provider-account-at-task-start.md)
 - [Pinky conversation history](0005-separate-assistant-conversations.md)

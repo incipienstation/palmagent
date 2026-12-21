@@ -2,6 +2,8 @@
 
 - Date: 2026-12-15
 - Status: Proposed
+- Implementation: Implemented
+- Review question: Adopt the provider-independent Brain and durable queue for every new turn?
 
 ## Question and constraints
 
@@ -43,7 +45,8 @@ Every new Pinky conversation turn uses the decision loop. The server defaults
 missing selections to the chat account, including requests from older clients.
 Existing rooms retain their history and identity. A provider without a Brain
 adapter requires an explicit supported account before sending conversation data.
-Provider errors end the turn without retrying on a different account. The server resolves the account from the device choice, binds the chat's
+Provider errors end the turn without retrying on a different account.
+The server resolves the account from the device choice, binds the chat's
 worker settings at admission and owns a durable job queue. After a compatible
 application update the new server attaches to the same execution and replays its
 events. A missing execution produces an uncertain outcome. Workers originally stopped for
@@ -54,10 +57,18 @@ hosts. New turns keep attachment data and skill selections with the worker input
 Brain sees descriptive metadata and decides when to delegate. Conversational
 reminders use Brain. Explicit scheduling commands and timers use the scheduler.
 
+## Follow-up
+
+[#995](https://github.com/incipienstation/palmagent/pull/995) started with a preview,
+[#997](https://github.com/incipienstation/palmagent/pull/997) added retained jobs and
+[#1003](https://github.com/incipienstation/palmagent/pull/1003) routed all new turns through
+Brain. [ADR 0010](0010-pinky-agent-delivery.md) describes the earlier path.
+[ADR 0012](0012-pinky-worker-decisions.md) extends the queue with interactive decisions.
+
 ## References
 
+- Implementation PRs: [#995](https://github.com/incipienstation/palmagent/pull/995), [#997](https://github.com/incipienstation/palmagent/pull/997), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
+- Tests: [Provider isolation and durable handoff](../../apps/server/tests/modules/pinky/agent.test.ts), [Retained worker delivery after update](../../apps/server/tests/integration/http.test.ts)
 - [Conversation ownership](0005-separate-assistant-conversations.md)
 - [Account changes](0006-switch-accounts-in-pinky.md)
-- [Current delivery path](0010-pinky-agent-delivery.md)
 - [Brain contract](../../apps/server/src/modules/pinky/application/ports/outbound/brain.ts)
-- [Recovery and provider tests](../../apps/server/tests/modules/pinky/agent.test.ts)

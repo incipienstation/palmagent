@@ -2,6 +2,8 @@
 
 - Date: 2026-12-21
 - Status: Proposed
+- Implementation: Implemented
+- Review question: Should saved assistant output links authorize capture within the checked export root without prior image inspection?
 
 ## Question and constraints
 
@@ -43,9 +45,13 @@ root. Revisit the root and ownership policy if workers use a separate OS user, r
 filesystem or shared export directory across untrusted accounts. HTML and arbitrary file
 previews retain their existing directory boundaries.
 
+## Follow-up
+
+Public maintainer review remains pending. The implementation covers local reply images
+and completed Pinky worker results; remote worker filesystems remain outside this scope.
+
 ## References
 
-- Behavior: [Conversation previews](../USER-GUIDE.md#conversation-previews).
-- Maintainer acceptance: pending public review.
-- Implementation: task preview reader, task service and Pinky worker composition.
-- Verification: shared-session image retention and Pinky worker handoff integration tests.
+- Implementation PRs: pending PR creation.
+- Tests: [Export capture, path rejection and restart retention](../../apps/server/tests/integration/shared-session.test.ts), [Pinky worker handoff before cleanup](../../apps/server/tests/integration/http.test.ts).
+- Discussion and other evidence: [Conversation previews](../USER-GUIDE.md#conversation-previews).

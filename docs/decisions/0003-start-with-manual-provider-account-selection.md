@@ -2,6 +2,9 @@
 
 - Date: 2026-11-30
 - Status: Accepted
+- Implementation: Implemented
+- Approved by: @incipienstation
+- Approval: [2026-11-30](https://github.com/incipienstation/palmagent/pull/800#pullrequestreview-6117887289)
 
 ## Question and constraints
 
@@ -10,7 +13,7 @@ connect, recognize and select accounts. Each Space starts with its provider defa
 an explicit settings change assigns a Space default. Task creation must also work for existing
 installations that use a single provider profile.
 
-## Options and rationale
+## Decision
 
 List accounts in Settings, grouped by provider. Each entry has a stable identity,
 an editable display name and a reference to a provider login profile. Two accounts can share a
@@ -22,6 +25,8 @@ show that account and preserve the existing single-account flow. With several ac
 the Space default only if the operator set it for that provider. Otherwise ask the operator to
 choose. If a configured default is unavailable, show which account needs attention and let the
 operator reconnect it or choose another. A per-Task choice leaves the Space setting as configured.
+
+## Options and rationale
 
 A priority list or quota ranking would also pick an account, but would require fallback rules
 and an explanation of why a particular account was chosen. Manual selection lets operators manage
@@ -40,8 +45,15 @@ and provider guidance supports the intended use. A future selector could supply 
 account ID at the same creation step. Candidate lists, quota weights and fallback policies can
 then be designed against that use case.
 
+## Follow-up
+
+[#873](https://github.com/incipienstation/palmagent/pull/873) later moved account controls. The
+initial choice still follows
+[the Space default and explicit selection rules](../../packages/shared/src/task-accounts.ts). Automatic ranking remains open.
+
 ## References
 
-- [Maintainer acceptance of manual account selection](https://github.com/incipienstation/palmagent/pull/800#pullrequestreview-6117887289)
+- Implementation PRs: [#843](https://github.com/incipienstation/palmagent/pull/843)
+- Tests: [First message with an explicit account](../../apps/web/tests/e2e/dispatch.spec.ts), [Unavailable defaults and mismatched accounts](../../apps/server/tests/integration/http.test.ts)
 - [Account management and routing discussion](https://github.com/incipienstation/palmagent/issues/786)
 - [Accepted decision on account pinning](0002-select-a-provider-account-at-task-start.md)

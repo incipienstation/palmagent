@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // The load-bearing mobile-layout invariant this whole app is built around
 // (index.css): the *document* must never scroll — only the inner overflow panes
@@ -20,6 +20,15 @@ export async function assertViewportLocked(page: Page): Promise<void> {
     vSlack,
     "document scrolls vertically — the viewport lock is broken (only inner panes should scroll)",
   ).toBeLessThanOrEqual(1);
+}
+
+// A field can fit inside the viewport while its focus outline touches the keyboard.
+export async function expectKeyboardClearance(frame: Locator) {
+  await expect.poll(() => frame.evaluate(el => {
+    const style = getComputedStyle(el);
+    const edge = el.getBoundingClientRect().bottom + parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    return window.visualViewport!.height - edge;
+  }), { message: "Leave visible space between the focus outline and the keyboard" }).toBeGreaterThanOrEqual(10);
 }
 
 export async function openSessionDetails(page: Page): Promise<void> {

@@ -2,6 +2,8 @@
 
 - Date: 2026-12-12
 - Status: Proposed
+- Implementation: Implemented
+- Review question: Should temporary sessions cover both Brain inference and delegated Codex work?
 
 ## Question and constraints
 
@@ -36,8 +38,18 @@ Existing saved sessions stay in place. Ordinary tasks and other providers keep t
 existing session policies. Revisit this choice if a provider offers a private, resumable
 session namespace with the same account.
 
+## Follow-up
+
+[ADR 0011](0011-pinky-brain.md) introduced a separate
+[CLI Brain adapter](../../apps/server/src/modules/pinky/adapters/outbound/cli-brain.ts) with ephemeral Codex
+calls. The worker still checks temporary thread admission.
+[#1069](https://github.com/incipienstation/palmagent/pull/1069) added on-demand recall from Pinky
+history.
+
 ## References
 
+- Implementation PRs: [#946](https://github.com/incipienstation/palmagent/pull/946), [#1003](https://github.com/incipienstation/palmagent/pull/1003)
+- Tests: [Confirmation before sending temporary input](../../apps/server/tests/contracts/adapter-contracts.test.ts), [Restart with temporary mode](../../apps/server/tests/integration/execution.test.ts), [Provider isolation](../../apps/server/tests/modules/pinky/agent.test.ts)
 - [Pinky conversation history](0005-separate-assistant-conversations.md)
 - [Provider changes in Pinky](0006-switch-accounts-in-pinky.md)
 - [Pinky in the user guide](../USER-GUIDE.md#pinky-experimental)

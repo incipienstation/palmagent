@@ -2,6 +2,8 @@
 
 - Date: 2026-11-30
 - Status: Proposed
+- Implementation: Implemented
+- Review question: Should independent counts per app open remain the reporting unit after renewed consent?
 
 ## Question and constraints
 
@@ -27,6 +29,12 @@ Reloads contribute additional opens. Counts support distribution estimates for e
 dimension. Investigating latency for a particular client environment would need a separate
 measurement and review of its disclosure and series limits.
 
+## Follow-up
+
+The [collection policy](../TELEMETRY.md#client-device-categories) describes the current consent
+boundary. A change to unique-device counts would reopen this choice.
+
 ## References
 
-- [Collection policy and metric interpretation](../TELEMETRY.md#client-device-categories)
+- Implementation PRs: [#839](https://github.com/incipienstation/palmagent/pull/839)
+- Tests: [Bounded client opens and renewed consent](../../apps/server/tests/modules/telemetry/telemetry.test.ts), [Disclosure before sharing](../../apps/web/tests/e2e/telemetry.spec.ts)

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { repos, tasks } from "../fixtures.mjs";
-import { assertViewportLocked, captureForReview } from "./_helpers";
+import { assertViewportLocked, captureForReview, expectKeyboardClearance } from "./_helpers";
 import { compactActivityTime } from "../../src/format";
 import { spaceActivities, spaceActivitySummary } from "../../src/space-context";
 import type { TaskState } from "@palmagent/shared";
@@ -243,6 +243,7 @@ for (const width of [320]) test(`mobile search stays reachable below the list an
   });
   await expect.poll(async () => { const r = (await form.boundingBox())!; return r.y + r.height; }).toBeLessThanOrEqual(420);
   await expect(search).toBeFocused();
+  await expectKeyboardClearance(form.getByRole("group"));
   await expect(page.getByRole("region", { name: "Spaces list" }).getByRole("button")).toHaveCount(1);
   const clear = page.getByRole("button", { name: "Clear Space search" });
   await expect(clear).toBeInViewport({ ratio: 1 });
