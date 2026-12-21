@@ -51,6 +51,6 @@ Revisit retrieval if the note limit or prompt cost regularly interferes with wor
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1112](https://github.com/incipienstation/palmagent/pull/1112)
 - Tests: [Cross-room changes, retry, research consent and restart](../../apps/server/tests/integration/http.test.ts), [Forget confirmation and draft continuity](../../apps/web/tests/e2e/new-chat.spec.ts)
 - [User controls](../USER-GUIDE.md#pinky-experimental)
