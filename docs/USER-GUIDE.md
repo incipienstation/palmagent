@@ -158,7 +158,10 @@ attachments. Name the conversation afterward through its **⋮** menu.
 
 Use **+ → Files** to attach documents, source files, or other files up to 256 MiB
 each. A message can contain up to eight attachments within the shared upload limit.
-Filenames appear in your draft and conversation; sent files can be downloaded later.
+Use **×** on a file card to remove it from your draft. During a file upload, the
+percentage shows how much the browser has sent. **Confirming send…** means the
+browser finished uploading and is waiting for a response. If you stop at this
+point, check the conversation before retrying. You can download sent files later.
 The agent receives local paths to the original files for the turn. File format support
 depends on the tools it uses to read them.
 

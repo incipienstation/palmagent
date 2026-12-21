@@ -1,3 +1,4 @@
+import type { UploadProgress } from "./attachment-request";
 import { attachmentBlob } from "./images";
 import { useSyncExternalStore } from "react";
 import type { InputAttachment } from "@palmagent/shared";
@@ -33,7 +34,7 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
  * The enclosing write remains browser work, so a controlled PWA replacement waits
  * for its receipt. This never replays provider delivery or changes the target run.
  */
-export async function retryMessage<T>(scope: string, send: (signal: AbortSignal) => Promise<T>,
+export async function retryMessage<T>(scope: string, send: (signal: AbortSignal, progress: UploadProgress) => Promise<T>,
   retryLabel: (error: unknown) => string | undefined, images: readonly InputAttachment[] = []): Promise<T> {
   if (active.has(scope)) throw new Error("A message is already being sent.");
   const controller = new AbortController();
@@ -52,14 +53,21 @@ export async function retryMessage<T>(scope: string, send: (signal: AbortSignal)
   try {
     for (;;) {
       controller.signal.throwIfAborted();
-      if (images.length) {
+      if (images.length && !attempt) {
         waiting.set(scope, { label: "Sending attachments…", stopLabel: "Stop sending", stop });
         emit();
       }
       const timeout = new AbortController();
       const timer = setTimeout(() => timeout.abort(new DOMException("Message request timed out", "TimeoutError")), attemptMs);
       const signal = AbortSignal.any([controller.signal, timeout.signal]);
-      try { return await abortable(send(signal), signal); }
+      const progress: UploadProgress = percent => {
+        if (signal.aborted) return;
+        const label = percent === 100 ? "Confirming send…" : `Uploading ${percent}%`;
+        if (waiting.get(scope)?.label === label) return;
+        waiting.set(scope, { label, stopLabel: "Stop sending", stop });
+        emit();
+      };
+      try { return await abortable(send(signal, progress), signal); }
       catch (error) {
         controller.signal.throwIfAborted();
         const label = retryLabel(error);
