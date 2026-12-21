@@ -152,7 +152,7 @@ export function PinkyMessage({ self, pending, target, text, parent, children }: 
       disabled={!chat.openReplies} aria-label={`${ko ? "인용한 메시지 열기" : "Open quoted message"}: ${parent.text.slice(0, 80)}`} onClick={event => chat.openReplies?.(parent, event.currentTarget)}>
       <Reply className="size-3 shrink-0" /><span className="truncate">{parent.text.split("\n", 1)[0]}</span>
     </button>}
-    <div className={cn("group/reply flex max-w-[96%] min-w-0 items-end gap-1 sm:max-w-[89%]", self && "flex-row-reverse")}>
+    <div className={cn("group/reply flex max-w-[96%] min-w-0 items-end gap-1 @min-[30rem]/conversation:max-w-[89%]", self && "flex-row-reverse")}>
       {target ? <PinkyBubble target={target} text={text} self={self}>{children}</PinkyBubble> :
         <div className={cn(bubbleStyle, !self && "bg-muted px-4 py-2.5")}>{children}</div>}
       {/* Keep the same line breaks and row height before the menu is available. */}

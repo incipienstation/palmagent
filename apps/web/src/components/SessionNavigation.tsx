@@ -57,7 +57,7 @@ export function useSessionSwitching(enabled: boolean, docked: boolean, activeId?
     returnFocus.current = null;
     if (keyboard && activeId === id) document.getElementById("task-compose-" + id)?.focus({ preventScroll: true });
     else if (keyboard) focusTask.current = id;
-    navigate("/task/" + encodeURIComponent(id));
+    navigate("/task/" + encodeURIComponent(id), { resumeReading: true });
   };
   return { input, temporary: enabled && temporary, cancel, openSession };
 }

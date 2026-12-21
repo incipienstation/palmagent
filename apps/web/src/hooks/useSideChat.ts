@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { SideChatSnapshot } from "@palmagent/shared";
 import { api } from "../api";
+import { useActionState } from "../action-state";
 import { useUpdateState } from "../update-state";
 
 export const sideChatCommand = (text: string) => /^\/(?:btw|side)(?:\s+([\s\S]*))?$/.exec(text.trim());
 
 export function useSideChat(taskId: string, enabled: boolean) {
   const [open, setOpen] = useUpdateState(`side:${taskId}:open`, false);
-  const [draft, setDraft] = useUpdateState(`side:${taskId}:draft`, "");
+  const [draft, setDraft] = useActionState(`side:${taskId}:draft`, "");
   const [snapshot, setSnapshot] = useUpdateState<SideChatSnapshot | null>(`side:${taskId}:snapshot`, null);
   const [seen, setSeen] = useUpdateState(`side:${taskId}:seen`, "");
   const [busy, setBusy] = useState(false);

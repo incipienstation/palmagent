@@ -434,7 +434,7 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   [conversation dock](https://pds.palmagent.dev/?path=/story/pds-product--conversation-dock).
   Follow [activity](https://pds.palmagent.dev/?path=/story/pds-product--activity),
   inspect [usage](https://pds.palmagent.dev/?path=/story/pds-product--context-indicator),
-  preview an [attachment](https://pds.palmagent.dev/?path=/story/pds-product--attachment)
+  switch photos in an [attachment](https://pds.palmagent.dev/?path=/story/pds-product--attachment)
   and edit the [message queue](https://pds.palmagent.dev/?path=/story/pds-product--message-queue).
   Compare [questions](https://pds.palmagent.dev/?path=/story/pds-product--question)
   and [decisions](https://pds.palmagent.dev/?path=/story/pds-product--decision)
@@ -447,7 +447,9 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   the [workspace](https://pds.palmagent.dev/?path=/story/pds-screens--workspace),
   filter a [collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
   edit a [detail form](https://pds.palmagent.dev/?path=/story/pds-screens--detail)
-  or open side chat in a [conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation).
+  or jump to a reply in a [conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation).
+  Try expanding code and tables, then switch sessions with a draft in each. Open side chat to
+  check how the two editors and their messages fit the remaining space.
 
 Register new pages in [the catalog](.storybook/catalog.ts) in sidebar order.
 The static build fails if a registered page is missing.

@@ -6,7 +6,7 @@ import { usePinkyLanguage } from "../pinky-language";
 import { DecisionActions, RequestDetails, requestedAction } from "@/design-system/product/Decision";
 import type { ActivityControls } from "./PinkyActivity";
 import { Button } from "./ui/button";
-import { InlineQuestion, InlineOptions } from "@/design-system/product/Question";
+import { InlineQuestion, InlineOptions, InlineResponse } from "@/design-system/product/Question";
 
 export function PinkyClarification({ target }: { target: PinkyReplyTarget }) {
   const ko = usePinkyLanguage() === "ko";
@@ -14,13 +14,13 @@ export function PinkyClarification({ target }: { target: PinkyReplyTarget }) {
   const question = chat?.conversation?.clarifications.get(target.key);
   if (!question) return null;
   const { answerId, labels, selected } = question;
-  return <>
+  return <InlineResponse answered={!!selected}>
     <InlineOptions options={labels.map(label => ({ label }))} selected={selected ? [selected] : []}
       choose={!selected && chat?.choose ? label => chat.choose?.(answerId, target.key, label) : undefined} />
     {!selected && chat?.reply && <Button variant="ghost" size="sm" className="self-start" onClick={() => chat.reply?.(target)}>
       <Reply />{ko ? "직접 답장" : "Write a reply"}
     </Button>}
-  </>;
+  </InlineResponse>;
 }
 
 export function PinkyDecision({ controls, prompt, choice, reply }: {
@@ -28,7 +28,7 @@ export function PinkyDecision({ controls, prompt, choice, reply }: {
 }) {
   const ko = usePinkyLanguage() === "ko";
   if (choice?.kind === "question")
-    return <InlineOptions options={choice.options.map(label => ({label}))} selected={choice.selected} />;
+    return <InlineResponse answered><InlineOptions options={choice.options.map(label => ({ label }))} selected={choice.selected} /></InlineResponse>;
   if (!choice && prompt?.kind === "question") return <InlineQuestion
     questions={prompt.questions} draft={controls.drafts[prompt.id]} busy={controls.pending(prompt.id)} reply={reply}
     change={answers => controls.updateDraft(prompt.id, answers)}

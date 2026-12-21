@@ -16,18 +16,25 @@ export function UserBubble({ pinky, text, authoredText, imageOnly, meta, skills,
   const tiled = photosOnly && items.length > 1;
   const landscapePair = items.length === 2 && items.every(item => item.width && item.height && item.width > item.height);
   const caption = messageCaption({ text, authoredText, imageOnly, skills, images, attachments });
+  const bySlot = items.map((item, index) => item.file || item.video ? undefined : {
+    src: "id" in item ? attachmentUrl(taskId!, item.id) : attachmentPreviewUrl(item),
+    label: `Attached image ${index + 1}`,
+  });
+  const photos = bySlot.filter(photo => photo !== undefined);
   const previews = items.map((item, index) => {
     const stored = "id" in item;
     const key = stored ? `${item.id}-${index}` : index;
     if (item.file) return <Attachment kind="file" key={key} name={item.file.name}
       size={stored ? item.size : undefined} href={stored && taskId ? attachmentUrl(taskId, item.id) : undefined} />;
-    const src = stored ? attachmentUrl(taskId!, item.id) : attachmentPreviewUrl(item);
     if (item.video) {
+      const src = stored ? attachmentUrl(taskId!, item.id) : attachmentPreviewUrl(item);
       const poster = stored ? attachmentUrl(taskId!, item.video.frames[0].id) : attachmentPreviewUrl(item.video.frames[0].image);
       return <Attachment kind="video" key={key} src={src} poster={poster} label={`Attached video ${index + 1}`} onLoad={onImageLoad} />;
     }
     // A submitted photo keeps its slot when the server assigns its attachment ID.
-    return <Attachment kind="image" key={index} localUpload={!stored} src={src} label={`Attached image ${index + 1}`} width={item.width} height={item.height}
+    const photo = bySlot[index]!;
+    return <Attachment kind="image" key={index} localUpload={!stored} src={photo.src} label={photo.label} width={item.width} height={item.height}
+      gallery={photos.length > 1 ? photos : undefined}
       layout={tiled ? "tile" : photosOnly ? "single" : "inline"} onLoad={onImageLoad} />;
   });
   return <Message author="user" pinky={pinky} meta={meta} photosOnly={photosOnly} landscapePair={landscapePair}
