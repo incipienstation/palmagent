@@ -8,12 +8,23 @@ description: Scope a Palmagent implementation or an explicitly requested plan. G
 Identify the affected contracts, proportionate verification, and delivery boundary. A plan-only
 request stops before implementation; authorized implementation continues to [start](../start/SKILL.md).
 
-When ownership, persistence, public contracts, permissions or workflow policy change, check
-the [decision index](../../../docs/decisions/README.md) and follow replacement links. Cite the
-applicable ADRs and the constraints to verify. Flag conflicts with Accepted decisions and
-new trade-offs through [adr](../adr/SKILL.md). For implemented proposals, check whether
-explicit approval or a reviewed, merged implementation already establishes adoption in
-the current scope. Identify any remaining choice. For routine work, give a brief reason in the PR.
+## ADR review
+
+For consequential design changes, including changes to ownership, persistence, public contracts,
+permissions or workflow policy, check the [decision index](../../../docs/decisions/README.md)
+and follow replacement links. Include all three entries in the plan's **ADR review** section.
+
+1. **Applicable decisions.** Cite each ADR by number and list the constraints the design must
+   satisfy. State explicitly if none apply.
+2. **Conflicts and replacements.** State whether the design conflicts with any Accepted ADR
+   and whether any decision needs to be superseded. Name the affected ADRs and any open choice.
+3. **New ADR.** Say whether a new record is needed and explain why. Reuse an existing record
+   when it covers the choice.
+
+Use [adr](../adr/SKILL.md) to flag conflicts and new trade-offs before implementation. For
+implemented proposals, check whether explicit approval or a reviewed, merged implementation
+establishes adoption in the current scope. Only an Accepted replacement supersedes an Accepted
+decision. For routine work, skip this section and give a brief reason in the PR.
 
 ## Repository boundaries
 
