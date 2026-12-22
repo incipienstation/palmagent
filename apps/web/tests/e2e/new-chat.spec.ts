@@ -477,7 +477,8 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", {name: /Pinky · Activity/}).click();
   await expect(panel).toContainText("Working");
-  await expect(panel.getByRole("switch")).toBeVisible();
+  await expect(panel.getByRole("switch")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Stop work" })).toBeVisible();
   await captureForReview(page, "pinky-activity.png");
 });
 
