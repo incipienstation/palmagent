@@ -464,8 +464,9 @@ export class TaskService implements PrStatusSink {
       },
       start: (id, message) => {
         const task = this.getTask(id);
-        const images = this.attachments.load(id, message.attachments) ?? message.images;
-        if (task.origin !== "pinky" && task.sessionControl?.owner === "shared") {
+        const shared = task.origin !== "pinky" && task.sessionControl?.owner === "shared";
+        const images = this.attachments.load(id, message.attachments, shared ? undefined : "execution") ?? message.images;
+        if (shared) {
           this.sharedTerminal.delete(id); this.sharedTurns.delete(id);
           this.messages.beginRun(id, message.id);
           this.messages.startingRuntime(id);
@@ -490,7 +491,7 @@ export class TaskService implements PrStatusSink {
         try {
           const skills = await this.resolveSkills({ taskId: id }, message.skills);
           if (this.supervisor.get(id) !== handle || task.status !== "running") return "rejected";
-          const images = this.attachments.load(id, message.attachments) ?? message.images;
+          const images = this.attachments.load(id, message.attachments, "execution") ?? message.images;
           return handle.send(agentMessageText(message.text, images, skills), images, message.id, skills);
         } catch { return "rejected"; }
       },

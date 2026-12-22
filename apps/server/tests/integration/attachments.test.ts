@@ -2,7 +2,7 @@ import { NodeIdentifierGenerator } from "../../src/platform/process/id-generator
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -11,6 +11,8 @@ import { createAttachmentStorage } from "../../src/composition/attachments.js";
 import { INPUT_FILE_POLICY, INPUT_IMAGE_POLICY, INPUT_VIDEO_POLICY, AttachmentSchema, type InputAttachment } from "@palmagent/shared";
 import { sanitizeImages, uploadedFile } from "../../src/modules/tasks/application/attachments/image-input.js";
 import { buildClaudeUserMessage } from "../../src/modules/agents/adapters/outbound/claude-messages.js";
+import { ExecutionStore } from "../../src/modules/agents/adapters/outbound/execution-store.js";
+import { createInputFiles } from "../../src/modules/agents/adapters/outbound/input-files.js";
 import { codexInput } from "../../src/modules/agents/adapters/outbound/codex-interactive.js";
 import { Db } from "../../src/composition/database.js";
 import { MessageController } from "../../src/modules/tasks/application/use-cases/message-controller.js";
@@ -408,10 +410,26 @@ test("general files preserve names, bytes, queue editing, and retention across r
   assert.deepEqual(f.storage.load("one", refs), [file, empty]);
   assert.equal(f.storage.save("one", [{ ...file, file: { name: "renamed.html" } }])![0].file?.name, "renamed.html");
   assert.equal(refs[0].file?.name, "report.html");
+  const store = new ExecutionStore(join(f.directory, "..", "executions"));
+  t.after(() => store.close());
+  const record = store.reserve({ taskId: "one", agent: "codex", cwd: f.directory, prompt: "Read",
+    images: f.storage.load("one", refs, "execution") }, "/opt/releases/current", process.execPath);
+  assert.equal(statSync(join(f.directory, refs[0].id)).nlink, 2, "reservation reuses the stored inode");
   f.db.writeMessageState("one", { revision: 1, runId: null, paused: false, messages: [] });
   f.db.setTaskStatus("one", "archived", false, 1);
   createAttachmentStorage(f.db, { ...policy, retentionMs: 1000 }, () => 10_000).prune();
   assert.throws(() => f.storage.read("one", refs[0].id), { code: "gone" });
+  const staged = createInputFiles(f.directory, record.id);
+  t.after(staged.cleanup);
+  const args = store.get(record.id).args;
+  assert.deepEqual(args.images, [file, empty], "retention cannot invalidate an admitted input");
+  const { text } = staged.prepare(args.prompt, args.images);
+  const path = JSON.parse(text.match(/bytes\): (".*report.html")/)![1]);
+  assert.deepEqual(readFileSync(path), Buffer.from(file.data, "base64"));
+  writeFileSync(path, "provider edit");
+  assert.deepEqual(store.get(record.id).args.images, [file, empty]);
+  assert(store.cancelBeforeStart(record.id));
+  assert(!existsSync(join(store.directory, record.id + ".files")));
 });
 
 test("file validation rejects unsafe names, malformed bytes, mixed metadata and oversized batches atomically", t => {

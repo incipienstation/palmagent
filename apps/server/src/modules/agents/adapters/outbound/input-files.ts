@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FILE_MEDIA_TYPE, FileMetadataSchema, INPUT_FILE_POLICY, type InputAttachment } from "@palmagent/shared";
+import { FileMetadataSchema, type InputAttachment } from "@palmagent/shared";
+import { fileBytes, inputSource } from "../../../../platform/filesystem/input-content.js";
 import { writePrivateFileAtomic } from "../../../../platform/filesystem/private-files.js";
 import type { AgentRunner, ProcessBackend } from "../../application/ports/outbound/provider-process.js";
 import type { Emit, StartArgs } from "../../domain/execution.js";
@@ -26,11 +27,9 @@ export function createInputFiles(cwd: string, ownerId: string) {
     for (const attachment of attachments ?? []) {
       if (!attachment.file) { images.push(attachment); continue; }
       const { name } = FileMetadataSchema.parse(attachment.file);
-      if (attachment.mediaType !== FILE_MEDIA_TYPE || attachment.data.length > Math.ceil(INPUT_FILE_POLICY.maxBytes / 3) * 4) throw new Error("Invalid file attachment");
-      const bytes = Buffer.from(attachment.data, "base64");
-      if (bytes.length > INPUT_FILE_POLICY.maxBytes || bytes.toString("base64") !== attachment.data) throw new Error("Invalid file attachment");
+      const bytes = fileBytes(attachment);
       privateDirectory(root); privateDirectory(directory);
-      const folder = join(directory, hash(bytes));
+      const folder = join(directory, inputSource(attachment)?.digest ?? hash(bytes));
       privateDirectory(folder);
       const path = join(folder, name);
       // Keep the atomic writer's temporary suffix off the user filename: a

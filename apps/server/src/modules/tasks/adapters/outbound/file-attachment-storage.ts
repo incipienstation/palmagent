@@ -8,6 +8,7 @@ import type { AttachmentIndex, AttachmentContentStorage, AttachmentFileCollectio
 import { ATTACHMENT_DEFAULTS, type AttachmentPolicy } from "../../domain/attachment-policy.js";
 import { ApplicationError } from "../../../../kernel/errors.js";
 import { MAX_IMAGE_BYTES, rasterMediaType } from "../../application/attachments/output-images.js";
+import { fileInput, rememberInput } from "../../../../platform/filesystem/input-content.js";
 import { ensurePrivateDirectory, writePrivateFileAtomic } from "../../../../platform/filesystem/private-files.js";
 import { sanitizeImages, takeUploadedBytes } from "../../application/attachments/image-input.js";
 import { videoMediaType } from "../../application/attachments/video-input.js";
@@ -32,7 +33,10 @@ export class LocalAttachmentFiles implements AttachmentContentStorage, Attachmen
     })), deliveryPaths);
     let offset = 0;
     return normalized.map(image => {
-      const ref = reference(records[offset++], image);
+      const record = records[offset++];
+      const ref = reference(record, image);
+      // Multipart submissions retain this frozen object on a first turn.
+      if (image.file && Object.isFrozen(image)) rememberInput(image, this.source(record));
       if (!image.video) return ref;
       return { ...ref, video: { duration: image.video.duration,
         frames: image.video.frames.map(frame => ({ ...reference(records[offset++], frame.image), timestamp: frame.timestamp })) } };
@@ -99,8 +103,20 @@ export class LocalAttachmentFiles implements AttachmentContentStorage, Attachmen
       throw new ApplicationError("not_found", "Attachment unavailable");
     } finally { if (fd !== undefined) closeSync(fd); }
   }
-  load(taskId: string, attachments?: readonly Attachment[]): InputAttachment[] | undefined {
+  private source({ id, digest, size }: AttachmentRecord) {
+    return { path: join(this.directory, id), digest, size };
+  }
+  load(taskId: string, attachments?: readonly Attachment[], purpose?: "execution"): InputAttachment[] | undefined {
     return attachments?.map(attachment => {
+      if (purpose === "execution" && attachment.file) {
+        const record = this.db.attachment(taskId, attachment.id);
+        if (!record || record.mediaType !== FILE_MEDIA_TYPE) throw new ApplicationError("not_found", "Attachment not found");
+        if (record.expiredAt !== null) throw new ApplicationError("gone", "Attachment expired under the archived conversation retention policy");
+        const source = this.source(record);
+        const stat = lstatSync(source.path, { throwIfNoEntry: false });
+        if (!stat?.isFile() || stat.size !== source.size) throw new ApplicationError("not_found", "Attachment unavailable");
+        return fileInput(attachment.file, source);
+      }
       const { bytes, mediaType } = this.read(taskId, attachment.id);
       return { mediaType, data: bytes.toString("base64"), ...(attachment.file ? { file: attachment.file } : {}), ...(attachment.video ? { video: {
         duration: attachment.video.duration, frames: attachment.video.frames.map(frame => {

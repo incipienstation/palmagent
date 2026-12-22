@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ExecutionStartSchema, type ExecutionCommand, type ExecutionCommandResult } from "@palmagent/shared/executions";
+import type { ExecutionCommand, ExecutionCommandResult } from "@palmagent/shared/executions";
 import { ExecutionStore, type ExecutionRecord } from "./execution-store.js";
 import { admitExecutions, type ExecutionLauncher } from "./execution-launch.js";
 import { watchExecutions } from "./execution-wake.js";
@@ -19,7 +19,7 @@ export class ExecutionBackend implements RunnerBackend {
   constructor(directory: string, private readonly releaseDirectory: string, private readonly node: string,
     private readonly concurrency: number, private readonly launch?: ExecutionLauncher) {
     this.store = new ExecutionStore(directory);
-    try { this.store.setCapacity(concurrency); }
+    try { this.store.setCapacity(concurrency); this.store.sweepFiles(); }
     catch (error) { this.store.close(); throw error; }
     this.dispose = watchExecutions(directory, () => this.reconcile());
   }
@@ -29,12 +29,12 @@ export class ExecutionBackend implements RunnerBackend {
     return { agent, start: (args, emit) => this.open(agent, args, emit) };
   }
   private open(agent: AgentKind, args: StartArgs, emit: Emit): RunHandle {
-    const record = args.reattach ? this.store.latest(args.taskId, false) : this.store.reserve(ExecutionStartSchema.parse({
+    const record = args.reattach ? this.store.latest(args.taskId, false) : this.store.reserve({
       taskId: args.taskId, agent, cwd: args.cwd, prompt: args.prompt, images: args.images,
       additionalDirectories: args.additionalDirectories, pinkyTool: args.pinkyTool, resumeId: args.resumeId, providerHome: args.providerHome, permission: args.permission,
       model: args.model, effort: args.effort, messageId: args.messageId, interactive: args.interactive,
       operation: args.operation,
-    }), this.releaseDirectory, this.node, args.skills ?? [], args.executionId, args.ephemeral);
+    }, this.releaseDirectory, this.node, args.skills ?? [], args.executionId, args.ephemeral);
     if (!record) throw new Error("Execution identity is unavailable; it will not be resumed automatically");
     if (record.taskId !== args.taskId || record.args.agent !== agent || (args.executionId && record.id !== args.executionId)) {
       throw new Error("The retained execution does not match this turn; refusing to attach");
