@@ -552,6 +552,11 @@ test("Pinky memory controls keep the main draft and require confirmation before 
   const home = await mockPinkyHome(page);
   const notes = [{ id: 1, source: "chat", kind: "preference", topic: "Release notes", space: "Planner",
     text: "Keep release notes short and include a link to the full changes.", updatedAt: Date.now() }];
+  await page.route("**/api/pinky/threads/p_home_example/pinky-check-ins", async route => {
+    const task = { ...home, pinkyCheckInsPaused: !route.request().postDataJSON().enabled };
+    await route.fulfill({ json: { task } });
+    await send(page, home.taskId, { type: "tasks", tasks: [task] });
+  });
   let research: string | null = null;
   await page.route("**/api/pinky/memory", async route => {
     if (route.request().method() === "POST") {
@@ -568,13 +573,28 @@ test("Pinky memory controls keep the main draft and require confirmation before 
   await editor.fill("Keep this draft");
   const menu = page.getByRole("button", { name: "Pinky menu" });
   await menu.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Search messages", "Reminders", "Memory", "Pinky settings"]);
+  await captureForReview(page, "pinky-menu.png");
+  await page.getByRole("menuitem", { name: "Pinky settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Pinky settings" });
+  const proactive = settings.getByRole("switch", { name: "Proactive messages" });
+  await expect(settings.getByText("Updates only")).toBeVisible();
+  await captureForReview(page, "pinky-settings.png");
+  await proactive.click();
+  await expect(proactive).not.toBeChecked();
+  await proactive.click();
+  await expect(proactive).toBeChecked();
+  await expect(settings.getByText(/quota/)).toBeVisible();
+  expect(research).toBeNull();
+  await settings.getByRole("button", { name: "Include ideas" }).click();
+  await expect(settings.getByText("Updates & ideas")).toBeVisible();
+  expect(research).toBe("chat");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await menu.click();
   await page.getByRole("menuitem", { name: "Memory" }).click();
   const sheet = page.getByRole("dialog", { name: "Memory" });
-  const ideas = sheet.getByRole("switch", { name: "Project ideas" });
-  await expect(ideas).not.toBeChecked();
-  await ideas.click();
-  await expect(ideas).toBeChecked();
-  expect(research).toBe("chat");
+  await expect(sheet.getByRole("switch")).toHaveCount(0);
   await captureForReview(page, "pinky-memory.png");
   await sheet.getByRole("button", { name: "Forget Release notes" }).click();
   expect(notes).toHaveLength(1);
@@ -589,6 +609,15 @@ test("Pinky keeps one chat and its draft across account changes, search and old 
   await page.setViewportSize({ width: 1360, height: 860 });
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
   const home = await mockPinkyHome(page);
+  await page.route("**/api/pinky/memory", route => route.fulfill({ json: { enabled: true, research: null, notes: [] } }));
+  let review = false;
+  await page.route("**/api/pinky/activity/p_home_example", async route => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ type: "policy", review: true });
+      review = true;
+    }
+    await route.fulfill({ json: { review, jobs: [] } });
+  });
   await page.goto("/#/new/space/repo-app");
   await page.getByLabel("Prompt", { exact: true }).fill("Keep this ordinary draft");
   await page.getByRole("button", { name: "Pinky", exact: true }).click();
@@ -601,23 +630,30 @@ test("Pinky keeps one chat and its draft across account changes, search and old 
     await route.fulfill({ json: { task: { ...home, agent: "claude" } } });
   });
   const roomMenu = page.getByRole("button", { name: "Pinky menu" });
-  await roomMenu.click();
-  await page.getByRole("menuitem", { name: /Pinky Brain/ }).click();
-  const brain = page.getByRole("dialog", { name: "Pinky Brain · Beta" });
-  await expect(brain.getByRole("option", { name: "Use chat account" })).toHaveAttribute("aria-selected", "true");
-  await expect(brain.getByRole("option", { name: "Off", exact: true })).toHaveCount(0);
-  await brain.getByRole("option", { name: "Codex · Local" }).click();
-  await expect(roomMenu).toBeFocused();
-  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
-  await roomMenu.click();
-  await page.getByRole("menuitem", { name: "Model & permissions" }).click();
-  const settings = page.getByRole("dialog", { name: "Model & permissions" });
+  async function openSettings() {
+    await roomMenu.click();
+    await page.getByRole("menuitem", { name: "Pinky settings" }).click();
+    return page.getByRole("dialog", { name: "Pinky settings" });
+  }
+  const settings = await openSettings();
+  await settings.getByRole("button", { name: "Advanced" }).click();
+  const brain = settings.getByRole("combobox", { name: "Pinky Brain" });
+  await expect(brain).toHaveText("Use chat account");
+  await brain.click();
+  await expect(page.getByRole("option", { name: "Off", exact: true })).toHaveCount(0);
+  await page.getByRole("option", { name: "Codex · Local" }).click();
+  await expect(brain).toHaveText("Codex · Local");
   await expect(settings.getByRole("combobox", { name: "Model" })).toBeVisible();
   await expect(settings.getByRole("combobox", { name: "Permission" })).toBeVisible();
-  await settings.getByRole("button", { name: "Done" }).click();
+  const approval = settings.getByRole("switch", { name: "Ask before starting new work" });
+  await approval.click();
+  await expect(approval).toBeChecked();
+  await captureForReview(page, "pinky-advanced.png");
+  await page.keyboard.press("Escape");
   await expect(roomMenu).toBeFocused();
-  await roomMenu.click();
-  await page.getByRole("menuitem", { name: "Coding agent & account" }).click();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
+  await openSettings();
+  await settings.getByRole("button", { name: /Agent & account/ }).click();
   await page.getByRole("button", { name: /^Choose account, Codex/ }).click();
   await page.getByRole("radio", { name: "Claude", exact: true }).click();
   await page.getByRole("button", { name: "Switch for this chat" }).click();
@@ -627,7 +663,10 @@ test("Pinky keeps one chat and its draft across account changes, search and old 
   await roomMenu.click();
   await expect(page.getByRole("menuitem", { name: "Conversation history" })).toHaveCount(0);
   await expect(page.getByText("Main chat", { exact: true })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Session details" }).click();
+  await page.getByRole("menuitem", { name: "Pinky settings" }).click();
+  await settings.getByRole("button", { name: "Advanced" }).click();
+  await expect(brain).toHaveText("Codex · Local");
+  await settings.getByRole("button", { name: "Session details" }).click();
   await expect(page.getByRole("dialog", { name: "Session details" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(roomMenu).toBeFocused();

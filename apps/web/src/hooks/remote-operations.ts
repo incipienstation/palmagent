@@ -110,10 +110,10 @@ export function useCurrentPinkyHome() {
     gcTime: 0, retry: false, refetchOnMount: "always" });
 }
 
-export function usePinkyMemory() {
+export function usePinkyMemory(enabled = true) {
   const queryKey = ["pinky", "memory"];
   const client = useQueryClient();
-  const state = useQuery({ queryKey, queryFn: ({ signal }) => api.pinkyMemory(signal), gcTime: 0, retry: false });
+  const state = useQuery({ queryKey, enabled, queryFn: ({ signal }) => api.pinkyMemory(signal), gcTime: 0, retry: false });
   const change = useMutation({
     mutationFn: api.updatePinkyMemory,
     onMutate: () => client.cancelQueries({ queryKey }),

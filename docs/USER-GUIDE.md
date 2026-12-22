@@ -312,14 +312,16 @@ When Pinky promises a follow-up, you can leave the chat. Its result appears in t
 chat, and devices with notifications enabled receive an alert. On installations with independent
 executions, a compatible application update keeps the running agent and its pending follow-up.
 Results from delegated work quote the request so you can keep talking about other topics.
-For tool activity, open **⋯ → Execution records**.
+For session details or tool activity, open **⋯ → Pinky settings → Advanced → Diagnostics**.
 When several tasks need a decision, a single check-in links up to three of them.
-Pinky spaces project suggestions at least an hour apart. Toggle **⋯ → Project check-ins**
-in your main chat to pause or resume suggestions for that room. Scheduled reminders still arrive.
+Pinky spaces project suggestions at least an hour apart. In **⋯ → Pinky settings**,
+switch **Proactive messages** off to pause updates and ideas. Switch it back on to
+resume your previous choice. Scheduled reminders and work results still arrive.
 
 **Pinky Brain** handles new chat messages, including in existing conversations. It uses
-the chat’s Codex or Claude account and model by default. Open **⋯ → Pinky Brain** to choose
-a separate local CLI login on this device. With Antigravity as the coding agent, select a
+the chat’s Codex or Claude account and model by default. Open **Pinky settings →
+Advanced → Pinky Brain** to choose a separate local CLI login on this device.
+With Antigravity as the coding agent, select a
 local Codex or Claude login for Brain. Existing local login choices carry over. A previous
 **Off** setting becomes **Use chat account**. There is no need to restart the conversation.
 
@@ -332,33 +334,37 @@ affects future requests. A message sent during a chat turn waits for that turn t
 Once Pinky delegates the work, you can keep chatting while the agent runs.
 
 Open **⋯ → Memory** in the main chat to inspect or forget individual notes.
-**Long-term memory** starts on. Pinky can save preferences, decisions, project facts
-and commitments from your own messages. Tell Pinky when a decision changes or ask
+**Long-term memory** starts on. You can pause it under **Pinky settings → Advanced**.
+Pinky can save preferences, decisions, project facts and commitments from your own
+messages. Tell Pinky when a decision changes or ask
 it to forget one. The selected Brain receives up to 48 short notes across Spaces,
 devices and accounts. It matches them by meaning. A saved note never approves work
 or schedules a reminder. Turning memory off pauses saving and recall. Forgetting a
 note leaves the original messages and execution records intact. Your usual reply
 language stays separate.
 
-**Project ideas** starts off. Turning it on saves the current Brain choice for
-background use across devices. **Use chat account** follows the main chat account.
-To change the background choice, turn ideas off, select a Brain and turn ideas
-back on. Each review uses that account's quota. While the chat is idle, Pinky can
-review changes up to once every 24 hours. It compares saved notes with titles,
+Project ideas start off. In **Pinky settings**, expand **Proactive messages** and choose
+**Include ideas** while updates and memory are on. This saves the current Brain
+choice across devices. **Use chat account** follows the main chat account.
+Choose **Stop ideas** to keep basic updates only. To change the background
+account, stop ideas, change Brain and opt in again. Each review uses that
+account’s quota. While the chat is idle, Pinky can review changes up to once every
+24 hours. It compares saved notes with titles,
 Space names, activity times and pull request status for up to 20 recent idle tasks,
 plus up to eight completed work summaries. It can remember a short excerpt from a
 result and send one idea with a task link, or stay quiet. This review uses local
 project information and makes no web searches or project changes. Pausing memory
-or project check-ins pauses reviews.
+or proactive messages pauses reviews.
 
 While Pinky works, the dots in chat can show an icon for the current action, such as
 searching, reading files or checking GitHub. The indicator clears when work finishes
 or waits for your answer. If several jobs run together, the chat shows one indicator.
 
 Select the chat title to open **Activity**. Review active work and recent results,
-send guidance to a running agent, or stop a job. Turn on **Ask before starting new
-work in this chat** to review each new assignment before the agent starts. Changing
-this setting leaves pending requests intact. The coding account’s permissions still apply.
+send guidance to a running agent, or stop a job. In **Pinky settings → Advanced →
+Model & permissions**, turn on **Ask before starting new work** to review each new
+assignment before the agent starts. Changing this setting leaves pending requests
+intact. The coding account’s permissions still apply.
 
 Pinky can offer choices in chat to clarify the scope before starting work. A coding
 agent can also ask for input as it works. Tap a single choice to send it
@@ -392,7 +398,7 @@ the reply and its draft stay together for another attempt.
 Select a quote or the reply count under a message to read the exchange. Opening
 this history leaves your draft and reply target unchanged.
 
-To switch during a Pinky conversation, open **⋯ → Coding agent & account**, select a provider and
+To switch during a Pinky conversation, open **⋯ → Pinky settings → Agent & account**, select a provider and
 account, then choose **Switch for this chat**. The next turn starts a fresh provider session with recent
 chat text. Your messages and reminders stay in place. Finish or stop any active turn and resolve
 pending messages before switching.

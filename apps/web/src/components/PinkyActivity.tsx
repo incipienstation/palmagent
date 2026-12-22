@@ -11,7 +11,6 @@ import { useUpdateState } from "../update-state";
 import { PinkyDecision } from "./PinkyDecision";
 import { Button, IconButton } from "./ui/button";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
-import { SettingsSwitchRow } from "./SettingsLayout";
 import { Textarea } from "./ui/textarea";
 import { toast } from "./ui/toaster";
 
@@ -93,7 +92,7 @@ function Work({ job, controls }: { job: PinkyWork; controls: ActivityControls })
 
 export function PinkyActivityTitle({ title, controls }: { title: string; controls: ActivityControls }) {
   const ko = usePinkyLanguage() === "ko";
-  const { count, jobs, query, act } = controls;
+  const { count, jobs, query } = controls;
   const readError = useReadError(query);
   const name = ko ? "작업 현황" : "Activity";
   const earlier = query.data?.earlierDecisionRoom;
@@ -108,9 +107,6 @@ export function PinkyActivityTitle({ title, controls }: { title: string; control
     <SheetContent aria-describedby={undefined}>
       <SheetHeader><SheetTitle>{name}</SheetTitle></SheetHeader>
       <SheetBody>
-        {query.data && <SettingsSwitchRow id="pinky-review"
-          label={ko ? "이 대화에서 새 작업 시작 전 승인받기" : "Ask before starting new work in this chat"}
-          checked={query.data.review} disabled={controls.pending()} onCheckedChange={review => act({type: "policy", review})} />}
         {earlier && <Button variant="outline" className="my-2" onClick={() => navigate("/pinky/" + encodeURIComponent(earlier))}>
           {ko ? "이전 요청에 답하기" : "Answer earlier request"}
         </Button>}
