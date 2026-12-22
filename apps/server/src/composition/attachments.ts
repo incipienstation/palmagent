@@ -17,7 +17,7 @@ export function createAttachmentStorage(index: AttachmentIndex, policy: Attachme
       files.save(taskId, [delivery.image], [delivery.path, link]);
     }),
     deliveredImageId: (taskId, path) => index.deliveredImageId(taskId, path),
-    load: (taskId, attachments) => files.load(taskId, attachments),
+    load: (taskId, attachments, purpose) => files.load(taskId, attachments, purpose),
     start: () => maintenance.start(), close: () => maintenance.close(), prune: () => maintenance.prune(),
   };
 }

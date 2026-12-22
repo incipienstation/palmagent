@@ -4,7 +4,7 @@ import { PassThrough } from "node:stream";
 import { ChildProcHandle, InProcessBackend } from "../../src/modules/agents/adapters/outbound/inproc-backend.js";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,12 +43,19 @@ test("launch reconciliation reads only candidates and retries uncertain launches
   ] };
   const starting = store.reserve(input, "/opt/releases/one", process.execPath);
   assert.deepEqual(starting.args, input);
+  const body = store.db.prepare("SELECT body FROM launch_inputs WHERE execution=?").pluck().get(starting.id) as string;
+  assert(!body.includes(input.images[0].data));
+  assert(!body.includes(store.directory));
   assert.equal(store.get(starting.id, false).args.images, undefined, "admission updates only a small descriptor");
   store.admit(2);
   store.reserve(request("queued"), "/opt/releases/one", process.execPath);
   // A reopened client must recover an existing reservation, not just newly admitted rows.
   const client = new ExecutionStore(store.directory);
   t.after(() => client.close());
+  client.sweepFiles();
+  assert.equal(client.reserve(input, starting.release, process.execPath).id, starting.id);
+  assert.throws(() => client.reserve({ ...input, images: [{ ...input.images[0], data: "AQ==" }] },
+    starting.release, process.execPath), /already owns/);
   const reads = t.mock.method(client, "get");
   let now = 10_000, attempts = 0;
   t.mock.method(Date, "now", () => now);
@@ -81,6 +88,66 @@ test("launch reconciliation reads only candidates and retries uncertain launches
   admitExecutions(client, 2, launch);
   assert.equal(attempts, 2, "claimed executions stop being launch candidates");
   assert.equal(reads.mock.callCount(), 4, "no candidates means no execution decoding");
+});
+
+test("v1 launches and old workers survive incremental file input adoption", t => {
+  const { store } = fixture(t);
+  const file = { mediaType: "application/octet-stream", data: "AGFiYw==", file: { name: "notes.bin" } };
+  const legacy = store.reserve(request("legacy"), "/opt/releases/old", process.execPath);
+  const input = { ...legacy.args, images: [file], messageId: "original" };
+  const body = JSON.stringify(input);
+  store.db.exec("CREATE TABLE launch_inputs (execution TEXT PRIMARY KEY, body TEXT NOT NULL)");
+  store.db.prepare("INSERT INTO launch_inputs VALUES (?, ?)").run(legacy.id, body);
+  const api = new ExecutionStore(store.directory);
+  t.after(() => api.close());
+  assert.equal(api.db.pragma("user_version", { simple: true }), 1);
+  assert.equal(api.reserve(input, "/opt/releases/new", process.execPath).id, legacy.id);
+  assert.deepEqual(api.admit(1)[0].args, input);
+  // Simulate a retained host that claims without advertising file input support.
+  store.db.prepare("UPDATE executions SET state='running' WHERE id=?").run(legacy.id);
+  const send = { kind: "send" as const, text: "Next", messageId: "next", images: [file] };
+  const raw = store.db.prepare("SELECT body FROM commands WHERE execution=?").pluck();
+  assert.equal(api.enqueue(legacy.id, "send", send), "accepted");
+  assert.equal(JSON.parse(raw.get(legacy.id) as string).images[0].data, file.data);
+  store.finish(legacy.id);
+  assert.equal(api.db.prepare("SELECT body FROM launch_inputs WHERE execution=?").pluck().get(legacy.id), body);
+
+  const current = api.reserve(request("new"), "/opt/releases/new", process.execPath);
+  api.admit(1);
+  assert(store.claim(current.id));
+  assert.equal(api.enqueue(current.id, "send", send), "accepted");
+  const saved = raw.get(current.id) as string;
+  assert(!saved.includes(file.data));
+  assert.equal(api.enqueue(current.id, "send", send), "accepted");
+  assert.throws(() => api.enqueue(current.id, "send", { ...send, images: [{ ...file, data: "" }] }), /different content/);
+  assert.deepEqual(store.pending(current.id)[0].body, send);
+  assert.deepEqual(store.pending(current.id), []);
+  store.settle(current.id, "send", "delivered");
+  const dir = join(api.directory, current.id + ".files");
+  assert.equal(readdirSync(dir).length, 1);
+  store.finish(current.id);
+  assert(!existsSync(dir));
+  assert.equal(api.enqueue(current.id, "send", send), "delivered");
+  assert(!existsSync(dir), "a duplicate receipt never resurrects files");
+  assert.equal(api.db.pragma("integrity_check", { simple: true }), "ok");
+});
+
+test("file inputs reject forged references and damaged bytes and recover cleanup after a crash", t => {
+  const { store } = fixture(t);
+  const file = { mediaType: "application/octet-stream", data: "AQ==", file: { name: "one.bin" } };
+  const input = request("integrity");
+  assert.throws(() => store.reserve({ ...input, images: [{ ...file, data: "file-v1:" + "a".repeat(64) + ":1" }] },
+    "/opt/releases/new", process.execPath), /Invalid file/);
+  const record = store.reserve({ ...input, images: [file] }, "/opt/releases/new", process.execPath);
+  const dir = join(store.directory, record.id + ".files");
+  const path = join(dir, readdirSync(dir)[0]);
+  writeFileSync(path, Buffer.of(2));
+  assert.throws(() => store.get(record.id).args.images![0].data, /checksum/);
+  rmSync(path);
+  assert.throws(() => store.get(record.id).args.images![0].data, /ENOENT/);
+  store.db.prepare("UPDATE executions SET state='lost' WHERE id=?").run(record.id);
+  store.sweepFiles();
+  assert(!existsSync(dir));
 });
 
 test("execution admission, ownership and command receipts survive clients and reject duplicate intent", (t) => {

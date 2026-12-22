@@ -7,6 +7,7 @@ import { ensurePrivateDirectory, ensurePrivateFile, writePrivateFileAtomic } fro
 import { processIdentity } from "../../../../platform/process/identity.js";
 import { ExecutionStartSchema, ExecutionIdSchema, ExecutionCommandSchema, EXECUTION_PROTOCOL, type ExecutionStart, type ExecutionCommand, type ExecutionCommandResult } from "@palmagent/shared/executions";
 import type { RawEvent } from "../../domain/execution.js";
+import { prepareFiles, releaseFiles, restoreFiles, sweepFiles } from "./execution-files.js";
 import { notifyExecutionCommands } from "./execution-wake.js";
 
 export interface ExecutionRecord {
@@ -53,6 +54,10 @@ export class ExecutionStore {
     if (version === 0) this.db.pragma(`user_version = ${EXECUTION_PROTOCOL}`);
   }
   close() { this.db.close(); }
+  sweepFiles() {
+    const lookup = this.db.prepare("SELECT state FROM executions WHERE id=?").pluck();
+    sweepFiles(this.directory, id => lookup.get(id) as string | undefined);
+  }
   // Only the API owner (under runtime.lock) writes controls. If an execution
   // host holds SQLite, durably stage the latest snapshot before returning.
   private readonly pendingControls = new Map<string, string>();
@@ -121,12 +126,14 @@ export class ExecutionStore {
       .get(id) as (Stored & { temporary: string | null }) | undefined;
     if (!row) throw new Error("Execution not found");
     const selected = this.db.prepare("SELECT body FROM skill_inputs WHERE execution=?").get(id) as { body: string } | undefined;
-    if (includeInput && this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='launch_inputs'").get()) {
+    if (includeInput && row.state !== "finished" && row.state !== "lost" && this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='launch_inputs'").get()) {
       const input = this.db.prepare("SELECT body FROM launch_inputs WHERE execution=?").pluck().get(id) as string | undefined;
       if (input !== undefined) row.args = input;
     }
     const { temporary, ...record } = row;
-    return { ...record, args: ExecutionStartSchema.parse(JSON.parse(row.args)), ...(temporary ? { ephemeral: true } : {}),
+    const args = ExecutionStartSchema.parse(JSON.parse(row.args));
+    restoreFiles(this.directory, id, args.images);
+    return { ...record, args, ...(temporary ? { ephemeral: true } : {}),
       ...(selected ? { skills: SelectedSkillsSchema.parse(JSON.parse(selected.body)) } : {}) };
   }
   latest(taskId: string, includeInput = true): ExecutionRecord | undefined {
@@ -134,7 +141,7 @@ export class ExecutionStore {
     return row && this.get(row.id, includeInput);
   }
   list(): ExecutionRecord[] {
-    return (this.db.prepare("SELECT id FROM executions ORDER BY rowid").all() as { id: string }[]).map(({ id }) => this.get(id));
+    return (this.db.prepare("SELECT id FROM executions ORDER BY rowid").all() as { id: string }[]).map(({ id }) => this.get(id, false));
   }
   pendingLaunches(): ExecutionRecord[] {
     return (this.db.prepare("SELECT id FROM executions WHERE state='starting' AND pid IS NULL ORDER BY rowid").all() as { id: string }[])
@@ -145,21 +152,30 @@ export class ExecutionStore {
     this.db.exec("CREATE TABLE IF NOT EXISTS launch_inputs (execution TEXT PRIMARY KEY, body TEXT NOT NULL)");
   }
   reserve(input: ExecutionStart, release: string, node: string, skills?: SkillSelection[], executionId?: string, ephemeral = false): ExecutionRecord {
-    const args = ExecutionStartSchema.parse(input);
+    const files = prepareFiles(input.images);
+    const args = ExecutionStartSchema.parse(input.images ? { ...input, images: files.stored } : input);
     if (ephemeral && (args.agent !== "codex" || args.resumeId || args.operation)) throw new Error("Temporary execution requires a fresh Codex turn");
     const selected = SelectedSkillsSchema.parse(skills);
     const body = JSON.stringify(args);
     // The cursor and admission state change before the worker claims the turn.
     // Keep file bodies out of those SQLite row rewrites from the first event.
     const compact = args.images?.some(image => image.file) ? descriptor(args) : undefined;
+    const id = executionId === undefined ? randomUUID() : ExecutionIdSchema.parse(executionId);
+    // Publish before BEGIN IMMEDIATE. Never link caller data into an existing
+    // execution on conflicting ID reuse. Recheck ownership under the lock.
+    const liveTask = this.db.prepare("SELECT id FROM executions WHERE taskId=? AND state IN ('queued','starting','running')").pluck();
+    const published = compact && !liveTask.get(args.taskId) && !this.db.prepare("SELECT 1 FROM executions WHERE id=?").get(id);
+    if (published) files.publish(this.directory, id);
     const reserved = this.db.transaction(() => {
-      const live = this.db.prepare("SELECT id FROM executions WHERE taskId=? AND state IN ('queued','starting','running')").pluck().get(args.taskId) as string | undefined;
+      const live = liveTask.get(args.taskId) as string | undefined;
       if (live) {
         const existing = this.get(live);
+        if (existing.args.images) existing.args.images = prepareFiles(existing.args.images).stored;
         if (!!existing.ephemeral === ephemeral && (!executionId || existing.id === executionId) && args.messageId && existing.args.messageId === args.messageId && JSON.stringify(existing.args) === body && JSON.stringify(existing.skills) === JSON.stringify(selected)) return existing.id;
         throw new Error("An execution already owns this task");
       }
-      const id = executionId === undefined ? randomUUID() : ExecutionIdSchema.parse(executionId);
+
+      if (compact && !published) throw new Error("Execution changed during file reservation");
       const ownerKey = createHash("sha256").update(JSON.stringify([args.agent, args.providerHome ?? "", args.resumeId ?? id])).digest("hex");
       this.db.prepare("INSERT INTO executions(id,taskId,protocol,release,node,args,state,ownerKey,createdAt) VALUES (?,?,?,?,?,?,'queued',?,?)")
         .run(id, args.taskId, EXECUTION_PROTOCOL, release, node, compact ?? body, ownerKey, Date.now());
@@ -174,8 +190,7 @@ export class ExecutionStore {
       this.append(id, { taskId: args.taskId, kind: "status", payload: { subtype: "execution_queued" } });
       return id;
     }).immediate();
-    // The validated input is already in memory, including on an identical retry.
-    return compact ? { ...this.get(reserved, false), args } : this.get(reserved);
+    return this.get(reserved);
   }
   setCapacity(capacity: number) {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new Error("Invalid execution capacity");
@@ -215,9 +230,16 @@ export class ExecutionStore {
           WHERE id=? AND state='starting' AND pid IS NULL
           AND NOT EXISTS (SELECT 1 FROM launch_inputs WHERE execution=executions.id)`).run(id);
       }
-      return this.db.prepare(`UPDATE executions SET state='running',pid=?,identity=?,args=coalesce(?,args)
+      const claimed = this.db.prepare(`UPDATE executions SET state='running',pid=?,identity=?,args=coalesce(?,args)
         WHERE id=? AND state='starting' AND pid IS NULL`)
         .run(process.pid, identity, compact ?? null, id).changes === 1;
+      if (claimed) {
+        // Only the pinned host can advertise command decoding support. A
+        // newly installed API may still be talking to an older running host.
+        this.db.exec("CREATE TABLE IF NOT EXISTS file_input_hosts (execution TEXT PRIMARY KEY)");
+        this.db.prepare("INSERT INTO file_input_hosts VALUES (?)").run(id);
+      }
+      return claimed;
     }).immediate();
   }
   recordPinkyBackground(taskId: string, runId: string, message: string) {
@@ -249,25 +271,37 @@ export class ExecutionStore {
       .map(({ seq, body }) => ({ seq, event: JSON.parse(body) as RawEvent }));
   }
   cancelBeforeStart(id: string): boolean {
-    return this.db.transaction(() => {
+    const cancelled = this.db.transaction(() => {
       const row = this.progress(id);
       if (!["queued", "starting"].includes(row.state) || row.pid !== null) return false;
       this.append(id, { taskId: row.taskId, kind: "status", payload: { subtype: "process_exit", code: -1 } });
       this.finish(id);
       return true;
     }).immediate();
+    if (cancelled && !this.db.inTransaction) releaseFiles(this.directory, id);
+    return cancelled;
   }
   finish(id: string, lost = false) {
     this.db.transaction(() => {
       this.db.prepare("UPDATE executions SET state=?,question=NULL WHERE id=?").run(lost ? "lost" : "finished", id);
       this.db.prepare("UPDATE commands SET result='unknown' WHERE execution=? AND result='accepted'").run(id);
     }).immediate();
+    if (!this.db.inTransaction) releaseFiles(this.directory, id);
   }
   enqueue(execution: string, id: string, input: ExecutionCommand): ExecutionCommandResult {
-    const body = JSON.stringify(ExecutionCommandSchema.parse(input));
+    const files = "images" in input && input.images?.some(image => image.file)
+      && this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='file_input_hosts'").get()
+      && this.db.prepare("SELECT 1 FROM file_input_hosts WHERE execution=?").get(execution)
+      ? prepareFiles(input.images) : undefined;
+    const body = JSON.stringify(ExecutionCommandSchema.parse(files ? { ...input, images: files.stored } : input));
+    if (files && !this.command(execution, id)) {
+      if (this.progress(execution).state !== "running") return "rejected";
+      files.publish(this.directory, execution);
+    }
     const result = this.db.transaction(() => {
       const prior = this.command(execution, id);
       if (prior) {
+        if (files && "images" in prior.body) prior.body.images = prepareFiles(prior.body.images).stored;
         if (JSON.stringify(prior.body) !== body) throw new Error("Command identity was reused with different content");
         return prior.result;
       }
@@ -300,12 +334,16 @@ export class ExecutionStore {
       this.db.prepare("INSERT INTO commands(execution,id,body,result) VALUES (?,?,?,'accepted')").run(execution, id, body);
       return "accepted";
     }).immediate();
+    if (files && result === "rejected" && ["finished", "lost"].includes(this.progress(execution).state)) releaseFiles(this.directory, execution);
     if (result === "accepted") notifyExecutionCommands(this.directory, execution);
     return result;
   }
   command(execution: string, id: string): CommandRecord | undefined {
     const row = this.db.prepare("SELECT * FROM commands WHERE execution=? AND id=?").get(execution, id) as (Omit<CommandRecord, "body"> & { body: string }) | undefined;
-    return row && { ...row, body: ExecutionCommandSchema.parse(JSON.parse(row.body)) };
+    if (!row) return;
+    const body = ExecutionCommandSchema.parse(JSON.parse(row.body));
+    if ("images" in body) restoreFiles(this.directory, execution, body.images);
+    return { ...row, body };
   }
   pending(id: string): CommandRecord[] {
     // Read first, then recheck under the write lock before claiming. The first

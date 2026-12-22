@@ -20,7 +20,7 @@ export interface AttachmentIndex {
 export interface AttachmentContentStorage {
   save(taskId: string, images?: readonly InputAttachment[]): Attachment[] | undefined;
   read(taskId: string, id: string): { bytes: Uint8Array; mediaType: string };
-  load(taskId: string, attachments?: readonly Attachment[]): InputAttachment[] | undefined;
+  load(taskId: string, attachments?: readonly Attachment[], purpose?: "execution"): InputAttachment[] | undefined;
 }
 
 export interface AttachmentStorage extends AttachmentContentStorage {
@@ -42,7 +42,7 @@ export interface AttachmentFileCollection {
 
 export interface TaskAttachmentReader {
   read(taskId: string, attachmentId: string): { bytes: Uint8Array; mediaType: string };
-  load(taskId: string, attachments?: readonly Attachment[]): InputAttachment[] | undefined;
+  load(taskId: string, attachments?: readonly Attachment[], purpose?: "execution"): InputAttachment[] | undefined;
 }
 
 export interface PreviewSession {

@@ -133,13 +133,33 @@ provider commands are never resent because receipt persistence was delayed.
 Permanent errors or an exhausted retry window stop the host with an explicit
 storage failure, leaving uncertain delivery for reconciliation.
 
-When a turn includes a general file, the reservation transaction saves its full
-input in `launch_inputs` in the execution database. The execution row holds a
-compact descriptor so queue updates and launch polling avoid copying the file.
-The retained worker loads the full input before claiming the execution. For older
-reservations, inline media and large prompts, the claim transaction moves any
-remaining large input out of the execution row. Earlier workers keep their own
-release and original row format.
+### General file inputs and upgrades
+
+For a ZIP, PDF or other general file, the API checks the Task attachment index
+and pins the file in a private `<execution-id>.files/` directory before taking
+the execution database writer. A hard link keeps the bytes available through
+Task retention. Across filesystems the API saves a private binary copy. The
+execution row keeps its compact descriptor. The general file entry in
+`launch_inputs` contains a versioned digest, size, media type and filename.
+After claiming the execution, the worker verifies the file and prepares a
+separate working copy for provider tools. A failed check stops delivery.
+
+The execution database stays on protocol v1. No offline conversion is needed.
+New hosts create `file_input_hosts` if absent and register support when they
+claim work. Only those hosts receive file references in new send and steer
+commands. Older hosts continue to receive inline inputs. Existing v1 jobs,
+commands and receipts remain readable without a startup rewrite. This upgrade
+does not reclaim historical database space. Image, video and update inbox
+payloads retain their existing formats.
+
+Back up and restore the whole execution directory, including file inputs and
+the pinned releases needed to run queued work. Allow active work to finish
+before reverting to a release without file reference support. Completion,
+cancellation before launch and confirmed loss release execution files after
+the database commit. On startup the API retries cleanup for terminal entries
+and removes unregistered file inputs older than one day.
+
+### Execution controls and diagnostics
 
 The API skips unchanged control writes at turn completion. If the database writer
 is busy, the API owner atomically stages the latest stop and steering state in a
