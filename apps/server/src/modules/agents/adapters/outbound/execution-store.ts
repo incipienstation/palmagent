@@ -141,7 +141,7 @@ export class ExecutionStore {
     return row && this.get(row.id, includeInput);
   }
   list(): ExecutionRecord[] {
-    return (this.db.prepare("SELECT id FROM executions ORDER BY rowid").all() as { id: string }[]).map(({ id }) => this.get(id, false));
+    return (this.db.prepare("SELECT id FROM executions ORDER BY rowid").all() as { id: string }[]).map(({ id }) => this.get(id));
   }
   pendingLaunches(): ExecutionRecord[] {
     return (this.db.prepare("SELECT id FROM executions WHERE state='starting' AND pid IS NULL ORDER BY rowid").all() as { id: string }[])
