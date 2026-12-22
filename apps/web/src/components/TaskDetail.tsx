@@ -218,7 +218,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
         {inPinky ? <PinkyRoomHeader title={heading} nested={!isPinkyHome(taskId) || (!!task && isClosedTaskStatus(task.status))}
           activity={task && !isClosedTaskStatus(task.status) ? <PinkyActivityTitle title={heading} controls={decisions} /> : undefined} conn={creating ? undefined : conn}>
           <div ref={setIndexSlot} className="empty:hidden" />
-          <PinkyRoomMenu key={taskId} task={task} trigger={roomMenuTrigger} onDetails={() => setDetailsOpen(true)} onRecords={() => setRecordsOpen(true)}
+          <PinkyRoomMenu controls={decisions} key={taskId} task={task} trigger={roomMenuTrigger} onDetails={() => setDetailsOpen(true)} onRecords={() => setRecordsOpen(true)}
             onReply={!activeReply && !busy && !edit && hasComposer ? selectReply : undefined}
             settings={settings} description={description}
             settingsDisabled={!!(settingsReadOnly || !composeMode || busy)}

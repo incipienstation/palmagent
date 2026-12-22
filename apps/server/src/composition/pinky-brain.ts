@@ -129,7 +129,7 @@ export function startBrain(agent: AgentKind, args: StartArgs, emit: (event: RawE
       emit({ taskId, kind: "result", payload: { is_error: false } });
     } finally { memory?.close(); jobs?.close(); journal.close(); }
   }).catch(() => {
-    if (!abort.signal.aborted) emit({ taskId, kind: "error", payload: { message: "Pinky Brain could not complete this turn. Check the account in the Pinky Brain menu and retry." } });
+    if (!abort.signal.aborted) emit({ taskId, kind: "error", payload: { message: "Pinky Brain could not complete this turn. Check the account in Pinky settings under Advanced and retry." } });
     emit({ taskId, kind: "result", payload: { is_error: true } });
   });
   return { done, cancel: () => abort.abort(), interrupt: () => false, answer: () => false, steer: () => false, approve: () => false };
