@@ -1,9 +1,10 @@
 # 0015. Keep general file bodies outside the execution journal
 
 - Date: 2026-12-22
-- Status: Proposed
+- Status: Accepted
 - Implementation: Implemented
-- Review question: Should local execution hosts pin immutable attachment files through completion and keep only their identities in the execution journal?
+- Adopted via: [#1121](https://github.com/incipienstation/palmagent/pull/1121) on [2026-12-22](https://github.com/incipienstation/palmagent/commit/c50a12a68bb160f74ebd50aee2d3cfaeb209c666)
+- Implementation review: [New local launches pin general files before the SQLite transaction and store their references in launch_inputs](https://github.com/incipienstation/palmagent/blob/c50a12a68bb160f74ebd50aee2d3cfaeb209c666/apps/server/src/modules/agents/adapters/outbound/execution-store.ts#L154-L185)
 
 ## Question and constraints
 
