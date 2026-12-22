@@ -1,10 +1,11 @@
 import { DetailList } from "@/design-system/patterns/DetailList";
-import { ListState, LoadError, Status } from "@/design-system/patterns/ViewState";
+import { LoadError, Status, type Retry } from "@/design-system/patterns/Feedback";
+import { ViewState } from "@/design-system/patterns/ViewState";
 import { CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import type { Repo, TaskState } from "@palmagent/shared";
+import type { Repo } from "@palmagent/shared";
 import { Folder, Folders, Plus, Search } from "lucide-react";
-import type { ConnState } from "../hooks/useInbox";
+import type { Inbox } from "../hooks/useInbox";
 import { useRepos } from "../hooks/useRepos";
 import { useActionState } from "../action-state";
 import { useUpdateState } from "../update-state";
@@ -20,17 +21,16 @@ import { NavigationPortal } from "./DesktopNavigation";
 import { NavigationEntry } from "./NavigationSection";
 import { SearchField } from "./SearchField";
 import { useListPosition } from "../hooks/useListPosition";
-import { InboxView } from "./Inbox";
+import { InboxView, refreshCollection } from "./Inbox";
 import { EmptyState } from "./EmptyState";
 import { RepoPicker } from "./RepoPicker";
 import { Button } from "./ui/button";
 
-export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
-  tasks: TaskState[]; conn: ConnState; loading: boolean; onRefresh: () => Promise<void>; repoId?: string; all?: boolean;
-}) {
+export function SpacesView({ inbox, repoId, all }: { inbox: Inbox; repoId?: string; all?: boolean }) {
+  const { tasks, loading, conn } = inbox;
   const desktop = useAppNavigation()?.desktop;
   const [lastSpace, selectSpace] = useActionState(selectedSpaceKey, "");
-  const { repos, loading: reposLoading, error, refresh, refreshing } = useRepos();
+  const { repos, loading: reposLoading, loaded, error, refresh, refreshing } = useRepos();
   const [query, setQuery] = useActionState("spaces:query", "");
   const [adding, setAdding] = useUpdateState("spaces:adding", false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -52,18 +52,18 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
   useEffect(() => {
     if (current && repos.has(current) && lastSpace !== current) selectSpace(current);
   }, [current, lastSpace, repos, selectSpace]);
-  const pending = reposLoading || !!desktop && !all && loading;
+  const pending = reposLoading || !!desktop && !all && loading && !inbox.error;
   const clear = () => { setQuery(""); searchRef.current?.focus(); };
   const add = () => setAdding(true);
-  const failure = error && <LoadError busy={refreshing} onRetry={() => void refresh().catch(() => {})}>{error}</LoadError>;
+  const retry = { busy: refreshing, onRetry: () => void refresh().catch(() => {}) };
   const picker = <RepoPicker open={adding} repos={[...repos.values()]} onClose={() => setAdding(false)}
     onRegistered={repo => { setAdding(false); setQuery(""); navigate(spacePath(repo.id)); }} onChanged={() => void refresh().catch(() => {})} />;
   if (current) return <>
     <NavigationPortal>
       <SpaceNavigation search={searchRef} current={current} matches={matches} repos={repos} query={query} setQuery={setQuery}
-        activities={activities} pending={pending} error={error} add={add} />
+        activities={activities} pending={pending} error={error} retry={retry} loaded={loaded} add={add} />
     </NavigationPortal>
-    <InboxView key={current} repoId={current} tasks={tasks} conn={conn} loading={loading} onRefresh={onRefresh} />
+    <InboxView key={current} repoId={current} inbox={inbox} />
     {picker}
   </>;
   return <>
@@ -71,9 +71,11 @@ export function SpacesView({ tasks, conn, loading, onRefresh, repoId, all }: {
       <Button variant="ghost" shape="pill" onClick={add}><Plus data-icon="inline-start" />Add Space</Button>
     </AppBar>}
       desktop={!!desktop} inputRef={searchRef} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…" value={query} onChange={setQuery}
-      scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
+      scrollKey={!pending ? `spaces:${query}` : undefined} onRefresh={() => refreshCollection(inbox, refresh)}>
         <div className="flex flex-col gap-4 px-2 pt-2 pb-4 md:px-4">
-          <ListState loading={pending} label="Loading Spaces" hasRows={!!matches.length} error={failure}
+          {inbox.error && <LoadError busy={inbox.refreshing} onRetry={() => void inbox.refresh()}>{inbox.error}</LoadError>}
+          <ViewState pending={pending || refreshing} loaded={loaded} label="Loading Spaces" hasRows={!!matches.length} filtered={!!needle}
+            error={error} errorTitle={!loaded ? "Couldn’t load Spaces" : undefined} retry={retry}
             empty={<EmptyState icon={needle ? Search : Folder} title={needle ? "No Spaces found" : "Connect your first Space"}
               subtitle={needle ? "Try another name or folder." : "Connect a folder to start working with Palmagent."}
               action={needle ? { label: "Clear search", onClick: clear } : { label: "Add Space", onClick: add }} />} />
@@ -96,9 +98,9 @@ function spaceDetail(repo: Repo, repos: Map<string, Repo>, needle: string) {
   return spaceQualifier(repo, repos) ?? (needle && !repo.name.toLocaleLowerCase().includes(needle) ? repo.path : undefined);
 }
 
-function SpaceNavigation({ search, current, matches, repos, query, setQuery, activities, pending, error, add }: {
+function SpaceNavigation({ search, current, matches, repos, query, setQuery, activities, pending, error, retry, loaded, add }: {
   search: RefObject<HTMLInputElement | null>; current: string; matches: Repo[]; repos: Map<string, Repo>; query: string; setQuery(value: string): void;
-  activities: Map<string, SpaceActivity>; pending: boolean; error: string; add(): void;
+  activities: Map<string, SpaceActivity>; pending: boolean; error: string; retry: Retry; loaded: boolean; add(): void;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const needle = query.trim().toLocaleLowerCase();
@@ -114,6 +116,9 @@ function SpaceNavigation({ search, current, matches, repos, query, setQuery, act
       </Stack>
     </>}>
     <section aria-label="Spaces list">
+      <ViewState compact label="Loading Spaces" pending={pending || retry.busy} loaded={loaded} hasRows={!!matches.length}
+        filtered={!!needle} error={error} retry={retry} refreshLabel="Refreshing Spaces"
+        empty={<Status className="px-3 py-2">{needle ? "No Spaces found" : "No Spaces yet"}</Status>} />
       {matches.map(repo => {
         const activity = activities.get(repo.id);
         const suffix = spaceDetail(repo, repos, needle);
@@ -123,9 +128,6 @@ function SpaceNavigation({ search, current, matches, repos, query, setQuery, act
           {repo.name}
         </NavigationEntry>;
       })}
-      <ListState compact label="Loading Spaces" loading={pending} hasRows={!!matches.length}
-        error={error && !matches.length && <Status className="px-3 py-2">Couldn’t load Spaces.</Status>}
-        empty={<Status className="px-3 py-2">{needle ? "No Spaces found" : "No Spaces yet"}</Status>} />
     </section>
   </DetailList>;
 }

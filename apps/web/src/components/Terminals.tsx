@@ -1,4 +1,5 @@
-import { ListState, Status } from "@/design-system/patterns/ViewState";
+import { Status, Feedback } from "@/design-system/patterns/Feedback";
+import { ViewState } from "@/design-system/patterns/ViewState";
 import { ItemContent } from "@/design-system/primitives/Item";
 import { NavigationEntry } from "./NavigationSection";
 import { useAppNavigation } from "./AppNavigation";
@@ -6,7 +7,7 @@ import { duplicateLabels } from "../lib/duplicate-labels";
 import { spaceLabel } from "../space-context";
 import { compactActivityTime } from "../format";
 import { NavigationPanel } from "./DesktopNavigation";
-import { Pending, Spinner } from "@/components/ui/spinner";
+import { Pending } from "@/components/ui/spinner";
 import { onTerminalsChanged } from "../terminal-events";
 import { TERMINAL_POLICY } from "@palmagent/shared/terminals";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -148,9 +149,8 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
         end={t.state !== "running" && <span className="text-xs text-muted-foreground">{terminalStateLabels[t.state]}</span>}>
         {t.title}
       </NavigationEntry>)}
-      <ListState compact loading={!loaded} label="Loading terminals" hasRows={!!terminals.length}
-        error={!loaded && error && <Status>Couldn’t load terminals.</Status>}
-        empty={<Status>No terminals</Status>} />
+      {!error && <ViewState compact pending={!loaded} loaded={loaded} label="Loading terminals" hasRows={!!terminals.length}
+        empty={<Status>No terminals</Status>} />}
     </NavigationPanel>}
     <AppBar
       title={space && repos.get(space) ? `Terminals · ${repos.get(space)!.name}` : "Terminals"}
@@ -177,7 +177,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
             </SelectItem>)}
           </SelectGroup></SelectContent>
         </Select>}
-        <IconButton aria-label="New terminal" disabled={!canCreate} onClick={() => void create()}>{creating && !showCreate ? <Spinner /> : <Plus />}</IconButton>
+        <IconButton aria-label="New terminal" pending={creating && !showCreate} disabled={!canCreate} onClick={() => void create()}><Plus /></IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><IconButton ref={actionsButton} aria-label="Terminal actions" disabled={busy}><MoreHorizontal /></IconButton></DropdownMenuTrigger>
           <DropdownMenuContent onCloseAutoFocus={event => {
@@ -198,8 +198,8 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     </AppBar>
     <div className="flex shrink-0 flex-col gap-2 px-3">
       {busy && !creating && <p role="status" className="text-xs text-muted-foreground"><Pending>Updating terminal…</Pending></p>}
-      {error && !renameDraft && <Alert variant="destructive">{error}</Alert>}
-      {active?.state === "starting" && active.startError && capabilities?.available && <Alert variant="destructive">{active.startError}</Alert>}
+      {error && !renameDraft && <Feedback state="error">{error}</Feedback>}
+      {active?.state === "starting" && active.startError && capabilities?.available && <Feedback state="error">{active.startError}</Feedback>}
       {capabilities && !capabilities.available && <Alert>{capabilities.reason ?? "Terminals are unavailable on this platform."}</Alert>}
     </div>
     {active?.state === "running" ? <TerminalScreen key={active.id} id={active.id} initialCwd={active.initialCwd} readOnly={readOnly} onEnableInput={() => setReadOnly(false)} />

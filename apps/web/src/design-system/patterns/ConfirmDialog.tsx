@@ -33,7 +33,7 @@ export function ConfirmDialog({ trigger, title, description, cancel = "Cancel", 
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel disabled={busy}>{cancel}</AlertDialogCancel>
-        <AlertDialogAction variant={destructive ? "destructive" : "default"} disabled={busy || disabled} onClick={onConfirm}>
+        <AlertDialogAction variant={destructive ? "destructive" : "default"} disabled={disabled} pending={!!busy} onClick={onConfirm}>
           {confirm}
         </AlertDialogAction>
       </AlertDialogFooter>

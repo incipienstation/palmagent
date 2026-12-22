@@ -1,9 +1,8 @@
-import { Feedback } from "@/design-system/patterns/Feedback";
-import { LoadError, ListState, Status } from "@/design-system/patterns/ViewState";
+import { Feedback, Status } from "@/design-system/patterns/Feedback";
+import { ViewState } from "@/design-system/patterns/ViewState";
 import { PageBody } from "@/design-system/patterns/Page";
 import { FormField } from "./ui/field";
 import { SpaceAccounts } from "./CodingAccounts";
-import { Pending } from "@/components/ui/spinner";
 import { Fragment, useId, useRef, useState, type ReactElement } from "react";
 import { Folder, GitBranch } from "lucide-react";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
@@ -43,8 +42,8 @@ function BaseBranchForm({ repo }: { repo: Repo }) {
     <FormField variant="settings" id={id} label="Base branch" disabled={busy}
       error={save.isError && (save.error.message || "Could not save base branch.")}
       description={save.isSuccess && <Feedback state="success">Saved. Applies to new tasks and routines.</Feedback>}
-      action={<Button type="submit" variant="outline" disabled={busy || !value.trim() || value.trim() === repo.defaultBaseRef} aria-label="Save base branch">
-        {busy ? <Pending>Saving…</Pending> : "Save"}
+      action={<Button type="submit" variant="outline" pending={busy} disabled={!value.trim() || value.trim() === repo.defaultBaseRef} aria-label="Save base branch">
+        Save
       </Button>}>
       <Input value={value} onChange={event => { setDraft(event.target.value === repo.defaultBaseRef ? null : event.target.value); save.reset(); }}
         autoCapitalize="off" autoCorrect="off" spellCheck={false} />
@@ -76,11 +75,11 @@ export function SpaceSettingsEditor({ repo, children }: { repo: Repo; children: 
 }
 
 export function SpaceSettings() {
-  const { repos, loading, error, refresh, refreshing } = useRepos();
+  const { repos, loaded, error, refresh, refreshing } = useRepos();
   const spaces = [...repos.values()];
   return <SettingsPanel aria-label="Registered Spaces">
-    <ListState hasRows={!!spaces.length} loading={loading} label="Loading Spaces"
-      error={error && <LoadError busy={refreshing} onRetry={() => void refresh().catch(() => {})}>{error}</LoadError>}
+    <ViewState hasRows={!!spaces.length} loaded={loaded} pending={refreshing} label="Loading Spaces"
+      error={error} retry={{ busy: refreshing, onRetry: () => void refresh().catch(() => {}) }}
       empty={<Status>No Spaces registered.</Status>} />
     {spaces.length > 0 && <SettingsCard>{spaces.map((repo, index) => {
       const qualifier = spaceQualifier(repo, repos);

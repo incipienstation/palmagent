@@ -78,7 +78,10 @@ test("failed saves preserve input, reconcile server changes, and disable writes 
   await expect(section.getByRole("alert")).toContainText("Response was lost");
   failReads = true;
   await section.getByRole("button", { name: "Refresh paths" }).click();
-  await expect(section.getByRole("textbox")).toHaveCount(0);
+  await expect(section.getByRole("alert")).toContainText("Showing saved paths");
+  await expect(section.getByRole("textbox")).toHaveValue("/saved");
+  await expect(section.getByRole("textbox")).toBeDisabled();
+  await expect(section.getByRole("button", { name: "Remove /saved" })).toBeDisabled();
   await expect(section.getByRole("button", { name: "Refresh paths" })).toBeEnabled();
   failReads = false;
   await section.getByRole("button", { name: "Refresh paths" }).click();

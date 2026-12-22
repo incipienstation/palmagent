@@ -1,3 +1,6 @@
+import { ActionFeedback } from "@/design-system/patterns/Feedback";
+import { ViewState } from "@/design-system/patterns/ViewState";
+import { useReadError } from "@/hooks/useReadError";
 import { useState, type RefObject } from "react";
 import type { TaskState } from "@palmagent/shared";
 import { usePinkyMemory } from "../hooks/remote-operations";
@@ -14,6 +17,7 @@ export function PinkyMemorySheet({ task, trigger, onClose }: {
   const [brain] = usePinkyBrain();
   const { state, change } = usePinkyMemory();
   const [confirm, setConfirm] = useState<number>();
+  const readError = useReadError(state);
   const data = state.data;
   const selected = data?.research ?? brain;
   const provider = selected === "chat" ? (ko ? "채팅 계정" : "Chat account") : selected === "codex" ? "Codex · Local" : "Claude · Local";
@@ -27,9 +31,10 @@ export function PinkyMemorySheet({ task, trigger, onClose }: {
     <SheetContent aria-describedby={undefined} returnFocus={trigger}>
       <SheetHeader><SheetTitle>{ko ? "기억" : "Memory"}</SheetTitle></SheetHeader>
       <SheetBody>
-        {state.isPending ? <p role="status">{ko ? "불러오는 중…" : "Loading…"}</p>
-          : !data ? <Button variant="outline" onClick={() => void state.refetch()}>{ko ? "다시 시도" : "Retry"}</Button>
-          : <div className="divide-y text-sm">
+        <ViewState compact pending={state.isFetching} loaded={!!data} hasRows={!!data} label={ko ? "기억 불러오는 중" : "Loading memory"}
+          error={readError && (ko ? "기억을 불러올 수 없어요." : "Couldn’t load memory.")}
+          retry={{ busy: state.isFetching, label: ko ? "다시 시도" : "Retry", onRetry: () => void state.refetch() }} />
+        {data && <div className="divide-y text-sm">
             <div className="flex items-center justify-between gap-4 pb-4">
               <div><p className="font-medium">{memory}</p>
                 <p className="mt-1 text-muted-foreground">{ko
@@ -50,7 +55,7 @@ export function PinkyMemorySheet({ task, trigger, onClose }: {
                 disabled={change.isPending || !data.research && (unsupported || !data.enabled)}
                 onCheckedChange={enabled => change.mutate({ type: "research", brain: enabled ? brain : null })} />
             </div>
-            {change.isError && <p className="py-3 text-destructive" role="alert">{ko ? "변경하지 못했어요. 다시 시도해 주세요." : "Couldn’t save changes. Try again."}</p>}
+            <ActionFeedback pending={change.isPending} error={change.isError && (ko ? "변경하지 못했어요. 다시 시도해 주세요." : "Couldn’t save changes. Try again.")} />
             {!data.notes.length ? <p className="py-4 text-muted-foreground">{ko ? "아직 저장된 기억이 없어요." : "No saved memories yet."}</p>
               : <ul className="divide-y">{data.notes.map(note =>
                 <li key={note.id} className="py-3 [overflow-wrap:anywhere]">
@@ -60,7 +65,7 @@ export function PinkyMemorySheet({ task, trigger, onClose }: {
                       new Date(note.updatedAt).toLocaleDateString(ko ? "ko" : "en")].filter(Boolean).join(" · ")}</span>
                     {confirm === note.id ? <div className="flex shrink-0">
                       <Button size="sm" variant="ghost" onClick={() => setConfirm(undefined)}>{ko ? "취소" : "Cancel"}</Button>
-                      <Button size="sm" variant="ghost" className="text-destructive" disabled={change.isPending}
+                      <Button size="sm" variant="ghost" className="text-destructive" pending={change.isPending}
                         onClick={() => change.mutate({ type: "forget", id: note.id })}>{ko ? "삭제" : "Delete"}</Button>
                     </div> : <Button size="sm" variant="ghost" aria-label={(ko ? "잊기 " : "Forget ") + note.topic}
                       onClick={() => setConfirm(note.id)}>{ko ? "잊기" : "Forget"}</Button>}

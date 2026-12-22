@@ -74,7 +74,10 @@ test("routine switches are independent, debounce repeated clicks, and recover a 
   await page.clock.runFor(251); await expect.poll(() => calls).toEqual([false]);
   delayed.release(); await expect(switches.first()).toBeChecked();
   await page.clock.runFor(300);
-  await expect(page.getByTestId("toast")).toContainText("Schedule unavailable");
+  const rows = page.getByRole("list", { name: "Routines" }).getByRole("listitem");
+  await expect(rows.first().getByRole("alert")).toContainText("Schedule unavailable");
+  await expect(page.getByRole("alert")).toHaveCount(1);
+  await expect(page.getByTestId("toast")).toHaveCount(0);
 });
 
 test("send stays separate from waiting turns through acknowledgment and navigation", async ({ page }) => {

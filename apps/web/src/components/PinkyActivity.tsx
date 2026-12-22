@@ -1,4 +1,6 @@
-import { ListState, LoadError, Status } from "@/design-system/patterns/ViewState";
+import { Status } from "@/design-system/patterns/Feedback";
+import { useReadError } from "@/hooks/useReadError";
+import { ViewState } from "@/design-system/patterns/ViewState";
 import { useEffect, useState } from "react";
 import { ChevronDown, Send } from "lucide-react";
 import type { PinkyAction, QuestionAnswer, PinkyWork } from "@palmagent/shared";
@@ -92,6 +94,7 @@ function Work({ job, controls }: { job: PinkyWork; controls: ActivityControls })
 export function PinkyActivityTitle({ title, controls }: { title: string; controls: ActivityControls }) {
   const ko = usePinkyLanguage() === "ko";
   const { count, jobs, query, act } = controls;
+  const readError = useReadError(query);
   const name = ko ? "작업 현황" : "Activity";
   const earlier = query.data?.earlierDecisionRoom;
   return <Sheet onOpenChange={open => { if (open) void query.refetch(); }}>
@@ -111,10 +114,9 @@ export function PinkyActivityTitle({ title, controls }: { title: string; control
         {earlier && <Button variant="outline" className="my-2" onClick={() => navigate("/pinky/" + encodeURIComponent(earlier))}>
           {ko ? "이전 요청에 답하기" : "Answer earlier request"}
         </Button>}
-        <ListState compact hasRows={!!jobs.length || !!earlier} loading={query.isPending} label={ko ? "작업 불러오는 중" : "Loading work"}
-          error={query.isError && <LoadError label={ko ? "다시 시도" : "Try again"} busy={query.isFetching} onRetry={() => void query.refetch()}>
-            {ko ? "작업을 불러올 수 없어요." : "Couldn’t load work."}
-          </LoadError>}
+        <ViewState compact hasRows={!!jobs.length || !!earlier} loaded={!!query.data} pending={query.isFetching}
+          label={ko ? "작업 불러오는 중" : "Loading work"} error={readError && (ko ? "작업을 불러올 수 없어요." : "Couldn’t load work.")}
+          retry={{ label: ko ? "다시 시도" : "Try again", busy: query.isFetching, onRetry: () => void query.refetch() }}
           empty={<Status>{ko ? "아직 작업이 없어요." : "No work yet."}</Status>} />
         {!!jobs.length && <div className="divide-y">{jobs.map(job => <Work key={job.id} job={job} controls={controls} />)}</div>}
       </SheetBody>

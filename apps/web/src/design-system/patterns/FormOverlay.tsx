@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { SheetBody, SheetClose, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Feedback } from "./Feedback";
+import { ActionFeedback } from "./Feedback";
 
 type Props = {
   title: ReactNode;
@@ -32,11 +32,11 @@ export function FormOverlay({ title, description, children, action, cancel, busy
         onSubmit={event => { event.preventDefault(); if (!busy && !disabled) onSubmit(); }}>
         {children}
       </form> : children}
-      {error && <Feedback state="error" className="mt-3">{error}</Feedback>}
+      <ActionFeedback error={error} pending={!!busy} className="mt-3" />
     </SheetBody>
     <SheetFooter>
       {cancel && <SheetClose asChild><Button type="button" variant="outline" disabled={busy}>{cancel}</Button></SheetClose>}
-      {onSubmit ? <Button type="submit" form={id} aria-busy={busy} disabled={disabled || busy}>{action}</Button>
+      {onSubmit ? <Button type="submit" form={id} pending={!!busy} disabled={disabled}>{action}</Button>
         : <SheetClose asChild><Button type="button" disabled={busy}>{action}</Button></SheetClose>}
     </SheetFooter>
   </>;

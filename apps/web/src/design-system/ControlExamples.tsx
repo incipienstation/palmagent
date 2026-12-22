@@ -23,6 +23,7 @@ export function ActionExample({ icon = false }: { icon?: boolean }) {
   const [variant, setVariant] = useState<typeof buttonVariants[number]>(icon ? "ghost" : "default");
   const [size, setSize] = useState<"xs" | "sm" | "default" | "lg">(icon ? "lg" : "default");
   const [disabled, setDisabled] = useState(false);
+  const [pending, setPending] = useState(false);
   const [shape, setShape] = useState<"control" | "pill">(icon ? "pill" : "control");
   const [count, setCount] = useState(0);
   const [favorite, setFavorite] = useState(false);
@@ -33,18 +34,19 @@ export function ActionExample({ icon = false }: { icon?: boolean }) {
       <Choice label="Size" options={["xs", "sm", "default", "lg"]} value={size} change={setSize} />
       <Choice label="Shape" options={["control", "pill"]} value={shape} change={setShape} />
       <Flag label="Disabled" value={disabled} change={setDisabled} />
+      <Flag label="Pending" value={pending} change={setPending} />
     </>}
-    code={icon ? `<IconButton aria-label="Favorite" variant="${variant}" shape="${shape}" size="${size}"${disabled ? " disabled" : ""} aria-pressed={favorite} onClick={toggle}><Star /></IconButton>` :
-      `<Button variant="${variant}" size="${size}" shape="${shape}"${disabled ? " disabled" : ""} onClick={${variant === "destructive" ? "remove" : "save"}}>${variant === "destructive" ? "Remove" : "Save"}</Button>`}
+    code={icon ? `<IconButton aria-label="Favorite" variant="${variant}" shape="${shape}" size="${size}"${disabled ? " disabled" : ""}${pending ? " pending" : ""} aria-pressed={favorite} onClick={toggle}><Star /></IconButton>` :
+      `<Button variant="${variant}" size="${size}" shape="${shape}"${disabled ? " disabled" : ""}${pending ? " pending" : ""} onClick={${variant === "destructive" ? "remove" : "save"}}>${variant === "destructive" ? "Remove" : "Save"}</Button>`}
     properties={{ variant: "Default, secondary, outline, ghost, floating, link or destructive. Selected is reserved for persistent selection.",
       size: "Use compact sizes for dense tools. Coarse pointers expand to the touch target.",
       shape: "Control for forms and toolbars, pill for rounded actions.",
       ...(icon ? { "aria-label": "Required name for assistive technology.", "aria-pressed": "On or off for a toggle." } : {}),
-      disabled: "Prevents activation.", onClick: "Handles pointer and keyboard activation." }}>
+      pending: "Block repeat input immediately and keep the button width during a request.", disabled: "Prevents activation.", onClick: "Handles pointer and keyboard activation." }}>
     <Inline wrap>
-      {icon ? <IconButton aria-label="Favorite" size={size} shape={shape} variant={variant} disabled={disabled} aria-pressed={favorite}
+      {icon ? <IconButton aria-label="Favorite" size={size} shape={shape} variant={variant} disabled={disabled} pending={pending} aria-pressed={favorite}
         onClick={() => setFavorite(!favorite)}><Star className={favorite ? "fill-current" : ""} /></IconButton>
-        : <Button size={size} shape={shape} variant={variant} disabled={disabled} onClick={() => setCount(count + 1)}>
+        : <Button size={size} shape={shape} variant={variant} disabled={disabled} pending={pending} onClick={() => setCount(count + 1)}>
           {variant === "destructive" ? "Remove" : "Save"}
         </Button>}
       <Text asChild tone="muted" tabular><output>{icon ? (favorite ? "Favorite" : "Off") : `Activations · ${count}`}</output></Text>

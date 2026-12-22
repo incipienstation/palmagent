@@ -6,7 +6,7 @@ import { onConversationNotification } from "../conversation-notifications";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TaskState } from "@palmagent/shared";
 import { BarChart3, Check, Clock3, Folder, Gamepad2, ListTodo, PanelLeftClose, Settings, Sparkles, SquarePen, Terminal } from "lucide-react";
-import type { ConnState } from "../hooks/useInbox";
+import type { Inbox } from "../hooks/useInbox";
 import { useStoredPreference } from "../hooks/useStoredPreference";
 import { useActionState } from "../action-state";
 import { useUpdateState } from "../update-state";
@@ -47,10 +47,11 @@ export const useAppNavigation = () => useContext(NavigationContext);
 
 // Keep navigation outside route views so closing a drawer never loses its
 // animation, focus restoration, or the app's single shared inbox stream.
-export function AppNavigation({ route, active, tasks, conn, loading, children }: {
+export function AppNavigation({ route, active, inbox, children }: {
   route: Route; active?: TaskState;
-  tasks: TaskState[]; conn: ConnState; loading: boolean; children: ReactNode;
+  inbox: Inbox; children: ReactNode;
 }) {
+  const { tasks, conn, loading } = inbox;
   const [open, setOpen] = useState(false);
   const focusNavigation = useRef(false);
   const desktop = useDesktop(() => {
@@ -112,7 +113,8 @@ export function AppNavigation({ route, active, tasks, conn, loading, children }:
   }), [gameOpen, gameTaskId]);
   const groups = useMemo(() =>
     groupTasks(tasks.filter(task => task.status !== "archived").sort(compareTasks), true), [tasks]);
-  const sessions = { ...groups, activeId, repos, loading };
+  const sessions = { ...groups, activeId, repos, loading, error: inbox.error,
+    retry: { busy: inbox.refreshing, onRetry: () => void inbox.refresh() } };
   const openNavigation = useCallback((element: HTMLButtonElement) => {
     trigger.current = element;
     setOpen(true);

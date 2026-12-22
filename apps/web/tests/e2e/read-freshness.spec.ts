@@ -62,7 +62,7 @@ for (const trigger of ["reconnect", "deletion"] as const) test(`Spaces refresh a
   expect(reads).toBe(previous + 1);
 });
 
-for (const scope of ["routines"]) test(`cached ${scope} stay mounted with visible refresh errors and retry`, async ({ page }) => {
+for (const scope of ["routines", "repos"]) test(`cached ${scope} stay mounted with visible refresh errors and retry`, async ({ page }) => {
   await installInbox(page);
   const retry = gate();
   let reads = 0, failedRead = 0;
@@ -73,6 +73,7 @@ for (const scope of ["routines"]) test(`cached ${scope} stay mounted with visibl
     if (phase === "retry") await retry.wait;
     return route.fulfill({ json: scope === "repos" ? { repos } : { routines } });
   });
+  if (scope === "repos") await page.setViewportSize({ width: 1366, height: 850 });
   await page.goto(scope === "repos" ? "/#/spaces" : "/#/routines");
   const cached = scope === "repos" ? page.getByRole("region", { name: "Spaces list" }).getByText(repos[0].name, { exact: true }) : page.getByRole("switch", { name: "Enabled" }).first();
   await expect(cached).toBeVisible();
@@ -84,7 +85,9 @@ for (const scope of ["routines"]) test(`cached ${scope} stay mounted with visibl
   phase = "fail";
   await send(page, { type: "read-change", [scope]: true });
   const alert = page.getByRole("alert").filter({ hasText: "Refresh unavailable" });
+  await expect(alert).toHaveCount(1);
   await expect(alert).toBeVisible();
+  if (scope === "repos") await expect(page.getByRole("region", { name: "Spaces list" }).getByRole("alert")).toBeVisible();
   expect(await row!.evaluate(el => el.isConnected)).toBe(true);
   const button = alert.getByRole("button", { name: scope === "repos" ? "Retry" : "Retry routines", exact: true });
   await button.click();

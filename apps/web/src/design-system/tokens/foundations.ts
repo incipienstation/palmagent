@@ -65,6 +65,7 @@ export const densities = ["compact", "default", "comfortable"] as const;
 export type Density = typeof densities[number];
 
 export const motion = {
+  indicator: "duration-(--pds-duration-indicator) ease-(--pds-ease) motion-reduce:transition-none",
   feedback: "duration-(--pds-duration-feedback) ease-(--pds-ease)",
   slide: "duration-(--pds-duration-slide) ease-(--pds-ease)",
   panel: "duration-(--pds-duration-panel) ease-(--pds-ease)",

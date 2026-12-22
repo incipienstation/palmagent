@@ -40,6 +40,7 @@
   --pds-focus-width: 2px;
   --pds-focus-offset: 2px;
   --pds-keyboard-padding: calc(var(--pds-space-inset) + var(--pds-focus-width) + var(--pds-focus-offset));
+  --pds-duration-indicator: var(--pds-time-indicator);
   --pds-duration-feedback: var(--pds-time-fast);
   --pds-duration-slide: var(--pds-time-medium);
   --pds-duration-reveal: var(--pds-time-fast);
@@ -162,6 +163,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --pds-duration-indicator: 0ms;
     --pds-duration-feedback: 0ms;
     --pds-duration-slide: 0ms;
     --pds-duration-reveal: 0ms;

@@ -7,7 +7,8 @@ import { SearchField } from "@/components/SearchField";
 import { Button } from "@/components/ui/button";
 import { useListPosition } from "@/hooks/useListPosition";
 import { compareTasks, matchesTask } from "@/lib/task-order";
-import { ListState, Status } from "../patterns/ViewState";
+import { Status, type Retry } from "../patterns/Feedback";
+import { ViewState } from "../patterns/ViewState";
 import { DetailList } from "../patterns/DetailList";
 import { SessionEntry, sessionQualifiers } from "./SessionEntry";
 
@@ -18,10 +19,10 @@ export type PinnedGroupProps = {
 
 export type Sessions = {
   PinnedGroup?: ComponentType<PinnedGroupProps>;
-  attention: TaskState[]; pinned: TaskState[]; recent: TaskState[]; activeId?: string; repos: Map<string, Repo>; loading: boolean;
+  attention: TaskState[]; pinned: TaskState[]; recent: TaskState[]; activeId?: string; repos: Map<string, Repo>; loading: boolean; error?: string; retry?: Retry;
 };
 
-export function SessionRows({ PinnedGroup, attention, pinned, recent, activeId, repos, loading, onNavigate, limit, needle, onMore, drawer }: Sessions & {
+export function SessionRows({ PinnedGroup, attention, pinned, recent, activeId, repos, loading, error, retry, onNavigate, limit, needle, onMore, drawer }: Sessions & {
   onNavigate: (id: string, keyboard: boolean) => void; limit: number; drawer?: boolean; needle?: string; onMore?: () => void;
 }) {
   const groups = useMemo(() => [...attention, ...pinned, ...recent], [attention, pinned, recent]);
@@ -38,6 +39,9 @@ export function SessionRows({ PinnedGroup, attention, pinned, recent, activeId, 
       onClick={event => onNavigate(task.taskId, event.detail === 0)} />
   ));
   return <TaskTitleGroup tasks={groups}>
+    <ViewState compact label="Loading sessions" pending={loading || !!retry?.busy} loaded={!loading}
+      error={error} retry={retry} filtered={!!needle} hasRows={!!(needle ? matches : groups).length}
+      empty={<Status className="px-5 py-2">{needle ? "No matching sessions" : "Your tasks will appear here."}</Status>} />
     {needle ? <NavigationSection title="Results">{entries(visible)}</NavigationSection> : <>
       {attention.length > 0 && <NavigationSection title="Needs you">{entries(attention)}</NavigationSection>}
       {PinnedGroup ? <PinnedGroup tasks={pinned} allPins={allPins} repos={repos} drawer={drawer} details={details} activeId={activeId} onNavigate={onNavigate} />
@@ -46,10 +50,6 @@ export function SessionRows({ PinnedGroup, attention, pinned, recent, activeId, 
       {visible.length > 0 && <NavigationSection title="Recent tasks">{entries(visible)}</NavigationSection>}
     </>}
     {onMore && matches.length > limit && <Button variant="ghost" size="sm" className="mx-3" onClick={onMore}>Show more</Button>}
-    <div className="empty:hidden px-5 py-2">
-      <ListState compact label="Loading sessions" loading={loading} hasRows={!!(needle ? matches : groups).length}
-        empty={<Status>{needle ? "No matching sessions" : "Your tasks will appear here."}</Status>} />
-    </div>
   </TaskTitleGroup>;
 }
 

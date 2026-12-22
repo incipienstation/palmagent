@@ -193,9 +193,10 @@ function MotionScale() {
   return <Page title="Motion" intro="Toggle the examples together. Durations follow the device’s reduced motion preference.">
     <Flag label="Preview transition" value={on} change={setOn} />
     <Scale name="motion" roles={motion}
-      hints={{ panel: "Large drawer movement", feedback: "State or color change", slide: "Change of position", reveal: "Page, menu or dialog entry" }}
+      hints={{ indicator: "Measured progress", panel: "Large drawer movement", feedback: "State or color change", slide: "Change of position", reveal: "Page, menu or dialog entry" }}
       measure={s => Math.round(parseFloat(s.transitionDuration) * 1000) + "ms"}
       sample={(style, key) => <div className={cn(style, "h-9 w-24", radius.pill,
+        key === "indicator" && ["origin-left bg-primary transition-transform", !on && "scale-x-50"],
         key === "panel" && ["transition-transform bg-primary", on && "translate-x-10"],
         key === "slide" && ["w-9 bg-primary transition-transform", on && "translate-x-20"],
         key === "feedback" && ["transition-colors", on ? "bg-primary" : "bg-muted-foreground"],

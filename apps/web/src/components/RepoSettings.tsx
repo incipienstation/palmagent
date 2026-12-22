@@ -1,3 +1,4 @@
+import { ActionFeedback, Feedback } from "@/design-system/patterns/Feedback";
 import { FormField } from "./ui/field";
 import { Pending } from "@/components/ui/spinner";
 import { useId } from "react";
@@ -8,29 +9,28 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
 import { SettingsCard, SettingsField, SettingsHelp, SettingsPanel } from "./SettingsLayout";
 import { useRepoSettings } from "../hooks/useRepoSettings";
 import { useActionState } from "../action-state";
 
 export function RepoSettings() {
   const id = useId();
-  const { status, busy, error, notice, adding, request: mutate } = useRepoSettings();
+  const { status, busy, error, stale, notice, adding, request: mutate } = useRepoSettings();
   const [path, setPath] = useActionState("settings:repo-path", "");
   async function request(change?: RepoSettingsChange) {
     if (await mutate(change) && change?.action === "add") setPath("");
   }
-  const disabled = busy || !status?.writable;
+  const disabled = busy || stale || !status?.writable;
 
   return (
     <SettingsPanel aria-label="Repository search paths">
-      {error && <Alert id={id + "-error"} variant="destructive">{error}</Alert>}
-      {!status && busy && <Skeleton className="h-20 w-full" aria-label="Loading search paths" />}
+      {error && <div id={id + "-error"}><Feedback state="error" title={stale && status ? "Showing saved paths" : undefined}>{error}</Feedback></div>}
+      {!status && !error && busy && <Skeleton className="h-20 w-full" aria-label="Loading search paths" />}
       <SettingsCard>
         <SettingsField>
           <h3>{status?.source === "installation" ? "Default folders" : "Search folders"}</h3>
-          <Button variant="ghost" size="icon-lg" disabled={busy} aria-label="Refresh paths" title="Refresh paths" onClick={() => void request()}>
-            <RefreshCw className={cn(busy && !adding.length && "motion-safe:animate-spin")} />
+          <Button variant="ghost" size="icon-lg" disabled={busy} pending={busy && !adding.length && !!status} aria-label="Refresh paths" title="Refresh paths" onClick={() => void request()}>
+            <RefreshCw />
           </Button>
         </SettingsField>
         {status && <>
@@ -53,9 +53,9 @@ export function RepoSettings() {
         <form onSubmit={(event) => { event.preventDefault(); if (!disabled && path.trim()) void request({ action: "add", paths: [path] }); }}>
           <SettingsCard>
             <FormField variant="settings" label="Add search folder" id={`${id}-path`} disabled={disabled}
-              action={<Button type="submit" variant="outline" disabled={disabled || !path.trim()} aria-label="Add folder">Add</Button>}>
+              action={<Button type="submit" variant="outline" pending={!!adding.length} disabled={disabled || !path.trim()} aria-label="Add folder">Add</Button>}>
               <Input value={path} onChange={event => { setPath(event.target.value); }}
-                aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined}
+                aria-invalid={!!error && !stale} aria-describedby={error ? id + "-error" : undefined}
                 placeholder="/srv/repos" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
             </FormField>
           </SettingsCard>
@@ -63,7 +63,7 @@ export function RepoSettings() {
         {status.source === "saved" && <Button variant="ghost" disabled={disabled} className="self-start"
           onClick={() => void request({ action: "reset" })}>Use installation defaults</Button>}
       </>}
-      {notice && <p role="status" className="text-xs text-muted-foreground">{notice}</p>}
+      <ActionFeedback pending={busy} success={notice} className="text-xs" />
       <SettingsHelp title="Search details">
         <p>Search folders apply to all devices. Removing them keeps registered Spaces.</p>
         <p>Use an absolute path or ~/ for the server user's home.</p>

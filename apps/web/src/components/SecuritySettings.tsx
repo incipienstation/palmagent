@@ -1,6 +1,6 @@
 import { Fingerprint, Link, LogIn, LogOut, Monitor, Smartphone, Tablet } from "lucide-react";
-import { Feedback } from "@/design-system/patterns/Feedback";
-import { Spinner } from "@/components/ui/spinner";
+import { ViewState } from "@/design-system/patterns/ViewState";
+import { ActionFeedback, Feedback } from "@/design-system/patterns/Feedback";
 import { useEffect, useRef, useState } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { compactActivityTime } from "../format";
@@ -24,6 +24,12 @@ export function SecuritySettings() {
   const [github, setGithub] = useState(false);
   const [enabled, setEnabled] = useState(true);
   const [error, setError] = useState<string>();
+  const [keyError, setKeyError] = useState("");
+  const [deviceError, setDeviceError] = useState("");
+  const [readingKeys, setReadingKeys] = useState(true);
+  const [readingDevices, setReadingDevices] = useState(false);
+  const [keyAttempt, retryKeys] = useState(0);
+  const [deviceAttempt, retryDevices] = useState(0);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const panel = useRef<HTMLElement>(null);
@@ -34,6 +40,7 @@ export function SecuritySettings() {
   useUpdateBlocker(busy);
   useEffect(() => {
     let alive = true;
+    setReadingKeys(true);
     void operations.me().then(async status => {
       if (!alive) return;
       setEnabled(status.required);
@@ -44,24 +51,33 @@ export function SecuritySettings() {
         const keys = await operations.passkeys();
         if (alive) setPasskeys(keys);
       }
-    }).catch(error => { if (alive) setError(authErrorMessage(error)); });
+      if (alive) setKeyError("");
+    }).catch(error => { if (alive) setKeyError(authErrorMessage(error)); })
+      .finally(() => { if (alive) setReadingKeys(false); });
     return () => { alive = false; };
-  }, [operations]);
+  }, [operations, keyAttempt]);
   useEffect(() => {
     if (!enabled || !passkeys || confirmation) return;
     let alive = true;
+    let reading = false;
     const refresh = async () => {
+      if (reading) return;
+      reading = true;
+      setReadingDevices(true);
       try {
         const list = await operations.devices();
-        if (alive) setDevices(list);
+        if (alive) { setDevices(list); setDeviceError(""); }
       } catch (error) {
-        if (alive) setError(authErrorMessage(error));
+        if (alive) setDeviceError(authErrorMessage(error));
+      } finally {
+        reading = false;
+        if (alive) setReadingDevices(false);
       }
     };
     void refresh();
     window.addEventListener("focus", refresh);
     return () => { alive = false; window.removeEventListener("focus", refresh); };
-  }, [enabled, passkeys, confirmation, operations]);
+  }, [enabled, passkeys, confirmation, operations, deviceAttempt]);
   useEffect(() => {
     if (!link) return;
     const timer = setTimeout(() => setLink(undefined), Math.max(0, link.expiresAt - Date.now()));
@@ -115,7 +131,8 @@ export function SecuritySettings() {
     {!(github && passkeys?.length === 0) &&
       <SettingsGroup label="Passkeys">
         <SettingsCard>
-          {!passkeys && !error && <Feedback state="pending" className="block py-3">Loading passkeys…</Feedback>}
+          <ViewState compact label="Loading passkeys" pending={readingKeys} loaded={!!passkeys} hasRows={!!passkeys?.length}
+            error={keyError} retry={{ busy: readingKeys, onRetry: () => retryKeys(n => n + 1) }} />
           {passkeys?.map(passkey => <div key={passkey.credentialId}>
             <SettingsField icon={Fingerprint}>
               <FieldContent>
@@ -142,7 +159,8 @@ export function SecuritySettings() {
     }
     <SettingsGroup label="Devices">
       <SettingsCard divided>
-        {!devices && !error && <Feedback state="pending" className="block py-3">Loading devices…</Feedback>}
+        {passkeys && <ViewState compact label="Loading devices" pending={readingDevices} loaded={!!devices} hasRows={!!devices?.length}
+          error={deviceError} retry={{ busy: readingDevices, onRetry: () => retryDevices(n => n + 1) }} />}
         {devices?.map(device => {
           const icon = /^(Android|iPhone)/.test(device.label) ? Smartphone : device.label.startsWith("iPad") ? Tablet : Monitor;
           const signedIn = new Date(device.createdAt).toLocaleString();
@@ -165,8 +183,7 @@ export function SecuritySettings() {
       </SettingsCard>
       {github && passkeys?.length === 0 && <p className="px-3 text-sm text-muted-foreground">To sign out all devices, run <code>palmagent auth logout-all</code> on the installation host.</p>}
     </SettingsGroup>
-    {busy && !confirmation && <Feedback state="pending" className="block text-sm">Waiting for passkey verification…</Feedback>}
-    {error && !confirmation && <Feedback state="error">{error}</Feedback>}
+    {!confirmation && <ActionFeedback pending={busy} error={error} pendingLabel="Waiting for passkey verification…" className="block text-sm" />}
     <ConfirmDialog open={!!confirmation} onOpenChange={open => { if (!open && !busy) setConfirmation(undefined); }}
       returnFocus={() => confirmationTrigger.current?.isConnected ? confirmationTrigger.current : panel.current}
       title={confirmation?.action === "remove-passkey" ? "Remove this passkey?" : selected ? `Sign out ${selected.label}?` : "Sign out all other devices?"}
@@ -174,7 +191,7 @@ export function SecuritySettings() {
               ? "Verify with a different passkey. This removes the selected passkey, signs out every device including this one, and invalidates unused enrollment links."
               : <>{selected && `Signed in ${new Date(selected.createdAt).toLocaleString()}. `}Verify your passkey to sign out {selected ? "this session" : "all other sessions"}. You’ll stay signed in here.</>}
             {" "}Running tasks continue.</>}
-      confirm={<>{busy && <Spinner />}Verify and continue</>}
+      confirm="Verify and continue"
       destructive busy={busy} onConfirm={event => { event.preventDefault(); void run(confirm); }}>
       {error && <Feedback state="error">{error}</Feedback>}
     </ConfirmDialog>

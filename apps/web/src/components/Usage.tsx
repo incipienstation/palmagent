@@ -1,10 +1,10 @@
-import { LoadError } from "@/design-system/patterns/ViewState";
+import { useReadError } from "@/hooks/useReadError";
 import { DetailScreen } from "@/design-system/screens/DetailScreen";
 import { NavigationEntry } from "./NavigationSection";
 import { useAppNavigation } from "./AppNavigation";
 import { NavigationPanel } from "./DesktopNavigation";
 import { AGENT_NAMES, AGENT_KINDS } from "@palmagent/shared";
-import { Feedback } from "@/design-system/patterns/Feedback";
+import { ActionFeedback, Feedback, LoadError } from "@/design-system/patterns/Feedback";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import type { AccountLimits, AgentInstallation, AgentKind, AgentUsage, AgentUsageMetric } from "@palmagent/shared";
@@ -68,10 +68,10 @@ function Installation({ status, canUpdate, stale, mutation }: {
     {status.releaseState === "error" && <p className="text-xs text-muted-foreground">Couldn’t check the latest release.</p>}
     {external && status.agent === "antigravity" && <p className="text-xs text-muted-foreground">Update on the host with <code>agy update</code>.</p>}
     {external && status.agent !== "antigravity" && <p className="text-xs text-muted-foreground">Managed outside the native installer. Update it with its package manager on the host.</p>}
-    {mutation.error && <Feedback state="error">{errMsg(mutation.error)}</Feedback>}
-    {status.update.state === "failed" && <Feedback state="error">{status.update.message}</Feedback>}
+    <ActionFeedback pending={mutation.isPending} error={mutation.error ? errMsg(mutation.error)
+      : status.update.state === "failed" ? status.update.message : undefined} />
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Feedback className="text-xs" state={running ? "pending" : "notice"}>{running ? "Updating…" : status.update.message ?? `Checked ${new Date(status.checkedAt).toLocaleTimeString()}`}</Feedback>
+      {status.update.state !== "failed" && !mutation.error && <Feedback className="text-xs" state={running ? "pending" : "notice"}>{running ? "Updating…" : status.update.message ?? `Checked ${new Date(status.checkedAt).toLocaleTimeString()}`}</Feedback>}
       {status.installation === "native" &&
         <ConfirmDialog
           trigger={<Button variant="outline" size="sm" disabled={!canUpdate || stale || running || status.latestVersion === status.version || status.releaseState === "error"} aria-label={`Update ${agentName(status.agent)}`}>Update</Button>}
@@ -160,14 +160,10 @@ export function UsageView() {
   const installations = useQuery(agentInstallationsQueryOptions());
   useReadStream("/api/agents/stream", clientReadKeys.agents());
   const client = useQueryClient();
-  const [lastError, setLastError] = useState("");
+  const error = useReadError(query);
+  const installationError = useReadError(installations);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
-  useEffect(() => {
-    if (query.error) setLastError(errMsg(query.error));
-    else if (query.isSuccess && !query.isFetching) setLastError("");
-  }, [query.error, query.isSuccess, query.isFetching]);
-  const error = query.error ? errMsg(query.error) : query.isFetching ? lastError : "";
   const refresh = () => { void query.refetch(); void client.invalidateQueries({ queryKey: clientReadKeys.agents() }); };
   return <DetailScreen navigation={<NavigationPanel>
       <NavigationEntry current={!selected} onClick={() => select(undefined)} start={<List />}>All agents</NavigationEntry>
@@ -176,11 +172,13 @@ export function UsageView() {
       </NavigationEntry>)}
     </NavigationPanel>}
     header={<AppBar title="Agents" back={!!selected && !docked} backLabel="All agents" onBack={() => select(undefined)}>
-      <IconButton aria-label="Refresh agents" disabled={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton>
+      <IconButton aria-label="Refresh agents" pending={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton>
     </AppBar>}>
-      {installations.error && <Feedback state="error">Couldn’t load agent installations. {errMsg(installations.error)}</Feedback>}
+      {installationError && <LoadError busy={installations.isFetching} onRetry={() => void installations.refetch()} label="Retry installations">
+        Couldn’t load agent installations. {installationError}
+      </LoadError>}
       {error && <LoadError busy={query.isFetching} onRetry={() => void query.refetch()} label="Retry usage" pendingLabel="Retrying usage…">
-        Couldn't load usage. {error}
+        {query.data ? "Couldn't refresh usage." : "Couldn't load usage."} {error}
       </LoadError>}
       <SettingsPanel>
         {AGENT_KINDS.filter(agent => !selected || agent === selected).map(agent => <AgentGroup key={agent} agent={agent}

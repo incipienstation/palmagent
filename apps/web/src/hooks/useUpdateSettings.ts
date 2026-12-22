@@ -46,7 +46,7 @@ function accept(next: UpdateSettingsStatus) {
         changed: publish,
         failed: cause => {
           error = cause instanceof Error ? cause.message : "Could not save update settings.";
-          toast({ title: error, variant: "destructive" });
+          if (!listeners.size) toast({ title: error, variant: "destructive" });
         },
         save: async (target, previous) => {
           let next = status!;
@@ -82,7 +82,7 @@ async function request(operation?: UpdateAction) {
   } catch (cause) {
     if (generation !== epoch) return;
     error = cause instanceof Error ? cause.message : "Could not load update settings.";
-    if (operation) toast({ title: error, variant: "destructive" });
+    if (operation && !listeners.size) toast({ title: error, variant: "destructive" });
     try { if (operation?.action !== "install" && operation?.action !== "migrate") throw cause; const next = await api.updateSettings.get(); if (generation === epoch) accept(next); }
     catch { if (generation === epoch) stale = true; }
   } finally { if (generation === epoch) { action = null; publish(); } }
