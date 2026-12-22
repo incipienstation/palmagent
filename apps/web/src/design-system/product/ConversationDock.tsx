@@ -1,5 +1,8 @@
 import { createContext, useContext, useState, type ComponentProps, type ReactNode, type RefCallback } from "react";
+import { X } from "lucide-react";
+import { IconButton } from "@/components/ui/button";
 import { useFloatingDock } from "@/hooks/useFloatingDock";
+import type { MessageTransfer } from "@/message-retry";
 import { cn } from "@/lib/utils";
 import { spacing, typeStyle } from "../tokens/foundations";
 
@@ -19,12 +22,22 @@ export const CompactQueue = createContext(false);
 
 type DockProps = Pick<ComponentProps<"div">, "role" | "aria-label" | "onKeyDown" | "children"> & {
   floating: boolean; side?: boolean; onResize?(): void;
+  transfer?: MessageTransfer;
   feedback?: ReactNode; interaction?: ReactNode; queue?: ReactNode; context?: ReactNode; reply?: ReactNode;
 };
 
+// Keep cancellation reachable even when the queue is folded or replaced by a reply.
+function TransferStatus({ label, percent, stopLabel, stop }: MessageTransfer) {
+  return <div className="ml-auto flex min-h-9 w-fit max-w-full items-center rounded-[calc(var(--pds-touch)/2)] bg-muted pl-3 text-xs">
+    {percent === undefined ? <span role="status" className="min-w-0 py-1 wrap-anywhere">{label}</span>
+      : <span role="progressbar" aria-label="Uploading" aria-valuenow={percent} className="tabular-nums">{label}</span>}
+    <IconButton className="-my-1" aria-label={stopLabel} title={stopLabel} onMouseDown={event => event.preventDefault()} onClick={stop}><X /></IconButton>
+  </div>;
+}
+
 // Questions take priority. The usage summary and folded queue can share a
 // row. A reply temporarily replaces the queue without replacing the editor.
-export function ConversationDock({ floating, side, onResize, feedback, interaction, queue, context, reply, children, ...props }: DockProps) {
+export function ConversationDock({ floating, side, onResize, feedback, interaction, transfer, queue, context, reply, children, ...props }: DockProps) {
   const dock = useFloatingDock(floating ? "bottom" : null, onResize);
   const short = useContext(ShortConversation);
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
@@ -35,7 +48,8 @@ export function ConversationDock({ floating, side, onResize, feedback, interacti
       {interaction}
       <div className="pds-dock-tools flex min-w-0 flex-wrap items-center justify-between gap-1 empty:hidden">
         <UsageTarget value={target}>{context}</UsageTarget>
-        <CompactQueue value={short || !!interaction}>{!reply && queue}</CompactQueue>
+        {transfer && <TransferStatus {...transfer} />}
+        <CompactQueue value={short || !!interaction || !!transfer}>{!reply && queue}</CompactQueue>
       </div>
       {reply}
       <UsageSlot value={short && !side && context ? setTarget : null}>{children}</UsageSlot>

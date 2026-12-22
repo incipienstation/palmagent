@@ -121,4 +121,15 @@ test("a slow attachment send can be stopped before any retry and restores its dr
   await expect(page.getByRole("button", { name: "Stop sending", exact: true })).toHaveCount(0);
   await page.waitForTimeout(1200);
   expect(calls).toBe(1);
+
+  // Queueing the restored attachment must expose one cancellable transfer.
+  await page.getByRole("button", { name: "Send now", exact: true }).press("ArrowDown");
+  await page.getByRole("radio", { name: "Queue", exact: true }).click();
+  await page.getByRole("button", { name: "Add to queue", exact: true }).click();
+  await expect(page.getByText(/^Uploading \d+%$|^Confirming send…$/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Message queue" })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Adding to queue" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Stop sending", exact: true }).click();
+  await expect(input).toHaveValue("Keep this archive");
+  await expect(page.getByRole("button", { name: "Remove file archive.zip", exact: true })).toBeVisible();
 });
