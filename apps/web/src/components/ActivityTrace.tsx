@@ -1,4 +1,6 @@
-import { Pending, Spinner } from "@/components/ui/spinner";
+import { LoadError, Status } from "@/design-system/patterns/Feedback";
+import { useReadError } from "@/hooks/useReadError";
+import type { UseInfiniteQueryResult } from "@tanstack/react-query";
 import { traceStepTitle, type Activity, type ConversationItem, type LogItem, type TraceOperation, type TraceStep } from "@palmagent/shared";
 import { useUpdateState } from "../update-state";
 import { useTraceSteps, useTraceStepDetails, useLegacyTraceDetails } from "../hooks/useTraceDetails";
@@ -21,13 +23,13 @@ export function ActivityTrace({ activity, running: executing, waiting, sourceLog
   const steps = activity.details ? query.data?.pages.flatMap(page => page.steps) ?? [] : (activity.operations ?? []).slice(0, localCount);
   const running = executing && (activity.summary?.running ?? steps.find(step => step.state === "running")?.title);
   const label = activityLabel(activity);
+  const showingStep = open && executing && steps.some(step => step.state === "running");
   return <Trace data-activity className="mb-2">
     <ActivityRow kind="tool" open={open} onOpenChange={next => onToggle(activity, next)}
-      title={running ? `Running: ${running}` : label} summary={label}
+      title={label}
       label={running ? `${label} · Running: ${running}` : executing && waiting ? label + " · Working" : label}
-      status={running || executing && waiting ? "running" : undefined}>
-      {activity.details && query.isPending && <p role="status"><Pending>Loading activity…</Pending></p>}
-      {activity.details && query.isError && <LoadError onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch())} />}
+      status={!showingStep && (running || executing && waiting) ? "running" : undefined}>
+      {activity.details && <TraceRead query={query} label="Loading activity…" />}
       <Trace>
         {steps.map(source => {
           const step = !executing && source.state === "running" ? { ...source, state: "unknown" as const } : source;
@@ -43,24 +45,29 @@ export function ActivityTrace({ activity, running: executing, waiting, sourceLog
         })}
       </Trace>
       {!activity.details && (activity.operations?.length ?? 0) > localCount && <Button variant="outline" size="sm" onClick={() => setLocalCount(count => count + 50)}>Load more steps</Button>}
-      {query.hasNextPage && <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>{query.isFetchingNextPage && <Spinner />}Load more steps</Button>}
+      {query.hasNextPage && !query.isError && <Button variant="outline" size="sm" pending={query.isFetchingNextPage} disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>Load more steps</Button>}
       {!steps.length && !query.isPending && !query.isError && <p className="text-sm">No additional steps. Other events are available in Execution records.</p>}
     </ActivityRow>
   </Trace>;
 }
 
-function LoadError({ onRetry }: { onRetry: () => void }) {
-  return <div role="alert" className="flex flex-wrap items-center gap-2 text-sm"><span>Couldn’t load details.</span><Button variant="outline" size="sm" onClick={onRetry}>Retry</Button></div>;
+function TraceRead({ query, label }: { query: UseInfiniteQueryResult; label: string }) {
+  const error = useReadError(query);
+  if (query.isPaused) return <Status>Waiting for connection…</Status>;
+  if (error) return <LoadError className="px-0" busy={query.isFetching}
+    onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch())}>
+    Couldn’t load details.
+  </LoadError>;
+  return query.isPending ? <Status pending>{label}</Status> : null;
 }
 
 function StepDetails({ taskId, activityKey, step, revision, render }: { taskId: string; activityKey: number; step: TraceStep; revision: number; render: Props["render"] }) {
   const query = useTraceStepDetails(taskId, activityKey, step.key, revision);
   const items = new Map(query.data?.pages.flatMap(page => page.items).map(item => [item.key, item]));
   return <div className="min-w-0 text-foreground">
-    {query.isPending && <p role="status"><Pending>Loading step details…</Pending></p>}
+    <TraceRead query={query} label="Loading step details…" />
     {[...items.values()].map(row => <div key={row.key}>{render(row)}</div>)}
-    {query.isError && <LoadError onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch())} />}
-    {query.hasNextPage && <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>{query.isFetchingNextPage && <Spinner />}Load more step details</Button>}
+    {query.hasNextPage && !query.isError && <Button variant="outline" size="sm" pending={query.isFetchingNextPage} disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>Load more step details</Button>}
   </div>;
 }
 
@@ -72,10 +79,11 @@ function LocalStepDetails({ taskId, sourceLog, activity, step, render }: { taskI
   const queries = useLegacyTraceDetails(taskId, deferred);
   const loaded = new Map<number, LogItem>(queries.flatMap(query => query.data ?? []).map(item => [item.key, item]));
   return <div className="min-w-0 text-foreground">
-    {queries.some(query => query.isPending) && <p role="status"><Pending>Loading step details…</Pending></p>}
+    {queries.some(query => query.isPaused) ? <Status>Waiting for connection…</Status>
+      : queries.some(query => query.isPending) && <Status pending>Loading step details…</Status>}
     {members.filter(item => item.kind === "assistant_text" || !item.detailsDeferred || loaded.has(item.key)).map(item => <div key={item.key}>
       {render({ type: "message", key: item.key, endSeq: item.endSeq ?? item.key, revision: 0, item: loaded.get(item.key) ?? item })}
     </div>)}
-    {queries.some(query => query.isError) && <LoadError onRetry={() => { for (const query of queries) if (query.isError) void query.refetch(); }} />}
+    {queries.some(query => query.isError) && <LoadError className="px-0" busy={queries.some(query => query.isFetching)} onRetry={() => { for (const query of queries) if (query.isError) void query.refetch(); }}>Couldn’t load details.</LoadError>}
   </div>;
 }

@@ -33,6 +33,7 @@ import { RepoPicker } from "../components/RepoPicker";
 import type { DeliveryControls } from "@/design-system/product/MessageQueue";
 import { Button } from "../components/ui/button";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle, DrawerDescription } from "../components/ui/drawer";
+import { Feedback } from "@/design-system/patterns/Feedback";
 import { Alert } from "../components/ui/alert";
 import { TaskDestination } from "@/design-system/product/TaskDestination";
 
@@ -294,7 +295,18 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
       setChoice(id ?? "");
     }} />
   </TaskDestination>;
-  const notices = <>{accounts.isError && <Alert variant="destructive">Could not load accounts. <Button variant="outline" onClick={() => void accounts.refetch()}>Retry</Button></Alert>}{(error || (!pinky && reposError)) && <Alert variant="destructive">{error || reposError}{reposError && <Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry Spaces</Button>}</Alert>}{!pinky && spaceNotice && !skills.length && <Alert>{spaceNotice}</Alert>}</>;
+  const notices = pinky ? <>
+    {accounts.isError && <Alert variant="destructive">Could not load accounts. <Button variant="outline" onClick={() => void accounts.refetch()}>Retry</Button></Alert>}
+    {error && <Alert variant="destructive">{error}{reposError && <Button variant="outline" disabled={refreshing} onClick={() => void refresh().catch(() => {})}>Retry Spaces</Button>}</Alert>}
+  </> : <>
+    {accounts.isError && <Feedback state="error" className="rounded-2xl bg-background"
+      retry={{ busy: accounts.isFetching, onRetry: () => void accounts.refetch() }}>Could not load accounts.</Feedback>}
+    {(error || reposError) && <Feedback state="error" className="rounded-2xl bg-background"
+      retry={reposError ? { label: "Retry Spaces", busy: refreshing, onRetry: () => void refresh().catch(() => {}) } : undefined}>
+      {error || reposError}
+    </Feedback>}
+    {spaceNotice && !skills.length && <Feedback state="notice" className="rounded-2xl bg-background px-3 py-2">{spaceNotice}</Feedback>}
+  </>;
   const picker = <><RepoPicker open={enabled && !pinky && pickerOpen} repos={[...registered.values()]} onClose={() => setPickerOpen(false)}
     onRegistered={repo => { setPickerOpen(false); selectSpace(repo.id); }}
     onChanged={() => { void refresh().catch(cause => setError(cause instanceof Error ? cause.message : String(cause))); }} />

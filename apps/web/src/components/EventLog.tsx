@@ -44,6 +44,7 @@ import { WorkingLabel } from "./WorkingLabel";
 import { transcriptActivity } from "../transcript-activity";
 import { Feedback } from "@/design-system/patterns/Feedback";
 import { ConversationLoading } from "./ConversationLoading";
+import { HistoryFeedback } from "@/design-system/product/ConversationFeedback";
 import { ActivityTrace } from "./ActivityTrace";
 import { imagePathSource } from "../image-source";
 import { attachmentUrl, projectConversation } from "@palmagent/shared";
@@ -309,6 +310,7 @@ function RunFailureSummary({ failure, open, toggle, children }: { failure: RunFa
 }
 
 function HistoryHeader({ context }: { context?: HistoryControls }) {
+  const pinky = useContext(PinkyChatActions);
   const { initial, earlier, retryInitial, loadEarlier } = context?.history ?? {};
   const error = initial?.status === "error" ? { message: initial.message, retry: retryInitial, label: "Retry loading conversation" }
     : earlier?.status === "error" ? { message: earlier.message, retry: loadEarlier, label: "Retry loading earlier messages" } : undefined;
@@ -323,7 +325,9 @@ function HistoryHeader({ context }: { context?: HistoryControls }) {
       : "h-[calc(var(--pds-header-height)+var(--pds-space-group))]",
   )}>
     <div ref={sentinel} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px" />
-    {error ? <Feedback state="error" retry={error.retry && { busy: false, onRetry: error.retry, label: error.label }}>
+    {!pinky ? (error || paused || earlier?.status === "loading") && <div className={error ? "max-w-full" : "absolute inset-x-0 bottom-0"}>
+      <HistoryFeedback initial={initial?.status === "error"} error={error?.message} retry={error?.retry} paused={paused} />
+    </div> : error ? <Feedback state="error" retry={error.retry && { busy: false, onRetry: error.retry, label: error.label }}>
       {error.message}
     </Feedback> : paused || earlier?.status === "loading" ? <div role="status" className="absolute inset-x-0 bottom-0 h-4 text-center text-xs leading-4 text-muted-foreground">
       {paused ? "Waiting for connection…" : <Pending>Loading earlier messages…</Pending>}
@@ -731,7 +735,7 @@ function VirtualTranscript({ taskId, indexSlot, rows, running, sourceLog, liveKe
           <EventRow item={row.type === "delivery" ? row.delivery : row.item} live={row.type === "message" && row.item.key === liveKey}
             questionSubmission={row.type === "message" ? row.questionSubmission : undefined}
             expanded={row.type === "message" && toggled.has(row.item.key)} toggle={toggleRow} onImageLoad={followBottom} />
-          {row.delivery && delivery && <MessageDelivery {...delivery} message={row.delivery} />}
+          {row.delivery && delivery && <MessageDelivery {...delivery} inline={!pinky} message={row.delivery} />}
         </div>}
     </div>}
   />
@@ -750,7 +754,7 @@ function VirtualTranscript({ taskId, indexSlot, rows, running, sourceLog, liveKe
       <TooltipContent>{ko ? "맨 아래로 이동" : "Scroll to bottom"}</TooltipContent>
     </Tooltip>}
     {!positioned && <div className="pointer-events-none absolute inset-0 bg-background px-4 pt-[calc(var(--pds-header-height)+var(--pds-space-group))]" data-transcript-loading>
-      <ConversationLoading />
+      <ConversationLoading compact={!pinky} />
     </div>}
   </>;
 }
@@ -885,7 +889,8 @@ export function EventLog({ log, indexSlot, transcript, approval, activeQuestionI
     const traceIsWorking = rows.some(row => row.type === "activity" && row.activity.live);
     const pinkyProgress = pinky && activity === "output" && source.at(-1)?.type === "activity";
     const waiting = activity === "working" || pinkyProgress;
-    if ((waiting || worker) && !traceIsWorking) {
+    const preparing = !pinky && delivery?.pendingHint && delivery.messages.some(message => message.status === "sending");
+    if ((waiting || worker) && !traceIsWorking && !preparing) {
       let operation = waiting && live ? currentTool : undefined;
       if (pinky && live && waiting && !operation && !transcript) {
         // Legacy clients can still receive raw tool events instead of projected rows.
@@ -896,7 +901,7 @@ export function EventLog({ log, indexSlot, transcript, approval, activeQuestionI
       rows.push({ key: "working", seq: seq + 2, type: "working", operation: operation ?? background });
     }
     return rows;
-  }, [pinky, sendingId, sendingTime, folded, currentTool, worker, background, log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
+  }, [pinky, sendingId, sendingTime, folded, currentTool, worker, background, log, transcript, approval, activeQuestionId, live, blocked, prompt, skills, authoredText, legacyPinky, history.activity, openActivity, toggled, delivery?.messages, delivery?.pendingHint, delivery?.waitingForConnection, historyFloor, history.initial.status, history.earlier.hasMore]);
   const rows = transcriptRows;
   // Initial loading, connection waits, and errors replace only an empty
   // transcript. Keep optimistic messages; a synthetic Working row is not data.
@@ -912,7 +917,7 @@ export function EventLog({ log, indexSlot, transcript, approval, activeQuestionI
       <div role="region" aria-label="Session transcript" className="flex h-full flex-col items-center overflow-y-auto px-4 pt-(--pds-header-height)">{empty}</div> :
       <ScrollAreaPrimitive.Viewport aria-label="Session transcript" className="h-full w-full px-4 pb-(--dock-bottom) text-[13px]">
         <HistoryHeader context={{ history }} />
-        {history.initial.status === "loading" ? <ConversationLoading /> : !initialPending && <div className="mb-1.5 text-faint">
+        {history.initial.status === "loading" ? <ConversationLoading compact={!pinky} /> : !initialPending && <div className="mb-1.5 text-faint">
           {log.length ? "No messages in this view." : "No messages yet."}
         </div>}
       </ScrollAreaPrimitive.Viewport>}

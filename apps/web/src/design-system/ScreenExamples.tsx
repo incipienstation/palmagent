@@ -1,5 +1,7 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Bell, Ellipsis, Folder, Pin, ListTodo, MessagesSquare, PanelsTopLeft, Sparkles } from "lucide-react";
+import { ConversationLoading } from "@/components/ConversationLoading";
+import { HistoryFeedback } from "./product/ConversationFeedback";
 import { AppBar } from "@/components/AppShell";
 import { DesktopNavigation } from "@/components/DesktopNavigation";
 import { QuickNavigation } from "@/components/MobileNavigation";
@@ -306,6 +308,8 @@ function transcriptExample(reply: Reply, layout: boolean): MessageLink[] {
   return conversation.map((text, i) => ({ key: String(i), text, author: i % 2 ? "assistant" : "user" }));
 }
 
+const historyStates = ["Ready", "Loading", "Failed", "Offline", "Loading earlier", "Earlier failed"] as const;
+type HistoryState = typeof historyStates[number];
 const dockStates = ["Normal", "Queue", "Question and queue", "Low limit"] as const;
 type DockState = typeof dockStates[number];
 
@@ -319,7 +323,8 @@ function PreviewLog({ children, ...props }: ComponentProps<"div">) {
   </div>;
 }
 
-function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", changeDock, header }: {
+function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", changeDock, header, history = "Ready", retry }: {
+  history?: HistoryState; retry?(): void;
   dock?: DockState; changeDock?(next: DockState): void;
   side?: boolean; layout?: boolean; reply?: Reply; header?: (index: ReactNode) => ReactNode;
 }) {
@@ -331,8 +336,9 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
   const viewport = useRef<HTMLDivElement>(null);
+  const noHistory = history === "Loading" || history === "Failed" || history === "Offline";
   const rows: MessageLink[] = [
-    ...side ? [{ key: "start", text: "What would you like to check?", author: "assistant" as const }] : transcriptExample(reply, layout),
+    ...noHistory ? [] : side ? [{ key: "start", text: "What would you like to check?", author: "assistant" as const }] : transcriptExample(reply, layout),
     ...messages.map((text, i) => ({ key: "sent-" + i, author: "user" as const, text })),
   ];
   function submit(text: string) {
@@ -347,6 +353,9 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
   return <>{header?.(<MessageIndex messages={() => rows} onJump={jump} />)}
   <ConversationBody>
     <PreviewLog ref={viewport} lang={korean ? "ko" : "en"} aria-label={side ? "Side messages" : "Messages"}>
+      {history === "Loading" ? <ConversationLoading compact /> : history !== "Ready" &&
+        <HistoryFeedback initial={noHistory} paused={history === "Offline"} retry={retry}
+          error={history === "Failed" || history === "Earlier failed" ? "The server is temporarily unavailable." : undefined} />}
       {rows.map(({ key, author, text }) => <div key={key} data-row-key={key} className="flow-root">
         {key === "3" && <Activity kind="tool" title="Activity · 1 tool" open={activity} onOpenChange={expand}>
           Checked the search layout at phone and desktop widths.
@@ -375,6 +384,7 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
 const sessions = ["Search", "Layout"] as const;
 
 export function ConversationExample() {
+  const [history, setHistory] = useState<HistoryState>("Ready");
   const [dock, changeDock] = useState<DockState>("Normal");
   const [session, switchSession] = useState<typeof sessions[number]>("Search");
   const [reply, setReply] = useState<Reply>("Table and code");
@@ -386,9 +396,10 @@ export function ConversationExample() {
     show(next);
     requestAnimationFrame(() => (next ? close : trigger).current?.focus({ preventScroll: true }));
   };
-  return <Screen title="Conversation" summary="Try an attachment and a long draft with the keyboard open. Switch sessions or open side chat to compare the two editors."
+  return <Screen title="Conversation" summary="Type a draft, then change History. Retry a failed read and check that your message stays in the editor."
     keyboardPreview controls={<>
       <Choice label="Session" options={sessions} value={session} change={switchSession} />
+      <Choice label="History" options={historyStates} value={history} change={setHistory} />
       <Choice label="Reply" options={replies} value={reply} change={setReply} />
       <Choice label="Dock" options={dockStates} value={dock} change={changeDock} />
     </>}
@@ -403,7 +414,7 @@ export function ConversationExample() {
           <AppBar title="Side chat"><Button ref={session === name ? close : undefined} variant="ghost" onClick={() => toggle(false)}>Close</Button></AppBar>
           <Thread side />
         </aside>}>
-        <Thread reply={reply} dock={dock} changeDock={changeDock} layout={name === "Layout"} header={index => <AppBar title={name === "Search" ? "Review search" : "Review layout"} conversation showDesktopTitle onBack={() => { if (open) toggle(false); else showInbox(true); }}>
+        <Thread history={history} retry={() => setHistory("Ready")} reply={reply} dock={dock} changeDock={changeDock} layout={name === "Layout"} header={index => <AppBar title={name === "Search" ? "Review search" : "Review layout"} conversation showDesktopTitle onBack={() => { if (open) toggle(false); else showInbox(true); }}>
           {index}
           <IconButton ref={session === name ? trigger : undefined} aria-label="Side chat" aria-expanded={open} onClick={() => toggle(!open)}><MessagesSquare /></IconButton>
         </AppBar>} />

@@ -603,6 +603,23 @@ for writes. Keep network requests, reconciliation and retry safety with the feat
 - Use the semantic feedback colors for skeletons, tracks, measured progress
   and the error icon. Keep the explanation readable in the normal text color.
 
+### Task conversation feedback
+
+- In [Conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation),
+  reserve the skeleton for an empty first read. If older messages fail to load,
+  keep the current messages and draft in place. Retry just the failed read.
+- A pending send has one progress indicator. Once an
+  [Activity](https://pds.palmagent.dev/?path=/story/pds-product--activity) starts,
+  show progress on the collapsed group or on the running step when expanded.
+  Keep the full command in the step.
+- Put [delivery feedback](https://pds.palmagent.dev/?path=/story/pds-product--message-queue)
+  under the affected message. Offer a status check first when delivery is uncertain.
+  If sending restores a draft, keep the failure beside the editor until dismissed
+  or resolved. Use a toast for an outcome that no longer has a visible owner.
+- [Connection feedback](https://pds.palmagent.dev/?path=/story/pds-patterns--connection-feedback)
+  uses the header while offline or reconnecting. An active update or a local
+  wait for history takes precedence. Clear the notice on recovery.
+
 ### Overlay patterns
 
 - [OverlayHeader](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay-header)

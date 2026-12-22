@@ -8,7 +8,7 @@ import { useBlockNavigationGestures } from "../NavigationGestureProvider";
 import { ConversationDock } from "@/design-system/product/ConversationDock";
 import { useBackLayer } from "../hooks/useBackLayer";
 import { Button } from "./ui/button";
-import { Alert } from "./ui/alert";
+import { Feedback } from "@/design-system/patterns/Feedback";
 import { ScrollArea } from "./ui/scroll-area";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { ImageTaskContext } from "./ImagePreview";
@@ -36,6 +36,7 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
   }, []);
   useLayoutEffect(() => { if (side.open) follow(); }, [side.open, snapshot?.revision, follow]);
   const running = snapshot?.status === "running";
+  const error = side.error ?? snapshot?.error;
   const lastMessage = snapshot?.messages.at(-1);
   const streamingText = lastMessage?.role === "assistant" && !!lastMessage.text;
   const ended = snapshot?.status === "ended";
@@ -83,15 +84,18 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
               onClick={() => onAddToDraft(message.text)}><Plus data-icon="inline-start" />Add to draft</Button>
           </div>}
         </AssistantMessage>)}</ImageTaskContext.Provider>
-      {running && !streamingText && <WorkingLabel />}
+      {running && !streamingText && !error && <WorkingLabel />}
     </ScrollArea>
     <ConversationDock side floating={!!(side.open && !ended && snapshot)} onResize={follow} feedback={<>
-      {(side.error || snapshot?.error) && <Alert variant="destructive">{side.error ?? snapshot?.error}</Alert>}
+      {error && <Feedback state="error" className="rounded-2xl bg-background"
+        retry={!snapshot && !closed ? { label: "Retry connection", busy, onRetry: () => void side.restart() } : undefined}>
+        {error}
+      </Feedback>}
       {ended && <div className="flex items-center justify-between gap-2">
         <p role="status" className="text-sm text-muted-foreground">Side chat ended</p>
         <Button variant="outline" disabled={busy || closed} onClick={() => void side.restart()}>New side chat</Button>
       </div>}
-      {!snapshot && !busy && <Button variant="outline" disabled={closed} onClick={() => void side.restart()}>Retry connection</Button>}
+      {!error && !snapshot && !busy && <Button variant="outline" disabled={closed} onClick={() => void side.restart()}>Retry connection</Button>}
     </>}>
       <ComposerField aria-label="Side message composer" layout={layout} pending={busy}
         input={{

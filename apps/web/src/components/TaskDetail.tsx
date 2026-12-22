@@ -38,7 +38,9 @@ import { useRepos } from "../hooks/useRepos";
 import { useTaskStream } from "../hooks/useTaskStream";
 import { newTaskPath } from "../space-context";
 import { navigate } from "../router";
-import { AppBar, ConnPill } from "./AppShell";
+import { Feedback } from "@/design-system/patterns/Feedback";
+import { useUpdateFeedback } from "./update-feedback-context";
+import { AppBar, ConnPill, useOffline } from "./AppShell";
 import { PinkyReplyPreview, PinkyReplyHistory } from "./PinkyReplyHistory";
 import { isPinkyReminderCommand } from "../pinky-reminder-command";
 import { pinkyConversation } from "../pinky-replies";
@@ -106,13 +108,18 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     lastAttention.current = attention;
   }, [attention, taskId]);
   const {
-    reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills,
+    sendError, dismissSendError, reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills,
     edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue,
     queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status,
     running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel,
     displayedEffort, setModel, setEffort, permission, setPermission, primaryAction,
     canCancel, canArchive, startEdit, endEdit, send, choosePinkyOption, queueAction, cancel, resume, answer, approve,
-  } = useTaskComposer(taskId, task);
+  } = useTaskComposer(taskId, task, !inPinky);
+  const updating = useUpdateFeedback();
+  const offline = useOffline();
+  const historyWaiting = history.initial.status === "paused" || history.earlier.status === "paused";
+  const reconnecting = task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected";
+  const showSessionWait = reconnecting && (inPinky || !(updating || offline || historyWaiting || messageRetry));
   const compaction = useContextCompaction(task, confirmedQueue, busy || !!edit, () => setCompose(current => current.trim() === "/compact" ? "" : current));
   const compactionLabel = compaction.running
     ? activity.stopping ? "Stopping compaction" : status === "queued" ? "Waiting to compact context" : "Compacting context"
@@ -216,7 +223,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             settings={settings} description={description}
             settingsDisabled={!!(settingsReadOnly || !composeMode || busy)}
             busy={busy} />
-        </PinkyRoomHeader> : <AppBar title={heading} conn={creating ? undefined : conn} conversation showDesktopTitle={!creating}
+        </PinkyRoomHeader> : <AppBar title={heading} conn={historyWaiting || messageRetry || showSessionWait ? undefined : conn} conversation showDesktopTitle={!creating}
           subtitle={!navigation?.desktop && task && <>
             {spaceName && <><Folder className="size-3 shrink-0" /><span className="truncate">{spaceName}</span><span>·</span></>}
             <span className="shrink-0">{AGENT_NAMES[task.agent]}</span>
@@ -263,7 +270,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
       </ConfirmDialog>
 
       <ConversationBody starting={creating && !newChat.preview} notice={localOwner ? <Alert className="mx-3 my-2 w-auto">{task?.sessionControl?.error ?? (task?.sessionControl?.owner === "returning" ? "Live preview of saved messages. Keep working in your local CLI, or close it to continue here." : "This session is controlled in a local shell. Use dispatch there to preview new messages here.")}</Alert>
-        : task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected" && <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl.error && <p>{task.sessionControl.error}</p>}</Alert>}>
+        : showSessionWait && (inPinky ? <Alert className="mx-3 my-2 w-auto"><Pending>Reconnecting to your Codex session. Your draft is saved.</Pending>{task.sessionControl?.error && <p>{task.sessionControl?.error}</p>}</Alert>
+          : <div className="mx-4 my-2 text-sm text-muted-foreground">
+            <Feedback state="pending">Reconnecting to your Codex session. Your draft is saved.</Feedback>
+            {task.sessionControl?.error && <p className="wrap-anywhere">{task.sessionControl?.error}</p>}
+          </div>)}>
         <PinkyChatActions.Provider value={inPinky ? { decisions, thread: task, projects: pinkyProjects,
           choose, conversation, openReplies: !busy && !edit ? openReplies : undefined,
           reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? selectReply : undefined,
@@ -299,7 +310,13 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           feedback={<>
             {activity.label && !messageRetry && !queuePreview && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
               <p role="status" className="w-fit rounded-full bg-background px-2 py-1 text-xs text-muted-foreground"><Pending>{activity.label}</Pending></p>}
-            {compaction.error && !creating && <Alert variant="destructive" className="flex items-center gap-2">
+            {sendError && !inPinky && !creating && !edit && <div className="flex items-center rounded-2xl bg-background">
+              <Feedback state="error" className="min-w-0 flex-1">{sendError}</Feedback>
+              <IconButton aria-label="Dismiss send error" onMouseDown={event => event.preventDefault()} onClick={dismissSendError}><X /></IconButton>
+            </div>}
+            {compaction.error && !creating && !inPinky && <Feedback state="error" className="rounded-2xl bg-background"
+              retry={!compaction.unavailable ? { busy: false, onRetry: compaction.retry } : undefined}>{compaction.error}</Feedback>}
+            {compaction.error && !creating && inPinky && <Alert variant="destructive" className="flex items-center gap-2">
               <span className="min-w-0 flex-1 break-words text-sm">{compaction.error}</span>
               <Button variant="ghost" size="sm" disabled={!!compaction.unavailable} onClick={compaction.retry}>Retry</Button>
             </Alert>}
@@ -324,7 +341,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           {hasComposer && (creating ? <Composer {...newChat.composer} compact={!!inPinky} /> : <Composer
             compact={!!inPinky} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label={ko ? "메시지" : "Message"} value={edit ? editText : compose}
-            onChange={edit ? setEditText : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}
+            onChange={edit ? setEditText : sendError ? value => { dismissSendError(); setCompose(value); } : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}
             placeholder={reply && !edit ? (ko ? "답장 쓰기…" : "Write a reply…") : inPinky && !edit ? (ko ? "Pinky에게 메시지 보내기…" : "Message Pinky…") : placeholder}
             onStop={primaryAction === "stop" ? () => void stopTaskTurn(taskId, confirmedQueue?.runId) : undefined} stopping={!!activity.stopping}
             stopLabel={compaction.running ? (ko ? "컨텍스트 압축 중지" : "Stop compaction") : (ko ? "중지" : "Stop")}
