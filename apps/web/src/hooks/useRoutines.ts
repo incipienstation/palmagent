@@ -7,16 +7,17 @@ import { routinesQueryOptions } from "../client-queries";
 import { queryClient } from "../query-client";
 import { cacheSession, onCacheSessionReset } from "../query-lifecycle";
 import { createOptimisticPreference } from "../optimistic-preference";
-import { toast } from "../components/ui/toaster";
+import { useReadError } from "./useReadError";
 
 type Action = "run" | "stop" | "delete";
 const actions = new Map<string, Action>();
 const preferences = new Map<string, ReturnType<typeof createOptimisticPreference<boolean>>>();
 let creating: string | null = null;
-let error = "";
+const failures = new Map<string, string>();
+let createError = "";
 const listeners = new Set<() => void>();
-type RoutineSnapshot = { actions: Map<string, Action>; saving: Set<string>; stale: Set<string>; creating: string | null; error: string };
-let snapshot: RoutineSnapshot = { actions: new Map(actions), saving: new Set<string>(), stale: new Set<string>(), creating, error };
+type RoutineSnapshot = { actions: Map<string, Action>; saving: Set<string>; stale: Set<string>; creating: string | null; failures: Map<string, string>; createError: string };
+let snapshot: RoutineSnapshot = { actions: new Map(actions), saving: new Set<string>(), stale: new Set<string>(), creating, failures: new Map(), createError };
 
 function publish() {
   snapshot = {
@@ -24,14 +25,14 @@ function publish() {
     saving: new Set([...preferences].filter(([, preference]) => preference.get().pending).map(([id]) => id)),
     stale: new Set([...preferences].filter(([, preference]) => preference.get().stale).map(([id]) => id)),
     creating,
-    error,
+    failures: new Map(failures),
+    createError,
   };
   listeners.forEach((listener) => listener());
 }
 
-function fail(cause: unknown) {
-  error = cause instanceof Error ? cause.message : "Something went wrong.";
-  toast({ title: "Couldn't update routines", description: error, variant: "destructive" });
+function fail(id: string, cause: unknown) {
+  failures.set(id, cause instanceof Error ? cause.message : "Couldn't update this routine.");
   publish();
 }
 
@@ -55,7 +56,7 @@ function toggle(routine: Routine) {
     preference = createOptimisticPreference(routine.enabled, {
       equal: (a, b) => a === b,
       changed: publish,
-      failed: fail,
+      failed: cause => fail(routine.id, cause),
       save: async (enabled) => {
         const actual = await api.updateRoutine(routine.id, { enabled });
         if (generation === cacheSession()) writeRoutine(actual);
@@ -71,7 +72,7 @@ function toggle(routine: Routine) {
     });
     preferences.set(routine.id, preference);
   }
-  error = "";
+  failures.delete(routine.id);
   preference.set(!preference.get().value);
 }
 
@@ -79,7 +80,7 @@ async function runAction(id: string, action: Action) {
   if (actions.has(id) || preferences.get(id)?.get().pending) return;
   const generation = cacheSession();
   actions.set(id, action);
-  error = "";
+  failures.delete(id);
   publish();
   try {
     if (action === "delete") {
@@ -95,7 +96,7 @@ async function runAction(id: string, action: Action) {
       if (generation === cacheSession()) writeRoutine(actual);
     }
   } catch (cause) {
-    if (generation === cacheSession()) fail(cause);
+    if (generation === cacheSession()) fail(id, cause);
   } finally {
     if (generation === cacheSession()) {
       actions.delete(id);
@@ -112,7 +113,7 @@ async function create(input: Parameters<typeof api.createRoutine>[0]): Promise<R
   if (creating !== null) return false;
   const generation = cacheSession();
   creating = input.title || input.script?.command || input.prompt || "Routine";
-  error = "";
+  createError = "";
   publish();
   try {
     const actual = await api.createRoutine(input);
@@ -122,8 +123,8 @@ async function create(input: Parameters<typeof api.createRoutine>[0]): Promise<R
     return actual;
   } catch (cause) {
     if (generation === cacheSession()) {
-      fail(cause instanceof ApiError && cause.status < 500
-        ? cause : new Error("Creation could not be confirmed. Check Routines before retrying."));
+      createError = cause instanceof ApiError && cause.status < 500
+        ? cause.message : "Creation could not be confirmed. Check Routines before retrying.";
     }
     return false;
   } finally {
@@ -136,7 +137,8 @@ onCacheSessionReset(() => {
   preferences.clear();
   actions.clear();
   creating = null;
-  error = "";
+  failures.clear();
+  createError = "";
   publish();
 });
 
@@ -146,7 +148,6 @@ export function useRoutines() {
 
   useEffect(() => {
     if (!query.data) return;
-    error = "";
     for (const routine of query.data) preferences.get(routine.id)?.observe(routine.enabled);
     publish();
   }, [query.data, query.dataUpdatedAt]);
@@ -157,7 +158,7 @@ export function useRoutines() {
       ? { ...routine, enabled: preference.value, ...(preference.pending || preference.stale ? { nextRunAt: undefined } : {}) }
       : routine;
   }) ?? null;
-  const queryError = query.error instanceof Error ? query.error.message : query.error ? "Could not load routines." : "";
+  const queryError = useReadError(query);
 
   return {
     ...state,

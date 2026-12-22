@@ -1,3 +1,4 @@
+import { ActionFeedback } from "./patterns/Feedback";
 import { useRef, useState } from "react";
 import { RenameDialog } from "@/components/RenameDialog";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,7 @@ export function ConfirmExample() {
         if (fail && !error) { event.preventDefault(); setError(true); }
         else archive(true);
       }}>
-      {error && <p role="alert" className="text-destructive">Couldn’t archive the task. Try again.</p>}
+      <ActionFeedback pending={false} error={error && "Couldn’t archive the task. Try again."} />
     </ConfirmDialog>
     {archived && <Button variant="ghost" onClick={() => archive(false)}>Reset example</Button>}
   </Example>;

@@ -6,7 +6,7 @@ import { Pending } from "@/components/ui/spinner";
 import { useRequestScope } from "../hooks/request-scope";
 import { useBackLayer } from "../hooks/useBackLayer";
 import { registerRepo, removeRepo as removeRegisteredRepo, useRepoMutations } from "../repo-mutations";
-import { toast } from "./ui/toaster";
+import { ViewState } from "@/design-system/patterns/ViewState";
 import { readUpdateSnapshot, useUpdateState } from "../update-state";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DiscoveredRepo, FsListResponse, Repo, ValidateRepoPathResponse } from "@palmagent/shared";
@@ -125,11 +125,12 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
   const restoring = useRef(open && readUpdateSnapshot("picker:mode") !== undefined);
   const [mode, setMode] = useUpdateState<Mode>(`picker:mode`, "search");
   const [query, setQuery] = useUpdateState(`picker:query`, "");
-  const [discovered, setDiscovered] = useState<DiscoveredRepo[]>([]);
+  const [discovered, setDiscovered] = useState<DiscoveredRepo[] | null>(null);
   const [scanError, setScanError] = useState("");
   const [scanning, setScanning] = useState(false);
   const [browseTrail, setBrowseTrail] = useUpdateState<FsListResponse[]>("picker:browse-trail", []);
   const [browsing, setBrowsing] = useState(false);
+  const [browseFailure, setBrowseFailure] = useState<{ path?: string; message: string }>();
   const browseRequest = useRequestScope(open);
   const discoveryRequest = useRequestScope(open);
   const [browse, setBrowse] = useUpdateState<FsListResponse | null>("picker:browse", null);
@@ -148,10 +149,10 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
   const busy = mutations.registering.size > 0;
   const [error, setError] = useState("");
   const debounceRef = useRef<number | undefined>(undefined);
-  const backToSearch = () => { browseRequest.cancel(); setBrowsing(false); setMode("search"); setBrowseTrail([]); };
+  const backToSearch = () => { browseRequest.cancel(); setBrowsing(false); setBrowseFailure(undefined); setMode("search"); setBrowseTrail([]); };
   useBackLayer(open && mode !== "search", backToSearch, 150);
   useBackLayer(open && mode === "browse" && browseTrail.length > 0, () => {
-    browseRequest.cancel(); setBrowsing(false);
+    browseRequest.cancel(); setBrowsing(false); setBrowseFailure(undefined);
     setBrowse(browseTrail.at(-1)!);
     setBrowseTrail(browseTrail.slice(0, -1));
   }, 160);
@@ -166,7 +167,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
   // current scan rather than offering persisted results from old settings.
   useEffect(() => {
     if (!open) return;
-    setBrowsing(false); setValidating(false);
+    setBrowsing(false); setBrowseFailure(undefined); setValidating(false);
     if (!restoring.current) {
       setSelectionReady(true);
       setMode("search"); setBrowseTrail([]); setQuery(""); setPicked(null);
@@ -175,7 +176,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
     if (restoring.current && !selectionReady && manualPath.trim()) void pickPath(manualPath);
     restoring.current = false;
     setScanError("");
-    setDiscovered([]);
+    setDiscovered(null);
     void refresh(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -199,6 +200,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
+    if (!discovered) return [];
     if (!q) return discovered;
     return discovered
       .map((r) => ({ r, s: Math.min(fuzzyScore(q, r.name), fuzzyScore(q, r.path)) }))
@@ -212,6 +214,9 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
   // pickable — it registers as a plain folder (tasks run in place).
   async function pickPath(path: string) {
     window.clearTimeout(debounceRef.current);
+    browseRequest.cancel();
+    setBrowsing(false);
+    setBrowseFailure(undefined);
     setError("");
     const request = validationRequest.begin();
     setValidating(true); setSelectionReady(false);
@@ -247,6 +252,8 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
     const request = browseRequest.begin();
     const previous = mode === "browse" ? browse : null;
     setMode("browse"); setBrowsing(true);
+    if (!previous) setBrowse(null);
+    if (browseFailure?.path !== path) setBrowseFailure(undefined);
     setError("");
     try {
       const next = await browser.listDirectory(path, request.signal);
@@ -254,8 +261,9 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
       if (previous && previous.path !== next.path) setBrowseTrail(trail => [...trail, previous]);
       else if (!previous) setBrowseTrail([]);
       setBrowse(next);
+      setBrowseFailure(undefined);
     } catch (e) {
-      if (request.isCurrent()) setError(errMsg(e));
+      if (request.isCurrent()) setBrowseFailure({ path, message: errMsg(e) });
     } finally {
       if (request.isCurrent()) setBrowsing(false);
     }
@@ -269,7 +277,6 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
       if (repo) onRegistered(repo);
     } catch (e) {
       setError(errMsg(e));
-      toast({ title: "Couldn't register repository", description: errMsg(e), variant: "destructive" });
     }
   }
 
@@ -288,12 +295,12 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
     title="Add Space" closeRef={closeRef} listLabel="Folders"
     description="Connect a discovered folder, browse folders, or enter a path manually."
     leading={mode !== "search" && <BackButton aria-label="Back to Spaces" onClick={backToSearch} />}
-    actions={mode === "search" && <IconButton onClick={() => void refresh(true)} disabled={scanning} aria-label="Rescan folders">
-      <RefreshCw className={scanning ? "motion-safe:animate-spin" : undefined} />
+    actions={mode === "search" && <IconButton onClick={() => void refresh(true)} pending={scanning && !!discovered && !scanError} disabled={scanning} aria-label="Rescan folders">
+      <RefreshCw />
     </IconButton>}
     search={mode === "search" ? { label: "Search folders", placeholder: "Search folders…",
       clearLabel: "Clear folder search", value: query, onChange: setQuery } : undefined}
-    results={{ loading: scanning, loadingLabel: "Scanning folders…", error: scanError, onRetry: () => void refresh(true),
+    results={{ loaded: discovered !== null, loading: scanning, loadingLabel: "Scanning folders…", error: scanError, onRetry: () => void refresh(true),
       empty: !visible.length && !error, emptyLabel: query.trim() ? "No folders match." : "No folders found." }}
     before={<>
       {mutations.removing.size > 0 && <Feedback state="pending" className="block px-4 py-2">Removing Space…</Feedback>}
@@ -322,7 +329,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
         }} />}
     </>}
     footer={picked &&
-      <Button onClick={() => void register()} disabled={busy || validating || !selectionReady}>
+      <Button onClick={() => void register()} pending={busy} disabled={validating || !selectionReady}>
         {busy ? "Connect Space" : registeredByPath.has(picked.path) ? "Open Space" : "Connect Space"}
       </Button>
     }>
@@ -359,8 +366,9 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
       </>
     )}
 
-    {mode === "browse" && browsing && <Feedback state="pending" className="block px-4 py-2">Loading folders</Feedback>}
-    {mode === "browse" && !browsing && (
+    {mode === "browse" && <ViewState compact label="Loading folders" pending={browsing} loaded={!!browse} hasRows={!!browse}
+      refreshLabel="Opening folder" error={browseFailure?.message} retry={{ busy: browsing, onRetry: () => void openBrowse(browseFailure?.path) }} />}
+    {mode === "browse" && browse && (
       <>
         <div className="px-4 pt-2.5 pb-1 font-mono text-xs break-all text-muted-foreground">
           {tilde(browse?.path ?? "")}

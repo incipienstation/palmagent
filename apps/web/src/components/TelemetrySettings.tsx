@@ -1,3 +1,4 @@
+import { ActionFeedback } from "@/design-system/patterns/Feedback";
 import { Spinner } from "@/components/ui/spinner";
 import { useId, useState } from "react";
 import { useTelemetrySettings } from "../hooks/useTelemetrySettings";
@@ -23,6 +24,8 @@ function SharingDetails() {
 export function TelemetryDisclosure() {
   const { status, busy, error, request } = useTelemetrySettings();
   const [dismissed, setDismissed] = useState(false);
+  const [choice, setChoice] = useState<boolean>();
+  const submit = (enabled: boolean) => { setChoice(enabled); void request(enabled); };
   return <Dialog open={!!status?.available && status.pendingDisclosure && !dismissed} onOpenChange={open => { if (!open) setDismissed(true); }}>
     <DialogContent>
       <DialogHeader>
@@ -31,10 +34,10 @@ export function TelemetryDisclosure() {
           You can turn it off now or later in Settings.</DialogDescription>
       </DialogHeader>
       <DialogBody><SharingDetails /></DialogBody>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <ActionFeedback pending={busy} error={error} />
       <DialogFooter>
-        <Button variant="outline" disabled={busy} onClick={() => void request(false)}>Turn off sharing</Button>
-        <Button disabled={busy} onClick={() => void request(true)}>Continue with sharing</Button>
+        <Button variant="outline" pending={busy && choice === false} disabled={busy} onClick={() => submit(false)}>Turn off sharing</Button>
+        <Button pending={busy && choice === true} disabled={busy} onClick={() => submit(true)}>Continue with sharing</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>;
@@ -56,8 +59,7 @@ export function TelemetrySettings({ status, busy, error, request }: ReturnType<t
       {status?.pendingDisclosure && status.available &&
         <Button variant="outline" disabled={busy} onClick={() => void request(true)}>Continue with sharing</Button>}
       {status && !status.available && <p className="text-xs text-muted-foreground">Sharing is available in signed-in release installations.</p>}
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      {error && <Button variant="outline" disabled={busy} onClick={() => void request()}>Retry</Button>}
+      <ActionFeedback pending={busy} error={error} retry={{ onRetry: () => void request() }} />
     </div>
   </SettingsCard>;
 }

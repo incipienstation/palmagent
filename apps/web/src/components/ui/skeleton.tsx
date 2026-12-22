@@ -1,12 +1,15 @@
 import * as React from "react";
 
+import { usePendingIndicator } from "./spinner";
 import { cn } from "@/lib/utils";
 
-// Deterministic pulse loader. The mock harness renders LOADED state, so
-// skeletons never appear in visual snapshots — the pulse is purely runtime.
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
+  // Groups supply their own single announcement and delay.
+  const named = !!props["aria-label"];
+  const visible = usePendingIndicator(named);
   return (
-    <div data-slot="skeleton" className={cn("motion-safe:animate-pulse rounded-2xl bg-muted", className)} {...props} />
+    <div data-slot="skeleton" aria-hidden={!named || undefined} role={named ? "status" : undefined}
+      className={cn("motion-safe:animate-pulse rounded-xl bg-(--pds-feedback-skeleton)", named && !visible && "bg-transparent", className)} {...props} />
   );
 }
 

@@ -43,7 +43,8 @@ function AppInner() {
   // The single inbox stream lives for the whole app session, independent of the
   // current view, so the task list stays live everywhere (and we never open more
   // than one /api/stream). The task detail opens its own scoped stream on top.
-  const { tasks, conn, loading, refresh } = useInbox();
+  const inbox = useInbox();
+  const { tasks } = inbox;
   const { repos } = useRepos();
 
   // Per-route browser/OS title (page-first + brand suffix). Centralized here so
@@ -71,11 +72,11 @@ function AppInner() {
     : route.name === "pinky" ? <PinkyHome />
     : route.name === "task" || route.name === "new" ? <TaskDetailView pinkyThread={route.name === "task" && route.pinky} pinkyProjects={route.name === "task" && route.pinky ? tasks : undefined} key={route.name !== "task" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
     : route.name === "spaces" || route.name === "space" ? <SpacesView repoId={route.name === "space" ? route.repoId : undefined}
-        all={route.name === "spaces" && route.all} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />
-    : <InboxView sessionSearch={route.name === "inbox" && route.sessionSearch} tasks={tasks} conn={conn} loading={loading} onRefresh={refresh} />;
+        all={route.name === "spaces" && route.all} inbox={inbox} />
+    : <InboxView sessionSearch={route.name === "inbox" && route.sessionSearch} inbox={inbox} />;
   const inPinky = route.name === "pinky" || (route.name === "task" && (route.pinky || active?.origin === "pinky"));
   return <PinkyLanguageProvider active={!!inPinky}>
-    <AppNavigation route={route} active={active} loading={loading} tasks={tasks} conn={conn}>{view}<TelemetryDisclosure /></AppNavigation>
+    <AppNavigation route={route} active={active} inbox={inbox}>{view}<TelemetryDisclosure /></AppNavigation>
   </PinkyLanguageProvider>;
 }
 

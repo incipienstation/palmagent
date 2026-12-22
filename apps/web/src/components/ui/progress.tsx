@@ -7,22 +7,26 @@ import { cn } from "@/lib/utils";
 function Progress({
   className,
   value,
+  max = 100,
   ...props
-}: React.ComponentProps<typeof ProgressPrimitive.Root>) {
+}: Omit<React.ComponentProps<typeof ProgressPrimitive.Root>, "value"> & { value: number }) {
+  const total = max > 0 && Number.isFinite(max) ? max : 100;
+  const completed = Number.isFinite(value) ? Math.min(total, Math.max(0, value)) : 0;
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
-      value={value}
+      value={completed}
+      max={total}
       className={cn(
-        "relative h-2 w-full overflow-hidden rounded-2xl bg-muted",
+        "relative h-2 w-full overflow-hidden rounded-full bg-(--pds-feedback-track)",
         className,
       )}
       {...props}
     >
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
-        className={cn(motion.slide, "h-full w-full flex-1 bg-primary transition-transform motion-reduce:transition-none")}
-        style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
+        className={cn(motion.indicator, "h-full w-full rounded-full bg-(--pds-feedback-progress) transition-transform")}
+        style={{ transform: `translateX(-${100 - 100 * completed / total}%)` }}
       />
     </ProgressPrimitive.Root>
   );

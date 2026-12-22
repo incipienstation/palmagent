@@ -1,4 +1,6 @@
 // Inputs are CSS pixels at the default text scale. Emit rem so zoom and text size work together.
+export const feedbackTiming = { delay: 150, minimum: 300, transition: 160 } as const;
+
 export const foundationConfig = {
   typography: { base: 14, ratio: 1.2, reading: 16 },
   spacing: { unit: 4 },
@@ -38,6 +40,7 @@ export function generateScales(config: typeof foundationConfig) {
     "--pds-size-md": step(8),
     "--pds-size-lg": step(9),
     "--pds-touch": rem(touch.minimum),
+    "--pds-time-indicator": duration(feedbackTiming.transition),
     "--pds-time-fast": duration(140),
     "--pds-time-medium": duration(200),
     "--pds-time-slow": duration(320),

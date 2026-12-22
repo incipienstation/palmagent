@@ -1,3 +1,4 @@
+import { ActionFeedback, Feedback } from "@/design-system/patterns/Feedback";
 import { Pending } from "@/components/ui/spinner";
 import { useId } from "react";
 import { Check } from "lucide-react";
@@ -84,12 +85,12 @@ export function UpdateSettings({ active }: { active: boolean }) {
   }
 
   if (!status && !error && action !== "check") return <SettingsPanel aria-label="Updates">
-    <SettingsCard><SettingsField><p role="status" className="text-sm text-muted-foreground"><Pending>Loading update settings…</Pending></p></SettingsField></SettingsCard>
+    <SettingsCard><SettingsField><Feedback state="pending">Loading update settings…</Feedback></SettingsField></SettingsCard>
   </SettingsPanel>;
 
   return (
     <SettingsPanel aria-label="Updates">
-      {error && <Alert variant="destructive">{error}</Alert>}
+      <ActionFeedback pending={busy} error={error} />
       <SettingsGroup label="Installation">
         <SettingsCard>
           <SettingsField>
@@ -105,7 +106,7 @@ export function UpdateSettings({ active }: { active: boolean }) {
               <SettingsDetail>{settings.distribution === "standalone" ? "Standalone" : "npm"}</SettingsDetail>
             </SettingsField>
             {settings.distribution === "npm" && <div className="flex flex-col gap-2 pb-3">
-              <Button variant="outline" disabled={disabled || busy || Boolean(pending) || paused}
+              <Button variant="outline" pending={action === "migrate"} disabled={disabled || busy || Boolean(pending) || paused}
                 onClick={() => void migrate()}>Move to standalone</Button>
               <p className="text-xs text-muted-foreground">Installs the latest compatible {settings.channel === "preview" ? "Preview" : "Stable"} release. Your data and settings are kept.</p>
             </div>}
@@ -119,7 +120,7 @@ export function UpdateSettings({ active }: { active: boolean }) {
               Check again
             </Button>
           </SettingsField>
-          {canOfferInstall && <Button className="mb-3" disabled={disabled || busy}
+          {canOfferInstall && <Button className="mb-3" pending={action === "install"} disabled={disabled || busy}
             onClick={() => void install(discovery.targetVersion!)}>Update</Button>}
         </SettingsCard>
       </SettingsGroup>

@@ -19,7 +19,7 @@ import { InputGroupAddon } from "@/components/ui/input-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SendShortcutProvider } from "@/SendShortcutProvider";
 import { Choice, Example, Flag } from "./Example";
-import { LoadError, Status } from "./patterns/ViewState";
+import { LoadError, Status } from "./patterns/Feedback";
 import { SessionEntry as Entry, sessionQualifiers } from "./product/SessionEntry";
 import { TaskRow as Row } from "./product/TaskRow";
 import { ComposerField, useComposerLayout } from "./product/ComposerField";

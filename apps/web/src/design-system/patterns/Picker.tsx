@@ -2,7 +2,8 @@ import { useId, useRef, type ComponentProps, type ReactNode, type RefObject } fr
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SearchField, type SearchFieldProps } from "@/components/SearchField";
-import { Feedback } from "./Feedback";
+import { Status } from "./Feedback";
+import { ViewState } from "./ViewState";
 import { focusOption, OptionList, SelectionContext, type Selection } from "./OptionList";
 
 type PickerProps = {
@@ -43,16 +44,8 @@ export function Picker({ title, description, trigger, children, open, onOpenChan
 }
 
 type Results = {
-  loading?: boolean; loadingLabel: string; error?: string; onRetry(): void; empty: boolean; emptyLabel: string;
+  loaded?: boolean; loading?: boolean; loadingLabel: string; error?: string; onRetry(): void; empty: boolean; emptyLabel: string;
 };
-
-function SearchFeedback({ loading, loadingLabel, error, onRetry, empty, emptyLabel }: Results) {
-  if (error) return <Feedback state="error" className="my-2" retry={{ busy: !!loading, onRetry }}>{error}</Feedback>;
-  if (loading || empty) return <Feedback state={loading ? "pending" : "notice"} className="block p-2">
-    {loading ? loadingLabel : emptyLabel}
-  </Feedback>;
-  return null;
-}
 
 // Keep the sheet mounted while a folder browser or a manual editor takes over.
 // The caller owns matching and requests, including stale results during retries.
@@ -70,7 +63,9 @@ export function SearchPicker({ search, results, children, after, before, listLab
   }} header={search && <SearchField {...search} inputRef={input} controls={id}
     onNavigate={last => focusOption(document.getElementById(id), last)} />}>
     {before}
-    {search && <SearchFeedback {...results} />}
+    {search && <ViewState compact hasRows={!results.empty} filtered={!!search.value} loaded={results.loaded ?? !results.empty}
+      pending={!!results.loading} error={results.error} label={results.loadingLabel}
+      retry={{ busy: !!results.loading, onRetry: results.onRetry }} empty={<Status className="p-2">{results.emptyLabel}</Status>} />}
     {search ? <OptionList label={listLabel} id={id}>{children}</OptionList> : children}
     {after}
   </Picker>;

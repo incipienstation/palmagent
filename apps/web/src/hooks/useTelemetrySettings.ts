@@ -13,11 +13,11 @@ const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listen
 async function request(enabled?: boolean) {
   if (snapshot.busy) return;
   const generation = cacheSession();
-  publish({ busy: true, error: "" });
+  publish({ busy: true, error: enabled === undefined ? snapshot.error : "" });
   try {
     const status = enabled === undefined ? await api.telemetry.get() : await api.telemetry.change(enabled);
     if (generation === cacheSession()) {
-      publish({ status });
+      publish({ status, error: "" });
       if (!reportedThisPage && status.available && status.enabled && status.clientDeviceReporting && !hasServerVersionMismatch()) {
         reportedThisPage = true;
         void api.telemetry.reportClient(clientDevice()).catch(() => {});

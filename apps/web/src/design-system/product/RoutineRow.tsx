@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { LoadError, ListState, Status } from "@/design-system/patterns/ViewState";
+import { ActionFeedback, Status } from "@/design-system/patterns/Feedback";
+import { ViewState } from "@/design-system/patterns/ViewState";
 import { Pending } from "@/components/ui/spinner";
 import { AGENT_NAMES, routineRunReason } from "@palmagent/shared";
 import type { Routine, RoutinePreset, RoutineRun } from "@palmagent/shared";
@@ -102,6 +103,7 @@ export function RoutineSchedule({ preset, setPreset, hour, setHour, dayOfWeek, s
 export type RoutineRowProps = {
   r: Routine;
   detail?: string;
+  error?: string;
   action?: "run" | "stop" | "delete";
   saving: boolean;
   stale: boolean;
@@ -111,7 +113,7 @@ export type RoutineRowProps = {
   onDelete: () => void;
 };
 
-export function RoutineRow({ r, detail, expanded, onExpand, action, saving, stale, onToggle, onRun, onStop, onDelete, children }: RoutineRowProps & {
+export function RoutineRow({ r, detail, expanded, onExpand, action, error, saving, stale, onToggle, onRun, onStop, onDelete, children }: RoutineRowProps & {
   expanded: boolean; onExpand(value: boolean): void; children: ReactNode;
 }) {
   const busy = !!action;
@@ -162,6 +164,7 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, saving, stal
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        <ActionFeedback pending={saving || busy} error={error} />
         {(saving || stale || action === "run" || action === "stop") && (
           <p role="status" className="px-8 pb-2 text-xs text-muted-foreground">
             {stale ? "Refresh to check schedule" : <Pending>{saving ? "Saving schedule…" : action === "run" ? "Requesting run…" : "Stopping script…"}</Pending>}
@@ -186,10 +189,9 @@ export function RoutineHistory({ history, historyLoading, historyError, loadHist
   loadHistory(): void; onOpen(taskId: string): void;
 }) {
   return <div className="flex min-w-0 flex-col gap-1.5" aria-busy={historyLoading}>
-    <ListState compact hasRows={!!history?.length} loading={historyLoading} label="Loading history"
-      error={historyError && <LoadError busy={historyLoading} onRetry={() => void loadHistory()} label="Retry history" pendingLabel="Loading history…">
-        Couldn't load history. {historyError}
-      </LoadError>}
+    <ViewState compact hasRows={!!history?.length} pending={historyLoading} loaded={history !== null} label="Loading history"
+      error={historyError && "Couldn't load history. " + historyError}
+      retry={{ busy: historyLoading, onRetry: () => void loadHistory(), label: "Retry history", pendingLabel: "Loading history…" }}
       empty={history && <Status>No runs yet.</Status>} />
     {history?.map(run => {
       const status = run.status === "skipped" && routineRunReason(run) === "missed_while_down" ? "Skipped (server was down)" : RUN_LABEL[run.status];

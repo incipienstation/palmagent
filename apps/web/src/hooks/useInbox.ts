@@ -18,7 +18,9 @@ export interface Inbox {
   tasks: TaskState[];
   conn: ConnState;
   loading: boolean;
-  refresh: () => Promise<void>;
+  error: string;
+  refreshing: boolean;
+  refresh: () => Promise<boolean>;
 }
 
 let visiting: Promise<unknown> | undefined;
@@ -36,6 +38,10 @@ export function useInbox(): Inbox {
   const snapshot = useRef<TaskState[]>([]);
   const [conn, setConn] = useState<ConnState>("connecting");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const received = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const request = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     let seenSnapshot = false;
@@ -69,7 +75,9 @@ export function useInbox(): Inbox {
           const next = reconcileTasks(snapshot.current, incoming);
           snapshot.current = next;
           setTasks(next);
+          received.current = true;
           setLoading(false);
+          setError("");
           if (recoverReads) refreshReads();
           else if (!seenSnapshot) {
             refresh(clientReadKeys.routines());
@@ -98,21 +106,39 @@ export function useInbox(): Inbox {
         if (state === "open") {
           if (document.visibilityState !== "hidden") void checkPwaUpdate();
         } else if (seenSnapshot) recoverReads = true;
+        if (!received.current && state === "reconnecting") setError("Could not load tasks. Check your connection.");
         setConn(state);
       },
     );
     return () => connection.close();
   }, []);
 
-  const refresh = async () => {
+  const refresh = () => {
+    if (request.current) return request.current;
     const generation = cacheSession();
     const previous = snapshot.current;
-    const incoming = await api.listTasks();
-    if (generation !== cacheSession() || snapshot.current !== previous) return;
-    incoming.forEach(task => { observeTaskMutation(task); observeTaskActivity(task); });
-    const next = reconcileTasks(snapshot.current, incoming);
-    snapshot.current = next; setTasks(next); setLoading(false);
+    setRefreshing(true);
+    request.current = api.listTasks().then(incoming => {
+      if (generation !== cacheSession() || snapshot.current !== previous) return false;
+      incoming.forEach(task => { observeTaskMutation(task); observeTaskActivity(task); });
+      const next = reconcileTasks(snapshot.current, incoming);
+      snapshot.current = next;
+      setTasks(next);
+      received.current = true;
+      setLoading(false);
+      setError("");
+      return true;
+    }, () => {
+      if (generation === cacheSession() && snapshot.current === previous) {
+        setError(loading ? "Could not load tasks. Check your connection." : "Could not refresh tasks.");
+      }
+      return false;
+    }).finally(() => {
+      request.current = null;
+      setRefreshing(false);
+    });
+    return request.current;
   };
 
-  return { refresh, tasks: tasks.filter(task => !task.origin && !mutations.get(task.taskId)?.hidden).map(task => projectTask(task, mutations)!), conn, loading };
+  return { refresh, error, refreshing, tasks: tasks.filter(task => !task.origin && !mutations.get(task.taskId)?.hidden).map(task => projectTask(task, mutations)!), conn, loading };
 }

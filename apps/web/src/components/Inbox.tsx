@@ -1,5 +1,6 @@
 import { TaskTitleGroup } from "./TaskTitle";
-import { ListState, LoadError } from "@/design-system/patterns/ViewState";
+import { LoadError } from "@/design-system/patterns/Feedback";
+import { ViewState } from "@/design-system/patterns/ViewState";
 import { CollectionGroup, CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
@@ -15,7 +16,7 @@ import { useStoredPreference } from "../hooks/useStoredPreference";
 import { compareTasks, groupTasks, matchesTask, needsResponse } from "@/lib/task-order";
 import { taskTitle } from "@/lib/task-title";
 import { statusLabel, statusSection } from "@/lib/status";
-import type { ConnState } from "../hooks/useInbox";
+import type { Inbox } from "../hooks/useInbox";
 import { useRepos } from "../hooks/useRepos";
 
 import { goBackTo, navigate } from "../router";
@@ -162,21 +163,15 @@ function SpaceTaskGroup({ repoId, tasks, compact, preferenceKey }: { preferenceK
     </>} />;
 }
 
-export const InboxView = memo(function InboxView({
-  tasks,
-  conn,
-  loading,
-  onRefresh,
-  sessionSearch,
-  repoId,
-}: {
-  tasks: TaskState[];
-  conn: ConnState;
-  loading?: boolean;
-  onRefresh: () => Promise<void>;
-  sessionSearch?: boolean;
-  repoId?: string;
+export async function refreshCollection(inbox: Inbox, refreshSpaces: () => Promise<Repo[]>) {
+  const [tasks, spaces] = await Promise.all([inbox.refresh(), refreshSpaces().then(() => true, () => false)]);
+  return tasks && spaces;
+}
+
+export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId }: {
+  inbox: Inbox; sessionSearch?: boolean; repoId?: string;
 }) {
+  const { tasks, conn, loading } = inbox;
   const mutations = useTaskMutations();
   const archiving = [...mutations.values()].some(change => change.hidden && change.pending);
   const navigation = useAppNavigation();
@@ -279,15 +274,17 @@ export const InboxView = memo(function InboxView({
               disabled={!!repoId && (!space || reposLoading)}><Plus /></Button>
           }
         scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined}
-        onRefresh={async () => { await Promise.all([onRefresh(), refresh()]); }}>
+        onRefresh={() => refreshCollection(inbox, refresh)}>
             <div data-testid="inbox-content" className="pb-4">
-              {reposError && <LoadError busy={refreshing} className="mx-4 mt-3 w-auto" onRetry={() => void refresh().catch(() => {})}>{reposError}</LoadError>}
+              {reposError && !(repoId && navigation?.desktopSidebar) && <LoadError busy={refreshing} className="mx-4 mt-3 w-auto" onRetry={() => void refresh().catch(() => {})}>{reposError}</LoadError>}
               {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
               {!loading && (search || statusFilter !== "all" || (repoId && directory !== "all")) && <div className="flex flex-col gap-2 px-4 pt-2">
                 <TaskFilterChips {...filters} />
                 <p role="status" className="text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "task" : "tasks"} found</p>
               </div>}
-              <ListState loading={!!loading} label="Loading tasks" hasRows={!!filtered.length}
+              <ViewState pending={loading || inbox.refreshing} loaded={!loading} label="Loading tasks" hasRows={!!filtered.length}
+                filtered={!!search || directory !== "all" || statusFilter !== "all"} error={inbox.error} className="mx-2 mt-2"
+                retry={{ busy: inbox.refreshing, onRetry: () => void inbox.refresh() }}
                 empty={!missingSpace && !reposError &&
                   <EmptyState
                     icon={search ? Search : InboxIcon}

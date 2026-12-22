@@ -84,7 +84,7 @@ test("usage ignores display snapshots, keeps Retry during automatic refresh, and
 
   await sendInboxFrame(page, { type: "read-change", usage: true });
   await expect.poll(() => requests).toBe(3);
-  await expect(page.getByRole("alert")).toContainText("Couldn't load usage");
+  await expect(page.getByRole("alert")).toContainText("Couldn't refresh usage");
   await expect(page.getByRole("heading", { name: "Claude Code", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Retry usage" }).click();
   await expect.poll(() => requests).toBe(4);

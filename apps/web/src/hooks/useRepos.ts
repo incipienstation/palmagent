@@ -1,3 +1,4 @@
+import { useReadError } from "./useReadError";
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Repo } from "@palmagent/shared";
@@ -20,7 +21,7 @@ export function useRepos(): {
     if (result.error) throw result.error;
     return result.data ?? [];
   }, [query.refetch]);
-  const error = query.error instanceof Error ? query.error.message : query.error ? "Could not load Spaces." : "";
+  const error = useReadError(query);
 
   return {
     repos,

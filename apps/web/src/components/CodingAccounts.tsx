@@ -1,4 +1,6 @@
-import { LoadError, Status } from "@/design-system/patterns/ViewState";
+import { ViewState } from "@/design-system/patterns/ViewState";
+import { useReadError } from "@/hooks/useReadError";
+import { ActionFeedback } from "@/design-system/patterns/Feedback";
 import { Fragment, useId, useRef, useState } from "react";
 import { UserRound, UserRoundPlus } from "lucide-react";
 import { Separator } from "./ui/separator";
@@ -9,7 +11,6 @@ import { Input } from "./ui/input";
 import { FormField } from "./ui/field";
 import { SelectItem } from "./ui/select";
 import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
-import { Alert } from "./ui/alert";
 
 function AccountForm({ agent, account, close }: { agent: AgentKind; account?: TaskAccount; close(): void }) {
   const id = useId();
@@ -31,8 +32,8 @@ function AccountForm({ agent, account, close }: { agent: AgentKind; account?: Ta
         description={`Use the directory you signed in with on this host (${agent === "codex" ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"}).`}>
         <Input required value={directory} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={e => setDirectory(e.target.value)} />
       </FormField>}
-    {save.error && <Alert variant="destructive">{save.error.message}</Alert>}
-    <div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" disabled={save.isPending} onClick={close}>Cancel</Button><Button type="submit" disabled={save.isPending}>Save</Button></div>
+    <ActionFeedback pending={save.isPending} error={save.error?.message} />
+    <div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" disabled={save.isPending} onClick={close}>Cancel</Button><Button type="submit" pending={save.isPending}>Save</Button></div>
   </form>;
 }
 
@@ -58,16 +59,18 @@ function AccountRow({ agent, account, writable, editing, onEdit }: {
   </>;
 }
 
-function AccountError({ query }: { query: ReturnType<typeof useTaskAccounts> }) {
-  return query.error && <LoadError busy={query.isFetching} onRetry={() => void query.refetch()}>{query.error.message}</LoadError>;
+function AccountState({ query }: { query: ReturnType<typeof useTaskAccounts> }) {
+  const error = useReadError(query);
+  return <ViewState compact label="Loading accounts" pending={query.isFetching} hasRows={!!query.data} loaded={!!query.data}
+    error={error} retry={{ busy: query.isFetching, onRetry: () => void query.refetch() }} />;
 }
 
 export function CodingAccounts() {
   const query = useTaskAccounts();
   const [editing, setEditing] = useState<string>();
-  if (!query.data) return query.error ? <AccountError query={query} /> : <Status pending>Loading accounts…</Status>;
+  if (!query.data) return <AccountState query={query} />;
   const { accounts, writable } = query.data;
-  return <SettingsPanel><AccountError query={query} />{AGENT_KINDS.map(agent => {
+  return <SettingsPanel><AccountState query={query} />{AGENT_KINDS.map(agent => {
     const profiles = accounts.filter(account => account.agent === agent);
     return <SettingsGroup key={agent} label={AGENT_NAMES[agent]}><SettingsCard>
       {profiles.map((account, index) => <Fragment key={account.id}>
@@ -86,9 +89,9 @@ export function CodingAccounts() {
 export function SpaceAccounts({ repoId }: { repoId: string }) {
   const query = useTaskAccounts();
   const save = useChangeAccount();
-  if (!query.data) return query.error ? <AccountError query={query} /> : <Status pending>Loading default accounts…</Status>;
+  if (!query.data) return <AccountState query={query} />;
   const { accounts, defaults, writable } = query.data;
-  return <SettingsGroup label="Default accounts"><AccountError query={query} /><SettingsCard>{AGENT_KINDS.map((agent, index) => {
+  return <SettingsGroup label="Default accounts"><AccountState query={query} /><SettingsCard>{AGENT_KINDS.map((agent, index) => {
     const selected = defaults[repoId]?.[agent];
     return <Fragment key={agent}>
       {index > 0 && <Separator />}
@@ -99,5 +102,5 @@ export function SpaceAccounts({ repoId }: { repoId: string }) {
           <SelectItem className="wrap-anywhere" key={a.id} value={a.id} disabled={!a.enabled || !a.available}>{a.name}{!a.enabled || !a.available ? " · Unavailable" : ""}</SelectItem>)}
       </SettingsSelectRow>
     </Fragment>;
-  })}</SettingsCard>{save.error && <Alert variant="destructive">{save.error.message}</Alert>}</SettingsGroup>;
+  })}</SettingsCard><ActionFeedback pending={save.isPending} error={save.error?.message} /></SettingsGroup>;
 }

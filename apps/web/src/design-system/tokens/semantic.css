@@ -123,6 +123,12 @@
   --pds-indicator-selected: var(--pds-teal-600);
   --pds-ring-focus: var(--brand-primary);
 
+  /* Feedback and recovery */
+  --pds-feedback-skeleton: var(--pds-fill-secondary);
+  --pds-feedback-track: var(--pds-fill-secondary);
+  --pds-feedback-progress: var(--pds-fill-action);
+  --pds-feedback-error: var(--pds-text-danger);
+
   /* Existing primitive and embedded renderer contracts. */
   --background: var(--pds-fill-canvas);
   --foreground: var(--pds-text-default);

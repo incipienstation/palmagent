@@ -96,20 +96,13 @@ function AlertDialogDescription({
 
 // Callers opt into destructive styling for actions with destructive consequences.
 function AlertDialogAction({
-  className,
-  variant = "default",
-  size = "default",
-  ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Action> & Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
-  return (
-    <Button variant={variant} size={size} asChild>
-      <AlertDialogPrimitive.Action
-        data-slot="alert-dialog-action"
-        className={cn("w-full sm:w-auto", className)}
-        {...props}
-      />
-    </Button>
-  );
+  className, variant = "default", size = "default", pending, children, ...props
+}: Omit<React.ComponentProps<typeof AlertDialogPrimitive.Action>, "asChild"> &
+  Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "pending">) {
+  return <AlertDialogPrimitive.Action asChild {...props}>
+    <Button data-slot="alert-dialog-action" variant={variant} size={size} pending={pending}
+      className={cn("w-full sm:w-auto", className)}>{children}</Button>
+  </AlertDialogPrimitive.Action>;
 }
 
 function AlertDialogCancel({

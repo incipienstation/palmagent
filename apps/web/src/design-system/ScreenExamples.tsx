@@ -12,7 +12,8 @@ import { TaskTitleGroup } from "@/components/TaskTitle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TaskRow } from "./product/TaskRow";
-import { LoadError } from "./patterns/Feedback";
+import { ViewState } from "./patterns/ViewState";
+import { Status } from "./patterns/Feedback";
 import { ContextExample, sampleQueue } from "./ProductDetails";
 import { MessageQueue } from "./product/MessageQueue";
 import { QuestionCard } from "./product/Question";
@@ -153,7 +154,14 @@ export function CollectionExample() {
   if (!groups.get("Pinned")!.length) groups.delete("Pinned");
   const results = spaces.filter(space => matches(space.name));
   const label = grouped ? "Search tasks" : "Search Spaces";
-  const retry = () => fail(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const retry = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    await new Promise(resolve => setTimeout(resolve, 900));
+    setRefreshing(false);
+    fail(false);
+  };
   return <Screen title="Collection" keyboardPreview summary="Scroll a long list, pin a task or search Spaces. Try a failed refresh while reading an existing result."
     controls={<>
       <Choice label="List" options={["Tasks", "Spaces"]} value={list} change={next => { setList(next); search(""); select(""); }} />
@@ -170,7 +178,9 @@ export function CollectionExample() {
         </ToggleGroup>}
       </AppBar>} desktop={desktop} inputRef={input} label={label} clearLabel="Clear search" placeholder={label}
         value={query} onChange={search} onRefresh={async () => retry()} scrollKey={JSON.stringify(["preview", list, group, query])}>
-        {error && <LoadError busy={false} className="mx-4 my-2 w-auto" onRetry={retry}>Couldn’t refresh the list.</LoadError>}
+        <ViewState loaded pending={refreshing} hasRows={!!(grouped ? filtered.length : results.length)} filtered={!!query}
+          label="Loading" error={error ? "Couldn’t refresh the list." : undefined} className="mx-2 my-2"
+          retry={{ busy: refreshing, onRetry: () => void retry() }} noResults={<Status className="p-4">No matches</Status>} />
         {grouped ? <TaskTitleGroup tasks={filtered}>
           <div className="flex flex-col gap-1 pb-4 md:gap-3">
             {Array.from(groups, ([name, rows]) => <CollectionGroup key={name} label={name} count={rows.length}>
@@ -188,7 +198,6 @@ export function CollectionExample() {
         </TaskTitleGroup> : <div className="px-2 py-2 md:px-4">
           {results.map(space => <SpaceRow key={space.id} repo={space} onSelect={() => select(space.name)} />)}
         </div>}
-        {!(grouped ? filtered.length : results.length) && <p role="status" className="p-4 text-sm">No matches</p>}
       </CollectionScreen>
     </div>
     {current && <ConversationScreen>

@@ -3,6 +3,7 @@ import * as React from "react";
 import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 
+import { Spinner, usePendingIndicator } from "./spinner";
 import { cn } from "@/lib/utils";
 import { controlSize, elevation, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 
@@ -43,16 +44,31 @@ const buttonVariants = cva(
   },
 );
 
+// Keep the original content in the layout and the accessibility tree throughout the request.
+function ButtonContent({ pending, children }: { pending: boolean; children: React.ReactNode }) {
+  const visible = usePendingIndicator(pending);
+  return <>
+    <span className={cn("inline-flex min-w-0 items-center justify-center gap-[inherit]", visible && "opacity-0")}>{children}</span>
+    {visible && <span className="pointer-events-none absolute inset-0 grid place-items-center"><Spinner /></span>}
+  </>;
+}
+
+type ButtonProps = React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> &
+  { asChild?: boolean; pending?: boolean };
+
 // Forward the ref to preserve the anchor used by asChild menu and popover triggers.
-const Button = React.forwardRef<
-  HTMLButtonElement,
-  React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean }
->(({ className, variant = "default", size = "default", shape, asChild = false, ...props }, ref) => {
-  const Comp = asChild ? Slot.Root : "button";
-  return (
-    <Comp ref={ref} data-slot="button" data-variant={variant} data-size={size} className={cn(buttonVariants({ variant, size, shape }), className)} {...props} />
-  );
-});
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant = "default", size = "default", shape, asChild, pending, children, ...props }, ref) => {
+    const Comp = asChild ? Slot.Root : "button";
+    // A slotted trigger owns its children and disabled behavior.
+    const nativePending = asChild ? undefined : pending;
+    return <Comp ref={ref} data-slot="button" data-variant={variant} data-size={size}
+      className={cn(buttonVariants({ variant, size, shape }), nativePending !== undefined && "relative disabled:aria-busy:opacity-80", className)}
+      {...props} {...(nativePending && { "aria-busy": true, disabled: true })}>
+      {nativePending === undefined ? children : <ButtonContent pending={nativePending}>{children}</ButtonContent>}
+    </Comp>;
+  },
+);
 Button.displayName = "Button";
 
 const iconSizes = { xs: "icon-xs", sm: "icon-sm", default: "icon", lg: "icon-lg" } as const;

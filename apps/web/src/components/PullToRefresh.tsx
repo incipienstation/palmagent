@@ -14,7 +14,7 @@ const DAMP = 0.5; // resistance: finger travel → visual travel
 
 type RefreshPhase = "idle" | "pending" | "success" | "error";
 
-function useListRefresh(onRefresh: () => Promise<void>) {
+function useListRefresh(onRefresh: () => Promise<void | boolean>) {
   const [phase, setPhase] = useState<RefreshPhase>("idle");
   const active = useRef<symbol | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -29,7 +29,11 @@ function useListRefresh(onRefresh: () => Promise<void>) {
     active.current = request;
     setPhase("pending");
     try {
-      await onRefresh();
+      // A false result means the resource owns recovery, including Retry.
+      if (await onRefresh() === false) {
+        if (active.current === request) { active.current = null; setPhase("idle"); }
+        return;
+      }
     } catch {
       if (active.current === request) {
         active.current = null;
@@ -48,7 +52,7 @@ function useListRefresh(onRefresh: () => Promise<void>) {
 }
 
 export function PullToRefresh({ onRefresh, scrollKey, className, children }: {
-  onRefresh: () => Promise<void>;
+  onRefresh: () => Promise<void | boolean>;
   scrollKey?: string;
   className?: string;
   children: ReactNode;

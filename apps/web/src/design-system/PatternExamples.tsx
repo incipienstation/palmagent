@@ -16,7 +16,8 @@ import { DetailList } from "./patterns/DetailList";
 import { FloatingSearch } from "./patterns/FloatingSearch";
 import { HeaderTitle, NavigationHeader } from "./patterns/NavigationHeader";
 import { CenteredHeader, Page, PageBody } from "./patterns/Page";
-import { ListState, LoadError, Status } from "./patterns/ViewState";
+import { Status, ActionFeedback } from "./patterns/Feedback";
+import { ViewState } from "./patterns/ViewState";
 import { Text } from "./primitives/layout";
 
 const spaces = ["Design library", "Documentation", "Engineering", "Release notes", "Website"];
@@ -109,7 +110,7 @@ export function ListDetailExample() {
   </Preview>;
 }
 
-const states = ["Loading", "Empty", "No results", "Error", "Refresh failed", "Ready"] as const;
+const states = ["Loading", "Empty", "No results", "Ready", "Refreshing", "Error", "Refresh failed"] as const;
 export function ViewStateExample() {
   const [state, setState] = useState<typeof states[number]>("Refresh failed");
   const [busy, setBusy] = useState(false);
@@ -119,22 +120,49 @@ export function ViewStateExample() {
     const timer = setTimeout(() => { setBusy(false); setState("Ready"); }, 1000);
     return () => clearTimeout(timer);
   }, [busy]);
-  const hasRows = state === "Ready" || state === "Refresh failed";
+  const hasRows = state === "Ready" || state === "Refreshing" || state === "Refresh failed";
   const filtered = state === "No results";
   const title = filtered ? "No matching tasks" : "No tasks yet";
   return <Example title="View state" usage="Keep saved results available during a failed refresh. Offer a way to recover without leaving the list."
     controls={<><Choice label="State" options={states} value={state} change={value => { setBusy(false); setState(value); }} />
       <Flag label="Compact" value={compact} change={setCompact} /></>}
-    code={'<ListState label="Loading tasks" loading={pending} hasRows={!!rows.length}\n  error={failure} empty={empty} />\n{rows}'}
-    properties={{ loading: "Show placeholders only on first load.", compact: "Use one line in a sidebar or section.", error: "Show the failure and a retry action alongside cached rows.", empty: "Distinguish an empty collection from a filtered result." }}>
-    <ListState hasRows={hasRows} loading={state === "Loading"} label="Loading tasks" compact={compact}
-      error={(state === "Error" || state === "Refresh failed") &&
-        <LoadError busy={busy} pendingLabel="Retrying…" onRetry={() => setBusy(true)}>
-          {hasRows ? "Couldn’t refresh tasks. Showing saved results." : "Couldn’t load tasks."}
-        </LoadError>}
+    code={'<ViewState loaded={data !== undefined} pending={fetching}\n  label="Loading tasks" hasRows={!!rows.length} filtered={!!query}\n  error={error} retry={{ busy: fetching, onRetry }} empty={empty} />\n{rows}'}
+    properties={{ loaded: "An empty response is a valid snapshot.", pending: "Use placeholders only for the initial read.", compact: "Fit a sidebar or overlay.", retry: "Keep one recovery control beside the error while retrying.", filtered: "Offer to clear the search when no rows match." }}>
+    <ViewState hasRows={hasRows} loaded={state !== "Loading" && state !== "Error"} filtered={filtered}
+      pending={busy || state === "Loading" || state === "Refreshing"} label="Loading tasks" refreshLabel="Refreshing tasks" compact={compact}
+      errorTitle={state === "Error" ? "Couldn’t load tasks" : undefined}
+      error={state === "Error" ? "The server is temporarily unavailable." : state === "Refresh failed" ? "Couldn’t refresh tasks. Showing saved results." : undefined}
+      retry={{ busy, pendingLabel: "Retrying…", onRetry: () => setBusy(true) }}
       empty={compact ? <Status>{title}</Status> : <EmptyState icon={filtered ? Search : MessageSquare} title={title}
         action={{ label: filtered ? "Clear search" : "New task", onClick: () => setState("Ready") }} />} />
-    {hasRows && <Text>Review permissions</Text>}
+    {hasRows && <div className="divide-y">{["Review permissions", "Prepare release notes", "Check search results"].map(title =>
+      <div className="px-3 py-3 text-sm" key={title}>{title}</div>)}</div>}
+  </Example>;
+}
+
+export function ActionFeedbackExample() {
+  const [value, edit] = useState("develop");
+  const [fail, setFail] = useState(true);
+  const [state, setState] = useState<"idle" | "saving" | "failed" | "saved">("idle");
+  const pending = state === "saving";
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => {
+      setState(fail ? "failed" : "saved");
+      setFail(false);
+    }, 950);
+    return () => clearTimeout(timer);
+  }, [pending, fail]);
+  return <Example title="Action feedback" usage="Save a branch, inspect the retained draft and retry. Edit the field to clear the previous result."
+    controls={<Flag label="Fail next save" value={fail} change={setFail} />}
+    code={'<Button pending={saving} onClick={save}>Save</Button>\n<ActionFeedback pending={saving} error={error} success={saved && "Saved."} />'}
+    properties={{ pending: "Guard the action as soon as it starts.", error: "Keep the message beside the affected control.", success: "Confirm the completed change.", retry: "Supply a callback only for a safe repeat." }}>
+    <FormField variant="settings" label="Base branch" disabled={pending}
+      action={<Button variant="outline" pending={pending} disabled={!value.trim()} onClick={() => setState("saving")}>Save</Button>}>
+      <Input value={value} onChange={event => { edit(event.target.value); setState("idle"); }} />
+    </FormField>
+    <ActionFeedback pending={pending} error={state === "failed" && "Couldn’t save the branch. Your draft is still here."}
+      success={state === "saved" && "Base branch saved."} />
   </Example>;
 }
 

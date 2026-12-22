@@ -11,7 +11,10 @@ import { CodeBlock, CodeBlockContent } from "../components/ui/code-block";
 import { CodeBlockToolbar } from "../components/CodeBlockToolbar";
 import { Inline } from "./primitives/layout";
 import { Input as TextInput } from "../components/ui/input";
-import { Pending } from "../components/ui/spinner";
+import { Spinner } from "../components/ui/spinner";
+import { Skeleton } from "../components/ui/skeleton";
+import { Progress } from "../components/ui/progress";
+import { Example } from "./Example";
 import { SlidingToggleGroup, ToggleGroup as Group, ToggleGroupItem } from "../components/ui/toggle-group";
 import { Preview } from "./Preview";
 import { typeStyle } from "./tokens/foundations";
@@ -65,13 +68,31 @@ function ControlStates() {
         <Action disabled={!title.trim()} onClick={() => setAction("Saved")}>Save</Action>
         <Action variant="secondary" onClick={() => setAction("Cancelled")}>Cancel</Action>
         <Action variant="destructive" onClick={() => setAction("Removed")}>Remove</Action>
-        <Action variant="outline" disabled aria-busy><Pending>Saving</Pending></Action>
+        <Action variant="outline" pending>Save changes</Action>
       </Inline>
       <output className={typeStyle.detail}>{action}</output>
     </SettingsGroup>
   </Preview>;
 }
 
+function LoadingExample() {
+  const [count, setCount] = useState(2);
+  return <Example title="Loading" usage="Match the indicator to the work. Reserve a row while reading, keep controls stable and use measured progress for known totals."
+    code={'<Spinner />\n<Skeleton className="h-3 w-32" />\n<Progress value={completed} max={5} aria-label="Files" />'}
+    properties={{ Spinner: "Pair with an accessible action or status.", Skeleton: "Keep the outline close to the content it replaces.", Progress: "Supply a value and its total in the same units." }}>
+    <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner />Connecting…</div>
+    <div role="status" aria-label="Loading a task" className="flex items-center justify-between gap-4 py-3">
+      <Skeleton className="h-3 w-1/2" /><Skeleton className="h-3 w-12" />
+    </div>
+    <Inline wrap justify="between">
+      <span className="text-sm tabular-nums">{count} of 5 files</span>
+      <Action variant="outline" onClick={() => setCount(count === 5 ? 0 : count + 1)}>{count === 5 ? "Reset" : "Next file"}</Action>
+    </Inline>
+    <Progress value={count} max={5} aria-label="Files" />
+  </Example>;
+}
+
+export const Loading: Story = { render: () => <LoadingExample /> };
 export const States: Story = { render: () => <ControlStates /> };
 
 export const Button: Story = { name: "Button", render: () => <ActionExample /> };

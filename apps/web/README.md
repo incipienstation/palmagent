@@ -413,7 +413,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.12 catalog
+## PDS 0.13 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -542,9 +542,9 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
 - Keep selection and search state with the screen. Use `DetailList` for the
   secondary sidebar. Keep its header and footer outside the scrolling rows.
   On mobile, return to the selected row. Collapsing the sidebar keeps the rail.
-- Render `ListState` beside the rows. First load, no data and no matches have
-  different outcomes. A failed refresh keeps cached rows visible alongside a
-  `LoadError`. Disable Retry while its request is pending.
+- Render `ViewState` beside stable content. The owner supplies the snapshot,
+  filtered rows, request state and safe recovery action. Keep the list, editor,
+  focus and scroll position intact when a refresh fails.
 - Keep `FloatingSearch` mounted when the viewport changes. Use a transparent
   dock with the measured height at the edge of the scroll content.
 - Place dialog and sheet actions in their footer after the scrolling body.
@@ -573,6 +573,35 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
   shares active filters with `FilterChips`. Derive the count, visible labels
   and reset actions from the same entries. Apply changes as fields change and
   return focus to the trigger when the panel closes or a chip is cleared.
+
+### Loading, errors and recovery
+
+Use [ViewState](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state)
+for reads and [ActionFeedback](https://pds.palmagent.dev/?path=/story/pds-patterns--action-feedback)
+for writes. Keep network requests, reconciliation and retry safety with the feature.
+
+| State | What stays on screen |
+| --- | --- |
+| Initial load | Keep navigation and search usable. Render placeholders with a single accessible loading status. |
+| Empty | Offer the first action after a successful empty response. |
+| No results | Keep the filter visible and offer to clear it. |
+| Ready | Show content without a persistent status. |
+| Refreshing | Keep the last snapshot, including an empty result. A pull gesture already provides feedback. |
+| Initial error | Name the failed read. Offer a safe retry inside its page, panel or picker. |
+| Refresh error | Keep usable rows and show one local retry. Keep it visible and disabled throughout recovery. |
+
+- Use [Loading](https://pds.palmagent.dev/?path=/story/pds-components--loading)
+  to choose a skeleton, spinner or measured progress. A pending button blocks
+  activation immediately, keeps its original label and width, and reveals a
+  spinner after 150 ms. The passive refresh mark can stay visible for 300 ms.
+  Progress changes use 160 ms. Respect reduced motion and display the result
+  or failure as soon as it arrives.
+- Keep validation on the field. Preserve drafts and place a failed save beside
+  the action. Give a failure one owner, including when a sidebar collapses or
+  an overlay opens. Use a read to reconcile uncertain writes before offering
+  another action. Never repeat an unconfirmed creation automatically.
+- Use the semantic feedback colors for skeletons, tracks, measured progress
+  and the error icon. Keep the explanation readable in the normal text color.
 
 ### Overlay patterns
 

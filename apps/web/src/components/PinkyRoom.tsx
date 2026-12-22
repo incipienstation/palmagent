@@ -1,7 +1,7 @@
 import { PinkyHeader } from "@/design-system/product/PinkyHeader";
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
-import { LoadError, Status } from "@/design-system/patterns/ViewState";
+import { LoadError, Status } from "@/design-system/patterns/Feedback";
 import { Page } from "@/design-system/patterns/Page";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";

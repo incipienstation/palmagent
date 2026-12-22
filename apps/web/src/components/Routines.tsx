@@ -1,5 +1,7 @@
 import { RoutineRow, RoutineHistory, RoutineSchedule, routineTitle, scheduleLabel, type RoutineRowProps } from "@/design-system/product/RoutineRow";
-import { LoadError, ListState, Status } from "@/design-system/patterns/ViewState";
+import { ActionFeedback, LoadError, Status } from "@/design-system/patterns/Feedback";
+import { useReadError } from "@/hooks/useReadError";
+import { ViewState } from "@/design-system/patterns/ViewState";
 import { DetailScreen } from "@/design-system/screens/DetailScreen";
 import { NavigationEntry } from "./NavigationSection";
 import { duplicateLabels } from "../lib/duplicate-labels";
@@ -16,7 +18,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent }
 import type { AgentKind, Permission, RoutinePreset } from "@palmagent/shared";
 import { CalendarClock, Folder, List, Pause, SlidersHorizontal, Terminal, Plus, X } from "lucide-react";
 import { FormField } from "@/components/ui/field";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsLabel, SettingsSelectRow } from "./SettingsLayout";
@@ -24,7 +25,7 @@ import { Sheet, SheetTrigger } from "./ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ApiError, DEFAULT_OPTION, DEFAULT_PERMISSION } from "../api";
+import { DEFAULT_OPTION, DEFAULT_PERMISSION } from "../api";
 import { routineRunsQueryOptions } from "../client-queries";
 import { modelSelection, useAgentCatalog } from "../model-catalog";
 import { useDraft, clearDraft, usePersistedMapEntry } from "../hooks/useDraft";
@@ -36,10 +37,6 @@ import { AgentSettingsSheetContent, permissionLabel, selectablePermission } from
 
 // Routines: recurring agent tasks or scripts, with shared cadence and history.
 
-function errMsg(e: unknown): string {
-  return e instanceof ApiError || e instanceof Error ? e.message : String(e);
-}
-
 function RoutineListItem({ initiallyExpanded, ...props }: RoutineRowProps & { initiallyExpanded: boolean }) {
   const { r } = props;
   const [showHistory, setShowHistory] = useState(initiallyExpanded);
@@ -47,12 +44,7 @@ function RoutineListItem({ initiallyExpanded, ...props }: RoutineRowProps & { in
   const historyQuery = useQuery({ ...routineRunsQueryOptions(r.id, runKind), enabled: showHistory });
   const history = historyQuery.data ?? null;
   const historyLoading = historyQuery.isFetching;
-  const [lastHistoryError, setLastHistoryError] = useState("");
-  useEffect(() => {
-    if (historyQuery.error) setLastHistoryError(errMsg(historyQuery.error));
-    else if (historyQuery.isSuccess && !historyQuery.isFetching) setLastHistoryError("");
-  }, [historyQuery.error, historyQuery.isSuccess, historyQuery.isFetching]);
-  const historyError = historyQuery.error ? errMsg(historyQuery.error) : historyLoading ? lastHistoryError : "";
+  const historyError = useReadError(historyQuery);
   const loadHistory = () => historyQuery.refetch();
   return <RoutineRow {...props} expanded={showHistory} onExpand={setShowHistory}>
     <RoutineHistory history={history} historyLoading={historyLoading} historyError={historyError}
@@ -61,7 +53,7 @@ function RoutineListItem({ initiallyExpanded, ...props }: RoutineRowProps & { in
 }
 
 export function RoutinesView() {
-  const { routines, actions, saving, stale, creating, error: mutationError, readError, refreshing, refresh, toggle, run, stop, remove, create: createRoutine } = useRoutines();
+  const { routines, actions, saving, stale, creating, createError, failures, readError, refreshing, refresh, toggle, run, stop, remove, create: createRoutine } = useRoutines();
   const { repos, loading: reposLoading, loaded: reposLoaded, error: repoError, refreshing: reposRefreshing, refresh: refreshRepos } = useRepos();
   const repoList = useMemo(() => [...repos.values()], [repos]);
   const [error, setError] = useState("");
@@ -124,6 +116,7 @@ export function RoutinesView() {
   async function create(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
+    setError("");
     if (!repoId) return setError("Add a Space before creating a routine.");
     if (kind === "agent" && !prompt.trim()) return setError("Enter a prompt.");
     if (kind === "script" && !command.trim()) return setError("Enter a script command.");
@@ -164,6 +157,7 @@ export function RoutinesView() {
   return (
     <DetailScreen navigation={<NavigationPanel>
         <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()} start={<List />}>All routines</NavigationEntry>
+        {loading && !readError && <ViewState compact pending loaded={false} hasRows={false} label="Loading routines" />}
         {ordered.map(r => <NavigationEntry key={r.id} current={!showForm && selected === r} disabled={busy}
           description={details.get(r.id)} title={routineTitle(r)}
           start={r.kind === "script" ? <Terminal /> : <CalendarClock />}
@@ -179,18 +173,19 @@ export function RoutinesView() {
           {showForm ? <><X data-icon="inline-start" />Close</> : <><Plus data-icon="inline-start" />New routine</>}
         </Button>
       </AppBar>} viewportProps={{ ref: viewport }}>
-        {(error || mutationError) && <Alert variant="destructive">{error || mutationError}</Alert>}
         {repoError && <LoadError label="Retry Spaces" busy={reposRefreshing} onRetry={() => void refreshRepos().catch(() => {})}>{repoError}</LoadError>}
         {[...actions].some(([, action]) => action === "delete") && <Status pending>Deleting routine…</Status>}
-        <ListState hasRows={!!routines?.length || showForm} loading={loading} label="Loading routines"
-          error={readError && <LoadError label="Retry routines" busy={refreshing} onRetry={() => void refresh()}>{readError}</LoadError>}
+        <ViewState hasRows={!!routines?.length || showForm} loaded={routines !== null || showForm}
+          pending={refreshing && !showForm} label="Loading routines" refreshLabel="Refreshing routines"
+          error={readError} errorTitle={routines === null ? "Couldn’t load routines" : undefined}
+          retry={{ label: "Retry routines", busy: refreshing, onRetry: () => void refresh() }}
           empty={routines && <EmptyState icon={CalendarClock} title="No routines yet"
             subtitle="Schedule an agent task or a script to run on your cadence." />} />
 
         {!!routines?.length && <SettingsCard className={showForm ? "hidden" : undefined}><ul aria-label="Routines" className="divide-y divide-border">
           {(selected ? [selected] : ordered).map(r => (
             <RoutineListItem key={selected ? "selected:" + r.id : r.id} r={r} detail={details.get(r.id)} initiallyExpanded={!!selected}
-              action={actions.get(r.id)} saving={saving.has(r.id)} stale={stale.has(r.id)}
+              action={actions.get(r.id)} error={failures.get(r.id)} saving={saving.has(r.id)} stale={stale.has(r.id)}
               onToggle={() => toggle(r)}
               onRun={() => void run(r.id)}
               onStop={() => void stop(r.id)}
@@ -257,9 +252,8 @@ export function RoutinesView() {
                   dayOfWeek={dayOfWeek} setDayOfWeek={setDayOfWeek} cron={cron} setCron={setCron} />
               </SettingsGroup>
 
-              <Button type="submit" className="w-full" disabled={busy || !repoId}>
-                {busy ? <Pending>Creating routine…</Pending> : "Create routine"}
-              </Button>
+              <ActionFeedback pending={busy} error={error || createError} />
+              <Button type="submit" className="w-full" pending={busy} disabled={!repoId}>Create routine</Button>
             </fieldset>
           </form>
         )}
