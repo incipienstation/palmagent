@@ -40,6 +40,6 @@ images. This choice covers general files sent to local execution hosts.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1121](https://github.com/incipienstation/palmagent/pull/1121)
 - Tests: [Execution recovery](../../apps/server/tests/integration/execution.test.ts), [Task attachment lifetime](../../apps/server/tests/integration/attachments.test.ts)
 - Discussion and other evidence:
