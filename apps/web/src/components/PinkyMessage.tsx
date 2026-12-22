@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Copy, CornerDownRight, Ellipsis, Reply, TextSelect } from "lucide-react";
 import type { PinkyReplyTarget } from "@palmagent/shared";
 import { useLongPress } from "../hooks/useLongPress";
@@ -18,29 +18,72 @@ const isMessage = (target: EventTarget, bubble: HTMLElement) =>
   target instanceof Element && bubble.contains(target) && !target.closest(interactive);
 const bubbleStyle = "min-w-0 rounded-3xl [&_[data-slot=message]]:mb-0 [&_[data-slot=bubble]]:max-w-full";
 
-// Keep the selected bubble visible through the scrim, even when the keyboard resizes the room.
-function MessageBackdrop({ bubble }: { bubble: HTMLElement }) {
+const slide = "motion-safe:transition-transform motion-safe:duration-150";
+const menuGap = 8;
+const menuPadding = 12;
+
+// Measure the stationary slot, never the animated bubble. The transcript's scroll
+// padding tracks the floating header and composer, including a wrapped draft.
+function messagePlacement(slot: HTMLElement, actions: HTMLElement) {
+  const box = slot.getBoundingClientRect();
+  const viewport = slot.closest("[data-transcript-viewport]");
+  const bounds = viewport?.getBoundingClientRect();
+  const style = viewport && getComputedStyle(viewport);
+  const screenTop = window.visualViewport?.offsetTop ?? 0;
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  const top = (bounds?.top ?? screenTop) + (parseFloat(style?.scrollPaddingTop ?? "") || 0);
+  const bottom = (bounds?.bottom ?? screenTop + height) - (parseFloat(style?.scrollPaddingBottom ?? "") || 0);
+
+  // Stop at the nearer edge for long answers. Keep the current passage when both ends are clipped.
+  let y = box.top;
+  if (box.top < top && box.bottom < bottom) y = Math.min(top + 8, bottom - box.height);
+  if (box.bottom > bottom && box.top > top) y = Math.max(bottom - box.height, top);
+
+  // The portalled menu can use the space over the docks. Only make extra room
+  // if neither side fits, preferring the shorter trip when either move works.
+  const space = Math.min(height / 2, actions.scrollHeight + actions.offsetHeight - actions.clientHeight + menuGap + menuPadding);
+  const above = screenTop + space;
+  const below = screenTop + height - space;
+  if (y < above && y + box.height > below) {
+    const up = below - box.height;
+    if (up >= top && (above + box.height > bottom || y - up <= above - y)) y = up;
+    else if (above + box.height <= bottom) y = above;
+  }
+  const anchor = y < above && y + box.height > below
+    ? new DOMRect(box.x, above, box.width, below - above)
+    : new DOMRect(box.x, y, box.width, box.height);
+  return { box, shift: y - box.top, top, bottom, anchor };
+}
+
+function MessageBackdrop({ slot, actions }: { slot: HTMLElement; actions: RefObject<HTMLDivElement | null> }) {
   const cutout = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const viewport = bubble.closest("[data-transcript-root]");
+    const viewport = slot.closest("[data-transcript-viewport]");
     const position = () => {
-      const box = bubble.getBoundingClientRect();
-      const visible = viewport?.getBoundingClientRect();
-      const top = Math.max(box.top, visible?.top ?? 0);
-      const bottom = Math.min(box.bottom, visible?.bottom ?? window.innerHeight);
-      if (cutout.current) Object.assign(cutout.current.style, {
-        top: top + "px", left: box.left + "px", width: box.width + "px", height: Math.max(0, bottom - top) + "px",
+      if (!actions.current || !cutout.current) return;
+      const { box, shift, top, bottom } = messagePlacement(slot, actions.current);
+      const start = Math.max(box.top, top - shift);
+      const end = Math.min(box.bottom, bottom - shift);
+      const translate = shift ? `0 ${shift}px` : "none";
+      slot.style.setProperty("--message-slide", translate);
+      Object.assign(cutout.current.style, {
+        top: start + "px", left: box.left + "px", width: box.width + "px", height: Math.max(0, end - start) + "px",
+        translate,
       });
     };
     position();
     const observer = new ResizeObserver(position);
-    observer.observe(bubble);
+    observer.observe(slot);
     if (viewport) observer.observe(viewport);
     window.addEventListener("scroll", position, true);
-    return () => { observer.disconnect(); window.removeEventListener("scroll", position, true); };
-  }, [bubble]);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", position, true);
+      slot.style.removeProperty("--message-slide");
+    };
+  }, [slot, actions]);
   return createPortal(<div aria-hidden className="fixed inset-0 z-(--pds-layer-scrim) touch-none overflow-hidden">
-    <div ref={cutout} className="absolute rounded-3xl shadow-[0_0_0_150vmax_rgb(0_0_0/45%)]" />
+    <div ref={cutout} className={cn("absolute rounded-3xl shadow-[0_0_0_150vmax_rgb(0_0_0/45%)]", slide)} />
   </div>, document.body);
 }
 
@@ -52,21 +95,21 @@ function PinkyBubble({ target, text, self, children }: {
   const [menu, setMenu] = useState<"hold" | "trigger" | null>(null);
   const open = !!menu && !!chat?.reply;
   const [selecting, setSelecting] = useState(false);
-  const bubble = useRef<HTMLDivElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const transferFocus = useRef(false);
   const label = ko ? "메시지 메뉴" : "Message actions";
   const press = useLongPress(() => setMenu("hold"), undefined, !chat?.reply);
   const swipe = useSwipeToReply(target.key, chat?.reply && !open && !selecting ? () => chat.reply?.(target) : undefined);
   const { feedback } = swipe;
-  // An answer can be taller than the screen. Keep enough space for the action list on either side.
-  const anchor = useRef({ getBoundingClientRect() {
-    const box = bubble.current?.getBoundingClientRect();
-    if (!box) return new DOMRect();
-    const space = Math.min(180, window.innerHeight / 2);
-    if (box.top >= space || box.bottom <= window.innerHeight - space) return box;
-    return new DOMRect(box.x, space, box.width, window.innerHeight - 2 * space);
-  } });
+  // Anchor to the destination so the menu never flips sides mid-slide.
+  const actions = useRef<HTMLDivElement>(null);
+  const anchor = useRef({
+    get contextElement() { return slot.current ?? undefined; },
+    getBoundingClientRect() {
+      return slot.current && actions.current ? messagePlacement(slot.current, actions.current).anchor : new DOMRect();
+    },
+  });
   useLayoutEffect(() => { if (!chat?.reply) setMenu(null); }, [!!chat?.reply]);
   async function copy() {
     setMenu(null);
@@ -80,42 +123,45 @@ function PinkyBubble({ target, text, self, children }: {
   }
   return <Popover open={open} onOpenChange={value => setMenu(value ? "trigger" : null)}>
     <PopoverAnchor virtualRef={anchor} />
-    <div ref={bubble} style={feedback ? { transform: `translateX(${feedback.offset}px)` } : undefined}
-      className={cn(bubbleStyle, "relative", chat?.reply && "[touch-action:pan-y_pinch-zoom]",
-        !feedback && "motion-safe:transition-transform motion-safe:duration-150", !self && "bg-muted px-4 py-2.5",
-        chat?.reply && text && "[@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none]",
-        open && "ring-2 ring-primary/40")}
-      onPointerDown={event => {
-        if (!chat?.reply || !isMessage(event.target, event.currentTarget)) return;
-        press.handlers.onPointerDown(event);
-        swipe.down(event);
-      }}
-      onPointerMove={event => { press.handlers.onPointerMove(event); swipe.move(event); }}
-      onPointerUp={event => { press.handlers.onPointerUp(); swipe.up(event); }}
-      onPointerCancel={() => { press.handlers.onPointerCancel(); swipe.cancel(); }}
-      onPointerLeave={press.handlers.onPointerLeave}
-      onLostPointerCapture={swipe.cancel}
-      onContextMenu={event => {
-        if (!chat?.reply || !isMessage(event.target, event.currentTarget) || window.getSelection()?.toString()) return;
-        if (event.button === 2) { event.preventDefault(); setMenu("trigger"); }
-        else press.handlers.onContextMenu(event);
-      }}>
-      {feedback && <CornerDownRight aria-hidden
-        className={cn("pointer-events-none absolute -left-7 size-5 -translate-y-1/2",
-          feedback.ready ? "text-primary" : "scale-90 text-muted-foreground")}
-        style={{ top: feedback.arrowY, opacity: Math.min(1, feedback.offset / 32) }} />}
-      {children}
+    <div ref={slot} className="min-w-0" data-pinky-selected={open || undefined}>
+      <div style={feedback ? { transform: `translateX(${feedback.offset}px)` } : undefined}
+        className={cn(bubbleStyle, "relative", chat?.reply && "[touch-action:pan-y_pinch-zoom]",
+          !feedback && slide, !self && "bg-muted px-4 py-2.5",
+          chat?.reply && text && "[@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none]",
+          open && "z-10 ring-2 ring-primary/40 [translate:var(--message-slide)]", open && self && "bg-background")}
+        onPointerDown={event => {
+          if (!chat?.reply || !isMessage(event.target, event.currentTarget)) return;
+          press.handlers.onPointerDown(event);
+          swipe.down(event);
+        }}
+        onPointerMove={event => { press.handlers.onPointerMove(event); swipe.move(event); }}
+        onPointerUp={event => { press.handlers.onPointerUp(); swipe.up(event); }}
+        onPointerCancel={() => { press.handlers.onPointerCancel(); swipe.cancel(); }}
+        onPointerLeave={press.handlers.onPointerLeave}
+        onLostPointerCapture={swipe.cancel}
+        onContextMenu={event => {
+          if (!chat?.reply || !isMessage(event.target, event.currentTarget) || window.getSelection()?.toString()) return;
+          const touch = event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch";
+          if (event.button === 2 && !touch) { event.preventDefault(); setMenu("trigger"); }
+          else press.handlers.onContextMenu(event);
+        }}>
+        {feedback && <CornerDownRight aria-hidden
+          className={cn("pointer-events-none absolute -left-7 size-5 -translate-y-1/2",
+            feedback.ready ? "text-primary" : "scale-90 text-muted-foreground")}
+          style={{ top: feedback.arrowY, opacity: Math.min(1, feedback.offset / 32) }} />}
+        {children}
+      </div>
     </div>
-    {open && bubble.current && <MessageBackdrop bubble={bubble.current} />}
+    {open && slot.current && <MessageBackdrop slot={slot.current} actions={actions} />}
     {chat?.reply && <PopoverTrigger asChild>
       <IconButton ref={trigger} aria-label={`${label}: ${target.text.slice(0, 80)}`} title={label}
         className="pointer-events-none text-muted-foreground opacity-0 group-hover/reply:pointer-events-auto group-hover/reply:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100">
         <Ellipsis />
       </IconButton>
     </PopoverTrigger>}
-    {open && <PopoverContent align={self ? "end" : "start"} sideOffset={8} collisionPadding={12} aria-label={label} className="max-h-[var(--radix-popover-content-available-height)] w-48 gap-0 overflow-y-auto rounded-3xl border p-1.5 shadow-xl"
+    {open && <PopoverContent ref={actions} align={self ? "end" : "start"} sideOffset={menuGap} collisionPadding={menuPadding} aria-label={label} className="max-h-[var(--radix-popover-content-available-height)] w-48 gap-0 overflow-y-auto rounded-3xl border p-1.5 shadow-xl"
       onOpenAutoFocus={event => { transferFocus.current = false; if (menu === "hold") press.onOpenAutoFocus(event); }}
-      onCloseAutoFocus={event => { if (transferFocus.current) event.preventDefault(); }}>
+      onCloseAutoFocus={event => { if (transferFocus.current || menu === "hold") event.preventDefault(); }}>
       <Button variant="ghost" size="navigation" onClick={() => {
         transferFocus.current = true;
         setMenu(null);
