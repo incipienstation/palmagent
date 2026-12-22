@@ -743,6 +743,9 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   [New task](https://pds.palmagent.dev/?path=/story/pds-screens--new-task).
 - Let `ConversationDock` order feedback, questions, queued messages, context
   and the editor. A reply replaces the queue until dismissed or sent.
+  During an upload or retry, use one transfer control beside the usage summary.
+  Keep its stop action reachable even when the queue is folded. Show the
+  pending message only once, and keep previously queued messages available.
   In panes shorter than 32rem or while a question is open, multiple queued
   messages start folded. Respect the user's choice to expand them.
   When a draft has an attachment, keep the preview removable and leave
