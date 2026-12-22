@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 import type { InputAttachment } from "@palmagent/shared";
 import { onCacheSessionReset } from "./query-lifecycle";
 
-type Waiting = { label: string; stopLabel: string; stop: () => void };
-const waiting = new Map<string, Waiting>();
+export type MessageTransfer = { label: string; percent?: number; stopLabel: string; stop: () => void };
+const waiting = new Map<string, MessageTransfer>();
 const active = new Map<string, AbortController>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(listener => listener());
@@ -64,7 +64,7 @@ export async function retryMessage<T>(scope: string, send: (signal: AbortSignal,
         if (signal.aborted) return;
         const label = percent === 100 ? "Confirming send…" : `Uploading ${percent}%`;
         if (waiting.get(scope)?.label === label) return;
-        waiting.set(scope, { label, stopLabel: "Stop sending", stop });
+        waiting.set(scope, { label, percent: percent < 100 ? percent : undefined, stopLabel: "Stop sending", stop });
         emit();
       };
       try { return await abortable(send(signal, progress), signal); }

@@ -20,7 +20,6 @@ import { ConversationDock, ConversationWelcome } from "@/design-system/product/C
 import { SendControl } from "./SendControl";
 import { MessageQueue as QueuePanel } from "@/design-system/product/MessageQueue";
 import { useUpdateState } from "../update-state";
-import { MessageRetryStatus } from "./MessageRetryStatus";
 import type { DeliveryControls } from "@/design-system/product/MessageQueue";
 import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -146,6 +145,11 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const branches = conversation?.branches;
   const choose = !busy && !edit && !running && composeMode ? choosePinkyOption : undefined;
   const activeReply = inPinky && !edit ? reply : null;
+  // A transfer represents the same submission as its optimistic queue row.
+  // Receipts and other messages remain visible while the upload is in flight.
+  const queuePreview = !activeReply && activity.preview && displayedQueue?.messages.find(m => m.id === activity.preview?.id);
+  const visibleQueue = messageRetry && queuePreview && activity.preview?.submission && displayedQueue
+    ? { ...displayedQueue, messages: displayedQueue.messages.filter(m => m !== queuePreview) } : displayedQueue;
   const [viewing, setViewing] = useState<PinkyReplyTarget | null>(null);
   const branch = viewing ? branches?.get(viewing.key) : undefined;
   const historyTrigger = useRef<HTMLElement | null>(null);
@@ -291,9 +295,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
               selectReply(null);
             }
           } : undefined}
+          transfer={messageRetry}
           feedback={<>
-            <MessageRetryStatus scope={creating ? "dispatch" : taskId} />
-            {activity.label && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
+            {activity.label && !messageRetry && !queuePreview && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
               <p role="status" className="w-fit rounded-full bg-background px-2 py-1 text-xs text-muted-foreground"><Pending>{activity.label}</Pending></p>}
             {compaction.error && !creating && <Alert variant="destructive" className="flex items-center gap-2">
               <span className="min-w-0 flex-1 break-words text-sm">{compaction.error}</span>
@@ -310,7 +314,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
               onSubmit={(answers, skip) => answer({ requestId: task.pendingInput!.requestId, answers }, !!skip)}
             />
           )}
-          queue={displayedQueue && <QueuePanel queue={displayedQueue} pending={activity.preview} disabled={busy || localOwner || !!edit} resumeDisabled={resumeDisabled}
+          queue={visibleQueue && <QueuePanel queue={visibleQueue} pending={activity.preview} disabled={busy || localOwner || !!edit} resumeDisabled={resumeDisabled}
             onEdit={m => void startEdit(m)}
             onSend={m => void queueAction(m, "send")}
             onDelete={m => void queueAction(m, "delete")}

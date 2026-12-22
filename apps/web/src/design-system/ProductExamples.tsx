@@ -217,15 +217,21 @@ const queued: PendingMessage = { id: "review", version: 1, mode: "queue", text: 
 
 export function DockExample() {
   const [draft, change] = useState("");
-  const [error, setError] = useState(false);
+  const [phase, setPhase] = useState<"None" | "Uploading" | "Confirming" | "Retrying" | "Failed">("None");
+  const transfer = phase === "None" || phase === "Failed" ? undefined : {
+    label: { Uploading: "Uploading 16%", Confirming: "Confirming send…", Retrying: "Waiting for update…" }[phase],
+    percent: phase === "Uploading" ? 16 : undefined,
+    stopLabel: phase === "Retrying" ? "Stop retrying" : "Stop sending",
+    stop: () => setPhase("None"),
+  };
   const [question, ask] = useState(false);
-  const [messages, setMessages] = useState([queued]);
+  const [messages, setMessages] = useState<PendingMessage[]>([]);
   const remove = (message: PendingMessage) => setMessages(items => items.filter(item => item.id !== message.id));
   const [replying, reply] = useState(false);
   const [result, setResult] = useState("");
   return <Example title="Conversation dock" usage="A question takes priority over the queue. A reply temporarily replaces the queue and keeps your draft."
     controls={<>
-      <Flag label="Retry notice" value={error} change={setError} />
+      <Choice label="Transfer" options={["None", "Uploading", "Confirming", "Retrying", "Failed"]} value={phase} change={setPhase} />
       <Flag label="Question" value={question} change={ask} />
       <Flag label="Queued message" value={messages.length > 0} change={on => setMessages(on ? [queued] : [])} />
       {messages.length > 0 && <Flag label="Multiple messages" value={messages.length > 1} change={on => setMessages(on
@@ -233,20 +239,20 @@ export function DockExample() {
         : messages.slice(0, 1))} />}
       <Flag label="Pinky reply" value={replying} change={reply} />
     </>}
-    code={'<ConversationDock floating={!question} feedback={notice}\n  interaction={question} queue={queue} context={usage} reply={reply}>\n  {composer}\n</ConversationDock>'}
-    properties={{ floating: "Measure the bottom inset for a live conversation.", feedback: "Surface failures and delivery status.", interaction: "Keep a blocking question above the queue.", context: "Show the destination or session usage. On short screens the usage control fits into the editor toolbar.", reply: "Temporarily replace the queue with the reply target." }}>
+    code={'<ConversationDock floating={!question} feedback={notice} transfer={transfer}\n  interaction={question} queue={queue} context={usage} reply={reply}>\n  {composer}\n</ConversationDock>'}
+    properties={{ floating: "Measure the bottom inset for a live conversation.", feedback: "Surface failures.", transfer: "Show one cancellable upload or retry. Keep its temporary message out of the queue until the transfer settles.", interaction: "Keep a blocking question above the queue.", context: "Show the destination or session usage. On short screens the usage control fits into the editor toolbar.", reply: "Temporarily replace the queue with the reply target." }}>
     <div className="-mx-3 flex min-w-0 flex-col">
       <div className="px-3 pb-[calc(1rem+var(--dock-bottom,0px))]">
         <Message author="assistant">Which screens should we review?</Message>
         {result && <Status>{result}</Status>}
       </div>
-      <Dock floating={!question}
-        feedback={error && <LoadError busy={false} onRetry={() => setError(false)}>Couldn’t send the last message.</LoadError>}
+      <Dock floating={!question} transfer={transfer}
+        feedback={phase === "Failed" && <LoadError busy={false} onRetry={() => setPhase("Uploading")}>Couldn’t send the last message.</LoadError>}
         interaction={question && <QuestionCard docked checkpointKey="preview" busy={false}
           questions={[{ question: "Choose a screen", options: [{ label: "Tasks" }, { label: "Spaces" }] }]}
           onSubmit={(answers, skip) => { ask(false); setResult(skip ? "Skipped" : answers[0].selected.join(", ")); }} />}
         queue={<MessageQueue queue={{ messages, runId: null, paused: false, revision: 1 }}
-          disabled={false} resumeDisabled={false} onResume={() => {}}
+          disabled={!!transfer} resumeDisabled={false} onResume={() => {}}
           onDelete={remove} onSend={message => { remove(message); setResult(message.text); }}
           onEdit={message => { remove(message); change([draft, message.text].filter(Boolean).join("\n")); }} />}
         context={!replying && <ContextExample />}
@@ -254,7 +260,7 @@ export function DockExample() {
           <span className="min-w-0 flex-1 truncate text-sm">Which screens should we review?</span>
           <IconButton aria-label="Cancel reply" onClick={() => reply(false)}><X /></IconButton>
         </div>}>
-        <PreviewComposer mode={replying ? "Pinky" : "Task"} draft={draft} change={change}
+        <PreviewComposer mode={replying ? "Pinky" : "Task"} draft={draft} change={change} blocked={!!transfer}
           send={text => { setResult(text); reply(false); }} />
       </Dock>
     </div>
