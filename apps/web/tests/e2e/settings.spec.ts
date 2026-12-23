@@ -80,11 +80,15 @@ test("mobile settings scroll, preserve preferences, and keep sign-out cancellabl
   await add.click();
   const name = page.getByRole("textbox", { name: "Account name" });
   await name.fill("Design team");
+  const directory = page.getByRole("textbox", { name: "Login profile directory" });
+  await directory.fill("/projects/design");
   await page.goBack();
   await expect(page.getByRole("alertdialog", { name: "Discard changes?" })).toBeVisible();
   await page.goBack();
-  await expect(name).toBeFocused();
+  await expect(directory).toBeFocused();
+  await expect(directory).toHaveValue("/projects/design");
   await expect(name).toHaveValue("Design team");
+  await directory.clear();
   await name.clear();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(add).toBeFocused();

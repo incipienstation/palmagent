@@ -60,7 +60,7 @@ export function DiscardExample() {
   const dirty = draft !== null && draft.trim() !== name;
   return <Example title="Discard changes" usage="Edit the account name, then cancel. Unchanged values close immediately."
     code={'<EditSheet dirty={changed} input={input} returnFocus={trigger}\n  title="Edit account" action="Save" onSubmit={save} onCancel={close}>\n  {fields}\n</EditSheet>'}
-    properties={{ dirty: "Confirm only when closing would lose changes.", input: "Return focus here after Keep editing.", returnFocus: "Return to the trigger after saving or discarding." }}>
+    properties={{ dirty: "Confirm only when closing would lose changes.", input: "Focus this field on open. Keep editing returns to the last field.", returnFocus: "Return to the trigger after saving or discarding." }}>
     <output className="wrap-anywhere">{name}</output>
     <Button ref={trigger} variant="outline" onClick={() => edit(name)}>Edit account</Button>
     {draft !== null && <EditSheet title="Edit account" action="Save" input={input} returnFocus={trigger}

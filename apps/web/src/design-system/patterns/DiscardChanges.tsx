@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type RefObject } from "react";
+import { useRef, useState, type ComponentProps, type RefObject } from "react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { FocusReturn } from "./FocusReturn";
@@ -20,12 +20,16 @@ export function EditSheet({ dirty, onCancel, returnFocus, input, selectOnOpen, b
     input: RefObject<HTMLInputElement | null>; selectOnOpen?: boolean;
   }) {
   const [confirm, setConfirm] = useState(false);
+  const lastField = useRef<HTMLElement | null>(null);
   return <Sheet open dismissible={!busy} handleOnly={dirty} onOpenChange={open => {
     if (open || busy) return;
     if (dirty) setConfirm(true);
     else onCancel();
   }}>
     <SheetContent showClose={false} aria-describedby={undefined} className="max-w-sm" returnFocus={returnFocus}
+      onFocusCapture={({ target }) => {
+        if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) lastField.current = target;
+      }}
       onEscapeKeyDown={event => {
         if (confirm) { event.preventDefault(); setConfirm(false); }
       }}
@@ -36,6 +40,6 @@ export function EditSheet({ dirty, onCancel, returnFocus, input, selectOnOpen, b
       }}>
       <FormOverlay cancel="Cancel" {...form} busy={busy} />
     </SheetContent>
-    <DiscardChanges open={confirm} onOpenChange={setConfirm} onDiscard={onCancel} returnFocus={input} />
+    <DiscardChanges open={confirm} onOpenChange={setConfirm} onDiscard={onCancel} returnFocus={() => lastField.current ?? input.current} />
   </Sheet>;
 }

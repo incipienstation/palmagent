@@ -28,12 +28,13 @@ export function useListDetailNavigation(selected?: string, { docked = false, ena
   useLayoutEffect(() => {
     const last = previous.current;
     previous.current = { selected, docked };
-    const moved = transfer.current || list.current?.contains(document.activeElement);
+    const lostFocus = transfer.current;
+    const fromList = list.current?.contains(document.activeElement);
     transfer.current = false;
     if (!enabled) return;
-    if (!docked && selected && (last.selected !== selected || (last.docked && moved))) {
+    if (!docked && selected && (last.selected !== selected || (last.docked && (lostFocus || fromList)))) {
       detail.current?.focus({ preventScroll: true });
-    } else if ((!docked && !selected && last.selected) || (docked && !last.docked && moved)) {
+    } else if ((!docked && !selected && last.selected) || (docked && !last.docked && lostFocus)) {
       const id = selected ?? last.selected;
       const origin = id && entries.current.get(id);
       const current = list.current?.querySelector<HTMLElement>('[aria-current="page"]:not(:disabled)');
