@@ -155,7 +155,7 @@ test("jumping to an older reply survives a desktop session switch with both draf
   const answer = page.getByText(/^Earlier response 4\./);
   await expect(answer).toBeInViewport();
   const sessions = page.getByRole("complementary", { name: "Space navigation" });
-  await sessions.getByRole("button", { name: "Refactor the SSE hub fan-out" }).click();
+  await sessions.getByRole("button", { name: "Refactor the SSE hub fan-out", exact: true }).click();
   await expect(main).toHaveValue("");
   await sessions.getByRole("button", { name: task.title!, exact: true }).click();
   await expect(main).toHaveValue("Main draft");
