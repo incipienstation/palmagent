@@ -37,7 +37,12 @@ test.describe("routines", () => {
     await page.getByRole("option", { name: "max", exact: true }).click();
     await settings.getByRole("button", { name: "Done" }).click();
     await assertViewportLocked(page);
-    await form.locator("textarea").fill("Review the sample project on schedule.");
+    const prompt = form.getByRole("textbox", { name: "Prompt", exact: true });
+    await form.getByRole("button", { name: "Create routine" }).click();
+    await expect(prompt).toBeFocused();
+    await expect(prompt).toHaveAccessibleDescription("Enter a prompt.");
+    await prompt.fill("Review the sample project on schedule.");
+    await expect(prompt).not.toHaveAttribute("aria-invalid", "true");
     const request = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/routines");
     await form.getByRole("button", { name: "Create routine", exact: true }).click();
     expect((await request).postDataJSON()).toMatchObject({ agent: "codex", model: "fixture-model-f", effort: "max" });

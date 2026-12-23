@@ -176,6 +176,10 @@ test.describe("desktop navigation", () => {
     await sidebar.getByRole("button", { name: "Codex", exact: true }).click();
     const installations = page.getByRole("button", { name: /Host installation/ });
     await expect(installations).toHaveCount(1);
+    await page.setViewportSize({ width: 390, height: 810 });
+    await expect(page.getByRole("button", { name: "All agents" })).toBeFocused();
+    await page.setViewportSize({ width: 1366, height: 850 });
+    await expect(sidebar.getByRole("button", { name: "Codex", exact: true })).toBeFocused();
     await sidebar.getByRole("button", { name: "Collapse navigation" }).click();
     await expect(installations).toHaveCount(1);
     await page.getByRole("button", { name: "All agents" }).click();

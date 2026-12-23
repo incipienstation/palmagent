@@ -1,10 +1,9 @@
-import { type ComponentType, type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef } from "react";
+import { type ComponentType, type ReactNode, type RefObject, useMemo } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { TaskTitleGroup } from "@/components/TaskTitle";
-import { NavigationList, NavigationSection } from "@/components/NavigationSection";
+import { NavigationList, NavigationSection } from "@/design-system/patterns/Navigation";
 import { SearchField } from "@/components/SearchField";
 import { Button } from "@/components/ui/button";
-import { useListPosition } from "@/hooks/useListPosition";
 import { compareTasks, matchesTask } from "@/lib/task-order";
 import { Status, type Retry } from "../patterns/Feedback";
 import { searchCollection, SearchResults } from "../patterns/SearchResults";
@@ -66,22 +65,8 @@ export function SessionList({ input, onNavigate, onCancel, query, onChange, limi
   onNavigate(id: string, keyboard: boolean): void; onCancel?(): void; drawer?: boolean; destinations?: ReactNode;
   limit?: number; onMore?(): void; onSearchAll?(query: string): void; shortcut?: boolean;
 }) {
-  const viewport = useRef<HTMLDivElement>(null);
   const needle = query.trim().toLocaleLowerCase();
   const { activeId, loading } = sessions;
-  useListPosition(viewport, loading || drawer ? undefined : "sessions:" + needle);
-  useLayoutEffect(() => {
-    const pane = viewport.current;
-    if (!pane || loading || !activeId || needle) return;
-    // A deep link or Back can change sessions after the user scrolled away.
-    // Reveal just the current row without scrolling the surrounding workspace.
-    const row = pane.querySelector('[aria-current="page"]')?.getBoundingClientRect();
-    if (!row) return;
-    const bounds = pane.getBoundingClientRect();
-    if (row.top < bounds.top) pane.scrollTop += row.top - bounds.top;
-    else if (row.bottom > bounds.bottom) pane.scrollTop += row.bottom - bounds.bottom;
-  }, [activeId, loading, needle]);
-
   const header = <SearchField inputRef={input} label="Search sessions" placeholder="Search active tasks"
     clearLabel="Clear session search" value={query} onChange={onChange} compact shortcut={shortcut}
     className={drawer ? "mx-3 mb-2" : "mx-2 mb-1 shrink-0"} />;
@@ -92,7 +77,8 @@ export function SessionList({ input, onNavigate, onCancel, query, onChange, limi
     {!needle && destinations && <>{destinations}<div className="mx-5 border-t border-border" /></>}
     {rows}
   </NavigationList>;
-  return <DetailList grouped viewport={viewport} header={header} onCancel={() => { onChange(""); onCancel?.(); }}>
+  return <DetailList grouped scrollKey={loading ? undefined : "sessions:" + needle}
+    activeId={loading || needle ? undefined : activeId} header={header} onCancel={() => { onChange(""); onCancel?.(); }}>
     {rows}
   </DetailList>;
 }

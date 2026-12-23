@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { NavigationEntry } from "@/components/NavigationSection";
+import { NavigationEntry } from "@/design-system/patterns/Navigation";
 import { TaskTitle } from "@/components/TaskTitle";
 import { AGENT_NAMES, taskTitle, type Repo, type TaskState } from "@palmagent/shared";
 import { CircleAlert, Clock3, GripVertical, LoaderCircle, Pin, MessageSquare, MessageSquareDot, MessageSquareText } from "lucide-react";

@@ -67,13 +67,13 @@ export function FormOverlayExample() {
   const [draft, edit] = useState<string | null>(null);
   const [fail, setFail] = useState(false);
   const [error, setError] = useState("");
-  return <Example title="Form overlay" usage="Rename a session. The editor keeps its draft on validation or save failure. Cancel restores the saved name."
+  return <Example title="Form overlay" usage="Rename a session. The editor keeps its draft on validation or save failure. Cancel asks before discarding an edit."
     controls={<Flag label="Fail first save" value={fail} change={setFail} />}
-    code={'<SheetContent showClose={false} returnFocus={trigger}>\n  <FormOverlay title="Rename session" action="Save"\n    cancel="Cancel" error={error} onSubmit={save}>\n    {fields}\n  </FormOverlay>\n</SheetContent>'}
+    code={'<EditSheet input={input} returnFocus={trigger} dirty={changed}\n  title="Rename session" action="Save" error={error}\n  onCancel={close} onSubmit={save}>\n  {fields}\n</EditSheet>'}
     properties={{ action: "Label the primary button outside the scrolling fields.", onSubmit: "Handle a valid submit after composition ends. Omit for immediate settings.", disabled: "Keep Cancel available while input is invalid.", error: "Announce the failure alongside the retained draft." }}>
     <output className="text-sm wrap-anywhere">{title}</output>
     <Button ref={trigger} variant="outline" onClick={() => { edit(title); setError(""); }}>Rename session</Button>
-    {draft !== null && <RenameDialog entity="Session" title={draft} onChange={edit} returnFocus={trigger}
+    {draft !== null && <RenameDialog initialTitle={title} entity="Session" title={draft} onChange={edit} returnFocus={trigger}
       valid={!!draft.trim() && draft.trim() !== title} fieldError={!draft.trim() ? "Enter a name." : undefined} error={error}
       onCancel={() => edit(null)} onSave={() => {
         if (fail && !error) { setError("Couldn’t save. Try again."); return; }

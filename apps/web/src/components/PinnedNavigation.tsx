@@ -1,4 +1,4 @@
-import { NavigationSection } from "./NavigationSection";
+import { NavigationSection } from "@/design-system/patterns/Navigation";
 import { SessionEntry } from "@/design-system/product/SessionEntry";
 import { useRef, useState, type DragEvent } from "react";
 import type { PinnedGroupProps } from "@/design-system/product/SessionList";

@@ -2,7 +2,8 @@ import { PageBody } from "@/design-system/patterns/Page";
 import { usePinkyPreference } from "../pinky-preference";
 import { VoiceAccountSetting } from "./VoiceAccountSetting";
 import { CodingAccounts } from "./CodingAccounts";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useListDetailNavigation } from "@/design-system/patterns/ListDetail";
+import { useId, type ReactNode } from "react";
 import { Activity, ArrowUpCircle, UsersRound, Sparkles, AudioLines, CornerDownLeft, FolderSearch, Gamepad2, GitBranch, LogOut, ShieldCheck, SunMoon, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
@@ -37,27 +38,18 @@ export function SettingsPage({ open, onOpenChange, onCloseAutoFocus }: {
   onCloseAutoFocus: (event: Event) => void;
 }) {
   const [section, setSection] = useUpdateState<Section>("settings:section", "general");
-  const title = useRef<HTMLHeadingElement>(null);
-  const links = useRef<Partial<Record<Section, HTMLButtonElement | null>>>({});
-  const previous = useRef(section);
   const home = section === "general";
+  const { entryRef, detailRef, overviewRef: title } = useListDetailNavigation(home ? undefined : section, { enabled: open });
   useBackLayer(open && !home, () => setSection("general"), 150);
-  useLayoutEffect(() => {
-    if (open && previous.current !== section) {
-      const focus = home ? links.current[previous.current] : title.current;
-      focus?.focus({ preventScroll: true });
-    }
-    previous.current = section;
-  }, [home, open, section]);
 
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent layout="page" showClose={false} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}
       onOpenAutoFocus={event => { event.preventDefault(); title.current?.focus({ preventScroll: true }); }}
       onEscapeKeyDown={event => { if (!home) { event.preventDefault(); setSection("general"); } }}>
-      <SettingsPageHeader title={titles[section]} titleRef={title} backLabel={home ? "Close settings" : "Back to settings"}
+      <SettingsPageHeader title={titles[section]} titleRef={node => { title.current = node; detailRef(node); }} backLabel={home ? "Close settings" : "Back to settings"}
         onBack={() => home ? onOpenChange(false) : setSection("general")} />
       <SettingsPanels section={section} link={(key, Icon, value) =>
-        <SettingsAction ref={node => { links.current[key] = node; }} icon={Icon} detail={value} aria-label={titles[key]}
+        <SettingsAction ref={entryRef(key)} icon={Icon} detail={value} aria-label={titles[key]}
           onClick={() => setSection(key)}>{titles[key]}</SettingsAction>} />
     </DialogContent>
   </Dialog>;

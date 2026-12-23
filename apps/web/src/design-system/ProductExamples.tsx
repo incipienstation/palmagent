@@ -5,7 +5,7 @@ import { compareTasks, groupTasks } from "@/lib/task-order";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { PendingMessage, QuestionAnswer, Repo, TaskState, TaskStatus } from "@palmagent/shared";
 import { Ellipsis, Mic, Paperclip, Pin, X } from "lucide-react";
-import { NavigationList } from "@/components/NavigationSection";
+import { NavigationList } from "@/design-system/patterns/Navigation";
 import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings";
 import type { AgentKind } from "@palmagent/shared";
 import { ComposerAction } from "@/components/ComposerPrimitives";

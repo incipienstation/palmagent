@@ -94,6 +94,13 @@ test("detail editor preserves drafts on failure, blocks duplicate saves and hand
   await openRename(page, "Task actions");
   await input.fill("Discard this draft");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Discard changes?" });
+  await expect(confirm.getByRole("button", { name: "Keep editing" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Discard this draft");
+  await page.keyboard.press("Escape");
+  await confirm.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(page.getByRole("button", { name: "Task actions" })).toBeFocused();
   await expect(page.getByRole("heading", { name: "세션 이름 수정", exact: true })).toBeVisible();
 });

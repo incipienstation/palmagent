@@ -15,7 +15,7 @@ import { useRepos } from "../hooks/useRepos";
 import { cacheSession } from "../query-lifecycle";
 import { queryClient } from "../query-client";
 import { clientReadKeys } from "../client-query-keys";
-import { Button } from "./ui/button";
+import { EditForm, FormActions } from "@/design-system/patterns/EditForm";
 import { Input } from "./ui/input";
 import { Separator } from "./ui/separator";
 import { SettingsAction, SettingsCard, SettingsHelp, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
@@ -37,18 +37,16 @@ function BaseBranchForm({ repo }: { repo: Repo }) {
       setDraft(current => current === submitted ? null : current);
     },
   });
-  return <form aria-label={`Base branch for ${repo.name}`}
-    onSubmit={event => { event.preventDefault(); if (!busy && value.trim() && value.trim() !== repo.defaultBaseRef) save.mutate(value); }}>
+  return <EditForm aria-label={`Base branch for ${repo.name}`} busy={busy}
+    disabled={!value.trim() || value.trim() === repo.defaultBaseRef} onSubmit={() => save.mutate(value)}>
     <FormField variant="settings" id={id} label="Base branch" disabled={busy}
       error={save.isError && (save.error.message || "Could not save base branch.")}
       description={save.isSuccess && <Feedback state="success">Saved. Applies to new tasks and routines.</Feedback>}
-      action={<Button type="submit" variant="outline" pending={busy} disabled={!value.trim() || value.trim() === repo.defaultBaseRef} aria-label="Save base branch">
-        Save
-      </Button>}>
+      action={<FormActions inline action="Save" label="Save base branch" />}>
       <Input value={value} onChange={event => { setDraft(event.target.value === repo.defaultBaseRef ? null : event.target.value); save.reset(); }}
         autoCapitalize="off" autoCorrect="off" spellCheck={false} />
     </FormField>
-  </form>;
+  </EditForm>;
 }
 
 export function SpaceSettingsEditor({ repo, children }: { repo: Repo; children: ReactElement }) {

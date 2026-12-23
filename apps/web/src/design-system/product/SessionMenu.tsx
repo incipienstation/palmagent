@@ -153,7 +153,7 @@ function RenameSessionDialog({ taskId, commit, draft, discardDraft, initialTitle
   }
 
   const cancel = () => { discardDraft?.(); onClose(); };
-  return <RenameDialog entity="Session" title={title} onChange={setTitle} valid={valid} fieldError={fieldError}
+  return <RenameDialog initialTitle={initialTitle} entity="Session" title={title} onChange={setTitle} valid={valid} fieldError={fieldError}
     onSave={save} onCancel={cancel} returnFocus={returnFocus} />;
 }
 

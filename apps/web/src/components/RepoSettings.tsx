@@ -1,3 +1,4 @@
+import { EditForm, FormActions } from "@/design-system/patterns/EditForm";
 import { ActionFeedback, Feedback } from "@/design-system/patterns/Feedback";
 import { FormField } from "./ui/field";
 import { Pending } from "@/components/ui/spinner";
@@ -50,16 +51,16 @@ export function RepoSettings() {
         </>}
       </SettingsCard>
       {status && <>
-        <form onSubmit={(event) => { event.preventDefault(); if (!disabled && path.trim()) void request({ action: "add", paths: [path] }); }}>
+        <EditForm busy={!!adding.length} disabled={disabled || !path.trim()} onSubmit={() => request({ action: "add", paths: [path] })}>
           <SettingsCard>
             <FormField variant="settings" label="Add search folder" id={`${id}-path`} disabled={disabled}
-              action={<Button type="submit" variant="outline" pending={!!adding.length} disabled={disabled || !path.trim()} aria-label="Add folder">Add</Button>}>
+              action={<FormActions inline action="Add" label="Add folder" />}>
               <Input value={path} onChange={event => { setPath(event.target.value); }}
                 aria-invalid={!!error && !stale} aria-describedby={error ? id + "-error" : undefined}
                 placeholder="/srv/repos" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
             </FormField>
           </SettingsCard>
-        </form>
+        </EditForm>
         {status.source === "saved" && <Button variant="ghost" disabled={disabled} className="self-start"
           onClick={() => void request({ action: "reset" })}>Use installation defaults</Button>}
       </>}

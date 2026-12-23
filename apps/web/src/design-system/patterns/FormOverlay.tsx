@@ -1,7 +1,8 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { SheetBody, SheetClose, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { ActionFeedback } from "./Feedback";
+import { EditForm, FormActions } from "./EditForm";
 
 type Props = {
   title: ReactNode;
@@ -12,32 +13,31 @@ type Props = {
   busy?: boolean;
   disabled?: boolean;
   error?: string;
+  errors?: Record<string, string | undefined>;
   onSubmit?(): void;
 };
 
-// Keep the submit button outside the scrolling form. Editors that apply
-// changes immediately use a single Done action and no nested form.
-export function FormOverlay({ title, description, children, action, cancel, busy, disabled, error, onSubmit }: Props) {
-  const id = useId();
+// Keep actions outside the scrollport. Editors that apply changes immediately
+// have a Done action and no nested form.
+export function FormOverlay({ title, description, children, action, cancel, busy, disabled, error, errors, onSubmit }: Props) {
+  const body = <SheetBody data-slot={onSubmit ? "form-scroll" : "settings-scroll"} data-vaul-no-drag>
+    {onSubmit ? <div className="flex min-w-0 flex-col gap-3">{children}</div> : children}
+    <ActionFeedback error={error} pending={!!busy} className="mt-3" />
+  </SheetBody>;
   return <>
     <SheetHeader>
       <SheetTitle>{title}</SheetTitle>
       {description && <SheetDescription>{description}</SheetDescription>}
     </SheetHeader>
-    <SheetBody data-slot={onSubmit ? "form-scroll" : "settings-scroll"} data-vaul-no-drag>
-      {onSubmit ? <form id={id} className="flex min-w-0 flex-col gap-3"
-        onKeyDown={event => {
-          if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
-        }}
-        onSubmit={event => { event.preventDefault(); if (!busy && !disabled) onSubmit(); }}>
-        {children}
-      </form> : children}
-      <ActionFeedback error={error} pending={!!busy} className="mt-3" />
-    </SheetBody>
-    <SheetFooter>
-      {cancel && <SheetClose asChild><Button type="button" variant="outline" disabled={busy}>{cancel}</Button></SheetClose>}
-      {onSubmit ? <Button type="submit" form={id} pending={!!busy} disabled={disabled}>{action}</Button>
-        : <SheetClose asChild><Button type="button" disabled={busy}>{action}</Button></SheetClose>}
-    </SheetFooter>
+    {onSubmit ? <EditForm className="contents" busy={busy} disabled={disabled} errors={errors} onSubmit={onSubmit}>
+      {body}
+      <SheetFooter>
+        <FormActions action={action} cancel={cancel &&
+          <SheetClose asChild><Button type="button" variant="outline" disabled={busy}>{cancel}</Button></SheetClose>} />
+      </SheetFooter>
+    </EditForm> : <>
+      {body}
+      <SheetFooter><SheetClose asChild><Button type="button" disabled={busy}>{action}</Button></SheetClose></SheetFooter>
+    </>}
   </>;
 }

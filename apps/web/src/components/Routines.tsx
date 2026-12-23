@@ -3,21 +3,20 @@ import { ActionFeedback, LoadError, Status } from "@/design-system/patterns/Feed
 import { useReadError } from "@/hooks/useReadError";
 import { ViewState } from "@/design-system/patterns/ViewState";
 import { DetailScreen } from "@/design-system/screens/DetailScreen";
-import { NavigationEntry } from "./NavigationSection";
+import { NavigationEntry } from "@/design-system/patterns/Navigation";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { spaceLabel } from "../space-context";
-import { useAppNavigation } from "./AppNavigation";
-import { NavigationPanel } from "./DesktopNavigation";
+import { ListDetail } from "@/design-system/patterns/ListDetail";
 import { Pending } from "@/components/ui/spinner";
 import { AGENT_NAMES, ROUTINE_POLICY } from "@palmagent/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useRepos } from "../hooks/useRepos";
 import { useRoutines } from "../hooks/useRoutines";
 import { useActionState } from "../action-state";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AgentKind, Permission, RoutinePreset } from "@palmagent/shared";
 import { CalendarClock, Folder, List, Pause, SlidersHorizontal, Terminal, Plus, X } from "lucide-react";
-import { FormField } from "@/components/ui/field";
+import { EditField, EditForm, FormActions } from "@/design-system/patterns/EditForm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsAction, SettingsCard, SettingsField, SettingsGroup, SettingsLabel, SettingsSelectRow } from "./SettingsLayout";
@@ -56,9 +55,7 @@ export function RoutinesView() {
   const { routines, actions, saving, stale, creating, createError, failures, readError, refreshing, refresh, toggle, run, stop, remove, create: createRoutine } = useRoutines();
   const { repos, loading: reposLoading, loaded: reposLoaded, error: repoError, refreshing: reposRefreshing, refresh: refreshRepos } = useRepos();
   const repoList = useMemo(() => [...repos.values()], [repos]);
-  const [error, setError] = useState("");
   const busy = creating !== null;
-  const docked = useAppNavigation()?.desktopSidebar;
   const [selection, select] = useState<string>();
   const [createdIds, setCreatedIds] = useState<string[]>([]);
   const [showForm, setShowForm] = useActionState(`routine:showForm`, false);
@@ -113,13 +110,10 @@ export function RoutinesView() {
     setRepoId((current) => current && repos.has(current) ? current : repoList[0]?.id ?? "");
   }, [reposLoaded, repos, repoList, setRepoId]);
 
-  async function create(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setError("");
-    if (!repoId) return setError("Add a Space before creating a routine.");
-    if (kind === "agent" && !prompt.trim()) return setError("Enter a prompt.");
-    if (kind === "script" && !command.trim()) return setError("Enter a script command.");
+  const errors = kind === "agent" ? { "routine-prompt": prompt.trim() ? undefined : "Enter a prompt." }
+    : { "routine-command": command.trim() ? undefined : "Enter a script command." };
+
+  async function create() {
     const hasTime = preset === "daily" || preset === "weekly" || preset === "weekdays";
     const created = await createRoutine({
         repoId,
@@ -141,7 +135,6 @@ export function RoutinesView() {
       clearDraft("routine:title", kind === "script" ? "routine:command" : "routine:prompt");
       if (kind === "script") setCommand(""); else setPrompt("");
       setTitle("");
-      setError("");
       setPreset("daily");
       setShowForm(false);
     }
@@ -155,7 +148,8 @@ export function RoutinesView() {
   const showRoutine = (id?: string) => { select(id); setShowForm(false); };
 
   return (
-    <DetailScreen navigation={<NavigationPanel>
+    <ListDetail selected={showForm ? undefined : selected?.id} scrollKey={routines ? "routines" : undefined}
+      backLabel="All routines" onBack={() => showRoutine()} list={<>
         <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()} start={<List />}>All routines</NavigationEntry>
         {loading && !readError && <ViewState compact pending loaded={false} hasRows={false} label="Loading routines" />}
         {ordered.map(r => <NavigationEntry key={r.id} current={!showForm && selected === r} disabled={busy}
@@ -165,9 +159,8 @@ export function RoutinesView() {
           aria-description={r.enabled ? scheduleLabel(r) : "Paused"} onClick={() => showRoutine(r.id)}>
           {routineTitle(r)}
         </NavigationEntry>)}
-      </NavigationPanel>}
-      header={<AppBar title={showForm ? "New routine" : "Routines"} back={!!selected && !docked && !showForm}
-        backLabel="All routines" onBack={() => showRoutine()}>
+      </>}>
+      {back => <DetailScreen header={<AppBar title={showForm ? "New routine" : selected ? "Routine" : "Routines"} {...back}>
         <Button ref={createToggle} variant="ghost" shape="pill" disabled={busy}
           aria-expanded={showForm} onClick={toggleForm}>
           {showForm ? <><X data-icon="inline-start" />Close</> : <><Plus data-icon="inline-start" />New routine</>}
@@ -195,7 +188,7 @@ export function RoutinesView() {
         </ul></SettingsCard>}
 
         {showForm && (
-          <form aria-busy={busy} onSubmit={create}>
+          <EditForm busy={busy} disabled={!repoId} errors={errors} onSubmit={create}>
             <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
               <SettingsGroup label="Run">
                 <SettingsCard>
@@ -213,10 +206,10 @@ export function RoutinesView() {
                   </SettingsField>
                   <Separator />
                   {kind === "agent" ? <>
-                    <FormField variant="settings" id="routine-prompt" label="Prompt">
+                    <EditField variant="settings" id="routine-prompt" label="Prompt">
                       <Textarea value={prompt} onChange={event => setPrompt(event.target.value)}
                         rows={3} placeholder="What should run on this schedule?" />
-                    </FormField>
+                    </EditField>
                     <Separator />
                     <Sheet autoFocus>
                       <SheetTrigger asChild><SettingsAction icon={SlidersHorizontal} disabled={busy}
@@ -227,11 +220,11 @@ export function RoutinesView() {
                       }} />
                     </Sheet>
                   </> : <>
-                    <FormField variant="settings" id="routine-command" label="Script command"
+                    <EditField variant="settings" id="routine-command" label="Script command"
                       description="Runs as the server account using /bin/sh. Git Spaces use an isolated worktree. Folders run in place. Generated files are retained.">
                       <Textarea value={command} onChange={event => setCommand(event.target.value)} rows={4}
                         className="font-mono" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="node scripts/report.mjs" />
-                    </FormField>
+                    </EditField>
                     <Separator />
                     <SettingsField>
                       <SettingsLabel htmlFor="routine-timeout">Timeout (seconds)</SettingsLabel>
@@ -252,11 +245,12 @@ export function RoutinesView() {
                   dayOfWeek={dayOfWeek} setDayOfWeek={setDayOfWeek} cron={cron} setCron={setCron} />
               </SettingsGroup>
 
-              <ActionFeedback pending={busy} error={error || createError} />
-              <Button type="submit" className="w-full" pending={busy} disabled={!repoId}>Create routine</Button>
+              <ActionFeedback pending={busy} error={createError} />
+              <FormActions action="Create routine" />
             </fieldset>
-          </form>
+          </EditForm>
         )}
-      </DetailScreen>
+      </DetailScreen>}
+    </ListDetail>
   );
 }

@@ -8,7 +8,7 @@ import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
 import type { Repo, TaskState, TaskStatus } from "@palmagent/shared";
 import { Archive, Inbox as InboxIcon, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
-import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { Button, IconButton } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
@@ -166,8 +166,8 @@ export async function refreshCollection(inbox: Inbox, refreshSpaces: () => Promi
   return tasks && spaces;
 }
 
-export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId }: {
-  inbox: Inbox; sessionSearch?: boolean; repoId?: string;
+export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId, backRef }: {
+  inbox: Inbox; sessionSearch?: boolean; repoId?: string; backRef?: Ref<HTMLButtonElement>;
 }) {
   const { tasks, conn, loading } = inbox;
   const mutations = useTaskMutations();
@@ -249,7 +249,7 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId 
   return (
     <ReposContext.Provider value={repos}>
       <CollectionScreen grouped header={
-        <AppBar title={repoId ? selectedName : desktop || sessionSearch ? "All tasks" : "Tasks"} back={!!repoId || desktop || sessionSearch}
+        <AppBar backRef={backRef} title={repoId ? selectedName : desktop || sessionSearch ? "All tasks" : "Tasks"} back={!!repoId || desktop || sessionSearch}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={conn} notice={archiving && <p role="status"><Pending>Archiving task…</Pending></p>}>
           {mobileHome && !sessionSearch && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={grouping}
