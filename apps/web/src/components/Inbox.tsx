@@ -6,14 +6,14 @@ import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
-import { isActiveTaskStatus, type Repo, type TaskState, type TaskStatus } from "@palmagent/shared";
+import type { Repo, TaskState, TaskStatus } from "@palmagent/shared";
 import { Archive, Inbox as InboxIcon, Search, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button, IconButton } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { useStoredPreference } from "../hooks/useStoredPreference";
-import { compareTasks, groupTasks, matchesTask, needsResponse } from "@/lib/task-order";
+import { canArchiveTask, compareTasks, groupTasks, matchesTask, needsResponse } from "@/lib/task-order";
 import { taskTitle } from "@/lib/task-title";
 import { statusLabel, statusSection } from "@/lib/status";
 import type { Inbox } from "../hooks/useInbox";
@@ -89,10 +89,7 @@ const InboxRow = memo(function InboxRow({ task, showSpace, compact, groupedBySta
   const prs = task.prs;
   const singlePr = prs?.length === 1 ? prs[0] : undefined;
   const pending = useTaskMutations().get(task.taskId)?.pending;
-  const canArchive = !pending && !isActiveTaskStatus(task.status) && task.status !== "archived"
-    && (!task.sessionControl || task.sessionControl.owner === "palmagent"
-      || task.sessionControl.owner === "shared" && task.sessionControl.connection === "connected")
-    && task.messageQueue?.compaction?.status !== "running";
+  const canArchive = !pending && canArchiveTask(task);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const requestArchive = () => setConfirmArchive(true);
   return (

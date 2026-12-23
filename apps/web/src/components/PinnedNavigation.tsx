@@ -2,25 +2,22 @@ import { NavigationSection } from "./NavigationSection";
 import { SessionEntry } from "@/design-system/product/SessionEntry";
 import { useRef, useState, type DragEvent } from "react";
 import type { PinnedGroupProps } from "@/design-system/product/SessionList";
-import { ArrowDown, ArrowUp, MoreVertical } from "lucide-react";
-import { taskTitle } from "../lib/task-title";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "../lib/utils";
-import { moveTaskPin, useTaskMutations } from "../task-mutations";
-import { Button } from "./ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import type { moveTaskPin } from "../task-mutations";
+import { DropdownMenuItem } from "./ui/dropdown-menu";
 
 type Destination = { id: string; placement: "before" | "after" };
-export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activeId, onNavigate }: PinnedGroupProps) {
-  const mutations = useTaskMutations();
-  const busy = allPins.some(task => mutations.get(task.taskId)?.pending);
+export function PinnedNavigation({ actions, movePin, busy = false, tasks, allPins, repos, drawer, details, activeId, onNavigate }: PinnedGroupProps & {
+  movePin: typeof moveTaskPin; busy?: boolean;
+}) {
   const dragging = useRef<string | null>(null);
   const [destination, setDestination] = useState<Destination | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const [menuTaskId, setMenuTaskId] = useState<string | null>(null);
   const clearDrag = () => { dragging.current = null; setDestination(null); };
   const move = async (id: string, target: Destination) => {
     setAnnouncement("");
-    if (await moveTaskPin(allPins, id, target.id, target.placement)) setAnnouncement("Pinned chat order saved.");
+    if (await movePin(allPins, id, target.id, target.placement)) setAnnouncement("Pinned chat order saved.");
   };
   const dropTarget = (event: DragEvent<HTMLDivElement>, id: string): Destination => {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -51,7 +48,15 @@ export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activ
         void move(id, target);
       }}>
       <SessionEntry task={task} repos={repos} drawer={drawer} pinnedGroup current={activeId === task.taskId} description={details.get(task.taskId)}
-        className={cn("flex-1", tasks.length > 1 && "cursor-grab")}
+        actions={actions(task, details.get(task.taskId), tasks.length > 1 && <>
+          <DropdownMenuItem disabled={busy || index === 0} onSelect={() => { void move(task.taskId, { id: tasks[index - 1].taskId, placement: "before" }); }}>
+            <ArrowUp />Move up
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={busy || index === tasks.length - 1} onSelect={() => { void move(task.taskId, { id: tasks[index + 1].taskId, placement: "after" }); }}>
+            <ArrowDown />Move down
+          </DropdownMenuItem>
+        </>)}
+        className={tasks.length > 1 ? "cursor-grab" : undefined}
         draggable={tasks.length > 1 && !busy}
         onDragStart={event => {
           dragging.current = task.taskId;
@@ -60,26 +65,6 @@ export function PinnedNavigation({ tasks, allPins, repos, drawer, details, activ
         }}
         onDragEnd={clearDrag}
         onClick={event => onNavigate(task.taskId, event.detail === 0)} />
-      {tasks.length > 1 && <DropdownMenu open={menuTaskId === task.taskId} onOpenChange={open => {
-        setMenuTaskId(current => open ? task.taskId : current === task.taskId ? null : current);
-      }}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-lg" aria-label={`Reorder ${taskTitle(task)}`}>
-            <MoreVertical />
-          </Button>
-        </DropdownMenuTrigger>
-        {/* Unmount closed menus so a quick next action cannot reach their exit animation. */}
-        {menuTaskId === task.taskId && <DropdownMenuContent align="end">
-          <DropdownMenuGroup>
-            <DropdownMenuItem disabled={busy || index === 0} onSelect={() => { void move(task.taskId, { id: tasks[index - 1].taskId, placement: "before" }); }}>
-              <ArrowUp />Move up
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={busy || index === tasks.length - 1} onSelect={() => { void move(task.taskId, { id: tasks[index + 1].taskId, placement: "after" }); }}>
-              <ArrowDown />Move down
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-        </DropdownMenuContent>}
-      </DropdownMenu>}
     </div>)}
   </NavigationSection>;
 }

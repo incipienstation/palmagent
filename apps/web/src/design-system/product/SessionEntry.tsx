@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { NavigationEntry } from "@/components/NavigationSection";
 import { TaskTitle } from "@/components/TaskTitle";
 import { AGENT_NAMES, taskTitle, type Repo, type TaskState } from "@palmagent/shared";
@@ -15,7 +15,7 @@ function sessionDescription(task: TaskState, repos: Map<string, Repo> | undefine
     statusLabel(task.status, task.interrupted, task.sessionControl), task.pinnedAt !== undefined && "Pinned"].filter(Boolean).join(" · ");
   return {
     title: taskTitle(task) + " — " + description,
-    "aria-description": [description, reorderable && "Drag to reorder, or use the reorder menu."].filter(Boolean).join(". ") || undefined,
+    "aria-description": [description, reorderable && "Drag to reorder, or use Move up or Move down in the session menu."].filter(Boolean).join(". ") || undefined,
   };
 }
 
@@ -40,12 +40,12 @@ export function sessionQualifiers(tasks: TaskState[], repos: Map<string, Repo>) 
 
 type EntryProps = Omit<ComponentProps<typeof NavigationEntry>, "children" | "start" | "end" | "title">;
 
-export function SessionEntry({ task, repos, drawer, pinnedGroup, description, className, ...props }: EntryProps & {
-  task: TaskState; repos?: Map<string, Repo>; drawer?: boolean; pinnedGroup?: boolean;
+export function SessionEntry({ task, repos, drawer, pinnedGroup, actions, description, className, ...props }: EntryProps & {
+  task: TaskState; repos?: Map<string, Repo>; drawer?: boolean; pinnedGroup?: boolean; actions?: ReactNode;
 }) {
   const showStatus = needsResponse(task) || (!drawer && ["running", "queued", "failed"].includes(task.status));
   const space = !drawer && (props.current || props.labelLines === 2) && repos?.get(task.repoId)?.name;
-  return <NavigationEntry {...props} {...sessionDescription(task, repos, !!props.draggable)}
+  const entry = <NavigationEntry {...props} {...sessionDescription(task, repos, !!props.draggable)}
     className={cn(!drawer && "min-h-(--pds-control-large) scroll-my-1", className)}
     description={description ?? (space && <span aria-hidden>{space}</span>)}
     start={drawer && pinnedGroup ? <GripVertical /> : drawer && showStatus && <SessionIcon task={task} />}
@@ -53,4 +53,9 @@ export function SessionEntry({ task, repos, drawer, pinnedGroup, description, cl
       !pinnedGroup && task.pinnedAt !== undefined && <Pin className="size-3.5 text-muted-foreground" aria-hidden />}>
     <TaskTitle task={task} singleLine={!props.current && props.labelLines !== 2} />
   </NavigationEntry>;
+  if (!actions) return entry;
+  return <div data-session-row={task.taskId} className="relative flex min-w-0 flex-1 items-center">
+    {entry}
+    <div data-session-actions="" className="absolute right-0 flex">{actions}</div>
+  </div>;
 }

@@ -5,8 +5,8 @@ import { HistoryFeedback } from "./product/ConversationFeedback";
 import { AppBar } from "@/components/AppShell";
 import { DesktopNavigation } from "@/components/DesktopNavigation";
 import { QuickNavigation } from "@/components/MobileNavigation";
-import { SessionList } from "./product/SessionList";
-import { NavigationEntry } from "@/components/NavigationSection";
+import { SessionList, SessionRows } from "./product/SessionList";
+import { NavigationEntry, NavigationList } from "@/components/NavigationSection";
 import { SettingsCard, SettingsSwitchRow } from "@/components/SettingsLayout";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { NavigationGestureProvider } from "@/NavigationGestureProvider";
 import { Choice, Flag, Reference } from "./Example";
 import { Preview } from "./Preview";
-import { PinkyThread, PreviewComposer, sampleTask } from "./ProductExamples";
+import { PinkyThread, PreviewComposer, sampleTask, useExampleSessions } from "./ProductExamples";
 import { DetailList } from "./patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
 import { Activity } from "./product/Activity";
@@ -89,16 +89,16 @@ export function WorkspaceExample() {
   const [settings, showSettings] = useState(false);
   const section = sections.find(item => item.id === current) ?? sections[0];
   const [notes, edit] = useState<Record<string, string>>({});
-  const name = section.entries[entry] ?? section.entries[0];
+  const noteKey = section.entries[entry] ?? section.entries[0];
   const toggle = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const [query, search] = useState("");
-  const [tasks] = useState(() => titles.map((title, i) => sampleTask(String(i), title,
+  const { items, sessions } = useExampleSessions(() => titles.map((title, i) => sampleTask(String(i), title,
     i === 1 ? "awaiting_input" : i === 2 ? "running" : i === 4 ? "failed" : "idle", i % 2 ? "Website" : "Documentation")));
-  const sessions = <SessionList input={input} query={query} onChange={search} loading={false}
-    attention={[tasks[1]]} pinned={[]} recent={tasks.filter(task => task !== tasks[1])}
-    repos={new Map(spaces.map(space => [space.id, space]))} activeId={settings ? undefined : String(entry)}
+  const name = current === "tasks" ? items[entry].title : noteKey;
+  const activeId = settings ? undefined : String(entry);
+  const sessionList = <SessionList {...sessions} input={input} query={query} onChange={search} activeId={activeId}
     onCancel={() => editor.current?.focus()} onNavigate={(id, keyboard) => {
       choose(Number(id));
       showSettings(false);
@@ -107,7 +107,7 @@ export function WorkspaceExample() {
   const open = (tab: typeof current) => { select(tab); choose(0); showSettings(false); };
   const list = section.entries.slice(0, desktop ? undefined : 3).map((label, i) =>
     <NavigationEntry key={label} current={!settings && entry === i} onClick={() => { choose(i); showSettings(false); }}>{label}</NavigationEntry>);
-  return <Screen title="Workspace" summary="Switch sessions and edit a note in each. In the desktop list, search or move with the arrow keys, Home and End. Enter opens a session."
+  return <Screen title="Workspace" summary="Write a note, then manage another session from its row menu. Use the arrow keys to move through desktop search results."
     code={'<Workspace desktop={desktop} navigation={navigation}>\n  {screen}\n</Workspace>'}
     properties={{ desktop: "Use the shared window breakpoint.", navigation: "Keep the domain rail available when the secondary list closes.", children: "Preserve the active view across layout changes." }}>
     <Workspace desktop={desktop} navigation={desktop ?
@@ -115,15 +115,17 @@ export function WorkspaceExample() {
         logo={<PanelsTopLeft aria-hidden />} expanded={expanded} toggleRef={toggle} settingsRef={null}
         onToggle={() => { expand(!expanded); requestAnimationFrame(() => toggle.current?.focus()); }}
         onSettings={() => showSettings(!settings)}>
-        {current === "tasks" ? sessions : <DetailList>{list}</DetailList>}
+        {current === "tasks" ? sessionList : <DetailList>{list}</DetailList>}
       </DesktopNavigation> :
       <QuickNavigation current={current} select={open} pinky attention={false} open={settings} onOpen={() => showSettings(!settings)} />}>
       <DetailScreen header={!settings && current === "pinky" ? <PinkyHeader title="Pinky" /> :
         <AppBar title={settings ? "Settings" : section.label} back={settings} onBack={() => showSettings(false)} />}>
         {settings ? <Preferences /> : <>
-          {!desktop && <div>{list}</div>}
+          {!desktop && (current === "tasks" ? <NavigationList>
+            <SessionRows {...sessions} activeId={activeId} drawer limit={3} onNavigate={id => choose(Number(id))} />
+          </NavigationList> : <div>{list}</div>)}
           <label className="grid gap-2 text-sm font-medium">{name}
-            <Textarea ref={editor} placeholder="Write a note…" value={notes[name] ?? ""} onChange={e => edit({ ...notes, [name]: e.target.value })} />
+            <Textarea ref={editor} placeholder="Write a note…" value={notes[noteKey] ?? ""} onChange={e => edit({ ...notes, [noteKey]: e.target.value })} />
           </label>
         </>}
       </DetailScreen>

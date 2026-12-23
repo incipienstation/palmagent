@@ -150,6 +150,24 @@
   --pds-item-icon: var(--pds-icon-row);
 }
 
+/* The session menu is a sibling of the navigation button. On a mouse-only
+   device its target trades places with the status icon without moving text. */
+[data-session-row] > [data-navigation-entry] {
+  padding-inline-end: var(--pds-control-large);
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  [data-session-row] [data-slot="item-end"] {
+    position: absolute;
+    inset-inline-end: 0;
+    width: var(--pds-control-large);
+    justify-content: center;
+  }
+  [data-session-row]:not(:hover, :focus-within, :has([aria-expanded="true"])) [data-session-actions],
+  [data-session-row]:is(:hover, :focus-within, :has([aria-expanded="true"])) [data-slot="item-end"] {
+    opacity: 0;
+  }
+}
+
 /* Coarse and hybrid pointers need the same minimum, even at desktop widths. */
 @media (any-pointer: coarse) {
   :root {

@@ -1,6 +1,8 @@
 import sampleImage from "../../public/icon-192.png?inline";
-import { TaskTitleGroup } from "@/components/TaskTitle";
-import { useRef, useState } from "react";
+import { SessionNavigationActions } from "./product/SessionMenu";
+import { PinnedNavigation } from "@/components/PinnedNavigation";
+import { compareTasks, groupTasks } from "@/lib/task-order";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { PendingMessage, QuestionAnswer, Repo, TaskState, TaskStatus } from "@palmagent/shared";
 import { Ellipsis, Mic, Paperclip, Pin, X } from "lucide-react";
 import { NavigationList } from "@/components/NavigationSection";
@@ -20,7 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { SendShortcutProvider } from "@/SendShortcutProvider";
 import { Choice, Example, Flag } from "./Example";
 import { LoadError, Status } from "./patterns/Feedback";
-import { SessionEntry as Entry, sessionQualifiers } from "./product/SessionEntry";
+import { SessionRows, type PinnedGroupProps } from "./product/SessionList";
 import { TaskRow as Row } from "./product/TaskRow";
 import { ComposerField, useComposerLayout } from "./product/ComposerField";
 import { ContextExample } from "./ProductDetails";
@@ -67,24 +69,39 @@ export function TaskRowExample() {
   </Example>;
 }
 
+// Both examples use the product menus, with writes confined to the sample list.
+export function useExampleSessions(initial: () => TaskState[]) {
+  const [items, update] = useState(initial);
+  const PinnedGroup = useCallback((props: PinnedGroupProps) =>
+    <PinnedNavigation {...props} movePin={async (pins, id, target, placement) => {
+      const order = pins.map(pin => pin.taskId).filter(key => key !== id);
+      order.splice(order.indexOf(target) + Number(placement === "after"), 0, id);
+      update(rows => rows.map(row => row.pinnedAt === undefined ? row : { ...row, pinnedAt: order.indexOf(row.taskId) }));
+      return true;
+    }} />, []);
+  const actions = (task: TaskState, qualifier?: string, ordering?: ReactNode) => <SessionNavigationActions task={task} qualifier={qualifier} commit={(id, patch) => {
+    update(rows => rows.map(row => row.taskId !== id ? row : "hidden" in patch ? { ...row, status: "archived" }
+      : "title" in patch ? { ...row, title: patch.title } : { ...row, pinnedAt: patch.pinnedAt ?? undefined }));
+  }}>{ordering}</SessionNavigationActions>;
+  const groups = groupTasks(items.filter(item => item.status !== "archived"), true);
+  groups.pinned.sort(compareTasks);
+  return { items, sessions: { ...groups, actions, PinnedGroup, repos, loading: false } };
+}
+
 export function SessionEntryExample() {
   const [drawer, setDrawer] = useState(false);
   const [active, setActive] = useState("notes");
-  const tasks = [sampleTask("notes", "Review search", "awaiting_input"), sampleTask("docs", "Review search", "running", "Documentation"),
-    sampleTask("build", "Check release build", "failed"), sampleTask("test", "Test keyboard navigation on narrow screens", "queued"),
+  const { sessions } = useExampleSessions(() => [sampleTask("notes", "Review search", "awaiting_input"), sampleTask("docs", "Review search", "running", "Documentation"),
+    sampleTask("build", "Check release build", "idle"), sampleTask("test", "Test keyboard navigation on narrow screens", "queued"),
     sampleTask("input", "모바일 입력창에서 키보드가 닫히는 문제 재현", "queued"),
-    sampleTask("fix", "모바일 입력창에서 키보드가 닫히는 문제 수정", "queued")];
-  const details = sessionQualifiers(tasks, repos);
-  return <Example title="Session entry" usage="Use arrows, Home or End to move focus. Enter opens a session. The current session shows its Space, and matching titles show their distinguishing detail."
+    sampleTask("fix", "모바일 입력창에서 키보드가 닫히는 문제 수정", "queued")]);
+  return <Example title="Session entry" usage="Open a session by its title. Use the row menu to pin, rename or archive a different session. Pin two to try reordering."
     controls={<Flag label="Mobile drawer" value={drawer} change={setDrawer} />}
-    code={'<NavigationList>\n  <SessionEntry task={task} current={selected}\n    description={detail} onClick={open} />\n</NavigationList>'}
-    properties={{ current: "Expose the active page independently of focus.", drawer: "Keep attention icons in the mobile drawer.", pinnedGroup: "Use the dedicated pin group and reorder controls.", repos: "Include the project in the accessible description." }}>
-    <TaskTitleGroup tasks={tasks}>
-      <NavigationList density={drawer ? "comfortable" : "compact"}>
-        {tasks.map(item => <Entry key={item.taskId} task={item} repos={repos} current={active === item.taskId}
-          description={details.get(item.taskId)} drawer={drawer} onClick={() => setActive(item.taskId)} />)}
-      </NavigationList>
-    </TaskTitleGroup>
+    code={'<NavigationList>\n  <SessionEntry task={task} current={selected}\n    description={detail} actions={menu} onClick={open} />\n</NavigationList>'}
+    properties={{ actions: "Keep the menu separately focusable. Show it on touch, hover or focus.", current: "Expose the active page independently of focus.", drawer: "Keep attention icons in the mobile drawer.", pinnedGroup: "Use the dedicated pin group and reorder controls.", repos: "Include the project in the accessible description." }}>
+    <NavigationList density={drawer ? "comfortable" : "compact"}>
+      <SessionRows {...sessions} drawer={drawer} activeId={active} onNavigate={setActive} limit={Infinity} />
+    </NavigationList>
   </Example>;
 }
 

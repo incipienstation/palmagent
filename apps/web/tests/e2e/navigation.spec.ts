@@ -55,10 +55,14 @@ test("the drawer surfaces old unanswered tasks and distinguishes chats with the 
   const drawer = page.getByRole("dialog");
   await expect(drawer.getByRole("region", { name: "Needs you" }).getByText(question.title!)).toBeVisible();
   await expect(drawer.getByText(question.title!)).toHaveCount(1);
-  await expect(drawer.getByRole("button", { name: /Review deployment.*sample-app/ })).toBeVisible();
-  await expect(drawer.getByRole("button", { name: /Review deployment.*infra-tools/ })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: /^Review deployment.*sample-app/ })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: /^Review deployment.*infra-tools/ })).toBeVisible();
+  await drawer.getByRole("button", { name: /^Session actions for Review deployment.*infra-tools/ }).tap();
+  await page.getByRole("menuitem", { name: "Archive", exact: true }).tap();
+  await expect(page.getByRole("alertdialog")).toHaveAccessibleName(/Review deployment.*infra-tools/);
+  await page.getByRole("button", { name: "Keep", exact: true }).tap();
   await send(page, { type: "tasks", tasks: [{ ...question, pinnedAt: 1, updatedAt: Date.now() }, ...recent] });
-  await expect(drawer.getByRole("region", { name: "Needs you" }).getByRole("button", { name: question.title! })).toHaveAccessibleDescription(/Pinned/);
+  await expect(drawer.getByRole("region", { name: "Needs you" }).getByRole("button", { name: question.title!, exact: true })).toHaveAccessibleDescription(/Pinned/);
   await expect(drawer.getByText(question.title!)).toHaveCount(1);
 });
 
@@ -226,14 +230,14 @@ test.describe("desktop navigation", () => {
     await installInbox(page);
     await page.goto("/");
     const dock = page.getByRole("complementary", { name: "Space navigation" });
-    await expect(dock.getByRole("button", { name: "Wire the web QA harness" })).toBeVisible();
+    await expect(dock.getByRole("button", { name: "Wire the web QA harness", exact: true })).toBeVisible();
     const waiting = { ...tasks.find(task => task.taskId === "t-input")!, pinnedAt: 1 };
     const working = { ...tasks.find(task => task.taskId === "t-run")!, pinnedAt: 2 };
     await send(page, { type: "tasks", tasks: [waiting, working] });
     const pins = dock.getByRole("region", { name: "Pinned", exact: true });
     await expect(dock.getByRole("region", { name: "Needs you" }).getByText(waiting.title!)).toBeVisible();
     await expect(pins.getByText(waiting.title!)).toHaveCount(0);
-    await expect(pins.getByRole("button", { name: working.title! })).toHaveAccessibleDescription(/Working/);
+    await expect(pins.getByRole("button", { name: working.title!, exact: true })).toHaveAccessibleDescription(/Working/);
     await send(page, { type: "tasks", tasks: [{ ...waiting, status: "idle" }, working] });
     await expect(pins.getByRole("button", { name: waiting.title!, exact: true })).toBeVisible();
     // Place a known session beyond the initial list and one archived match beside it.
@@ -244,14 +248,14 @@ test.describe("desktop navigation", () => {
     await send(page, { type: "tasks", tasks: [...newer, ...tasks, { ...older, taskId: "hidden", status: "archived" }] });
     await expect(dock.getByRole("button", { name: "Show more" })).toBeVisible();
     await expect(dock.getByRole("button", { name: older.title!, exact: true })).toHaveCount(0);
-    await expect(dock.getByRole("button", { name: "Scaffold a new settings screen" })).toBeVisible();
+    await expect(dock.getByRole("button", { name: "Scaffold a new settings screen", exact: true })).toBeVisible();
     await page.goto("/#/task/t-idle-rich");
     const message = page.getByRole("textbox", { name: "Message", exact: true });
     await message.fill("Keep this draft");
     const search = dock.getByRole("searchbox", { name: "Search sessions" });
     await search.fill("Another session");
     await dock.getByRole("button", { name: "Show more" }).click();
-    const results = dock.getByRole("region", { name: "Results" }).getByRole("button");
+    const results = dock.getByRole("region", { name: "Results" }).locator("[data-navigation-entry]");
     await search.press("ArrowDown");
     await expect(results.first()).toBeFocused();
     await page.keyboard.press("End");
