@@ -86,7 +86,8 @@ test("Space scope survives reload and search is restored when returning to the l
   await expect(content.getByText("Worktree task", { exact: true })).toBeVisible();
   await expect(content.getByText("Separate Space task", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await mainSpace(page).click();
+  await expect(mainSpace(page)).toBeFocused();
+  await mainSpace(page).press("Enter");
   await expect(search).toHaveValue(query);
   await page.reload();
   await expect(page.getByRole("heading", { name: /^Palmagent/, level: 1 })).toBeVisible();

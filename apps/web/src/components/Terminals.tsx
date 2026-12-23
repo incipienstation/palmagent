@@ -1,12 +1,12 @@
 import { Status, Feedback } from "@/design-system/patterns/Feedback";
 import { ViewState } from "@/design-system/patterns/ViewState";
 import { ItemContent } from "@/design-system/primitives/Item";
-import { NavigationEntry } from "./NavigationSection";
+import { NavigationEntry } from "@/design-system/patterns/Navigation";
 import { useAppNavigation } from "./AppNavigation";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { spaceLabel } from "../space-context";
 import { compactActivityTime } from "../format";
-import { NavigationPanel } from "./DesktopNavigation";
+import { NavigationPanel } from "@/design-system/patterns/NavigationPanel";
 import { Pending } from "@/components/ui/spinner";
 import { onTerminalsChanged } from "../terminal-events";
 import { TERMINAL_POLICY } from "@palmagent/shared/terminals";
@@ -142,7 +142,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     <SelectContent><SelectGroup><SelectItem value="__all__">All Spaces</SelectItem><SpaceSelectOptions repos={repos} /></SelectGroup></SelectContent>
   </Select>;
   return <section className="flex h-full min-w-0 flex-1 flex-col bg-background" aria-label="Terminals">
-    {!onClose && <NavigationPanel>
+    {!onClose && <NavigationPanel scrollKey={loaded ? "terminals:" + space : undefined} activeId={selected}>
       {terminals.map(t => <NavigationEntry key={t.id} current={selected === t.id}
         disabled={busy} onClick={() => setSelected(t.id)} title={t.title} aria-description={terminalStateLabels[t.state]}
         start={<TerminalIcon />} description={labels.get(t.id)}
@@ -221,7 +221,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
           </>}
         </EmptyState>
       </ScrollArea>}
-    {active && renameDraft?.id === active.id && <RenameDialog entity="Terminal" title={renameDraft.title}
+    {active && renameDraft?.id === active.id && <RenameDialog initialTitle={active.title} entity="Terminal" title={renameDraft.title}
       onChange={title => setRenameDraft({ id: renameDraft.id, title })}
       valid={!!renameDraft.title.trim() && renameDraft.title.trim() !== active.title}
       maxLength={TERMINAL_POLICY.maxTitleLength} busy={busy} error={error}

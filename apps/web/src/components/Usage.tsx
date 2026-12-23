@@ -1,8 +1,7 @@
 import { useReadError } from "@/hooks/useReadError";
 import { DetailScreen } from "@/design-system/screens/DetailScreen";
-import { NavigationEntry } from "./NavigationSection";
-import { useAppNavigation } from "./AppNavigation";
-import { NavigationPanel } from "./DesktopNavigation";
+import { NavigationEntry } from "@/design-system/patterns/Navigation";
+import { ListDetail } from "@/design-system/patterns/ListDetail";
 import { AGENT_NAMES, AGENT_KINDS } from "@palmagent/shared";
 import { ActionFeedback, Feedback, LoadError } from "@/design-system/patterns/Feedback";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -120,8 +119,8 @@ function allowanceSummary(report: AccountLimits, now: number) {
   return <span className={lowest.low ? "text-destructive" : undefined}>{lowest.label} · {Number(lowest.remaining.toFixed(1))}% left</span>;
 }
 
-function AgentGroup({ agent, installation, canUpdate, stale, loadingInstallation, usage, usageUnavailable, now }: {
-  agent: AgentKind; installation?: AgentInstallation; canUpdate: boolean; stale: boolean;
+function AgentGroup({ agent, single, installation, canUpdate, stale, loadingInstallation, usage, usageUnavailable, now }: {
+  agent: AgentKind; single: boolean; installation?: AgentInstallation; canUpdate: boolean; stale: boolean;
   loadingInstallation: boolean; usage: AgentUsage | null | undefined; usageUnavailable: boolean; now: number;
 }) {
   const limits = useQuery({ ...agentLimitsQueryOptions(agent), enabled: Boolean(installation?.version) });
@@ -133,7 +132,7 @@ function AgentGroup({ agent, installation, canUpdate, stale, loadingInstallation
     : limits.data ? allowanceSummary(limits.data, now) : checkingLimits ? "Loading…" : "Unavailable";
   const activity = usage ? `${usage.taskCount} ${usage.taskCount === 1 ? "task" : "tasks"}`
     : usageUnavailable ? "Unavailable" : usage === null ? "Loading…" : "No activity";
-  return <SettingsGroup label={agentName(agent)}><SettingsCard>
+  const card = <SettingsCard>
     <AgentDetail icon={Terminal} label="Host installation" value={hostStatus}>
       <Installation mutation={update} status={installation} canUpdate={canUpdate} stale={stale || (!installation && !loadingInstallation)} />
     </AgentDetail>
@@ -150,11 +149,11 @@ function AgentGroup({ agent, installation, canUpdate, stale, loadingInstallation
       <p className="text-xs text-muted-foreground">All recorded tasks · — means not reported. Cost is CLI-reported, not your account bill.</p>
       <UsageStats usage={usage} unavailable={usageUnavailable} />
     </AgentDetail>
-  </SettingsCard></SettingsGroup>;
+  </SettingsCard>;
+  return single ? <section aria-label={agentName(agent)}>{card}</section> : <SettingsGroup label={agentName(agent)}>{card}</SettingsGroup>;
 }
 
 export function UsageView() {
-  const docked = useAppNavigation()?.desktopSidebar;
   const [selected, select] = useState<AgentKind>();
   const query = useQuery(usageQueryOptions());
   const installations = useQuery(agentInstallationsQueryOptions());
@@ -165,13 +164,14 @@ export function UsageView() {
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
   const refresh = () => { void query.refetch(); void client.invalidateQueries({ queryKey: clientReadKeys.agents() }); };
-  return <DetailScreen navigation={<NavigationPanel>
+  return <ListDetail selected={selected} scrollKey="agents" backLabel="All agents" onBack={() => select(undefined)}
+    list={<>
       <NavigationEntry current={!selected} onClick={() => select(undefined)} start={<List />}>All agents</NavigationEntry>
       {AGENT_KINDS.map(agent => <NavigationEntry key={agent} current={agent === selected} onClick={() => select(agent)} start={<Terminal />}>
         {agentName(agent)}
       </NavigationEntry>)}
-    </NavigationPanel>}
-    header={<AppBar title="Agents" back={!!selected && !docked} backLabel="All agents" onBack={() => select(undefined)}>
+    </>}>
+    {back => <DetailScreen header={<AppBar title={selected ? agentName(selected) : "Agents"} {...back}>
       <IconButton aria-label="Refresh agents" pending={installations.isFetching || query.isFetching} onClick={refresh}><RefreshCw /></IconButton>
     </AppBar>}>
       {installationError && <LoadError busy={installations.isFetching} onRetry={() => void installations.refetch()} label="Retry installations">
@@ -181,10 +181,11 @@ export function UsageView() {
         {query.data ? "Couldn't refresh usage." : "Couldn't load usage."} {error}
       </LoadError>}
       <SettingsPanel>
-        {AGENT_KINDS.filter(agent => !selected || agent === selected).map(agent => <AgentGroup key={agent} agent={agent}
+        {AGENT_KINDS.filter(agent => !selected || agent === selected).map(agent => <AgentGroup key={agent} agent={agent} single={!!selected}
           installation={installations.data?.installations.find(item => item.agent === agent)}
           loadingInstallation={installations.isPending} canUpdate={installations.data?.canUpdate ?? false} stale={installations.isError}
           usage={query.data ? query.data.find(item => item.agent === agent) : null} usageUnavailable={Boolean(error)} now={now} />)}
       </SettingsPanel>
-    </DetailScreen>;
+    </DetailScreen>}
+  </ListDetail>;
 }

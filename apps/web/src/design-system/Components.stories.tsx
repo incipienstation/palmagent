@@ -2,7 +2,7 @@ import { ActionExample, BadgeExample, FieldExample, ListExample, OptionsExample,
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, useRef } from "react";
 import { Folder, ListTodo } from "lucide-react";
-import { NavigationEntry, NavigationList } from "../components/NavigationSection";
+import { NavigationEntry, NavigationList } from "@/design-system/patterns/Navigation";
 import { FormField } from "../components/ui/field";
 import { SearchField } from "../components/SearchField";
 import { SettingsGroup } from "../components/SettingsLayout";

@@ -3,7 +3,7 @@ import { Item, type ItemProps } from "@/design-system/primitives/Item";
 import { Text } from "@/design-system/primitives/layout";
 import { type Density, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 
 export function NavigationSection({ title, children }: { title: string; children: ReactNode }) {
   return <section aria-label={title} className="px-3 pt-4 group-data-app-navigation/dock:px-2 group-data-app-navigation/dock:pt-3">
@@ -43,7 +43,8 @@ export function NavigationList({ onCancel, density, ...props }: ComponentProps<"
     const boundary = target !== input && (event.key === "Home" || event.key === "End");
     if (!enter && !boundary && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-navigation-entry]:not(:disabled)"));
+    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-navigation-entry]:not(:disabled)"))
+      .filter(row => row.getClientRects().length > 0);
     if (boundary) {
       rows.at(event.key === "Home" ? 0 : -1)?.focus();
       return;

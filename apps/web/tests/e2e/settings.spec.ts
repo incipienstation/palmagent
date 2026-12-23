@@ -76,6 +76,18 @@ test("mobile settings scroll, preserve preferences, and keep sign-out cancellabl
   await expect(settings.getByRole("region", { name: "Experimental" })).toBeHidden();
   const accounts = settings.getByRole("button", { name: "Coding accounts", exact: true });
   await accounts.click();
+  const add = page.getByRole("button", { name: "Add account for Codex" });
+  await add.click();
+  const name = page.getByRole("textbox", { name: "Account name" });
+  await name.fill("Design team");
+  await page.goBack();
+  await expect(page.getByRole("alertdialog", { name: "Discard changes?" })).toBeVisible();
+  await page.goBack();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("Design team");
+  await name.clear();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(add).toBeFocused();
   await page.getByRole("button", { name: "Back to settings" }).click();
   await expect(accounts).toBeFocused();
   await expect(search).toHaveValue("account");

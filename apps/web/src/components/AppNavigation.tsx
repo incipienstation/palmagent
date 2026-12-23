@@ -12,7 +12,8 @@ import { useActionState } from "../action-state";
 import { useUpdateState } from "../update-state";
 import { navigate, type Route } from "../router";
 import { compareTasks, groupTasks } from "../lib/task-order";
-import { DesktopNavigation, NavigationTarget, type Destination } from "./DesktopNavigation";
+import { NavigationTarget } from "@/design-system/patterns/NavigationPanel";
+import { DesktopNavigation, type Destination } from "./DesktopNavigation";
 import { NavigationActions } from "./SessionActionsMenu";
 import { openSessionSearch } from "../session-search";
 import { DrawerSessions, SessionNavigation, useSessionSwitching } from "./SessionNavigation";
@@ -55,10 +56,12 @@ export function AppNavigation({ route, active, inbox, children }: {
 }) {
   const { tasks, conn, loading } = inbox;
   const [open, setOpen] = useState(false);
-  const focusNavigation = useRef(false);
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const focusNavigation = useRef<"toggle" | "detail" | null>(null);
   const desktop = useDesktop(() => {
     const active = document.activeElement;
-    focusNavigation.current = active instanceof HTMLElement && !!active.closest('[data-app-navigation], button[aria-label="Open navigation"]');
+    focusNavigation.current = target?.contains(active) ? "detail"
+      : active?.closest('[data-app-navigation], button[aria-label="Open navigation"]') ? "toggle" : null;
     setOpen(false);
   });
   const [sidebar, setSidebar] = useStoredPreference(sidebarPreference, readSidebarPreference);
@@ -67,14 +70,15 @@ export function AppNavigation({ route, active, inbox, children }: {
   const activeId = route.name === "task" ? route.id : undefined;
   const switching = useSessionSwitching(desktop && !inPinky && (route.name === "new" || route.name === "task"), sidebar === "open", activeId);
   const desktopSidebar = desktop && (sidebar === "open" || switching.temporary);
-  const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const toggleButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (!focusNavigation.current) return;
-    focusNavigation.current = false;
-    const target = desktop ? toggleButton.current ?? settingsButton.current : visibleNavigationTrigger();
-    target?.focus({ preventScroll: true });
+    const back = focusNavigation.current === "detail" && !desktop
+      ? document.querySelector<HTMLButtonElement>(".app-view [data-pds-back]") : null;
+    focusNavigation.current = null;
+    const trigger = desktop ? toggleButton.current ?? settingsButton.current : back ?? visibleNavigationTrigger();
+    trigger?.focus({ preventScroll: true });
   }, [desktop, desktopSidebar]);
   const { enabled: arcadeMode } = useArcadeMode();
   const [gameOpen, setGameOpen] = useState(false);
@@ -195,7 +199,7 @@ export function AppNavigation({ route, active, inbox, children }: {
       <DesktopNavigation destinations={destinations} logo={logo} expanded={desktopSidebar} toggleRef={toggleButton} settingsRef={settingsButton}
         onToggle={() => {
           if (desktopSidebar) switching.cancel();
-          focusNavigation.current = true;
+          focusNavigation.current = "toggle";
           setSidebar(desktopSidebar ? "closed" : "open");
         }}
         onSettings={element => { trigger.current = element; setSettingsOpen(true); }}
@@ -205,7 +209,7 @@ export function AppNavigation({ route, active, inbox, children }: {
         : <SessionNavigation {...sessions} switching={switching} />}
       </DesktopNavigation> :
       <MobileNavigation route={route} pinky={pinky} attention={!!groups.attention.length} open={open} onOpen={openNavigation} />}>
-      <NavigationTarget.Provider value={target}>{children}</NavigationTarget.Provider>
+      <NavigationTarget.Provider value={desktopSidebar ? target : null}>{children}</NavigationTarget.Provider>
     </Workspace>
     {!desktop && <NavigationDrawer open={open} onOpenChange={next => {
       if (next) trigger.current = visibleNavigationTrigger();

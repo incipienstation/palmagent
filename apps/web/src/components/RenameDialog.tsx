@@ -1,12 +1,12 @@
 import { useId, useRef } from "react";
-import { FormOverlay } from "@/design-system/patterns/FormOverlay";
+import { EditSheet } from "@/design-system/patterns/DiscardChanges";
 import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
-import { Sheet, SheetContent } from "./ui/sheet";
-import { FieldGroup, FormField } from "./ui/field";
+import { EditField } from "@/design-system/patterns/EditForm";
 import { Input } from "./ui/input";
 
-export function RenameDialog({ entity, title, onChange, valid, fieldError, error, busy, maxLength, onSave, onCancel, returnFocus }: {
+export function RenameDialog({ entity, initialTitle, title, onChange, valid, fieldError, error, busy, maxLength, onSave, onCancel, returnFocus }: {
   entity: "Session" | "Terminal";
+  initialTitle: string;
   title: string;
   onChange: (title: string) => void;
   valid: boolean;
@@ -20,21 +20,11 @@ export function RenameDialog({ entity, title, onChange, valid, fieldError, error
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  return <Sheet open dismissible={!busy} onOpenChange={open => { if (!open && !busy) onCancel(); }}>
-    <SheetContent showClose={false} aria-describedby={undefined} className="max-w-sm" returnFocus={returnFocus}
-      onOpenAutoFocus={event => {
-        event.preventDefault();
-        input.current?.focus({ preventScroll: true });
-        if (window.matchMedia("(pointer: fine)").matches) input.current?.select();
-      }}>
-      <FormOverlay title={"Rename " + entity.toLowerCase()} action="Save" cancel="Cancel"
-        busy={busy} disabled={!valid} error={error} onSubmit={onSave}>
-        <FieldGroup>
-          <FormField id={id} label={entity + " name"} error={fieldError} disabled={busy}>
-            <Input ref={input} name="title" value={title} maxLength={maxLength} onChange={event => onChange(event.target.value)} />
-          </FormField>
-        </FieldGroup>
-      </FormOverlay>
-    </SheetContent>
-  </Sheet>;
+  return <EditSheet title={"Rename " + entity.toLowerCase()} action="Save" input={input} selectOnOpen
+    dirty={title.trim() !== initialTitle.trim()} busy={busy} disabled={!valid} error={error}
+    returnFocus={returnFocus} onSubmit={onSave} onCancel={onCancel}>
+    <EditField id={id} label={entity + " name"} error={fieldError}>
+      <Input ref={input} name="title" value={title} maxLength={maxLength} onChange={event => onChange(event.target.value)} />
+    </EditField>
+  </EditSheet>;
 }

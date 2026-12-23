@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import type { Repo } from "@palmagent/shared";
 import { Folder } from "lucide-react";
 import { Item } from "@/design-system/primitives/Item";
@@ -6,12 +7,12 @@ import { compactActivityTime } from "@/format";
 import { spaceActivitySummary, type SpaceActivity } from "@/space-context";
 import { Button } from "@/components/ui/button";
 
-export function SpaceRow({ repo, activity, loading, qualifier, onSelect, current }: {
-  repo: Repo; activity?: SpaceActivity; loading?: boolean; qualifier?: string; onSelect(): void; current?: boolean;
+export function SpaceRow({ ref, repo, activity, loading, qualifier, onSelect, current }: {
+  ref?: Ref<HTMLButtonElement>; repo: Repo; activity?: SpaceActivity; loading?: boolean; qualifier?: string; onSelect(): void; current?: boolean;
 }) {
   const summary = loading ? "" : spaceActivitySummary(activity);
   const latest = activity?.latest;
-  return <Button size="item" variant={current ? "selected" : "ghost"} onClick={onSelect}
+  return <Button ref={ref} size="item" variant={current ? "selected" : "ghost"} onClick={onSelect}
     aria-current={current} className="px-2">
     <Item inset={false}
       start={<Icon icon={Folder} tone={current ? "default" : "muted"} />}

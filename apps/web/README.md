@@ -413,7 +413,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.13 catalog
+## PDS 0.14 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -426,6 +426,7 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
 - **Patterns** shows how pages preserve context. Try [page layout](https://pds.palmagent.dev/?path=/story/pds-patterns--page-layout),
   [back navigation](https://pds.palmagent.dev/?path=/story/pds-patterns--back-button),
   [list and detail](https://pds.palmagent.dev/?path=/story/pds-patterns--list-detail),
+  [edit forms](https://pds.palmagent.dev/?path=/story/pds-patterns--edit-form),
   [view states](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state),
   [search results](https://pds.palmagent.dev/?path=/story/pds-patterns--search-results),
   [floating controls](https://pds.palmagent.dev/?path=/story/pds-patterns--floating-controls),
@@ -540,9 +541,18 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
   for grouped preferences. Include the visible name and useful search terms
   in each row key. Filtering keeps controls mounted and hides empty groups.
   See the [Settings overview](../../docs/USER-GUIDE.md#find-a-setting) for device and installation preferences.
-- Keep selection and search state with the screen. Use `DetailList` for the
-  secondary sidebar. Keep its header and footer outside the scrolling rows.
-  On mobile, return to the selected row. Collapsing the sidebar keeps the rail.
+- Keep selection, filtering and drafts with the screen. Use
+  [ListDetail](https://pds.palmagent.dev/?path=/story/pds-patterns--list-detail)
+  with the workspace sidebar or pass `split` for an inline pair. Pass its Back
+  props to the detail header. The active editor stays mounted on resize.
+  For routed screens and settings, `useListDetailNavigation` connects each
+  entry to its detail and restores focus on return.
+- [NavigationPanel](https://pds.palmagent.dev/?path=/story/pds-patterns--navigation-panel)
+  places a `DetailList` in the secondary sidebar. Collapsing it keeps the rail.
+  Scope `scrollKey` to the destination and query. Use `activeId` to reveal the
+  selection unless search results take precedence. Keep the header and footer
+  outside the scrolling rows. Each [NavigationEntry](https://pds.palmagent.dev/?path=/story/pds-patterns--navigation-entry)
+  marks the current destination. Arrow keys move focus and Enter opens the row.
 - Render `ViewState` beside stable content. The owner supplies the snapshot,
   filtered rows, request state and safe recovery action. Keep the list, editor,
   focus and scroll position intact when a refresh fails.
@@ -678,6 +688,17 @@ for writes. Keep network requests, reconciliation and retry safety with the feat
   Use destructive styling for actions that remove data or access. To verify
   asynchronously, prevent the default close, keep the dialog controlled and
   show failures inside it. Block dismissal while verification is pending.
+- [EditForm](https://pds.palmagent.dev/?path=/story/pds-patterns--edit-form)
+  uses field IDs to focus the first invalid control on submission. `EditField`
+  links its correction to the input. Leave server errors and the draft with the
+  feature so a retry submits the current values. [FormActions](https://pds.palmagent.dev/?path=/story/pds-patterns--form-actions)
+  reads the form’s busy and disabled state. Use `inline` beside a single input.
+- [DiscardChanges](https://pds.palmagent.dev/?path=/story/pds-patterns--discard-changes)
+  protects edits that would be lost on dismissal. Use `EditSheet` for renaming
+  sessions or terminals and editing coding accounts. Cancel, Back, Escape and
+  outside taps share a close request. Keep editing returns to the input.
+  Close without prompting when values are unchanged or a draft is retained,
+  as in routine creation and Space settings.
 - [FormOverlay](https://pds.palmagent.dev/?path=/story/pds-patterns--form-overlay)
   keeps the title and actions visible while fields scroll. It handles Enter
   during text composition and keeps errors beside the fields. Use a submit

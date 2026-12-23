@@ -1,7 +1,7 @@
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { HeaderActions, HeaderTitle, NavigationHeader } from "@/design-system/patterns/NavigationHeader";
 import { Spinner } from "@/components/ui/spinner";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { ConnectionFeedback } from "@/design-system/patterns/ConnectionFeedback";
 import { cn } from "@/lib/utils";
 import type { ConnState } from "../hooks/useInbox";
@@ -24,6 +24,8 @@ export function useOffline() {
 export function AppBar({
   title,
   back,
+  backRef,
+  titleRef,
   backLabel = "Back",
   onBack,
   conn,
@@ -36,6 +38,8 @@ export function AppBar({
 }: {
   title: string;
   back?: boolean;
+  backRef?: Ref<HTMLButtonElement>;
+  titleRef?: Ref<HTMLHeadingElement>;
   backLabel?: string;
   onBack?: () => void;
   /** Show a connection notice when the stream is reconnecting. */
@@ -55,12 +59,12 @@ export function AppBar({
   return <NavigationHeader floating={!compactHeader} className="@container/appbar">
     <div className={cn("flex w-full min-w-0 items-center", back || conversation ? "gap-2" : "gap-1",
       conversation && "@max-[22rem]/appbar:gap-1")}>
-      {(conversation || back) && <BackButton className={conversation ? "md:hidden" : undefined}
+      {(conversation || back) && <BackButton ref={backRef} className={conversation ? "md:hidden" : undefined}
         onClick={onBack ?? (() => goBack())} aria-label={backLabel} />}
       {compactHeader ? <h1 className="sr-only">{title}</h1> :
         <HeaderTitle className={cn("@max-[20rem]/appbar:px-2",
           conversation && !showDesktopTitle && "md:sr-only")}>
-          <h1 title={title} className={cn("line-clamp-2 wrap-anywhere font-semibold leading-tight text-strong",
+          <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} title={title} className={cn("line-clamp-2 wrap-anywhere font-semibold leading-tight text-strong",
             conversation ? "text-sm line-clamp-1" : "text-base @max-[20rem]/appbar:text-sm")}>{title}</h1>
           {connection ? <ConnectionFeedback offline={offline} />
             : subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground @max-[21rem]/appbar:sr-only">{subtitle}</div>}

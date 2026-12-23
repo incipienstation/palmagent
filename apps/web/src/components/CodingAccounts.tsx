@@ -6,42 +6,50 @@ import { UserRound, UserRoundPlus } from "lucide-react";
 import { Separator } from "./ui/separator";
 import { AGENT_KINDS, AGENT_NAMES, type AgentKind, type TaskAccount, type TaskAccountChange } from "@palmagent/shared";
 import { useChangeAccount, useTaskAccounts } from "../hooks/useTaskAccounts";
-import { Button } from "./ui/button";
+import { EditSheet } from "@/design-system/patterns/DiscardChanges";
+import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
 import { Input } from "./ui/input";
-import { FormField } from "./ui/field";
+import { EditField } from "@/design-system/patterns/EditForm";
 import { SelectItem } from "./ui/select";
 import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
 
-function AccountForm({ agent, account, close }: { agent: AgentKind; account?: TaskAccount; close(): void }) {
+function AccountForm({ agent, account, close, returnFocus }: {
+  agent: AgentKind; account?: TaskAccount; close(): void; returnFocus: FocusReturn;
+}) {
+  const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const [name, setName] = useState(account?.name ?? "");
   const [directory, setDirectory] = useState("");
   const [enabled, setEnabled] = useState(account?.enabled ?? true);
   const save = useChangeAccount();
-  return <form className="flex flex-col pb-3" onSubmit={event => {
-    event.preventDefault();
+  function submit() {
     const edit: TaskAccountChange | undefined = account ? { action: "edit", id: account.id, name, enabled }
       : agent !== "antigravity" ? { action: "add", agent, name, directory } : undefined;
     if (edit) save.mutate(edit, { onSuccess: close });
-  }}>
-    <FormField variant="settings" label="Account name" id={id + "-name"}>
-      <Input autoFocus required maxLength={80} value={name} onChange={e => setName(e.target.value)} />
-    </FormField>
-    {account ? <SettingsSwitchRow label="Use for new tasks" id={id + "-enabled"} checked={enabled} onCheckedChange={setEnabled} /> :
-      <FormField variant="settings" label="Login profile directory" id={id + "-directory"}
+  }
+  const dirty = name.trim() !== (account?.name ?? "") || enabled !== (account?.enabled ?? true) || !!directory.trim();
+  return <EditSheet title={(account ? "Edit " : "Add ") + AGENT_NAMES[agent] + " account"} action="Save"
+    busy={save.isPending} error={save.error?.message} dirty={dirty} disabled={!!account && !dirty}
+    input={input} returnFocus={returnFocus} onCancel={close} onSubmit={submit}
+    errors={{
+      [id + "-name"]: !name.trim() ? "Enter an account name." : undefined,
+      [id + "-directory"]: !account && !directory.trim() ? "Enter a login profile directory." : undefined,
+    }}>
+    <EditField label="Account name" id={id + "-name"}>
+      <Input ref={input} maxLength={80} value={name} onChange={e => setName(e.target.value)} />
+    </EditField>
+    {account ? <SettingsSwitchRow label="Use for new tasks" id={id + "-enabled"} disabled={save.isPending} checked={enabled} onCheckedChange={setEnabled} /> :
+      <EditField label="Login profile directory" id={id + "-directory"}
         description={`Use the directory you signed in with on this host (${agent === "codex" ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"}).`}>
-        <Input required value={directory} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={e => setDirectory(e.target.value)} />
-      </FormField>}
-    <ActionFeedback pending={save.isPending} error={save.error?.message} />
-    <div className="flex justify-end gap-2 pt-2"><Button type="button" variant="ghost" disabled={save.isPending} onClick={close}>Cancel</Button><Button type="submit" pending={save.isPending}>Save</Button></div>
-  </form>;
+        <Input value={directory} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={e => setDirectory(e.target.value)} />
+      </EditField>}
+  </EditSheet>;
 }
 
 function AccountRow({ agent, account, writable, editing, onEdit }: {
   agent: AgentKind; account?: TaskAccount; writable: boolean; editing: boolean; onEdit(open: boolean): void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const id = useId();
   const label = account?.name ?? "Add account";
   const status = account && (!account.enabled ? "Disabled" : !account.available ? "Unavailable" : undefined);
   if (!writable) return <SettingsField icon={UserRound}>
@@ -51,11 +59,8 @@ function AccountRow({ agent, account, writable, editing, onEdit }: {
   return <>
     <SettingsAction ref={trigger} icon={account ? UserRound : UserRoundPlus} detail={status}
       aria-label={account ? `Edit ${AGENT_NAMES[agent]} ${label}${status ? ", " + status : ""}` : `Add account for ${AGENT_NAMES[agent]}`}
-      aria-expanded={editing} aria-controls={editing ? id : undefined} onClick={() => onEdit(!editing)}>{label}</SettingsAction>
-    {editing && <div id={id}><AccountForm agent={agent} account={account} close={() => {
-      onEdit(false);
-      trigger.current?.focus({ preventScroll: true });
-    }} /></div>}
+      aria-haspopup="dialog" onClick={() => onEdit(true)}>{label}</SettingsAction>
+    {editing && <AccountForm agent={agent} account={account} returnFocus={trigger} close={() => onEdit(false)} />}
   </>;
 }
 

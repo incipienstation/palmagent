@@ -1,12 +1,13 @@
+import { EditExample, ActionsExample, DiscardExample } from "./EditingExamples";
 import { OptionItemExample, OptionListExample, PickerExample, SearchPickerExample, FilterPanelExample, SearchResultsExample } from "./SelectionExamples";
 import { ConfirmExample, FocusExample, FormOverlayExample, ResponsiveExample } from "./OverlayExamples";
-import { ActionFeedbackExample, BackExample, FloatingExample, ListDetailExample, OverlayPatternExample, PageExample, ViewStateExample } from "./PatternExamples";
+import { EntryExample, PanelExample, ActionFeedbackExample, BackExample, FloatingExample, ListDetailExample, OverlayPatternExample, PageExample, ViewStateExample } from "./PatternExamples";
 import { HeaderExample, MotionExample } from "./OverlayInteractionExamples";
 import { searchCollection, SearchResults as Results } from "./patterns/SearchResults";
 import { Feedback as FeedbackMessage } from "./patterns/Feedback";
 import { toast, ToastRegion } from "../components/ui/toaster";
 import { Progress } from "../components/ui/progress";
-import { FormField } from "../components/ui/field";
+import { EditForm as Editor, EditField, FormActions as Actions } from "./patterns/EditForm";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ConnectionFeedback as Connection, UpdateStatus } from "./patterns/ConnectionFeedback";
 import { HeaderTitle } from "./patterns/NavigationHeader";
@@ -15,7 +16,7 @@ import { Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, 
 import { SettingsIndex } from "./patterns/SettingsIndex";
 import { SettingsAction, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
 import { SelectItem } from "../components/ui/select";
-import { NavigationEntry, NavigationList, NavigationSection } from "../components/NavigationSection";
+import { NavigationEntry as Entry, NavigationList, NavigationSection } from "@/design-system/patterns/Navigation";
 import { SearchField } from "../components/SearchField";
 import { Icon, Inline, Surface, Text } from "./primitives/layout";
 import { EmptyState as Empty } from "../components/EmptyState";
@@ -33,6 +34,11 @@ type Story = StoryObj<typeof meta>;
 
 export const BackButton: Story = { name: "BackButton", render: () => <BackExample /> };
 export const PageLayout: Story = { name: "PageLayout", render: () => <PageExample /> };
+export const NavigationPanel: Story = { name: "NavigationPanel", render: () => <PanelExample /> };
+export const NavigationEntry: Story = { name: "NavigationEntry", render: () => <EntryExample /> };
+export const EditForm: Story = { name: "EditForm", render: () => <EditExample /> };
+export const FormActions: Story = { name: "FormActions", render: () => <ActionsExample /> };
+export const DiscardChanges: Story = { name: "DiscardChanges", render: () => <DiscardExample /> };
 export const ListDetail: Story = { name: "ListDetail", render: () => <ListDetailExample /> };
 export const ActionFeedback: Story = { name: "ActionFeedback", render: () => <ActionFeedbackExample /> };
 export const ViewState: Story = { name: "ViewState", render: () => <ViewStateExample /> };
@@ -81,12 +87,12 @@ function SidebarExample() {
         {Array.from(new Set(matches.map(row => row.group)), group =>
           <NavigationSection key={group} title={group}>
             {matches.filter(row => row.group === group).map(row =>
-              <NavigationEntry key={row.id} current={row === active} labelLines={query.trim() ? 2 : undefined} description={row.detail}
+              <Entry key={row.id} current={row === active} labelLines={query.trim() ? 2 : undefined} description={row.detail}
                 title={row.title} onClick={() => setActive(row)}
                 start={group === "Needs you" ? <CircleAlert className="text-warning" /> : <MessageSquare />}
                 end={group === "Pinned" && <Icon icon={Pin} size="inline" />}>
                 {row.title}
-              </NavigationEntry>)}
+              </Entry>)}
           </NavigationSection>)}
       </NavigationList>
     </Surface>
@@ -155,17 +161,15 @@ function EmptyExample() {
 function FormExample() {
   const [name, setName] = useState("");
   const [sent, setSent] = useState(false);
-  const invalid = sent && !name.trim();
   return <Example title="Form" usage="Keep the draft when validation fails. Describe the correction beside the field."
-    code={'<form onSubmit={save}>\n  <FormField label="Workspace name" error={error} description={hint}>\n    <Input value={name} onChange={edit} />\n  </FormField>\n  <Button type="submit">Save</Button>\n</form>'}
-    properties={{ onSubmit: "Handle the keyboard and submit button together.", error: "FormField links the error to the control and marks it invalid.", description: "Show help or a confirmation when there is no error." }}>
-    <form className="grid gap-3" onSubmit={event => { event.preventDefault(); setSent(true); }}>
-      <FormField label="Workspace name" error={invalid && "Enter a workspace name."}
-        description={sent ? <output>Saved in this preview</output> : "Use a short, recognizable name."}>
+    code={'<EditForm errors={{ workspace: error }} onSubmit={save}>\n  <EditField id="workspace" label="Workspace name"><Input /></EditField>\n  <FormActions action="Save" />\n</EditForm>'}
+    properties={{ onSubmit: "Handle the keyboard and submit button together.", errors: "Link the error to the control and mark it invalid.", description: "Show help or a confirmation when there is no error." }}>
+    <Editor className="grid gap-3" onSubmit={() => setSent(true)} errors={{ workspace: name.trim() ? undefined : "Enter a workspace name." }}>
+      <EditField id="workspace" label="Workspace name" description={sent ? <output>Saved in this preview</output> : "Use a short, recognizable name."}>
         <Input value={name} onChange={e => { setName(e.target.value); setSent(false); }} />
-      </FormField>
-      <Button type="submit">Save</Button>
-    </form>
+      </EditField>
+      <Actions action="Save" />
+    </Editor>
   </Example>;
 }
 

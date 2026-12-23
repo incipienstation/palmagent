@@ -1,3 +1,4 @@
+import { EditForm, EditField, FormActions } from "./patterns/EditForm";
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Bell, Ellipsis, Folder, Pin, ListTodo, MessagesSquare, PanelsTopLeft, Sparkles } from "lucide-react";
 import { ConversationLoading } from "@/components/ConversationLoading";
@@ -6,7 +7,7 @@ import { AppBar } from "@/components/AppShell";
 import { DesktopNavigation } from "@/components/DesktopNavigation";
 import { QuickNavigation } from "@/components/MobileNavigation";
 import { SessionList, SessionRows } from "./product/SessionList";
-import { NavigationEntry, NavigationList } from "@/components/NavigationSection";
+import { NavigationEntry, NavigationList } from "@/design-system/patterns/Navigation";
 import { SettingsCard, SettingsSwitchRow } from "@/components/SettingsLayout";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -229,13 +230,16 @@ export function DetailExample() {
   const [prompt, edit] = useState("Summarize open reviews and flag any blockers.");
   const [saved, save] = useState(false);
   return <Screen title="Detail" summary="Edit the routine and scroll the form. The action stays in the header and the fields keep a readable width."
-    code={'<DetailScreen navigation={navigation} header={header}\n  viewportProps={{ ref: viewport }}>\n  {form}\n</DetailScreen>'}
-    properties={{ navigation: "Send the selector to the secondary list when docked.", header: "Keep navigation and save actions visible.", viewportProps: "Use the same scroll viewport when switching sections." }}>
-    <DetailScreen header={<AppBar title="Routine"><Button disabled={saved || !name.trim() || !prompt.trim()} onClick={() => save(true)}>{saved ? "Saved" : "Save"}</Button></AppBar>}>
-      <label className="grid gap-2 text-sm font-medium">Name<Input value={name} onChange={e => { change(e.target.value); save(false); }} /></label>
-      <label className="grid gap-2 text-sm font-medium">Instructions<Textarea rows={6} value={prompt} onChange={e => { edit(e.target.value); save(false); }} /></label>
-      <Preferences onChange={() => save(false)} />
-    </DetailScreen>
+    code={'<EditForm className="contents" onSubmit={save}>\n  <DetailScreen header={header}>{fields}</DetailScreen>\n</EditForm>'}
+    properties={{ header: "Keep navigation and save actions visible.", viewportProps: "Use the same scroll viewport when switching sections." }}>
+    <EditForm className="contents" disabled={saved} onSubmit={() => save(true)}
+      errors={{ name: !name.trim() ? "Enter a name." : undefined, instructions: !prompt.trim() ? "Enter instructions." : undefined }}>
+      <DetailScreen header={<AppBar title="Routine"><FormActions action={saved ? "Saved" : "Save"} /></AppBar>}>
+        <EditField id="name" label="Name"><Input value={name} onChange={e => { change(e.target.value); save(false); }} /></EditField>
+        <EditField id="instructions" label="Instructions"><Textarea rows={6} value={prompt} onChange={e => { edit(e.target.value); save(false); }} /></EditField>
+        <Preferences onChange={() => save(false)} />
+      </DetailScreen>
+    </EditForm>
   </Screen>;
 }
 

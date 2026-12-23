@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { Folder, MessageSquare, Search } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { SettingsAction, SettingsCard } from "@/components/SettingsLayout";
-import { NavigationEntry } from "@/components/NavigationSection";
+import { NavigationEntry, NavigationList } from "@/design-system/patterns/Navigation";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
 import { Choice, Example, Flag, Reference } from "./Example";
 import { Preview } from "./Preview";
-import { DetailList } from "./patterns/DetailList";
+import { NavigationTarget, NavigationPanel } from "./patterns/NavigationPanel";
+import { ListDetail } from "./patterns/ListDetail";
 import { FloatingSearch } from "./patterns/FloatingSearch";
 import { HeaderTitle, NavigationHeader } from "./patterns/NavigationHeader";
 import { CenteredHeader, Page, PageBody } from "./patterns/Page";
@@ -79,35 +79,58 @@ export function PageExample() {
   </Example>;
 }
 
+export function EntryExample() {
+  const [current, select] = useState("Documentation");
+  return <Example title="Navigation entry" usage="Use the arrow keys to move focus, then Enter to select a Space. The disabled entry is skipped."
+    code={'<NavigationEntry current={selected} start={<Folder />}\n  description={qualifier} onClick={select}>{name}</NavigationEntry>'}
+    properties={{ current: "Indicate the open destination even while focus moves.", description: "Add a short qualifier for duplicate names.", end: "Keep status separate from the title." }}>
+    <NavigationList>
+      {["Documentation", "Archived", "Website"].map(name => <NavigationEntry key={name}
+        current={name === current} start={<Folder />} disabled={name === "Archived"} onClick={() => select(name)}
+        description={name === "Archived" ? undefined : name}>{name === "Archived" ? name : "Design"}</NavigationEntry>)}
+    </NavigationList>
+  </Example>;
+}
+
+export function PanelExample() {
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const [current, select] = useState(spaces[0]);
+  const [open, show] = useState(true);
+  return <Example title="Navigation panel" usage="Select a Space, then close and reopen the panel. The active row stays in view."
+    code={'<NavigationTarget.Provider value={target}>\n  <NavigationPanel scrollKey="spaces" activeId={id}>{rows}</NavigationPanel>\n</NavigationTarget.Provider>'}
+    properties={{ activeId: "Reveal the current entry within the list.", scrollKey: "Scope scroll position to a list and query.", header: "Keep search above the rows.", footer: "Keep actions reachable below the rows." }}>
+    <Button variant="outline" aria-expanded={open} onClick={() => show(!open)}>{open ? "Close panel" : "Open panel"}</Button>
+    {open && <div ref={setTarget} className="flex h-40 min-w-0 flex-col" />}
+    <NavigationTarget.Provider value={target}>
+      <NavigationPanel scrollKey="preview:spaces" activeId={current}>
+        {spaces.map(name => <NavigationEntry key={name} current={current === name} start={<Folder />} onClick={() => select(name)}>{name}</NavigationEntry>)}
+      </NavigationPanel>
+    </NavigationTarget.Provider>
+    <output className="text-sm text-muted-foreground">{current}</output>
+  </Example>;
+}
+
 export function ListDetailExample() {
   const [current, select] = useState(spaces[0]);
   const [showDetail, setShowDetail] = useState(false);
-  const list = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLButtonElement>(null);
+  const split = useDesktop();
   return <Preview title="List and detail" wide>
-    <p className="text-sm text-muted-foreground">Choose a Space. Narrow screens open its details in place. Wider screens keep the list beside the detail.</p>
-    <section aria-label="Example" className="flex h-72 min-w-0 rounded-2xl border">
-      <div className={cn("min-w-0 flex-1 flex-col md:flex md:border-r", showDetail ? "hidden" : "flex")}>
-        <DetailList ref={list}>
-          {spaces.map(name => <NavigationEntry key={name} current={name === current} start={<Folder />} onClick={() => {
-            select(name);
-            setShowDetail(true);
-            requestAnimationFrame(() => back.current?.focus());
-          }}>{name}</NavigationEntry>)}
-        </DetailList>
-      </div>
-      <div className={cn("min-w-0 flex-1 flex-col md:flex", showDetail ? "flex" : "hidden")}>
-        <CenteredHeader leading={<BackButton className="md:hidden" ref={back} aria-label="All Spaces" onClick={() => {
-          setShowDetail(false);
-          requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus());
-        }} />}>
-          <Text asChild variant="heading" className="py-1"><h2>Space</h2></Text>
-        </CenteredHeader>
-        <PageBody><Text weight="semibold">{current}</Text><Text variant="detail" tone="muted">No open tasks</Text></PageBody>
-      </div>
+    <p className="text-sm text-muted-foreground">Choose a Space, then resize the preview. Use Back to return to the selected row.</p>
+    <section aria-label="Example" className="flex h-72 min-w-0 overflow-clip rounded-2xl border">
+      <ListDetail split={split} selected={showDetail ? current : undefined} backLabel="All Spaces" onBack={() => setShowDetail(false)}
+        list={spaces.map(name => <NavigationEntry key={name} current={name === current} start={<Folder />}
+          onClick={() => { select(name); setShowDetail(true); }}>{name}</NavigationEntry>)}>
+        {({ back, backRef, backLabel, onBack }) => <>
+          <CenteredHeader leading={back && <BackButton ref={backRef} aria-label={backLabel} onClick={onBack} />}>
+            <Text asChild variant="heading" className="py-1"><h2>{current}</h2></Text>
+          </CenteredHeader>
+          <PageBody><Text variant="detail" tone="muted">No open tasks</Text></PageBody>
+        </>}
+      </ListDetail>
     </section>
-    <Reference code={'<DetailList header={search} footer={actions}>\n  {rows}\n</DetailList>'}
-      properties={{ header: "Keep search in the list keyboard scope.", footer: "Keep actions reachable below the scrolling rows.", viewport: "Restore list position when changing destinations.", onCancel: "Handle Escape without interrupting text composition." }} />
+    <Reference code={'<ListDetail selected={id} list={rows} backLabel="All Spaces" onBack={showList}>\n  {back => <DetailScreen header={<AppBar {...back} title={name} />}>{tasks}</DetailScreen>}\n</ListDetail>'}
+      properties={{ selected: "The open detail ID. Clear it on Back.", split: "Set for an inline layout, or omit to use the workspace sidebar.",
+        scrollKey: "Restore list position for each query.", children: "Keep a single detail mounted through layout changes." }} />
   </Preview>;
 }
 

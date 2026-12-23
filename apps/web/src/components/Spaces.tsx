@@ -1,4 +1,5 @@
-import { DetailList } from "@/design-system/patterns/DetailList";
+import { useListDetailNavigation } from "@/design-system/patterns/ListDetail";
+import { NavigationPanel } from "@/design-system/patterns/NavigationPanel";
 import { LoadError, Status, type Retry } from "@/design-system/patterns/Feedback";
 import { searchCollection, SearchResults, type SearchResult } from "@/design-system/patterns/SearchResults";
 import { CollectionScreen } from "@/design-system/screens/CollectionScreen";
@@ -17,10 +18,8 @@ import { selectedSpaceKey, spaceActivities, spaceActivitySummary, spacePath, spa
 
 import { AppBar } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
-import { NavigationPortal } from "./DesktopNavigation";
-import { NavigationEntry } from "./NavigationSection";
+import { NavigationEntry } from "@/design-system/patterns/Navigation";
 import { SearchField } from "./SearchField";
-import { useListPosition } from "../hooks/useListPosition";
 import { InboxView, refreshCollection } from "./Inbox";
 import { EmptyState } from "./EmptyState";
 import { RepoPicker } from "./RepoPicker";
@@ -48,6 +47,7 @@ export function SpacesView({ inbox, repoId, all }: { inbox: Inbox; repoId?: stri
   const result = searchCollection(rows, query, (repo, needle) => `${repo.name} ${repo.path}`.toLocaleLowerCase().includes(needle));
   const { needle, rows: matches } = result;
   // Keep the landing selection stable when Back returns from an explicit Space.
+  const { entryRef, detailRef, overviewRef } = useListDetailNavigation(repoId, { docked: !!desktop && !all });
   const current = repoId ?? (desktop && !all && !loading ? rows[0]?.id : undefined);
   useEffect(() => {
     if (current && repos.has(current) && lastSpace !== current) selectSpace(current);
@@ -59,15 +59,13 @@ export function SpacesView({ inbox, repoId, all }: { inbox: Inbox; repoId?: stri
   const picker = <RepoPicker open={adding} repos={[...repos.values()]} onClose={() => setAdding(false)}
     onRegistered={repo => { setAdding(false); setQuery(""); navigate(spacePath(repo.id)); }} onChanged={() => void refresh().catch(() => {})} />;
   if (current) return <>
-    <NavigationPortal>
-      <SpaceNavigation search={searchRef} current={current} result={result} repos={repos} setQuery={setQuery}
+    <SpaceNavigation search={searchRef} current={current} result={result} repos={repos} setQuery={setQuery}
         activities={activities} pending={pending} error={error} retry={retry} loaded={loaded} add={add} />
-    </NavigationPortal>
-    <InboxView key={current} repoId={current} inbox={inbox} />
+    <InboxView key={current} backRef={detailRef} repoId={current} inbox={inbox} />
     {picker}
   </>;
   return <>
-    <CollectionScreen header={<AppBar title={desktop && all ? "All Spaces" : "Spaces"} back={!!desktop && all} onBack={() => goBackTo("/spaces")} conn={conn}>
+    <CollectionScreen header={<AppBar titleRef={overviewRef} title={desktop && all ? "All Spaces" : "Spaces"} back={!!desktop && all} onBack={() => goBackTo("/spaces")} conn={conn}>
       <Button variant="ghost" shape="pill" onClick={add}><Plus data-icon="inline-start" />Add Space</Button>
     </AppBar>}
       desktop={!!desktop} {...field} label="Search Spaces" clearLabel="Clear Space search" placeholder="Search Spaces…"
@@ -81,7 +79,7 @@ export function SpacesView({ inbox, repoId, all }: { inbox: Inbox; repoId?: stri
               action={{ label: "Add Space", onClick: add }} />} />
           {matches.length > 0 && <section aria-label="Spaces list">
             <ul>
-              {matches.map(repo => <li key={repo.id}><SpaceRow repo={repo} activity={activities.get(repo.id)} loading={loading}
+              {matches.map(repo => <li key={repo.id}><SpaceRow ref={entryRef(repo.id)} repo={repo} activity={activities.get(repo.id)} loading={loading}
                 onSelect={() => navigate(spacePath(repo.id))} qualifier={spaceDetail(repo, repos, needle)} /></li>)}
             </ul>
           </section>}
@@ -99,10 +97,9 @@ function SpaceNavigation({ search, current, result, repos, setQuery, activities,
   search: RefObject<HTMLInputElement | null>; current: string; result: SearchResult<Repo>; repos: Map<string, Repo>; setQuery(value: string): void;
   activities: Map<string, SpaceActivity>; pending: boolean; error: string; retry: Retry; loaded: boolean; add(): void;
 }) {
-  const viewport = useRef<HTMLDivElement>(null);
   const { rows: matches, query, needle } = result;
-  useListPosition(viewport, pending ? undefined : "space-list:" + query);
-  return <DetailList viewport={viewport} onCancel={() => { setQuery(""); search.current?.focus(); }}
+  return <NavigationPanel scrollKey={pending ? undefined : "space-list:" + needle} activeId={pending || needle ? undefined : current}
+    onCancel={() => { setQuery(""); search.current?.focus(); }}
     header={<SearchField inputRef={search} label="Search Spaces" placeholder="Search Spaces" clearLabel="Clear Space search"
       value={query} onChange={setQuery} compact className="mx-3 mb-1 shrink-0" />}
     footer={<>
@@ -126,5 +123,5 @@ function SpaceNavigation({ search, current, result, repos, setQuery, activities,
         </NavigationEntry>;
       })}
     </section>
-  </DetailList>;
+  </NavigationPanel>;
 }
