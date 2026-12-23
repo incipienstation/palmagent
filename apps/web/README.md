@@ -614,8 +614,10 @@ for writes. Keep network requests, reconciliation and retry safety with the feat
   Keep the full command in the step.
 - Put [delivery feedback](https://pds.palmagent.dev/?path=/story/pds-product--message-queue)
   under the affected message. Offer a status check first when delivery is uncertain.
-  If sending restores a draft, keep the failure beside the editor until dismissed
-  or resolved. Use a toast for an outcome that no longer has a visible owner.
+  If sending restores a draft, keep the failure in the
+  [conversation dock](https://pds.palmagent.dev/?path=/story/pds-product--conversation-dock)
+  until the user edits, dismisses or resends it, or a receipt arrives.
+  Use a toast for an outcome that no longer has a visible owner.
 - [Connection feedback](https://pds.palmagent.dev/?path=/story/pds-patterns--connection-feedback)
   uses the header while offline or reconnecting. An active update or a local
   wait for history takes precedence. Clear the notice on recovery.

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { CircleAlert, CircleHelp } from "lucide-react";
+import { CircleAlert, CircleHelp, X } from "lucide-react";
+import { IconButton } from "@/components/ui/button";
 import { Feedback } from "../patterns/Feedback";
 import { Pending } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,13 @@ export function HistoryFeedback({ initial, error, retry, paused }: {
   </Feedback>;
   return <div role="status" className="text-center text-xs leading-4 text-muted-foreground">
     {paused ? "Waiting for connection…" : <Pending>Loading earlier messages…</Pending>}
+  </div>;
+}
+
+export function DraftFailure({ message, dismiss }: { message: string; dismiss(): void }) {
+  return <div className="flex items-center rounded-2xl bg-background">
+    <Feedback state="error" className="min-w-0 flex-1">{message}</Feedback>
+    <IconButton aria-label="Dismiss send error" onMouseDown={event => event.preventDefault()} onClick={dismiss}><X /></IconButton>
   </div>;
 }
 

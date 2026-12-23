@@ -39,6 +39,7 @@ import { useTaskStream } from "../hooks/useTaskStream";
 import { newTaskPath } from "../space-context";
 import { navigate } from "../router";
 import { Feedback } from "@/design-system/patterns/Feedback";
+import { DraftFailure } from "@/design-system/product/ConversationFeedback";
 import { useUpdateFeedback } from "./update-feedback-context";
 import { AppBar, ConnPill, useOffline } from "./AppShell";
 import { PinkyReplyPreview, PinkyReplyHistory } from "./PinkyReplyHistory";
@@ -310,10 +311,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           feedback={<>
             {activity.label && !messageRetry && !queuePreview && !isSendingAction(activity.kind) && !compactionLabel && !cardOwnsAction &&
               <p role="status" className="w-fit rounded-full bg-background px-2 py-1 text-xs text-muted-foreground"><Pending>{activity.label}</Pending></p>}
-            {sendError && !inPinky && !creating && !edit && <div className="flex items-center rounded-2xl bg-background">
-              <Feedback state="error" className="min-w-0 flex-1">{sendError}</Feedback>
-              <IconButton aria-label="Dismiss send error" onMouseDown={event => event.preventDefault()} onClick={dismissSendError}><X /></IconButton>
-            </div>}
+            {sendError && !inPinky && !creating && !edit && <DraftFailure message={sendError} dismiss={dismissSendError} />}
             {compaction.error && !creating && !inPinky && <Feedback state="error" className="rounded-2xl bg-background"
               retry={!compaction.unavailable ? { busy: false, onRetry: compaction.retry } : undefined}>{compaction.error}</Feedback>}
             {compaction.error && !creating && inPinky && <Alert variant="destructive" className="flex items-center gap-2">
