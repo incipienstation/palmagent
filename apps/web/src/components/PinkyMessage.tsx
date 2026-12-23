@@ -41,7 +41,8 @@ function messagePlacement(slot: HTMLElement, actions: HTMLElement) {
 
   // The portalled menu can use the space over the docks. Only make extra room
   // if neither side fits, preferring the shorter trip when either move works.
-  const space = Math.min(height / 2, actions.scrollHeight + actions.offsetHeight - actions.clientHeight + menuGap + menuPadding);
+  const menuHeight = actions.scrollHeight + actions.offsetHeight - actions.clientHeight;
+  const space = menuHeight + menuGap + menuPadding;
   const above = screenTop + space;
   const below = screenTop + height - space;
   if (y < above && y + box.height > below) {
@@ -49,8 +50,10 @@ function messagePlacement(slot: HTMLElement, actions: HTMLElement) {
     if (up >= top && (above + box.height > bottom || y - up <= above - y)) y = up;
     else if (above + box.height <= bottom) y = above;
   }
+  // Only cap the fallback anchor. A short viewport can still fit the full menu on one side.
+  const inset = Math.min(space, height / 2);
   const anchor = y < above && y + box.height > below
-    ? new DOMRect(box.x, above, box.width, below - above)
+    ? new DOMRect(box.x, screenTop + inset, box.width, height - 2 * inset)
     : new DOMRect(box.x, y, box.width, box.height);
   return { box, shift: y - box.top, top, bottom, anchor };
 }
