@@ -1,3 +1,4 @@
+import { OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
 import { TaskTitleGroup } from "./TaskTitle";
 import { LoadError } from "@/design-system/patterns/Feedback";
 import { SearchResults } from "@/design-system/patterns/SearchResults";
@@ -99,12 +100,12 @@ const InboxRow = memo(function InboxRow({ task, showSpace, compact, groupedBySta
         onOpen={() => navigate(`/task/${encodeURIComponent(task.taskId)}`, { resumeReading: true })}
         related={!!prs?.length && <PrChip prs={prs} subtle />}
         actions={
-          <SessionActionsMenu deferMount task={task} label={`Actions for ${taskTitle(task)}`} triggerRef={menuTrigger} restoreFocus={!prsOpen && !confirmArchive} lifecycle={
-            <DropdownMenuItem disabled={!canArchive} onSelect={requestArchive}><Archive />Archive</DropdownMenuItem>
+          <SessionActionsMenu deferMount task={task} label={`Actions for ${taskTitle(task)}`} triggerRef={menuTrigger} lifecycle={
+            <OpenOverlayItem disabled={!canArchive} onOpen={requestArchive}><Archive />Archive</OpenOverlayItem>
           }>
             {compact && !!prs?.length && (singlePr
               ? <DropdownMenuItem asChild><a href={singlePr.url} target="_blank" rel="noreferrer"><GitPullRequest />PR #{singlePr.number}</a></DropdownMenuItem>
-              : <DropdownMenuItem onSelect={() => setPrsOpen(true)}><GitPullRequest />Pull requests ({prs.length})</DropdownMenuItem>)}
+              : <OpenOverlayItem onOpen={() => setPrsOpen(true)}><GitPullRequest />Pull requests ({prs.length})</OpenOverlayItem>)}
           </SessionActionsMenu>
         } />
       {prsOpen && prs && <PrSheet prs={prs} open={prsOpen} onOpenChange={setPrsOpen} returnFocus={menuTrigger} />}

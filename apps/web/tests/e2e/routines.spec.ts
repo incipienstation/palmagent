@@ -9,6 +9,17 @@ test.describe("routines", () => {
     await expect(page.getByRole("heading", { name: "Routines" })).toBeVisible();
   });
 
+  test("cancelling deletion returns to the row without reopening its menu", async ({ page }) => {
+    const actions = page.getByRole("button", { name: /^Actions for / }).first();
+    await actions.press("Enter");
+    await page.getByRole("menuitem", { name: "Delete routine" }).press("Enter");
+    const confirmation = page.getByRole("alertdialog", { name: "Delete this routine?" });
+    await expect(confirmation.getByRole("button", { name: "Keep" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(actions).toBeFocused();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+
   test("new routine offers schedule presets and submits supported model effort", async ({ page }) => {
     await page.route("**/api/routines", async (route) => {
       if (route.request().method() !== "POST") return route.continue();

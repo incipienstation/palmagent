@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Disclosure, DisclosureContent, type DisclosureState, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { cn } from "@/lib/utils";
 import { FloatingSearch } from "../patterns/FloatingSearch";
@@ -27,16 +27,16 @@ export function CollectionScreen({ header, grouped, scrollKey, onRefresh, childr
 // The section bounds the sticky heading. Consumers own the row actions,
 // persisted disclosure state and any list motion.
 export function CollectionGroup({ label, accessibleName = label, description, count, attention, actions,
-  open, onOpenChange, contentRef, children }: {
+  contentRef, children, ...state }: {
   label: string; accessibleName?: string; description?: string; count: number; attention?: boolean;
-  actions?: ReactNode; open?: boolean; onOpenChange?(open: boolean): void;
+  actions?: ReactNode;
   contentRef?: Ref<HTMLDivElement>; children: ReactNode;
-}) {
-  return <Collapsible asChild defaultOpen open={open} onOpenChange={onOpenChange}>
+} & DisclosureState) {
+  return <Disclosure asChild defaultOpen {...state}>
     <section aria-label={accessibleName} className="overflow-clip bg-background md:mx-4">
       <div className="sticky top-(--pds-scroll-top) z-(--pds-layer-sticky) flex items-center bg-background">
         <h2 className="min-w-0 flex-1">
-          <CollapsibleTrigger asChild>
+          <DisclosureTrigger asChild>
             <Button variant="ghost" className="h-auto min-h-(--pds-touch) w-full justify-start px-4 py-1 text-left text-sm font-semibold text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted">
               <ChevronRight aria-hidden="true" className="order-last size-3.5 group-aria-expanded/button:rotate-90" />
               {attention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
@@ -48,13 +48,13 @@ export function CollectionGroup({ label, accessibleName = label, description, co
                 {description && <span className="block truncate text-xs font-normal text-muted-foreground">{description}</span>}
               </span>
             </Button>
-          </CollapsibleTrigger>
+          </DisclosureTrigger>
         </h2>
         {actions && <div className="flex shrink-0 items-center gap-1 pr-2">{actions}</div>}
       </div>
-      <CollapsibleContent ref={contentRef} className="md:divide-y md:divide-border/50">
+      <DisclosureContent ref={contentRef} className="md:divide-y md:divide-border/50">
         {children}
-      </CollapsibleContent>
+      </DisclosureContent>
     </section>
-  </Collapsible>;
+  </Disclosure>;
 }

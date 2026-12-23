@@ -1,3 +1,4 @@
+import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { CenteredHeader } from "@/design-system/patterns/Page";
 import { preferenceRow } from "@/design-system/controls";
@@ -10,7 +11,7 @@ import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "
 import { Switch } from "./ui/switch";
 import { Item, itemLayout } from "@/design-system/primitives/Item";
 import { Icon, Stack, Surface, Text } from "@/design-system/primitives/layout";
-import { controlSize, iconSize, motion, radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { spacing, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
@@ -86,14 +87,10 @@ export function SettingsAction({ icon, children, detail, showChevron = true, cla
 }
 
 export function SettingsHelp({ title, children }: { title: string; children: ReactNode }) {
-  return <details className={cn(typeStyle.note, "group text-muted-foreground")}>
-    <summary className={cn(controlSize.target, spacing.compact, radius.small,
-      "flex cursor-pointer list-none items-center outline-none focus-visible:control-focus [&::-webkit-details-marker]:hidden")}>
-      <ChevronRight className={cn(iconSize.inline, motion.slide, "transition-transform group-open:rotate-90")} aria-hidden="true" />
-      {title}
-    </summary>
-    <div className="flex flex-col gap-2 pb-2 pl-6">{children}</div>
-  </details>;
+  return <Disclosure className={cn(typeStyle.note, "text-muted-foreground")}>
+    <DisclosureTrigger>{title}</DisclosureTrigger>
+    <DisclosureContent className="flex flex-col gap-2 pb-2">{children}</DisclosureContent>
+  </Disclosure>;
 }
 
 export function SettingsGroup({ label, children }: { label: string; children: ReactNode }) {

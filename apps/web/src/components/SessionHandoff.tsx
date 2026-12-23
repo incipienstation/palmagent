@@ -1,8 +1,9 @@
+import { CopyButton } from "@/design-system/patterns/TransferActions";
 import { Pending } from "@/components/ui/spinner";
 import { beginTaskAction, useTaskActivity } from "../task-activity";
 import { useEffect, useRef, useState } from "react";
 import type { TaskState } from "@palmagent/shared";
-import { Copy, Terminal } from "lucide-react";
+import { Terminal } from "lucide-react";
 import { useTaskOperations } from "../hooks/remote-operations";
 import { Alert } from "./ui/alert";
 import { Button } from "./ui/button";
@@ -31,15 +32,16 @@ export function SessionHandoff({ task }: { task: TaskState }) {
     catch (error) { toast({ title: error instanceof Error ? error.message : "Handoff failed", variant: "destructive" }); }
     finally { finish(); }
   }
-  async function copy() {
-    try { await navigator.clipboard.writeText(command); toast({ title: "Copied.", variant: "success" }); }
-    catch { toast({ title: "Select and copy the command below", variant: "destructive" }); }
-  }
+  const commandPreview = command && <div ref={commandRef} className="flex flex-col gap-3">
+    <pre className="rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all"><code>{command}</code></pre>
+    <CopyButton value={command} label={shared ? "Copy terminal command" : "Copy resume command"}
+      failure="Couldn’t copy. Select the command to copy it manually." />
+  </div>;
   if (shared) return <section aria-label="Shared session" className="flex flex-col gap-3">
     <h3 className="text-sm font-semibold">Connected Codex session</h3>
     <p className="text-sm text-muted-foreground">Continue this conversation here or in your terminal. Both use the same running session.</p>
     <Button disabled={busy} onClick={prepare}>{preparing ? <Pending>Preparing command</Pending> : "Show terminal command"}</Button>
-    {command && <div ref={commandRef} className="flex flex-col gap-3"><pre className="rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all"><code>{command}</code></pre><Button variant="outline" onClick={copy}><Copy data-icon="inline-start" />Copy terminal command</Button></div>}
+    {commandPreview}
   </section>;
   return <section aria-label="Shell handoff" className="flex flex-col gap-3">
       <h3 className="flex items-center gap-2 text-sm font-semibold"><Terminal aria-hidden className="size-4" />{returning ? "Continue in Palmagent" : "Resume in your shell"}</h3>
@@ -49,7 +51,7 @@ export function SessionHandoff({ task }: { task: TaskState }) {
           <p className="text-sm text-muted-foreground">Release this session before opening it locally. Palmagent follow-up stays paused until you use the dispatch skill in that CLI and close it. Open only one local writer.</p>
           <Button disabled={busy || !["idle", "failed"].includes(task.status)} onClick={prepare}>{preparing ? <Pending>Preparing resume command…</Pending> : local ? "Show resume command" : "Release to shell"}</Button>
           {!["idle", "failed"].includes(task.status) && <p className="text-sm">Stop the active turn and wait for it to finish first.</p>}
-          {command && <div ref={commandRef} className="flex flex-col gap-3"><pre className="rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all"><code>{command}</code></pre><Button variant="outline" onClick={copy}><Copy data-icon="inline-start" />Copy resume command</Button></div>}
+          {commandPreview}
         </>}
       </div>
   </section>;

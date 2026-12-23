@@ -1,3 +1,4 @@
+import { ViewerExample, ControlsExample, MenuExample, CopyExample, DownloadExample, MetadataExample, DisclosureExample } from "./ViewerExamples";
 import { EditExample, ActionsExample, DiscardExample } from "./EditingExamples";
 import { OptionItemExample, OptionListExample, PickerExample, SearchPickerExample, FilterPanelExample, SearchResultsExample } from "./SelectionExamples";
 import { ConfirmExample, FocusExample, FormOverlayExample, ResponsiveExample } from "./OverlayExamples";
@@ -32,6 +33,14 @@ const meta = { title: "PDS/Patterns", parameters: { layout: "fullscreen" } } sat
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const ContentViewer: Story = { name: "ContentViewer", render: () => <ViewerExample /> };
+export const ViewerHeader: Story = { name: "ViewerHeader", render: () => <ViewerExample header /> };
+export const ViewerControls: Story = { name: "ViewerControls", render: () => <ControlsExample /> };
+export const ActionMenu: Story = { name: "ActionMenu", render: () => <MenuExample /> };
+export const CopyButton: Story = { name: "CopyButton", render: () => <CopyExample /> };
+export const DownloadButton: Story = { name: "DownloadButton", render: () => <DownloadExample /> };
+export const DescriptionList: Story = { name: "DescriptionList", render: () => <MetadataExample /> };
+export const Disclosure: Story = { name: "Disclosure", render: () => <DisclosureExample /> };
 export const BackButton: Story = { name: "BackButton", render: () => <BackExample /> };
 export const PageLayout: Story = { name: "PageLayout", render: () => <PageExample /> };
 export const NavigationPanel: Story = { name: "NavigationPanel", render: () => <PanelExample /> };

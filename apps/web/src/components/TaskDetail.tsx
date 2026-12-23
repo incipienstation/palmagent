@@ -1,3 +1,5 @@
+import { Description, DescriptionList } from "@/design-system/patterns/DescriptionList";
+import { OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
 import { ConversationBody, ConversationScreen } from "@/design-system/screens/Workspace";
 import { PinkyChatActions } from "./PinkyChatActions";
 import { PinkyQuickReply } from "./PinkyQuickReply";
@@ -198,7 +200,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const hasComposer = creating || !localOwner && status !== "archived" && status !== "cancelled";
   const startTask = () => navigate(newTaskPath(task?.repoId ?? initialRepoId));
   const taskActions = () => task && <TaskActionsMenu task={task} onNewTask={!navigation?.desktop && !creating ? startTask : undefined} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { side.hide(); setTerminalOpen(true); }}
-    onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread} sideChatOpen={side.open}
+    onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread}
     onDetails={() => { setDetailsOpen(true); }} onRecords={() => { setRecordsOpen(true); }}
     onCompact={() => { compaction.request(); }} compactReason={compaction.unavailable}
     onCancel={() => void cancel()}
@@ -243,15 +245,15 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           <SheetHeader><SheetTitle>Session details</SheetTitle><SheetDescription className="break-words">{heading}</SheetDescription></SheetHeader>
           <SheetBody className="flex flex-col gap-4 text-sm [overflow-wrap:anywhere]">
             {task && <div className="flex flex-wrap items-center gap-2"><AgentTag agent={task.agent} /><StatusBadge status={task.status} interrupted={task.interrupted} sessionControl={task.sessionControl} /><ConnPill conn={conn} /></div>}
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
-              {task?.sessionControl?.accountName && <><dt>Account</dt><dd>{task.sessionControl.accountName}</dd></>}
-              {!inPinky && task?.worktreePath && <><dt>Directory</dt><dd>{task.worktreePath}</dd></>}
-              {task?.branch && <><dt>Branch</dt><dd>{task.branch}</dd></>}
-              {task?.model && <><dt>Model</dt><dd>{task.model}</dd></>}
-              {task?.effort && <><dt>Effort</dt><dd>{task.effort}</dd></>}
-              {task && <><dt>Permission</dt><dd>{permissionLabel(task.agent, task.permission)}</dd></>}
-              {!inPinky && task?.sessionId && <><dt>Session</dt><dd>{task.sessionId}</dd></>}
-            </dl>
+            <DescriptionList>
+              {task?.sessionControl?.accountName && <Description label="Account">{task.sessionControl.accountName}</Description>}
+              {!inPinky && task?.worktreePath && <Description label="Directory">{task.worktreePath}</Description>}
+              {task?.branch && <Description label="Branch">{task.branch}</Description>}
+              {task?.model && <Description label="Model">{task.model}</Description>}
+              {task?.effort && <Description label="Effort">{task.effort}</Description>}
+              {task && <Description label="Permission">{permissionLabel(task.agent, task.permission)}</Description>}
+              {!inPinky && task?.sessionId && <Description label="Session">{task.sessionId}</Description>}
+            </DescriptionList>
             {!!task?.prs?.length && <section aria-label="Pull requests"><h3 className="text-sm font-semibold">Pull requests</h3><PrList prs={task.prs} /></section>}
             {task?.sessionId && !usesTemporaryCodexThread(task) && task.agent !== "antigravity" && <><Separator /><SessionHandoff task={task} /></>}
           </SheetBody>
@@ -380,7 +382,6 @@ function TaskActionsMenu({
   onSideChat,
   sideChatActive,
   sideChatUnread,
-  sideChatOpen,
 }: {
   task: TaskState;
   busy: boolean;
@@ -398,7 +399,6 @@ function TaskActionsMenu({
   onSideChat: () => void;
   sideChatActive: boolean;
   sideChatUnread: boolean;
-  sideChatOpen: boolean;
 }) {
   const ko = usePinkyLanguage() === "ko";
   const mutationPending = useTaskMutations().get(task.taskId)?.pending;
@@ -406,19 +406,19 @@ function TaskActionsMenu({
 
   return (
     <>
-      <SessionActionsMenu task={task} label={task.origin === "pinky" ? (ko ? "대화 관리" : "Manage conversation") : undefined} renameDisabled={busy} triggerRef={triggerRef} restoreFocus={!sideChatOpen && !confirm} notification={sideChatUnread ? "Side chat has a new reply" : undefined} lifecycle={<>
-        <DropdownMenuItem disabled={busy || !canArchive || mutationPending} onSelect={() => setConfirm("archive")}>
+      <SessionActionsMenu task={task} label={task.origin === "pinky" ? (ko ? "대화 관리" : "Manage conversation") : undefined} renameDisabled={busy} triggerRef={triggerRef} notification={sideChatUnread ? "Side chat has a new reply" : undefined} lifecycle={<>
+        <OpenOverlayItem disabled={busy || !canArchive || mutationPending} onOpen={() => setConfirm("archive")}>
           <Archive />{ko ? "보관" : "Archive"}
-        </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" disabled={busy || !canCancel || mutationPending} onSelect={() => setConfirm("cancel")}>
+        </OpenOverlayItem>
+        <OpenOverlayItem variant="destructive" disabled={busy || !canCancel || mutationPending} onOpen={() => setConfirm("cancel")}>
           <Trash2 />{ko ? "취소…" : "Cancel…"}
-        </DropdownMenuItem>
+        </OpenOverlayItem>
       </>}>
         {onNewTask && <DropdownMenuItem className="min-[22rem]:hidden" onSelect={onNewTask}><SquarePen />New task</DropdownMenuItem>}
-        {task.origin !== "pinky" && task.agent === "codex" && <DropdownMenuItem disabled={!task.sessionId || ["archived", "cancelled"].includes(task.status)} onSelect={onSideChat}>
+        {task.origin !== "pinky" && task.agent === "codex" && <OpenOverlayItem disabled={!task.sessionId || ["archived", "cancelled"].includes(task.status)} onOpen={onSideChat}>
           <MessageCircle /><span>{sideChatActive ? "Resume side chat" : "Side chat"}</span>
           {sideChatUnread && <span className="ml-auto text-xs text-muted-foreground">New reply</span>}
-        </DropdownMenuItem>}
+        </OpenOverlayItem>}
         {!usesTemporaryCodexThread(task) && <DropdownMenuItem disabled={!!compactReason} onSelect={onCompact}>
           <Minimize2 />
           <span className="flex min-w-0 flex-col">
@@ -426,9 +426,9 @@ function TaskActionsMenu({
             {compactReason && <span className="max-w-56 whitespace-normal text-xs text-muted-foreground">{compactReason}</span>}
           </span>
         </DropdownMenuItem>}
-        {!task.taskId.startsWith("p_") && <DropdownMenuItem disabled={busy} onSelect={onTerminal}><Terminal />{ko ? "터미널 열기" : "Open terminal"}</DropdownMenuItem>}
-        <DropdownMenuItem onSelect={onRecords}><ListTree />{ko ? "실행 기록" : "Execution records"}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onDetails}><Info />{ko ? "세션 정보" : "Session details"}</DropdownMenuItem>
+        {!task.taskId.startsWith("p_") && <OpenOverlayItem disabled={busy} onOpen={onTerminal}><Terminal />{ko ? "터미널 열기" : "Open terminal"}</OpenOverlayItem>}
+        <OpenOverlayItem onOpen={onRecords}><ListTree />{ko ? "실행 기록" : "Execution records"}</OpenOverlayItem>
+        <OpenOverlayItem onOpen={onDetails}><Info />{ko ? "세션 정보" : "Session details"}</OpenOverlayItem>
       </SessionActionsMenu>
 
       <ConfirmDialog open={confirm === "cancel"} onOpenChange={(o) => !o && setConfirm(null)}

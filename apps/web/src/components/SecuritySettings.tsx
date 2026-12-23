@@ -1,3 +1,4 @@
+import { CopyButton } from "@/design-system/patterns/TransferActions";
 import { Fingerprint, Link, LogIn, LogOut, Monitor, Smartphone, Tablet } from "lucide-react";
 import { ViewState } from "@/design-system/patterns/ViewState";
 import { ActionFeedback, Feedback } from "@/design-system/patterns/Feedback";
@@ -36,7 +37,6 @@ export function SecuritySettings() {
   const confirmationTrigger = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [link, setLink] = useState<{ url: string; expiresAt: number }>();
-  const [copied, setCopied] = useState(false);
   useUpdateBlocker(busy);
   useEffect(() => {
     let alive = true;
@@ -97,7 +97,7 @@ export function SecuritySettings() {
     finally { pending.current = false; setBusy(false); }
   }
   async function createLink() {
-    setLink(undefined); setCopied(false);
+    setLink(undefined);
     const grant = await operations.enrollToken(await authorize("enroll"));
     setLink({ url: `${window.location.origin}/#/enroll/${grant.token}`, expiresAt: grant.expiresAt });
   }
@@ -150,7 +150,7 @@ export function SecuritySettings() {
           {link && <div className="flex flex-col gap-2 pb-3">
             <p className="text-xs text-muted-foreground">This link grants account access once, for 15 minutes. Share it only with your own device.</p>
             <a className="break-all text-sm underline" href={link.url}>{link.url}</a>
-            <Button variant="outline" size="sm" onClick={() => void navigator.clipboard.writeText(link.url).then(() => setCopied(true), () => setError("Couldn't copy the link. Select and copy it instead."))}>{copied ? "Copied" : "Copy link"}</Button>
+            <CopyButton size="sm" value={link.url} label="Copy link" failure="Couldn’t copy. Select the link to copy it manually." />
           </div>}
         </SettingsCard>
         {passkeys?.length === 1 && <p className="px-3 text-xs text-muted-foreground">Add another passkey before removing your last one.</p>}

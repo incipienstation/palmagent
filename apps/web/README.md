@@ -413,7 +413,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.14 catalog
+## PDS 0.15 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -430,8 +430,19 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   [view states](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state),
   [search results](https://pds.palmagent.dev/?path=/story/pds-patterns--search-results),
   [floating controls](https://pds.palmagent.dev/?path=/story/pds-patterns--floating-controls),
-  [overlays](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay) and
+  [overlays](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay),
+  [content viewer](https://pds.palmagent.dev/?path=/story/pds-patterns--content-viewer),
+  [action menu](https://pds.palmagent.dev/?path=/story/pds-patterns--action-menu),
+  [description list](https://pds.palmagent.dev/?path=/story/pds-patterns--description-list),
+  [disclosure](https://pds.palmagent.dev/?path=/story/pds-patterns--disclosure) and
   [feedback](https://pds.palmagent.dev/?path=/story/pds-patterns--feedback).
+  Keep inline previews in the reading flow. Put interactive zoom, playback and document scrolling
+  in the opened viewer. Use a shared [header](https://pds.palmagent.dev/?path=/story/pds-patterns--viewer-header)
+  and [controls](https://pds.palmagent.dev/?path=/story/pds-patterns--viewer-controls).
+  Keep [copy](https://pds.palmagent.dev/?path=/story/pds-patterns--copy-button)
+  and [download](https://pds.palmagent.dev/?path=/story/pds-patterns--download-button)
+  feedback close to the action. When a menu opens an editor or confirmation, keep the overlay
+  alongside the menu and return focus to the persistent trigger on dismissal.
 - **Product** uses local sample data. Try a [task row](https://pds.palmagent.dev/?path=/story/pds-product--task-row),
   [session entry](https://pds.palmagent.dev/?path=/story/pds-product--session-entry),
   [composer](https://pds.palmagent.dev/?path=/story/pds-product--composer),

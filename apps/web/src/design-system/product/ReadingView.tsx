@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Maximize2, X } from "lucide-react";
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Maximize2 } from "lucide-react";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Text } from "../primitives/layout";
-import { OverlayHeader } from "../patterns/OverlayHeader";
+import { ContentViewer, ViewerHeader } from "../patterns/ContentViewer";
 
 // Only the opened view owns vertical scrolling. The inline preview stays
 // mounted so closing restores focus without shifting the surrounding reply.
-export function ReadingView({ kind, title, children }: {
-  kind: "code" | "table"; title: string; children: (close: ReactNode) => ReactNode;
+export function ReadingView({ kind, children }: {
+  kind: "code" | "table"; children: ReactNode;
 }) {
   const label = kind === "code" ? "Expand code" : "Expand table";
   return <Dialog>
@@ -20,15 +20,9 @@ export function ReadingView({ kind, title, children }: {
         <Maximize2 />{kind === "table" && label}
       </Button>
     </DialogTrigger>
-    <DialogContent showClose={false} aria-describedby={undefined} layout="page"
-      className="pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
-      <div className="mx-auto flex w-full max-w-6xl min-h-0 flex-1 flex-col">
-        {kind === "code" && <DialogTitle className="sr-only">{title}</DialogTitle>}
-        {children(<DialogClose asChild>
-          <Button type="button" variant="ghost" size="icon-lg" aria-label="Close" title="Close"><X /></Button>
-        </DialogClose>)}
-      </div>
-    </DialogContent>
+    <ContentViewer>
+      <div className="mx-auto flex w-full max-w-6xl min-h-0 flex-1 flex-col">{children}</div>
+    </ContentViewer>
   </Dialog>;
 }
 
@@ -48,13 +42,13 @@ export function ReplyTable({ children }: { children: ReactNode }) {
       {table(false)}
     </ScrollArea>
     <div className="-mr-2 flex justify-end">
-      <ReadingView kind="table" title="Table">{close => <>
-        <OverlayHeader title={<DialogTitle>Table</DialogTitle>} close={close} className="px-4 py-2" />
+      <ReadingView kind="table">
+        <ViewerHeader title="Table" />
         <div tabIndex={0} role="region" aria-label="Table contents"
           className="native-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain focus-visible:inset-focus">
           {table(true)}
         </div>
-      </>}</ReadingView>
+      </ReadingView>
     </div>
   </div>;
 }
