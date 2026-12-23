@@ -1,11 +1,25 @@
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { HeaderActions, HeaderTitle, NavigationHeader } from "@/design-system/patterns/NavigationHeader";
 import { Spinner } from "@/components/ui/spinner";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { ConnectionFeedback } from "@/design-system/patterns/ConnectionFeedback";
 import { cn } from "@/lib/utils";
 import type { ConnState } from "../hooks/useInbox";
 import { goBack } from "../router";
 import { useUpdateFeedback } from "./update-feedback-context";
+
+function subscribeNetwork(change: () => void) {
+  window.addEventListener("online", change);
+  window.addEventListener("offline", change);
+  return () => {
+    window.removeEventListener("online", change);
+    window.removeEventListener("offline", change);
+  };
+}
+
+export function useOffline() {
+  return useSyncExternalStore(subscribeNetwork, () => !navigator.onLine, () => false);
+}
 
 export function AppBar({
   title,
@@ -35,6 +49,9 @@ export function AppBar({
   notice?: ReactNode;
   children?: ReactNode;
 }) {
+  const offline = useOffline();
+  const updating = useUpdateFeedback();
+  const connection = conn && !updating && (offline || conn === "reconnecting");
   return <NavigationHeader floating={!compactHeader} className="@container/appbar">
     <div className={cn("flex w-full min-w-0 items-center", back || conversation ? "gap-2" : "gap-1",
       conversation && "@max-[22rem]/appbar:gap-1")}>
@@ -45,11 +62,12 @@ export function AppBar({
           conversation && !showDesktopTitle && "md:sr-only")}>
           <h1 title={title} className={cn("line-clamp-2 wrap-anywhere font-semibold leading-tight text-strong",
             conversation ? "text-sm line-clamp-1" : "text-base @max-[20rem]/appbar:text-sm")}>{title}</h1>
-          {subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground @max-[21rem]/appbar:sr-only">{subtitle}</div>}
+          {connection ? <ConnectionFeedback offline={offline} />
+            : subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground @max-[21rem]/appbar:sr-only">{subtitle}</div>}
         </HeaderTitle>}
       {children && <HeaderActions className={compactHeader ? "min-w-0 flex-1" : "ml-auto"}>{children}</HeaderActions>}
     </div>
-    {conn && <ReconnectStatus conn={conn} visuallyHidden={compactHeader} className="pds-navigation-control mt-2 rounded-full border px-3 py-1" />}
+    {compactHeader && connection && <span className="sr-only"><ConnectionFeedback offline={offline} /></span>}
     {notice && <div className="pds-navigation-control mt-2 w-fit rounded-full border px-3 py-1 text-xs">{notice}</div>}
   </NavigationHeader>;
 }

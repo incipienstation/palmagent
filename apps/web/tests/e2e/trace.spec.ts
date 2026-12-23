@@ -111,6 +111,7 @@ test("late completion updates an open operation without changing its disclosure 
   await expect(page.getByText(progress, { exact: true })).toBeVisible();
   const step = page.locator("[data-trace-step]").filter({ hasText: "check-live" });
   await expect(step).toHaveAccessibleName("Running: check-live");
+  await expect(page.locator('[data-activity] [data-slot="trace-line"][data-status="running"]')).toHaveCount(1);
   await step.click();
   const composer = page.locator("textarea").first(); await composer.fill("Keep this draft");
   history.add([event("tool_result", { tool_use_id: "live", output: "Live operation completed", exit_code: 0 }), event("result", {})]);

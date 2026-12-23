@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Text } from "../primitives/layout";
 
 type Message = { children: ReactNode; className?: string };
-export type Retry = { onRetry(): void; busy: boolean; label?: string; pendingLabel?: string };
+export type Retry = { onRetry(): void; busy: boolean; label?: string; ariaLabel?: string; pendingLabel?: string };
 
 export function Feedback(props: Message & (
   | { state: "pending" | "success" | "notice" }
@@ -24,7 +24,7 @@ export function Feedback(props: Message & (
           <div className={title ? "text-muted-foreground" : "text-foreground"}>{children}</div>
         </div>
       </div>
-      {retry && <Button type="button" variant="outline" shape="pill" pending={retry.busy}
+      {retry && <Button type="button" variant="outline" shape="pill" aria-label={retry.ariaLabel} pending={retry.busy}
         className={cn("h-auto min-h-(--pds-control-height) max-w-full whitespace-normal py-1.5", !blocking && "ml-auto")}
         onClick={retry.onRetry}>{retry.label ?? "Retry"}</Button>}
       {retry?.busy && retry.pendingLabel && <span role="status" className="sr-only">{retry.pendingLabel}</span>}

@@ -7,6 +7,8 @@ import { Trace } from "@/components/ui/trace";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Choice, Example, Flag } from "./Example";
+import { LoadError } from "./patterns/Feedback";
+import { Message } from "./product/Message";
 import { Activity } from "./product/Activity";
 import { Attachment } from "./product/Attachment";
 import { ContextIndicator } from "./product/ContextIndicator";
@@ -52,17 +54,17 @@ export function DecisionExample() {
 }
 
 export function ActivityExample() {
-  const [open, expand] = useState(true);
+  const [open, expand] = useState(false);
   const [step, inspect] = useState(false);
   const [state, setState] = useState<"Running" | "Failed" | "Completed">("Running");
   return <Example title="Activity" usage="Expand a group to inspect a step. Its details stay collapsed until opened."
     controls={<Choice label="Step state" options={["Running", "Failed", "Completed"]} value={state} change={setState} />}
     code={'<Activity kind="tool" title={title} open={open} onOpenChange={expand}>\n  {details}\n</Activity>'}
     properties={{ kind: "Tool, reasoning or execution record.", status: "Show active, failed or pending work.", open: "The screen remembers which steps are open." }}>
-    <Trace><Activity kind="tool" title="Activity · 1 tool" open={open} onOpenChange={expand}>
+    <Trace><Activity kind="tool" title="Activity · 1 tool" status={!open && state === "Running" ? "running" : undefined} open={open} onOpenChange={expand}>
       <Trace><Activity kind="tool" title={state + " · Check navigation"} open={step} onOpenChange={inspect}
         status={state === "Running" ? "running" : state === "Failed" ? "error" : undefined}>
-        {state === "Failed" ? <div role="alert">Couldn’t load the page. <Button variant="outline" size="sm" onClick={() => setState("Running")}>Retry</Button></div>
+        {state === "Failed" ? <LoadError busy={false} onRetry={() => setState("Running")}>Couldn’t load the page.</LoadError>
           : <p role="status">{state === "Running" ? "Checking keyboard focus…" : "All links are reachable."}</p>}
       </Activity></Trace>
     </Activity></Trace>
@@ -114,10 +116,14 @@ export function QueueExample() {
       disabled={!!edit} resumeDisabled={false} onResume={() => pause(false)}
       onDelete={remove} onEdit={setEdit} onSend={message => { remove(message); setResult("Sent " + message.text); }} />
       : <Button variant="outline" onClick={() => { setMessages(sampleQueue); setResult(""); }}>Reset queue</Button>
-      : <MessageDelivery message={{ ...sampleQueue[0], status: delivery === "Rejected" ? "rejected" : "unknown" }}
+      : <div>
+        <Message author="user">{sampleQueue[0].text}</Message>
+        <MessageDelivery inline message={{ ...sampleQueue[0], status: delivery === "Rejected" ? "rejected" : "unknown",
+          error: delivery === "Rejected" ? "This folder is no longer available." : "The connection was interrupted." }}
           paused={false} disabled={false} resumeDisabled onResume={() => pause(false)}
           onDelete={message => { setDelivery("Queued"); setMessages(sampleQueue); setEdit(message); }}
-          recovery={{ check: () => setDelivery("Rejected"), retry: () => { setResult("Retried delivery"); setDelivery("Queued"); } }} />}
+          recovery={{ check: () => setDelivery("Rejected"), retry: () => { setResult("Retried delivery"); setDelivery("Queued"); } }} />
+      </div>}
     {edit && <>
       <Textarea aria-label="Edit message" value={edit.text} onChange={event => setEdit({ ...edit, text: event.target.value })} />
       <div className="flex flex-wrap justify-end gap-2">

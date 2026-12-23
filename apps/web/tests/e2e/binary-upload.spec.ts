@@ -73,7 +73,12 @@ for (const route of ["task/t-idle-rich"]) test(`104 MiB binary upload survives c
     expect(uploads[1].bytes).toBe(uploads[0].bytes);
     expect(uploads[0].id).toMatch(/^[0-9a-f-]{36}$/);
     expect(uploads[1].id).toBe(uploads[0].id);
-    await expect(page.getByText("Keep this draft", { exact: true })).toBeVisible();
+    const failure = page.getByRole("alert").filter({ hasText: "Keep this draft" });
+    await expect(failure).toBeVisible();
+    await expect(page.getByTestId("toast")).toHaveCount(0);
+    await page.getByRole("button", { name: "Dismiss send error" }).click();
+    await expect(failure).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Remove file large.bin", exact: true })).toBeVisible();
   } finally {
     sink.closeAllConnections(); await new Promise<void>(resolve => sink.close(() => resolve()));
     await rm(directory, { recursive: true, force: true });

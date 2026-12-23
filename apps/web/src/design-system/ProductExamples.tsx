@@ -25,6 +25,7 @@ import { TaskRow as Row } from "./product/TaskRow";
 import { ComposerField, useComposerLayout } from "./product/ComposerField";
 import { ContextExample } from "./ProductDetails";
 import { ConversationDock as Dock } from "./product/ConversationDock";
+import { DraftFailure } from "./product/ConversationFeedback";
 import { Message } from "./product/Message";
 
 const repos = new Map<string, Repo>(["Website", "Documentation"].map(name => [name, {
@@ -247,7 +248,9 @@ export function DockExample() {
         {result && <Status>{result}</Status>}
       </div>
       <Dock floating={!question} transfer={transfer}
-        feedback={phase === "Failed" && <LoadError busy={false} onRetry={() => setPhase("Uploading")}>Couldn’t send the last message.</LoadError>}
+        feedback={phase === "Failed" && (replying
+          ? <LoadError busy={false} onRetry={() => setPhase("Uploading")}>Couldn’t send the last message.</LoadError>
+          : <DraftFailure message="Couldn’t send the last message." dismiss={() => setPhase("None")} />)}
         interaction={question && <QuestionCard docked checkpointKey="preview" busy={false}
           questions={[{ question: "Choose a screen", options: [{ label: "Tasks" }, { label: "Spaces" }] }]}
           onSubmit={(answers, skip) => { ask(false); setResult(skip ? "Skipped" : answers[0].selected.join(", ")); }} />}
@@ -260,7 +263,8 @@ export function DockExample() {
           <span className="min-w-0 flex-1 truncate text-sm">Which screens should we review?</span>
           <IconButton aria-label="Cancel reply" onClick={() => reply(false)}><X /></IconButton>
         </div>}>
-        <PreviewComposer mode={replying ? "Pinky" : "Task"} draft={draft} change={change} blocked={!!transfer}
+        <PreviewComposer mode={replying ? "Pinky" : "Task"} draft={draft} blocked={!!transfer}
+          change={text => { if (!replying && phase === "Failed") setPhase("None"); change(text); }}
           send={text => { setResult(text); reply(false); }} />
       </Dock>
     </div>

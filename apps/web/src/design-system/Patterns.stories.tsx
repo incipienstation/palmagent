@@ -7,6 +7,8 @@ import { toast, ToastRegion } from "../components/ui/toaster";
 import { Progress } from "../components/ui/progress";
 import { FormField } from "../components/ui/field";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ConnectionFeedback as Connection, UpdateStatus } from "./patterns/ConnectionFeedback";
+import { HeaderTitle } from "./patterns/NavigationHeader";
 import { useEffect, useRef, useState } from "react";
 import { Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, ShieldCheck, Sparkles } from "lucide-react";
 import { SettingsIndex } from "./patterns/SettingsIndex";
@@ -197,3 +199,21 @@ function FeedbackExample() {
 export const EmptyState: Story = { name: "EmptyState", render: () => <EmptyExample /> };
 export const Form: Story = { render: () => <FormExample /> };
 export const Feedback: Story = { render: () => <FeedbackExample /> };
+
+const connections = ["Offline", "Reconnecting", "Updating", "Paused", "Connected"] as const;
+function ConnectionExample() {
+  const [state, change] = useState<typeof connections[number]>("Offline");
+  return <Example title="Connection feedback" usage="Show connectivity in the header. A server restart or app update takes over until it finishes."
+    controls={<Choice label="Connection" options={connections} value={state} change={change} />}
+    code={'<ConnectionFeedback offline={offline} />'}
+    properties={{ offline: "Use a static label while the device is offline.", retry: "Only offer a retry when the operation needs a decision." }}>
+    <HeaderTitle>
+      <span className="text-sm font-semibold text-strong">Review layout</span>
+      {state === "Offline" || state === "Reconnecting" ? <Connection offline={state === "Offline"} />
+        : <span className="text-xs text-muted-foreground">Sample app · Codex</span>}
+    </HeaderTitle>
+    {state === "Updating" && <UpdateStatus label="Updating Palmagent…" />}
+    {state === "Paused" && <UpdateStatus label="Update paused" retry={() => change("Updating")} />}
+  </Example>;
+}
+export const ConnectionFeedback: Story = { name: "ConnectionFeedback", render: () => <ConnectionExample /> };

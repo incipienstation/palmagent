@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Brain, FileText, Wrench } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { TraceLine, TraceIcon, TraceTitle, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } from "@/components/ui/trace";
 
 // Render details only while open. The caller owns loading, pagination and
@@ -9,7 +10,7 @@ export function Activity({ kind, title, label, summary, status, step, open, onOp
   status?: "running" | "error" | "pending"; step?: number;
   open: boolean; onOpenChange(open: boolean): void; children: ReactNode;
 }) {
-  const Icon = kind === "tool" ? Wrench : kind === "reasoning" ? Brain : FileText;
+  const Icon = status === "running" ? Spinner : kind === "tool" ? Wrench : kind === "reasoning" ? Brain : FileText;
   return <TraceCollapsible open={open} onOpenChange={onOpenChange}>
     <TraceCollapsibleTrigger data-trace-step={step} title={summary ?? title} aria-label={label ?? title}>
       <TraceLine status={status} className="gap-1.5">

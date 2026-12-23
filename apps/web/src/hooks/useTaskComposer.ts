@@ -6,7 +6,7 @@ import type { PinkyReminderCommandRequest } from "@palmagent/shared";
 import { sameAttachments } from "../images";
 import { gameDelivery } from "../games/play-events";
 import { isActiveTaskStatus, messageCaption } from "@palmagent/shared";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PinkyReplyTarget, MessageQueue, PendingMessage, SubmitMessage, TaskState, AnswerRequest } from "@palmagent/shared";
 import { useActionState } from "../action-state";
 import { cacheSession } from "../query-lifecycle";
@@ -25,7 +25,14 @@ import { toast } from "../components/ui/toaster";
 function errMsg(error: unknown) { return error instanceof Error ? error.message : String(error); }
 
 /** Owns message retries, edit leases, optimistic previews and draft rollback. */
-export function useTaskComposer(taskId: string, task?: TaskState) {
+export function useTaskComposer(taskId: string, task: TaskState | undefined, inlineFeedback: boolean) {
+  const [sendError, setSendError] = useState<{ id: string; message: string }>();
+  const visibleTask = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    visibleTask.current = taskId;
+    setSendError(undefined);
+    return () => { visibleTask.current = undefined; };
+  }, [taskId]);
   const language = usePinkyLanguage();
   const taskOperations = useTaskOperations(taskId);
   const catalog = useAgentCatalog(task?.agent ?? "codex", taskId, !!task, task?.origin === "pinky" ? task.sessionControl?.accountId : undefined);
@@ -77,6 +84,9 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
   const setQueueOverride = (value: MessageQueue) => acceptMessageQueue(taskId, value);
   const remoteQueue = task?.messageQueue;
   const confirmedQueue = queueOverride && queueOverride.revision > (remoteQueue?.revision ?? -1) ? queueOverride : remoteQueue;
+  // A late receipt takes over from a local transport error.
+  const acknowledged = !!sendError && confirmedQueue?.messages.some(m => m.id === sendError.id);
+  useEffect(() => { if (acknowledged) setSendError(undefined); }, [acknowledged]);
   const queue = activity.preview?.apply(confirmedQueue ?? { revision: 0, paused: false, runId: null, messages: [] }) ?? confirmedQueue;
   const compacting = queue?.compaction?.status === "running";
   const pendingDeliveries = queue?.messages.filter(m => !!m.replyTo || !isWaitingMessage(m)) ?? [];
@@ -242,13 +252,16 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
     const generation = cacheSession();
     const finish = beginTaskAction(taskId, kind, preview);
     if (!finish) return;
+    if (preview?.submission) setSendError(undefined);
     try {
       await fn();
       if (generation === cacheSession()) after?.();
     } catch (e) {
       if (generation !== cacheSession()) return;
       clearQueuePreview(taskId);
-      toast({ title: errMsg(e), variant: e instanceof MessageRetryStopped ? "default" : "destructive" });
+      if (preview?.submission && preview.id && inlineFeedback && visibleTask.current === taskId && !(e instanceof MessageRetryStopped)) {
+        setSendError({ id: preview.id, message: errMsg(e) });
+      } else toast({ title: errMsg(e), variant: e instanceof MessageRetryStopped ? "default" : "destructive" });
       // Once transport retries settle, refresh conflicts or lost receipts without
       // starting another submission or resurrecting an already delivered entry.
       if (preview || kind === "acquireEdit") {
@@ -290,7 +303,7 @@ export function useTaskComposer(taskId: string, task?: TaskState) {
   const resume = (delivery = false) => act(delivery ? "resumeDelivery" : "resumeQueue", async () => setQueueOverride(await taskOperations.resumeQueue()));
   const answer = (request: AnswerRequest, skip: boolean) => act(skip ? "skipQuestion" : "answer", () => taskOperations.answer({
     ...request, answers: skip ? request.answers.map(a => ({ ...a, selected: [], notes: undefined })) : request.answers,
-  }), () => toast({ title: "Answer sent", variant: "success" }));
+  }), inlineFeedback ? undefined : () => toast({ title: "Answer sent", variant: "success" }));
   const approve = (decision: "approve" | "deny") => act(decision === "approve" ? "approve" : "deny", () => taskOperations.approve({ decision, requestId: task?.pendingApproval?.requestId ?? null }));
-  return { reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills, edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue, queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status, running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel, displayedEffort, setModel, setEffort, permission: shared ? "managed" : permission, setPermission, primaryAction, canCancel, canArchive, startEdit, endEdit, send, choosePinkyOption, queueAction, cancel, resume, answer, approve };
+  return { sendError: acknowledged ? undefined : sendError?.message, dismissSendError: () => setSendError(undefined), reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills, edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue, queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status, running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel, displayedEffort, setModel, setEffort, permission: shared ? "managed" : permission, setPermission, primaryAction, canCancel, canArchive, startEdit, endEdit, send, choosePinkyOption, queueAction, cancel, resume, answer, approve };
 }

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, CornerDownRight, Ellipsis, List, Paperclip, Pen
 import { Pending } from "@/components/ui/spinner";
 import { SkillChips } from "@/components/SkillChips";
 import { CompactQueue } from "./ConversationDock";
+import { DeliveryFeedback } from "./ConversationFeedback";
 import { useContext, useState } from "react";
 import { messageCaption, type MessageQueue as Queue, type PendingMessage } from "@palmagent/shared";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -109,22 +110,32 @@ export type DeliveryControls = {
 
 // Normal delivery uses the transcript's Working label. Only actionable states
 // need extra UI, beside the message they describe rather than in the composer.
-export function MessageDelivery({ message, paused, disabled, resumeDisabled, onDelete, onResume, recovery, pendingHint }: Omit<DeliveryControls, "messages"> & {
-  message: PendingMessage;
+export function MessageDelivery({ message, paused, disabled, resumeDisabled, onDelete, onResume, recovery, pendingHint, inline }: Omit<DeliveryControls, "messages"> & {
+  message: PendingMessage; inline?: boolean;
 }) {
   const uncertain = message.status === "unknown";
   const rejected = message.status === "rejected";
   const waiting = message.status === "queued" && paused;
-  if (uncertain || rejected) return <Alert className="mb-3 font-sans" variant={uncertain ? "warning" : "destructive"}>
-    <p className="font-semibold">{uncertain ? "Delivery unconfirmed" : "Not sent"}</p>
-    <p className="wrap-anywhere">{message.error ?? (uncertain ? "Delivery could not be confirmed." : "The agent could not accept this message.")}</p>
-    {uncertain && !recovery && <p>Check the conversation before sending again. Dismissing this notice does not undo delivery.</p>}
-    {recovery ? <div className="flex flex-wrap gap-2">
-      {uncertain && <Button variant="ghost" disabled={disabled} onClick={recovery.check}>Check status</Button>}
-      <Button variant="secondary" disabled={disabled} onClick={recovery.retry}>Retry</Button>
-      {!uncertain && <Button variant="ghost" disabled={disabled} onClick={() => onDelete(message)}>Edit message</Button>}
-    </div> : <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onDelete(message)}>Dismiss delivery notice</Button>}
-  </Alert>;
+  if (uncertain || rejected) {
+    const action = inline ? { shape: "pill", size: "sm" } as const : {};
+    const caution = uncertain && !recovery && <p>Check the conversation before sending again. Dismissing this notice does not undo delivery.</p>;
+    const actions = recovery ? <>
+      {uncertain && <Button {...action} variant={inline ? "secondary" : "ghost"} disabled={disabled} onClick={recovery.check}>Check status</Button>}
+      <Button {...action} variant={inline && uncertain ? "ghost" : "secondary"} disabled={disabled} onClick={recovery.retry}>Retry</Button>
+      {rejected && <Button {...action} variant="ghost" disabled={disabled} onClick={() => onDelete(message)}>Edit message</Button>}
+    </> : <Button {...action} variant="ghost" size="sm" disabled={disabled} aria-label="Dismiss delivery notice" onClick={() => onDelete(message)}>
+      {inline ? "Dismiss" : "Dismiss delivery notice"}
+    </Button>;
+    if (inline) return <DeliveryFeedback uncertain={uncertain} detail={<>{message.error && <p>{message.error}</p>}{caution}</>}>
+      {actions}
+    </DeliveryFeedback>;
+    return <Alert className="mb-3 font-sans" variant={uncertain ? "warning" : "destructive"}>
+      <p className="font-semibold">{uncertain ? "Delivery unconfirmed" : "Not sent"}</p>
+      <p className="wrap-anywhere">{message.error ?? (uncertain ? "Delivery could not be confirmed." : "The agent could not accept this message.")}</p>
+      {caution}
+      {recovery ? <div className="flex flex-wrap gap-2">{actions}</div> : actions}
+    </Alert>;
+  }
   if (waiting) return <div className="mb-3 flex flex-wrap items-center justify-end gap-2 font-sans">
     <span className="text-sm text-muted-foreground">Send paused</span>
     <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onDelete(message)}>Cancel send</Button>
