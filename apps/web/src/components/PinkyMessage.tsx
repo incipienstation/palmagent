@@ -25,17 +25,18 @@ const menuPadding = 12;
 
 // Measure the stationary slot, never the animated bubble. The transcript's scroll
 // padding tracks the floating header and composer, including a wrapped draft.
-function messagePlacement(slot: HTMLElement, actions: HTMLElement) {
+function messagePlacement(slot: HTMLElement, actions: HTMLElement, naturalHeight?: number) {
   const box = slot.getBoundingClientRect();
+  if (naturalHeight !== undefined) box.height = naturalHeight;
   const viewport = slot.closest("[data-transcript-viewport]");
   const bounds = viewport?.getBoundingClientRect();
   const style = viewport && getComputedStyle(viewport);
   const screenTop = window.visualViewport?.offsetTop ?? 0;
   const height = window.visualViewport?.height ?? window.innerHeight;
-  const top = (bounds?.top ?? screenTop) + (parseFloat(style?.scrollPaddingTop ?? "") || 0);
-  const bottom = (bounds?.bottom ?? screenTop + height) - (parseFloat(style?.scrollPaddingBottom ?? "") || 0);
+  const top = Math.max(screenTop, (bounds?.top ?? screenTop) + (parseFloat(style?.scrollPaddingTop ?? "") || 0));
+  const bottom = Math.min(screenTop + height, (bounds?.bottom ?? screenTop + height) - (parseFloat(style?.scrollPaddingBottom ?? "") || 0));
 
-  // Stop at the nearer edge for long answers. Keep the current passage when both ends are clipped.
+  // Keep the existing slide when the bubble and menu can fit on either side.
   let y = box.top;
   if (box.top < top && box.bottom < bottom) y = Math.min(top + 8, bottom - box.height);
   if (box.bottom > bottom && box.top > top) y = Math.max(bottom - box.height, top);
@@ -51,12 +52,16 @@ function messagePlacement(slot: HTMLElement, actions: HTMLElement) {
     if (up >= top && (above + box.height > bottom || y - up <= above - y)) y = up;
     else if (above + box.height <= bottom) y = above;
   }
-  // Only cap the fallback anchor. A short viewport can still fit the full menu on one side.
-  const inset = Math.min(space, height / 2);
-  const anchor = y < above && y + box.height > below
-    ? new DOMRect(box.x, screenTop + inset, box.width, height - 2 * inset)
-    : new DOMRect(box.x, y, box.width, box.height);
-  return { box, shift: y - box.top, top, bottom, anchor };
+  if (box.height > bottom - top || (y < above && y + box.height > below)) {
+    // Reserve the lower edge for the actions. Leave a readable slice even
+    // when the keyboard is up and the actions themselves need to scroll.
+    const start = top + 8;
+    const end = Math.min(bottom, Math.max(below, start + 64));
+    const anchor = new DOMRect(box.x, start, box.width, Math.max(1, Math.min(box.height, end - start)));
+    return { box, shift: start - box.y, top, bottom, anchor, scroll: true };
+  }
+  const anchor = new DOMRect(box.x, y, box.width, box.height);
+  return { box, shift: y - box.top, top, bottom, anchor, scroll: false };
 }
 
 // The incoming bubble paints its own background. A sent message can have
@@ -66,10 +71,10 @@ function messageSurfaces(bubble: Element) {
   return parts.length ? Array.from(parts) : [bubble];
 }
 
-function backdropFrame(slot: HTMLElement, actions: HTMLElement) {
-  const { box, shift, top, bottom } = messagePlacement(slot, actions);
-  const bubble = slot.firstElementChild ?? slot;
+function backdropFrame(slot: HTMLElement, bubble: Element, actions: HTMLElement, pressY?: number) {
   const origin = bubble.getBoundingClientRect();
+  const placement = messagePlacement(slot, actions, origin.height);
+  const { box, shift, top, bottom, anchor, scroll } = placement;
   // Measure offsets within the bubble so a resize mid-slide never adds its translation twice.
   const parts = messageSurfaces(bubble).map(surface => {
     const rect = surface.getBoundingClientRect();
@@ -81,44 +86,124 @@ function backdropFrame(slot: HTMLElement, actions: HTMLElement) {
     return { x, y: y - top, width: Math.round(left + rect.width) - x, height: Math.round(start + rect.height) - y,
       rx: getComputedStyle(surface).borderTopLeftRadius };
   });
-  return { top, height: Math.max(0, bottom - top), translate: shift ? `0 ${shift}px` : "none", parts };
+  const height = Math.max(0, bottom - top);
+  const offset = scroll ? initialScroll(box, anchor, pressY) : 0;
+  const from = {
+    "--from-height": Math.min(height, box.height - offset) + "px",
+    "--from-slide": `0 ${offset}px`,
+  };
+  return { ...placement, height, offset, from, translate: shift ? `0 ${shift}px` : "none", parts };
 }
 
-function MessageBackdrop({ slot, actions }: { slot: HTMLElement; actions: RefObject<HTMLDivElement | null> }) {
+// Keep the held line at its screen position where possible, clear of both fades.
+function initialScroll(box: DOMRect, anchor: DOMRect, pressY?: number) {
+  const inset = Math.min(48, anchor.height / 2);
+  const point = pressY ?? anchor.y + anchor.height / 2;
+  const visibleY = Math.min(anchor.bottom - inset, Math.max(anchor.y + inset, point));
+  return Math.max(0, Math.min(box.height - anchor.height, point - box.y - (visibleY - anchor.y)));
+}
+
+// A stationary slot preserves the virtual row. The native viewport and SVG
+// highlight share their entrance geometry and move over the same full bubble.
+function MessageSlot({ slot, actions, open, pressY, children }: {
+  slot: RefObject<HTMLDivElement | null>; actions: RefObject<HTMLDivElement | null>;
+  open: boolean; pressY?: number; children: ReactNode;
+}) {
   const mask = useId();
+  const clip = useId();
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<SVGGElement>(null);
   const [frame, setFrame] = useState<ReturnType<typeof backdropFrame>>();
   useLayoutEffect(() => {
-    const viewport = slot.closest("[data-transcript-viewport]");
+    const row = slot.current;
+    const bubble = scroller.current?.firstElementChild;
+    if (!open || !row || !bubble) return;
+    const viewport = row.closest("[data-transcript-viewport]");
     const position = () => {
-      if (actions.current) setFrame(backdropFrame(slot, actions.current));
+      if (actions.current) setFrame(backdropFrame(row, bubble, actions.current, pressY));
     };
     position();
     const observer = new ResizeObserver(position);
-    observer.observe(slot);
+    observer.observe(bubble);
     if (viewport) observer.observe(viewport);
-    window.addEventListener("scroll", position, true);
+    viewport?.addEventListener("scroll", position);
+    window.visualViewport?.addEventListener("resize", position);
+    window.visualViewport?.addEventListener("scroll", position);
     return () => {
       observer.disconnect();
-      window.removeEventListener("scroll", position, true);
-      slot.style.removeProperty("--message-slide");
+      viewport?.removeEventListener("scroll", position);
+      window.visualViewport?.removeEventListener("resize", position);
+      window.visualViewport?.removeEventListener("scroll", position);
+      setFrame(undefined);
     };
-  }, [slot, actions]);
-  // Commit the bubble and its mask together, including when the keyboard resizes the room.
-  const translate = frame?.translate;
+  }, [open, slot, actions, pressY]);
+
+  const reading = open && frame?.scroll ? frame : undefined;
+  const anchor = reading?.anchor;
+  const radius = reading?.parts.at(-1)?.rx;
+  // Initialize once. A keyboard resize must not undo a manual scroll.
   useLayoutEffect(() => {
-    if (translate) slot.style.setProperty("--message-slide", translate);
-  }, [slot, translate]);
-  return createPortal(<svg aria-hidden className="fixed inset-0 z-(--pds-layer-scrim) size-full touch-none">
-    <mask id={mask}>
-      <rect width="100%" height="100%" fill="white" />
-      <svg y={frame?.top} width="100%" height={frame?.height}>
-        <g className={slide} fill="black" style={{ translate }}>
-          {frame?.parts.map((rect, i) => <rect key={i} {...rect} />)}
-        </g>
-      </svg>
-    </mask>
-    <rect width="100%" height="100%" fill="black" opacity=".45" mask={`url(#${mask})`} />
-  </svg>, document.body);
+    const el = scroller.current;
+    if (!el || !reading) return;
+    el.scrollTop = reading.offset;
+    // Let the browser pan, without changing the transcript's follow state.
+    const contain = (event: Event) => event.stopPropagation();
+    const events = ["touchstart", "touchmove", "wheel"];
+    for (const type of events) el.addEventListener(type, contain, { passive: true });
+    return () => {
+      for (const type of events) el.removeEventListener(type, contain);
+    };
+  }, [!!reading]);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const surfaces = content.current;
+    if (!el || !anchor || !surfaces) return;
+    const update = () => {
+      const { scrollTop, scrollHeight } = el;
+      surfaces.setAttribute("transform", `translate(0 ${-scrollTop})`);
+      el.toggleAttribute("data-more-above", scrollTop > 0);
+      el.toggleAttribute("data-more-below", scrollHeight - anchor.height - scrollTop > 1);
+    };
+    update();
+    el.addEventListener("scroll", update);
+    return () => {
+      el.removeEventListener("scroll", update);
+      el.removeAttribute("data-more-above");
+      el.removeAttribute("data-more-below");
+      surfaces.removeAttribute("transform");
+    };
+  }, [anchor]);
+
+  const translate = frame?.translate;
+  return <div ref={slot} className="min-w-0" data-pinky-selected={open || undefined}
+    style={reading ? { height: reading.box.height } : { "--message-slide": translate } as React.CSSProperties}>
+    <div ref={scroller} data-pinky-scroll={reading && (reading.parts.length > 1 ? "group" : "bubble")}
+      tabIndex={reading ? 0 : undefined}
+      style={reading && { ...reading.from, translate, height: reading.anchor.height, borderRadius: radius }}>
+      {children}
+    </div>
+    {open && createPortal(<svg aria-hidden className={cn("fixed inset-0 z-(--pds-layer-scrim) size-full touch-none", reading && "pointer-events-none")}>
+      <mask id={mask}>
+        <rect width="100%" height="100%" fill="white" />
+        <svg y={frame?.top} width="100%" height={frame?.height}>
+          {reading && <clipPath id={clip}>
+            <rect className="pinky-scroll-size" x={reading.box.x} y={reading.box.y - reading.top} rx={radius}
+              width={reading.box.width} style={{ ...reading.from, height: reading.anchor.height }} />
+          </clipPath>}
+          <g className={reading ? "pinky-scroll-slide" : slide} fill="black" style={{ ...reading?.from, translate }}
+            clipPath={reading ? `url(#${clip})` : undefined}>
+            <g ref={content}>
+              {frame?.parts.map((rect, i) => <rect key={i} {...rect} />)}
+            </g>
+          </g>
+        </svg>
+      </mask>
+      <rect width="100%" height="100%" fill="black" opacity=".45" mask={`url(#${mask})`} />
+      {/* SVG masks affect paint only. Pass touches through to the native scroller. */}
+      {anchor && <path className="pointer-events-auto" fill="transparent" fillRule="evenodd"
+        d={`M0 0H${window.innerWidth}V${window.innerHeight}H0Z M${anchor.x} ${anchor.y}h${anchor.width}v${anchor.height}H${anchor.x}Z`} />}
+    </svg>, document.body)}
+  </div>;
 }
 
 function PinkyBubble({ target, text, self, children }: {
@@ -133,7 +218,9 @@ function PinkyBubble({ target, text, self, children }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const transferFocus = useRef(false);
   const label = ko ? "메시지 메뉴" : "Message actions";
-  const press = useLongPress(() => setMenu("hold"), undefined, !chat?.reply);
+  const pressY = useRef<number>(undefined);
+  const suppressRelease = useRef(false);
+  const press = useLongPress(() => { suppressRelease.current = true; setMenu("hold"); }, undefined, !chat?.reply);
   const swipe = useSwipeToReply(target.key, chat?.reply && !open && !selecting ? () => chat.reply?.(target) : undefined);
   const { feedback } = swipe;
   // Anchor to the destination so the menu never flips sides mid-slide.
@@ -157,7 +244,7 @@ function PinkyBubble({ target, text, self, children }: {
   }
   return <Popover open={open} onOpenChange={value => setMenu(value ? "trigger" : null)}>
     <PopoverAnchor virtualRef={anchor} />
-    <div ref={slot} className="min-w-0" data-pinky-selected={open || undefined}>
+    <MessageSlot slot={slot} actions={actions} open={open} pressY={menu === "hold" ? pressY.current : undefined}>
       <div style={feedback ? { transform: `translateX(${feedback.offset}px)` } : undefined}
         className={cn(bubbleStyle(self), "relative", chat?.reply && "[touch-action:pan-y_pinch-zoom]",
           !feedback && slide,
@@ -165,6 +252,7 @@ function PinkyBubble({ target, text, self, children }: {
           open && "z-10 [translate:var(--message-slide)]")}
         onPointerDown={event => {
           if (!chat?.reply || !isMessage(event.target, event.currentTarget)) return;
+          pressY.current = event.clientY;
           press.handlers.onPointerDown(event);
           swipe.down(event);
         }}
@@ -185,8 +273,7 @@ function PinkyBubble({ target, text, self, children }: {
           style={{ top: feedback.arrowY, opacity: Math.min(1, feedback.offset / 32) }} />}
         {children}
       </div>
-    </div>
-    {open && slot.current && <MessageBackdrop slot={slot.current} actions={actions} />}
+    </MessageSlot>
     {chat?.reply && <PopoverTrigger asChild>
       <IconButton ref={trigger} aria-label={`${label}: ${target.text.slice(0, 80)}`} title={label}
         className="pointer-events-none text-muted-foreground opacity-0 group-hover/reply:pointer-events-auto group-hover/reply:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100">
@@ -194,6 +281,14 @@ function PinkyBubble({ target, text, self, children }: {
       </IconButton>
     </PopoverTrigger>}
     {open && <PopoverContent ref={actions} align={self ? "end" : "start"} sideOffset={menuGap} collisionPadding={menuPadding} aria-label={label} className="max-h-[var(--radix-popover-content-available-height)] w-48 gap-0 overflow-y-auto rounded-3xl border p-1.5 shadow-xl"
+      // A phone can retarget the hold's release click to an action under the finger.
+      onPointerDownCapture={() => { suppressRelease.current = false; }}
+      onClickCapture={event => {
+        if (menu === "hold" && suppressRelease.current && event.detail) { event.preventDefault(); event.stopPropagation(); }
+      }}
+      onInteractOutside={event => {
+        if (event.target instanceof Element && slot.current?.contains(event.target) && event.target.closest("[data-pinky-scroll]")) event.preventDefault();
+      }}
       onOpenAutoFocus={event => { transferFocus.current = false; if (menu === "hold") press.onOpenAutoFocus(event); }}
       onCloseAutoFocus={event => { if (transferFocus.current || menu === "hold") event.preventDefault(); }}>
       <Button variant="ghost" size="navigation" onClick={() => {

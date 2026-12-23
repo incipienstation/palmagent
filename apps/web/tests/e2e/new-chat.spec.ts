@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { tasks } from "../fixtures.mjs";
 import { captureForReview, assertViewportLocked } from "./_helpers";
 import { installScopedStream, send, type Harness } from "./_session-stream";
@@ -294,17 +294,19 @@ test("Pinky reveals the held message clear of both docks without moving the conv
   await page.waitForFunction(id => (window as unknown as Harness).hasScopedStream(id), taskId);
   await send(page, taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
   const text = "Please leave the whole message visible while I decide whether to copy it or write a reply.";
-  for (const [i, message] of ["Earlier notes. ".repeat(100), text, "Later notes. ".repeat(100)].entries()) {
+  const passage = "Check the release date.";
+  const later = ["Later notes. ".repeat(40).trim(), passage, "Next steps. ".repeat(60).trim()].join("\n\n");
+  for (const [i, message] of ["Earlier notes. ".repeat(100), text, later].entries()) {
     await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
       payload: { text: message, phase: "final", messageId: "pinky-note:example-" + i } } }, i + 1);
   }
   const room = page.getByLabel("Session transcript", { exact: true });
-  const message = room.getByText(text, { exact: true });
   const actions = page.getByRole("dialog", { name: "Message actions" });
-  await expect(room.getByText(/^Later notes/)).toBeVisible();
+  const marker = room.getByText(passage, { exact: true });
+  await expect(marker).toBeVisible();
   await room.dispatchEvent("wheel", { deltaY: -100 });
   const touch = await page.context().newCDPSession(page);
-  for (const edge of ["top", "bottom", "middle"]) {
+  async function hold(message: Locator, edge: string) {
     const { top, bottom, scroll } = await message.evaluate((element, edge) => {
       const view = element.closest("[data-transcript-viewport]")!;
       const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(view);
@@ -321,6 +323,11 @@ test("Pinky reveals the held message clear of both docks without moving the conv
     await expect(actions).toBeVisible();
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(actions).toBeInViewport({ ratio: 1 });
+    return { top, bottom, scroll, before };
+  }
+  const message = room.getByText(text, { exact: true });
+  for (const edge of ["top", "bottom", "middle"]) {
+    const { top, bottom, scroll, before } = await hold(message, edge);
     await expect.poll(async () => {
       const box = (await message.boundingBox())!;
       const menu = (await actions.boundingBox())!;
@@ -334,6 +341,31 @@ test("Pinky reveals the held message clear of both docks without moving the conv
     await expect.poll(() => message.boundingBox()).toEqual(before);
     expect(await room.evaluate(el => el.scrollTop)).toBe(scroll);
   }
+
+  // Hold a passage far from either end, then pan the answer under the open menu.
+  const { top, scroll, before } = await hold(marker, "bottom");
+  const copy = actions.getByRole("button", { name: "Copy", exact: true });
+  await copy.tap({ trial: true });
+  await expect(marker).toBeInViewport({ ratio: 1 });
+  const menu = (await actions.boundingBox())!;
+  const held = (await marker.boundingBox())!;
+  expect(held.y).toBeGreaterThanOrEqual(top);
+  expect(held.y + held.height).toBeLessThan(menu.y);
+  const x = held.x + 20, y = (top + menu.y) / 2;
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (const dy of [30, 60, 90]) {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - dy }] });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(async () => (await marker.boundingBox())!.y).toBeLessThan(held.y - held.height);
+  expect(await actions.boundingBox()).toEqual(menu);
+  expect(await room.evaluate(el => el.scrollTop)).toBe(scroll);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await copy.tap();
+  await expect(actions).toHaveCount(0);
+  await expect.poll(() => marker.boundingBox()).toEqual(before);
+  expect(await room.evaluate(el => el.scrollTop)).toBe(scroll);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(later);
   await touch.detach();
 });
 
