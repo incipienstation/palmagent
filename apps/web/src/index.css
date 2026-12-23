@@ -234,6 +234,51 @@
 .dock-scroll [data-transcript-viewport]:has([data-pinky-selected]) {
   z-index: 1;
 }
+[data-pinky-scroll] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 10;
+  --pinky-edge: var(--muted);
+}
+[data-pinky-scroll]:has([data-message-surface]) { --pinky-edge: var(--primary); }
+[data-pinky-scroll] > * { pointer-events: none; }
+[data-pinky-scroll][data-more-above] { --fade-top: 28px; }
+[data-pinky-scroll][data-more-below] { --fade-bottom: 28px; }
+/* Fade text into its own surface. For separate photos, labels and captions,
+   fade the painted pixels only, keeping the gaps transparent. */
+[data-pinky-scroll="group"] {
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / .6), black var(--fade-top, 0px),
+    black calc(100% - var(--fade-bottom, 0px)), rgb(0 0 0 / .6));
+}
+[data-pinky-scroll="bubble"]::before,
+[data-pinky-scroll="bubble"]::after {
+  content: "";
+  display: block;
+  position: sticky;
+  z-index: 20;
+  pointer-events: none;
+}
+[data-pinky-scroll="bubble"]::before {
+  top: 0;
+  height: var(--fade-top, 0px);
+  margin-bottom: calc(-1 * var(--fade-top, 0px));
+  background: linear-gradient(to bottom, var(--pinky-edge), transparent);
+}
+[data-pinky-scroll="bubble"]::after {
+  bottom: 0;
+  height: var(--fade-bottom, 0px);
+  margin-top: calc(-1 * var(--fade-bottom, 0px));
+  background: linear-gradient(to top, var(--pinky-edge), transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes pinky-scroll-size { from { height: var(--from-height); } }
+  @keyframes pinky-scroll-slide { from { translate: var(--from-slide); } }
+  [data-pinky-scroll] { animation: pinky-scroll-size 150ms ease-out, pinky-scroll-slide 150ms ease-out; }
+  .pinky-scroll-size { animation: pinky-scroll-size 150ms ease-out; }
+  .pinky-scroll-slide { animation: pinky-scroll-slide 150ms ease-out; }
+}
 /* Pages reserve the same measured edge for painting, hit testing, sticky
    headings and keyboard focus. Only clip the viewport, leaving the scrollbar
    and refresh indicator reachable. Conversations keep their transparent dock. */
