@@ -351,13 +351,18 @@ test("Pinky reveals the held message clear of both docks without moving the conv
   const held = (await marker.boundingBox())!;
   expect(held.y).toBeGreaterThanOrEqual(top);
   expect(held.y + held.height).toBeLessThan(menu.y);
+  // A tap during a native fling can stop the scroll without activating Copy.
+  const pan = await room.locator("[data-pinky-scroll]").evaluateHandle(el => ({
+    finished: new Promise<void>(resolve => el.addEventListener("scrollend", () => resolve(), { once: true })),
+  }));
   const x = held.x + 20, y = (top + menu.y) / 2;
   await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   for (const dy of [30, 60, 90]) {
     await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - dy }] });
   }
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect.poll(async () => (await marker.boundingBox())!.y).toBeLessThan(held.y - held.height);
+  await pan.evaluate(({ finished }) => finished);
+  expect((await marker.boundingBox())!.y).toBeLessThan(held.y - held.height);
   expect(await actions.boundingBox()).toEqual(menu);
   expect(await room.evaluate(el => el.scrollTop)).toBe(scroll);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
