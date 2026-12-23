@@ -286,6 +286,57 @@ test("Pinky swipes quote either author on release and leave vertical scrolling n
   await touch.detach();
 });
 
+test("Pinky reveals the held message clear of both docks without moving the conversation", async ({ page }) => {
+  const home = await mockPinkyHome(page);
+  const { taskId } = home;
+  await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
+  await page.goto("/#/pinky/" + taskId);
+  await page.waitForFunction(id => (window as unknown as Harness).hasScopedStream(id), taskId);
+  await send(page, taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
+  const text = "Please leave the whole message visible while I decide whether to copy it or write a reply.";
+  for (const [i, message] of ["Earlier notes. ".repeat(100), text, "Later notes. ".repeat(100)].entries()) {
+    await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
+      payload: { text: message, phase: "final", messageId: "pinky-note:example-" + i } } }, i + 1);
+  }
+  const room = page.getByLabel("Session transcript", { exact: true });
+  const message = room.getByText(text, { exact: true });
+  const actions = page.getByRole("dialog", { name: "Message actions" });
+  await expect(room.getByText(/^Later notes/)).toBeVisible();
+  await room.dispatchEvent("wheel", { deltaY: -100 });
+  const touch = await page.context().newCDPSession(page);
+  for (const edge of ["top", "bottom", "middle"]) {
+    const { top, bottom, scroll } = await message.evaluate((element, edge) => {
+      const view = element.closest("[data-transcript-viewport]")!;
+      const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(view);
+      const top = view.getBoundingClientRect().top + parseFloat(scrollPaddingTop);
+      const bottom = view.getBoundingClientRect().bottom - parseFloat(scrollPaddingBottom);
+      const box = element.getBoundingClientRect();
+      const center = edge === "top" ? top : edge === "bottom" ? bottom : (top + bottom) / 2;
+      view.scrollTop += box.y + box.height / 2 - center;
+      return { top, bottom, scroll: view.scrollTop };
+    }, edge);
+    const before = (await message.boundingBox())!;
+    const y = (Math.max(before.y, top) + Math.min(before.y + before.height, bottom)) / 2;
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: before.x + 20, y }] });
+    await expect(actions).toBeVisible();
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(actions).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => {
+      const box = (await message.boundingBox())!;
+      const menu = (await actions.boundingBox())!;
+      return box.y >= top && box.y + box.height <= bottom &&
+        (box.y + box.height <= menu.y || menu.y + menu.height <= box.y);
+    }).toBe(true);
+    if (edge === "middle") expect(await message.boundingBox()).toEqual(before);
+    expect(await room.evaluate(el => el.scrollTop)).toBe(scroll);
+    await page.keyboard.press("Escape");
+    await expect(actions).toHaveCount(0);
+    await expect.poll(() => message.boundingBox()).toEqual(before);
+    expect(await room.evaluate(el => el.scrollTop)).toBe(scroll);
+  }
+  await touch.detach();
+});
+
 test("Pinky keeps room and reply drafts across task navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.emulateMedia({ colorScheme: "light" });
