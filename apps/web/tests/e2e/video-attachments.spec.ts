@@ -35,6 +35,15 @@ for (const route of ["new"]) test(`video-only preparation, playback, and failed-
   expect(await player.evaluate((video: HTMLVideoElement) => [video.duration, video.videoWidth, video.videoHeight])).toEqual([4, 32, 24]);
   await player.evaluate((video: HTMLVideoElement) => { video.currentTime = 2; });
   await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(2);
+  const original = page.viewportSize()!;
+  const viewer = page.getByRole("dialog", { name: "attachment 1" });
+  await expect.poll(() => viewer.evaluate(el => el.clientWidth)).toBe(original.width);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect.poll(() => viewer.evaluate(el => el.clientWidth)).toBeLessThan(1366);
+  await expect(player).toHaveJSProperty("currentTime", 2);
+  await page.setViewportSize(original);
+  await expect.poll(() => viewer.evaluate(el => el.clientWidth)).toBe(original.width);
+  await expect(player).toHaveJSProperty("currentTime", 2);
   await page.getByRole("dialog").evaluate(async el => {
     await Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {})));
   });

@@ -1,3 +1,4 @@
+import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
 import { Pending } from "@/components/ui/spinner";
 import { ScrollArea } from "./ui/scroll-area";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -48,10 +49,12 @@ export function MermaidBlock({ source }: { source: string }) {
           <MermaidViewport key={current.url} url={current.url} />
         </Suspense>
       </div>
-      <details className="shrink-0 border-t border-border">
-        <summary className="cursor-pointer px-3 py-2 text-xs text-muted-foreground">Diagram source</summary>
-        <ScrollArea orientation="both" className="max-h-32" contentClassName="w-max min-w-full" viewportProps={{ tabIndex: 0, "aria-label": "Diagram source" }}>{code}</ScrollArea>
-      </details>
+      <Disclosure className="shrink-0 border-t border-border">
+        <DisclosureTrigger className="px-3 text-xs">Diagram source</DisclosureTrigger>
+        <DisclosureContent>
+          <ScrollArea orientation="both" className="max-h-32" contentClassName="w-max min-w-full" viewportProps={{ tabIndex: 0, "aria-label": "Diagram source" }}>{code}</ScrollArea>
+        </DisclosureContent>
+      </Disclosure>
     </> : <>
       <p className="shrink-0 px-3 pt-2 text-xs text-muted-foreground" role="status">
         {current ? "Diagram unavailable — showing source." : <Pending>Rendering diagram…</Pending>}

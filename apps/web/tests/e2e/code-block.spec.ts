@@ -48,10 +48,13 @@ test("unfinished code streams without losing text or the copy control", async ({
   const id = await reply(page, "```ts\nconst answer =", true);
   await expect(page.locator("[data-slot=code-block-title]")).toHaveText("ts");
   await expect(page.locator("[data-code-block] pre")).toContainText("const answer =");
+  const copy = page.getByRole("button", { name: "Copy code", exact: true });
+  await copy.focus();
   await send(page, id, { type: "event", event: { taskId: id, agent: "claude", ts: 2, kind: "assistant_text",
     payload: { text: " 42;\n```", messageId: "code-reply" } } }, 2);
   await expect(page.locator("[data-code-block] pre")).toHaveText("const answer = 42;\n");
-  await expect(page.getByRole("button", { name: "Copy code", exact: true })).toHaveCount(1);
+  await expect(copy).toHaveCount(1);
+  await expect(copy).toBeFocused();
 });
 test("unknown, unlabelled and large code remain readable; clipboard failure is recoverable", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true,

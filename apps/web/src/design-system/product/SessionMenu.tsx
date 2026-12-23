@@ -1,3 +1,4 @@
+import { ActionMenu, OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
 import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
 import { useUpdateState } from "@/update-state";
 import type { TaskState } from "@palmagent/shared";
@@ -6,7 +7,7 @@ import { Archive, MoreVertical, Pencil, Pin, PinOff } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RenameDialog } from "@/components/RenameDialog";
 import { ArchiveTaskDialog } from "@/components/ArchiveTaskDialog";
 import { canArchiveTask } from "@/lib/task-order";
@@ -23,7 +24,7 @@ type Commands = {
 // Keep the menu and dialog as sibling overlays. Navigation and detail can
 // display the same task simultaneously, each with its own editor trigger.
 export function SessionMenu({ task, navigation = false, commit, pending, draft, discardDraft, children, lifecycle,
-  label = "Task actions", renameDisabled = false, triggerRef, notification, deferMount = false, restoreFocus = true }: Commands & {
+  label = "Task actions", renameDisabled = false, triggerRef, notification, deferMount = false }: Commands & {
   task: TaskState;
   navigation?: boolean;
   children?: ReactNode;
@@ -31,16 +32,12 @@ export function SessionMenu({ task, navigation = false, commit, pending, draft, 
   label?: string;
   notification?: string;
   deferMount?: boolean;
-  restoreFocus?: boolean;
   /** Keep read-only menu items available while a task action is pending. */
   renameDisabled?: boolean;
   triggerRef?: { current: HTMLButtonElement | null };
 }) {
   const notificationId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const openingEditor = useRef(false);
-  const shouldRestoreFocus = useRef(restoreFocus);
-  shouldRestoreFocus.current = restoreFocus;
   const [menu, setMenu] = useState<"dormant" | "closed" | "open">(deferMount ? "dormant" : "closed");
   const firstKeyboardOpen = useRef(false);
   const [initialTitle, setInitialTitle] = useUpdateState<string | null>(`${navigation ? "navigation:" : ""}rename:${task.taskId}:open`, null);
@@ -83,18 +80,13 @@ export function SessionMenu({ task, navigation = false, commit, pending, draft, 
         </DropdownMenuTrigger>
         {/* Remove the closed menu immediately so its exit animation cannot
             restore focus after the editor has already been closed and reopened. */}
-        {menu === "open" && <DropdownMenuContent align="end" onFocusCapture={event => {
+        {menu === "open" && <ActionMenu align="end" onFocusCapture={event => {
           // The newly mounted menu did not observe the key that opened it.
           if (firstKeyboardOpen.current) {
             firstKeyboardOpen.current = false;
             if (event.target === event.currentTarget) {
               event.currentTarget.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus({ preventScroll: true });
             }
-          }
-        }} onCloseAutoFocus={(event) => {
-          if (openingEditor.current || !shouldRestoreFocus.current) {
-            event.preventDefault();
-            openingEditor.current = false;
           }
         }}>
           <DropdownMenuGroup>
@@ -104,13 +96,12 @@ export function SessionMenu({ task, navigation = false, commit, pending, draft, 
               {task.pinnedAt === undefined ? <Pin /> : <PinOff />}
               {task.pinnedAt === undefined ? "Pin" : "Unpin"}
             </DropdownMenuItem>}
-            <DropdownMenuItem disabled={renameDisabled || pending} onSelect={() => {
-              openingEditor.current = true;
+            <OpenOverlayItem disabled={renameDisabled || pending} onOpen={() => {
               setInitialTitle(taskTitle(task));
             }}>
               <Pencil />
               Rename
-            </DropdownMenuItem>
+            </OpenOverlayItem>
           </DropdownMenuGroup>
           {children && <>
             <DropdownMenuSeparator />
@@ -120,7 +111,7 @@ export function SessionMenu({ task, navigation = false, commit, pending, draft, 
             <DropdownMenuSeparator />
             <DropdownMenuGroup>{lifecycle}</DropdownMenuGroup>
           </>}
-        </DropdownMenuContent>}
+        </ActionMenu>}
       </DropdownMenu>}
       {initialTitle !== null && <RenameSessionDialog
         taskId={task.taskId}
@@ -184,8 +175,8 @@ export function SessionNavigationActions({ task, qualifier, children, commit, pe
 
   return <>
     <SessionMenu task={task} {...draft} pending={pending} navigation deferMount label={`Session actions for ${title}`}
-      commit={change} triggerRef={trigger} restoreFocus={!confirm}
-      lifecycle={<DropdownMenuItem disabled={!canArchive} onSelect={() => setConfirm(true)}><Archive />Archive</DropdownMenuItem>}>
+      commit={change} triggerRef={trigger}
+      lifecycle={<OpenOverlayItem disabled={!canArchive} onOpen={() => setConfirm(true)}><Archive />Archive</OpenOverlayItem>}>
       {children}
     </SessionMenu>
     {confirm && <ArchiveTaskDialog subject={title} triggerRef={trigger} disabled={!canArchive}

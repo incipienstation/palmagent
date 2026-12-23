@@ -1,3 +1,4 @@
+import { ActionMenu, OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { Feedback } from "@/design-system/patterns/Feedback";
 import { Icon, Inline, Stack, Text } from "@/design-system/primitives/layout";
@@ -16,7 +17,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { SearchPicker } from "@/design-system/patterns/Picker";
 import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
 import { RemoveSpaceDialog } from "./RemoveSpaceDialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuGroup, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/field";
 import { ApiError } from "../api";
@@ -95,25 +96,20 @@ function SpaceActions({ repo, onRequestRemove }: {
   onRequestRemove: (repo: Repo, trigger: HTMLButtonElement) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const openingConfirmation = useRef(false);
   return <DropdownMenu>
     <DropdownMenuTrigger asChild>
       <IconButton ref={trigger} aria-label={`Actions for ${repo.name}`}><Ellipsis /></IconButton>
     </DropdownMenuTrigger>
-    <DropdownMenuContent onCloseAutoFocus={event => {
-      if (openingConfirmation.current) event.preventDefault();
-      openingConfirmation.current = false;
-    }}>
+    <ActionMenu>
       <DropdownMenuGroup>
-        <DropdownMenuItem variant="destructive" onSelect={() => {
+        <OpenOverlayItem variant="destructive" onOpen={() => {
           if (!trigger.current) return;
-          openingConfirmation.current = true;
           onRequestRemove(repo, trigger.current);
         }}>
           <Trash2 />Remove Space
-        </DropdownMenuItem>
+        </OpenOverlayItem>
       </DropdownMenuGroup>
-    </DropdownMenuContent>
+    </ActionMenu>
   </DropdownMenu>;
 }
 

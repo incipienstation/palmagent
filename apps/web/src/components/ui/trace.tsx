@@ -2,11 +2,10 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
-import { ChevronRightIcon } from "lucide-react"
+  Disclosure,
+  DisclosureContent,
+  DisclosureTrigger,
+} from "@/design-system/patterns/Disclosure"
 
 function Trace({ className, ...props }: React.ComponentProps<"div">) {
   // Raw transcript records use monospace; Trace follows the app's UI font.
@@ -85,18 +84,9 @@ function TraceDescription({
 function TraceCollapsible({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof Collapsible>, "asChild" | "open"> &
-  (
-    | { open?: undefined }
-    | {
-        open: boolean
-        onOpenChange: NonNullable<
-          React.ComponentProps<typeof Collapsible>["onOpenChange"]
-        >
-      }
-  )) {
+}: React.ComponentProps<typeof Disclosure>) {
   return (
-    <Collapsible
+    <Disclosure
       data-slot="trace-collapsible"
       className={cn("flex w-full min-w-0 flex-col", className)}
       {...props}
@@ -108,21 +98,18 @@ function TraceCollapsibleTrigger({
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof CollapsibleTrigger>, "asChild">) {
+}: Omit<React.ComponentProps<typeof DisclosureTrigger>, "asChild">) {
   return (
-    <CollapsibleTrigger
+    <DisclosureTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        "group/trace-collapsible-trigger flex min-h-(--pds-control-height) w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-lg text-left text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:control-focus has-[[data-status=error]]:text-destructive",
+        "has-[[data-status=error]]:text-destructive",
         className
       )}
       {...props}
     >
       {children}
-      <TraceIcon className="transition-transform motion-reduce:transition-none group-aria-expanded/trace-collapsible-trigger:rotate-90">
-        <ChevronRightIcon />
-      </TraceIcon>
-    </CollapsibleTrigger>
+    </DisclosureTrigger>
   )
 }
 
@@ -130,11 +117,11 @@ function TraceCollapsibleContent({
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof CollapsibleContent>, "asChild">) {
+}: Omit<React.ComponentProps<typeof DisclosureContent>, "asChild">) {
   return (
-    <CollapsibleContent
+    <DisclosureContent
       data-slot="trace-collapsible-content"
-      className="min-w-0 overflow-hidden [animation-duration:var(--pds-duration-reveal)] [--radix-accordion-content-height:var(--radix-collapsible-content-height)] data-open:animate-accordion-down data-closed:animate-accordion-up motion-reduce:animate-none"
+      animate
       {...props}
     >
       <div
@@ -146,7 +133,7 @@ function TraceCollapsibleContent({
       >
         {children}
       </div>
-    </CollapsibleContent>
+    </DisclosureContent>
   )
 }
 

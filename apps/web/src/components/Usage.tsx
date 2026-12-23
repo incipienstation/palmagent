@@ -1,3 +1,4 @@
+import { Description, DescriptionList } from "@/design-system/patterns/DescriptionList";
 import { useReadError } from "@/hooks/useReadError";
 import { DetailScreen } from "@/design-system/screens/DetailScreen";
 import { NavigationEntry } from "@/design-system/patterns/Navigation";
@@ -11,7 +12,7 @@ import { Activity, Gauge, List, RefreshCw, Terminal, type LucideIcon } from "luc
 import { Alert } from "@/components/ui/alert";
 import { Button, IconButton } from "@/components/ui/button";
 import { SettingsAction, SettingsCard, SettingsGroup, SettingsPanel } from "./SettingsLayout";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
+import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
@@ -43,12 +44,10 @@ function UsageStats({ usage, unavailable }: { usage: AgentUsage | null | undefin
     ["Cached input", metric("cachedInputTokens", tokens)], ["Reasoning output", metric("reasoningOutputTokens", tokens)],
     ["Reported cost", metric("totalCostUsd", usd)], ["Active time", metric("durationMs", duration)],
   ];
-  return <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-    {values.map(([label, value]) => <div key={label} className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium tabular-nums" aria-label={value === "—" ? `${label}: not reported` : undefined}>{value}</dd>
-    </div>)}
-  </dl>;
+  return <DescriptionList layout="metrics">
+    {values.map(([label, value]) => <Description key={label} label={label}
+      valueLabel={value === "—" ? `${label}: not reported` : undefined}>{value}</Description>)}
+  </DescriptionList>;
 }
 
 function Installation({ status, canUpdate, stale, mutation }: {
@@ -59,10 +58,10 @@ function Installation({ status, canUpdate, stale, mutation }: {
   const running = status.update.state === "running" || mutation.isPending;
   const external = status.installation === "external";
   return <div className="flex flex-col gap-3">
-    <dl className="flex flex-col gap-2 text-sm">
-      <div className="flex items-start justify-between gap-4"><dt className="text-muted-foreground">Installed version</dt><dd className="break-all text-right tabular-nums">{status.version ?? (status.installation === "missing" ? "Not installed" : "Unavailable")}</dd></div>
-      <div className="flex items-start justify-between gap-4"><dt className="text-muted-foreground">Latest release</dt><dd className="break-all text-right tabular-nums">{status.latestVersion ?? "Unavailable"}</dd></div>
-    </dl>
+    <DescriptionList>
+      <Description label="Installed version">{status.version ?? (status.installation === "missing" ? "Not installed" : "Unavailable")}</Description>
+      <Description label="Latest release">{status.latestVersion ?? "Unavailable"}</Description>
+    </DescriptionList>
     {status.compatible === false && <p className="text-xs text-muted-foreground">This version is outside Palmagent’s tested CLI range.</p>}
     {status.releaseState === "error" && <p className="text-xs text-muted-foreground">Couldn’t check the latest release.</p>}
     {external && status.agent === "antigravity" && <p className="text-xs text-muted-foreground">Update on the host with <code>agy update</code>.</p>}
@@ -88,10 +87,10 @@ function Installation({ status, canUpdate, stale, mutation }: {
 function AgentDetail({ icon, label, value, children }: {
   icon: LucideIcon; label: string; value: ReactNode; children: ReactNode;
 }) {
-  return <Collapsible>
-    <CollapsibleTrigger asChild><SettingsAction icon={icon} detail={value}>{label}</SettingsAction></CollapsibleTrigger>
-    <CollapsibleContent className="flex flex-col gap-3 pt-1 pb-4">{children}</CollapsibleContent>
-  </Collapsible>;
+  return <Disclosure>
+    <DisclosureTrigger asChild><SettingsAction icon={icon} detail={value}>{label}</SettingsAction></DisclosureTrigger>
+    <DisclosureContent className="flex flex-col gap-3 pt-1 pb-4">{children}</DisclosureContent>
+  </Disclosure>;
 }
 
 function installationSummary(status: AgentInstallation | undefined, loading: boolean, stale: boolean) {

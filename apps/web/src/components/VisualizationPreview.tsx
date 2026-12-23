@@ -1,9 +1,10 @@
+import { ContentViewer, ViewerHeader } from "@/design-system/patterns/ContentViewer";
 import { conversationApiPath } from "@palmagent/shared";
 import { Spinner } from "@/components/ui/spinner";
 import { useContext, useState } from "react";
 import { Maximize } from "lucide-react";
 import { Button } from "./ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogTrigger } from "./ui/dialog";
 import { ImageTaskContext } from "./ImagePreview";
 
 function VisualizationFrame({ src, name, preview = false }: { src: string; name: string; preview?: boolean }) {
@@ -29,9 +30,9 @@ export function VisualizationPreview({ path }: { path: string }) {
           className="absolute top-1 right-1"><Maximize /></Button>
       </DialogTrigger>
     </div>
-    <DialogContent aria-describedby={undefined} className="h-[calc(var(--app-height,100dvh)-2rem)] max-w-4xl">
-      <DialogHeader><DialogTitle className="truncate">{name}</DialogTitle></DialogHeader>
+    <ContentViewer variant="media">
+      <ViewerHeader title={name} />
       <VisualizationFrame key={src} src={src} name={name} />
-    </DialogContent>
+    </ContentViewer>
   </Dialog>;
 }

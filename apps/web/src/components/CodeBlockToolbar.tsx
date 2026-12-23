@@ -1,11 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { CheckIcon, CopyIcon, DownloadIcon, FileCodeIcon, WrapTextIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { FileCodeIcon, WrapTextIcon } from "lucide-react";
+import { ActionFeedbackArea, CopyButton, DownloadButton } from "@/design-system/patterns/TransferActions";
+import { ViewerHeader } from "@/design-system/patterns/ContentViewer";
 import { downloadBlob } from "../download-blob";
 import { Button } from "./ui/button";
 import { CodeBlockActions, CodeBlockHeader, CodeBlockTitle } from "./ui/code-block";
 
 type ToolbarProps = {
   source: string;
+  viewerTitle?: string;
   downloadAction?: ReactNode;
   filename?: string;
   language?: string;
@@ -14,26 +17,9 @@ type ToolbarProps = {
   children?: ReactNode;
 };
 
-export function CodeBlockToolbar({ source, filename, language, wrap, onWrap, downloadAction, children }: ToolbarProps) {
-  const [result, setResult] = useState<{ source: string; copied: boolean }>();
-  const copied = result?.source === source && result.copied;
-  const failed = result?.source === source && !result.copied;
+export function CodeBlockToolbar({ source, viewerTitle, filename, language, wrap, onWrap, downloadAction, children }: ToolbarProps) {
+  const size = viewerTitle ? "icon-lg" : "icon-sm";
   const title = filename || language || "Code";
-
-  useEffect(() => {
-    if (!result?.copied) return;
-    const timer = setTimeout(() => setResult(undefined), 2000);
-    return () => clearTimeout(timer);
-  }, [result]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(source);
-      setResult({ source, copied: true });
-    } catch {
-      setResult({ source, copied: false });
-    }
-  }
 
   function download() {
     const extension = language && /^\w+$/.test(language) ? language : "txt";
@@ -41,21 +27,21 @@ export function CodeBlockToolbar({ source, filename, language, wrap, onWrap, dow
     downloadBlob(new Blob([source], { type: "text/plain;charset=utf-8" }), name);
   }
 
-  return <>
+  const actions = <>
+    <Button type="button" variant="ghost" size={size} aria-label="Wrap lines" title="Wrap lines"
+      aria-pressed={wrap} className="aria-pressed:bg-accent aria-pressed:text-accent-foreground" onClick={onWrap}><WrapTextIcon /></Button>
+    {downloadAction ?? <DownloadButton label="Download code" size={size} download={download} />}
+    <CopyButton label="Copy code" size={size} value={source} copiedLabel="Code copied"
+      failure="Couldn’t copy. Select the code to copy it manually." />
+    {children}
+  </>;
+  if (viewerTitle) return <div data-slot="code-block-header" className="shrink-0">
+    <ViewerHeader file={!!filename} title={viewerTitle} actions={actions} />
+  </div>;
+  return <ActionFeedbackArea>
     <CodeBlockHeader>
       <CodeBlockTitle title={title}><FileCodeIcon />{title}</CodeBlockTitle>
-      <CodeBlockActions>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Wrap lines" title="Wrap lines"
-          aria-pressed={wrap} className="aria-pressed:bg-accent aria-pressed:text-accent-foreground" onClick={onWrap}><WrapTextIcon /></Button>
-        {downloadAction ?? <Button type="button" variant="ghost" size="icon-sm" aria-label="Download code" title="Download code"
-          onClick={download}><DownloadIcon /></Button>}
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={copied ? "Code copied" : "Copy code"} title={copied ? "Code copied" : "Copy code"}
-          onClick={copy}>{copied ? <CheckIcon className="text-primary" /> : <CopyIcon />}</Button>
-        {children}
-      </CodeBlockActions>
+      <CodeBlockActions>{actions}</CodeBlockActions>
     </CodeBlockHeader>
-    <span role="status" className={failed ? "px-4 pt-2 text-xs" : "sr-only"}>
-      {failed ? "Couldn’t copy. Select the code to copy it manually." : copied ? "Copied to clipboard" : ""}
-    </span>
-  </>;
+  </ActionFeedbackArea>;
 }

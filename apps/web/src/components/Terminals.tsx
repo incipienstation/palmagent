@@ -1,3 +1,5 @@
+import { Description, DescriptionList } from "@/design-system/patterns/DescriptionList";
+import { ActionMenu, OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
 import { Status, Feedback } from "@/design-system/patterns/Feedback";
 import { ViewState } from "@/design-system/patterns/ViewState";
 import { ItemContent } from "@/design-system/primitives/Item";
@@ -18,7 +20,7 @@ import { useRepos } from "../hooks/useRepos";
 import { Button, IconButton } from "./ui/button";
 import { RenameDialog } from "./RenameDialog";
 import { Alert } from "./ui/alert";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from "./ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from "./ui/dropdown-menu";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
@@ -58,7 +60,6 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
   });
   const [renameDraft, setRenameDraft] = useUpdateState<{ id: string; title: string } | null>(scope + ":renameDraft", null);
   const actionsButton = useRef<HTMLButtonElement>(null);
-  const openingRename = useRef(false);
   const creationRequests = useRef(new Map<string, string>());
   const generation = useRef(0);
   const refresh = useCallback(async () => {
@@ -180,20 +181,18 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
         <IconButton aria-label="New terminal" pending={creating && !showCreate} disabled={!canCreate} onClick={() => void create()}><Plus /></IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><IconButton ref={actionsButton} aria-label="Terminal actions" disabled={busy}><MoreHorizontal /></IconButton></DropdownMenuTrigger>
-          <DropdownMenuContent onCloseAutoFocus={event => {
-            if (openingRename.current) { event.preventDefault(); openingRename.current = false; }
-          }}>
+          <ActionMenu>
             <DropdownMenuGroup>
               <DropdownMenuItem disabled={!canCreate} onSelect={() => void create("claude")}><TerminalIcon />Start Claude Code</DropdownMenuItem>
-              {active && <DropdownMenuItem onSelect={() => { openingRename.current = true; setError(""); setRenameDraft({ id: active.id, title: active.title }); }}><Pencil />Rename terminal</DropdownMenuItem>}
+              {active && <OpenOverlayItem onOpen={() => { setError(""); setRenameDraft({ id: active.id, title: active.title }); }}><Pencil />Rename terminal</OpenOverlayItem>}
               {active?.state === "running" && <DropdownMenuItem onSelect={() => setReadOnly(!readOnly)}>{readOnly ? <Keyboard /> : <Eye />}{readOnly ? "Enable input" : "View read-only"}</DropdownMenuItem>}
-              <DropdownMenuItem onSelect={() => setDetails(true)}><Info />Terminal details</DropdownMenuItem>
+              <OpenOverlayItem onOpen={() => setDetails(true)}><Info />Terminal details</OpenOverlayItem>
             </DropdownMenuGroup>
             {active && ["starting", "running", "closing"].includes(active.state) && <>
               <DropdownMenuSeparator />
-              <DropdownMenuGroup><DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}><Trash2 />Terminate terminal</DropdownMenuItem></DropdownMenuGroup>
+              <DropdownMenuGroup><OpenOverlayItem variant="destructive" onOpen={() => setConfirm(true)}><Trash2 />Terminate terminal</OpenOverlayItem></DropdownMenuGroup>
             </>}
-          </DropdownMenuContent>
+          </ActionMenu>
         </DropdownMenu>
     </AppBar>
     <div className="flex shrink-0 flex-col gap-2 px-3">
@@ -233,7 +232,13 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
     <Dialog open={details} onOpenChange={setDetails}>
       <DialogContent returnFocus={actionsButton}><DialogHeader><DialogTitle>Terminal details</DialogTitle>
         <DialogDescription>Leaving this screen keeps the shell and its commands running.</DialogDescription></DialogHeader>
-        <DialogBody>{spacePicker}<dl className="flex flex-col gap-2 text-sm">{active && <><dt className="text-muted-foreground">Started in</dt><dd className="break-all select-text">{active.initialCwd}</dd><dt className="text-muted-foreground">Attach from host</dt><dd className="break-all select-text font-mono">palmagent terminal attach {active.id}</dd></>}</dl></DialogBody>
+        <DialogBody contentClassName="flex flex-col gap-3">
+          {spacePicker}
+          {active && <DescriptionList layout="stacked">
+            <Description label="Started in"><span className="select-text">{active.initialCwd}</span></Description>
+            <Description label="Attach from host"><code className="select-text">palmagent terminal attach {active.id}</code></Description>
+          </DescriptionList>}
+        </DialogBody>
       </DialogContent>
     </Dialog>
     <ConfirmDialog open={confirm} onOpenChange={setConfirm}

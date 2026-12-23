@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { ActionMenu, OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
+import { useRef, useState, type ReactNode } from "react";
 import { ActionFeedback, Status } from "@/design-system/patterns/Feedback";
 import { ViewState } from "@/design-system/patterns/ViewState";
 import { Pending } from "@/components/ui/spinner";
@@ -10,8 +11,8 @@ import { FieldDescription, FormField } from "@/components/ui/field";
 import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { IconButton } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
+import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { SettingsAction, SettingsCard, SettingsField, SettingsSelectRow } from "@/components/SettingsLayout";
 import { SelectItem } from "@/components/ui/select";
@@ -116,6 +117,8 @@ export type RoutineRowProps = {
 export function RoutineRow({ r, detail, expanded, onExpand, action, error, saving, stale, onToggle, onRun, onStop, onDelete, children }: RoutineRowProps & {
   expanded: boolean; onExpand(value: boolean): void; children: ReactNode;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [confirm, setConfirm] = useState(false);
   const busy = !!action;
   const content = r.script?.command ?? r.prompt;
   const title = routineTitle(r);
@@ -124,10 +127,10 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, error, savin
   const blocked = busy || saving || stale;
 
   return (
-    <Collapsible asChild open={expanded} onOpenChange={onExpand}>
+    <Disclosure asChild open={expanded} onOpenChange={onExpand}>
       <li className="@container/routine">
         <div className="flex flex-wrap items-center justify-end gap-x-1 @max-[18rem]/routine:pb-1">
-          <CollapsibleTrigger asChild>
+          <DisclosureTrigger asChild>
             <SettingsAction icon={r.kind === "script" ? Terminal : CalendarClock}
               className="min-h-16 min-w-0 flex-1 gap-2 @max-[18rem]/routine:basis-full"
               id={`routine-row-${r.id}`} aria-describedby={`schedule-${r.id}`} aria-label={`Details and history for ${name}`}>
@@ -138,39 +141,40 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, error, savin
                 {r.enabled && r.preset !== "manual" && r.nextRunAt && <span>{fmtNext(r.nextRunAt)}</span>}
               </span>
             </SettingsAction>
-          </CollapsibleTrigger>
+          </DisclosureTrigger>
           <Switch checked={r.enabled} aria-busy={saving} onCheckedChange={onToggle} disabled={busy || stale}
             aria-label={`Enabled for ${name}`} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <IconButton className="text-muted-foreground" aria-label={`Actions for ${name}`}><MoreHorizontal /></IconButton>
+              <IconButton ref={trigger} className="text-muted-foreground" aria-label={`Actions for ${name}`}><MoreHorizontal /></IconButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <ActionMenu>
               <DropdownMenuGroup>
                 <DropdownMenuItem disabled={blocked} onSelect={onRun}><Play />Run now</DropdownMenuItem>
                 {r.kind === "script" && <DropdownMenuItem disabled={blocked} onSelect={onStop}><Square />Stop script</DropdownMenuItem>}
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <ConfirmDialog
-                  trigger={<DropdownMenuItem variant="destructive" aria-label="Delete routine"
-                    onSelect={event => event.preventDefault()}><Trash2 /> Delete routine</DropdownMenuItem>}
-                  title="Delete this routine?"
-                  description={<>It will stop firing on its schedule. Tasks it already created stay in your
-                        inbox. Script files stay on disk. This can't be undone.</>}
-                  cancel="Keep" confirm="Delete routine"
-                  destructive disabled={busy || saving} onConfirm={onDelete} />
+                <OpenOverlayItem variant="destructive" disabled={busy || saving} onOpen={() => setConfirm(true)}>
+                  <Trash2 />Delete routine
+                </OpenOverlayItem>
               </DropdownMenuGroup>
-            </DropdownMenuContent>
+            </ActionMenu>
           </DropdownMenu>
         </div>
+        {confirm && <ConfirmDialog open onOpenChange={setConfirm} returnFocus={trigger}
+          title="Delete this routine?"
+          description={<>It will stop firing on its schedule. Tasks it already created stay in your
+            inbox. Script files stay on disk. This can't be undone.</>}
+          cancel="Keep" confirm="Delete routine"
+          destructive disabled={busy || saving} onConfirm={onDelete} />}
         <ActionFeedback pending={saving || busy} error={error} />
         {(saving || stale || action === "run" || action === "stop") && (
           <p role="status" className="px-8 pb-2 text-xs text-muted-foreground">
             {stale ? "Refresh to check schedule" : <Pending>{saving ? "Saving schedule…" : action === "run" ? "Requesting run…" : "Stopping script…"}</Pending>}
           </p>
         )}
-        <CollapsibleContent className="flex min-w-0 flex-col gap-2 border-t border-border py-3">
+        <DisclosureContent className="flex min-w-0 flex-col gap-2 border-t border-border py-3">
           <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
             <span>{r.kind === "script" ? "Script" : AGENT_NAMES[r.agent]}</span>
             {r.lastRunAt && <span>Last run {fmtTime(r.lastRunAt)}</span>}
@@ -178,9 +182,9 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, error, savin
           <p className={cn("whitespace-pre-wrap break-words text-sm", r.kind === "script" && "font-mono")}>{content}</p>
           <h3 className="text-sm font-medium">History</h3>
           {children}
-        </CollapsibleContent>
+        </DisclosureContent>
       </li>
-    </Collapsible>
+    </Disclosure>
   );
 }
 
