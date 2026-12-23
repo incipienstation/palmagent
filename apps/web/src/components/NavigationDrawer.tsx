@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Drawer } from "@base-ui/react/drawer";
 import { BackLayerScope, useBackDismiss } from "../hooks/useBackLayer";
-import { useNavigationGesturesBlocked } from "../NavigationGestureProvider";
+import { NavigationGestureProvider, useNavigationGesturesBlocked } from "../NavigationGestureProvider";
 
 // The edge surface owns opening gestures; modal surfaces suspend it through the
 // input policy without depending on this drawer implementation.
@@ -22,7 +22,11 @@ export function NavigationDrawer({ open, onOpenChange, onAfterClose, children }:
   }, [blocked, onOpenChange]);
   return <BackLayerScope depth={depth}>
     <Drawer.Root {...back} swipeDirection="left" onOpenChange={(next, details) => {
-      if (next && blocked) { details.cancel(); return; }
+      // A portalled menu or dialog can consume Escape before the drawer sees it.
+      if ((next && blocked) || (details.reason === "escape-key" && details.event.defaultPrevented)) {
+        details.cancel();
+        return;
+      }
       openedBySwipe.current = next && details.reason === "swipe";
       back.onOpenChange(next);
     }} onOpenChangeComplete={next => { if (!next && !blocked) onAfterClose(); }}>
@@ -33,7 +37,8 @@ export function NavigationDrawer({ open, onOpenChange, onAfterClose, children }:
         <Drawer.Viewport className="navigation-drawer-viewport">
           <Drawer.Popup data-app-navigation data-slot="drawer-content" data-side="left" initialFocus finalFocus={false}
             className="navigation-drawer-popup">
-            {children}
+            {/* A dialog opened inside the drawer must not dismiss its own swipe-opened parent. */}
+            <NavigationGestureProvider>{children}</NavigationGestureProvider>
           </Drawer.Popup>
         </Drawer.Viewport>
       </Drawer.Portal>

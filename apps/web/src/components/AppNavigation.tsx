@@ -13,6 +13,7 @@ import { useUpdateState } from "../update-state";
 import { navigate, type Route } from "../router";
 import { compareTasks, groupTasks } from "../lib/task-order";
 import { DesktopNavigation, NavigationTarget, type Destination } from "./DesktopNavigation";
+import { NavigationActions } from "./SessionActionsMenu";
 import { DrawerSessions, SessionNavigation, useSessionSwitching } from "./SessionNavigation";
 import { useRepos } from "../hooks/useRepos";
 import { newTaskPath, selectedSpaceKey, spacePath } from "../space-context";
@@ -114,6 +115,8 @@ export function AppNavigation({ route, active, inbox, children }: {
   const groups = useMemo(() =>
     groupTasks(tasks.filter(task => task.status !== "archived").sort(compareTasks), true), [tasks]);
   const sessions = { ...groups, activeId, repos, loading, error: inbox.error,
+    actions: (task: TaskState, qualifier?: string, ordering?: ReactNode) => <NavigationActions task={task} qualifier={qualifier}
+      onArchiveCurrent={task.taskId === activeId ? () => go("/") : undefined}>{ordering}</NavigationActions>,
     retry: { busy: inbox.refreshing, onRetry: () => void inbox.refresh() } };
   const openNavigation = useCallback((element: HTMLButtonElement) => {
     trigger.current = element;

@@ -1,4 +1,4 @@
-import { AGENT_NAMES, needsTaskAttention, taskTitle, type Repo, type TaskState } from "@palmagent/shared";
+import { AGENT_NAMES, isActiveTaskStatus, needsTaskAttention, taskTitle, type Repo, type TaskState } from "@palmagent/shared";
 
 // Pins follow their saved manual order; the remaining tasks follow recent activity.
 export function compareTasks(a: TaskState, b: TaskState): number {
@@ -11,10 +11,18 @@ export function compareTasks(a: TaskState, b: TaskState): number {
 }
 
 // Match the displayed state: local or disconnected sessions cannot be answered here.
+function canManageSession({ sessionControl: control }: TaskState): boolean {
+  return !control || control.owner === "palmagent"
+    || control.owner === "shared" && control.connection === "connected";
+}
+
 export function needsResponse(task: TaskState): boolean {
-  const control = task.sessionControl;
-  return needsTaskAttention(task.status) && (!control || control.owner === "palmagent"
-    || control.owner === "shared" && control.connection === "connected");
+  return needsTaskAttention(task.status) && canManageSession(task);
+}
+
+export function canArchiveTask(task: TaskState): boolean {
+  return !isActiveTaskStatus(task.status) && task.status !== "archived" && canManageSession(task)
+    && task.messageQueue?.compaction?.status !== "running";
 }
 
 export function groupTasks(tasks: TaskState[], prioritizeResponses: boolean) {

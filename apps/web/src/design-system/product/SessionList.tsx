@@ -1,4 +1,4 @@
-import { type ComponentType, type RefObject, useLayoutEffect, useMemo, useRef } from "react";
+import { type ComponentType, type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { Search } from "lucide-react";
 import { TaskTitleGroup } from "@/components/TaskTitle";
@@ -12,17 +12,20 @@ import { ViewState } from "../patterns/ViewState";
 import { DetailList } from "../patterns/DetailList";
 import { SessionEntry, sessionQualifiers } from "./SessionEntry";
 
+type SessionActions = (task: TaskState, qualifier?: string, ordering?: ReactNode) => ReactNode;
+
 export type PinnedGroupProps = {
+  actions: SessionActions;
   allPins: TaskState[]; repos: Map<string, Repo>; drawer?: boolean; details: Map<string, string>;
   tasks: TaskState[]; activeId?: string; onNavigate: (id: string, keyboard: boolean) => void;
 };
 
 export type Sessions = {
-  PinnedGroup?: ComponentType<PinnedGroupProps>;
+  PinnedGroup?: ComponentType<PinnedGroupProps>; actions: SessionActions;
   attention: TaskState[]; pinned: TaskState[]; recent: TaskState[]; activeId?: string; repos: Map<string, Repo>; loading: boolean; error?: string; retry?: Retry;
 };
 
-export function SessionRows({ PinnedGroup, attention, pinned, recent, activeId, repos, loading, error, retry, onNavigate, limit, needle, onMore, drawer }: Sessions & {
+export function SessionRows({ PinnedGroup, actions, attention, pinned, recent, activeId, repos, loading, error, retry, onNavigate, limit, needle, onMore, drawer }: Sessions & {
   onNavigate: (id: string, keyboard: boolean) => void; limit: number; drawer?: boolean; needle?: string; onMore?: () => void;
 }) {
   const groups = useMemo(() => [...attention, ...pinned, ...recent], [attention, pinned, recent]);
@@ -34,7 +37,7 @@ export function SessionRows({ PinnedGroup, attention, pinned, recent, activeId, 
   const visible = matches.slice(0, limit);
   const selected = activeId && !needle ? recent.find(task => task.taskId === activeId) : undefined;
   const entries = (tasks: TaskState[]) => tasks.map(task => (
-    <SessionEntry key={task.taskId} task={task} repos={repos} drawer={drawer}
+    <SessionEntry key={task.taskId} task={task} repos={repos} drawer={drawer} actions={actions(task, details.get(task.taskId))}
       current={task.taskId === activeId} labelLines={needle ? 2 : undefined} description={details.get(task.taskId)}
       onClick={event => onNavigate(task.taskId, event.detail === 0)} />
   ));
@@ -42,9 +45,9 @@ export function SessionRows({ PinnedGroup, attention, pinned, recent, activeId, 
     <ViewState compact label="Loading sessions" pending={loading || !!retry?.busy} loaded={!loading}
       error={error} retry={retry} filtered={!!needle} hasRows={!!(needle ? matches : groups).length}
       empty={<Status className="px-5 py-2">{needle ? "No matching sessions" : "Your tasks will appear here."}</Status>} />
-    {needle ? <NavigationSection title="Results">{entries(visible)}</NavigationSection> : <>
+    {needle ? visible.length > 0 && <NavigationSection title="Results">{entries(visible)}</NavigationSection> : <>
       {attention.length > 0 && <NavigationSection title="Needs you">{entries(attention)}</NavigationSection>}
-      {PinnedGroup ? <PinnedGroup tasks={pinned} allPins={allPins} repos={repos} drawer={drawer} details={details} activeId={activeId} onNavigate={onNavigate} />
+      {PinnedGroup ? <PinnedGroup actions={actions} tasks={pinned} allPins={allPins} repos={repos} drawer={drawer} details={details} activeId={activeId} onNavigate={onNavigate} />
         : pinned.length > 0 && <NavigationSection title="Pinned">{entries(pinned)}</NavigationSection>}
       {selected && !visible.includes(selected) && <NavigationSection title="Current">{entries([selected])}</NavigationSection>}
       {visible.length > 0 && <NavigationSection title="Recent tasks">{entries(visible)}</NavigationSection>}

@@ -740,9 +740,12 @@ Use the [product components](src/design-system/product) in both screens and
 interactive examples. Keep network requests, drafts and mutations in the caller.
 
 - Use `TaskRow` for task lists and `SessionEntry` for navigation. Keep the
-  open action, related links and menu independently focusable. When a group
-  heading conveys status, omit the repeated badge. Compact rows keep the Space
-  beside the task title. Below 18rem of available width, the Space moves below
+  open action, related links and menu independently focusable. In session
+  navigation, show the menu on touch, hover or focus. Keep movement commands
+  in the same menu for manually ordered pins. Confirm the named task before
+  archiving and preserve the current conversation when editing another row.
+  When a group heading conveys status, omit the repeated badge. Compact rows
+  keep the Space beside the task title. Below 18rem of available width, the Space moves below
   the title so both labels are easier to read. Allow two lines for
   the current session and search results. Show their Space when there is
   no other distinguishing detail. Keep the conversation title visible
