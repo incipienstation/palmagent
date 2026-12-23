@@ -1,8 +1,9 @@
-import { OptionItemExample, OptionListExample, PickerExample, SearchPickerExample, FilterPanelExample } from "./SelectionExamples";
+import { OptionItemExample, OptionListExample, PickerExample, SearchPickerExample, FilterPanelExample, SearchResultsExample } from "./SelectionExamples";
 import { ConfirmExample, FocusExample, FormOverlayExample, ResponsiveExample } from "./OverlayExamples";
 import { ActionFeedbackExample, BackExample, FloatingExample, ListDetailExample, OverlayPatternExample, PageExample, ViewStateExample } from "./PatternExamples";
 import { HeaderExample, MotionExample } from "./OverlayInteractionExamples";
-import { Feedback as FeedbackMessage, Status } from "./patterns/Feedback";
+import { searchCollection, SearchResults as Results } from "./patterns/SearchResults";
+import { Feedback as FeedbackMessage } from "./patterns/Feedback";
 import { toast, ToastRegion } from "../components/ui/toaster";
 import { Progress } from "../components/ui/progress";
 import { FormField } from "../components/ui/field";
@@ -40,6 +41,7 @@ export const OptionItem: Story = { name: "OptionItem", render: () => <OptionItem
 export const OptionList: Story = { name: "OptionList", render: () => <OptionListExample /> };
 export const Picker: Story = { name: "Picker", render: () => <PickerExample /> };
 export const SearchPicker: Story = { name: "SearchPicker", render: () => <SearchPickerExample /> };
+export const SearchResults: Story = { name: "SearchResults", render: () => <SearchResultsExample /> };
 export const FilterPanel: Story = { name: "FilterPanel", render: () => <FilterPanelExample /> };
 export const Overlay: Story = { render: () => <OverlayPatternExample /> };
 export const ResponsiveOverlay: Story = { name: "ResponsiveOverlay", render: () => <ResponsiveExample /> };
@@ -55,6 +57,7 @@ const sessions = [
   { id: 3, title: "Improve search", group: "Recent tasks", detail: "Web app" },
   { id: 4, title: "Improve search", group: "Recent tasks", detail: "Documentation" },
   { id: 5, title: "Keep keyboard focus after closing the account menu", group: "Recent tasks" },
+  { id: 6, title: "Archived report", group: "Archived" },
 ];
 
 function SidebarExample() {
@@ -62,13 +65,19 @@ function SidebarExample() {
   const [active, setActive] = useState(sessions[2]);
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const matches = sessions.filter(row => [row.title, row.detail].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const [all, setAll] = useState(false);
+  const result = searchCollection(all ? sessions : sessions.filter(row => row.group !== "Archived"), query,
+    (row, needle) => [row.title, row.detail].join(" ").toLocaleLowerCase().includes(needle));
+  const { rows: matches } = result;
   return <Preview title="Session sidebar">
     <DensityPicker value={density} onChange={setDensity} />
     <Surface className="mx-auto w-full max-w-80 py-3">
-      <NavigationList density={density} onCancel={() => { setQuery(""); input.current?.focus(); }}>
-        <SearchField inputRef={input} label="Search sessions" placeholder="Search sessions"
+      <NavigationList density={density} onCancel={() => { setQuery(""); setAll(false); input.current?.focus(); }}>
+        <SearchField inputRef={input} label="Search sessions" placeholder={all ? "Search all tasks" : "Search active tasks"}
           clearLabel="Clear search" compact className="mx-3" value={query} onChange={setQuery} />
+        {all && <Button variant="ghost" size="sm" className="mx-2" onClick={() => setAll(false)}>Active sessions</Button>}
+        <Results compact loaded pending={false} result={result} label="Loading sessions" noMatches="No matching sessions"
+          expand={all ? undefined : { label: "Search all tasks", onSelect: () => setAll(true) }} />
         {Array.from(new Set(matches.map(row => row.group)), group =>
           <NavigationSection key={group} title={group}>
             {matches.filter(row => row.group === group).map(row =>
@@ -79,7 +88,6 @@ function SidebarExample() {
                 {row.title}
               </NavigationEntry>)}
           </NavigationSection>)}
-        {!matches.length && <Status className="px-4 py-3">No matching sessions</Status>}
       </NavigationList>
     </Surface>
     <Inline wrap asChild>

@@ -427,6 +427,7 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   [back navigation](https://pds.palmagent.dev/?path=/story/pds-patterns--back-button),
   [list and detail](https://pds.palmagent.dev/?path=/story/pds-patterns--list-detail),
   [view states](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state),
+  [search results](https://pds.palmagent.dev/?path=/story/pds-patterns--search-results),
   [floating controls](https://pds.palmagent.dev/?path=/story/pds-patterns--floating-controls),
   [overlays](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay) and
   [feedback](https://pds.palmagent.dev/?path=/story/pds-patterns--feedback).
@@ -573,6 +574,33 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
   shares active filters with `FilterChips`. Derive the count, visible labels
   and reset actions from the same entries. Apply changes as fields change and
   return focus to the trigger when the panel closes or a chip is cleared.
+
+### Search and recovery
+
+Use [SearchResults](https://pds.palmagent.dev/?path=/story/pds-patterns--search-results)
+beside a locally searchable list. Give `searchCollection` all rows in the current
+scope and a matching function. It normalizes the query for matching and retains
+the original text for a wider search. Group, sort or page the returned rows
+after matching. A result in another Space must never count as a hidden match.
+
+| What the reader sees | Action | What stays in place |
+| --- | --- | --- |
+| A collection with no entries | Show the collection’s empty state | Current scope |
+| Filters hide every match | Clear filters and focus the filter button | Query and scope |
+| No title or other searchable field matches | Clear search and focus the input | Filters and scope |
+| A compact list with a wider search available | Offer the wider search for a nonblank query | Original query text |
+
+The pattern uses `ViewState` for loading, errors and retry. Provide a single
+`FilterSet` to the panel and the search function. Each entry adds a predicate
+to its label and reset action. The pattern renders chips and the result count,
+so a screen only needs to render its rows. Keep remote search and partial
+responses with their data owner. A partial page cannot establish a hidden count.
+
+In [Collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
+`useTaskSearch` supplies status and Worktree rules to `TaskFilters` and the results.
+In [Navigation](https://pds.palmagent.dev/?path=/story/pds-patterns--sidebar),
+try searching for “Archived report” and expanding to all tasks. The app owns
+the destination, draft and separate search history for that list.
 
 ### Loading, errors and recovery
 

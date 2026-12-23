@@ -14,6 +14,7 @@ import { navigate, type Route } from "../router";
 import { compareTasks, groupTasks } from "../lib/task-order";
 import { DesktopNavigation, NavigationTarget, type Destination } from "./DesktopNavigation";
 import { NavigationActions } from "./SessionActionsMenu";
+import { openSessionSearch } from "../session-search";
 import { DrawerSessions, SessionNavigation, useSessionSwitching } from "./SessionNavigation";
 import { useRepos } from "../hooks/useRepos";
 import { newTaskPath, selectedSpaceKey, spacePath } from "../space-context";
@@ -179,7 +180,8 @@ export function AppNavigation({ route, active, inbox, children }: {
   const portal = inSpaces || route.name === "routines" || route.name === "terminals" || route.name === "usage";
   const drawerBody = <>
     <ScrollArea className="min-h-0 flex-1" contentClassName="pb-4">
-      <DrawerSessions {...sessions} destinations={navigationLinks} onNavigate={id => go("/task/" + encodeURIComponent(id))} />
+      <DrawerSessions {...sessions} destinations={navigationLinks} onNavigate={id => go("/task/" + encodeURIComponent(id))}
+        onSearchAll={query => { setOpen(false); openSessionSearch(query); }} />
     </ScrollArea>
     <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-[calc(16px+var(--safe-bottom))]">
       <Button shape="pill" size="lg" onClick={newTask}><SquarePen data-icon="inline-start" />New task</Button>

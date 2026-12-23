@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Example, Flag, Choice } from "./Example";
 import { OptionGroup, OptionItem, OptionList } from "./patterns/OptionList";
 import { Picker, SearchPicker } from "./patterns/Picker";
-import { FilterChips, FilterPanel, type ActiveFilter } from "./patterns/FilterPanel";
+import { SearchField } from "@/components/SearchField";
+import { FilterPanel } from "./patterns/FilterPanel";
+import { searchCollection, SearchResults, type SearchFilter } from "./patterns/SearchResults";
 
 const spaces = ["Mobile", "Web", "Documentation", "Design system", "Release tools", "Infrastructure", "Service", "Playground"];
 
@@ -89,27 +91,52 @@ export function SearchPickerExample() {
   </Example>;
 }
 
-export function FilterPanelExample() {
+const tasks = [
+  { name: "Review navigation", status: "Running", space: "Mobile" },
+  { name: "Check forms", status: "Idle", space: "Web" },
+  { name: "Update search", status: "Idle", space: "Mobile" },
+];
+
+function FilteredList({ initialQuery = "", initialStatus = "All" }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const [status, setStatus] = useState("All");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState(initialQuery);
+  const [status, setStatus] = useState(initialStatus);
   const [space, setSpace] = useState("All");
-  const filters: ActiveFilter[] = [];
-  if (status !== "All") filters.push({ name: "status", label: status, clear: () => setStatus("All") });
-  if (space !== "All") filters.push({ name: "Space", label: space, clear: () => setSpace("All") });
-  const tasks = [["Review navigation", "Running", "Mobile"], ["Check forms", "Idle", "Web"], ["Update search", "Idle", "Mobile"]];
-  const matches = tasks.filter(([, s, p]) => (status === "All" || s === status) && (space === "All" || p === space));
-  return <Example title="Filter panel" usage="Filter the list immediately. Remove individual filters from the results or clear them together."
-    code={'<FilterPanel title="Task filters" description={summary}\n  trigger={trigger} filters={filters}>{fields}</FilterPanel>\n<FilterChips trigger={trigger} filters={filters} />'}
-    properties={{ filters: "Each active entry supplies a name, label and reset callback.", trigger: "Share the button ref with the chips for focus restoration." }}>
-    <div className="flex items-center justify-between">
-      <output>{matches.length} of {tasks.length} tasks</output>
-      <FilterPanel trigger={trigger} title="Task filters" description="Tasks across your Spaces." filters={filters}>
+  const filters: SearchFilter<typeof tasks[number]>[] = [];
+  if (status !== "All") filters.push({ name: "status", label: status, matches: row => row.status === status, clear: () => setStatus("All") });
+  if (space !== "All") filters.push({ name: "Space", label: space, matches: row => row.space === space, clear: () => setSpace("All") });
+  const panel = { trigger, filters };
+  const search = { inputRef, value: query, onChange: setQuery };
+  const result = searchCollection(tasks, query, (row, needle) => row.name.toLocaleLowerCase().includes(needle), panel);
+  return <>
+    <div className="flex items-center gap-2">
+      <SearchField {...search} label="Search tasks" placeholder="Search tasks" clearLabel="Clear task search" compact className="min-w-0 flex-1" />
+      <FilterPanel {...panel} title="Task filters" description="Tasks across your Spaces.">
         <Choice label="Status" options={["All", "Running", "Idle"]} value={status} change={setStatus} />
         <Choice label="Space" options={["All", "Mobile", "Web"]} value={space} change={setSpace} />
       </FilterPanel>
     </div>
-    <FilterChips filters={filters} trigger={trigger} />
-    {matches.map(([name, s, p]) => <div key={name} className="text-sm">{name}<div className="text-muted-foreground">{p} · {s}</div></div>)}
-    {!matches.length && <p role="status">No matching tasks.</p>}
+    <div className="-mx-4"><SearchResults loaded pending={false} label="Loading tasks" result={result} search={search}
+      noMatches="No matching tasks" summary={count => `${count} of ${tasks.length} tasks`} /></div>
+    {result.rows.map(row => <div key={row.name} className="text-sm"><span>{row.name}</span>
+      <div className="text-muted-foreground">{row.space} · {row.status}</div>
+    </div>)}
+  </>;
+}
+
+export function FilterPanelExample() {
+  return <Example title="Filter panel" usage="Filter the list immediately. Remove individual filters from the results or clear them together."
+    code={'<FilterPanel title="Task filters" description={summary}\n  trigger={trigger} filters={filters}>{fields}</FilterPanel>\n<FilterChips trigger={trigger} filters={filters} />'}
+    properties={{ filters: "Each active entry supplies a name, label and reset callback.", trigger: "Share the button ref with the chips for focus restoration." }}>
+    <FilteredList />
+  </Example>;
+}
+
+export function SearchResultsExample() {
+  return <Example title="Search results" usage="Clear the filter to reveal Check forms. Try a title that doesn’t exist to see when clearing the search helps."
+    code={'const result = searchCollection(items, query, matches, panel)\n<SearchResults result={result} search={field} loaded={loaded}\n  pending={pending} label="Loading tasks" noMatches="No matching tasks" />\n{result.rows.map(renderRow)}'}
+    properties={{ result: "Search the current scope before filtering or paging.", search: "Reuse the input ref and change handler to restore focus.", panel: "Give each active filter its matching rule, label and reset.", expand: "In a compact list, offer a wider search with the original text." }}>
+    <FilteredList initialQuery="Check forms" initialStatus="Running" />
   </Example>;
 }
