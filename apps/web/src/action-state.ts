@@ -10,6 +10,10 @@ const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listen
 export function peekActionState<T>(key: string): T | undefined {
   return (values.get(key) ?? readUpdateSnapshot<T>(key)) as T | undefined;
 }
+export function setActionState<T>(key: string, value: T) {
+  values.set(key, value);
+  listeners.forEach(fn => fn());
+}
 export function useActionState<T>(key: string, initial: T | (() => T)): [T, Dispatch<SetStateAction<T>>] {
   if (!values.has(key)) values.set(key, readUpdateSnapshot<T>(key) ?? (typeof initial === "function" ? (initial as () => T)() : initial));
   const value = useSyncExternalStore(subscribe, () => values.get(key) as T);
@@ -17,8 +21,7 @@ export function useActionState<T>(key: string, initial: T | (() => T)): [T, Disp
   const generation = cacheSession();
   const set = useCallback<Dispatch<SetStateAction<T>>>(next => {
     if (generation !== cacheSession()) return;
-    values.set(key, typeof next === "function" ? (next as (previous: T) => T)(values.get(key) as T) : next);
-    listeners.forEach(fn => fn());
+    setActionState(key, typeof next === "function" ? (next as (previous: T) => T)(values.get(key) as T) : next);
   }, [key, generation]);
   return [value, set];
 }

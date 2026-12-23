@@ -14,8 +14,8 @@ import { TaskTitleGroup } from "@/components/TaskTitle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TaskRow } from "./product/TaskRow";
-import { ViewState } from "./patterns/ViewState";
-import { Status } from "./patterns/Feedback";
+import { searchCollection, SearchResults } from "./patterns/SearchResults";
+import { TaskFilters, useTaskSearch, type TaskFilter } from "./product/TaskFilters";
 import { ContextExample, sampleQueue } from "./ProductDetails";
 import { MessageQueue } from "./product/MessageQueue";
 import { QuestionCard } from "./product/Question";
@@ -67,6 +67,8 @@ const spaces = ["Design", "Documentation", "Research", "Website", "Mobile", "Des
   "Illustrations", "Accessibility", "Analytics", "Localization", "Release tools"].map(name => ({
   id: name, name, path: "/projects/" + name.toLowerCase(), vcs: "git" as const, defaultBaseRef: "main", createdAt: 0,
 }));
+
+const exampleRepos = new Map(spaces.map(space => [space.id, space]));
 
 const titles = [
   "Update the onboarding flow", "Review the release checklist", "Improve keyboard navigation",
@@ -146,9 +148,11 @@ export function CollectionExample() {
     pinnedAt: i < 4 ? i : undefined,
   })));
   const grouped = list === "Tasks";
-  const matches = (label: string) => label.toLowerCase().includes(query.trim().toLowerCase());
-  const filtered = items.filter(task => matches(task.prompt) || matches(task.repoId));
-  const groups = new Map<string, typeof items>([["Pinned", []]]);
+  const [status, setStatus] = useState<TaskFilter>("all");
+  const field = { inputRef: input, value: query, onChange: search };
+  const { result, panel } = useTaskSearch(items, exampleRepos, query, { status, onStatusChange: setStatus });
+  const filtered = result.rows;
+  const groups = new Map<string, typeof filtered>([["Pinned", []]]);
   for (const task of filtered) {
     const name = task.pinnedAt !== undefined ? "Pinned" :
       group === "Space" ? task.repoId : task.status === "running" ? "Working" : "Done";
@@ -156,7 +160,7 @@ export function CollectionExample() {
     groups.get(name)!.push(task);
   }
   if (!groups.get("Pinned")!.length) groups.delete("Pinned");
-  const results = spaces.filter(space => matches(space.name));
+  const spaceResult = searchCollection(spaces, query, (space, needle) => space.name.toLocaleLowerCase().includes(needle));
   const label = grouped ? "Search tasks" : "Search Spaces";
   const [refreshing, setRefreshing] = useState(false);
   const retry = async () => {
@@ -166,12 +170,12 @@ export function CollectionExample() {
     setRefreshing(false);
     fail(false);
   };
-  return <Screen title="Collection" keyboardPreview summary="Scroll a long list, pin a task or search Spaces. Try a failed refresh while reading an existing result."
+  return <Screen title="Collection" keyboardPreview summary="Filter tasks by status and search by title, or search Spaces by name. Try a failed refresh while reading a result."
     controls={<>
       <Choice label="List" options={["Tasks", "Spaces"]} value={list} change={next => { setList(next); search(""); select(""); }} />
       <Flag label="Refresh error" value={error} change={fail} />
     </>}
-    code={'<CollectionScreen grouped header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  <CollectionGroup label={label} count={rows.length}>\n    {rows}\n  </CollectionGroup>\n</CollectionScreen>'}
+    code={'<CollectionScreen grouped header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  <SearchResults result={result} search={search} {...state} />\n  <CollectionGroup label={label} count={rows.length}>\n    {rows}\n  </CollectionGroup>\n</CollectionScreen>'}
     properties={{ header: "Reserve the measured height of the floating controls.", desktop: "Move the same search input above the list.", scrollKey: "Restore the reading position for each filter.", grouped: "Reserve space for the sticky heading when moving focus." }}>
     <div className="h-full" hidden={!!current}>
       <CollectionScreen grouped={grouped} header={<AppBar title={list}>
@@ -180,11 +184,13 @@ export function CollectionExample() {
           <ToggleGroupItem value="Status">Status</ToggleGroupItem>
           <ToggleGroupItem value="Space">Space</ToggleGroupItem>
         </ToggleGroup>}
-      </AppBar>} desktop={desktop} inputRef={input} label={label} clearLabel="Clear search" placeholder={label}
-        value={query} onChange={search} onRefresh={async () => retry()} scrollKey={JSON.stringify(["preview", list, group, query])}>
-        <ViewState loaded pending={refreshing} hasRows={!!(grouped ? filtered.length : results.length)} filtered={!!query}
+        {grouped && <TaskFilters {...panel} />}
+      </AppBar>} desktop={desktop} {...field} label={label} clearLabel={grouped ? "Clear task search" : "Clear Space search"} placeholder={label}
+        onRefresh={async () => retry()} scrollKey={JSON.stringify(["preview", list, group, query, status])}>
+        <SearchResults loaded pending={refreshing} result={grouped ? result : spaceResult} search={field}
+          noMatches={grouped ? "No matching tasks" : "No Spaces found"} filterMiss="No tasks match these filters"
           label="Loading" error={error ? "Couldn’t refresh the list." : undefined} className="mx-2 my-2"
-          retry={{ busy: refreshing, onRetry: () => void retry() }} noResults={<Status className="p-4">No matches</Status>} />
+          retry={{ busy: refreshing, onRetry: () => void retry() }} />
         {grouped ? <TaskTitleGroup tasks={filtered}>
           <div className="flex flex-col gap-1 pb-4 md:gap-3">
             {Array.from(groups, ([name, rows]) => <CollectionGroup key={name} label={name} count={rows.length}>
@@ -200,7 +206,7 @@ export function CollectionExample() {
             </CollectionGroup>)}
           </div>
         </TaskTitleGroup> : <div className="px-2 py-2 md:px-4">
-          {results.map(space => <SpaceRow key={space.id} repo={space} onSelect={() => select(space.name)} />)}
+          {spaceResult.rows.map(space => <SpaceRow key={space.id} repo={space} onSelect={() => select(space.name)} />)}
         </div>}
       </CollectionScreen>
     </div>

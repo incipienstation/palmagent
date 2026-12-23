@@ -40,6 +40,21 @@ test("drawer routes share the inbox stream and retain the new-task draft", async
   expect(streams).toBe(1);
 });
 
+test("expanding a drawer search includes archived tasks and leaves the original list intact", async ({ page }) => {
+  await page.goto("/#/tasks");
+  const tasks = page.getByRole("searchbox", { name: "Search tasks" });
+  await tasks.fill("codex");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("searchbox", { name: "Search sessions" }).fill("Old finished task");
+  await drawer.getByRole("button", { name: "Search all tasks" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(tasks).toHaveValue("Old finished task");
+  await expect(page.getByText("Old finished task", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(tasks).toHaveValue("codex");
+});
+
 test("the drawer surfaces old unanswered tasks and distinguishes chats with the same title", async ({ page }) => {
   await installInbox(page);
   await page.goto("/");

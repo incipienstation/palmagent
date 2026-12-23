@@ -26,12 +26,12 @@ export function MobileNavigation({ route, pinky, attention, open, onOpen }: {
   // Resume a tab's last page. A second tap takes the reader back to its root.
   const paths = useRef({ tasks: "/tasks", spaces: "/spaces", pinky: "/pinky" });
   useLayoutEffect(() => {
-    if (current !== "more") paths.current[current] = route.name === "inbox" ? "/tasks" : location.hash.slice(1);
+    if (current !== "more") paths.current[current] = route.name === "inbox" && !route.sessionSearch ? "/tasks" : location.hash.slice(1);
     if (!pinky) paths.current.pinky = "/pinky";
   }, [current, route, pinky]);
   const select = (tab: keyof typeof paths.current) => {
     if (tab !== current) navigate(paths.current[tab], { resumeReading: true });
-    else if ((tab === "tasks" && route.name !== "inbox") || (tab === "spaces" && route.name === "space")) navigate("/" + tab);
+    else if ((tab === "tasks" && (route.name !== "inbox" || route.sessionSearch)) || (tab === "spaces" && route.name === "space")) navigate("/" + tab);
   };
   return <QuickNavigation current={current} pinky={pinky} attention={attention} open={open} onOpen={onOpen} select={select} />;
 }

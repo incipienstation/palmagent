@@ -1,19 +1,19 @@
 import { TaskTitleGroup } from "./TaskTitle";
 import { LoadError } from "@/design-system/patterns/Feedback";
-import { ViewState } from "@/design-system/patterns/ViewState";
+import { SearchResults } from "@/design-system/patterns/SearchResults";
 import { CollectionGroup, CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
 import type { Repo, TaskState, TaskStatus } from "@palmagent/shared";
-import { Archive, Inbox as InboxIcon, Search, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
+import { Archive, Inbox as InboxIcon, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button, IconButton } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { useStoredPreference } from "../hooks/useStoredPreference";
-import { canArchiveTask, compareTasks, groupTasks, matchesTask, needsResponse } from "@/lib/task-order";
+import { canArchiveTask, compareTasks, groupTasks, needsResponse } from "@/lib/task-order";
 import { taskTitle } from "@/lib/task-title";
 import { statusLabel, statusSection } from "@/lib/status";
 import type { Inbox } from "../hooks/useInbox";
@@ -22,7 +22,8 @@ import { useRepos } from "../hooks/useRepos";
 import { goBackTo, navigate } from "../router";
 import { useAppNavigation } from "./AppNavigation";
 import { AppBar } from "./AppShell";
-import { SpaceDetails, TaskFilterChips, TaskFilters, taskFilterDirectories, type TaskFilter } from "./SpaceTools";
+import { SpaceDetails } from "./SpaceTools";
+import { TaskFilters, useTaskSearch, type TaskFilter } from "@/design-system/product/TaskFilters";
 import { useActionState } from "../action-state";
 import { sessionSearchScope } from "../session-search";
 import { Alert } from "./ui/alert";
@@ -32,7 +33,7 @@ import { SessionActionsMenu } from "./SessionActionsMenu";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { SwipeToArchive } from "./SwipeToArchive";
 import { DropdownMenuItem } from "./ui/dropdown-menu";
-import { newTaskPath, spacePath, spaceQualifier, taskDirectoryFor } from "../space-context";
+import { newTaskPath, spacePath, spaceQualifier } from "../space-context";
 
 // Resolve Space group headings from the shared repository snapshot.
 const ReposContext = createContext<Map<string, Repo>>(new Map());
@@ -197,18 +198,13 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId 
   const [directory, setDirectory] = useActionState(`inbox:${scopeKey}:directory`, "all");
   const [statusFilter, setStatusFilter] = useActionState<TaskFilter>(`inbox:${scopeKey}:status`, "all");
   const searchInput = useRef<HTMLInputElement>(null);
-  const search = query.trim().toLocaleLowerCase();
+  const field = { inputRef: searchInput, value: query, onChange: setQuery };
   const scoped = repoId ? tasks.filter(task => task.repoId === repoId) : tasks;
-  const filterTrigger = useRef<HTMLButtonElement>(null);
-  const filters = {
-    trigger: filterTrigger, repo: space, directories: taskFilterDirectories(space, repos, scoped, directory),
-    directory, onDirectoryChange: setDirectory, status: statusFilter, onStatusChange: setStatusFilter,
-  };
-  const filtered = scoped.filter(task =>
-    (!repoId || directory === "all" || taskDirectoryFor(task, repos) === directory)
-    && (statusFilter === "all" || (statusFilter === "local" ? task.sessionControl && (task.sessionControl.owner === "local" || task.sessionControl.owner === "returning") : task.status === statusFilter))
-    && matchesTask(task, repos, search));
-  const clearSearch = () => { setQuery(""); searchInput.current?.focus(); };
+  const { result, panel } = useTaskSearch(scoped, repos, query, {
+    status: statusFilter, onStatusChange: setStatusFilter,
+    worktree: space && { repo: space, directory, onDirectoryChange: setDirectory },
+  });
+  const { rows: filtered, needle: search } = result;
   const groups = new Map<string, TaskState[]>();
   const { attention: attentionTasks, pinned: pinnedTasks, recent } = groupTasks(filtered, mode === "desktop");
   for (const task of recent) {
@@ -253,19 +249,19 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId 
   return (
     <ReposContext.Provider value={repos}>
       <CollectionScreen grouped header={
-        <AppBar title={repoId ? selectedName : desktop ? "All tasks" : "Tasks"} back={!!repoId || desktop}
+        <AppBar title={repoId ? selectedName : desktop || sessionSearch ? "All tasks" : "Tasks"} back={!!repoId || desktop || sessionSearch}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={conn} notice={archiving && <p role="status"><Pending>Archiving task…</Pending></p>}>
-          {mobileHome && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={grouping}
+          {mobileHome && !sessionSearch && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={grouping}
             onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
             <ToggleGroupItem value="status">Status</ToggleGroupItem>
             <ToggleGroupItem value="space">Space</ToggleGroupItem>
           </ToggleGroup>}
-          {!loading && <TaskFilters {...filters} />}
+          {!loading && <TaskFilters {...panel} />}
           {space ? <SpaceDetails key={space.id} repo={space} /> : desktop && <IconButton aria-label="Open Spaces" onClick={openSpaces}><Folder /></IconButton>}
         </AppBar>}
-        desktop={!!desktop} inputRef={searchInput} label="Search tasks" clearLabel="Clear task search"
-          placeholder="Search tasks" value={query} onChange={setQuery} action={
+        desktop={!!desktop} {...field} label="Search tasks" clearLabel="Clear task search"
+          placeholder="Search tasks" action={
             <Button type="button" size="icon-lg" className="size-12 shrink-0 rounded-full"
               aria-label="Dispatch new task" title="New task" onClick={newTask}
               disabled={!!repoId && (!space || reposLoading)}><Plus /></Button>
@@ -275,20 +271,13 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId 
             <div data-testid="inbox-content" className="pb-4">
               {reposError && !(repoId && navigation?.desktopSidebar) && <LoadError busy={refreshing} className="mx-4 mt-3 w-auto" onRetry={() => void refresh().catch(() => {})}>{reposError}</LoadError>}
               {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
-              {!loading && (search || statusFilter !== "all" || (repoId && directory !== "all")) && <div className="flex flex-col gap-2 px-4 pt-2">
-                <TaskFilterChips {...filters} />
-                <p role="status" className="text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "task" : "tasks"} found</p>
-              </div>}
-              <ViewState pending={loading || inbox.refreshing} loaded={!loading} label="Loading tasks" hasRows={!!filtered.length}
-                filtered={!!search || directory !== "all" || statusFilter !== "all"} error={inbox.error} className="mx-2 mt-2"
+              <SearchResults result={result} search={field}
+                summary={count => `${count} ${count === 1 ? "task" : "tasks"} found`}
+                noMatches="No matching tasks" filterMiss="No tasks match these filters"
+                pending={loading || inbox.refreshing} loaded={!loading} label="Loading tasks" error={inbox.error} className="mx-2 mt-2"
                 retry={{ busy: inbox.refreshing, onRetry: () => void inbox.refresh() }}
-                empty={!missingSpace && !reposError &&
-                  <EmptyState
-                    icon={search ? Search : InboxIcon}
-                    title={search ? "No matching tasks" : directory !== "all" || statusFilter !== "all" ? "No tasks match these filters" : "No tasks yet"}
-                    subtitle={search ? "Try a title, prompt, Space, or agent name." : "Start a task and track it here."}
-                    action={search ? { label: "Clear search", onClick: clearSearch } : directory !== "all" || statusFilter !== "all" ? { label: "Clear filters", onClick: () => { setDirectory("all"); setStatusFilter("all"); } } : undefined}
-                  />} />
+                suppressEmpty={missingSpace || !!reposError}
+                empty={<EmptyState icon={InboxIcon} title="No tasks yet" subtitle="Start a task and track it here." />} />
               {!!filtered.length && (
                 <TaskTitleGroup tasks={filtered}>
                   <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col gap-1 max-md:first:mt-0 md:gap-3">

@@ -17,6 +17,7 @@ import { FloatingSearch } from "./patterns/FloatingSearch";
 import { HeaderTitle, NavigationHeader } from "./patterns/NavigationHeader";
 import { CenteredHeader, Page, PageBody } from "./patterns/Page";
 import { Status, ActionFeedback } from "./patterns/Feedback";
+import { searchCollection, SearchResults } from "./patterns/SearchResults";
 import { ViewState } from "./patterns/ViewState";
 import { Text } from "./primitives/layout";
 
@@ -170,16 +171,17 @@ export function FloatingExample() {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const desktop = useDesktop();
-  const matches = spaces.flatMap(name => ["Review", "Plan", "Update"].map(action => action + " · " + name))
-    .filter(name => name.toLowerCase().includes(query.trim().toLowerCase()));
+  const tasks = spaces.flatMap(name => ["Review", "Plan", "Update"].map(action => action + " · " + name));
+  const field = { inputRef: input, value: query, onChange: setQuery };
+  const result = searchCollection(tasks, query, (name, needle) => name.toLocaleLowerCase().includes(needle));
   return <Example title="Floating controls" usage="Scroll the list behind search. Only the ends reserve the measured control height. Resize the viewport to move the same input."
     code={'<FloatingSearch {...search} desktop={desktop}>\n  {scrollableList}\n</FloatingSearch>'}
     properties={{ desktop: "Dock at the top on desktop and the bottom on mobile.", inputRef: "Preserve focus and input during resize.", action: "Optional creation button beside search.", children: "A scroll viewport using the measured dock insets." }}>
     <div className="flex h-72 flex-col">
-      <FloatingSearch desktop={desktop} inputRef={input} value={query} onChange={setQuery} label="Search tasks" clearLabel="Clear search" placeholder="Search tasks…">
+      <FloatingSearch desktop={desktop} {...field} label="Search tasks" clearLabel="Clear task search" placeholder="Search tasks…">
         <div className="dock-scroll min-h-0 flex-1 overflow-y-auto pt-[var(--dock-top,0px)] pb-[var(--dock-bottom,0px)]" tabIndex={0} role="region" aria-label="Tasks">
-          {matches.map(name => <p key={name} className="px-2 py-3 text-sm">{name}</p>)}
-          {!matches.length && <Status>No matching tasks</Status>}
+          <SearchResults result={result} search={field} loaded pending={false} label="Loading tasks" noMatches="No matching tasks" />
+          {result.rows.map(name => <p key={name} className="px-2 py-3 text-sm">{name}</p>)}
         </div>
       </FloatingSearch>
     </div>
