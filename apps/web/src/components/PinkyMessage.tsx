@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Copy, CornerDownRight, Ellipsis, Reply, TextSelect } from "lucide-react";
 import type { PinkyReplyTarget } from "@palmagent/shared";
 import { useLongPress } from "../hooks/useLongPress";
@@ -16,7 +16,8 @@ import { cn } from "../lib/utils";
 const interactive = "a,button,input,textarea,select,summary,video,[role=button],[contenteditable=true]";
 const isMessage = (target: EventTarget, bubble: HTMLElement) =>
   target instanceof Element && bubble.contains(target) && !target.closest(interactive);
-const bubbleStyle = "min-w-0 rounded-3xl [&_[data-slot=message]]:mb-0 [&_[data-slot=bubble]]:max-w-full";
+const bubbleStyle = (self?: boolean) => cn("min-w-0 [&_[data-slot=message]]:mb-0 [&_[data-slot=bubble]]:max-w-full",
+  !self && "rounded-3xl bg-muted px-4 py-2.5");
 
 const slide = "motion-safe:transition-transform motion-safe:duration-150";
 const menuGap = 8;
@@ -58,21 +59,38 @@ function messagePlacement(slot: HTMLElement, actions: HTMLElement) {
   return { box, shift: y - box.top, top, bottom, anchor };
 }
 
+// The incoming bubble paints its own background. A sent message can have
+// several surfaces, with transparent space around and between them.
+function messageSurfaces(bubble: Element) {
+  const parts = bubble.querySelectorAll("[data-message-surface], [data-message-gallery] > *");
+  return parts.length ? Array.from(parts) : [bubble];
+}
+
+function backdropFrame(slot: HTMLElement, actions: HTMLElement) {
+  const { box, shift, top, bottom } = messagePlacement(slot, actions);
+  const bubble = slot.firstElementChild ?? slot;
+  const origin = bubble.getBoundingClientRect();
+  // Measure offsets within the bubble so a resize mid-slide never adds its translation twice.
+  const parts = messageSurfaces(bubble).map(surface => {
+    const rect = surface.getBoundingClientRect();
+    // Snap both edges like CSS boxes. A photo can put its caption on a half pixel.
+    const left = box.x + rect.x - origin.x;
+    const start = box.y + rect.y - origin.y;
+    const x = Math.round(left);
+    const y = Math.round(start);
+    return { x, y: y - top, width: Math.round(left + rect.width) - x, height: Math.round(start + rect.height) - y,
+      rx: getComputedStyle(surface).borderTopLeftRadius };
+  });
+  return { top, height: Math.max(0, bottom - top), translate: shift ? `0 ${shift}px` : "none", parts };
+}
+
 function MessageBackdrop({ slot, actions }: { slot: HTMLElement; actions: RefObject<HTMLDivElement | null> }) {
-  const cutout = useRef<HTMLDivElement>(null);
+  const mask = useId();
+  const [frame, setFrame] = useState<ReturnType<typeof backdropFrame>>();
   useLayoutEffect(() => {
     const viewport = slot.closest("[data-transcript-viewport]");
     const position = () => {
-      if (!actions.current || !cutout.current) return;
-      const { box, shift, top, bottom } = messagePlacement(slot, actions.current);
-      const start = Math.max(box.top, top - shift);
-      const end = Math.min(box.bottom, bottom - shift);
-      const translate = shift ? `0 ${shift}px` : "none";
-      slot.style.setProperty("--message-slide", translate);
-      Object.assign(cutout.current.style, {
-        top: start + "px", left: box.left + "px", width: box.width + "px", height: Math.max(0, end - start) + "px",
-        translate,
-      });
+      if (actions.current) setFrame(backdropFrame(slot, actions.current));
     };
     position();
     const observer = new ResizeObserver(position);
@@ -85,9 +103,22 @@ function MessageBackdrop({ slot, actions }: { slot: HTMLElement; actions: RefObj
       slot.style.removeProperty("--message-slide");
     };
   }, [slot, actions]);
-  return createPortal(<div aria-hidden className="fixed inset-0 z-(--pds-layer-scrim) touch-none overflow-hidden">
-    <div ref={cutout} className={cn("absolute rounded-3xl shadow-[0_0_0_150vmax_rgb(0_0_0/45%)]", slide)} />
-  </div>, document.body);
+  // Commit the bubble and its mask together, including when the keyboard resizes the room.
+  const translate = frame?.translate;
+  useLayoutEffect(() => {
+    if (translate) slot.style.setProperty("--message-slide", translate);
+  }, [slot, translate]);
+  return createPortal(<svg aria-hidden className="fixed inset-0 z-(--pds-layer-scrim) size-full touch-none">
+    <mask id={mask}>
+      <rect width="100%" height="100%" fill="white" />
+      <svg y={frame?.top} width="100%" height={frame?.height}>
+        <g className={slide} fill="black" style={{ translate }}>
+          {frame?.parts.map((rect, i) => <rect key={i} {...rect} />)}
+        </g>
+      </svg>
+    </mask>
+    <rect width="100%" height="100%" fill="black" opacity=".45" mask={`url(#${mask})`} />
+  </svg>, document.body);
 }
 
 function PinkyBubble({ target, text, self, children }: {
@@ -128,10 +159,10 @@ function PinkyBubble({ target, text, self, children }: {
     <PopoverAnchor virtualRef={anchor} />
     <div ref={slot} className="min-w-0" data-pinky-selected={open || undefined}>
       <div style={feedback ? { transform: `translateX(${feedback.offset}px)` } : undefined}
-        className={cn(bubbleStyle, "relative", chat?.reply && "[touch-action:pan-y_pinch-zoom]",
-          !feedback && slide, !self && "bg-muted px-4 py-2.5",
+        className={cn(bubbleStyle(self), "relative", chat?.reply && "[touch-action:pan-y_pinch-zoom]",
+          !feedback && slide,
           chat?.reply && text && "[@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none]",
-          open && "z-10 ring-2 ring-primary/40 [translate:var(--message-slide)]", open && self && "bg-background")}
+          open && "z-10 [translate:var(--message-slide)]")}
         onPointerDown={event => {
           if (!chat?.reply || !isMessage(event.target, event.currentTarget)) return;
           press.handlers.onPointerDown(event);
@@ -203,7 +234,7 @@ export function PinkyMessage({ self, pending, target, text, parent, children }: 
     </button>}
     <div className={cn("group/reply flex max-w-[96%] min-w-0 items-end gap-1 @min-[30rem]/conversation:max-w-[89%]", self && "flex-row-reverse")}>
       {target ? <PinkyBubble target={target} text={text} self={self}>{children}</PinkyBubble> :
-        <div className={cn(bubbleStyle, !self && "bg-muted px-4 py-2.5")}>{children}</div>}
+        <div className={bubbleStyle(self)}>{children}</div>}
       {/* Keep the same line breaks and row height before the menu is available. */}
       {!chat.insideReplies && (pending || (target && !chat.reply)) &&
         <span aria-hidden className={cn(controlSize.touch, "shrink-0")} />}
