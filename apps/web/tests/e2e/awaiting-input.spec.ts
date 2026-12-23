@@ -66,8 +66,10 @@ test("long approval requests keep decisions visible and the full command keyboar
   await details.focus();
   await details.press("End");
   await expect.poll(() => details.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-  await details.getByText("Request data", { exact: true }).click();
-  await expect(details.locator("details pre")).toContainText(reason.trim());
+  const requestData = details.getByRole("button", { name: "Request data", exact: true });
+  await requestData.press("Enter");
+  await expect(requestData).toHaveAttribute("aria-expanded", "true");
+  await expect(details.getByText(reason.trim())).toBeVisible();
   await expect(allow).toBeEnabled();
   await expect(deny).toBeEnabled();
   await card.getByRole("button", { name: "Hide details" }).click();
