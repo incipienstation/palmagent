@@ -207,11 +207,13 @@ function ConnectionExample() {
     controls={<Choice label="Connection" options={connections} value={state} change={change} />}
     code={'<ConnectionFeedback offline={offline} />'}
     properties={{ offline: "Use a static label while the device is offline.", retry: "Only offer a retry when the operation needs a decision." }}>
-    <HeaderTitle>
-      <span className="text-sm font-semibold text-strong">Review layout</span>
-      {state === "Offline" || state === "Reconnecting" ? <Connection offline={state === "Offline"} />
-        : <span className="text-xs text-muted-foreground">Sample app · Codex</span>}
-    </HeaderTitle>
+    <div className="@container/appbar">
+      <HeaderTitle>
+        <span className="text-sm font-semibold text-strong">Review layout</span>
+        {state === "Offline" || state === "Reconnecting" ? <Connection offline={state === "Offline"} />
+          : <span className="text-xs text-muted-foreground">Sample app · Codex</span>}
+      </HeaderTitle>
+    </div>
     {state === "Updating" && <UpdateStatus label="Updating Palmagent…" />}
     {state === "Paused" && <UpdateStatus label="Update paused" retry={() => change("Updating")} />}
   </Example>;
