@@ -230,6 +230,10 @@
   scroll-padding-top: var(--transcript-top);
   clip-path: inset(var(--transcript-top) 0 0);
 }
+/* Let a selected message paint above the floating jump button. */
+.dock-scroll [data-transcript-viewport]:has([data-pinky-selected]) {
+  z-index: 1;
+}
 /* Pages reserve the same measured edge for painting, hit testing, sticky
    headings and keyboard focus. Only clip the viewport, leaving the scrollbar
    and refresh indicator reachable. Conversations keep their transparent dock. */
