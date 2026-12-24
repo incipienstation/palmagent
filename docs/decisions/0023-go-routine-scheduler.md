@@ -1,9 +1,10 @@
 # 0023. Schedule routines in a retained Go process
 
 - Date: 2026-12-24
-- Status: Proposed
-- Implementation: Partial
-- Review question: Should the independent application delegate calendar policy and wakeups to Go?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1170](https://github.com/incipienstation/palmagent/pull/1170) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b)
+- Implementation review: [The scheduler arms script and agent deadlines from enabled schedules and publishes agent readiness when due.](https://github.com/incipienstation/palmagent/blob/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b/apps/task-watch/internal/schedule/scheduler.go#L191-L244)
 
 ## Question and constraints
 
@@ -34,8 +35,8 @@ Startup skips missed deadlines and preserves pending dispatch identities.
 
 ## Follow-up
 
-Verify retained execution, local calendar vectors, restart and rollback before
-recording adoption. Older releases keep their bundled scheduler and schema.
+Check local calendar behavior and pending receipts when changing scheduling
+policy. Restore the matching application and scheduler together on rollback.
 
 ## References
 

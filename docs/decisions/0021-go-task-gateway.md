@@ -1,9 +1,11 @@
 # 0021. Serve live Task history from the Go gateway
 
 - Date: 2026-12-24
-- Status: Proposed
-- Implementation: Partial
-- Review question: Should the installed Task writer own rendering, the public listener and transcript delivery?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1170](https://github.com/incipienstation/palmagent/pull/1170) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b)
+- Implementation review: [The gateway subscribes before reading the committed head and sends updates only after the initial snapshot.](https://github.com/incipienstation/palmagent/blob/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b/apps/task-watch/internal/owner/gateway.go#L257-L301)
+- Supersedes: [0020](0020-go-task-owner.md)
 
 ## Question and constraints
 
@@ -39,8 +41,9 @@ coordinator and its bundled owner together after releasing the lease.
 
 ## Follow-up
 
-This proposal replaces the gateway and rendering boundary in [0020](0020-go-task-owner.md).
-Verify the merged writer, listener and replay tests before recording adoption.
+Keep the single writer and outer commit rule from [0020](0020-go-task-owner.md).
+Measure producer backlog alongside notification latency when tuning the gateway.
+Recheck display parity when changing transcript formats.
 
 ## References
 
