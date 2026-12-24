@@ -25,15 +25,7 @@ impl CommittedEvents {
         fence: Option<i64>,
     ) -> rusqlite::Result<Result<Page, Failure>> {
         let tx = self.0.transaction()?;
-        let Some(head) = tx
-            .query_row(
-                "SELECT coalesce((SELECT max(seq) FROM events WHERE task_id=?1),0)
-             FROM tasks WHERE id=?1 AND origin IS NULL",
-                [task],
-                |r| r.get::<_, i64>(0),
-            )
-            .optional()?
-        else {
+        let Some(head) = project_head(&tx, task)? else {
             return Ok(Err(Failure::Missing));
         };
         let through = fence.unwrap_or(head);
@@ -75,7 +67,22 @@ impl CommittedEvents {
     }
 }
 
+fn project_head(db: &Connection, task: &str) -> rusqlite::Result<Option<i64>> {
+    db.prepare_cached(
+        "SELECT coalesce((SELECT max(seq) FROM events WHERE task_id=?1),0)
+         FROM tasks WHERE id=?1 AND origin IS NULL",
+    )?
+    .query_row([task], |r| r.get(0))
+    .optional()
+}
+
 impl Repository for CommittedEvents {
+    fn head(&mut self, task: &str) -> Result<i64, Failure> {
+        project_head(&self.0, task)
+            .map_err(|_| Failure::Unavailable)?
+            .ok_or(Failure::Missing)
+    }
+
     fn read(&mut self, task: &str, after: i64, fence: Option<i64>) -> Result<Page, Failure> {
         self.snapshot(task, after, fence)
             .map_err(|_| Failure::Unavailable)?

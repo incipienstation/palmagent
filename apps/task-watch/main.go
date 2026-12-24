@@ -8,40 +8,20 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
+	"palmagent/task-watch/internal/local"
 	pb "palmagent/task-watch/internal/tasksv1"
 )
-
-func dial(path string) func(context.Context, string) (net.Conn, error) {
-	return func(ctx context.Context, _ string) (net.Conn, error) {
-		for name, kind := range map[string]os.FileMode{filepath.Dir(path): os.ModeDir, path: os.ModeSocket} {
-			info, err := os.Lstat(name)
-			if err != nil {
-				return nil, err
-			}
-			if info.Mode().Type() != kind || info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
-				return nil, errors.New("expected private, owner-only Task socket and directory")
-			}
-		}
-		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", path)
-	}
-}
 
 func watch(ctx context.Context, directory string, request *pb.Subscription, payload bool, output io.Writer) error {
 	if directory == "" || request.TaskId == "" || request.AfterSeq < 0 {
 		return errors.New("provide -dir and -task and a nonnegative -after cursor")
 	}
-	conn, err := grpc.NewClient("passthrough:///task-stream",
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithContextDialer(dial(filepath.Join(directory, "tasks.sock"))))
+	conn, err := local.Connect(directory)
 	if err != nil {
 		return err
 	}

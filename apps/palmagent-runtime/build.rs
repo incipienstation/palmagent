@@ -1,12 +1,13 @@
 fn main() {
     #[cfg(feature = "task-stream")]
-    tonic_prost_build::configure()
-        .build_client(false)
-        .compile_protos(
-            &["../../packages/protocol/palmagent/tasks/v1/events.proto"],
-            &["../../packages/protocol"],
-        )
-        .expect("compile Task stream contract");
+    {
+        let schema = "../../packages/protocol/palmagent/tasks/v1/events.proto";
+        println!("cargo:rerun-if-changed={schema}");
+        tonic_prost_build::configure()
+            .build_client(false)
+            .compile_protos(&[schema], &["../../packages/protocol"])
+            .expect("compile Task stream contract");
+    }
     for (name, fallback) in [
         ("PALMAGENT_PRODUCT_VERSION", "0.0.0"),
         ("PALMAGENT_SOURCE_COMMIT", "development"),

@@ -27,6 +27,7 @@ export type HttpDependencies = {
   spaceCatalog: import("../modules/spaces/application/ports/outbound/discovery.js").SpaceDiscoveryCatalog;
   settings: Pick<SpaceSettings, "get" | "change">;
   hub: LiveEventStream;
+  watchHistory?: import("../modules/tasks/api.js").WatchHistory;
   service: HttpTaskUseCases & import("../modules/spaces/api.js").SpaceUseCases;
   auth: Pick<AuthUseCases,
     | "enabled" | "origin" | "verifySession" | "sessionValid" | "status" | "beginAuthentication"

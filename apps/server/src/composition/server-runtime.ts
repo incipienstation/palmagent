@@ -1,3 +1,4 @@
+import { historyStream } from "../modules/tasks/adapters/outbound/history-stream.js";
 import { LocalAccountProfiles } from "../modules/tasks/adapters/outbound/account-profiles.js";
 import { NativeReadHttp } from "../modules/installation/adapters/outbound/native-read-http.js";
 import { NativeTaskTranscript } from "../modules/tasks/adapters/outbound/native-task-transcript.js";
@@ -181,6 +182,7 @@ export async function createRuntime(runtimeLease: number) {
     const modelCatalog = new ModelCatalogService();
     return {
       db, hub, service, pinky, auth, push, routines, modelCatalog, config, terminals, terminalTickets: new TerminalTickets(),
+      watchHistory: config.taskStreamDir ? historyStream(config.taskStreamDir, config.dbPath) : undefined,
       spaceCatalog: { getRepoByPath: db.getRepoByPath, discoveredRepoIds: retainedTurns?.spaces.discoveredRepoIds ?? db.discoveredRepoIds },
       start() {
         routines.start(); github?.start(); terminals.start(); pinky.workers.start();
