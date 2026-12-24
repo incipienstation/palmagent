@@ -6,6 +6,18 @@ An entry does not mean a version has been published.
 
 ## Unreleased
 
+## 0.2.0-alpha.226
+
+### Changed
+
+- Turning on Pinky also enables memory and background reviews across devices. If you previously paused memory, saving and recall resume after the update while Pinky is on. Reviews use your chat account's quota. Turning Pinky off stops both and keeps your saved notes.
+- Open **Agent & account** in the Pinky menu to switch accounts, adjust the model or review permissions. You can still view and delete individual notes under **Memory**.
+- Task questions keep the answer field in view and preserve your draft. Stopped tasks have their own filter, and desktop routine history remembers your selection.
+
+### Fixed
+
+- Closing and quickly reopening Pinky's Memory panel no longer causes the menu to disappear before you can select it.
+
 ## 0.2.0-alpha.225
 
 ### Changed
