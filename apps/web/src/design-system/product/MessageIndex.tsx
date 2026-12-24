@@ -55,7 +55,7 @@ export function MessageIndex({ ko, messages, onJump, earlier }: Props) {
     return <Button className="my-2 w-full" variant="ghost" disabled={earlier.busy || earlier.paused}
       onClick={earlier.load}>{label}</Button>;
   }
-  return <SearchPicker title={title} size="panel" open={open}
+  return <SearchPicker title={title} open={open}
     onOpenChange={next => { setOpen(next); if (!next) filter(""); }}
     trigger={<IconButton aria-label={title} title={title}><Search /></IconButton>}
     closeLabel={ko ? "닫기" : "Close"} listLabel={ko ? "메시지" : "Messages"}

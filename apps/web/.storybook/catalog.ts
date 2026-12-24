@@ -7,7 +7,7 @@ const sections = {
     "Tabs", "ToggleGroup", "Dialog", "Drawer", "Menu", "Loading", "States"],
   Patterns: ["PageLayout", "BackButton", "ListDetail", "NavigationPanel", "NavigationEntry", "ViewState", "ActionFeedback", "FloatingControls",
     "OptionItem", "OptionList", "Picker", "SearchPicker", "SearchResults", "FilterPanel", "Overlay",
-    "ResponsiveOverlay", "OverlayHeader",
+    "OverlayHeader",
     "ContentViewer", "ViewerHeader", "ViewerControls", "ActionMenu", "CopyButton", "DownloadButton", "DescriptionList", "Disclosure",
     "ConfirmDialog", "EditForm", "FormActions", "FormOverlay", "DiscardChanges", "FocusReturn", "OverlayMotion", "Settings", "Navigation", "EmptyState", "Form", "Feedback", "ConnectionFeedback"],
   Product: ["TaskRow", "SessionEntry", "Composer", "Message", "ConversationDock",

@@ -3,7 +3,6 @@ import { TaskTitleGroup } from "./TaskTitle";
 import { LoadError } from "@/design-system/patterns/Feedback";
 import { SearchResults } from "@/design-system/patterns/SearchResults";
 import { CollectionGroup, CollectionScreen } from "@/design-system/screens/CollectionScreen";
-import { sessionQualifiers } from "@/design-system/product/SessionEntry";
 import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
@@ -16,7 +15,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { useStoredPreference } from "../hooks/useStoredPreference";
 import { canArchiveTask, taskSections, taskSpaceOrder, type TaskSection } from "@/lib/task-order";
-import { taskTitle } from "@/lib/task-title";
+import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
 import type { Inbox } from "../hooks/useInbox";
 import { useRepos } from "../hooks/useRepos";
 
@@ -51,6 +50,7 @@ const InboxRow = memo(function InboxRow({ task, showSpace, compact, hideStatus, 
 }) {
   const repos = useContext(ReposContext);
   const space = showSpace ? spaceLabel(task.repoId, repos) : undefined;
+  const subject = sessionLabel(task, detail);
   const [prsOpen, setPrsOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const prs = task.prs;
@@ -65,7 +65,7 @@ const InboxRow = memo(function InboxRow({ task, showSpace, compact, hideStatus, 
         onOpen={() => navigate(`/task/${encodeURIComponent(task.taskId)}`, { resumeReading: true })}
         related={!!prs?.length && <PrChip prs={prs} subtle />}
         actions={
-          <SessionActionsMenu deferMount task={task} label={`Actions for ${taskTitle(task)}${detail ? " · " + detail.join(" · ") : ""}`} triggerRef={menuTrigger} lifecycle={
+          <SessionActionsMenu deferMount task={task} label={`Actions for ${subject}`} triggerRef={menuTrigger} lifecycle={
             <OpenOverlayItem disabled={!canArchive} onOpen={requestArchive}><Archive />Archive</OpenOverlayItem>
           }>
             {compact && !!prs?.length && (singlePr
@@ -74,13 +74,15 @@ const InboxRow = memo(function InboxRow({ task, showSpace, compact, hideStatus, 
           </SessionActionsMenu>
         } />
       {prsOpen && prs && <PrSheet prs={prs} open={prsOpen} onOpenChange={setPrsOpen} returnFocus={menuTrigger} />}
-      {confirmArchive && <ArchiveTaskDialog triggerRef={menuTrigger} disabled={!canArchive}
+      {confirmArchive && <ArchiveTaskDialog subject={subject} triggerRef={menuTrigger} disabled={!canArchive}
         onArchive={() => void mutateTask(task.taskId, { hidden: true })} onClose={() => setConfirmArchive(false)} />}
     </SwipeToArchive>
   );
 });
 
-function TaskGroup({ section, preferenceKey, compact }: { section: TaskSection; preferenceKey?: string; compact: boolean }) {
+function TaskGroup({ section, details, preferenceKey, compact }: {
+  section: TaskSection; details: Map<string, string[]>; preferenceKey?: string; compact: boolean;
+}) {
   const { tasks, showSpace, label, repoId, kind, hideStatus } = section;
   const [open, setOpen] = useState(() => {
     try { return !preferenceKey || localStorage.getItem(preferenceKey) !== "collapsed"; }
@@ -88,7 +90,6 @@ function TaskGroup({ section, preferenceKey, compact }: { section: TaskSection; 
   });
   const { rows, ref } = useTaskRowMotion(tasks, open || kind === "flat");
   const repos = useContext(ReposContext);
-  const details = sessionQualifiers(tasks, repos, showSpace);
   function toggle(next: boolean) {
     setOpen(next);
     if (!preferenceKey) return;
@@ -166,6 +167,8 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
     const added = taskSpaceOrder(tasks).filter(id => !spaceOrder.includes(id));
     if (added.length) setSpaceOrder([...spaceOrder, ...added]);
   }, [tasks, repoId, loading, spaceOrder, setSpaceOrder]);
+  // A confirmation loses the group heading. Resolve names across the entire result.
+  const details = sessionQualifiers(filtered, repos, !repoId);
   const sections = taskSections(filtered, repos, mode, spaceOrder, { filtered: statusFilter !== "all", scoped: !!repoId });
   // Search results start open and never overwrite browsing preferences.
   const groupPreference = (group: string) => search ? undefined : `pref:task-group:${JSON.stringify([repoId, group])}`;
@@ -209,7 +212,7 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
               {!!filtered.length && (
                 <TaskTitleGroup tasks={filtered}>
                   <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col gap-1 max-md:first:mt-0 md:gap-3">
-                    {sections.map(section => <TaskGroup key={section.key} section={section}
+                    {sections.map(section => <TaskGroup key={section.key} section={section} details={details}
                       preferenceKey={groupPreference(section.key)} compact={!desktop} />)}
                   </div>
                 </TaskTitleGroup>

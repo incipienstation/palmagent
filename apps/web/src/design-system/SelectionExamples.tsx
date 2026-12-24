@@ -3,7 +3,7 @@ import { statusLabels } from "@/lib/status";
 import { Folder, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Example, Flag, Choice } from "./Example";
-import { OptionGroup, OptionItem, OptionList } from "./patterns/OptionList";
+import { OptionItem, OptionList } from "./patterns/OptionList";
 import { Picker, SearchPicker } from "./patterns/Picker";
 import { SearchField } from "@/components/ui/search-field";
 import { FilterPanel } from "./patterns/FilterPanel";
@@ -12,33 +12,30 @@ import { searchCollection, SearchResults, type SearchFilter } from "./patterns/S
 const spaces = ["Mobile", "Web", "Documentation", "Design system", "Release tools", "Infrastructure", "Service", "Playground"];
 
 export function OptionItemExample() {
-  const [selected, select] = useState(true);
+  const [selected, select] = useState("work");
   const [disabled, disable] = useState(false);
   const [long, expand] = useState(false);
   return <Example title="Option item" usage="Use a short qualifier to distinguish similar names. A check marks the current choice."
     controls={<><Flag label="Disabled" value={disabled} change={disable} /><Flag label="Long label" value={long} change={expand} /></>}
     code={'<OptionItem value="work" start={<UserRound />}\n  label="Work" description="Project team" disabled={disabled} />'}
     properties={{ value: "Stable identifier within the list.", start: "Optional icon.", description: "Secondary information.", disabled: "Keep an unavailable choice visible." }}>
-    <OptionList label="Accounts" selection={{ multiple: true, value: selected ? ["work"] : [], onChange: items => select(!!items.length) }}>
+    <OptionList label="Accounts" selection={{ value: selected, onChange: select }}>
       <OptionItem value="work" start={<UserRound />} disabled={disabled}
         label={long ? "Product design and accessibility research team" : "Work"} description="Project team" />
+      <OptionItem value="personal" start={<UserRound />} label="Personal" />
     </OptionList>
   </Example>;
 }
 
 export function OptionListExample() {
   const [value, setValue] = useState("Mobile");
-  return <Example title="Option list" usage="Move between groups with the arrow keys. Enter or Space commits the focused option. Unavailable choices are skipped."
-    code={'<OptionList label="Spaces" selection={{ value, onChange }}>\n  <OptionGroup label="Pinned">{rows}</OptionGroup>\n</OptionList>'}
+  return <Example title="Option list" usage="Move between choices with the arrow keys. Enter or Space commits the focused option. Unavailable choices are skipped."
+    code={'<OptionList label="Spaces" selection={{ value, onChange }}>\n  {rows}\n</OptionList>'}
     properties={{ label: "Accessible list name.", selection: "Keep the committed value separate from keyboard focus.", activeId: "Scroll to a suggestion while the composer keeps focus." }}>
     <OptionList label="Spaces" className="max-h-52 overflow-y-auto overscroll-contain" selection={{ value, onChange: setValue }}>
-      <OptionGroup label="Pinned">
-        <OptionItem label="Mobile" value="Mobile" />
-        <OptionItem label="Web" description="Unavailable" value="Web" disabled />
-      </OptionGroup>
-      <OptionGroup label="Recent">
-        {spaces.slice(2).map(name => <OptionItem key={name} label={name} value={name} />)}
-      </OptionGroup>
+      <OptionItem label="Mobile" value="Mobile" />
+      <OptionItem label="Web" description="Unavailable" value="Web" disabled />
+      {spaces.slice(2).map(name => <OptionItem key={name} label={name} value={name} />)}
     </OptionList>
     <output>{value}</output>
   </Example>;
@@ -46,20 +43,17 @@ export function OptionListExample() {
 
 export function PickerExample() {
   const [open, show] = useState(false);
-  const [multiple, change] = useState(false);
-  const [single, choose] = useState(spaces[0]);
-  const [values, setValues] = useState([spaces[0]]);
-  return <Example title="Picker" usage="Choose one Space or enable multiple selection. The same choices stay mounted across the desktop breakpoint."
-    controls={<Flag label="Multiple selection" value={multiple} change={change} />}
-    code={'<Picker title="Choose Spaces" open={open} onOpenChange={show}\n  trigger={trigger} selection={{ multiple: true, value, onChange }}>\n  <OptionList label="Spaces">{rows}</OptionList>\n</Picker>'}
-    properties={{ selection: "A single choice closes the picker. Multiple choices apply immediately and Done dismisses the picker.", trigger: "Restores focus on dismissal.", footer: "Use an explicit action for a staged change." }}>
-    <Picker title="Choose Spaces" open={open} onOpenChange={show} trigger={<Button variant="outline">Choose Spaces</Button>}
-      selection={multiple ? { multiple: true, value: values, onChange: setValues } : { value: single, onChange: choose }}>
+  const [value, choose] = useState(spaces[0]);
+  return <Example title="Picker" usage="Pick a Space to apply it and return to the trigger. Closing without choosing keeps the current Space."
+    code={'<Picker title="Choose a Space" open={open} onOpenChange={show}\n  trigger={trigger} selection={{ value, onChange }}>\n  <OptionList label="Spaces">{rows}</OptionList>\n</Picker>'}
+    properties={{ selection: "A choice closes the picker.", trigger: "Restores focus on dismissal.", footer: "Use an explicit action for a staged change." }}>
+    <Picker title="Choose a Space" open={open} onOpenChange={show} trigger={<Button variant="outline">Choose a Space</Button>}
+      selection={{ value, onChange: choose }}>
       <OptionList label="Spaces">
         {spaces.slice(0, 5).map(name => <OptionItem key={name} start={<Folder />} label={name} value={name} />)}
       </OptionList>
     </Picker>
-    <output className="text-sm">{multiple ? values.join(", ") || "None selected" : single}</output>
+    <output className="text-sm">{value}</output>
   </Example>;
 }
 

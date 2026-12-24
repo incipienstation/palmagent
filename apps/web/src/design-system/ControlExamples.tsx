@@ -91,7 +91,7 @@ export function SelectExample() {
   const [variant, setVariant] = useState<"field" | "row" | "toolbar">("field");
   const options = ["System", "Light", "Dark"].map(mode => <SelectItem key={mode} value={mode}>{mode}</SelectItem>);
   const props = { value, onValueChange: setValue, disabled };
-  return <Example title="Select" usage="Use a field for a form, a full row for preferences and a compact trigger inside a toolbar."
+  return <Example title="Select" usage="A check marks the saved value. Move the pointer or use arrow keys to explore choices. Escape keeps the current value."
     controls={<>
       <Choice label="Variant" options={["field", "row", "toolbar"]} value={variant} change={setVariant} />
       <Flag label="Disabled" value={disabled} change={setDisabled} />

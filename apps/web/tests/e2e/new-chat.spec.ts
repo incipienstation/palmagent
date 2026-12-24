@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { tasks } from "../fixtures.mjs";
 import { captureForReview, assertViewportLocked } from "./_helpers";
 import { installScopedStream, send, type Harness } from "./_session-stream";
+import { installInbox, send as sendInbox } from "./_inbox-stream";
 
 test.use({ serviceWorkers: "block" });
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
@@ -197,12 +198,16 @@ async function mockPinkyHome(page: Page) {
 test.describe("Pinky with a mouse", () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
-  test("message actions appear on hover and remain reachable from the bubble", async ({ page }) => {
+  test("message actions stay reachable and respect a change in project ownership", async ({ page }) => {
+    await installInbox(page);
     const home = await mockPinkyHome(page);
     await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
     await page.goto("/#/pinky/" + home.taskId);
     await expect.poll(() => page.evaluate(id => (window as unknown as Harness).hasScopedStream(id), home.taskId)).toBe(true);
     await send(page, home.taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
+    const project = { ...tasks.find(t => t.taskId === "t-idle-scratch")!,
+      prs: tasks.find(t => t.taskId === "t-idle-rich")!.prs!.filter(pr => pr.status === "merged") };
+    await sendInbox(page, { type: "tasks", tasks: [project] });
     const text = "The draft covers the rollout, but the rollback steps still need a reviewer.";
     await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", kind: "assistant_text",
       ts: Date.now(), payload: { text: text + "\n\n[Draft release notes](/#/task/t-idle-scratch)", phase: "final",
@@ -219,7 +224,19 @@ test.describe("Pinky with a mouse", () => {
     await expect(menu).toHaveCSS("opacity", "0");
     await bubble.hover();
     await menu.click();
-    await expect(page.getByRole("dialog", { name: "Message actions" })).toBeVisible();
+    const actions = page.getByRole("dialog", { name: "Message actions" });
+    await expect(actions).toBeVisible();
+    await actions.getByRole("button", { name: "Archive task…" }).click();
+    const confirm = page.getByRole("alertdialog", { name: /Draft release notes/ });
+    const archive = confirm.getByRole("button", { name: "Archive task" });
+    await expect(archive).toBeEnabled();
+    await sendInbox(page, { type: "tasks", tasks: [{ ...project, updatedAt: project.updatedAt + 1,
+      sessionControl: { owner: "shared", connection: "reconnecting", home: "/sessions", transcript: "/sessions/project", cursor: 0, prefixHash: "" } }] });
+    await expect(archive).toBeDisabled();
+    await confirm.getByRole("button", { name: "Keep" }).click();
+    await bubble.hover();
+    await menu.click();
+    await expect(actions.getByRole("button", { name: "Archive task…" })).toBeDisabled();
   });
 });
 

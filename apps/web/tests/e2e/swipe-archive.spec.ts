@@ -99,7 +99,7 @@ test("Keep dismisses swipe archive without sending a destructive request", async
   });
   await swipe(page, row(page), -130);
   await row(page).getByRole("button", { name: "Archive", exact: true }).tap();
-  const dialog = page.getByRole("alertdialog", { name: "Archive this task?" });
+  const dialog = page.getByRole("alertdialog", { name: `Archive “${taskTitle(idle)}”?`, exact: true });
   await expect(dialog).toContainText("deletes its git worktree");
   await dialog.getByRole("button", { name: "Keep" }).click();
   await expect(row(page).getByRole("button", { name: `Actions for ${idle.title}` })).toBeFocused();
@@ -115,7 +115,7 @@ test("keyboard menu archive sends one request only after explicit confirmation",
     return route.fulfill({ json: { task: { ...idle, status: "archived", updatedAt: idle.updatedAt + 1 } } });
   });
   const actions = row(page).getByRole("button", { name: `Actions for ${idle.title}` });
-  const dialog = page.getByRole("alertdialog", { name: "Archive this task?" });
+  const dialog = page.getByRole("alertdialog", { name: `Archive “${taskTitle(idle)}”?`, exact: true });
   const openArchive = async () => {
     await actions.press("Enter");
     await page.getByRole("menuitem", { name: "Archive", exact: true }).press("Enter");
