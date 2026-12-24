@@ -27,6 +27,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0017. Tie long-term memory to the Pinky switch](0017-pinky-memory-switch.md) | Accepted | 2026-12-24 |
 | [0018. Stream committed project Task events over a private socket](0018-task-event-stream.md) | Accepted | 2026-12-24 |
 | [0019. Serve project Task history cursors through an optional Go API](0019-go-history-stream.md) | Accepted | 2026-12-24 |
+| [0020. Publish project Task history from the Go writer](0020-go-task-owner.md) | Proposed | 2026-12-24 |
 
 ## Recording a choice
 

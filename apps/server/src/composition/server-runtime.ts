@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { goAuth } from "../modules/auth/adapters/outbound/go-auth.js";
+import { goApiBinary } from "../modules/installation/adapters/outbound/daemon-runtime.js";
 import { historyStream } from "../modules/tasks/adapters/outbound/history-stream.js";
 import { LocalAccountProfiles } from "../modules/tasks/adapters/outbound/account-profiles.js";
 import { NativeReadHttp } from "../modules/installation/adapters/outbound/native-read-http.js";
@@ -101,9 +105,12 @@ export async function createRuntime(runtimeLease: number) {
     const nativeRoutines = process.env.PALMAGENT_DAEMON_DATA && config.executionRelease && config.executionNode
       ? new NativeRoutineRuntime(config.dataDir) : undefined;
     if (config.nativeReadHttpPort !== undefined && !nativeRoutines) throw new Error("Direct read HTTP requires a native application runtime");
-    const retainedTurns = nativeRoutines ? new NativeRetainedTurns(
-      join(config.executionRelease!, "daemon", `linux-${process.arch}`, "palmagent-runtime"), config.dbPath, runtimeLease,
-      () => { console.error("Task owner disconnected. Restarting the API to recover retained turns."); process.kill(process.pid, "SIGTERM"); },
+    const binary = nativeRoutines ? goApiBinary(config.executionRelease!) : config.goApi;
+    const taskApi = binary ? { taskApiDir: mkdtempSync(join(tmpdir(), "palmagent-api-")) } : undefined;
+    if (taskApi) resources.defer(() => rmSync(taskApi.taskApiDir, { recursive: true, force: true }));
+    const retainedTurns = binary ? new NativeRetainedTurns(
+      binary, config.dbPath, runtimeLease,
+      () => { console.error("Task owner disconnected. Restarting the API to recover retained turns."); process.kill(process.pid, "SIGTERM"); }, taskApi?.taskApiDir,
     ) : undefined;
     if (retainedTurns) {
       resources.defer(() => retainedTurns.close());
@@ -123,7 +130,7 @@ export async function createRuntime(runtimeLease: number) {
       cleanup: (cwd, taskId, removeWorktree) => terminalService
         ? terminalService.store.cleanup(cwd, taskId, removeWorktree)
         : removeWorktree(),
-    }, taskId => github?.onNewPrs(taskId), voice, new SkillDiscovery(), accountLimits, nativeRoutines ? new NativeTaskUsage(config.dataDir) : db, nativeRoutines ? new NativeTaskActivity(config.dataDir) : db, nativeRoutines ? new NativeTaskTranscript(config.dataDir) : undefined, retainedTurns);
+    }, taskId => github?.onNewPrs(taskId), voice, new SkillDiscovery(), accountLimits, taskApi ? new NativeTaskUsage(taskApi) : db, taskApi ? new NativeTaskActivity(taskApi) : db, taskApi ? new NativeTaskTranscript(taskApi) : undefined, retainedTurns);
     resources.onStop(() => service.beginShutdown());
     service.accountProfiles = new LocalAccountProfiles(config.dataDir);
     service.sharedSessions = new CodexSharedSessions();
@@ -152,12 +159,12 @@ export async function createRuntime(runtimeLease: number) {
     if (nativeRoutines) {
       const status = await nativeRoutines.connect(config.executionRelease!);
       if (status.agentRoutines !== 1) throw new Error("This release requires native agent routine support");
-      if (status.taskTranscriptSteps !== 1) throw new Error("This release requires native Task transcript step support");
-      if (status.taskTranscript !== 1) throw new Error("This release requires native Task transcript support");
-      if (status.taskActivityDetails !== 1) throw new Error("This release requires native Task activity support");
-      if (status.taskUsage !== 1) throw new Error("This release requires native Task usage support");
       const readHttp = new NativeReadHttp(config.dataDir);
       if (config.nativeReadHttpPort !== undefined) {
+        if (status.taskTranscriptSteps !== 1) throw new Error("This release requires native Task transcript step support");
+        if (status.taskTranscript !== 1) throw new Error("This release requires native Task transcript support");
+        if (status.taskActivityDetails !== 1) throw new Error("This release requires native Task activity support");
+        if (status.taskUsage !== 1) throw new Error("This release requires native Task usage support");
         if (status.taskReadHttp !== 1) throw new Error("This release requires native read HTTP support");
         if (status.routineWriteHttp !== 1) throw new Error("This release requires native routine write HTTP support");
         // Production event batches already refresh their projection before commit. Repair
@@ -177,12 +184,13 @@ export async function createRuntime(runtimeLease: number) {
     resources.defer(() => routines.stop());
     github = new GithubService(service, config.githubToken);
     resources.onStop(() => github?.stop());
-    const auth = new AuthService(db.auth, config, webauthn,
-      new GitHubLogin(db.auth, db.gitHubBindings, gitHubOAuth(), webauthn.token, config.authOrigin));
+    const authStore = retainedTurns ? goAuth(body => retainedTurns.requestAuth(body), work => retainedTurns.transaction(work)) : undefined;
+    const auth = new AuthService(authStore ?? db.auth, config, webauthn,
+      new GitHubLogin(authStore ?? db.auth, authStore ?? db.gitHubBindings, gitHubOAuth(), webauthn.token, config.authOrigin));
     const modelCatalog = new ModelCatalogService();
     return {
       db, hub, service, pinky, auth, push, routines, modelCatalog, config, terminals, terminalTickets: new TerminalTickets(),
-      watchHistory: config.taskStreamDir ? historyStream(config.taskStreamDir, config.dbPath) : undefined,
+      watchHistory: taskApi ? historyStream(taskApi.taskApiDir, config.dbPath) : undefined,
       spaceCatalog: { getRepoByPath: db.getRepoByPath, discoveredRepoIds: retainedTurns?.spaces.discoveredRepoIds ?? db.discoveredRepoIds },
       start() {
         routines.start(); github?.start(); terminals.start(); pinky.workers.start();

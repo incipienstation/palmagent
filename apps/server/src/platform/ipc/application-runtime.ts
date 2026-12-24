@@ -9,6 +9,11 @@ export function applicationSocket(dataDir: string): string {
   if (uid === undefined) throw new Error("Application runtime requires a Unix installation owner");
   const hash = createHash("sha256").update(realpathSync(dataDir)).digest("hex").slice(0, 20);
   const directory = `/tmp/palmagentd-${uid}-${hash}`, socket = join(directory, "application.sock");
+  return privateSocket(directory, socket);
+}
+
+function privateSocket(directory: string, socket: string): string {
+  const uid = process.getuid?.();
   for (const path of [directory, socket]) {
     const stat = lstatSync(path);
     if (stat.uid !== uid || (stat.mode & 0o077) || (path === directory ? !stat.isDirectory() : !stat.isSocket())) {
@@ -18,8 +23,9 @@ export function applicationSocket(dataDir: string): string {
   return socket;
 }
 
-export function applicationRequest(dataDir: string, path: string, method = "GET", input?: unknown, options: { maxResponseBytes?: number } = {}): Promise<{ status: number; value: unknown }> {
-  const socketPath = applicationSocket(dataDir);
+export function applicationRequest(dataDir: string | { taskApiDir: string }, path: string, method = "GET", input?: unknown, options: { maxResponseBytes?: number } = {}): Promise<{ status: number; value: unknown }> {
+  const socketPath = typeof dataDir === "string" ? applicationSocket(dataDir)
+    : privateSocket(dataDir.taskApiDir, join(dataDir.taskApiDir, "api.sock"));
   return new Promise((resolve, reject) => {
     const req = request({ socketPath, path, method, headers: { "content-type": "application/json" }, timeout: 15_000 }, res => {
       const chunks: Buffer[] = [];

@@ -1,0 +1,349 @@
+// Package owner serializes Task commands on the coordinator's inherited lease.
+// One connection owns all mutations. HTTP readers use separate read-only snapshots.
+package owner
+
+import (
+	"bufio"
+	"context"
+	"database/sql"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"syscall"
+
+	_ "modernc.org/sqlite"
+)
+
+type object = map[string]any
+type pending map[string]int64
+type Owner struct {
+	ctx        context.Context
+	db         *sql.DB
+	conn       *sql.Conn
+	input      *bufio.Reader
+	output     io.Writer
+	pending    []pending
+	ready      bool
+	recovery   *plan
+	turns      map[string]*turn
+	generation int
+	hub        *Hub
+}
+
+// commandError unwinds just the current command and its savepoint. Unexpected
+// failures terminate the owner so the coordinator cannot continue on stale state.
+type commandError struct{ error }
+
+func check(err error) {
+	if err != nil {
+		panic(commandError{err})
+	}
+}
+func require(ok bool, reason string) {
+	if !ok {
+		check(errors.New(reason))
+	}
+}
+func encode(value any) string { b, err := json.Marshal(value); check(err); return string(b) }
+func decode(s string) object {
+	var v object
+	check(json.Unmarshal([]byte(s), &v))
+	require(v != nil, "Expected object")
+	return v
+}
+func str(v any) string { s, _ := v.(string); return s }
+func obj(v any) object { m, _ := v.(object); return m }
+func list(v any) []any { items, _ := v.([]any); return items }
+func num(v any) int64 {
+	switch n := v.(type) {
+	case int64:
+		return n
+	case float64:
+		require(n == float64(int64(n)), "Expected integer")
+		return int64(n)
+	case int:
+		return int64(n)
+	}
+	check(errors.New("Missing integer"))
+	return 0
+}
+
+func Open(file string, lease *os.File, input io.Reader, output io.Writer) (*Owner, error) {
+	if !filepath.IsAbs(file) || lease == nil {
+		return nil, errors.New("absolute database and coordinator lease required")
+	}
+	fileInfo, err := os.Lstat(file)
+	if err != nil || !fileInfo.Mode().IsRegular() {
+		return nil, errors.New("expected a regular product database")
+	}
+	held, err := lease.Stat()
+	if err != nil {
+		return nil, err
+	}
+	target, err := os.Lstat(filepath.Join(filepath.Dir(file), "runtime.lock"))
+	if err != nil {
+		return nil, err
+	}
+	if !target.Mode().IsRegular() || !os.SameFile(target, held) || held.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return nil, errors.New("invalid runtime lock")
+	}
+	if err = syscall.Flock(int(lease.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return nil, err
+	}
+	db, err := database(file, false)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := db.Conn(context.Background())
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Owner{ctx: context.Background(), db: db, conn: conn, input: bufio.NewReader(input), output: output, turns: map[string]*turn{}, hub: NewHub()}, nil
+}
+
+func database(path string, readOnly bool) (*sql.DB, error) {
+	dsn := url.URL{Scheme: "file", Path: path}
+	q := url.Values{"mode": {"rw"}, "_pragma": {"foreign_keys(1)", "busy_timeout(5000)"}}
+	if readOnly {
+		q.Set("mode", "ro")
+	} else {
+		q.Add("_pragma", "synchronous(NORMAL)")
+	}
+	dsn.RawQuery = q.Encode()
+	db, err := sql.Open("sqlite", dsn.String())
+	if err == nil {
+		db.SetMaxOpenConns(4)
+	}
+	return db, err
+}
+func (o *Owner) Close() {
+	if len(o.pending) > 0 {
+		o.conn.ExecContext(context.Background(), "ROLLBACK")
+	}
+	o.conn.Close()
+	o.db.Close()
+}
+func (o *Owner) exec(query string, args ...any) sql.Result {
+	result, err := o.conn.ExecContext(o.ctx, query, args...)
+	check(err)
+	return result
+}
+func (o *Owner) update(query string, args ...any) {
+	count, err := o.exec(query, args...).RowsAffected()
+	check(err)
+	require(count == 1, "Task disappeared during lifecycle change")
+}
+func (o *Owner) rows(query string, args ...any) []object {
+	rows, err := o.conn.QueryContext(o.ctx, query, args...)
+	check(err)
+	defer rows.Close()
+	names, err := rows.Columns()
+	check(err)
+	out := []object{}
+	for rows.Next() {
+		vals := make([]any, len(names))
+		refs := make([]any, len(names))
+		for i := range vals {
+			refs[i] = &vals[i]
+		}
+		check(rows.Scan(refs...))
+		m := object{}
+		for i, key := range names {
+			m[key] = vals[i]
+		}
+		out = append(out, m)
+	}
+	check(rows.Err())
+	return out
+}
+func (o *Owner) one(query string, args ...any) object {
+	rows := o.rows(query, args...)
+	if len(rows) == 0 {
+		return nil
+	}
+	return rows[0]
+}
+func (o *Owner) scalar(query string, args ...any) any {
+	var value any
+	err := o.conn.QueryRowContext(o.ctx, query, args...).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	check(err)
+	return value
+}
+
+func (o *Owner) begin(read bool) {
+	switch {
+	case len(o.pending) > 0:
+		o.exec("SAVEPOINT task_group")
+	case read:
+		o.exec("BEGIN DEFERRED")
+	default:
+		o.exec("BEGIN IMMEDIATE")
+	}
+	o.pending = append(o.pending, pending{})
+}
+func (o *Owner) finish(commit bool) {
+	n := len(o.pending)
+	require(n > 0, "Missing Task transaction")
+	batch := o.pending[n-1]
+	if n == 1 {
+		if commit {
+			o.exec("COMMIT")
+		} else {
+			o.exec("ROLLBACK")
+		}
+	} else {
+		if !commit {
+			o.exec("ROLLBACK TO task_group")
+		}
+		o.exec("RELEASE task_group")
+	}
+	o.pending = o.pending[:n-1]
+	if commit {
+		for task, seq := range batch {
+			if n > 1 {
+				o.pending[n-2][task] = seq
+			} else {
+				o.hub.Publish(task, seq)
+			}
+		}
+	}
+}
+func (o *Owner) atomic(fn func() any) any {
+	o.begin(false)
+	complete := false
+	defer func() {
+		if !complete {
+			o.finish(false)
+		}
+	}()
+	value := fn()
+	o.finish(true)
+	complete = true
+	return value
+}
+
+func (o *Owner) send(frame object) error {
+	data, err := json.Marshal(frame)
+	if err != nil {
+		return err
+	}
+	if len(data) > 1<<32-1 {
+		return errors.New("oversized reply")
+	}
+	if err = binary.Write(o.output, binary.BigEndian, uint32(len(data))); err != nil {
+		return err
+	}
+	_, err = o.output.Write(data)
+	return err
+}
+
+func (o *Owner) reply(line string) (reply object) {
+	var command object
+	defer func() {
+		if failure := recover(); failure != nil {
+			if err, ok := failure.(commandError); ok {
+				reply = object{"ok": false, "error": err.Error()}
+				return
+			}
+			if conflict, ok := failure.(conflict); ok {
+				if command["kind"] == "queue" || command["kind"] == "taskAction" {
+					reply = object{"ok": true, "value": object{"conflict": string(conflict)}}
+				} else {
+					reply = object{"ok": false, "error": string(conflict)}
+				}
+				return
+			}
+			panic(failure)
+		}
+	}()
+	command = decode(line)
+	return object{"ok": true, "value": o.handle(command)}
+}
+func (o *Owner) Run() error {
+	for {
+		line, err := o.input.ReadString('\n')
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err = o.send(o.reply(line)); err != nil {
+			return err
+		}
+	}
+}
+func (o *Owner) handle(c object) any {
+	k, id := str(c["kind"]), str(c["taskId"])
+	switch k {
+	case "plan":
+		return o.prepare(list(c["live"]))
+	case "recover":
+		return o.recover(c)
+	case "track", "end":
+		return o.turn(c)
+	}
+	require(o.ready, "Task recovery has not committed")
+	switch k {
+	case "taskTransaction":
+		switch c["action"] {
+		case "begin", "beginRead":
+			o.begin(c["action"] == "beginRead")
+		case "commit", "rollback":
+			o.finish(c["action"] == "commit")
+		default:
+			check(errors.New("Invalid transaction action"))
+		}
+		return nil
+	case "auth":
+		return o.auth(c)
+	case "observe":
+		return o.turn(c)
+	case "creation":
+		v := o.scalar("SELECT repo_id=? AND agent=? AND prompt=? FROM tasks WHERE id=?", c["repo"], c["agent"], c["prompt"], c["id"])
+		if v == nil {
+			return nil
+		}
+		return v == int64(1)
+	case "records":
+		return o.records(id, obj(c["query"]))
+	case "files":
+		return o.files(obj(c["command"]))
+	case "discoveredRepoIds":
+		return o.discover(c["paths"])
+	case "subscription":
+		return o.subscription(obj(c["operation"]))
+	}
+	return o.atomic(func() any {
+		switch k {
+		case "create":
+			o.create(decode(str(c["row"])))
+		case "lifecycle":
+			return o.lifecycle(list(c["changes"]))
+		case "spaceCatalog":
+			return o.catalog(obj(c["mutation"]))
+		case "append":
+			return o.appendEvents(id, c)
+		case "queue":
+			return o.queue(id, parseQueueJSON(str(c["operation"])))
+		case "start":
+			o.queue(id, object{"kind": "startingRuntime", "runId": c["runId"], "now": c["now"]})
+		case "taskAction":
+			return o.action(str(c["id"]), obj(c["request"]))
+		case "sharedSnapshot":
+			return o.shared(id, obj(c["observation"]))
+		default:
+			check(fmt.Errorf("unknown Task command %q", k))
+		}
+		return nil
+	})
+}

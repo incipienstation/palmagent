@@ -1,6 +1,6 @@
-# Rust backend migration
+# Native backend migration
 
-Rust is the target for incremental native backend migration. Each change moves a working
+Go owns installed Task transactions and their notifications. Rust owns process supervision and the independent routine host. Each change moves a working
 behavior through the same feature, application, domain and adapter boundaries used by the
 TypeScript backend. The PWA and cross-tier contracts remain TypeScript. Language choice
 alone does not establish a performance improvement.
@@ -12,69 +12,31 @@ alone does not establish a performance improvement.
 | Host supervision, retained processes and activation | Rust daemon | Existing installation and update protocols |
 | Agent and script routine definitions, cadence, admission and history on daemon installations | Rust application runtime | The ready API coordinator delivers agent runs through Tasks and serves the committed read projection |
 | Retained script execution and completion | Rust routine host | Older releases may still use the packaged Node host |
-| Task usage aggregation on daemon-backed installations | Rust Task read use case | TypeScript authentication and HTTP response |
-| Historical Task activity-detail expansion on daemon-backed installations | Rust Task activity read use case | TypeScript authentication, task/range validation and public response; legacy/source setups keep their local reader |
-| Transcript pages and incremental changes on daemon-backed installations | Rust Task transcript read use case | TypeScript schema bootstrap, repair, authentication and public response |
-| Transcript activity operation lists on daemon-backed installations | Rust Task transcript read use case | TypeScript authentication, shared display contract and public response |
-| Task message transitions, retained dispatch and restart recovery on daemon installations | Rust Tasks worker under the API coordinator lease | TypeScript HTTP, provider adapters, source and legacy configurations |
-| Task creation, control actions, provider events and projection writes on daemon installations | Rust Tasks worker | Provider handles, compatibility rendering and schema bootstrap in the API |
-| Legacy history, execution records and expanded conversation content on daemon installations | Rust Tasks SQLite reader | Shared display serialization, UTF-16 content boundaries and public response |
-| Space catalog writes and discovery matches, attachment index and push subscriptions on daemon installations | Rust worker | Space registration and removal preflight, catalog listing and path validation, file operations and network delivery in their existing adapters |
+| Task usage aggregation on daemon-backed installations | Go Task read use case | TypeScript authentication and HTTP response |
+| Historical Task activity-detail expansion on daemon-backed installations | Go Task activity read use case | TypeScript authentication, task/range validation and public response; legacy/source setups keep their local reader |
+| Transcript pages and incremental changes on daemon-backed installations | Go Task transcript read use case | TypeScript schema bootstrap, repair, authentication and public response |
+| Transcript activity operation lists on daemon-backed installations | Go Task transcript read use case | TypeScript authentication, shared display contract and public response |
+| Task message transitions, retained dispatch and restart recovery on daemon installations | Go Tasks worker under the API coordinator lease | TypeScript HTTP, provider adapters, source and legacy configurations |
+| Task creation, control actions, provider events and projection writes on daemon installations | Go Tasks worker | Provider handles, compatibility rendering and schema bootstrap in the API |
+| Legacy history, execution records and expanded conversation content on daemon installations | Go Tasks SQLite reader | Shared display serialization, UTF-16 content boundaries and public response |
+| Space catalog writes and discovery matches, attachment index and push subscriptions on daemon installations | Go worker | Space registration and removal preflight, catalog listing and path validation, file operations and network delivery in their existing adapters |
+| Installed session checks, credentials and GitHub binding storage | Go worker | Public authentication routes and provider libraries in TypeScript |
 | Standalone release selection, file preparation and activation on capable installations | Rust update worker | CLI admission and host lock, shared wire schemas, plugin managers, daemon operations and update gateway |
-| Remaining Space, authentication, terminal and installation use cases | TypeScript backend | Feature-specific ports and adapters |
+| Remaining Space, WebAuthn and OAuth ceremonies, terminal and installation use cases | TypeScript backend | Feature-specific ports and adapters |
 
-This is an ownership inventory, not a claim that the backend is fully migrated. The first
-harness change strengthens native architecture checks, gives routine commands an
-application-owned inbound contract and public API, and moves HTTP error mapping out of
-the core contract. Task usage is the first migrated Task use case: the native runtime reads
-committed event totals through a read-only SQLite adapter, with snapshot-consistent revision
-caching. The Tasks worker uses the existing product schema. Native startup requires the `taskUsage: 1` health capability,
-and native read failures return an unavailable response rather than changing readers.
-Rolling back to the prior release resumes its local reader against the unchanged schema.
+The coordinator starts the [Go owner](decisions/0020-go-task-owner.md) from
+the release manifest. The existing Rust loopback experiment has a separate
+capability handshake. Source development retains the in-process implementation
+unless explicitly configured with [the Go binary](performance/task-stream.md#optional-go-api).
 
-Activity-detail expansion is also a native read use case. The retained
-`GET /api/tasks/:id/history/details` route selects a read-only adapter through an application
-port after authentication and task/range validation. The native reader captures the task cursor
-and the inclusive tool-event range in one committed SQLite snapshot, preserves sequence ordering,
-and clamps the response's `through` to that cursor. It does not paginate or truncate the requested
-activity. Provider payloads remain opaque JSON until the TypeScript wire boundary, preserving
-historical primitive payloads, duplicate keys, numeric overflow and escaped Unicode.
-
-Startup requires the additive `taskActivityDetails: 1` health capability. Native read failures
-return 503 without falling back to the local implementation. This includes corrupt persisted JSON,
-which the local reader also rejects. The activity reader explicitly permits responses above the
-private control transport's default 16 MiB cap because this public endpoint already returns full
-activity payloads; other transport callers retain the cap. Two admitted native workers bound read
-and serialization concurrency. This slice introduces no writer, schema, queue or execution change;
-rollback resumes local reads. Expanded details and content use the Task record source and the shared display serializer.
-
-Transcript page and change reads now select the native reader after the API owner commits any
-pending projection refresh. That preparation remains a TypeScript write use case: it repairs
-`conversation_rows` and `conversation_state` from dirty events and retains sole authority over
-projection migrations. The Tasks worker commits ordinary projection writes. The read-only transcript repository
-captures projection version, head and candidate rows in one transaction; domain policy applies
-the existing 30-item/256 KiB budgets, ordering, exclusive page cursor, inclusive change horizon,
-tombstones and `(revision, key)` continuation. The repository supplies the byte costs of the
-canonical JSON produced by the retained writer.
-
-Startup requires `taskTranscript: 1`. Native reads also reject incompatible projection versions;
-capability, version or read failures do not select a local fallback. Source and legacy configurations
-retain their local reads, and rollback needs no schema or data conversion. Existing
-`format=transcript` routes remain authenticated, validated and `no-store`; SSE still invalidates
-history through the durable event cursor. A write arriving after refresh may leave the last committed
-projection visible until the next read refreshes it, as with the existing local read path. This slice
-moves selection, paging and serialization to Rust, while projection computation, JSON parsing and
-public response encoding remain in TypeScript. It makes no performance claim.
-
-Activity operation lists (`GET /api/tasks/:id/history/steps`) also use the native transcript port.
-The owner refreshes the projection before reading. Rust reads the parent record and its revision
-from one committed snapshot, strips the internal `members` field in its adapter, then applies the
-existing key ordering, exclusive `after` cursor and 50-step page limit in domain code. Summary
-fields remain opaque JSON through the native boundary, including escaped Unicode and additive
-projection fields. Non-activity records have no steps; absent or tombstoned parents preserve the
-existing 404 error. Incompatible projections, corrupt records and unavailable native reads fail
-closed with 503. Startup requires `taskTranscriptSteps: 1`; no schema or writer changes are involved.
-The Task record reader supplies operation details, content and execution records to the API serializer.
+Mediated reads use read-only SQLite snapshots on the private Go socket.
+The gateway validates the shared schemas. An unavailable or incompatible
+projection fails closed. Activity expansion preserves the full inclusive
+tool range, including large outputs. Transcript pages use the existing
+30-item and 256 KiB budgets, revision and key continuation, tombstones,
+and 50-step activity pages. TypeScript still bootstraps the schema, repairs
+dirty projections and renders display records. Routine host availability
+and direct loopback routing are independent of this read selection.
 
 ## Direct public read experiment
 
@@ -126,16 +88,16 @@ delivery continue through Node. Reverting ingress selects the mediated path agai
 
 ## Tasks ownership
 
-The installed Rust worker owns durable task state, message queue progression, retained
+The installed Go worker owns durable task state, message queue progression, retained
 execution coordination, recovery, event batches and conversation projection writes. The public HTTP, SSE and local session contracts continue to use
 the shared TypeScript definitions. The API and CLI can adapt those requests to the new
 owner. Provider invocation, Space and worktree management, attachment files, and push
 delivery are ports called by Tasks.
 
 On daemon-backed installations the API coordinator passes its locked file description to
-a release-matched Rust worker. The worker validates the lock inode before opening the
+a release-matched Go worker. The worker validates the lock inode before opening the
 product database. Startup prepares the complete attachment list. The execution adapter
-installs those handles synchronously, then Rust commits recovery before callbacks run.
+installs those handles synchronously, then Go commits recovery before callbacks run.
 Source and legacy configurations use their local implementation.
 
 New retained turns persist the journal UUID in the queue before reserving the execution.

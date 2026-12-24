@@ -4,7 +4,7 @@ import { applicationRequest } from "../../../../platform/ipc/application-runtime
 import type { TaskActivityReader } from "../../application/ports/outbound/activity.js";
 
 export class NativeTaskActivity implements TaskActivityReader {
-  constructor(private readonly dataDir: string) {}
+  constructor(private readonly dataDir: { taskApiDir: string } | string) {}
   async activityDetails(taskId: string, from: number, through: number): Promise<TaskActivityDetailsResponse> {
     try {
       const query = new URLSearchParams({ taskId, from: String(from), through: String(through) });

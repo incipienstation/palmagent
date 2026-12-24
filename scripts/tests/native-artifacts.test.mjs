@@ -14,8 +14,8 @@ function fixture(t) {
   for (const platform of ['linux-x64', 'linux-arm64']) {
     const directory = join(input, `native-${platform}`);
     mkdirSync(join(directory, platform), { recursive: true });
-    const manifest = { protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, ...identity, artifacts: {}, applicationArtifacts: {} };
-    for (const [name, field] of [['palmagentd', 'artifacts'], ['palmagent-runtime', 'applicationArtifacts']]) {
+    const manifest = { protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, ...identity, artifacts: {}, applicationArtifacts: {}, apiArtifacts: {} };
+    for (const [name, field] of [['palmagentd', 'artifacts'], ['palmagent-runtime', 'applicationArtifacts'], ['palmagent-api', 'apiArtifacts']]) {
       const content = `${platform}:${name}`;
       writeFileSync(join(directory, platform, name), content, { mode: 0o644 });
       manifest[field][platform] = createHash('sha256').update(content).digest('hex');
@@ -25,13 +25,13 @@ function fixture(t) {
   return { input, output };
 }
 
-test('shared native artifacts retain both identities, hashes and executable modes; a platform consumer receives only its target', t => {
+test('shared native artifacts retain all identities, hashes and executable modes; a platform consumer receives only its target', t => {
   const { input, output } = fixture(t);
   importNativeArtifacts(input, output, identity);
   const merged = JSON.parse(readFileSync(join(output, 'manifest.json')));
   assert.equal(merged.sourceCommit, identity.sourceCommit);
   for (const platform of ['linux-x64', 'linux-arm64']) {
-    for (const [name, field] of [['palmagentd', 'artifacts'], ['palmagent-runtime', 'applicationArtifacts']]) {
+    for (const [name, field] of [['palmagentd', 'artifacts'], ['palmagent-runtime', 'applicationArtifacts'], ['palmagent-api', 'apiArtifacts']]) {
       const path = join(output, platform, name);
       assert.equal(merged[field][platform], createHash('sha256').update(readFileSync(path)).digest('hex'));
       assert.equal(statSync(path).mode & 0o777, 0o755);
@@ -53,6 +53,7 @@ test('stale, incompatible, incomplete, corrupt and linked native artifacts fail 
     m => { m.applicationRuntime = 2; },
     m => { m.artifacts = {}; },
     m => { m.applicationArtifacts['linux-arm64'] = '0'.repeat(64); },
+    m => { m.apiArtifacts['linux-arm64'] = '0'.repeat(64); },
   ]) {
     const manifest = JSON.parse(original); change(manifest);
     writeFileSync(path, JSON.stringify(manifest));

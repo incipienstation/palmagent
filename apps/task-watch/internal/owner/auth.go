@@ -1,0 +1,130 @@
+package owner
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"time"
+)
+
+// This protocol is only available through the inherited command pipe. Browser
+// tokens and passkey material are never sent to the history socket.
+func (o *Owner) auth(c object) any {
+	const credentials = "SELECT credential_id credentialId,public_key publicKey,counter,transports,label,created_at createdAt,last_used_at lastUsedAt FROM webauthn_credentials"
+	token, now := c["token"], c["now"]
+	switch c["op"] {
+	case "authEpoch":
+		return o.scalar("SELECT epoch FROM auth_policy WHERE id=1")
+	case "countCredentials":
+		return o.scalar("SELECT COUNT(*) FROM webauthn_credentials")
+	case "insertCredential":
+		m := obj(c["credential"])
+		var transports any
+		if m["transports"] != nil {
+			transports = encode(m["transports"])
+		}
+		o.exec("INSERT INTO webauthn_credentials(credential_id,public_key,counter,transports,label,created_at,last_used_at) VALUES(?,?,?,?,?,?,?)", m["credentialId"], m["publicKey"], m["counter"], transports, m["label"], m["createdAt"], m["lastUsedAt"])
+	case "listCredentials", "getCredential":
+		query := credentials + " ORDER BY created_at"
+		args := []any{}
+		if c["op"] == "getCredential" {
+			query = credentials + " WHERE credential_id=?"
+			args = append(args, c["id"])
+		}
+		rows := o.rows(query, args...)
+		for _, r := range rows {
+			if r["transports"] != nil {
+				r["transports"] = json.RawMessage(str(r["transports"]))
+			} else {
+				delete(r, "transports")
+			}
+		}
+		if c["op"] == "listCredentials" {
+			return rows
+		}
+		if len(rows) > 0 {
+			return rows[0]
+		}
+	case "bumpCredentialCounter":
+		o.exec("UPDATE webauthn_credentials SET counter=?,last_used_at=? WHERE credential_id=?", c["counter"], now, c["id"])
+	case "deleteCredential":
+		n, err := o.exec("DELETE FROM webauthn_credentials WHERE credential_id=?", c["id"]).RowsAffected()
+		check(err)
+		return n > 0
+	case "createSession":
+		method := "passkey"
+		if c["method"] == "github" {
+			method = "github"
+		}
+		o.exec("INSERT INTO auth_sessions(token,created_at,expires_at,label,login_method) VALUES(?,?,?,?,?)", token, now, c["expiresAt"], c["label"], method)
+	case "getSession":
+		return o.one("SELECT token,created_at createdAt,expires_at expiresAt,last_active_at lastActiveAt FROM auth_sessions WHERE token=?", token)
+	case "checkSession":
+		timestamp := time.Now().UnixMilli()
+		r := o.one("SELECT last_active_at FROM auth_sessions WHERE token=? AND expires_at>? AND created_at>?", token, timestamp, timestamp-num(c["ttl"]))
+		if r == nil {
+			return false
+		}
+		if label := str(c["label"]); label != "" && (r["last_active_at"] == nil || num(r["last_active_at"]) <= timestamp-60000) {
+			o.exec("UPDATE auth_sessions SET last_active_at=?,device_label=? WHERE token=?", timestamp, label, token)
+		}
+		return true
+	case "recordActivity":
+		o.exec("UPDATE auth_sessions SET last_active_at=?,device_label=? WHERE token=?", now, c["label"], token)
+	case "listSessions":
+		rows := o.rows("SELECT token,created_at createdAt,last_active_at lastActiveAt,device_label label FROM auth_sessions WHERE expires_at>? AND created_at>? ORDER BY coalesce(last_active_at,created_at) DESC", now, c["createdAfter"])
+		for _, r := range rows {
+			digest := sha256.Sum256([]byte(str(r["token"])))
+			r["id"] = hex.EncodeToString(digest[:])
+		}
+		return rows
+	case "deleteSession":
+		o.exec("DELETE FROM auth_sessions WHERE token=?", token)
+	case "revokeSessions":
+		o.atomic(func() any {
+			if c["method"] != nil {
+				o.exec("DELETE FROM auth_sessions WHERE login_method=?", c["method"])
+			} else {
+				o.exec("DELETE FROM auth_sessions")
+			}
+			o.exec("DELETE FROM enroll_tokens")
+			o.exec("DELETE FROM auth_github WHERE slot='pending'")
+			o.exec("UPDATE auth_policy SET epoch=epoch+1 WHERE id=1")
+			return nil
+		})
+	case "createEnrollToken":
+		o.exec("INSERT INTO enroll_tokens(token,expires_at,used_at,session_token) VALUES(?,?,NULL,?)", token, c["expiresAt"], c["sessionToken"])
+	case "getEnrollToken":
+		r := o.one("SELECT session_token sessionToken FROM enroll_tokens WHERE token=? AND used_at IS NULL AND expires_at>?", token, now)
+		if r["sessionToken"] == nil {
+			delete(r, "sessionToken")
+		}
+		return r
+	case "consumeEnrollToken":
+		n, err := o.exec("UPDATE enroll_tokens SET used_at=? WHERE token=? AND used_at IS NULL AND expires_at>?", now, token, now).RowsAffected()
+		check(err)
+		return n > 0
+	case "read":
+		r := o.one("SELECT client_id clientId,client_secret clientSecret,binding_key bindingKey,owner_id,login,expires_at expiresAt FROM auth_github WHERE slot=?", c["slot"])
+		if r == nil {
+			return nil
+		}
+		r["owner"] = nil
+		if str(r["owner_id"]) != "" && str(r["login"]) != "" {
+			r["owner"] = object{"id": r["owner_id"], "login": r["login"]}
+		}
+		delete(r, "owner_id")
+		delete(r, "login")
+		return r
+	case "save":
+		b := obj(c["binding"])
+		user := obj(b["owner"])
+		o.exec("INSERT OR REPLACE INTO auth_github(slot,client_id,client_secret,binding_key,owner_id,login,expires_at) VALUES(?,?,?,?,?,?,?)", c["slot"], b["clientId"], b["clientSecret"], b["bindingKey"], user["id"], user["login"], b["expiresAt"])
+	case "clear":
+		o.exec("DELETE FROM auth_github WHERE slot=?", c["slot"])
+	default:
+		check(errors.New("Unknown authentication command"))
+	}
+	return nil
+}

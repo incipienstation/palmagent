@@ -7,7 +7,7 @@ The contract is defined in `packages/shared/src/messages.ts`.
 
 ## Ownership
 
-On daemon installations the [Rust Tasks worker](RUST-MIGRATION.md#tasks-ownership) commits
+On daemon installations the [Go Tasks worker](RUST-MIGRATION.md#tasks-ownership) commits
 queue transitions and Task lifecycle changes under the API coordinator's lease. In the local
 TypeScript implementation, `MessageController` owns the persisted queue, message IDs, settings snapshots,
 edit holds and logical run IDs. `TaskService` owns admission, native-session

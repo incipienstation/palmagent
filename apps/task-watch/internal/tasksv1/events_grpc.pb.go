@@ -19,8 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TaskEvents_Subscribe_FullMethodName    = "/palmagent.tasks.v1.TaskEvents/Subscribe"
-	TaskEvents_WatchHistory_FullMethodName = "/palmagent.tasks.v1.TaskEvents/WatchHistory"
+	TaskEvents_Subscribe_FullMethodName = "/palmagent.tasks.v1.TaskEvents/Subscribe"
 )
 
 // TaskEventsClient is the client API for TaskEvents service.
@@ -30,8 +29,6 @@ const (
 // Read-only. One stream follows one project Task, independently of its execution lifetime.
 type TaskEventsClient interface {
 	Subscribe(ctx context.Context, in *Subscription, opts ...grpc.CallOption) (grpc.ServerStreamingClient[EventBatch], error)
-	// First committed head, then coalesced advances and periodic repeats while idle.
-	WatchHistory(ctx context.Context, in *HistoryRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[HistoryCursor], error)
 }
 
 type taskEventsClient struct {
@@ -61,25 +58,6 @@ func (c *taskEventsClient) Subscribe(ctx context.Context, in *Subscription, opts
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type TaskEvents_SubscribeClient = grpc.ServerStreamingClient[EventBatch]
 
-func (c *taskEventsClient) WatchHistory(ctx context.Context, in *HistoryRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[HistoryCursor], error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &TaskEvents_ServiceDesc.Streams[1], TaskEvents_WatchHistory_FullMethodName, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	x := &grpc.GenericClientStream[HistoryRequest, HistoryCursor]{ClientStream: stream}
-	if err := x.ClientStream.SendMsg(in); err != nil {
-		return nil, err
-	}
-	if err := x.ClientStream.CloseSend(); err != nil {
-		return nil, err
-	}
-	return x, nil
-}
-
-// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type TaskEvents_WatchHistoryClient = grpc.ServerStreamingClient[HistoryCursor]
-
 // TaskEventsServer is the server API for TaskEvents service.
 // All implementations must embed UnimplementedTaskEventsServer
 // for forward compatibility.
@@ -87,8 +65,6 @@ type TaskEvents_WatchHistoryClient = grpc.ServerStreamingClient[HistoryCursor]
 // Read-only. One stream follows one project Task, independently of its execution lifetime.
 type TaskEventsServer interface {
 	Subscribe(*Subscription, grpc.ServerStreamingServer[EventBatch]) error
-	// First committed head, then coalesced advances and periodic repeats while idle.
-	WatchHistory(*HistoryRequest, grpc.ServerStreamingServer[HistoryCursor]) error
 	mustEmbedUnimplementedTaskEventsServer()
 }
 
@@ -101,9 +77,6 @@ type UnimplementedTaskEventsServer struct{}
 
 func (UnimplementedTaskEventsServer) Subscribe(*Subscription, grpc.ServerStreamingServer[EventBatch]) error {
 	return status.Error(codes.Unimplemented, "method Subscribe not implemented")
-}
-func (UnimplementedTaskEventsServer) WatchHistory(*HistoryRequest, grpc.ServerStreamingServer[HistoryCursor]) error {
-	return status.Error(codes.Unimplemented, "method WatchHistory not implemented")
 }
 func (UnimplementedTaskEventsServer) mustEmbedUnimplementedTaskEventsServer() {}
 func (UnimplementedTaskEventsServer) testEmbeddedByValue()                    {}
@@ -137,17 +110,6 @@ func _TaskEvents_Subscribe_Handler(srv interface{}, stream grpc.ServerStream) er
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type TaskEvents_SubscribeServer = grpc.ServerStreamingServer[EventBatch]
 
-func _TaskEvents_WatchHistory_Handler(srv interface{}, stream grpc.ServerStream) error {
-	m := new(HistoryRequest)
-	if err := stream.RecvMsg(m); err != nil {
-		return err
-	}
-	return srv.(TaskEventsServer).WatchHistory(m, &grpc.GenericServerStream[HistoryRequest, HistoryCursor]{ServerStream: stream})
-}
-
-// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type TaskEvents_WatchHistoryServer = grpc.ServerStreamingServer[HistoryCursor]
-
 // TaskEvents_ServiceDesc is the grpc.ServiceDesc for TaskEvents service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -159,11 +121,6 @@ var TaskEvents_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "Subscribe",
 			Handler:       _TaskEvents_Subscribe_Handler,
-			ServerStreams: true,
-		},
-		{
-			StreamName:    "WatchHistory",
-			Handler:       _TaskEvents_WatchHistory_Handler,
 			ServerStreams: true,
 		},
 	},

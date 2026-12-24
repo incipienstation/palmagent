@@ -94,6 +94,17 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - uses: actions/setup-go@v6
+        if: matrix.lane == 'native'
+        with:
+          go-version-file: apps/task-watch/go.mod
+          cache-dependency-path: apps/task-watch/go.sum
+      - name: Build the Task owner for native contracts
+        if: matrix.lane == 'native'
+        working-directory: apps/task-watch
+        run: |
+          CGO_ENABLED=0 go build -mod=readonly -o "$RUNNER_TEMP/palmagent-api" ./cmd/palmagent-api
+          echo "PALMAGENT_TEST_TASK_API=$RUNNER_TEMP/palmagent-api" >> "$GITHUB_ENV"
       - name: Verify server contracts and runtime
         run: node scripts/verify-candidate.mjs . server-lane '${{ matrix.lane }}'
 
@@ -269,6 +280,10 @@ jobs:
         with:
           shared-key: native-${{ matrix.runner }}-${{ hashFiles('scripts/build-daemon.mjs', 'scripts/lib/native-toolchain.mjs', 'rust-toolchain.toml') }}
           cache-bin: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/task-watch/go.mod
+          cache-dependency-path: apps/task-watch/go.sum
       - name: Build the shared native binaries
         env:
           PALMAGENT_NATIVE_PLATFORM: linux-${{ matrix.arch }}

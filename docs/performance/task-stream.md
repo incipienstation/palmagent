@@ -47,56 +47,42 @@ rmdir "$socket_dir"
 
 ## Optional Go API
 
-For a development server, leave the Rust reader running and use the same private
-directory. Run these commands from the repository root as the installation owner.
-Use an isolated development database and a single server process that owns writes.
+Daemon-backed releases bundle the Go owner for both supported Linux architectures.
+A source checkout can enable the same command and history paths on a disposable
+project database. Use an absolute path and stop any prior coordinator first.
 
 ```sh
-(cd apps/task-watch && go build -mod=readonly -o ../../target/debug/palmagent-api ./cmd/palmagent-api)
-target/debug/palmagent-api -dir "$socket_dir" &
-api=$!
+mkdir -p target/debug
+(cd apps/task-watch && CGO_ENABLED=0 go build -mod=readonly -o ../../target/debug/palmagent-api ./cmd/palmagent-api)
+PALMAGENT_GO_API="$PWD/target/debug/palmagent-api" DISPATCHER_DB="$DATABASE" pnpm --filter @palmagent/server dev
 ```
 
-After `api.sock` appears, start the gateway with its usual authentication settings.
+The coordinator creates a private directory, passes the runtime lease, and
+starts the worker. No extra reader process or gRPC socket is needed. On a
+project transcript stream, the worker sends an initial head, then an advance
+after each outer commit, coalescing bursts within 25 ms. A subscriber holds
+one pending sequence. The stream is idle between commits. Browser keepalives
+and authorization checks remain separate. The gateway fetches a fresh snapshot
+after readiness and serves changes through the existing authenticated routes.
+
+A broken stream closes the connection. Reconnect using the same Task ID and
+resume from the last applied sequence. To revert a source checkout, stop the
+server and restart without `PALMAGENT_GO_API`. For a packaged installation,
+use the previous compatible release. Never start two writers against one database.
 
 ```sh
-DISPATCHER_DB="$DATABASE" PALMAGENT_TASK_STREAM_DIR="$socket_dir" pnpm --filter @palmagent/server dev
-```
-
-Opening a project Task uses the existing `/api/stream?task=…&format=transcript`
-route. The gateway checks the session and opens `GET /v1/history` on `api.sock`.
-Go calls `WatchHistory` on `tasks.sock`. Both sockets require the same owner and
-private permissions. The reader checks the database device and inode at subscription.
-The private SSE data is a decimal committed sequence. The first head establishes
-readiness and repeated heads every five seconds keep idle connections alive.
-Advances beyond the initial browser snapshot produce `history-change` frames.
-The browser fetches transcript changes through REST. Pinky, global, snapshot-only
-and full event streams continue using local delivery.
-
-A missing service, wrong database or exhausted reader pool returns HTTP 503 at
-connection time. An interruption closes the stream. Reconnecting takes a fresh
-snapshot. To return to local delivery, stop the gateway, unset
-`PALMAGENT_TASK_STREAM_DIR` and restart it. Stop Go with `kill "$api"` and
-`wait "$api"` before stopping the reader and removing the directory.
-
-To exercise the route with temporary data, build both binaries, install workspace
-dependencies and run the following from the repository root.
-
-```sh
-export PALMAGENT_TEST_TASK_READER="$PWD/target/debug/palmagent-runtime"
+(cd apps/task-watch && go test -mod=readonly ./... && go test -race ./internal/owner)
 export PALMAGENT_TEST_TASK_API="$PWD/target/debug/palmagent-api"
-(cd apps/server && node --import tsx --test --test-name-pattern='Go history stream' tests/integration/http.test.ts)
+(cd apps/server && node --import tsx --test --test-name-pattern='Go history stream|native queue' tests/integration/http.test.ts tests/integration/native-task-owner.test.ts)
 ```
 
 ## Limits and verification
 
-The reader admits eight subscriptions in total, including one per connected Go API
-client. Each has a single-slot channel. Only the raw replay method reads payloads, at
+The optional raw gRPC reader admits eight diagnostic subscriptions in total. Each has a single-slot channel. Only the raw replay method reads payloads, at
 most 128 events or 256 KiB of kind and payload per page, allowing one larger event
 up to 3 MiB. Larger events fail explicitly. Idle followers check for commits every
 25 ms. They release their read transactions before waiting for new rows or network
-capacity. The history method polls at the same interval and can coalesce a burst
-into a single head, regardless of payload size.
+capacity. This diagnostic loop is independent of browser history delivery.
 
 ```sh
 python3 apps/task-watch/tests/contract.py target/debug/palmagent-runtime target/debug/task-watch

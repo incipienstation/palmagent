@@ -222,13 +222,6 @@ fn main() -> Result<()> {
         }
         _ => {}
     }
-    if args.first().is_some_and(|arg| arg == "task-command") {
-        ensure!(
-            args.len() == 2,
-            "Task command requires the product database path"
-        );
-        return composition::task_command::run(std::path::Path::new(&args[1]));
-    }
     if args.first().is_some_and(|arg| arg == "routine-host") {
         ensure!(
             args.len() == 3,

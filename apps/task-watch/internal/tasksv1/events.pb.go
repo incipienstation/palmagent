@@ -201,111 +201,6 @@ func (x *CommittedEvent) GetPayloadJson() []byte {
 	return nil
 }
 
-// The installation owner supplies the project database's device:inode identity.
-type HistoryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TaskId        string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	AfterSeq      int64                  `protobuf:"varint,2,opt,name=after_seq,json=afterSeq,proto3" json:"after_seq,omitempty"`
-	DatabaseId    string                 `protobuf:"bytes,3,opt,name=database_id,json=databaseId,proto3" json:"database_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HistoryRequest) Reset() {
-	*x = HistoryRequest{}
-	mi := &file_palmagent_tasks_v1_events_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HistoryRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HistoryRequest) ProtoMessage() {}
-
-func (x *HistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_palmagent_tasks_v1_events_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HistoryRequest.ProtoReflect.Descriptor instead.
-func (*HistoryRequest) Descriptor() ([]byte, []int) {
-	return file_palmagent_tasks_v1_events_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *HistoryRequest) GetTaskId() string {
-	if x != nil {
-		return x.TaskId
-	}
-	return ""
-}
-
-func (x *HistoryRequest) GetAfterSeq() int64 {
-	if x != nil {
-		return x.AfterSeq
-	}
-	return 0
-}
-
-func (x *HistoryRequest) GetDatabaseId() string {
-	if x != nil {
-		return x.DatabaseId
-	}
-	return ""
-}
-
-type HistoryCursor struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Through       int64                  `protobuf:"varint,1,opt,name=through,proto3" json:"through,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HistoryCursor) Reset() {
-	*x = HistoryCursor{}
-	mi := &file_palmagent_tasks_v1_events_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HistoryCursor) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HistoryCursor) ProtoMessage() {}
-
-func (x *HistoryCursor) ProtoReflect() protoreflect.Message {
-	mi := &file_palmagent_tasks_v1_events_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HistoryCursor.ProtoReflect.Descriptor instead.
-func (*HistoryCursor) Descriptor() ([]byte, []int) {
-	return file_palmagent_tasks_v1_events_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *HistoryCursor) GetThrough() int64 {
-	if x != nil {
-		return x.Through
-	}
-	return 0
-}
-
 var File_palmagent_tasks_v1_events_proto protoreflect.FileDescriptor
 
 const file_palmagent_tasks_v1_events_proto_rawDesc = "" +
@@ -323,18 +218,10 @@ const file_palmagent_tasks_v1_events_proto_rawDesc = "" +
 	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12!\n" +
 	"\ftimestamp_ms\x18\x03 \x01(\x03R\vtimestampMs\x12!\n" +
-	"\fpayload_json\x18\x04 \x01(\fR\vpayloadJson\"g\n" +
-	"\x0eHistoryRequest\x12\x17\n" +
-	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x1b\n" +
-	"\tafter_seq\x18\x02 \x01(\x03R\bafterSeq\x12\x1f\n" +
-	"\vdatabase_id\x18\x03 \x01(\tR\n" +
-	"databaseId\")\n" +
-	"\rHistoryCursor\x12\x18\n" +
-	"\athrough\x18\x01 \x01(\x03R\athrough2\xb6\x01\n" +
+	"\fpayload_json\x18\x04 \x01(\fR\vpayloadJson2]\n" +
 	"\n" +
 	"TaskEvents\x12O\n" +
-	"\tSubscribe\x12 .palmagent.tasks.v1.Subscription\x1a\x1e.palmagent.tasks.v1.EventBatch0\x01\x12W\n" +
-	"\fWatchHistory\x12\".palmagent.tasks.v1.HistoryRequest\x1a!.palmagent.tasks.v1.HistoryCursor0\x01B'Z%palmagent/task-watch/internal/tasksv1b\x06proto3"
+	"\tSubscribe\x12 .palmagent.tasks.v1.Subscription\x1a\x1e.palmagent.tasks.v1.EventBatch0\x01B'Z%palmagent/task-watch/internal/tasksv1b\x06proto3"
 
 var (
 	file_palmagent_tasks_v1_events_proto_rawDescOnce sync.Once
@@ -348,22 +235,18 @@ func file_palmagent_tasks_v1_events_proto_rawDescGZIP() []byte {
 	return file_palmagent_tasks_v1_events_proto_rawDescData
 }
 
-var file_palmagent_tasks_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_palmagent_tasks_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_palmagent_tasks_v1_events_proto_goTypes = []any{
 	(*Subscription)(nil),   // 0: palmagent.tasks.v1.Subscription
 	(*EventBatch)(nil),     // 1: palmagent.tasks.v1.EventBatch
 	(*CommittedEvent)(nil), // 2: palmagent.tasks.v1.CommittedEvent
-	(*HistoryRequest)(nil), // 3: palmagent.tasks.v1.HistoryRequest
-	(*HistoryCursor)(nil),  // 4: palmagent.tasks.v1.HistoryCursor
 }
 var file_palmagent_tasks_v1_events_proto_depIdxs = []int32{
 	2, // 0: palmagent.tasks.v1.EventBatch.events:type_name -> palmagent.tasks.v1.CommittedEvent
 	0, // 1: palmagent.tasks.v1.TaskEvents.Subscribe:input_type -> palmagent.tasks.v1.Subscription
-	3, // 2: palmagent.tasks.v1.TaskEvents.WatchHistory:input_type -> palmagent.tasks.v1.HistoryRequest
-	1, // 3: palmagent.tasks.v1.TaskEvents.Subscribe:output_type -> palmagent.tasks.v1.EventBatch
-	4, // 4: palmagent.tasks.v1.TaskEvents.WatchHistory:output_type -> palmagent.tasks.v1.HistoryCursor
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
+	1, // 2: palmagent.tasks.v1.TaskEvents.Subscribe:output_type -> palmagent.tasks.v1.EventBatch
+	2, // [2:3] is the sub-list for method output_type
+	1, // [1:2] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -380,7 +263,7 @@ func file_palmagent_tasks_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_palmagent_tasks_v1_events_proto_rawDesc), len(file_palmagent_tasks_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

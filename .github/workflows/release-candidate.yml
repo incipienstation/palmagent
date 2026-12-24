@@ -137,6 +137,11 @@ jobs:
           node-version-file: tooling/.nvmrc
           cache: pnpm
           cache-dependency-path: source/pnpm-lock.yaml
+      - uses: actions/setup-go@v6
+        if: startsWith(matrix.lane, 'server') && hashFiles('source/apps/task-watch/go.mod') != ''
+        with:
+          go-version-file: source/apps/task-watch/go.mod
+          cache-dependency-path: source/apps/task-watch/go.sum
       - name: Install source dependencies
         working-directory: source
         run: pnpm install --frozen-lockfile
@@ -150,6 +155,12 @@ jobs:
         working-directory: source
         # Notification permission tests in browser shards require full Chromium.
         run: pnpm --filter @palmagent/web exec playwright install --with-deps ${{ matrix.lane == 'sw' && '--only-shell' || '' }} chromium
+      - name: Build the Task owner for native contracts
+        if: startsWith(matrix.lane, 'server') && hashFiles('source/apps/task-watch/cmd/palmagent-api/main.go') != ''
+        working-directory: source/apps/task-watch
+        run: |
+          CGO_ENABLED=0 go build -mod=readonly -o "$RUNNER_TEMP/palmagent-api" ./cmd/palmagent-api
+          echo "PALMAGENT_TEST_TASK_API=$RUNNER_TEMP/palmagent-api" >> "$GITHUB_ENV"
       - name: Verify exact source lane
         run: node tooling/scripts/verify-candidate.mjs source lane '${{ matrix.lane }}'
 
@@ -224,6 +235,11 @@ jobs:
           shared-key: native-${{ matrix.runner }}-${{ hashFiles('scripts/build-daemon.mjs', 'scripts/lib/native-toolchain.mjs', 'rust-toolchain.toml') }}
           cache-bin: false
           lookup-only: true
+      - uses: actions/setup-go@v6
+        if: hashFiles('apps/task-watch/go.mod') != ''
+        with:
+          go-version-file: apps/task-watch/go.mod
+          cache-dependency-path: apps/task-watch/go.sum
       - name: Build native binaries and the portable runtime on the glibc baseline
         env:
           PALMAGENT_NATIVE_PLATFORM: linux-${{ matrix.arch }}
@@ -297,6 +313,11 @@ jobs:
           node-version-file: tooling/.nvmrc
           cache: pnpm
           cache-dependency-path: source/pnpm-lock.yaml
+      - uses: actions/setup-go@v6
+        if: needs.prepare.outputs.reuse != 'true' && needs.prepare.outputs.distributed != 'true' && hashFiles('source/apps/task-watch/go.mod') != ''
+        with:
+          go-version-file: source/apps/task-watch/go.mod
+          cache-dependency-path: source/apps/task-watch/go.sum
       - name: Install candidate dependencies
         if: needs.prepare.outputs.reuse != 'true'
         working-directory: source

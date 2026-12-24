@@ -56,7 +56,9 @@ try {
     const bytes = readFileSync(join(installed, "daemon", platform, "palmagentd"));
     assert.equal(createHash("sha256").update(bytes).digest("hex"), daemonManifest.artifacts[platform]);
     const application = readFileSync(join(installed, "daemon", platform, "palmagent-runtime"));
+    const api = readFileSync(join(installed, "daemon", platform, "palmagent-api"));
     assert.equal(createHash("sha256").update(application).digest("hex"), daemonManifest.applicationArtifacts[platform]);
+    assert.equal(createHash("sha256").update(api).digest("hex"), daemonManifest.apiArtifacts[platform]);
   }
   const daemon = join(installed, "daemon", `${process.platform}-${process.arch}`, "palmagentd");
   assert.deepEqual(JSON.parse(execFileSync(daemon, ["version"], { env, encoding: "utf8" })),

@@ -1,7 +1,7 @@
 # Task owner and web view
 
 The TypeScript API process holds the coordinator lock and keeps its SQLite connection, service
-caches, authentication and public endpoints. On daemon installations, the [Rust Tasks worker](RUST-MIGRATION.md#tasks-ownership)
+caches, authentication and public endpoints. On daemon installations, the [Go Tasks worker](RUST-MIGRATION.md#tasks-ownership)
 shares that lock and owns durable Task state, message receipts, queue advancement and recovery.
 Source and legacy configurations use the local TypeScript implementation.
 A separate child process serves PWA files. Restarting or losing that child leaves accepted

@@ -16,7 +16,7 @@ const regularFile = path => {
 export function importNativeArtifacts(input, output, { version, sourceCommit, platforms = supported }) {
   assert(platforms.length > 0 && new Set(platforms).size === platforms.length
     && platforms.every(platform => supported.includes(platform)), 'Unsupported native platforms');
-  const manifest = { ...contracts, version, sourceCommit, artifacts: {}, applicationArtifacts: {} };
+  const manifest = { ...contracts, version, sourceCommit, artifacts: {}, applicationArtifacts: {}, apiArtifacts: {} };
   const files = [];
   for (const platform of platforms) {
     const directory = join(input, `native-${platform}`);
@@ -24,7 +24,7 @@ export function importNativeArtifacts(input, output, { version, sourceCommit, pl
     const candidate = JSON.parse(regularFile(join(directory, 'manifest.json')));
     assert(candidate.version === version && candidate.sourceCommit === sourceCommit, 'Native artifact source identity mismatch');
     for (const [key, expected] of Object.entries(contracts)) assert(candidate[key] === expected, 'Native artifact contract mismatch');
-    for (const [name, field] of [['palmagentd', 'artifacts'], ['palmagent-runtime', 'applicationArtifacts']]) {
+    for (const [name, field] of [['palmagentd', 'artifacts'], ['palmagent-runtime', 'applicationArtifacts'], ['palmagent-api', 'apiArtifacts']]) {
       assert.deepEqual(Object.keys(candidate[field] ?? {}), [platform], 'Native artifact platform mismatch');
       const content = regularFile(join(directory, platform, name));
       const hash = createHash('sha256').update(content).digest('hex');

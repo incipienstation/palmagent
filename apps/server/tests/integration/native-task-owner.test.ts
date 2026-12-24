@@ -1,8 +1,9 @@
+import { goAuth } from "../../src/modules/auth/adapters/outbound/go-auth.js";
+import { taskApiBinary } from "../support/task-api.js";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { Db } from "../../src/composition/database.js";
 import { createAttachmentStorage } from "../../src/composition/attachments.js";
@@ -13,7 +14,7 @@ import { NodeIdentifierGenerator } from "../../src/platform/process/id-generator
 
 test("native queue commits before dispatch, rolls back with completion and preserves uncertain delivery across owner replacement", async t => {
   const root = mkdtempSync(join(tmpdir(), "palmagent-task-owner-"));
-  const path = join(root, "database.sqlite"), binary = fileURLToPath(new URL("../../../../target/debug/palmagent-runtime", import.meta.url));
+  const path = join(root, "database.sqlite"), binary = taskApiBinary(root);
   const lease = acquireRuntimeLock(root);
   const db = new Db(path);
   const retainedReader = new Db(path);
@@ -27,6 +28,30 @@ test("native queue commits before dispatch, rolls back with completion and prese
   assert.equal(retainedReader.getRepo(space.id), undefined);
   assert.throws(() => db.setRepoBaseRef(space.id, "develop"), /recovery has not committed/);
   assert.deepEqual(native.recover([], () => assert.fail("unexpected attachment"), 1), { reattached: [], recovered: [] });
+  const auth = goAuth(body => native.requestAuth(body), work => native.transaction(work));
+  const now = Date.now();
+  const credential = { credentialId: "id", publicKey: "fixture", transports: ["internal"], counter: 0, createdAt: now, lastUsedAt: null, label: null };
+  auth.transaction(() => {
+    auth.insertCredential(credential);
+    auth.createSession("fixture", now, now + 60_000);
+    auth.createEnrollToken("enroll", now + 60_000, "fixture");
+    auth.save("pending", { clientId: "id", clientSecret: "fixture", bindingKey: "key", owner: null, expiresAt: now + 60_000 });
+  });
+  assert.deepEqual(auth.getCredential("id"), credential);
+  assert.deepEqual(auth.listCredentials(), db.auth.listCredentials());
+  assert.deepEqual(auth.read("pending"), db.gitHubBindings.read("pending"));
+  assert.equal(auth.checkSession!("fixture", 60_000, "browser"), true);
+  assert.deepEqual(auth.listSessions(now, now - 60_000), db.auth.listSessions(now, now - 60_000));
+  const epoch = auth.authEpoch();
+  assert.throws(() => auth.transaction(() => { auth.revokeSessions(); throw new Error("cancel"); }), /cancel/);
+  assert.equal(auth.authEpoch(), epoch);
+  assert.equal(auth.getEnrollToken("enroll", now)?.sessionToken, "fixture");
+  auth.revokeSessions();
+  assert.equal(auth.authEpoch(), epoch + 1);
+  assert.equal(auth.getEnrollToken("enroll", now), undefined);
+  assert.equal(auth.read("pending"), undefined);
+  assert.equal(auth.checkSession!("fixture", 60_000), false);
+  assert.equal(auth.deleteCredential("id"), true);
   assert.equal(db.registerRepo(space), null);
   db.setRepoBaseRef(space.id, "develop");
   assert.deepEqual(retainedReader.getRepo(space.id), { ...space, defaultBaseRef: "develop" });

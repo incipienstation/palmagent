@@ -28,7 +28,10 @@ export function authenticate({ auth, config }: HttpRuntime & { auth: SessionAcce
     }
     await next();
     if (auth.enabled && c.res.body && c.res.headers.get("content-type")?.startsWith("text/event-stream")) {
-      c.res = guardSessionStream(c.res, () => auth.sessionValid(token));
+      c.res = guardSessionStream(c.res, () => {
+        try { return auth.sessionValid(token); }
+        catch { return false; } // A disconnected owner cannot authorize further frames.
+      });
     }
   };
 }

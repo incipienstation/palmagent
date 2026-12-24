@@ -1,7 +1,5 @@
 pub mod read_http;
 pub mod standalone_update;
-pub mod task_command;
-pub mod task_owner;
 #[cfg(feature = "task-stream")]
 pub mod task_stream;
 use crate::modules::routines::{

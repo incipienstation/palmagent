@@ -25,7 +25,6 @@ pub enum Failure {
 }
 
 pub trait Repository: Send {
-    fn head(&mut self, task: &str) -> Result<i64, Failure>;
     fn read(&mut self, task: &str, after: i64, fence: Option<i64>) -> Result<Page, Failure>;
 }
 

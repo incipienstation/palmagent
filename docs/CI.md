@@ -21,7 +21,7 @@ gated by the required `validate` job:
 - **Verification lanes:** `tooling` (`typecheck` and `pkg:check`), `server` (`native` and `node`
   lanes), and `web` (four Playwright shards plus an independent `sw` runner) run concurrently after
   `scope`.
-- **Native and packaging lanes:** `native` builds Linux `x64` and `arm64` Rust binaries once per
+- **Native and packaging lanes:** `native` builds Linux `x64` and `arm64` Rust and Go binaries once per
   run on Ubuntu 22.04 and shares them with `package` (packed npm/CLI/systemd acceptance on Ubuntu
   24.04) and `standalone` (`x64`/`arm64` portable archive checks).
 - **Final gate (`validate`):** [`scripts/ci-results.mjs`](../scripts/ci-results.mjs) enforces that

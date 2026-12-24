@@ -45,6 +45,7 @@ export function historyStream(directory: string, dbPath: string): WatchHistory {
     const updates = cursors(response, after);
     // The gateway takes a fresh snapshot after readiness, covering this first head.
     await updates.next();
+    response.setTimeout(0); // Idle streams wait for a commit or a peer disconnect.
     return updates;
   };
 }

@@ -17,9 +17,12 @@ import { createTaskService } from "../../src/composition/task-service.js";
 import { webauthn } from "../../src/modules/auth/adapters/outbound/webauthn.js";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
-import { once } from "node:events";
+import { acquireRuntimeLock } from "../../src/platform/filesystem/update-lock.js";
+import { NativeRetainedTurns } from "../../src/modules/tasks/adapters/outbound/native-retained-turns.js";
+import { NativeTaskTranscript } from "../../src/modules/tasks/adapters/outbound/native-task-transcript.js";
+import { goAuth } from "../../src/modules/auth/adapters/outbound/go-auth.js";
 import { historyStream } from "../../src/modules/tasks/adapters/outbound/history-stream.js";
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
@@ -66,13 +69,19 @@ import { MESSAGE_PROTOCOL_HEADER, MESSAGE_PROTOCOL_VERSION } from "@palmagent/sh
 function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<HttpDependencies, "updates" | "build" | "modelCatalog" | "agentInstallations" | "telemetry">> & { withPinky?: boolean; withHistory?: boolean } = {}, backend: RunnerBackend = new InProcessBackend(), usageReader?: TaskUsageReader, activityReader?: TaskActivityReader, transcriptReader?: TaskTranscriptReader) {
   const dir = mkdtempSync(join(tmpdir(), "palmagent-http-"));
   const db = new Db(join(dir, "state/palmagent.db"));
+  const lease = extra.withHistory ? acquireRuntimeLock(join(dir, "state")) : undefined;
+  const native = lease ? new NativeRetainedTurns(process.env.PALMAGENT_TEST_TASK_API!, db.path, lease.fd, undefined, dir) : undefined;
+  const authStore = native ? goAuth(body => native.requestAuth(body), work => native.transaction(work)) : db.auth;
+  if (native) {
+    transcriptReader = new NativeTaskTranscript({ taskApiDir: dir });
+  }
   const hub = new Hub();
   const push = new PushService(db, join(dir, "vapid.json"), undefined);
   const service = createTaskService(db, hub, new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db),
     new LocalRepositoryPaths(), new LocalNativeSessionAdapter(db.path), new NodeIdentifierGenerator(),
-    push, undefined, undefined, taskPreviews, undefined, undefined, new VoiceSessions(), new SkillDiscovery(), new AccountLimitReader(async agent => agent === "claude" ? { rate_limits_available: false } : { rateLimits: {} }), usageReader, activityReader, transcriptReader);
+    push, undefined, undefined, taskPreviews, undefined, undefined, new VoiceSessions(), new SkillDiscovery(), new AccountLimitReader(async agent => agent === "claude" ? { rate_limits_available: false } : { rateLimits: {} }), usageReader, activityReader, transcriptReader, native);
   const settings = { ...config, authEnabled, rpId: "localhost", authOrigin: authEnabled ? "https://localhost" : "", repoRoots: [dir], staticDir: join(dir, "web") };
-  const auth = new AuthService(db.auth, settings, webauthn);
+  const auth = new AuthService(authStore, settings, webauthn);
   const shutdown = new AbortController();
   const repoSettings = createSpaceSettings(join(dir, "state"), settings.repoRoots);
   const modelCatalog = extra.modelCatalog ?? { get: async (agent: AgentKind) => defaultModelCatalog(agent) };
@@ -91,6 +100,7 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
     return request(input, { ...init, headers }, env);
   };
   const cleanup: Array<() => Promise<void>> = [];
+  if (native) cleanup.push(async () => { await native.close(); lease!(); });
   t.after(async () => {
     shutdown.abort();
     try { for (const dispose of cleanup.reverse()) await dispose(); }
@@ -100,7 +110,7 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
     server.closeAllConnections();
     if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  return { dir, db, hub, push, service, pinky, auth, settings, repoSettings, shutdown, modelCatalog, app, closeListener, cleanup };
+  return { dir, db, native, authStore, hub, push, service, pinky, auth, settings, repoSettings, shutdown, modelCatalog, app, closeListener, cleanup };
 }
 
 test("side chat routes require auth, validate input, and resolve provider identity from the task", async t => {
@@ -785,25 +795,14 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   const open = () => f.app.request(path, { headers });
   f.db.insertRepo({ id: "r", name: "fixture", path: f.dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
   f.db.insertTask({ taskId: "t", repoId: "r", agent: "codex", prompt: "Question", permission: "read-only", status: "idle", interrupted: false, createdAt: 1, updatedAt: 1, lastActivityAt: 1 });
+  f.db.selectTaskOwner(f.native!);
   await f.service.init();
   assert.equal((await f.app.request(path)).status, 401);
-  assert.equal((await open()).status, 503, "a missing socket must not silently select local delivery");
+
   const snapshots = await f.app.request(path + "&snapshots=1", { headers });
   assert.equal(snapshots.status, 200);
   await snapshots.body!.cancel();
 
-  const start = async (command: string, args: string[], socket: string) => {
-    const child = spawn(command, args, { stdio: "inherit" });
-    const exited = once(child, "exit");
-    f.cleanup.push(async () => { child.kill(); await exited; });
-    for (let i = 0; i < 200 && child.exitCode === null; i++) {
-      if (existsSync(join(f.dir, socket))) return child;
-      await new Promise(resolve => setTimeout(resolve, 20));
-    }
-    assert.fail("Task stream listener failed to start");
-  };
-  await start(process.env.PALMAGENT_TEST_TASK_READER!, ["task-stream", f.db.path, f.dir], "tasks.sock");
-  const api = await start(process.env.PALMAGENT_TEST_TASK_API!, ["-dir", f.dir], "api.sock");
   const otherPath = join(f.dir, "other.db");
   writeFileSync(otherPath, "");
   const other = historyStream(f.dir, otherPath);
@@ -813,9 +812,12 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   const reader = response.body!.getReader();
   const decode = new TextDecoder();
   assert.match(decode.decode((await reader.read()).value), /"historyThrough":0/);
-  // No Hub publication. Only the private reader can observe these commits.
+  // No TS Hub publication. Only outer commits may advance the private stream.
+  const append = (text: string, ts: number) => f.db.appendAgentEvents("t", [{ taskId: "t", agent: "codex",
+    kind: "assistant_text", payload: { text, messageId: "answer", phase: "final" }, ts }]);
+  assert.throws(() => f.native!.transaction(() => { append("rolled back", 1); throw new Error("rollback"); }), /rollback/);
   for (let i = 1; i <= 64; i++) {
-    f.db.insertEvent("t", "assistant_text", { text: "private token", messageId: "answer", phase: "final" }, i);
+    append("private token", i);
   }
   let through = 0;
   while (through < 64) {
@@ -841,7 +843,7 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   assert.match(decode.decode((await resumed.read()).value), /"historyThrough":64/);
   await resumed.read(); // Initial limits revalidation.
   await f.app.request("/api/auth/logout", { method: "POST", headers });
-  f.db.insertEvent("t", "assistant_text", { text: "revoked" }, 65);
+  append("revoked", 65);
   assert.equal((await resumed.read()).done, true);
   f.db.createSession("owner", Date.now(), Date.now() + 60_000);
   const liveResponse = await open();
@@ -849,7 +851,7 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   const live = liveResponse.body!.getReader();
   await live.read();
   await live.read();
-  api.kill();
+  await f.native!.close();
   assert.equal((await live.read()).done, true, "Go shutdown closes the browser stream for recovery");
 });
 
