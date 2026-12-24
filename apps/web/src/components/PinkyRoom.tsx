@@ -59,7 +59,8 @@ export function PinkyRoomMenu({ task, controls, trigger, settings, description, 
   return <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild><IconButton ref={trigger} aria-label={ko ? "Pinky 메뉴" : "Pinky menu"}><Ellipsis /></IconButton></DropdownMenuTrigger>
-      <DropdownMenuContent onCloseAutoFocus={event => { if (panel) event.preventDefault(); }}>
+      {/* A closing menu can reclaim focus from a sheet or its trigger during a quick reopen. */}
+      {!panel && <DropdownMenuContent>
         {task && <DropdownMenuItem onSelect={() => setPanel("search")}><Search />{ko ? "메시지 검색" : "Search messages"}</DropdownMenuItem>}
         {task && <DropdownMenuItem onSelect={() => setPanel("reminders")}><Bell />{ko ? "리마인더" : "Reminders"}</DropdownMenuItem>}
         {task && isPinkyHome(task.taskId) && <DropdownMenuItem onSelect={() => setPanel("memory")}><BookMarked />{ko ? "기억" : "Memory"}</DropdownMenuItem>}
@@ -72,7 +73,7 @@ export function PinkyRoomMenu({ task, controls, trigger, settings, description, 
             </span>
           </DropdownMenuItem>
         </>}
-      </DropdownMenuContent>
+      </DropdownMenuContent>}
     </DropdownMenu>
     {task && panel === "memory" && <PinkyMemorySheet trigger={trigger} onClose={close} />}
     {task && panel === "search" && <PinkyMessageSearch room={task.taskId} trigger={trigger} onClose={close} onReply={onReply} />}
