@@ -1,9 +1,10 @@
 # 0018. Stream committed project Task events over a private socket
 
 - Date: 2026-12-24
-- Status: Proposed
-- Implementation: Partial
-- Review question: Should the opt-in Rust reader and Go subscriber establish the first internal gRPC contract for committed project Task events?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1153](https://github.com/incipienstation/palmagent/pull/1153) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/49f7754361e1858758d3f296c576d7bffb1b0b94)
+- Implementation review: [The optional reader binds the Task event service to an owner-only Unix socket in a private directory.](https://github.com/incipienstation/palmagent/blob/49f7754361e1858758d3f296c576d7bffb1b0b94/apps/palmagent-runtime/src/composition/task_stream.rs#L17-L44)
 
 ## Question and constraints
 
@@ -36,8 +37,8 @@ The subscription exposes sensitive event content to the installation owner.
 
 ## Follow-up
 
-Keep the reader opt-in while measuring live latency, idle polling, replay throughput
-and build costs. Decide separately whether to use it in the API or to move any
+Adoption covers only the opt-in reader and Go subscriber. Measure live latency,
+idle polling, replay throughput and build costs. Decide separately whether to use it in the API or to move any
 provider writes. Stop the reader to roll back. No schema conversion is needed.
 
 ## References
