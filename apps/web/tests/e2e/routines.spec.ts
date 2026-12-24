@@ -3,6 +3,26 @@ import { routines } from "../fixtures.mjs";
 import { test, expect } from "@playwright/test";
 import { assertViewportLocked } from "./_helpers";
 
+test("desktop opens one history, remembers the selection and keeps the full list reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await page.goto("/#/routines");
+  const rows = page.getByRole("button", { name: /^Details and history for / });
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Collapse navigation" }).click();
+  await expect(rows).toHaveCount(1);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const second = routines[1].title!;
+  await page.getByRole("button", { name: second, exact: true }).click();
+  await expect(rows).toContainText(second);
+  await page.getByRole("button", { name: "Tasks", exact: true }).click();
+  await page.getByRole("button", { name: "Routines", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(second);
+  await page.getByRole("button", { name: "All routines", exact: true }).click();
+  await expect(rows).toHaveCount(routines.length);
+});
+
 test.describe("routines", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/#/routines");

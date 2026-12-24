@@ -131,8 +131,8 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, error, savin
       <li className="@container/routine">
         <div className="flex flex-wrap items-center justify-end gap-x-1 @max-[18rem]/routine:pb-1">
           <DisclosureTrigger asChild>
-            <SettingsAction icon={r.kind === "script" ? Terminal : CalendarClock}
-              className="min-h-16 min-w-0 flex-1 gap-2 @max-[18rem]/routine:basis-full"
+            <SettingsAction icon={r.kind === "script" ? Terminal : undefined}
+              className="min-h-14 min-w-0 flex-1 gap-2 @max-[18rem]/routine:basis-full"
               id={`routine-row-${r.id}`} aria-describedby={`schedule-${r.id}`} aria-label={`Details and history for ${name}`}>
               <span className="line-clamp-2 wrap-anywhere">{title}</span>
               <span id={`schedule-${r.id}`} className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
@@ -170,7 +170,7 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, error, savin
           destructive disabled={busy || saving} onConfirm={onDelete} />}
         <ActionFeedback pending={saving || busy} error={error} />
         {(saving || stale || action === "run" || action === "stop") && (
-          <p role="status" className="px-8 pb-2 text-xs text-muted-foreground">
+          <p role="status" className="pb-2 text-xs text-muted-foreground">
             {stale ? "Refresh to check schedule" : <Pending>{saving ? "Saving schedule…" : action === "run" ? "Requesting run…" : "Stopping script…"}</Pending>}
           </p>
         )}
@@ -198,7 +198,9 @@ export function RoutineHistory({ history, historyLoading, historyError, loadHist
       retry={{ busy: historyLoading, onRetry: () => void loadHistory(), label: "Retry history", pendingLabel: "Loading history…" }}
       empty={history && <Status>No runs yet.</Status>} />
     {history?.map(run => {
-      const status = run.status === "skipped" && routineRunReason(run) === "missed_while_down" ? "Skipped (server was down)" : RUN_LABEL[run.status];
+      const missed = run.status === "skipped" && routineRunReason(run) === "missed_while_down";
+      const status = missed ? "Skipped (server was down)" : RUN_LABEL[run.status];
+      const note = missed && run.note === "missed while the server was down" ? undefined : run.note;
       const time = fmtTime(run.firedAt);
       const taskId = run.taskId;
       return <div key={run.id} className="min-w-0 border-t border-border py-1">
@@ -210,7 +212,7 @@ export function RoutineHistory({ history, historyLoading, historyError, loadHist
             <time className="text-sm text-muted-foreground" dateTime={new Date(run.firedAt).toISOString()}>{time}</time>
           </span>
         </SettingsField>}
-        {run.note && <p className="break-words text-xs text-muted-foreground">{run.note}</p>}
+        {note && <p className="wrap-anywhere text-xs text-muted-foreground">{note}</p>}
         {run.exitCode !== undefined && <p className="text-xs text-muted-foreground">Exit code: {run.exitCode}</p>}
         {run.worktreePath && <p className="break-all text-xs text-muted-foreground">Files: {run.worktreePath}</p>}
         {run.output && <ScrollArea className="max-h-64 rounded-md bg-muted" viewportProps={{ tabIndex: 0, "aria-label": "Run output" }}><pre className="whitespace-pre-wrap break-words p-2 text-xs">{run.output}</pre></ScrollArea>}

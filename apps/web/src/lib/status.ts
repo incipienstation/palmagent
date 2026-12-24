@@ -12,60 +12,39 @@ export const statusTone = {
   archived: "text-status-archived",
 } satisfies Record<TaskStatus, string>;
 
-// Single source of truth for human-readable task-status copy. The raw TaskStatus
-// enum (awaiting_input, idle, …) is an internal contract and must NEVER reach the
-// UI. The inbox badges (chips), the inbox section headers, and the task-detail
-// badge all read from here so the three never drift.
+// This order is shared by status groups and the filter. Keep the saved keys
+// independent of the labels, including resumable turns that were interrupted.
+export const statusLabels = {
+  awaiting_input: "Needs input",
+  awaiting_approval: "Needs approval",
+  running: "Working",
+  queued: "Queued",
+  local: "Local shell",
+  returning: "Live preview",
+  reconnecting: "Reconnecting",
+  sync_issue: "Sync issue",
+  failed: "Failed",
+  stopped: "Stopped",
+  idle: "Done",
+  cancelled: "Cancelled",
+  archived: "Archived",
+} satisfies Record<TaskStatus, string> & Record<string, string>;
 
-// Short badge label — sits in a tinted pill next to a task title.
-//   idle is the "turn finished, your move" state; idle + interrupted means the
-//   turn was stopped/recovered (resumable), surfaced as the word "Stopped".
-export function statusLabel(status: TaskStatus, interrupted?: boolean, control?: SessionControl): string {
-  if (control?.owner === "shared" && control.connection !== "connected") return "Reconnecting";
-  if (control && (control.owner === "local" || control.owner === "returning")) {
-    if (control.error) return "Sync issue";
-    return control.owner === "returning" ? "Live preview" : "Local shell";
-  }
-  switch (status) {
-    case "awaiting_input":
-      return "Needs input";
-    case "awaiting_approval":
-      return "Needs approval";
-    case "running":
-      return "Working";
-    case "queued":
-      return "Queued";
-    case "idle":
-      return interrupted ? "Stopped" : "Done";
-    case "failed":
-      return "Failed";
-    case "cancelled":
-      return "Cancelled";
-    case "archived":
-      return "Archived";
-  }
+export type DisplayStatus = keyof typeof statusLabels;
+export const statusOrder = Object.keys(statusLabels) as DisplayStatus[];
+
+export function isTaskStatus(key: DisplayStatus) {
+  return key !== "local" && key !== "returning" && key !== "reconnecting" && key !== "sync_issue";
 }
 
-// Inbox section header — a calmer, fuller phrasing than the badge.
-export function statusSection(status: TaskStatus | "local"): string {
-  switch (status) {
-    case "local":
-      return "Local sessions";
-    case "awaiting_input":
-      return "Needs your answer";
-    case "awaiting_approval":
-      return "Needs your approval";
-    case "running":
-      return "Working now";
-    case "queued":
-      return "Up next";
-    case "idle":
-      return "Done";
-    case "failed":
-      return "Failed";
-    case "cancelled":
-      return "Cancelled";
-    case "archived":
-      return "Archived";
-  }
+export function displayStatus({ status, interrupted, sessionControl: control }: {
+  status: TaskStatus; interrupted?: boolean; sessionControl?: SessionControl;
+}): DisplayStatus {
+  if (control?.owner === "shared" && control.connection !== "connected") return "reconnecting";
+  if (control?.owner === "local" || control?.owner === "returning") return control.error ? "sync_issue" : control.owner;
+  return status === "idle" && interrupted ? "stopped" : status;
+}
+
+export function statusLabel(status: TaskStatus, interrupted?: boolean, sessionControl?: SessionControl): string {
+  return statusLabels[displayStatus({ status, interrupted, sessionControl })];
 }

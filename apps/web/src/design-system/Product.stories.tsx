@@ -4,10 +4,11 @@ import { RoutineRow as Row, RoutineHistory, RoutineSchedule, scheduleLabel } fro
 import { Button } from "@/components/ui/button";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { useDesktop } from "@/hooks/useDesktop";
 import { Folder } from "lucide-react";
-import type { Repo, Routine as RoutineModel, RoutinePreset, RoutineRun, TaskStatus } from "@palmagent/shared";
+import type { Repo, Routine as RoutineModel, RoutinePreset, RoutineRun } from "@palmagent/shared";
 import { AgentTag, RepoChip, StatusBadge } from "../components/chips";
-import { ComposerExample, DockExample, MessageExample, PinkyThread, PreviewComposer, SessionEntryExample, TaskRowExample } from "./ProductExamples";
+import { ComposerExample, DockExample, MessageExample, PinkyThread, PreviewComposer, SessionEntryExample, TaskRowExample, TaskStatusChoice, type ExampleStatus } from "./ProductExamples";
 import { SettingsCard, SettingsSelectRow } from "../components/SettingsLayout";
 import { SpaceRow as WorkspaceRow } from "@/design-system/product/SpaceRow";
 import { spaceQualifier } from "../space-context";
@@ -25,16 +26,16 @@ const spaces = new Map<string, Repo>(["design", "research"].map(id => [id, {
 }]));
 
 function TaskExample() {
-  const [status, setStatus] = useState<TaskStatus>("running");
+  const [status, setStatus] = useState<ExampleStatus>("running");
   const [isolated, setIsolated] = useState(true);
   return <Example title="Task" usage="Show the project above the title. Pair a colored status indicator with its text label."
-    controls={<><Choice label="Status" options={["queued", "running", "awaiting_input", "awaiting_approval", "idle", "failed", "cancelled"]} value={status} change={setStatus} />
+    controls={<><TaskStatusChoice value={status} change={setStatus} />
       <Flag label="Isolated workspace" value={isolated} change={setIsolated} /></>}
     code={'<RepoChip repo={repo} isolated={isolated} />\n<StatusBadge status={task.status} />'}
     properties={{ repo: "The task’s project.", isolated: "Show the worktree indicator.", status: "Use the task state to resolve both the label and tone." }}>
     <RepoChip repo={spaces.get("design")} isolated={isolated} />
     <Text variant="title">Review the search experience</Text>
-    <Inline wrap className="justify-between"><StatusBadge status={status} /><AgentTag agent="codex" /></Inline>
+    <Inline wrap className="justify-between"><StatusBadge status={status === "stopped" ? "idle" : status} interrupted={status === "stopped"} /><AgentTag agent="codex" /></Inline>
   </Example>;
 }
 
@@ -92,27 +93,37 @@ function RoutineExample() {
 }
 
 function RoutineRowExample() {
-  const [expanded, expand] = useState(false);
+  const desktop = useDesktop();
+  const [expanded, expand] = useState(desktop);
+  const [script, chooseScript] = useState(false);
   const [enabled, toggle] = useState(true);
   const [removed, remove] = useState(false);
   const [stale, setStale] = useState(false);
   const [error, fail] = useState(false);
-  const [history, update] = useState<RoutineRun[]>(() => [{ id: 1, routineId: "review", firedAt: Date.now(), status: "succeeded" }]);
+  const [history, update] = useState<RoutineRun[]>(() => [
+    { id: 2, routineId: "review", firedAt: Date.now(), status: "fired" },
+    { id: 1, routineId: "review", firedAt: Date.now() - 86400000, status: "skipped", note: "missed while the server was down" },
+  ]);
+  const switchKind = (value: boolean) => {
+    chooseScript(value);
+    update(rows => rows.map(row => row.status === "skipped" ? row : { ...row, status: value ? "succeeded" : "fired" }));
+  };
   const record = (status: RoutineRun["status"]) => {
     update(previous => [{ id: previous.length + 1, routineId: "review", firedAt: Date.now(), status }, ...previous]);
     expand(true);
   };
-  const routine: RoutineModel = { id: "review", agent: "codex", repoId: "design", title: "Check navigation",
-    kind: "script", script: { command: "pnpm test", timeoutSeconds: 300 }, preset: "daily", schedule: "0 9 * * *",
-    prompt: "", permission: "default", enabled, createdAt: history[history.length - 1].firedAt,
+  const routine: RoutineModel = { id: "review", agent: "codex", repoId: "design", title: "모바일과 데스크톱의 작업 전환 동작 확인",
+    ...(script ? { kind: "script" as const, script: { command: "pnpm test", timeoutSeconds: 300 }, prompt: "" }
+      : { prompt: "Check recent changes to the task list and report any regressions." }),
+    preset: "daily", schedule: "0 9 * * *", permission: "default", enabled, createdAt: history[history.length - 1].firedAt,
     updatedAt: history[0].firedAt, lastRunAt: history[0].firedAt };
   return <Example title="Routine row" usage="Open the schedule and inspect recent runs. Actions only affect this sample."
-    controls={<><Flag label="Stale schedule" value={stale} change={setStale} /><Flag label="History error" value={error} change={value => { fail(value); expand(true); }} /></>}
+    controls={<><Flag label="Script" value={script} change={switchKind} /><Flag label="Stale schedule" value={stale} change={setStale} /><Flag label="History error" value={error} change={value => { fail(value); expand(true); }} /></>}
     code={'<RoutineRow {...actions} r={routine} expanded={open} onExpand={expand}>\n  <RoutineHistory {...history} />\n</RoutineRow>'}
     properties={{ expanded: "Open history on demand.", stale: "Wait for fresh schedule data before running.", saving: "Keep the pending state local to the row." }}>
     {removed ? <Button variant="outline" onClick={() => remove(false)}>Restore sample</Button> :
       <SettingsCard><ul><Row r={routine} expanded={expanded} onExpand={expand} saving={false} stale={stale}
-        onRun={() => record("running")} onStop={() => record("interrupted")} onDelete={() => remove(true)} onToggle={() => toggle(!enabled)}>
+        onRun={() => record(script ? "running" : "manual")} onStop={() => record("interrupted")} onDelete={() => remove(true)} onToggle={() => toggle(!enabled)}>
         <RoutineHistory history={history} historyError={error ? "Connection lost." : ""} historyLoading={false}
           loadHistory={() => fail(false)} onOpen={() => expand(true)} />
       </Row></ul></SettingsCard>}

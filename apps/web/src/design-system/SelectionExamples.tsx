@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { statusLabels } from "@/lib/status";
 import { Folder, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Example, Flag, Choice } from "./Example";
@@ -92,9 +93,9 @@ export function SearchPickerExample() {
 }
 
 const tasks = [
-  { name: "Review navigation", status: "Running", space: "Mobile" },
-  { name: "Check forms", status: "Idle", space: "Web" },
-  { name: "Update search", status: "Idle", space: "Mobile" },
+  { name: "Review navigation", status: statusLabels.running, space: "Mobile" },
+  { name: "Check forms", status: statusLabels.idle, space: "Web" },
+  { name: "Update search", status: statusLabels.idle, space: "Mobile" },
 ];
 
 function FilteredList({ initialQuery = "", initialStatus = "All" }) {
@@ -113,7 +114,7 @@ function FilteredList({ initialQuery = "", initialStatus = "All" }) {
     <div className="flex items-center gap-2">
       <SearchField {...search} label="Search tasks" clearLabel="Clear task search" compact className="min-w-0 flex-1" />
       <FilterPanel {...panel} title="Task filters" description="Tasks across your Spaces.">
-        <Choice label="Status" options={["All", "Running", "Idle"]} value={status} change={setStatus} />
+        <Choice label="Status" options={["All", statusLabels.running, statusLabels.idle]} value={status} change={setStatus} />
         <Choice label="Space" options={["All", "Mobile", "Web"]} value={space} change={setSpace} />
       </FilterPanel>
     </div>
@@ -137,6 +138,6 @@ export function SearchResultsExample() {
   return <Example title="Search results" usage="Clear the filter to reveal Check forms. Try a title that doesn’t exist to see when clearing the search helps."
     code={'const result = searchCollection(items, query, matches, panel)\n<SearchResults result={result} search={field} loaded={loaded}\n  pending={pending} label="Loading tasks" noMatches="No matching tasks" />\n{result.rows.map(renderRow)}'}
     properties={{ result: "Search the current scope before filtering or paging.", search: "Reuse the input ref and change handler to restore focus.", panel: "Give each active filter its matching rule, label and reset.", expand: "In a compact list, offer a wider search with the original text." }}>
-    <FilteredList initialQuery="Check forms" initialStatus="Running" />
+    <FilteredList initialQuery="Check forms" initialStatus={statusLabels.running} />
   </Example>;
 }

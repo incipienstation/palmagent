@@ -199,6 +199,10 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     ? (ko ? "대기 중인 이 메시지에 적용됩니다." : "Applies to this queued message.")
     : (ko ? "작업이 끝난 뒤 보낼 다음 메시지에 적용됩니다." : "Applies to your next message while idle.");
   const hasComposer = creating || !localOwner && status !== "archived" && status !== "cancelled";
+  // Drafts and attachments live in useTaskComposer. Keep an editable queue or edit session available.
+  const questionOwnsDock = answering && !inPinky && !composeMode && !edit && !compaction.running;
+  const statusline = !inPinky && task && <TaskStatusline key={taskId} task={task} triggerRef={statuslineTrigger} compactionLabel={compactionLabel} compactReason={compaction.unavailable} onCompact={() => compaction.request("statusline")} />;
+  const stop = () => void stopTaskTurn(taskId, confirmedQueue?.runId);
   const startTask = () => navigate(newTaskPath(task?.repoId ?? initialRepoId));
   const taskActions = () => task && <TaskActionsMenu task={task} onNewTask={!navigation?.desktop && !creating ? startTask : undefined} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { side.hide(); setTerminalOpen(true); }}
     onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread}
@@ -329,7 +333,8 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
               key={`${taskId}:${task.pendingInput.requestId}`}
               checkpointKey={`${taskId}:${task.pendingInput.requestId}`}
               questions={task.pendingInput.questions}
-              busy={busy} action={activity.kind}
+              busy={busy} action={activity.kind} usage={questionOwnsDock && statusline}
+              onStop={questionOwnsDock && !localOwner ? stop : undefined} stopping={!!activity.stopping}
               onSubmit={(answers, skip) => answer({ requestId: task.pendingInput!.requestId, answers }, !!skip)}
             />
           )}
@@ -338,14 +343,14 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             onSend={m => void queueAction(m, "send")}
             onDelete={m => void queueAction(m, "delete")}
             onResume={() => void resume()} />}
-          context={creating ? (!inPinky || !newChat.pinkySettings) && newChat.workspace : !inPinky && task && <TaskStatusline key={taskId} task={task} triggerRef={statuslineTrigger} compactionLabel={compactionLabel} compactReason={compaction.unavailable} onCompact={() => compaction.request("statusline")} />}
+          context={creating ? (!inPinky || !newChat.pinkySettings) && newChat.workspace : !questionOwnsDock && statusline}
           reply={activeReply && <PinkyReplyPreview target={activeReply} task={task} busy={busy} onClose={() => selectReply(null)} />}>
-          {hasComposer && (creating ? <Composer {...newChat.composer} compact={!!inPinky} /> : <Composer
+          {hasComposer && !questionOwnsDock && (creating ? <Composer {...newChat.composer} compact={!!inPinky} /> : <Composer
             compact={!!inPinky} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label={ko ? "메시지" : "Message"} value={edit ? editText : compose}
             onChange={edit ? setEditText : sendError ? value => { dismissSendError(); setCompose(value); } : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}
             placeholder={reply && !edit ? (ko ? "답장 쓰기…" : "Write a reply…") : inPinky && !edit ? (ko ? "Pinky에게 메시지 보내기…" : "Message Pinky…") : placeholder}
-            onStop={primaryAction === "stop" ? () => void stopTaskTurn(taskId, confirmedQueue?.runId) : undefined} stopping={!!activity.stopping}
+            onStop={primaryAction === "stop" ? stop : undefined} stopping={!!activity.stopping}
             stopLabel={compaction.running ? (ko ? "컨텍스트 압축 중지" : "Stop compaction") : (ko ? "중지" : "Stop")}
             action={reply ? (ko ? "답장 보내기" : "Send reply") : (ko ? "보내기" : "Send now")} settingsReadOnly={settingsReadOnly}
             onSend={submit} sendDisabled={!!reply && !composeMode || !!edit && (edit.expired || (!editText.trim() && !editSkills.length && !att.images.length))}
@@ -366,7 +371,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   );
 }
 
-// Destructive lifecycle actions stay in the overflow menu; Stop lives in the composer.
+// Destructive lifecycle actions stay in the overflow menu; Stop stays beside the current input.
 function TaskActionsMenu({
   task,
   busy,

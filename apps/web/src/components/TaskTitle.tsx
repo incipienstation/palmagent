@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { taskTitle, type TaskState } from "@palmagent/shared";
 
-// Only split titles that would otherwise look identical in a narrow row.
+// Spend a second line only on different titles that start alike.
 const SharedStarts = createContext<ReadonlySet<string>>(new Set());
 const startOf = (title: string) => title.slice(0, 10);
 
@@ -23,12 +23,13 @@ export function TaskTitleGroup({ tasks, children }: { tasks: TaskState[]; childr
 function DistinctTitle({ title }: { title: string }) {
   const split = useMemo(() => {
     const segments = Array.from(new Intl.Segmenter().segment(title));
-    if (segments.length <= 12) return 0;
+    // For very long names keep the distinguishing suffix in view.
+    if (segments.length <= 40) return 0;
     const tail = segments.slice(-8);
     const space = tail.slice(0, 5).find(part => part.segment === " ");
     return space?.index ?? tail[0].index;
   }, [title]);
-  if (!split) return <>{title}</>;
+  if (!split) return <span className="line-clamp-2 wrap-anywhere whitespace-normal break-keep">{title}</span>;
   return <span className="flex min-w-0">
     <span className="sr-only">{title}</span>
     <span aria-hidden className="truncate">{title.slice(0, split)}</span>

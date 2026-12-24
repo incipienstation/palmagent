@@ -31,10 +31,10 @@ export function SessionIcon({ task }: { task: TaskState }) {
   return <MessageSquare className="text-muted-foreground" />;
 }
 
-export function sessionQualifiers(tasks: TaskState[], repos: Map<string, Repo>) {
+export function sessionQualifiers(tasks: TaskState[], repos: Map<string, Repo>, showSpace = true) {
   const now = Date.now();
   return duplicateLabels(tasks, task => task.taskId, taskTitle,
-    task => spaceLabel(task.repoId, repos), task => AGENT_NAMES[task.agent],
+    ...(showSpace ? [(task: TaskState) => spaceLabel(task.repoId, repos)] : []), task => AGENT_NAMES[task.agent],
     task => compactActivityTime(task.lastActivityAt, { now }));
 }
 
@@ -45,9 +45,12 @@ export function SessionEntry({ task, repos, drawer, pinnedGroup, actions, descri
 }) {
   const showStatus = needsResponse(task) || (!drawer && ["running", "queued", "failed"].includes(task.status));
   const space = !drawer && (props.current || props.labelLines === 2) && repos?.get(task.repoId)?.name;
+  const project = description ?? space;
   const entry = <NavigationEntry {...props} {...sessionDescription(task, repos, !!props.draggable)}
     className={cn(!drawer && "min-h-(--pds-control-large) scroll-my-1", className)}
-    description={description ?? (space && <span aria-hidden>{space}</span>)}
+    description={typeof project === "string" && !/[·/]/.test(project)
+      ? <span aria-hidden={!description || undefined} className="block truncate [direction:rtl] text-left"><bdi>{project}</bdi></span>
+      : description ?? (space && <span aria-hidden>{space}</span>)}
     start={drawer && pinnedGroup ? <GripVertical /> : drawer && showStatus && <SessionIcon task={task} />}
     end={!drawer && showStatus ? <SessionIcon task={task} /> :
       !pinnedGroup && task.pinnedAt !== undefined && <Pin className="size-3.5 text-muted-foreground" aria-hidden />}>

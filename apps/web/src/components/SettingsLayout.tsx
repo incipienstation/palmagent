@@ -75,11 +75,11 @@ export function SettingsSwitchRow({ icon, label, id, description, error, classNa
 }
 
 export function SettingsAction({ icon, children, detail, showChevron = true, className, ...props }: ComponentProps<typeof Button> & {
-  icon: LucideIcon; detail?: ReactNode; showChevron?: boolean;
+  icon?: LucideIcon; detail?: ReactNode; showChevron?: boolean;
 }) {
   return <Button type="button" variant="ghost" size="item"
     className={cn(preferenceRow, className)} {...props}>
-    <Item inset={false} start={<Icon icon={icon} tone={showChevron ? "muted" : "inherit"} />} label={children} value={detail}
+    <Item inset={false} start={icon && <Icon icon={icon} tone={showChevron ? "muted" : "inherit"} />} label={children} value={detail}
       end={showChevron && <Icon icon={ChevronRight} size="inline" tone="muted" className="group-aria-expanded/button:rotate-90" />} />
   </Button>;
 }

@@ -29,6 +29,7 @@ import { routineRunsQueryOptions } from "../client-queries";
 import { modelSelection, useAgentCatalog } from "../model-catalog";
 import { useDraft, clearDraft, usePersistedMapEntry } from "../hooks/useDraft";
 import { navigate } from "../router";
+import { useAppNavigation } from "./AppNavigation";
 import { AppBar } from "./AppShell";
 import { SpaceSelectOptions } from "./SpaceSelectOptions";
 import { EmptyState } from "./EmptyState";
@@ -56,7 +57,9 @@ export function RoutinesView() {
   const { repos, loading: reposLoading, loaded: reposLoaded, error: repoError, refreshing: reposRefreshing, refresh: refreshRepos } = useRepos();
   const repoList = useMemo(() => [...repos.values()], [repos]);
   const busy = creating !== null;
-  const [selection, select] = useState<string>();
+  const docked = useAppNavigation()?.desktopSidebar;
+  const [lastRoutine, remember] = useActionState("routine:last", "");
+  const [selection, select] = useState<string | null>();
   const [createdIds, setCreatedIds] = useState<string[]>([]);
   const [showForm, setShowForm] = useActionState(`routine:showForm`, false);
 
@@ -127,7 +130,8 @@ export function RoutinesView() {
         ...(title.trim() ? { title: title.trim() } : {}),
       });
     if (created) {
-      select(undefined);
+      select(docked ? created.id : undefined);
+      remember(created.id);
       createdRow.current = created.id;
       setCreatedIds(ids => [...ids, created.id]);
       // Clear the one-shot fields only — model/effort/permission persist per
@@ -144,8 +148,20 @@ export function RoutinesView() {
   const ordered = routines ? [...routines.filter(r => !createdIds.includes(r.id)), ...createdIds.flatMap(id => routines.filter(r => r.id === id))] : [];
   const details = duplicateLabels(ordered, r => r.id, routineTitle,
     r => spaceLabel(r.repoId, repos), scheduleLabel, r => r.kind === "script" ? "Script" : AGENT_NAMES[r.agent]);
-  const selected = ordered.find(r => r.id === selection);
-  const showRoutine = (id?: string) => { select(id); setShowForm(false); };
+  // A visible sidebar already lists the routines. Keep the overview available
+  // on explicit request, including when the sidebar is collapsed.
+  const selected = ordered.find(r => r.id === selection) ??
+    (docked && selection !== null ? ordered.find(r => r.id === lastRoutine) ?? ordered[0] : undefined);
+  // Retain the automatically opened history when the sidebar closes.
+  const selectedId = selected?.id;
+  useEffect(() => {
+    if (selectedId && selection !== selectedId) select(selectedId);
+  }, [selectedId, selection]);
+  const showRoutine = (id: string | null = null) => {
+    if (id) remember(id);
+    select(id);
+    setShowForm(false);
+  };
 
   return (
     <ListDetail selected={showForm ? undefined : selected?.id} scrollKey={routines ? "routines" : undefined}

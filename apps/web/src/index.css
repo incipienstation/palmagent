@@ -316,7 +316,7 @@
 
 /* A crowded dock scrolls from its bottom edge. Keep the editor mounted
    and the send action visible while notices, queue and context grow. */
-.pds-conversation-dock:has(.composer) {
+.pds-conversation-dock:has(.composer, [data-pds-question]) {
   flex-direction: column-reverse;
   max-height: calc(100% - var(--pds-header-height));
   overflow-y: auto;
@@ -326,8 +326,7 @@
 .pds-conversation-dock > * { pointer-events: none; }
 .pds-conversation-dock > * > :not(.pds-dock-tools),
 .pds-dock-tools > * { pointer-events: auto; }
-/* While a task waits for an answer, start at the question. A draft with
-   attachments may still fill the space below it. Keep both scrollable. */
+/* Start at the question. A queued message or edit stays reachable below it. */
 .pds-conversation-dock:has([data-pds-question]) {
   flex-direction: column;
 }
@@ -373,10 +372,10 @@
     max-height: calc(2lh + var(--pds-space-row));
   }
   .pds-conversation-dock [data-pds-question] {
-    gap: var(--pds-space-related);
+    max-height: calc(100cqh - var(--pds-header-height) - var(--pds-space-row));
     padding-block: 0;
   }
-  /* Reserve the active answer first, even with a full draft parked below it. */
+  /* Keep the answer field and actions outside the scrolling choices. */
   [data-keyboard-open] .pds-conversation-dock [data-pds-question] {
     max-height: calc(100cqh - var(--pds-header-height) - var(--pds-keyboard-padding) - var(--pds-space-related));
   }
