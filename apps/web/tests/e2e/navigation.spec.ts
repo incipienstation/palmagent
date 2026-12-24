@@ -274,7 +274,11 @@ test.describe("desktop navigation", () => {
     const search = dock.getByRole("searchbox", { name: "Search sessions" });
     await search.fill("Another session");
     await dock.getByRole("button", { name: "Show more" }).click();
-    const results = dock.getByRole("region", { name: "Results" }).locator("[data-navigation-entry]");
+    const section = dock.getByRole("region", { name: "Results" });
+    await expect(section.getByRole("heading")).toHaveText("Results · sample-app");
+    const results = section.locator("[data-navigation-entry]");
+    await expect(results.first()).not.toContainText("sample-app");
+    await expect(results.first()).toHaveAccessibleDescription(/sample-app/);
     await search.press("ArrowDown");
     await expect(results.first()).toBeFocused();
     await page.keyboard.press("End");

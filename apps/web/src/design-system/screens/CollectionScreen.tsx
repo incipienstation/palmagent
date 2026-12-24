@@ -26,12 +26,15 @@ export function CollectionScreen({ header, grouped, scrollKey, onRefresh, childr
 
 // The section bounds the sticky heading. Consumers own the row actions,
 // persisted disclosure state and any list motion.
-export function CollectionGroup({ label, accessibleName = label, description, count, attention, actions, statusGroup,
+export function CollectionGroup({ label, accessibleName = label, description, count, attention, actions, statusGroup, flat,
   contentRef, children, ...state }: {
   label: string; accessibleName?: string; description?: string; count: number; attention?: boolean;
-  actions?: ReactNode; statusGroup?: boolean;
+  actions?: ReactNode; statusGroup?: boolean; flat?: boolean;
   contentRef?: Ref<HTMLDivElement>; children: ReactNode;
 } & DisclosureState) {
+  if (flat) return <section aria-label={accessibleName} className="md:mx-4">
+    <div ref={contentRef} className="md:divide-y md:divide-border/50">{children}</div>
+  </section>;
   const single = statusGroup && count === 1;
   return <Disclosure asChild defaultOpen {...state}>
     <section aria-label={accessibleName} className="overflow-clip bg-background md:mx-4">

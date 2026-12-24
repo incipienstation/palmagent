@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { needsResponse } from "@/lib/task-order";
 
 function sessionDescription(task: TaskState, repos: Map<string, Repo> | undefined, reorderable = false) {
-  const description = [repos?.get(task.repoId)?.name, AGENT_NAMES[task.agent],
+  const description = [repos && spaceLabel(task.repoId, repos), AGENT_NAMES[task.agent],
     statusLabel(task.status, task.interrupted, task.sessionControl), task.pinnedAt !== undefined && "Pinned"].filter(Boolean).join(" · ");
   return {
     title: taskTitle(task) + " — " + description,
@@ -40,11 +40,11 @@ export function sessionQualifiers(tasks: TaskState[], repos: Map<string, Repo>, 
 
 type EntryProps = Omit<ComponentProps<typeof NavigationEntry>, "children" | "start" | "end" | "title">;
 
-export function SessionEntry({ task, repos, drawer, pinnedGroup, actions, description, className, ...props }: EntryProps & {
-  task: TaskState; repos?: Map<string, Repo>; drawer?: boolean; pinnedGroup?: boolean; actions?: ReactNode;
+export function SessionEntry({ task, repos, drawer, pinnedGroup, actions, showSpace = true, description, className, ...props }: EntryProps & {
+  task: TaskState; repos?: Map<string, Repo>; drawer?: boolean; pinnedGroup?: boolean; showSpace?: boolean; actions?: ReactNode;
 }) {
   const showStatus = needsResponse(task) || (!drawer && ["running", "queued", "failed"].includes(task.status));
-  const space = !drawer && (props.current || props.labelLines === 2) && repos?.get(task.repoId)?.name;
+  const space = showSpace && !drawer && (props.current || props.labelLines === 2) && repos && spaceLabel(task.repoId, repos);
   const project = description ?? space;
   const entry = <NavigationEntry {...props} {...sessionDescription(task, repos, !!props.draggable)}
     className={cn(!drawer && "min-h-(--pds-control-large) scroll-my-1", className)}

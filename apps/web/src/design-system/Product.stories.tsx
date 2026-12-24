@@ -1,14 +1,14 @@
 import { PinkyHeader } from "./product/PinkyHeader";
-import { ActivityExample, AttachmentExample, DecisionExample, IndicatorExample, QuestionExample, QueueExample } from "./ProductDetails";
-import { RoutineRow as Row, RoutineHistory, RoutineSchedule, scheduleLabel } from "./product/RoutineRow";
+import { ActivityExample, AttachmentExample, DecisionExample, IndicatorExample, QuestionExample } from "./ProductDetails";
+import { RoutineRow as Row, RoutineSchedule, scheduleLabel } from "./product/RoutineRow";
 import { Button } from "@/components/ui/button";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { useDesktop } from "@/hooks/useDesktop";
 import { Folder } from "lucide-react";
-import type { Repo, Routine as RoutineModel, RoutinePreset, RoutineRun } from "@palmagent/shared";
+import type { Routine as RoutineModel, RoutinePreset, RoutineRun } from "@palmagent/shared";
 import { AgentTag, RepoChip, StatusBadge } from "../components/chips";
-import { ComposerExample, DockExample, MessageExample, PinkyThread, PreviewComposer, SessionEntryExample, TaskRowExample, TaskStatusChoice, type ExampleStatus } from "./ProductExamples";
+import { ComposerExample, DockExample, QueueExample, MessageExample, PinkyThread, PreviewComposer, namedSpaces as spaces, SessionEntryExample, TaskRowExample, TaskStatusChoice, type ExampleStatus } from "./ProductExamples";
 import { SettingsCard, SettingsSelectRow } from "../components/SettingsLayout";
 import { SpaceRow as WorkspaceRow } from "@/design-system/product/SpaceRow";
 import { spaceQualifier } from "../space-context";
@@ -20,10 +20,6 @@ import { Choice, Example, Flag } from "./Example";
 const meta = { title: "PDS/Product", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const spaces = new Map<string, Repo>(["design", "research"].map(id => [id, {
-  id, name: "Workspace", path: `/projects/${id}/workspace`, vcs: "git", defaultBaseRef: "main", createdAt: 0,
-}]));
 
 function TaskExample() {
   const [status, setStatus] = useState<ExampleStatus>("running");
@@ -119,14 +115,13 @@ function RoutineRowExample() {
     updatedAt: history[0].firedAt, lastRunAt: history[0].firedAt };
   return <Example title="Routine row" usage="Open the schedule and inspect recent runs. Actions only affect this sample."
     controls={<><Flag label="Script" value={script} change={switchKind} /><Flag label="Stale schedule" value={stale} change={setStale} /><Flag label="History error" value={error} change={value => { fail(value); expand(true); }} /></>}
-    code={'<RoutineRow {...actions} r={routine} expanded={open} onExpand={expand}>\n  <RoutineHistory {...history} />\n</RoutineRow>'}
+    code={'<RoutineRow {...actions} r={routine} expanded={open} onExpand={expand} {...history} />'}
     properties={{ expanded: "Open history on demand.", stale: "Wait for fresh schedule data before running.", saving: "Keep the pending state local to the row." }}>
     {removed ? <Button variant="outline" onClick={() => remove(false)}>Restore sample</Button> :
       <SettingsCard><ul><Row r={routine} expanded={expanded} onExpand={expand} saving={false} stale={stale}
-        onRun={() => record(script ? "running" : "manual")} onStop={() => record("interrupted")} onDelete={() => remove(true)} onToggle={() => toggle(!enabled)}>
-        <RoutineHistory history={history} historyError={error ? "Connection lost." : ""} historyLoading={false}
-          loadHistory={() => fail(false)} onOpen={() => expand(true)} />
-      </Row></ul></SettingsCard>}
+        onRun={() => record(script ? "running" : "manual")} onStop={() => record("interrupted")} onDelete={() => remove(true)} onToggle={() => toggle(!enabled)}
+        history={error ? null : history} historyError={error ? "Connection lost." : ""} historyLoading={false}
+        loadHistory={() => fail(false)} onOpen={() => expand(true)} /></ul></SettingsCard>}
   </Example>;
 }
 

@@ -93,8 +93,9 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
   const active = terminals.find(t => t.id === selected);
   const now = Date.now();
   const terminalLabel = (t: TerminalSession) => t.state === "running" ? t.title : t.title + " · " + terminalStateLabels[t.state];
-  const labels = duplicateLabels(terminals, t => t.id, terminalLabel,
+  const parts = duplicateLabels(terminals, t => t.id, terminalLabel,
     t => spaceLabel(t.repoId, repos), t => compactActivityTime(t.createdAt, { now }));
+  const labels = new Map([...parts].map(([id, fields]) => [id, fields.join(" · ")]));
   const terminalName = (t: TerminalSession) => [terminalLabel(t), labels.get(t.id)].filter(Boolean).join(" · ");
   useEffect(() => {
     if (loaded && renameDraft && renameDraft.id !== selected) setRenameDraft(null);

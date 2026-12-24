@@ -1,4 +1,4 @@
-import { RoutineRow, RoutineHistory, RoutineSchedule, routineTitle, scheduleLabel, type RoutineRowProps } from "@/design-system/product/RoutineRow";
+import { RoutineRow, RoutineSchedule, routineTitle, scheduleLabel, type RoutineRowProps } from "@/design-system/product/RoutineRow";
 import { ActionFeedback, LoadError, Status } from "@/design-system/patterns/Feedback";
 import { useReadError } from "@/hooks/useReadError";
 import { ViewState } from "@/design-system/patterns/ViewState";
@@ -42,14 +42,9 @@ function RoutineListItem({ initiallyExpanded, ...props }: RoutineRowProps & { in
   const [showHistory, setShowHistory] = useState(initiallyExpanded);
   const runKind = r.kind === "script" ? "script" : "agent";
   const historyQuery = useQuery({ ...routineRunsQueryOptions(r.id, runKind), enabled: showHistory });
-  const history = historyQuery.data ?? null;
-  const historyLoading = historyQuery.isFetching;
-  const historyError = useReadError(historyQuery);
-  const loadHistory = () => historyQuery.refetch();
-  return <RoutineRow {...props} expanded={showHistory} onExpand={setShowHistory}>
-    <RoutineHistory history={history} historyLoading={historyLoading} historyError={historyError}
-      loadHistory={loadHistory} onOpen={taskId => navigate(`/task/${encodeURIComponent(taskId)}`)} />
-  </RoutineRow>;
+  return <RoutineRow {...props} expanded={showHistory} onExpand={setShowHistory}
+    history={historyQuery.data ?? null} historyLoading={historyQuery.isFetching} historyError={useReadError(historyQuery)}
+    loadHistory={() => historyQuery.refetch()} onOpen={taskId => navigate(`/task/${encodeURIComponent(taskId)}`)} />;
 }
 
 export function RoutinesView() {
@@ -169,7 +164,7 @@ export function RoutinesView() {
         <NavigationEntry current={!selected && !showForm} disabled={busy} onClick={() => showRoutine()} start={<List />}>All routines</NavigationEntry>
         {loading && !readError && <ViewState compact pending loaded={false} hasRows={false} label="Loading routines" />}
         {ordered.map(r => <NavigationEntry key={r.id} current={!showForm && selected === r} disabled={busy}
-          description={details.get(r.id)} title={routineTitle(r)}
+          description={details.get(r.id)?.join(" · ")} title={routineTitle(r)}
           start={r.kind === "script" ? <Terminal /> : <CalendarClock />}
           end={!r.enabled && <Pause aria-hidden className="size-3.5 text-muted-foreground" />}
           aria-description={r.enabled ? scheduleLabel(r) : "Paused"} onClick={() => showRoutine(r.id)}>

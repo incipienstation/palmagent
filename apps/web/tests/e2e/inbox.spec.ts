@@ -33,6 +33,10 @@ test.describe("inbox", () => {
     await page.getByRole("button", { name: "Clear status filter" }).click();
     await page.getByRole("radio", { name: "Space", exact: true }).click();
     await expect(group.getByText("Wire the web QA harness", { exact: true })).toBeVisible();
+    await filterStatus(page, "Needs input");
+    const task = group.getByRole("button", { name: /^Scaffold a new settings screen/ });
+    await expect(task).toHaveAccessibleDescription("Needs input");
+    await expect(task).not.toContainText("Needs input");
   });
 
   test("pull-to-refresh updates data while retaining the list and search", async ({ page }) => {
@@ -152,6 +156,7 @@ test("a stopped turn stays out of Done in Space groups and filters across layout
   await expect(done).toContainText("Wire the web QA harness");
   await filterStatus(page, "Done");
   await expect(stopped).toHaveCount(0);
+  await expect(content.getByText("Done", { exact: true })).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 818 });
   await expect(done).toBeVisible();
   await filterStatus(page, "Stopped");

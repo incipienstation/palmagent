@@ -20,14 +20,14 @@ import { stopTaskTurn } from "../task-stop";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { ConversationDock, ConversationWelcome } from "@/design-system/product/ConversationDock";
 import { SendControl } from "./SendControl";
-import { MessageQueue as QueuePanel } from "@/design-system/product/MessageQueue";
+import { MessageQueue as QueuePanel, queueEditControls } from "@/design-system/product/MessageQueue";
 import { useUpdateState } from "../update-state";
 import type { DeliveryControls } from "@/design-system/product/MessageQueue";
 import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AGENT_NAMES, usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, isPinkyHome, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
-import { Archive, Check, Folder, Minimize2, Gamepad2, ListTodo, ListTree, Info, SquarePen, Trash2, X, Terminal, MessageCircle } from "lucide-react";
+import { Archive, Folder, Minimize2, Gamepad2, ListTodo, ListTree, Info, SquarePen, Trash2, Terminal, MessageCircle } from "lucide-react";
 import { openAllTasks } from "../session-search";
 import { useAppNavigation } from "./AppNavigation";
 
@@ -130,6 +130,10 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     : activity.kind === "compact" ? activity.label : undefined;
   const cardOwnsAction = awaiting && (activity.kind === "approve" || activity.kind === "deny")
     || answering && (activity.kind === "answer" || activity.kind === "skipQuestion");
+  const editor = edit && queueEditControls({
+    busy, expired: edit.expired, finish: endEdit,
+    canSave: !att.preparing && !!(editText.trim() || editSkills.length || att.images.length),
+  });
   const submit = () => {
     if (!reply && !edit && compose.trim() === "/compact") { compaction.request("command"); return; }
     const command = !inPinky && !edit && task?.agent === "codex" && sideChatCommand(compose);
@@ -353,15 +357,10 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             onStop={primaryAction === "stop" ? stop : undefined} stopping={!!activity.stopping}
             stopLabel={compaction.running ? (ko ? "컨텍스트 압축 중지" : "Stop compaction") : (ko ? "중지" : "Stop")}
             action={reply ? (ko ? "답장 보내기" : "Send reply") : (ko ? "보내기" : "Send now")} settingsReadOnly={settingsReadOnly}
-            onSend={submit} sendDisabled={!!reply && !composeMode || !!edit && (edit.expired || (!editText.trim() && !editSkills.length && !att.images.length))}
+            onSend={submit} sendDisabled={!!reply && !composeMode || editor?.sendDisabled}
             commandActive={!edit && (inPinky && isPinkyReminderCommand(compose) || !reply && (compose.trim() === "/compact" || !inPinky && task?.agent === "codex" && !!sideChatCommand(compose)))}
-            header={edit && <div className="flex w-full items-center gap-2">
-              <span className="text-sm" role="status">{edit.expired ? "Edit expired — draft preserved" : "Editing queued message"}</span>
-              <Button type="button" variant="ghost" size="icon-lg" className="ml-auto shrink-0" aria-label="Cancel editing" disabled={busy} onClick={() => void endEdit(false)}><X /></Button>
-            </div>}
-            controls={edit
-              ? <Button type="button" size="icon-lg" aria-label="Save queued message" disabled={busy || edit.expired || att.preparing || (!editText.trim() && !editSkills.length && !att.images.length)} onClick={() => void endEdit(true)}><Check /></Button>
-              : primaryAction === "send" && !inPinky ? <SendControl mode={deliveryMode} onMode={setDeliveryMode} onSend={submit} disabled={busy}
+            header={editor?.header}
+            controls={editor ? editor.controls : primaryAction === "send" && !inPinky ? <SendControl mode={deliveryMode} onMode={setDeliveryMode} onSend={submit} disabled={busy}
                   sendDisabled={!composeMode || att.preparing || (!compose.trim() && att.images.length === 0 && !skills.length)} /> : undefined}
             description={description} settings={settings} />)}
         </ConversationDock>

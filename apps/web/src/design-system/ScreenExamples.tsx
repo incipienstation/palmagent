@@ -14,20 +14,21 @@ import { Input } from "@/components/ui/input";
 import { TaskTitleGroup } from "@/components/TaskTitle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { displayStatus, statusLabels, statusOrder } from "@/lib/status";
+import { taskSections, taskSpaceOrder } from "@/lib/task-order";
+import { matchesSpace, spaceDetail, spaceLabel } from "@/space-context";
+import { spaceOption } from "@/components/SpaceSelectOptions";
 import { sessionQualifiers } from "./product/SessionEntry";
 import { TaskRow } from "./product/TaskRow";
 import { searchCollection, SearchResults } from "./patterns/SearchResults";
 import { TaskFilters, useTaskSearch, type TaskFilter } from "./product/TaskFilters";
-import { ContextExample, sampleQueue } from "./ProductDetails";
-import { MessageQueue } from "./product/MessageQueue";
+import { ContextExample } from "./ProductDetails";
 import { QuestionCard } from "./product/Question";
 import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NavigationGestureProvider } from "@/NavigationGestureProvider";
 import { Choice, Flag, Reference } from "./Example";
 import { Preview } from "./Preview";
-import { PinkyThread, PreviewComposer, sampleTask, useExampleSessions } from "./ProductExamples";
+import { PinkyThread, PreviewComposer, exampleRepos, sampleTask, spaces, useExampleQueue, useExampleSessions } from "./ProductExamples";
 import { DetailList } from "./patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
 import { Activity } from "./product/Activity";
@@ -55,7 +56,8 @@ function Screen({ title, summary, children, controls, keyboardPreview, ...refere
           {controls}
           {keyboardPreview && <Flag label="Keyboard open" value={keyboard} change={setKeyboard} />}
         </section>}
-        <div className="relative isolate -mx-4 overflow-hidden border-y bg-background sm:mx-0 sm:rounded-2xl sm:border"
+        {/* Expanding a nested editor must not move the story under a tap. */}
+        <div className="relative isolate -mx-4 overflow-hidden [overflow-anchor:none] border-y bg-background sm:mx-0 sm:rounded-2xl sm:border"
           data-keyboard-open={keyboard ? "" : undefined}
           style={{ height: keyboard ? "min(65dvh, 372px)" : "min(72dvh, 40rem)" }}>
           {children}
@@ -65,13 +67,6 @@ function Screen({ title, summary, children, controls, keyboardPreview, ...refere
     <div className="w-full max-w-3xl"><Reference {...reference} /></div>
   </Preview>;
 }
-
-const spaces = ["Design", "Documentation", "Research", "Website", "Mobile", "Desktop", "Infrastructure",
-  "Illustrations", "Accessibility", "Analytics", "Localization", "Release tools"].map(name => ({
-  id: name, name, path: "/projects/" + name.toLowerCase(), vcs: "git" as const, defaultBaseRef: "main", createdAt: 0,
-}));
-
-const exampleRepos = new Map(spaces.map(space => [space.id, space]));
 
 const titles = [
   "주간 배포 점검", "주간 배포 점검",
@@ -146,7 +141,7 @@ export function CollectionExample() {
   const [query, search] = useState("");
   const [error, fail] = useState(false);
   const [current, select] = useState("");
-  const [group, groupBy] = useState("Space");
+  const [group, groupBy] = useState<"status" | "space">("status");
   const [items, update] = useState(() => titles.map((title, i) => ({
     ...sampleTask(String(i), title, i % 3 ? "idle" : "running", i % 2 ? "Website" : "Documentation"),
     pinnedAt: i < 4 ? i : undefined,
@@ -157,16 +152,8 @@ export function CollectionExample() {
   const field = { inputRef: input, value: query, onChange: search };
   const { result, panel } = useTaskSearch(items, exampleRepos, query, { status, onStatusChange: setStatus });
   const filtered = result.rows;
-  const groups = new Map<string, typeof filtered>([["Pinned", []]]);
-  if (group === "Status") for (const key of statusOrder) groups.set(statusLabels[key], []);
-  for (const task of filtered) {
-    const name = task.pinnedAt !== undefined ? "Pinned" :
-      group === "Space" ? task.repoId : statusLabels[displayStatus(task)];
-    if (!groups.has(name)) groups.set(name, []);
-    groups.get(name)!.push(task);
-  }
-  for (const [name, rows] of groups) if (!rows.length) groups.delete(name);
-  const spaceResult = searchCollection(spaces, query, (space, needle) => space.name.toLocaleLowerCase().includes(needle));
+  const groups = taskSections(filtered, exampleRepos, desktop ? "desktop" : group, taskSpaceOrder(items), status !== "all");
+  const spaceResult = searchCollection(spaces, query, matchesSpace);
   const label = grouped ? "Search tasks" : "Search Spaces";
   const [refreshing, setRefreshing] = useState(false);
   const retry = async () => {
@@ -176,7 +163,7 @@ export function CollectionExample() {
     setRefreshing(false);
     fail(false);
   };
-  return <Screen title="Collection" keyboardPreview summary="Filter tasks by status and search by title, or search Spaces by name. Try a failed refresh while reading a result."
+  return <Screen title="Collection" keyboardPreview summary="Filter tasks by status or search Spaces by name and path. Try a failed refresh while reading a result."
     controls={<>
       <Choice label="List" options={["Tasks", "Spaces"]} value={list} change={next => { setList(next); search(""); select(""); }} />
       <Flag label="Refresh error" value={error} change={fail} />
@@ -185,10 +172,10 @@ export function CollectionExample() {
     properties={{ header: "Reserve the measured height of the floating controls.", desktop: "Move the same search input above the list.", scrollKey: "Restore the reading position for each filter.", grouped: "Reserve space for the sticky heading when moving focus." }}>
     <div className="h-full" hidden={!!current}>
       <CollectionScreen grouped={grouped} header={<AppBar title={list}>
-        {grouped && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={group}
-          onValueChange={value => { if (value) groupBy(value); }}>
-          <ToggleGroupItem value="Status">Status</ToggleGroupItem>
-          <ToggleGroupItem value="Space">Space</ToggleGroupItem>
+        {grouped && !desktop && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={group}
+          onValueChange={value => { if (value === "status" || value === "space") groupBy(value); }}>
+          <ToggleGroupItem value="status">Status</ToggleGroupItem>
+          <ToggleGroupItem value="space">Space</ToggleGroupItem>
         </ToggleGroup>}
         {grouped && <TaskFilters {...panel} />}
       </AppBar>} desktop={desktop} {...field} label={label} clearLabel={grouped ? "Clear task search" : "Clear Space search"} placeholder={label}
@@ -199,15 +186,14 @@ export function CollectionExample() {
           retry={{ busy: refreshing, onRetry: () => void retry() }} />
         {grouped ? <TaskTitleGroup tasks={filtered}>
           <div className="flex flex-col gap-1 pb-4 md:gap-3">
-            {Array.from(groups, ([name, rows]) => {
-              const byStatus = name !== "Pinned" && group === "Status";
-              const showSpace = name === "Pinned" || byStatus;
-              const details = sessionQualifiers(rows, exampleRepos, showSpace);
-              return <CollectionGroup key={name} label={name} count={rows.length} statusGroup={byStatus}>
-                {rows.map(task => <TaskRow key={task.taskId} task={task} compact={!desktop} groupedByStatus={byStatus}
-                  space={details.get(task.taskId) ?? (showSpace ? task.repoId : undefined)} onOpen={() => select(task.prompt)}
+            {groups.map(({ key, label, tasks, statusGroup, flat, attention, showSpace, hideStatus }) => {
+              const details = sessionQualifiers(tasks, exampleRepos, showSpace);
+              return <CollectionGroup key={key} label={label} count={tasks.length} statusGroup={statusGroup} flat={flat} attention={attention}>
+                {tasks.map(task => <TaskRow key={task.taskId} task={task} compact={!desktop} hideStatus={hideStatus}
+                  space={showSpace ? spaceLabel(task.repoId, exampleRepos) : undefined}
+                  detail={details.get(task.taskId)} onOpen={() => select(task.prompt)}
                   actions={<DropdownMenu>
-                    <DropdownMenuTrigger asChild><IconButton aria-label={["Actions for " + task.prompt, details.get(task.taskId)].filter(Boolean).join(" · ")}><Ellipsis /></IconButton></DropdownMenuTrigger>
+                    <DropdownMenuTrigger asChild><IconButton aria-label={["Actions for " + task.prompt, details.get(task.taskId)?.join(" · ")].filter(Boolean).join(" · ")}><Ellipsis /></IconButton></DropdownMenuTrigger>
                     <DropdownMenuContent><DropdownMenuItem onSelect={() => update(items.map(item => item === task ?
                       { ...item, pinnedAt: item.pinnedAt === undefined ? Date.now() : undefined } : item))}>
                       <Pin />{task.pinnedAt === undefined ? "Pin" : "Unpin"}
@@ -217,7 +203,8 @@ export function CollectionExample() {
             })}
           </div>
         </TaskTitleGroup> : <div className="px-2 py-2 md:px-4">
-          {spaceResult.rows.map(space => <SpaceRow key={space.id} repo={space} onSelect={() => select(space.name)} />)}
+          {spaceResult.rows.map(space => <SpaceRow key={space.id} repo={space}
+            qualifier={spaceDetail(space, exampleRepos, spaceResult.needle)} onSelect={() => select(spaceLabel(space.id, exampleRepos))} />)}
         </div>}
       </CollectionScreen>
     </div>
@@ -274,7 +261,7 @@ export function NewTaskExample() {
     {inbox ? <DetailScreen header={<AppBar title="Tasks" />}>
       <NavigationEntry current={false} onClick={() => showInbox(false)}>New task</NavigationEntry>
     </DetailScreen> : <ConversationScreen>
-      <AppBar title={starting ? "New task" : space} conversation onBack={() => starting ? showInbox(true) : send([])}>
+      <AppBar title={starting ? "New task" : spaceLabel(space, exampleRepos)} conversation onBack={() => starting ? showInbox(true) : send([])}>
         {!starting && <Button variant="ghost" shape="pill" onClick={() => send([])}>New task</Button>}
       </AppBar>
       <ConversationBody starting={starting}>
@@ -284,7 +271,7 @@ export function NewTaskExample() {
           {messages.map((text, index) => <Message key={index} author="user">{text}</Message>)}
         </div>}
         <ConversationDock floating={!starting} context={starting && <TaskDestination space={{ value: space, onChange: choose,
-          options: ["Website", "Docs"].map(name => ({ value: name, label: name })) }}>
+          options: spaces.map(repo => spaceOption(repo, exampleRepos)) }}>
           <TaskAccountPicker settings={{ accounts: [...accounts], defaults: {} }} agent={account.agent} account={account}
             repoId={space} disabled={false} onChoose={agent => select(accounts.find(item => item.agent === agent)!)} />
         </TaskDestination>}>
@@ -351,12 +338,10 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
   side?: boolean; layout?: boolean; reply?: Reply; header?: (index: ReactNode) => ReactNode;
 }) {
   const korean = reply === "한국어";
-  const [queue, updateQueue] = useState(sampleQueue);
-  const [editing, setEditing] = useState(false);
+  const { queue, edit: editing } = useExampleQueue(submit);
   const asking = dock === "Question" || dock === "Question and queue";
   const showQueue = dock === "Question and queue" || dock === "Queue";
   const finish = () => changeDock?.(showQueue ? "Queue" : "Normal");
-  const remove = (id: string) => updateQueue(items => items.filter(item => item.id !== id));
   const [activity, expand] = useState(false);
   const [draft, edit] = useState("");
   const [messages, send] = useState<string[]>([]);
@@ -401,13 +386,10 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
           finish();
           submit(skip ? "Skipped" : [...answers[0].selected, answers[0].notes].filter(Boolean).join(" "));
         }} />}
-      queue={showQueue && <MessageQueue queue={{ messages: queue, paused: false, revision: 1, runId: null }}
-        disabled={false} resumeDisabled={false} onResume={() => {}}
-        onDelete={message => remove(message.id)} onSend={message => { remove(message.id); submit(message.text); }}
-        onEdit={message => { setEditing(true); remove(message.id); edit([draft, message.text].filter(Boolean).join("\n")); }} />}
+      queue={showQueue && queue}
       context={!asking && !side && <ContextExample reading={dock === "Low limit" ? "Low" : "Ready"} />}>
       {(!asking || editing) && <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"}
-        draft={draft} change={edit} send={text => { submit(text); setEditing(false); }} />}
+        draft={draft} change={edit} send={submit} {...editing} />}
     </ConversationDock>
   </ConversationBody></>;
 }

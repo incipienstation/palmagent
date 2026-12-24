@@ -11,7 +11,7 @@ import type { AgentKind } from "@palmagent/shared";
 import { ComposerAction } from "@/components/ComposerPrimitives";
 import { ReplyMarkdown } from "./product/ReplyMarkdown";
 import { Attachment, DraftAttachment, FileAttachment } from "@/design-system/product/Attachment";
-import { MessageQueue } from "@/design-system/product/MessageQueue";
+import { MessageDelivery, MessageQueue, queueEditControls } from "@/design-system/product/MessageQueue";
 import { PinkyMessage } from "@/components/PinkyMessage";
 import { PinkyChatActions } from "@/components/PinkyChatActions";
 import { Text } from "./primitives/layout";
@@ -31,9 +31,17 @@ import { ConversationDock as Dock } from "./product/ConversationDock";
 import { DraftFailure } from "./product/ConversationFeedback";
 import { Message } from "./product/Message";
 
-const repos = new Map<string, Repo>(["Website", "Documentation"].map(name => [name, {
-  id: name, name, path: "/projects/" + name, vcs: "git", defaultBaseRef: "main", createdAt: 0,
+export const namedSpaces = new Map<string, Repo>(["design", "research"].map(id => [id, {
+  id, name: "Workspace", path: `/projects/${id}/workspace`, vcs: "git", defaultBaseRef: "main", createdAt: 0,
 }]));
+
+const standardSpaces = ["Design", "Documentation", "Research", "Website", "Mobile", "Desktop", "Infrastructure",
+  "Illustrations", "Accessibility", "Analytics", "Localization", "Release tools"].map(name => ({
+  id: name, name, path: "/projects/" + name.toLowerCase(), vcs: "git" as const, defaultBaseRef: "main", createdAt: 0,
+}));
+
+export const spaces = [...standardSpaces, ...namedSpaces.values()];
+export const exampleRepos = new Map(spaces.map(space => [space.id, space]));
 
 export function sampleTask(id: string, title: string, status: TaskStatus, repoId = "Website"): TaskState {
   const time = Date.now() - 120000;
@@ -67,8 +75,8 @@ export function TaskRowExample() {
       <Flag label="Long title" value={long} change={setLong} />
     </>}
     code={'<TaskRow task={task} space={space} compact={compact}\n  onOpen={open} actions={menu} />'}
-    properties={{ compact: "Prioritize the task title and keep the action reachable.", groupedByStatus: "Omit the status already shown in the group heading.", related: "Optional desktop link beside the open button.", actions: "Keep the menu independently focusable." }}>
-    <div className="-mx-4"><Row task={row} compact={compact} groupedByStatus={grouped} space={row.repoId} onOpen={() => setResult("Opened " + row.title)}
+    properties={{ compact: "Prioritize the task title and keep the action reachable.", hideStatus: "Omit the status already shown by a heading or active filter.", related: "Optional desktop link beside the open button.", actions: "Keep the menu independently focusable." }}>
+    <div className="-mx-4"><Row task={row} compact={compact} hideStatus={grouped} space={row.repoId} onOpen={() => setResult("Opened " + row.title)}
       actions={<DropdownMenu>
         <DropdownMenuTrigger asChild><IconButton aria-label="Task actions"><Ellipsis /></IconButton></DropdownMenuTrigger>
         <DropdownMenuContent><DropdownMenuItem onSelect={() => { pin(!pinned); setResult(pinned ? "Unpinned" : "Pinned"); }}>
@@ -95,7 +103,7 @@ export function useExampleSessions(initial: () => TaskState[]) {
   }}>{ordering}</SessionNavigationActions>;
   const groups = groupTasks(items.filter(item => item.status !== "archived"), true);
   groups.pinned.sort(compareTasks);
-  return { items, sessions: { ...groups, actions, PinnedGroup, repos, loading: false } };
+  return { items, sessions: { ...groups, actions, PinnedGroup, repos: exampleRepos, loading: false } };
 }
 
 export function SessionEntryExample() {
@@ -118,7 +126,8 @@ export function SessionEntryExample() {
 type Mode = "Task" | "New task" | "Pinky" | "Side chat";
 type Action = "Send" | "Stop" | "Queue" | "Sending";
 
-export function PreviewComposer({ mode, draft, change, send, action = "Send", stop, agent, blocked }: {
+export function PreviewComposer({ mode, draft, change, send, action = "Send", stop, agent, blocked, cancelEdit }: {
+  cancelEdit?(): void;
   mode: Mode; agent?: AgentKind; draft: string; change(value: string): void; send(text: string): void; action?: Action; stop?(): void; blocked?: boolean;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -129,14 +138,17 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
   const [effort, setEffort] = useState("High");
   const [isolated, isolate] = useState(false);
   const [permission, setPermission] = useState("cli-default");
-  const attached = file && mode !== "Side chat";
+  const attached = !cancelEdit && file && mode !== "Side chat";
   const busy = action === "Sending";
   const hasDraft = !!draft.trim() || attached;
-  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: attached || configure || settingsMenu.open });
+  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: !!cancelEdit || attached || configure || settingsMenu.open });
   const locked = busy || blocked;
-  const disabled = !hasDraft || locked || action === "Stop";
+  const editor = cancelEdit && queueEditControls({ busy: !!locked, canSave: hasDraft,
+    finish: save => save ? send(draft.trim()) : cancelEdit() });
+  const disabled = editor?.sendDisabled ?? (!hasDraft || locked || action === "Stop");
   const submit = () => {
     if (disabled) return;
+    if (editor) return send(draft.trim());
     send([draft.trim(), attached && (agent || mode === "Pinky" ? "icon.png" : "notes.txt")].filter(Boolean).join(" · "));
     change("");
     setFile(false);
@@ -145,8 +157,8 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
   return <SendShortcutProvider>
     <ComposerField layout={layout} pending={busy} aria-label="Message composer" data-voice={!!agent || mode === "Pinky"}
       input={{ textarea, value: draft, "aria-label": "Message", placeholder: placeholder[mode],
-        onChange: e => change(e.target.value), cannotSend: disabled, disabled: locked, onSend: submit }}
-      leading={mode !== "Side chat" && <IconButton aria-label="Attach sample file" disabled={locked} aria-pressed={attached}
+        onChange: e => change(e.target.value), cannotSend: disabled, disabled: locked, onSend: submit, submitOnEnter: !editor }}
+      leading={!editor && mode !== "Side chat" && <IconButton aria-label="Attach sample file" disabled={locked} aria-pressed={attached}
         onClick={() => setFile(!file)}><Paperclip /></IconButton>}
       actions={<>
         {agent && <ComposerSettings menu={settingsMenu} settings={{
@@ -154,15 +166,17 @@ export function PreviewComposer({ mode, draft, change, send, action = "Send", st
           worktree: mode === "New task" ? { checked: isolated, onCheckedChange: isolate } : undefined,
           catalog: { source: "default", models: ["Standard", "Fast"].map(value => ({ value, label: value })),
             effortsByModel: { default: ["default", "Low", "Medium", "High", "Extra High", "Max", "Ultra"].map(value => ({ value, label: value })) } },
-        }} expanded={layout.expanded} disabled={locked} configure={configure} setConfigure={setConfigure} textarea={textarea} />}
+        }} expanded={layout.expanded} disabled={locked} settingsReadOnly={editor ? "Settings are retained from the queued message." : undefined}
+          configure={configure} setConfigure={setConfigure} textarea={textarea} />}
         {(mode === "Pinky" || agent) && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={locked}
           onClick={() => {
             change([draft, "Check whether a longer message wraps above the voice and send buttons."].filter(Boolean).join(" "));
             textarea.current?.focus();
           }}><Mic /></IconButton>}
-        {action === "Stop" ? <ComposerAction stop aria-label="Stop" onClick={stop} /> :
+        {editor ? editor.controls : action === "Stop" ? <ComposerAction stop aria-label="Stop" onClick={stop} /> :
         <ComposerAction aria-label={action} queue={action === "Queue"} busy={busy} disabled={disabled} onClick={submit} />}
       </>}>
+      {editor && <InputGroupAddon align="block-start" className="px-3">{editor.header}</InputGroupAddon>}
       {attached && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
         <div className="min-w-0 py-1">
           <DraftAttachment removeLabel="Remove attachment" disabled={locked} onRemove={() => setFile(false)}>
@@ -241,7 +255,60 @@ export function PinkyThread({ messages }: { messages: string[] }) {
   </PinkyChatActions.Provider>;
 }
 
-const queued: PendingMessage = { id: "review", version: 1, mode: "queue", text: "Check the mobile layout", status: "queued" };
+const sampleQueue: PendingMessage[] = ["Review mobile search", "Check keyboard navigation"].map(text => ({
+  id: text, version: 1, mode: "queue", status: "queued", text,
+}));
+
+// Only the example data lives here. Each preview owns its queue and edits a
+// copy, so cancelling never consumes a message or changes the ordinary draft.
+export function useExampleQueue(send: (text: string) => void, initial = sampleQueue, busy = false) {
+  const [messages, update] = useState(initial);
+  const [paused, pause] = useState(false);
+  const [editing, start] = useState<PendingMessage>();
+  const remove = (message: PendingMessage) => update(rows => rows.filter(row => row.id !== message.id));
+  const edit = editing && {
+    draft: editing.text,
+    change: (text: string) => start({ ...editing, text }),
+    cancelEdit: () => start(undefined),
+    send(text: string) {
+      update(rows => rows.map(row => row.id === editing.id ? { ...row, version: row.version + 1, text } : row));
+      start(undefined);
+    },
+  };
+  const queue = <MessageQueue queue={{ messages, revision: 1, paused, runId: paused ? null : "example-run" }}
+    disabled={busy || !!editing} resumeDisabled={false} onResume={() => pause(false)}
+    onDelete={remove} onEdit={start} onSend={message => { remove(message); send(message.text); }} />;
+  function reset(rows = sampleQueue, message?: PendingMessage) {
+    update(rows);
+    start(message);
+  }
+  return { messages, paused, pause, edit, queue, reset };
+}
+
+export function QueueExample() {
+  const [result, setResult] = useState("");
+  const [delivery, setDelivery] = useState<"Queued" | "Rejected" | "Unconfirmed">("Queued");
+  const { messages, paused, pause, edit, queue, reset } = useExampleQueue(text => setResult("Sent " + text));
+  return <Example title="Message queue" usage="Edit or cancel a waiting message, steer the active run or send now when idle. A delivery receipt stays beside its message so you can check an uncertain result."
+    controls={<><Choice label="Delivery" options={["Queued", "Rejected", "Unconfirmed"]} value={delivery}
+      change={value => { setDelivery(value); edit?.cancelEdit(); setResult(""); }} />
+      <Flag label="Paused" value={paused} change={pause} /></>}
+    code={'<MessageQueue queue={queue} disabled={busy} resumeDisabled={blocked}\n  onResume={resume} onEdit={edit} onDelete={remove} onSend={send} />'}
+    properties={{ queue: "Only waiting messages belong in the queue.", onEdit: "Edit a copy until saved.", onResume: "Resume a paused queue.", recovery: "Pass retry and status checks to MessageDelivery when safe." }}>
+    {delivery === "Queued" ? messages.length ? queue
+      : <Button variant="outline" onClick={() => { reset(); setResult(""); }}>Reset queue</Button>
+      : <div>
+        <Message author="user">{sampleQueue[0].text}</Message>
+        <MessageDelivery inline message={{ ...sampleQueue[0], status: delivery === "Rejected" ? "rejected" : "unknown",
+          error: delivery === "Rejected" ? "This folder is no longer available." : "The connection was interrupted." }}
+          paused={false} disabled={false} resumeDisabled onResume={() => pause(false)}
+          onDelete={message => { setDelivery("Queued"); reset(sampleQueue, message); }}
+          recovery={{ check: () => setDelivery("Rejected"), retry: () => { setResult("Retried delivery"); setDelivery("Queued"); } }} />
+      </div>}
+    {edit && <PreviewComposer mode="Task" {...edit} />}
+    {result && <output className="wrap-anywhere">{result}</output>}
+  </Example>;
+}
 
 export function DockExample() {
   const [draft, change] = useState("");
@@ -253,19 +320,16 @@ export function DockExample() {
     stop: () => setPhase("None"),
   };
   const [question, ask] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [messages, setMessages] = useState<PendingMessage[]>([]);
-  const remove = (message: PendingMessage) => setMessages(items => items.filter(item => item.id !== message.id));
   const [replying, reply] = useState(false);
   const [result, setResult] = useState("");
-  return <Example title="Conversation dock" usage="A question takes priority over the queue. A reply temporarily replaces the queue and keeps your draft."
+  const { messages, queue, edit, reset } = useExampleQueue(setResult, [], !!transfer);
+  return <Example title="Conversation dock" usage="Edit a waiting message while keeping a separate draft. Save or cancel to return to it."
     controls={<>
       <Choice label="Transfer" options={["None", "Uploading", "Confirming", "Retrying", "Failed"]} value={phase} change={setPhase} />
       <Flag label="Question" value={question} change={ask} />
-      <Flag label="Queued message" value={messages.length > 0} change={on => setMessages(on ? [queued] : [])} />
-      {messages.length > 0 && <Flag label="Multiple messages" value={messages.length > 1} change={on => setMessages(on
-        ? [queued, { ...queued, id: "split", text: "Check the desktop split view" }, { ...queued, id: "report", text: "Summarize results" }]
-        : messages.slice(0, 1))} />}
+      <Flag label="Queued message" value={messages.length > 0} change={on => reset(on ? sampleQueue.slice(0, 1) : [])} />
+      {messages.length > 0 && <Flag label="Multiple messages" value={messages.length > 1}
+        change={on => reset(on ? [...messages, ...sampleQueue.filter(row => row.id !== messages[0].id)] : messages.slice(0, 1))} />}
       <Flag label="Pinky reply" value={replying} change={reply} />
     </>}
     code={'<ConversationDock floating={!question} feedback={notice} transfer={transfer}\n  interaction={question} queue={queue} context={!question && usage} reply={reply}>\n  {(!question || editing) && composer}\n</ConversationDock>'}
@@ -283,18 +347,15 @@ export function DockExample() {
           onStop={() => ask(false)} usage={<ContextExample />}
           questions={[{ question: "Choose a screen", options: [{ label: "Tasks" }, { label: "Spaces" }] }]}
           onSubmit={(answers, skip) => { ask(false); setResult(skip ? "Skipped" : [...answers[0].selected, answers[0].notes].filter(Boolean).join(", ")); }} />}
-        queue={<MessageQueue queue={{ messages, runId: null, paused: false, revision: 1 }}
-          disabled={!!transfer} resumeDisabled={false} onResume={() => {}}
-          onDelete={remove} onSend={message => { remove(message); setResult(message.text); }}
-          onEdit={message => { setEditing(true); remove(message); change([draft, message.text].filter(Boolean).join("\n")); }} />}
+        queue={queue}
         context={!question && !replying && <ContextExample />}
         reply={replying && <div className="flex min-w-0 items-center gap-2 px-2">
           <span className="min-w-0 flex-1 truncate text-sm">Which screens should we review?</span>
           <IconButton aria-label="Cancel reply" onClick={() => reply(false)}><X /></IconButton>
         </div>}>
-        {(!question || editing) && <PreviewComposer mode={replying ? "Pinky" : "Task"} draft={draft} blocked={!!transfer}
+        {(!question || edit) && <PreviewComposer mode={replying ? "Pinky" : "Task"} draft={draft} blocked={!!transfer}
           change={text => { if (!replying && phase === "Failed") setPhase("None"); change(text); }}
-          send={text => { setResult(text); reply(false); setEditing(false); }} />}
+          send={text => { setResult(text); reply(false); }} {...edit} />}
       </Dock>
     </div>
   </Example>;

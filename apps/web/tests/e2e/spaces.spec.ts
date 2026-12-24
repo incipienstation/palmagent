@@ -46,13 +46,17 @@ test("Spaces search distinguishes repositories with the same name", async ({ pag
   await page.setViewportSize({ width: 320, height: 780 });
   await setup(page);
   await expect(page.getByRole("heading", { name: /^Tasks(?: Reconnecting…)?$/, level: 1 })).toBeVisible();
-  await expect(page.getByText("Separate Space task", { exact: true })).toBeVisible();
+  const task = page.getByTestId("inbox-content").getByRole("button", { name: /^Separate Space task/ });
+  await expect(task).toContainText("experiments/Palmagent");
+  await expect(task).not.toContainText(" · Palmagent");
   await page.getByRole("button", { name: "Open Spaces" }).click();
   await expect(page).toHaveURL(/#\/spaces$/);
   const search = page.getByRole("searchbox", { name: "Search Spaces" });
   await expect(search).not.toBeFocused();
   await expect(page.getByRole("region", { name: "Spaces list" }).getByRole("button")).toHaveCount(3);
   await expect(page.getByText(fixtureRepos[0].path, { exact: true })).toHaveCount(0);
+  await expect(mainSpace(page)).toContainText("customer-experience");
+  await expect(mainSpace(page)).not.toContainText("customer-experience/palmagent");
   await search.fill("experiments");
   await expect(page.getByRole("region", { name: "Spaces list" }).getByRole("button")).toHaveCount(1);
   await search.fill("not-found");

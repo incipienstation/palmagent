@@ -5,9 +5,9 @@ import { type Density, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-export function NavigationSection({ title, children }: { title: string; children: ReactNode }) {
-  return <section aria-label={title} className="px-3 pt-4 group-data-app-navigation/dock:px-2 group-data-app-navigation/dock:pt-3">
-    <Text asChild variant="caption" tone="muted" weight="semibold" className="px-(--pds-item-inset) pb-1.5"><h2>{title}</h2></Text>
+export function NavigationSection({ title, accessibleName = title, children }: { title: string; accessibleName?: string; children: ReactNode }) {
+  return <section aria-label={accessibleName} className="px-3 pt-4 group-data-app-navigation/dock:px-2 group-data-app-navigation/dock:pt-3">
+    <Text asChild variant="caption" tone="muted" weight="semibold" className="wrap-anywhere px-(--pds-item-inset) pb-1.5"><h2>{title}</h2></Text>
     {children}
   </section>;
 }
