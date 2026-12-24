@@ -47,6 +47,6 @@ before expanding the scope. Unset the directory and restart the gateway to roll 
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1157](https://github.com/incipienstation/palmagent/pull/1157)
 - Tests: [Authenticated stream, durable catch-up and disconnect](../../apps/server/tests/integration/http.test.ts), [Raw replay isolation](../../apps/task-watch/tests/contract.py)
 - Discussion and other evidence: [Run the optional Go API](../performance/task-stream.md#optional-go-api)
