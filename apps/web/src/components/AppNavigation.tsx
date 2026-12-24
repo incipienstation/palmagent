@@ -1,5 +1,5 @@
 import { Workspace } from "@/design-system/screens/Workspace";
-import { useDesktop } from "@/design-system/screens/responsive";
+import { useDesktop } from "@/hooks/useDesktop";
 import { MobileNavigation } from "./MobileNavigation";
 import { usePinkyPreference } from "../pinky-preference";
 import { onConversationNotification } from "../conversation-notifications";

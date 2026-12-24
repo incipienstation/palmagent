@@ -1,7 +1,7 @@
 // Public navigation is a contract. The same paths sort the sidebar and validate the production index.
 const sections = {
   "Foundations/Color": ["Palette", "Semantic", "Curves", "Contrast", "Applied colors"],
-  Foundations: ["Overview", "Typography", "Spacing", "Radius", "Icon", "Size", "Density", "Motion", "Elevation", "Interaction"],
+  Foundations: ["Overview", "Principles", "Typography", "Spacing", "Radius", "Icon", "Size", "Density", "Motion", "Elevation", "Interaction"],
   Primitives: ["Text", "Icon", "Stack", "Inline", "Surface", "Divider", "Item", "Layout"],
   Components: ["Button", "IconButton", "Input", "Textarea", "Select", "Switch", "Badge", "List", "ListItem",
     "Tabs", "ToggleGroup", "Dialog", "Drawer", "Menu", "Loading", "States"],

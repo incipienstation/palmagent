@@ -14,7 +14,7 @@ type ReadState = {
 };
 
 // A successful empty response is also a snapshot. A filter can hide all its rows.
-export function viewPhase({ hasRows, loaded, pending, filtered, error }: ReadState) {
+function viewPhase({ hasRows, loaded, pending, filtered, error }: ReadState) {
   if (error) return loaded ? "refresh-error" : "error";
   if (!loaded) return "loading";
   if (pending) return "refreshing";

@@ -12,6 +12,3 @@ export const floatingField = cn(radius.panel, elevation.raised, "border-border")
 export const fieldText = cn(typeStyle.field, "min-w-0 placeholder:text-muted-foreground");
 export const field = cn(fieldFrame, fieldText, control, spacing.inset, "w-full");
 export const singleLineField = cn(field, controlSize.target, "py-1");
-
-export const preferenceRow = cn(typeStyle.reading, radius.row,
-  "relative min-w-0 px-px hover:bg-foreground/5 data-[disabled=true]:hover:bg-transparent");

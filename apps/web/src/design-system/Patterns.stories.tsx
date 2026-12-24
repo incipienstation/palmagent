@@ -10,15 +10,15 @@ import { toast, ToastRegion } from "../components/ui/toaster";
 import { Progress } from "../components/ui/progress";
 import { EditForm as Editor, EditField, FormActions as Actions } from "./patterns/EditForm";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ConnectionFeedback as Connection, UpdateStatus } from "./patterns/ConnectionFeedback";
+import { ConnectionFeedback as Connection, UpdateStatus } from "./product/ConnectionFeedback";
 import { HeaderTitle } from "./patterns/NavigationHeader";
 import { useEffect, useRef, useState } from "react";
-import { Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, ShieldCheck, Sparkles } from "lucide-react";
-import { SettingsIndex } from "./patterns/SettingsIndex";
+import { Activity, Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, ShieldCheck, Sparkles } from "lucide-react";
+import { SettingsIndex } from "./product/SettingsIndex";
 import { SettingsAction, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
 import { SelectItem } from "../components/ui/select";
 import { NavigationEntry as Entry, NavigationList, NavigationSection } from "@/design-system/patterns/Navigation";
-import { SearchField } from "../components/SearchField";
+import { SearchField } from "@/components/ui/search-field";
 import { Icon, Inline, Surface, Text } from "./primitives/layout";
 import { EmptyState as Empty } from "../components/EmptyState";
 import { Alert } from "../components/ui/alert";
@@ -120,7 +120,7 @@ function SettingsRows() {
   const [appearance, setAppearance] = useState("light");
   const [shortcut, setShortcut] = useState("modified");
   const [expanded, setExpanded] = useState(false);
-  return <Preview title="Settings" dark={appearance === "dark"}>
+  return <Preview title="Settings" wide dark={appearance === "dark"}>
     <SettingsIndex groups={[
       { label: "Account", rows: {
         "Security alerts": <><SettingsAction icon={ShieldCheck} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Security</SettingsAction>
@@ -136,6 +136,9 @@ function SettingsRows() {
           <SelectItem value="modified">Cmd/Ctrl + Enter</SelectItem>
         </SettingsSelectRow>,
         "Push notifications": <SettingsSwitchRow id="push" label="Push notifications" icon={Bell} defaultChecked />,
+      } },
+      { label: "Installation", rows: {
+        "Share performance metrics": <SettingsSwitchRow id="metrics" label="Share performance metrics" icon={Activity} />,
       } },
       { label: "Experimental", rows: {
         "Pinky reminders": <SettingsSwitchRow id="pinky" label="Pinky" icon={Sparkles} defaultChecked

@@ -39,7 +39,7 @@ import { SpaceRow } from "./product/SpaceRow";
 import { CollectionGroup, CollectionScreen } from "./screens/CollectionScreen";
 import { DetailScreen } from "./screens/DetailScreen";
 import { ConversationBody, ConversationScreen, Workspace } from "./screens/Workspace";
-import { useDesktop } from "./screens/responsive";
+import { useDesktop } from "@/hooks/useDesktop";
 
 function Screen({ title, summary, children, controls, keyboardPreview, ...reference }: ComponentProps<typeof Reference> & {
   title: string; summary: string; children: ReactNode; controls?: ReactNode; keyboardPreview?: boolean;

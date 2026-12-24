@@ -1,12 +1,16 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { registerBackLayer } from "../navigation";
+
+// The app supplies its history stack. Standalone controls still handle Escape and focus.
+type Register = (dismiss: () => void, priority: number) => () => void;
+export const BackLayerRegistration = createContext<Register | undefined>(undefined);
 
 const LayerDepth = createContext(0);
 // Inline subpages sit between their containing surface and its nested overlays.
 export function useBackLayer(active: boolean, dismiss: () => void, priority = 50) {
+  const register = useContext(BackLayerRegistration);
   const latest = useRef(dismiss);
   useLayoutEffect(() => { latest.current = dismiss; });
-  useLayoutEffect(() => active ? registerBackLayer(() => latest.current(), priority) : undefined, [active, priority]);
+  useLayoutEffect(() => active ? register?.(() => latest.current(), priority) : undefined, [active, priority, register]);
 }
 export function BackLayerScope({ depth, children }: { depth: number; children: ReactNode }) {
   return <LayerDepth.Provider value={depth}>{children}</LayerDepth.Provider>;

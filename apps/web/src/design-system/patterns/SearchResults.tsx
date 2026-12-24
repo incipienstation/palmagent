@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { Search } from "lucide-react";
-import type { SearchFieldProps } from "@/components/SearchField";
+import type { SearchFieldProps } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { Stack, Text } from "../primitives/layout";
 import { Status } from "./Feedback";

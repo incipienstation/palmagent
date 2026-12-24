@@ -1,9 +1,8 @@
 import { ViewState } from "@/design-system/patterns/ViewState";
 import { useReadError } from "@/hooks/useReadError";
 import { ActionFeedback } from "@/design-system/patterns/Feedback";
-import { Fragment, useId, useRef, useState } from "react";
-import { UserRound, UserRoundPlus } from "lucide-react";
-import { Separator } from "./ui/separator";
+import { useId, useRef, useState } from "react";
+import { Plus, UserRound } from "lucide-react";
 import { AGENT_KINDS, AGENT_NAMES, type AgentKind, type TaskAccount, type TaskAccountChange } from "@palmagent/shared";
 import { useChangeAccount, useTaskAccounts } from "../hooks/useTaskAccounts";
 import { EditSheet } from "@/design-system/patterns/DiscardChanges";
@@ -57,7 +56,8 @@ function AccountRow({ agent, account, writable, editing, onEdit }: {
     {status && <SettingsDetail>{status}</SettingsDetail>}
   </SettingsField>;
   return <>
-    <SettingsAction ref={trigger} icon={account ? UserRound : UserRoundPlus} detail={status}
+    <SettingsAction ref={trigger} icon={account ? UserRound : Plus} detail={status}
+      showChevron={!!account} className={account ? undefined : "text-primary"}
       aria-label={account ? `Edit ${AGENT_NAMES[agent]} ${label}${status ? ", " + status : ""}` : `Add account for ${AGENT_NAMES[agent]}`}
       aria-haspopup="dialog" onClick={() => onEdit(true)}>{label}</SettingsAction>
     {editing && <AccountForm agent={agent} account={account} returnFocus={trigger} close={() => onEdit(false)} />}
@@ -77,16 +77,12 @@ export function CodingAccounts() {
   const { accounts, writable } = query.data;
   return <SettingsPanel><AccountState query={query} />{AGENT_KINDS.map(agent => {
     const profiles = accounts.filter(account => account.agent === agent);
-    return <SettingsGroup key={agent} label={AGENT_NAMES[agent]}><SettingsCard>
-      {profiles.map((account, index) => <Fragment key={account.id}>
-        {index > 0 && <Separator />}
-        <AccountRow agent={agent} account={account} writable={writable} editing={editing === account.id}
-          onEdit={open => setEditing(open ? account.id : undefined)} />
-      </Fragment>)}
-      {writable && agent !== "antigravity" && <>
-        {profiles.length > 0 && <Separator />}
-        <AccountRow agent={agent} writable editing={editing === agent} onEdit={open => setEditing(open ? agent : undefined)} />
-      </>}
+    return <SettingsGroup key={agent} label={AGENT_NAMES[agent]}><SettingsCard divided>
+      {profiles.map(account =>
+        <AccountRow key={account.id} agent={agent} account={account} writable={writable} editing={editing === account.id}
+          onEdit={open => setEditing(open ? account.id : undefined)} />)}
+      {writable && agent !== "antigravity" &&
+        <AccountRow agent={agent} writable editing={editing === agent} onEdit={open => setEditing(open ? agent : undefined)} />}
     </SettingsCard></SettingsGroup>;
   })}{!writable && <p className="text-sm text-muted-foreground">Enable sign-in to manage coding accounts.</p>}</SettingsPanel>;
 }
@@ -96,16 +92,13 @@ export function SpaceAccounts({ repoId }: { repoId: string }) {
   const save = useChangeAccount();
   if (!query.data) return <AccountState query={query} />;
   const { accounts, defaults, writable } = query.data;
-  return <SettingsGroup label="Default accounts"><AccountState query={query} /><SettingsCard>{AGENT_KINDS.map((agent, index) => {
+  return <SettingsGroup label="Default accounts"><AccountState query={query} /><SettingsCard divided>{AGENT_KINDS.map(agent => {
     const selected = defaults[repoId]?.[agent];
-    return <Fragment key={agent}>
-      {index > 0 && <Separator />}
-      <SettingsSelectRow label={AGENT_NAMES[agent] + " default account"} labelContent={AGENT_NAMES[agent]}
-        disabled={!writable || save.isPending} value={selected ?? "unset"} onValueChange={id => save.mutate({ action: "default", repoId, agent, id: id === "unset" ? null : id })}>
-        <SelectItem value="unset">Not set</SelectItem>
-        {accounts.filter(a => a.agent === agent && (a.enabled && a.available || a.id === selected)).map(a =>
-          <SelectItem className="wrap-anywhere" key={a.id} value={a.id} disabled={!a.enabled || !a.available}>{a.name}{!a.enabled || !a.available ? " · Unavailable" : ""}</SelectItem>)}
-      </SettingsSelectRow>
-    </Fragment>;
+    return <SettingsSelectRow key={agent} label={AGENT_NAMES[agent] + " default account"} labelContent={AGENT_NAMES[agent]}
+      disabled={!writable || save.isPending} value={selected ?? "unset"} onValueChange={id => save.mutate({ action: "default", repoId, agent, id: id === "unset" ? null : id })}>
+      <SelectItem value="unset">Not set</SelectItem>
+      {accounts.filter(a => a.agent === agent && (a.enabled && a.available || a.id === selected)).map(a =>
+        <SelectItem className="wrap-anywhere" key={a.id} value={a.id} disabled={!a.enabled || !a.available}>{a.name}{!a.enabled || !a.available ? " · Unavailable" : ""}</SelectItem>)}
+    </SettingsSelectRow>;
   })}</SettingsCard><ActionFeedback pending={save.isPending} error={save.error?.message} /></SettingsGroup>;
 }

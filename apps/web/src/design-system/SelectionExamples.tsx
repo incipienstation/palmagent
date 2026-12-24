@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Example, Flag, Choice } from "./Example";
 import { OptionGroup, OptionItem, OptionList } from "./patterns/OptionList";
 import { Picker, SearchPicker } from "./patterns/Picker";
-import { SearchField } from "@/components/SearchField";
+import { SearchField } from "@/components/ui/search-field";
 import { FilterPanel } from "./patterns/FilterPanel";
 import { searchCollection, SearchResults, type SearchFilter } from "./patterns/SearchResults";
 
@@ -111,7 +111,7 @@ function FilteredList({ initialQuery = "", initialStatus = "All" }) {
   const result = searchCollection(tasks, query, (row, needle) => row.name.toLocaleLowerCase().includes(needle), panel);
   return <>
     <div className="flex items-center gap-2">
-      <SearchField {...search} label="Search tasks" placeholder="Search tasks" clearLabel="Clear task search" compact className="min-w-0 flex-1" />
+      <SearchField {...search} label="Search tasks" clearLabel="Clear task search" compact className="min-w-0 flex-1" />
       <FilterPanel {...panel} title="Task filters" description="Tasks across your Spaces.">
         <Choice label="Status" options={["All", "Running", "Idle"]} value={status} change={setStatus} />
         <Choice label="Space" options={["All", "Mobile", "Web"]} value={space} change={setSpace} />

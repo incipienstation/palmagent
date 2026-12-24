@@ -2,7 +2,7 @@ import { type ComponentType, type ReactNode, type RefObject, useMemo } from "rea
 import type { Repo, TaskState } from "@palmagent/shared";
 import { TaskTitleGroup } from "@/components/TaskTitle";
 import { NavigationList, NavigationSection } from "@/design-system/patterns/Navigation";
-import { SearchField } from "@/components/SearchField";
+import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { compareTasks, matchesTask } from "@/lib/task-order";
 import { Status, type Retry } from "../patterns/Feedback";

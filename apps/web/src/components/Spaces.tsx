@@ -19,7 +19,7 @@ import { selectedSpaceKey, spaceActivities, spaceActivitySummary, spacePath, spa
 import { AppBar } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
 import { NavigationEntry } from "@/design-system/patterns/Navigation";
-import { SearchField } from "./SearchField";
+import { SearchField } from "@/components/ui/search-field";
 import { InboxView, refreshCollection } from "./Inbox";
 import { EmptyState } from "./EmptyState";
 import { RepoPicker } from "./RepoPicker";
@@ -100,7 +100,7 @@ function SpaceNavigation({ search, current, result, repos, setQuery, activities,
   const { rows: matches, query, needle } = result;
   return <NavigationPanel scrollKey={pending ? undefined : "space-list:" + needle} activeId={pending || needle ? undefined : current}
     onCancel={() => { setQuery(""); search.current?.focus(); }}
-    header={<SearchField inputRef={search} label="Search Spaces" placeholder="Search Spaces" clearLabel="Clear Space search"
+    header={<SearchField inputRef={search} label="Search Spaces" clearLabel="Clear Space search"
       value={query} onChange={setQuery} compact className="mx-3 mb-1 shrink-0" />}
     footer={<>
       <Divider inset="row" />

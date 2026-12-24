@@ -9,7 +9,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { statusTone } from "../lib/status";
 import { Preview } from "./Preview";
-import { SearchField } from "../components/SearchField";
+import { SearchField } from "@/components/ui/search-field";
 import brand from "../brand.json";
 import { colorPairs, contrast, type ColorPair } from "./contrast";
 
@@ -79,7 +79,7 @@ function SemanticColors() {
     .filter(name => name.includes(query.trim().toLowerCase()));
   return <Preview title="Semantic colors">
     <p className="text-sm text-muted-foreground">Choose a role by purpose. These are the colors used by the contrast checks, resolved for the selected theme.</p>
-    <SearchField compact inputRef={search} label="Find a role" placeholder="Find a role" clearLabel="Clear role search" value={query} onChange={setQuery} />
+    <SearchField compact inputRef={search} label="Find a role" clearLabel="Clear role search" value={query} onChange={setQuery} />
     <section className="divide-y">
       {roles.map(role => <div key={role} className="flex items-center gap-3 py-2">
         <span className="size-9 shrink-0 rounded-xl border" style={{ background: "var(--pds-" + role + ")" }} />

@@ -413,7 +413,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.15 catalog
+## PDS 0.16 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -469,6 +469,36 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
 
 Register new pages in [the catalog](.storybook/catalog.ts) in sidebar order.
 The static build fails if a registered page is missing.
+
+### Design principles and ownership
+
+Try [Design principles](https://pds.palmagent.dev/?path=/story/pds-foundations--principles).
+Change a preference, edit a session name and cancel a draft.
+
+- **Hierarchy.** Lead with the name. Use quieter text for the current value.
+  Add a second line when it explains a consequence or distinguishes similar items.
+- **Density.** Group related rows with a single heading. Make room for labels to wrap
+  before shrinking the target. Use compact spacing for navigation and comfortable rows for preferences.
+- **Actions.** Use a switch for an immediate change and a chevron for a destination.
+  Keep one clear primary action in an editor. Put progress or failure next to its owner.
+- **Overlays.** Keep simple changes inline. Anchor a menu to a short choice, open a sheet
+  for a draft and use a page for deeper navigation. Confirm destructive actions and discarded edits.
+  Return focus to the control that opened the surface.
+
+| Owner | Responsibilities | Example |
+| --- | --- | --- |
+| PDS Core | Tokens, primitives, [controls](src/components/ui), [patterns](src/design-system/patterns) and shared interaction hooks | A search field handles focus, clearing and composition. A floating dock adds elevation and reserves space. |
+| Product UI | [Product components](src/design-system/product), [screens](src/design-system/screens) and feature views | Settings chooses searchable terms and group order. The host supplies navigation, theme and session reset. |
+| Feature logic | Data, permissions, persistence and recovery | The accounts screen checks write access and commits a change. |
+
+Keep dependencies pointing from Product UI to Core. A standalone control can render without
+starting the router, reading a stored preference or opening a data subscription. Storybook
+groups examples by the decision they illustrate, so the Settings pattern exercises the same
+[product composition](src/design-system/product/SettingsIndex.tsx) as the app.
+
+Keep a single use near its caller. Extract a shared component when the behavior must
+change together across uses. A wrapper earns its place by owning layout, accessibility
+or interaction. Prefer a small local composition when an option would name a single feature.
 
 ### Using PDS in the app
 
@@ -550,7 +580,9 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
   settings panes mounted with `hidden` so Back restores the draft and position.
 - Use [SettingsIndex](https://pds.palmagent.dev/?path=/story/pds-patterns--settings)
   for grouped preferences. Include the visible name and useful search terms
-  in each row key. Filtering keeps controls mounted and hides empty groups.
+  in each row key. The overview balances complete groups across two columns when space
+  permits. Search keeps controls mounted, hides empty groups and puts matches in one
+  reading column. Use `SettingsGroup` and `SettingsCard divided` for detail rows.
   See the [Settings overview](../../docs/USER-GUIDE.md#find-a-setting) for device and installation preferences.
 - Keep selection, filtering and drafts with the screen. Use
   [ListDetail](https://pds.palmagent.dev/?path=/story/pds-patterns--list-detail)
@@ -689,8 +721,8 @@ for writes. Keep network requests, reconciliation and retry safety with the feat
   steps use a brief fade that leaves pointer targets in place. A menu opens
   from its anchor and dismisses more quickly than it enters.
 
-- [ResponsiveOverlay](https://pds.palmagent.dev/?path=/story/pds-patterns--responsive-overlay)
-  powers Sheet and Drawer. A bottom sheet becomes a centered dialog at 768px.
+- [Responsive sheets](https://pds.palmagent.dev/?path=/story/pds-patterns--responsive-overlay)
+  use one Drawer implementation. A bottom sheet becomes a centered dialog at 768px.
   Keep one instance mounted during resize to retain the draft, selection,
   focus and scroll position. Navigation and records panels stay on their
   chosen edge. Full-page settings and content viewers keep their own layouts.
@@ -741,7 +773,7 @@ drafts and actions. The layout owns placement, reading width and scroll boundari
   `CollectionGroup` inside a grouped screen. Each heading stays within its own
   section and can collapse independently.
 - **DetailScreen** keeps the header visible while the form or report scrolls.
-  Routines and Agents use the same 36rem reading width as Settings.
+  Routines and Agents use the same 36rem reading width as settings details.
 - **ConversationScreen** fits two panes when at least 48rem remains after navigation.
   Side chat takes 38% of that space, bounded between 24rem and 30rem.
   Narrower windows show the open chat or terminal alone. Keep the main view
@@ -876,8 +908,9 @@ Views choose a role and supply layout constraints such as width.
   Put native editing props and the ref on the control. An error replaces the
   hint and is announced when it appears. Use `variant="settings"` on the field
   inside a settings card and `variant="reply"` on a growing reply textarea.
-- Use `SearchField` for search and `ComposerSurface` for messages. Both use
-  `floatingField` for a rounded surface that keeps its corner radius as text wraps.
+- Use [SearchField](src/components/ui/search-field.tsx) inline in a picker or settings.
+  Its label supplies the default placeholder. `FloatingSearch` and `ComposerSurface` use
+  `floatingField` for rounded controls raised above the content.
   When controls float over a list, use `useFloatingDock` on a sibling of the
   scroll area. Reserve the measured height at the scroll boundary and keep
   the gaps transparent so the conversation or list remains visible.
@@ -892,7 +925,7 @@ Fixed desktop actions use 28, 32 and 36px heights. Choose a density for
 variable-height rows on their parent list or surface. Compact and default
 rows start at 32px on desktop and 44px on touch devices. Compact rows use
 smaller icons, gaps and padding to leave more room for session titles.
-Comfortable settings rows start at 52px. Padding, wrapped text and
+Comfortable settings rows start at 48px. Padding, wrapped text and
 descriptions can increase the height. Try duplicate titles and keyboard search in the
 [session sidebar](https://pds.palmagent.dev/?path=/story/pds-patterns--sidebar).
 
