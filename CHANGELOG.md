@@ -10,6 +10,12 @@ An entry does not mean a version has been published.
 
 - Pinky considers earlier suggestions before interrupting you. New suggestions link to tasks by title. Use the message menu to set a reminder or review a merged task for archive. You can ask for research directly in chat.
 
+## 0.2.0-alpha.228
+
+### Changed
+
+- Product maintenance update. See the [source changes](https://github.com/incipienstation/palmagent/compare/8b1d34e0aee95e600b27defe055f052626a14009...c93f7ab5863c1a155849d116b36a80e756bbc8bb) for details.
+
 ## 0.2.0-alpha.227
 
 ### Changed
