@@ -1,9 +1,11 @@
 # 0022. Wake the Go diagnostic reader on file changes
 
 - Date: 2026-12-24
-- Status: Proposed
-- Implementation: Partial
-- Review question: Should the optional diagnostic listener move into the Go client binary?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1170](https://github.com/incipienstation/palmagent/pull/1170) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b)
+- Implementation review: [Followers install a file watch before replay, drain committed pages and wait for a change or cancellation.](https://github.com/incipienstation/palmagent/blob/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b/apps/task-watch/reader.go#L142-L187)
+- Supersedes: [0018](0018-task-event-stream.md)
 
 ## Question and constraints
 
@@ -32,8 +34,9 @@ sequence. The reader requires Linux and never reads referenced files.
 
 ## Follow-up
 
-This proposal replaces the optional Rust server in [0018](0018-task-event-stream.md).
-Review the merged contract and build graph before recording adoption.
+Reconnect from the last consumed sequence after losing a watch.
+Keep the versioned transport from [0018](0018-task-event-stream.md).
+Stopping the diagnostic leaves the installed writer and schema unchanged.
 
 ## References
 

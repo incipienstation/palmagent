@@ -25,12 +25,12 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0015. Keep general file bodies outside the execution journal](0015-execution-file-inputs.md) | Accepted | 2026-12-22 |
 | [0016. Run background reviews whenever Pinky is enabled](0016-pinky-proactive.md) | Superseded | 2026-12-24 |
 | [0017. Tie long-term memory to the Pinky switch](0017-pinky-memory-switch.md) | Accepted | 2026-12-24 |
-| [0018. Stream committed project Task events over a private socket](0018-task-event-stream.md) | Accepted | 2026-12-24 |
+| [0018. Stream committed project Task events over a private socket](0018-task-event-stream.md) | Superseded | 2026-12-24 |
 | [0019. Serve project Task history cursors through an optional Go API](0019-go-history-stream.md) | Superseded | 2026-12-24 |
-| [0020. Publish project Task history from the Go writer](0020-go-task-owner.md) | Accepted | 2026-12-24 |
-| [0021. Serve live Task history from the Go gateway](0021-go-task-gateway.md) | Proposed | 2026-12-24 |
-| [0022. Wake the Go diagnostic reader on file changes](0022-go-diagnostic-reader.md) | Proposed | 2026-12-24 |
-| [0023. Schedule routines in a retained Go process](0023-go-routine-scheduler.md) | Proposed | 2026-12-24 |
+| [0020. Publish project Task history from the Go writer](0020-go-task-owner.md) | Superseded | 2026-12-24 |
+| [0021. Serve live Task history from the Go gateway](0021-go-task-gateway.md) | Accepted | 2026-12-24 |
+| [0022. Wake the Go diagnostic reader on file changes](0022-go-diagnostic-reader.md) | Accepted | 2026-12-24 |
+| [0023. Schedule routines in a retained Go process](0023-go-routine-scheduler.md) | Accepted | 2026-12-24 |
 
 ## Recording a choice
 

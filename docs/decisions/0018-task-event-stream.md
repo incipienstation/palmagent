@@ -1,10 +1,11 @@
 # 0018. Stream committed project Task events over a private socket
 
 - Date: 2026-12-24
-- Status: Accepted
+- Status: Superseded
 - Implementation: Implemented
 - Adopted via: [#1153](https://github.com/incipienstation/palmagent/pull/1153) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/49f7754361e1858758d3f296c576d7bffb1b0b94)
 - Implementation review: [The optional reader binds the Task event service to an owner-only Unix socket in a private directory.](https://github.com/incipienstation/palmagent/blob/49f7754361e1858758d3f296c576d7bffb1b0b94/apps/palmagent-runtime/src/composition/task_stream.rs#L17-L44)
+- Superseded by: [0022](0022-go-diagnostic-reader.md)
 
 ## Question and constraints
 
@@ -37,12 +38,11 @@ The subscription exposes sensitive event content to the installation owner.
 
 ## Follow-up
 
-Adoption covers only the opt-in reader and Go subscriber. Measure live latency,
-idle polling, replay throughput and build costs. Decide separately whether to use it in the API or to move any
-provider writes. Stop the reader to roll back. No schema conversion is needed.
+ADR [0022](0022-go-diagnostic-reader.md) retains the private gRPC contract and replaces the Rust reader
+with a Go reader that wakes on database changes.
 
 ## References
 
 - Implementation PRs: [#1153](https://github.com/incipienstation/palmagent/pull/1153)
-- Tests: [Rust to Go replay, cancellation and isolation](../../apps/task-watch/tests/contract.py), [Transport comparison](../../apps/task-watch/transport_test.go)
+- Tests: [Rust to Go replay, cancellation and isolation](https://github.com/incipienstation/palmagent/blob/49f7754361e1858758d3f296c576d7bffb1b0b94/apps/task-watch/tests/contract.py), [Transport comparison](https://github.com/incipienstation/palmagent/blob/49f7754361e1858758d3f296c576d7bffb1b0b94/apps/task-watch/transport_test.go)
 - Discussion and other evidence: [Run the Task stream](../performance/task-stream.md)
