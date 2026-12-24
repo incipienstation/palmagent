@@ -42,6 +42,6 @@ provider writes. Stop the reader to roll back. No schema conversion is needed.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1153](https://github.com/incipienstation/palmagent/pull/1153)
 - Tests: [Rust to Go replay, cancellation and isolation](../../apps/task-watch/tests/contract.py), [Transport comparison](../../apps/task-watch/transport_test.go)
 - Discussion and other evidence: [Run the Task stream](../performance/task-stream.md)
