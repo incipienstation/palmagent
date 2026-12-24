@@ -701,9 +701,9 @@
     animation: pds-enter var(--pds-duration-reveal) var(--pds-ease) !important;
   }
   :is(.pds-backdrop, .pds-reveal, .responsive-drawer[data-centered])[data-state="closed"] {
-    animation-name: pds-exit !important;
-    animation-duration: calc(var(--pds-duration-reveal) * .75) !important;
-    animation-timing-function: ease-in !important;
+    /* The important enter animation overrides the primitive's inline fill mode.
+       Hold the transparent final frame until the overlay unmounts. */
+    animation: pds-exit calc(var(--pds-duration-reveal) * .75) ease-in forwards !important;
   }
 }
 
