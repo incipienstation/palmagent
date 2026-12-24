@@ -11,7 +11,12 @@ test("Codex answers carry question identities and preserve input after delivery 
       { id: "first", question: "Choose", options: [{ label: "Yes" }] },
       { id: "second", question: "Choose", options: [] },
     ] } };
+  const running = { ...task, status: "running", pendingInput: undefined };
+  const draft = page.getByRole("textbox", { name: "Message", exact: true });
+  await send(page, task.taskId, { type: "tasks", tasks: [running], historyThrough: 0 });
+  await draft.fill("Keep this follow-up");
   await send(page, task.taskId, { type: "tasks", tasks: [task], historyThrough: 0 });
+  await expect(draft).toBeHidden();
   await page.getByRole("radio", { name: "Yes", exact: true }).click();
   await page.getByRole("button", { name: "Next question", exact: true }).click();
   await page.getByRole("textbox", { name: "Written answer or additional context" }).fill("Custom answer");
@@ -39,6 +44,8 @@ test("Codex answers carry question identities and preserve input after delivery 
   }] });
   await expect(page.getByRole("textbox", { name: "Written answer or additional context" })).toHaveCount(1);
   await expect(page.getByRole("textbox", { name: "Written answer or additional context" })).toHaveValue("");
+  await send(page, task.taskId, { type: "tasks", tasks: [running] });
+  await expect(draft).toHaveValue("Keep this follow-up");
 });
 
 test("long approval requests keep decisions visible and the full command keyboard-accessible", async ({ page }) => {
@@ -96,9 +103,11 @@ test.describe("awaiting input (AskUserQuestion)", () => {
     await assertViewportLocked(page);
     await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "Question 1 of 2");
     await expect(page.getByRole("checkbox")).toHaveCount(0);
-    await expect(page.getByRole("textbox", { name: "Written answer or additional context" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Written answer or additional context" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
     await expect(page.locator("[data-question-card] [data-shortcut]")).toHaveCount(0);
-    await page.setViewportSize({ width: 360, height: 520 });
+    await page.setViewportSize({ width: 360, height: 400 });
     const body = page.getByLabel("Question and answers", { exact: true });
     await body.focus();
     await body.press("End");

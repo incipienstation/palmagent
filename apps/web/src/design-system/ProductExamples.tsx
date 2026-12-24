@@ -25,6 +25,7 @@ import { LoadError, Status } from "./patterns/Feedback";
 import { SessionRows, type PinnedGroupProps } from "./product/SessionList";
 import { TaskRow as Row } from "./product/TaskRow";
 import { ComposerField, useComposerLayout } from "./product/ComposerField";
+import { isTaskStatus, statusLabels, statusOrder } from "@/lib/status";
 import { ContextExample } from "./ProductDetails";
 import { ConversationDock as Dock } from "./product/ConversationDock";
 import { DraftFailure } from "./product/ConversationFeedback";
@@ -40,24 +41,33 @@ export function sampleTask(id: string, title: string, status: TaskStatus, repoId
     permission: "default", createdAt: time, updatedAt: time, lastActivityAt: time };
 }
 
+const taskStates = statusOrder.filter(isTaskStatus);
+export type ExampleStatus = typeof taskStates[number];
+
+export function TaskStatusChoice({ value, change }: { value: ExampleStatus; change(status: ExampleStatus): void }) {
+  return <Choice label="Status" options={taskStates.map(key => statusLabels[key])} value={statusLabels[value]}
+    change={label => change(taskStates.find(key => statusLabels[key] === label)!)} />;
+}
+
 export function TaskRowExample() {
-  const [status, setStatus] = useState<TaskStatus>("awaiting_input");
+  const [status, setStatus] = useState<ExampleStatus>("awaiting_input");
   const [compact, setCompact] = useState(true);
   const [grouped, setGrouped] = useState(false);
   const [long, setLong] = useState(false);
   const [pinned, pin] = useState(false);
   const [result, setResult] = useState("");
-  const row = sampleTask("review", long ? "Review how the new navigation behaves on smaller screens with larger text" : "Review search", status);
+  const row = sampleTask("review", long ? "Review how the new navigation behaves on smaller screens with larger text" : "Review search", status === "stopped" ? "idle" : status);
+  row.interrupted = status === "stopped";
   if (pinned) row.pinnedAt = 1;
   return <Example title="Task row" usage="Compact rows keep the Space beside the title until large text or a narrow pane needs a second line. Open a task and manage it through separate controls."
     controls={<>
-      <Choice label="Status" options={["awaiting_input", "awaiting_approval", "running", "queued", "idle", "failed", "cancelled"]} value={status} change={setStatus} />
+      <TaskStatusChoice value={status} change={setStatus} />
       <Flag label="Compact" value={compact} change={setCompact} />
-      {compact && <Flag label="Grouped by status" value={grouped} change={setGrouped} />}
+      <Flag label="Grouped by status" value={grouped} change={setGrouped} />
       <Flag label="Long title" value={long} change={setLong} />
     </>}
     code={'<TaskRow task={task} space={space} compact={compact}\n  onOpen={open} actions={menu} />'}
-    properties={{ compact: "Prioritize the task title and keep the action reachable.", groupedByStatus: "Omit a repeated attention badge.", related: "Optional desktop link beside the open button.", actions: "Keep the menu independently focusable." }}>
+    properties={{ compact: "Prioritize the task title and keep the action reachable.", groupedByStatus: "Omit the status already shown in the group heading.", related: "Optional desktop link beside the open button.", actions: "Keep the menu independently focusable." }}>
     <div className="-mx-4"><Row task={row} compact={compact} groupedByStatus={grouped} space={row.repoId} onOpen={() => setResult("Opened " + row.title)}
       actions={<DropdownMenu>
         <DropdownMenuTrigger asChild><IconButton aria-label="Task actions"><Ellipsis /></IconButton></DropdownMenuTrigger>
@@ -243,6 +253,7 @@ export function DockExample() {
     stop: () => setPhase("None"),
   };
   const [question, ask] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [messages, setMessages] = useState<PendingMessage[]>([]);
   const remove = (message: PendingMessage) => setMessages(items => items.filter(item => item.id !== message.id));
   const [replying, reply] = useState(false);
@@ -257,7 +268,7 @@ export function DockExample() {
         : messages.slice(0, 1))} />}
       <Flag label="Pinky reply" value={replying} change={reply} />
     </>}
-    code={'<ConversationDock floating={!question} feedback={notice} transfer={transfer}\n  interaction={question} queue={queue} context={usage} reply={reply}>\n  {composer}\n</ConversationDock>'}
+    code={'<ConversationDock floating={!question} feedback={notice} transfer={transfer}\n  interaction={question} queue={queue} context={!question && usage} reply={reply}>\n  {(!question || editing) && composer}\n</ConversationDock>'}
     properties={{ floating: "Measure the bottom inset for a live conversation.", feedback: "Surface failures.", transfer: "Show one cancellable upload or retry. Keep its temporary message out of the queue until the transfer settles.", interaction: "Keep a blocking question above the queue.", context: "Show the destination or session usage. On short screens the usage control fits into the editor toolbar.", reply: "Temporarily replace the queue with the reply target." }}>
     <div className="-mx-3 flex min-w-0 flex-col">
       <div className="px-3 pb-[calc(1rem+var(--dock-bottom,0px))]">
@@ -269,20 +280,21 @@ export function DockExample() {
           ? <LoadError busy={false} onRetry={() => setPhase("Uploading")}>Couldn’t send the last message.</LoadError>
           : <DraftFailure message="Couldn’t send the last message." dismiss={() => setPhase("None")} />)}
         interaction={question && <QuestionCard docked checkpointKey="preview" busy={false}
+          onStop={() => ask(false)} usage={<ContextExample />}
           questions={[{ question: "Choose a screen", options: [{ label: "Tasks" }, { label: "Spaces" }] }]}
-          onSubmit={(answers, skip) => { ask(false); setResult(skip ? "Skipped" : answers[0].selected.join(", ")); }} />}
+          onSubmit={(answers, skip) => { ask(false); setResult(skip ? "Skipped" : [...answers[0].selected, answers[0].notes].filter(Boolean).join(", ")); }} />}
         queue={<MessageQueue queue={{ messages, runId: null, paused: false, revision: 1 }}
           disabled={!!transfer} resumeDisabled={false} onResume={() => {}}
           onDelete={remove} onSend={message => { remove(message); setResult(message.text); }}
-          onEdit={message => { remove(message); change([draft, message.text].filter(Boolean).join("\n")); }} />}
-        context={!replying && <ContextExample />}
+          onEdit={message => { setEditing(true); remove(message); change([draft, message.text].filter(Boolean).join("\n")); }} />}
+        context={!question && !replying && <ContextExample />}
         reply={replying && <div className="flex min-w-0 items-center gap-2 px-2">
           <span className="min-w-0 flex-1 truncate text-sm">Which screens should we review?</span>
           <IconButton aria-label="Cancel reply" onClick={() => reply(false)}><X /></IconButton>
         </div>}>
-        <PreviewComposer mode={replying ? "Pinky" : "Task"} draft={draft} blocked={!!transfer}
+        {(!question || editing) && <PreviewComposer mode={replying ? "Pinky" : "Task"} draft={draft} blocked={!!transfer}
           change={text => { if (!replying && phase === "Failed") setPhase("None"); change(text); }}
-          send={text => { setResult(text); reply(false); }} />
+          send={text => { setResult(text); reply(false); setEditing(false); }} />}
       </Dock>
     </div>
   </Example>;

@@ -413,7 +413,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.16 catalog
+## PDS 0.17 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -774,6 +774,9 @@ drafts and actions. The layout owns placement, reading width and scroll boundari
   section and can collapse independently.
 - **DetailScreen** keeps the header visible while the form or report scrolls.
   Routines and Agents use the same 36rem reading width as settings details.
+  With a visible list in the sidebar, open the last selected routine or the
+  first available one with its history. Keep **All routines** available.
+  On a phone, start with the list and expand history on demand.
 - **ConversationScreen** fits two panes when at least 48rem remains after navigation.
   Side chat takes 38% of that space, bounded between 24rem and 30rem.
   Narrower windows show the open chat or terminal alone. Keep the main view
@@ -836,7 +839,12 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   navigation, show the menu on touch, hover or focus. Keep movement commands
   in the same menu for manually ordered pins. Confirm the named task before
   archiving and preserve the current conversation when editing another row.
-  When a group heading conveys status, omit the repeated badge. Compact rows
+  Use the same status labels in groups, filters and rows. Interrupted work
+  appears under Stopped. Reserve Done for completed work. Omit a repeated
+  badge under a status heading and omit the count for a single task.
+  Keep distinct titles on one line. When titles begin alike, allow a second
+  line or preserve the suffix of very long titles. For identical titles, add
+  only the detail needed to tell them apart, such as Space or agent. Compact rows
   keep the Space beside the task title. Below 18rem of available width, the Space moves below
   the title so both labels are easier to read. Allow two lines for
   the current session and search results. Show their Space when there is
@@ -857,6 +865,10 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   [New task](https://pds.palmagent.dev/?path=/story/pds-screens--new-task).
 - Let `ConversationDock` order feedback, questions, queued messages, context
   and the editor. A reply replaces the queue until dismissed or sent.
+  When a task waits for an answer, replace the disabled composer with
+  [the question](https://pds.palmagent.dev/?path=/story/pds-screens--conversation).
+  Keep the answer field and actions outside the scrolling options. Preserve
+  the draft and attachments, and keep an editable queue available.
   During an upload or retry, use one transfer control beside the usage summary.
   Keep its stop action reachable even when the queue is folded. Show the
   pending message only once, and keep previously queued messages available.
@@ -1009,9 +1021,10 @@ and unresolved queued messages show an unavailable reason in the menu.
 
 The composer switches immediately to Stop after submitting a prompt, including
 new tasks. A Stop click during submission waits for that request to settle before
-interrupting the turn and leaving the task resumable. Stop is available only in
-the composer, including while a question or approval is pending. Typing a follow-up
-exposes Send and Queue alongside Stop.
+interrupting the turn and leaving the task resumable. When a blocking question
+takes the place of the composer, Stop moves beside the question progress.
+During approval, Stop remains in the composer. Typing a follow-up exposes
+Send and Queue alongside Stop.
 Once the live task confirms the stop, a brief “Response stopped” toast acknowledges
 the action. Expected interruption and process-exit diagnostics do not create a run
 error notice; unrelated errors remain visible and raw execution records are retained.

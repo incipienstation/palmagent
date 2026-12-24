@@ -3,11 +3,12 @@ import { TaskTitleGroup } from "./TaskTitle";
 import { LoadError } from "@/design-system/patterns/Feedback";
 import { SearchResults } from "@/design-system/patterns/SearchResults";
 import { CollectionGroup, CollectionScreen } from "@/design-system/screens/CollectionScreen";
+import { sessionQualifiers } from "@/design-system/product/SessionEntry";
 import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
-import type { Repo, TaskState, TaskStatus } from "@palmagent/shared";
+import type { Repo, TaskState } from "@palmagent/shared";
 import { Archive, Inbox as InboxIcon, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
@@ -16,7 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { useStoredPreference } from "../hooks/useStoredPreference";
 import { canArchiveTask, compareTasks, groupTasks, needsResponse } from "@/lib/task-order";
 import { taskTitle } from "@/lib/task-title";
-import { statusLabel, statusSection } from "@/lib/status";
+import { displayStatus, statusLabels, statusOrder, type DisplayStatus } from "@/lib/status";
 import type { Inbox } from "../hooks/useInbox";
 import { useRepos } from "../hooks/useRepos";
 
@@ -39,22 +40,8 @@ import { newTaskPath, spacePath, spaceQualifier } from "../space-context";
 // Resolve Space group headings from the shared repository snapshot.
 const ReposContext = createContext<Map<string, Repo>>(new Map());
 
-// Attention-ordered grouping. Every status the backend can emit is represented
-// Empty groups stay out of the way; every non-empty state remains reachable.
-type InboxStatus = TaskStatus | "local";
-const GROUP_ORDER: InboxStatus[] = [
-  "awaiting_input",
-  "awaiting_approval",
-  "running",
-  "queued",
-  "local",
-  "idle",
-  "failed",
-  "cancelled",
-  "archived",
-];
-function taskPriority(task: TaskState): number {
-  return GROUP_ORDER.indexOf(task.sessionControl && (task.sessionControl.owner === "local" || task.sessionControl.owner === "returning") ? "local" : task.status);
+function taskPriority(task: TaskState) {
+  return statusOrder.indexOf(displayStatus(task));
 }
 type Grouping = "status" | "space";
 const groupingPreference = "pref:mobile-task-grouping";
@@ -63,29 +50,13 @@ function readGrouping(): Grouping {
   catch { return "status"; }
 }
 
-// Existing Space groups keep their stored collapse keys when rendered on mobile.
-const MOBILE_STATUS_KEYS: Record<string, string> = {
-  "Needs input": "awaiting_input",
-  "Needs approval": "awaiting_approval",
-  Working: "running",
-  Queued: "queued",
-  "Local shell": "local",
-  "Live preview": "returning",
-  Reconnecting: "reconnecting",
-  "Sync issue": "sync_issue",
-  Failed: "failed",
-  Stopped: "stopped",
-  Done: "idle",
-  Cancelled: "cancelled",
-  Archived: "archived",
-};
-const MOBILE_STATUS_ORDER = Object.keys(MOBILE_STATUS_KEYS);
-
-const InboxRow = memo(function InboxRow({ task, showSpace, compact, groupedByStatus }: { task: TaskState; showSpace: boolean; compact: boolean; groupedByStatus: boolean }) {
+const InboxRow = memo(function InboxRow({ task, showSpace, compact, groupedByStatus, detail }: {
+  task: TaskState; showSpace: boolean; compact: boolean; groupedByStatus: boolean; detail?: string;
+}) {
   const repos = useContext(ReposContext);
   const repo = showSpace ? repos.get(task.repoId) : undefined;
   const qualifier = repo ? spaceQualifier(repo, repos) : undefined;
-  const spaceLabel = showSpace ? [qualifier, repo?.name ?? "Unavailable Space"].filter(Boolean).join(" · ") : undefined;
+  const spaceLabel = detail ?? (showSpace ? [qualifier, repo?.name ?? "Unavailable Space"].filter(Boolean).join(" · ") : undefined);
   const [prsOpen, setPrsOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const prs = task.prs;
@@ -100,7 +71,7 @@ const InboxRow = memo(function InboxRow({ task, showSpace, compact, groupedBySta
         onOpen={() => navigate(`/task/${encodeURIComponent(task.taskId)}`, { resumeReading: true })}
         related={!!prs?.length && <PrChip prs={prs} subtle />}
         actions={
-          <SessionActionsMenu deferMount task={task} label={`Actions for ${taskTitle(task)}`} triggerRef={menuTrigger} lifecycle={
+          <SessionActionsMenu deferMount task={task} label={`Actions for ${taskTitle(task)}${detail ? " · " + detail : ""}`} triggerRef={menuTrigger} lifecycle={
             <OpenOverlayItem disabled={!canArchive} onOpen={requestArchive}><Archive />Archive</OpenOverlayItem>
           }>
             {compact && !!prs?.length && (singlePr
@@ -132,6 +103,8 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
     catch { return true; }
   });
   const { rows, ref } = useTaskRowMotion(tasks, open);
+  const repos = useContext(ReposContext);
+  const details = sessionQualifiers(tasks, repos, showSpace);
   function toggle(next: boolean) {
     setOpen(next);
     if (!preferenceKey) return;
@@ -142,8 +115,8 @@ function TaskGroup({ preferenceKey, label, accessibleName = label, description, 
   }
   if (!tasks.length) return null;
   return <CollectionGroup label={label} accessibleName={accessibleName} description={description}
-    open={open} onOpenChange={toggle} count={tasks.length} contentRef={ref} attention={attention} actions={actions}>
-    {rows.map(task => <InboxRow key={task.taskId} task={task} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
+    open={open} onOpenChange={toggle} count={tasks.length} contentRef={ref} attention={attention} actions={actions} statusGroup={groupedByStatus}>
+    {rows.map(task => <InboxRow key={task.taskId} task={task} detail={details.get(task.taskId)} showSpace={showSpace} groupedByStatus={groupedByStatus} compact={compact} />)}
   </CollectionGroup>;
 }
 
@@ -194,7 +167,7 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
   const scopeKey = sessionSearch ? sessionSearchScope : repoId ?? "all";
   const [grouping, setGrouping] = useStoredPreference(groupingPreference, readGrouping);
   const mobileHome = !repoId && !desktop;
-  const mode = desktop ? (repoId ? "scoped" : "desktop") : (repoId ? "status" : grouping);
+  const mode = repoId ? "status" : desktop ? "desktop" : grouping;
   const [query, setQuery] = useActionState(`inbox:${scopeKey}:query`, "");
   const [directory, setDirectory] = useActionState(`inbox:${scopeKey}:directory`, "all");
   const [statusFilter, setStatusFilter] = useActionState<TaskFilter>(`inbox:${scopeKey}:status`, "all");
@@ -210,8 +183,7 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
   const { attention: attentionTasks, pinned: pinnedTasks, recent } = groupTasks(filtered, mode === "desktop");
   for (const task of recent) {
     let key = task.repoId;
-    if (mode === "status") key = statusLabel(task.status, task.interrupted, task.sessionControl);
-    if (mode === "scoped") key = GROUP_ORDER[taskPriority(task)];
+    if (mode === "status") key = displayStatus(task);
     const group = groups.get(key) ?? [];
     group.push(task);
     groups.set(key, group);
@@ -238,7 +210,7 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
     const added = ids.filter(id => !spaceOrder.includes(id));
     if (added.length) setSpaceOrder([...spaceOrder, ...added]);
   }, [tasks, repoId, loading, spaceOrder, setSpaceOrder]);
-  const groupOrder: readonly string[] = mode === "status" ? MOBILE_STATUS_ORDER : mode === "scoped" ? GROUP_ORDER : spaceOrder;
+  const groupOrder: readonly string[] = mode === "status" ? statusOrder : spaceOrder;
   const orderedGroups = [...groups].sort(([a], [b]) => groupOrder.indexOf(a) - groupOrder.indexOf(b));
 
   // Search results start open and never overwrite browsing preferences.
@@ -287,8 +259,8 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
                     {orderedGroups.map(([key, group]) => {
                       if (mode === "space" || mode === "desktop")
                         return <SpaceTaskGroup key={key} preferenceKey={groupPreference(`space:${key}`)} repoId={key} tasks={group} compact={!desktop} />;
-                      const statusKey = repoId && mode === "status" ? MOBILE_STATUS_KEYS[key] : key;
-                      return <TaskGroup key={key} preferenceKey={groupPreference(`status:${statusKey}`)} label={mode === "scoped" ? statusSection(key as InboxStatus) : key}
+                      const label = statusLabels[key as DisplayStatus];
+                      return <TaskGroup key={key} preferenceKey={groupPreference(`status:${repoId ? key : label}`)} label={label}
                         tasks={group} showSpace={mobileHome} compact={!desktop} groupedByStatus />;
                     })}
                   </div>

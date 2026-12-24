@@ -26,24 +26,26 @@ export function CollectionScreen({ header, grouped, scrollKey, onRefresh, childr
 
 // The section bounds the sticky heading. Consumers own the row actions,
 // persisted disclosure state and any list motion.
-export function CollectionGroup({ label, accessibleName = label, description, count, attention, actions,
+export function CollectionGroup({ label, accessibleName = label, description, count, attention, actions, statusGroup,
   contentRef, children, ...state }: {
   label: string; accessibleName?: string; description?: string; count: number; attention?: boolean;
-  actions?: ReactNode;
+  actions?: ReactNode; statusGroup?: boolean;
   contentRef?: Ref<HTMLDivElement>; children: ReactNode;
 } & DisclosureState) {
+  const single = statusGroup && count === 1;
   return <Disclosure asChild defaultOpen {...state}>
     <section aria-label={accessibleName} className="overflow-clip bg-background md:mx-4">
       <div className="sticky top-(--pds-scroll-top) z-(--pds-layer-sticky) flex items-center bg-background">
         <h2 className="min-w-0 flex-1">
           <DisclosureTrigger asChild>
-            <Button variant="ghost" className="h-auto min-h-(--pds-touch) w-full justify-start px-4 py-1 text-left text-sm font-semibold text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted">
+            <Button variant="ghost" className={cn("h-auto min-h-(--pds-touch) w-full justify-start px-4 py-1 text-left text-sm font-semibold text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted",
+              single && "min-h-9 gap-1 text-muted-foreground")}>
               <ChevronRight aria-hidden="true" className="order-last size-3.5 group-aria-expanded/button:rotate-90" />
               {attention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate">{label}</span>
-                  <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">· {count}</span>
+                  {!single && <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">· {count}</span>}
                 </span>
                 {description && <span className="block truncate text-xs font-normal text-muted-foreground">{description}</span>}
               </span>

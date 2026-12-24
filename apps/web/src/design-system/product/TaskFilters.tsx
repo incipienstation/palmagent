@@ -1,15 +1,14 @@
 import { useRef } from "react";
-import type { Repo, TaskState, TaskStatus } from "@palmagent/shared";
+import type { Repo, TaskState } from "@palmagent/shared";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { statusLabel } from "@/lib/status";
+import { displayStatus, isTaskStatus, statusLabels, statusOrder, type DisplayStatus } from "@/lib/status";
 import { matchesTask } from "@/lib/task-order";
 import { taskDirectoryFor } from "@/space-context";
 import { FilterPanel } from "../patterns/FilterPanel";
 import { searchCollection, type SearchFilter } from "../patterns/SearchResults";
 
-export type TaskFilter = TaskStatus | "local" | "all";
-const statuses: TaskStatus[] = ["awaiting_input", "awaiting_approval", "running", "queued", "idle", "failed", "cancelled", "archived"];
+export type TaskFilter = DisplayStatus | "all";
 
 type Controls = {
   status: TaskFilter;
@@ -34,10 +33,8 @@ export function useTaskSearch(tasks: TaskState[], repos: Map<string, Repo>, quer
   const directories = worktree && taskFilterDirectories(worktree.repo, repos, tasks, worktree.directory);
   const filters: SearchFilter<TaskState>[] = [];
   if (status !== "all") filters.push({
-    name: "status", label: status === "local" ? "Local sessions" : statusLabel(status),
-    matches: task => status === "local"
-      ? task.sessionControl?.owner === "local" || task.sessionControl?.owner === "returning"
-      : task.status === status,
+    name: "status", label: statusLabels[status],
+    matches: task => displayStatus(task) === status,
     clear: () => onStatusChange("all"),
   });
   if (worktree && directories && worktree.directory !== "all") filters.push({
@@ -46,18 +43,19 @@ export function useTaskSearch(tasks: TaskState[], repos: Map<string, Repo>, quer
     clear: () => worktree.onDirectoryChange("all"),
   });
   const result = searchCollection(tasks, query, (task, needle) => matchesTask(task, repos, needle), { trigger, filters });
-  return { result, panel: { ...controls, trigger, filters, directories } };
+  const present = new Set(tasks.map(displayStatus));
+  const statuses = statusOrder.filter(key => isTaskStatus(key) || present.has(key) || key === status);
+  return { result, panel: { ...controls, trigger, filters, directories, statuses } };
 }
 
-export function TaskFilters({ trigger, filters, worktree, directories, status, onStatusChange }: ReturnType<typeof useTaskSearch>["panel"]) {
+export function TaskFilters({ trigger, filters, worktree, directories, statuses, status, onStatusChange }: ReturnType<typeof useTaskSearch>["panel"]) {
   return <FilterPanel trigger={trigger} filters={filters} title="Task filters"
     description={worktree ? `Tasks in ${worktree.repo.name}. Worktree filters only change this list.` : "Tasks across all your Spaces."}>
     <Field><FieldLabel htmlFor="space-status-filter">Status</FieldLabel>
       <Select value={status} onValueChange={value => onStatusChange(value as TaskFilter)}>
         <SelectTrigger id="space-status-filter"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>
           <SelectItem value="all">All statuses</SelectItem>
-          {statuses.map(value => <SelectItem key={value} value={value}>{statusLabel(value)}</SelectItem>)}
-          <SelectItem value="local">Local sessions</SelectItem>
+          {statuses.map(value => <SelectItem key={value} value={value}>{statusLabels[value]}</SelectItem>)}
         </SelectGroup></SelectContent>
       </Select>
     </Field>

@@ -142,6 +142,23 @@ test("response requests move between Needs input and Working once as work resume
   await expect(page.getByRole("heading", { name: "No tasks yet" })).toHaveCount(0);
 });
 
+test("a stopped turn stays out of Done in Space groups and filters across layouts", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await page.goto("/#/spaces/repo-app");
+  const content = page.getByTestId("inbox-content");
+  const stopped = content.getByRole("region", { name: "Stopped" });
+  const done = content.getByRole("region", { name: "Done" });
+  await expect(stopped).toContainText("Interrupted across a deploy");
+  await expect(done).toContainText("Wire the web QA harness");
+  await filterStatus(page, "Done");
+  await expect(stopped).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 818 });
+  await expect(done).toBeVisible();
+  await filterStatus(page, "Stopped");
+  await expect(done).toHaveCount(0);
+  await expect(stopped).toContainText("Interrupted across a deploy");
+});
+
 test("local and disconnected requests keep their real control state outside Needs input", async ({ page }) => {
   await installInbox(page);
   await page.goto("/");

@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { TaskTitleGroup } from "@/components/TaskTitle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { displayStatus, statusLabels, statusOrder } from "@/lib/status";
+import { sessionQualifiers } from "./product/SessionEntry";
 import { TaskRow } from "./product/TaskRow";
 import { searchCollection, SearchResults } from "./patterns/SearchResults";
 import { TaskFilters, useTaskSearch, type TaskFilter } from "./product/TaskFilters";
@@ -72,8 +74,9 @@ const spaces = ["Design", "Documentation", "Research", "Website", "Mobile", "Des
 const exampleRepos = new Map(spaces.map(space => [space.id, space]));
 
 const titles = [
-  "Update the onboarding flow", "Review the release checklist", "Improve keyboard navigation",
-  "모바일 입력창에서 긴 문장을 편집하는 동안 선택한 텍스트 유지하기", "Run the accessibility checks",
+  "주간 배포 점검", "주간 배포 점검",
+  "알림 목록에서 확인한 항목을 삭제할 때 확인창 노출 방식 개선",
+  "알림 목록에서 확인한 항목을 복구할 때 확인창 노출 방식 개선", "Run the accessibility checks",
   "Fix search after switching spaces", "Read the migration notes", "Check the deployment logs",
   "Review the new file browser", "Add examples to the guide", "Investigate the slow build", "Verify the update",
 ];
@@ -92,14 +95,14 @@ export function WorkspaceExample() {
   const [settings, showSettings] = useState(false);
   const section = sections.find(item => item.id === current) ?? sections[0];
   const [notes, edit] = useState<Record<string, string>>({});
-  const noteKey = section.entries[entry] ?? section.entries[0];
+  const noteKey = current + ":" + entry;
   const toggle = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const [query, search] = useState("");
   const { items, sessions } = useExampleSessions(() => titles.map((title, i) => sampleTask(String(i), title,
     i === 1 ? "awaiting_input" : i === 2 ? "running" : i === 4 ? "failed" : "idle", i % 2 ? "Website" : "Documentation")));
-  const name = current === "tasks" ? items[entry].title : noteKey;
+  const name = current === "tasks" ? items[entry].title : section.entries[entry] ?? section.entries[0];
   const activeId = settings ? undefined : String(entry);
   const sessionList = <SessionList {...sessions} input={input} query={query} onChange={search} activeId={activeId}
     onCancel={() => editor.current?.focus()} onNavigate={(id, keyboard) => {
@@ -147,6 +150,7 @@ export function CollectionExample() {
   const [items, update] = useState(() => titles.map((title, i) => ({
     ...sampleTask(String(i), title, i % 3 ? "idle" : "running", i % 2 ? "Website" : "Documentation"),
     pinnedAt: i < 4 ? i : undefined,
+    interrupted: i === 4,
   })));
   const grouped = list === "Tasks";
   const [status, setStatus] = useState<TaskFilter>("all");
@@ -154,13 +158,14 @@ export function CollectionExample() {
   const { result, panel } = useTaskSearch(items, exampleRepos, query, { status, onStatusChange: setStatus });
   const filtered = result.rows;
   const groups = new Map<string, typeof filtered>([["Pinned", []]]);
+  if (group === "Status") for (const key of statusOrder) groups.set(statusLabels[key], []);
   for (const task of filtered) {
     const name = task.pinnedAt !== undefined ? "Pinned" :
-      group === "Space" ? task.repoId : task.status === "running" ? "Working" : "Done";
+      group === "Space" ? task.repoId : statusLabels[displayStatus(task)];
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name)!.push(task);
   }
-  if (!groups.get("Pinned")!.length) groups.delete("Pinned");
+  for (const [name, rows] of groups) if (!rows.length) groups.delete(name);
   const spaceResult = searchCollection(spaces, query, (space, needle) => space.name.toLocaleLowerCase().includes(needle));
   const label = grouped ? "Search tasks" : "Search Spaces";
   const [refreshing, setRefreshing] = useState(false);
@@ -194,17 +199,22 @@ export function CollectionExample() {
           retry={{ busy: refreshing, onRetry: () => void retry() }} />
         {grouped ? <TaskTitleGroup tasks={filtered}>
           <div className="flex flex-col gap-1 pb-4 md:gap-3">
-            {Array.from(groups, ([name, rows]) => <CollectionGroup key={name} label={name} count={rows.length}>
-              {rows.map(task => <TaskRow key={task.taskId} task={task} compact={!desktop}
-                space={name === task.repoId ? undefined : task.repoId} onOpen={() => select(task.prompt)}
-                actions={<DropdownMenu>
-                  <DropdownMenuTrigger asChild><IconButton aria-label={`Actions for ${task.prompt}`}><Ellipsis /></IconButton></DropdownMenuTrigger>
-                  <DropdownMenuContent><DropdownMenuItem onSelect={() => update(items.map(item => item === task ?
-                    { ...item, pinnedAt: item.pinnedAt === undefined ? Date.now() : undefined } : item))}>
-                    <Pin />{task.pinnedAt === undefined ? "Pin" : "Unpin"}
-                  </DropdownMenuItem></DropdownMenuContent>
-                </DropdownMenu>} />)}
-            </CollectionGroup>)}
+            {Array.from(groups, ([name, rows]) => {
+              const byStatus = name !== "Pinned" && group === "Status";
+              const showSpace = name === "Pinned" || byStatus;
+              const details = sessionQualifiers(rows, exampleRepos, showSpace);
+              return <CollectionGroup key={name} label={name} count={rows.length} statusGroup={byStatus}>
+                {rows.map(task => <TaskRow key={task.taskId} task={task} compact={!desktop} groupedByStatus={byStatus}
+                  space={details.get(task.taskId) ?? (showSpace ? task.repoId : undefined)} onOpen={() => select(task.prompt)}
+                  actions={<DropdownMenu>
+                    <DropdownMenuTrigger asChild><IconButton aria-label={["Actions for " + task.prompt, details.get(task.taskId)].filter(Boolean).join(" · ")}><Ellipsis /></IconButton></DropdownMenuTrigger>
+                    <DropdownMenuContent><DropdownMenuItem onSelect={() => update(items.map(item => item === task ?
+                      { ...item, pinnedAt: item.pinnedAt === undefined ? Date.now() : undefined } : item))}>
+                      <Pin />{task.pinnedAt === undefined ? "Pin" : "Unpin"}
+                    </DropdownMenuItem></DropdownMenuContent>
+                  </DropdownMenu>} />)}
+              </CollectionGroup>;
+            })}
           </div>
         </TaskTitleGroup> : <div className="px-2 py-2 md:px-4">
           {spaceResult.rows.map(space => <SpaceRow key={space.id} repo={space} onSelect={() => select(space.name)} />)}
@@ -322,7 +332,7 @@ function transcriptExample(reply: Reply, layout: boolean): MessageLink[] {
 
 const historyStates = ["Ready", "Loading", "Failed", "Offline", "Loading earlier", "Earlier failed"] as const;
 type HistoryState = typeof historyStates[number];
-const dockStates = ["Normal", "Queue", "Question and queue", "Low limit"] as const;
+const dockStates = ["Normal", "Queue", "Question", "Question and queue", "Low limit"] as const;
 type DockState = typeof dockStates[number];
 
 // Put insets inside the scrolling content. The viewport itself must be
@@ -342,7 +352,10 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
 }) {
   const korean = reply === "한국어";
   const [queue, updateQueue] = useState(sampleQueue);
-  const asking = dock === "Question and queue";
+  const [editing, setEditing] = useState(false);
+  const asking = dock === "Question" || dock === "Question and queue";
+  const showQueue = dock === "Question and queue" || dock === "Queue";
+  const finish = () => changeDock?.(showQueue ? "Queue" : "Normal");
   const remove = (id: string) => updateQueue(items => items.filter(item => item.id !== id));
   const [activity, expand] = useState(false);
   const [draft, edit] = useState("");
@@ -378,17 +391,23 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
     </PreviewLog>
     <ConversationDock floating={!asking} side={side}
       interaction={asking && <QuestionCard docked checkpointKey={layout ? "layout-review" : "search-review"} busy={false}
-        questions={[{ question: "Which layout should I check?", options: [{ label: "Mobile" }, { label: "Desktop" }] }]}
+        usage={<ContextExample />} onStop={finish}
+        questions={[{ question: "Which layout should I check first?", options: [
+          { label: "Mobile", description: "Check narrow screens with the keyboard open." },
+          { label: "Desktop", description: "Keep the selected task visible in the sidebar." },
+          { label: "Both", description: "Compare drafts across layout changes." },
+        ] }]}
         onSubmit={(answers, skip) => {
-          changeDock?.("Queue");
+          finish();
           submit(skip ? "Skipped" : [...answers[0].selected, answers[0].notes].filter(Boolean).join(" "));
         }} />}
-      queue={(asking || dock === "Queue") && <MessageQueue queue={{ messages: queue, paused: false, revision: 1, runId: null }}
+      queue={showQueue && <MessageQueue queue={{ messages: queue, paused: false, revision: 1, runId: null }}
         disabled={false} resumeDisabled={false} onResume={() => {}}
         onDelete={message => remove(message.id)} onSend={message => { remove(message.id); submit(message.text); }}
-        onEdit={message => { remove(message.id); edit([draft, message.text].filter(Boolean).join("\n")); }} />}
-      context={!side && <ContextExample reading={dock === "Low limit" ? "Low" : "Ready"} />}>
-      <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"} blocked={asking} draft={draft} change={edit} send={submit} />
+        onEdit={message => { setEditing(true); remove(message.id); edit([draft, message.text].filter(Boolean).join("\n")); }} />}
+      context={!asking && !side && <ContextExample reading={dock === "Low limit" ? "Low" : "Ready"} />}>
+      {(!asking || editing) && <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"}
+        draft={draft} change={edit} send={text => { submit(text); setEditing(false); }} />}
     </ConversationDock>
   </ConversationBody></>;
 }
