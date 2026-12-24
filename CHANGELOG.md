@@ -6,6 +6,8 @@ An entry does not mean a version has been published.
 
 ## Unreleased
 
+## 0.2.0-alpha.229
+
 ### Changed
 
 - Pinky considers earlier suggestions before interrupting you. New suggestions link to tasks by title. Use the message menu to set a reminder or review a merged task for archive. You can ask for research directly in chat.
