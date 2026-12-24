@@ -139,8 +139,13 @@ test("shared sessions keep input available with the terminal open and preserve d
   await expect(page.getByText("Reconnecting to your Codex session. Your draft is saved.")).toBeVisible();
   await expect(input).toHaveValue("Continue from this device");
   await expect(page.getByRole("button", { name: "Send now", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Task actions" }).click();
+  const archive = page.getByRole("menuitem", { name: "Archive" });
+  await expect(archive).toBeDisabled();
   connection = "connected";
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(archive).toBeEnabled();
+  await page.keyboard.press("Escape");
   await expect(input).toBeEnabled();
   await expect(input).toHaveValue("Continue from this device");
   await assertViewportLocked(page);

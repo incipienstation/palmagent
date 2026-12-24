@@ -3,8 +3,7 @@ import type { Repo, TaskState } from "@palmagent/shared";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { displayStatus, isTaskStatus, statusLabels, statusOrder, type DisplayStatus } from "@/lib/status";
-import { matchesTask } from "@/lib/task-order";
-import { taskDirectoryFor } from "@/space-context";
+import { taskDirectoryFor, taskMatcher } from "@/space-context";
 import { FilterPanel } from "../patterns/FilterPanel";
 import { searchCollection, type SearchFilter } from "../patterns/SearchResults";
 
@@ -42,7 +41,7 @@ export function useTaskSearch(tasks: TaskState[], repos: Map<string, Repo>, quer
     matches: task => taskDirectoryFor(task, repos) === worktree.directory,
     clear: () => worktree.onDirectoryChange("all"),
   });
-  const result = searchCollection(tasks, query, (task, needle) => matchesTask(task, repos, needle), { trigger, filters });
+  const result = searchCollection(tasks, query, taskMatcher(repos), { trigger, filters });
   const present = new Set(tasks.map(displayStatus));
   const statuses = statusOrder.filter(key => isTaskStatus(key) || present.has(key) || key === status);
   return { result, panel: { ...controls, trigger, filters, directories, statuses } };

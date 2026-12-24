@@ -83,9 +83,9 @@ export function SearchPickerExample() {
     <SearchPicker title="Find a Space" listLabel="Spaces" trigger={<Button variant="outline">Find a Space</Button>}
       open={open} onOpenChange={show} selection={{ value, onChange: choose }}
       search={{ label: "Search Spaces", clearLabel: "Clear search", placeholder: "Search Spaces…", value: query, onChange: search }}
-      results={{ loading: state === "Loading" || retrying, loadingLabel: "Loading Spaces…", empty: !matches.length,
+      results={{ loaded: state !== "Loading", pending: state === "Loading" || retrying, label: "Loading Spaces…", hasRows: !!matches.length,
         emptyLabel: state === "Empty" ? "No Spaces yet." : "No matching Spaces.", error: state === "Error" ? "Could not refresh Spaces." : undefined,
-        onRetry: () => retry(true) }}>
+        retry: { busy: retrying, onRetry: () => retry(true) } }}>
       {matches.map(name => <OptionItem key={name} start={<Folder />} label={name} value={name} />)}
     </SearchPicker>
     <output>{value}</output>

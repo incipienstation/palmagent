@@ -22,7 +22,7 @@ import { navigate } from "../router";
 import { spaceOption } from "../components/SpaceSelectOptions";
 import { newTaskPath } from "../space-context";
 import { useUpdateState } from "../update-state";
-import { clearDraft, readDraft, useDraft, usePersistedMapEntry, usePersistedString } from "./useDraft";
+import { clearDraft, hasMessageContent, readDraft, useDraft, usePersistedMapEntry, usePersistedString } from "./useDraft";
 import { useRepos } from "./useRepos";
 import { useDispatchOperations } from "./remote-operations";
 import { useImageAttachments } from "../components/Attachments";
@@ -136,7 +136,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
   }, [enabled, loaded, repoId]);
   function selectSpace(value: string, replace = false, saved = false) {
     if (value === repoId) return;
-    const hasDraft = !!prompt.trim() || !!att.images.length || !!skills.length;
+    const hasDraft = hasMessageContent(prompt, att.images, skills);
     const targetPrompt = peekActionState<string>(`draft:${scope}-prompt:${value}`) ?? readDraft(`draft:${scope}-prompt:${value}`);
     const targetImages = peekActionState<InputAttachment[]>(`images:#/${imageScope}:${value}`);
     const targetAccountKey = `draft:dispatch-account:${value}`;
@@ -180,7 +180,7 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     setError("");
     if (!saved && !pinky && !repos.some(repo => repo.id === repoId)) { setError("Choose a Space first."); return; }
     const text = prompt.trim();
-    if (!saved && ((!text && !skills.length && !att.images.length) || !account)) return;
+    if (!saved && (!hasMessageContent(text, att.images, skills) || att.preparing || !account)) return;
     let reminder: import("@palmagent/shared").CreateTaskRequest["pinkyReminder"];
     if (pinky && !saved && isPinkyReminderCommand(text)) {
       if (skills.length || att.images.length) { setError(ko ? "리마인더를 예약하려면 첨부 파일과 스킬을 제거해 주세요." : "Remove attachments and skills to schedule this reminder."); return; }

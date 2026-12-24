@@ -36,7 +36,7 @@ export function PinkyDecision({ controls, prompt, choice, reply }: {
   if (!choice && !prompt) return null;
   const review = (choice ?? prompt)?.kind === "review";
   const turn = choice?.kind === "permission" ? choice.turn : prompt?.kind === "permission" && prompt.tool === "permissions";
-  return <>
+  return <div className="mt-1 grid min-w-0 gap-2">
     {!choice && prompt?.kind === "review" && <div>
       <p className="whitespace-pre-wrap">{prompt.assignment}</p>
       <p className="mt-1 text-xs text-muted-foreground">{[prompt.agent, prompt.permission].filter(Boolean).join(" · ")}</p>
@@ -52,5 +52,5 @@ export function PinkyDecision({ controls, prompt, choice, reply }: {
     <DecisionActions review={review} turn={turn} selected={choice?.allow}
       busy={!prompt || controls.pending(prompt.id)}
       onDecision={decision => prompt && controls.act({ type: "permission", id: prompt.id, allow: decision === "approve" })} />
-  </>;
+  </div>;
 }

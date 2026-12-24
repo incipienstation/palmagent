@@ -15,7 +15,7 @@ import { TaskTitleGroup } from "@/components/TaskTitle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { taskSections, taskSpaceOrder } from "@/lib/task-order";
-import { matchesSpace, spaceDetail, spaceLabel } from "@/space-context";
+import { spaceMatcher, spaceDetail, spaceLabel } from "@/space-context";
 import { spaceOption } from "@/components/SpaceSelectOptions";
 import { sessionQualifiers } from "./product/SessionEntry";
 import { TaskRow } from "./product/TaskRow";
@@ -28,7 +28,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { NavigationGestureProvider } from "@/NavigationGestureProvider";
 import { Choice, Flag, Reference } from "./Example";
 import { Preview } from "./Preview";
-import { PinkyThread, PreviewComposer, exampleRepos, sampleTask, spaces, useExampleQueue, useExampleSessions } from "./ProductExamples";
+import { usePinkyPreview, PreviewComposer, usePreviewDraft, exampleRepos, sampleTask, spaces, useExampleQueue, useExampleSessions } from "./ProductExamples";
 import { DetailList } from "./patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
 import { Activity } from "./product/Activity";
@@ -96,7 +96,7 @@ export function WorkspaceExample() {
   const editor = useRef<HTMLTextAreaElement>(null);
   const [query, search] = useState("");
   const { items, sessions } = useExampleSessions(() => titles.map((title, i) => sampleTask(String(i), title,
-    i === 1 ? "awaiting_input" : i === 2 ? "running" : i === 4 ? "failed" : "idle", i % 2 ? "Website" : "Documentation")));
+    i === 1 ? "awaiting_input" : i === 2 ? "running" : i === 4 ? "failed" : "idle", i === 10 ? "design" : i === 11 ? "research" : i % 2 ? "Website" : "Documentation")));
   const name = current === "tasks" ? items[entry].title : section.entries[entry] ?? section.entries[0];
   const activeId = settings ? undefined : String(entry);
   const sessionList = <SessionList {...sessions} input={input} query={query} onChange={search} activeId={activeId}
@@ -143,7 +143,7 @@ export function CollectionExample() {
   const [current, select] = useState("");
   const [group, groupBy] = useState<"status" | "space">("status");
   const [items, update] = useState(() => titles.map((title, i) => ({
-    ...sampleTask(String(i), title, i % 3 ? "idle" : "running", i % 2 ? "Website" : "Documentation"),
+    ...sampleTask(String(i), title, i % 3 ? "idle" : "running", i === 10 ? "design" : i === 11 ? "research" : i % 2 ? "Website" : "Documentation"),
     pinnedAt: i < 4 ? i : undefined,
     interrupted: i === 4,
   })));
@@ -152,8 +152,8 @@ export function CollectionExample() {
   const field = { inputRef: input, value: query, onChange: search };
   const { result, panel } = useTaskSearch(items, exampleRepos, query, { status, onStatusChange: setStatus });
   const filtered = result.rows;
-  const groups = taskSections(filtered, exampleRepos, desktop ? "desktop" : group, taskSpaceOrder(items), status !== "all");
-  const spaceResult = searchCollection(spaces, query, matchesSpace);
+  const groups = taskSections(filtered, exampleRepos, desktop ? "desktop" : group, taskSpaceOrder(items), { filtered: status !== "all" });
+  const spaceResult = searchCollection(spaces, query, spaceMatcher(exampleRepos));
   const label = grouped ? "Search tasks" : "Search Spaces";
   const [refreshing, setRefreshing] = useState(false);
   const retry = async () => {
@@ -168,7 +168,7 @@ export function CollectionExample() {
       <Choice label="List" options={["Tasks", "Spaces"]} value={list} change={next => { setList(next); search(""); select(""); }} />
       <Flag label="Refresh error" value={error} change={fail} />
     </>}
-    code={'<CollectionScreen grouped header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  <SearchResults result={result} search={search} {...state} />\n  <CollectionGroup label={label} count={rows.length}>\n    {rows}\n  </CollectionGroup>\n</CollectionScreen>'}
+    code={'<CollectionScreen grouped header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  <SearchResults result={result} search={search} {...state} />\n  <CollectionGroup kind={kind} label={label} count={rows.length}>\n    {rows}\n  </CollectionGroup>\n</CollectionScreen>'}
     properties={{ header: "Reserve the measured height of the floating controls.", desktop: "Move the same search input above the list.", scrollKey: "Restore the reading position for each filter.", grouped: "Reserve space for the sticky heading when moving focus." }}>
     <div className="h-full" hidden={!!current}>
       <CollectionScreen grouped={grouped} header={<AppBar title={list}>
@@ -186,9 +186,10 @@ export function CollectionExample() {
           retry={{ busy: refreshing, onRetry: () => void retry() }} />
         {grouped ? <TaskTitleGroup tasks={filtered}>
           <div className="flex flex-col gap-1 pb-4 md:gap-3">
-            {groups.map(({ key, label, tasks, statusGroup, flat, attention, showSpace, hideStatus }) => {
+            {groups.map(({ key, label, tasks, kind, repoId, showSpace, hideStatus }) => {
               const details = sessionQualifiers(tasks, exampleRepos, showSpace);
-              return <CollectionGroup key={key} label={label} count={tasks.length} statusGroup={statusGroup} flat={flat} attention={attention}>
+              return <CollectionGroup key={key} label={label} count={tasks.length} kind={kind}
+                description={repoId ? spaceDetail(exampleRepos.get(repoId)!, exampleRepos, "") : undefined}>
                 {tasks.map(task => <TaskRow key={task.taskId} task={task} compact={!desktop} hideStatus={hideStatus}
                   space={showSpace ? spaceLabel(task.repoId, exampleRepos) : undefined}
                   detail={details.get(task.taskId)} onOpen={() => select(task.prompt)}
@@ -249,12 +250,12 @@ export function NewTaskExample() {
   const [space, choose] = useState("Website");
   const [inbox, showInbox] = useState(false);
   const [account, select] = useState<(typeof accounts)[number]>(accounts[0]);
-  const [draft, edit] = useState("");
+  const editor = usePreviewDraft();
   const [messages, send] = useState<string[]>([]);
   const starting = !messages.length;
   return <Screen title="New task" summary="Attach an image and type a draft. Tap the model while editing to change effort. Tap outside or press Enter to dismiss it safely."
     keyboardPreview controls={<>
-      <Button variant="outline" disabled={!!draft} onClick={() => edit("긴 문장을 작성하면서 이미지를 첨부하고 설정을 바꿔 보세요. 마지막 줄이 잘 보이나요?\n".repeat(5).trim())}>Fill sample draft</Button>
+      <Button variant="outline" disabled={!!editor.draft} onClick={() => editor.change("긴 문장을 작성하면서 이미지를 첨부하고 설정을 바꿔 보세요. 마지막 줄이 잘 보이나요?\n".repeat(5).trim())}>Fill sample draft</Button>
     </>}
     code={'<ConversationBody starting={starting}>\n  {transcript}\n  <ConversationDock floating={!starting} context={starting && destination}>\n    {composer}\n  </ConversationDock>\n</ConversationBody>'}
     properties={{ starting: "Group the prompt and editor on desktop until the first message.", context: "Keep the destination beside the editor." }}>
@@ -275,7 +276,7 @@ export function NewTaskExample() {
           <TaskAccountPicker settings={{ accounts: [...accounts], defaults: {} }} agent={account.agent} account={account}
             repoId={space} disabled={false} onChoose={agent => select(accounts.find(item => item.agent === agent)!)} />
         </TaskDestination>}>
-          <PreviewComposer agent={account.agent} mode={starting ? "New task" : "Task"} draft={draft} change={edit} send={text => send([...messages, text])} />
+          <PreviewComposer agent={account.agent} mode={starting ? "New task" : "Task"} {...editor} send={text => send([...messages, text])} />
         </ConversationDock>
       </ConversationBody>
     </ConversationScreen>}
@@ -343,7 +344,7 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
   const showQueue = dock === "Question and queue" || dock === "Queue";
   const finish = () => changeDock?.(showQueue ? "Queue" : "Normal");
   const [activity, expand] = useState(false);
-  const [draft, edit] = useState("");
+  const draft = usePreviewDraft();
   const [messages, send] = useState<string[]>([]);
   const viewport = useRef<HTMLDivElement>(null);
   const noHistory = history === "Loading" || history === "Failed" || history === "Offline";
@@ -389,7 +390,7 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
       queue={showQueue && queue}
       context={!asking && !side && <ContextExample reading={dock === "Low limit" ? "Low" : "Ready"} />}>
       {(!asking || editing) && <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"}
-        draft={draft} change={edit} send={submit} {...editing} />}
+        {...draft} send={submit} {...editing} />}
     </ConversationDock>
   </ConversationBody></>;
 }
@@ -437,24 +438,17 @@ export function ConversationExample() {
 }
 
 export function PinkyScreenExample() {
-  const [draft, edit] = useState("");
-  const [messages, send] = useState<string[]>([]);
   const viewport = useRef<HTMLDivElement>(null);
-  return <Screen title="Pinky" keyboardPreview summary="Answer an inline question while drafting a separate message. Each answer stays with its request."
-    code={'<ConversationScreen room>\n  <PinkyHeader title="Pinky" />\n  <ConversationBody>{messages}{dock}</ConversationBody>\n</ConversationScreen>'}
+  const { menu, thread, composer, reply, failure } = usePinkyPreview(() =>
+    requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight)));
+  return <Screen title="Pinky" keyboardPreview controls={failure} summary="Answer one request while drafting another message. Search for a report in the Pinky menu and try a reply."
+    code={'<ConversationScreen room>\n  <PinkyHeader title="Pinky" trailing={menu} />\n  <ConversationBody>{messages}{dock}</ConversationBody>\n</ConversationScreen>'}
     properties={{ room: "Use the room reading width.", messages: "Place questions and replies in the transcript.", dock: "Keep the composer available while questions are open." }}>
     <ConversationScreen room>
-      <PinkyHeader title="Pinky" />
+      <PinkyHeader title="Pinky" trailing={menu} />
       <ConversationBody>
-        <PreviewLog ref={viewport} aria-label="Pinky messages">
-          <PinkyThread messages={messages} />
-        </PreviewLog>
-        <ConversationDock floating>
-          <PreviewComposer mode="Pinky" draft={draft} change={edit} send={text => {
-            send(current => [...current, text]);
-            requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight));
-          }} />
-        </ConversationDock>
+        <PreviewLog ref={viewport} aria-label="Pinky messages">{thread}</PreviewLog>
+        <ConversationDock floating reply={reply}>{composer}</ConversationDock>
       </ConversationBody>
     </ConversationScreen>
   </Screen>;

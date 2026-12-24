@@ -4,8 +4,8 @@ import { TaskTitleGroup } from "@/components/TaskTitle";
 import { NavigationList, NavigationSection } from "@/design-system/patterns/Navigation";
 import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
-import { spaceLabel } from "@/space-context";
-import { compareTasks, matchesTask } from "@/lib/task-order";
+import { spaceLabel, taskMatcher } from "@/space-context";
+import { compareTasks } from "@/lib/task-order";
 import { Status, type Retry } from "../patterns/Feedback";
 import { searchCollection, SearchResults } from "../patterns/SearchResults";
 import { DetailList } from "../patterns/DetailList";
@@ -15,7 +15,7 @@ type SessionActions = (task: TaskState, qualifier?: string, ordering?: ReactNode
 
 export type PinnedGroupProps = {
   actions: SessionActions;
-  allPins: TaskState[]; repos: Map<string, Repo>; drawer?: boolean; details: Map<string, string>;
+  allPins: TaskState[]; repos: Map<string, Repo>; drawer?: boolean; details: Map<string, string[]>;
   tasks: TaskState[]; activeId?: string; onNavigate: (id: string, keyboard: boolean) => void;
 };
 
@@ -28,23 +28,21 @@ export function SessionRows({ PinnedGroup, actions, attention, pinned, recent, a
   onNavigate: (id: string, keyboard: boolean) => void; limit: number; drawer?: boolean; query?: string; onSearchAll?(query: string): void; onMore?: () => void;
 }) {
   const groups = useMemo(() => [...attention, ...pinned, ...recent], [attention, pinned, recent]);
-  const result = useMemo(() => searchCollection(groups, query, (task, needle) => matchesTask(task, repos, needle)),
+  const result = useMemo(() => searchCollection(groups, query, taskMatcher(repos)),
     [groups, query, repos]);
   const { needle } = result;
   const matches = needle ? result.rows : recent;
   const commonSpace = needle && matches.length > 1 && matches.every(task => task.repoId === matches[0].repoId)
     ? repos.get(matches[0].repoId) : undefined;
-  const details = useMemo(() => {
-    const labels = sessionQualifiers(needle ? result.rows : groups, repos, !commonSpace);
-    return new Map([...labels].map(([id, parts]) => [id, parts.join(" · ")]));
-  }, [groups, repos, result.rows, needle, commonSpace]);
+  const details = useMemo(() => sessionQualifiers(needle ? result.rows : groups, repos, !commonSpace),
+    [groups, repos, result.rows, needle, commonSpace]);
   // Manual ordering includes pins temporarily displayed in Needs you.
   const allPins = useMemo(() => pinned.concat(attention.filter(task => task.pinnedAt !== undefined)).sort(compareTasks), [pinned, attention]);
   const visible = matches.slice(0, limit);
   const selected = activeId && !needle ? recent.find(task => task.taskId === activeId) : undefined;
   const entries = (tasks: TaskState[]) => tasks.map(task => (
-    <SessionEntry key={task.taskId} task={task} repos={repos} drawer={drawer} actions={actions(task, details.get(task.taskId))}
-      current={task.taskId === activeId} labelLines={needle ? 2 : undefined} showSpace={!commonSpace} description={details.get(task.taskId)}
+    <SessionEntry key={task.taskId} task={task} repos={repos} drawer={drawer} actions={actions(task, details.get(task.taskId)?.join(" · "))}
+      current={task.taskId === activeId} labelLines={needle ? 2 : undefined} showSpace={!commonSpace} detail={details.get(task.taskId)}
       onClick={event => onNavigate(task.taskId, event.detail === 0)} />
   ));
   return <TaskTitleGroup tasks={groups}>

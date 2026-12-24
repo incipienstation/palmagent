@@ -296,8 +296,9 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
     </IconButton>}
     search={mode === "search" ? { label: "Search folders", placeholder: "Search folders…",
       clearLabel: "Clear folder search", value: query, onChange: setQuery } : undefined}
-    results={{ loaded: discovered !== null, loading: scanning, loadingLabel: "Scanning folders…", error: scanError, onRetry: () => void refresh(true),
-      empty: !visible.length && !error, emptyLabel: query.trim() ? "No folders match." : "No folders found." }}
+    results={{ loaded: discovered !== null, pending: scanning, label: "Scanning folders…", error: scanError,
+      retry: { busy: scanning, onRetry: () => void refresh(true) },
+      hasRows: !!visible.length || !!error, emptyLabel: query.trim() ? "No folders match." : "No folders found." }}
     before={<>
       {mutations.removing.size > 0 && <Feedback state="pending" className="block px-4 py-2">Removing Space…</Feedback>}
       {[...mutations.registering].map(path => <Feedback key={path} state="pending" className="block break-all px-4 py-2">{tilde(path)} · Connecting…</Feedback>)}

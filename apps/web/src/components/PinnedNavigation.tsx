@@ -47,8 +47,8 @@ export function PinnedNavigation({ actions, movePin, busy = false, tasks, allPin
         clearDrag();
         void move(id, target);
       }}>
-      <SessionEntry task={task} repos={repos} drawer={drawer} pinnedGroup current={activeId === task.taskId} description={details.get(task.taskId)}
-        actions={actions(task, details.get(task.taskId), tasks.length > 1 && <>
+      <SessionEntry task={task} repos={repos} drawer={drawer} pinnedGroup current={activeId === task.taskId} detail={details.get(task.taskId)}
+        actions={actions(task, details.get(task.taskId)?.join(" · "), tasks.length > 1 && <>
           <DropdownMenuItem disabled={busy || index === 0} onSelect={() => { void move(task.taskId, { id: tasks[index - 1].taskId, placement: "before" }); }}>
             <ArrowUp />Move up
           </DropdownMenuItem>

@@ -81,12 +81,12 @@ const InboxRow = memo(function InboxRow({ task, showSpace, compact, hideStatus, 
 });
 
 function TaskGroup({ section, preferenceKey, compact }: { section: TaskSection; preferenceKey?: string; compact: boolean }) {
-  const { tasks, showSpace, label, repoId, statusGroup, attention, hideStatus } = section;
+  const { tasks, showSpace, label, repoId, kind, hideStatus } = section;
   const [open, setOpen] = useState(() => {
     try { return !preferenceKey || localStorage.getItem(preferenceKey) !== "collapsed"; }
     catch { return true; }
   });
-  const { rows, ref } = useTaskRowMotion(tasks, open || !!section.flat);
+  const { rows, ref } = useTaskRowMotion(tasks, open || kind === "flat");
   const repos = useContext(ReposContext);
   const details = sessionQualifiers(tasks, repos, showSpace);
   function toggle(next: boolean) {
@@ -100,9 +100,9 @@ function TaskGroup({ section, preferenceKey, compact }: { section: TaskSection; 
   const repo = repoId ? repos.get(repoId) : undefined;
   const description = repo && spaceQualifier(repo, repos);
   const name = description ? label + " · " + description : label;
-  const accessibleName = repoId || section.key === "pinned" ? name + " tasks" : name;
+  const accessibleName = repoId || kind === "pinned" ? name + " tasks" : name;
   return <CollectionGroup label={label} accessibleName={accessibleName} description={description}
-    open={open} onOpenChange={toggle} count={tasks.length} contentRef={ref} attention={attention} statusGroup={statusGroup} flat={section.flat}
+    open={open} onOpenChange={toggle} count={tasks.length} contentRef={ref} kind={kind}
     actions={repo && <>
       <IconButton aria-label={`Open Space ${name}`} title={`Open Space ${name}`}
         onClick={() => navigate(spacePath(repo.id))}><FolderOpen /></IconButton>
@@ -166,10 +166,10 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
     const added = taskSpaceOrder(tasks).filter(id => !spaceOrder.includes(id));
     if (added.length) setSpaceOrder([...spaceOrder, ...added]);
   }, [tasks, repoId, loading, spaceOrder, setSpaceOrder]);
-  const sections = taskSections(filtered, repos, mode, spaceOrder, statusFilter !== "all", !!repoId);
+  const sections = taskSections(filtered, repos, mode, spaceOrder, { filtered: statusFilter !== "all", scoped: !!repoId });
   // Search results start open and never overwrite browsing preferences.
   const groupPreference = (group: string) => search ? undefined : `pref:task-group:${JSON.stringify([repoId, group])}`;
-  const selectedName = space?.name ?? "Space";
+  const selectedName = space ? spaceLabel(space.id, repos) : "Space";
   const missingSpace = !!repoId && reposLoaded && !space;
   const newTask = () => navigate(newTaskPath(repoId));
 

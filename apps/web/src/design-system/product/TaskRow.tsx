@@ -9,7 +9,7 @@ import { displayStatus, statusLabel } from "@/lib/status";
 import { needsResponse } from "@/lib/task-order";
 import { cn } from "@/lib/utils";
 import { controlState, motion, spacing, typeStyle } from "../tokens/foundations";
-import { SessionIcon } from "./SessionEntry";
+import { SessionDetail, SessionIcon } from "./SessionEntry";
 
 function TaskMeta({ task, space, detail, hideStatus }: { task: TaskState; space?: string; detail?: string[]; hideStatus?: boolean }) {
   const done = displayStatus(task) === "idle";
@@ -21,8 +21,7 @@ function TaskMeta({ task, space, detail, hideStatus }: { task: TaskState; space?
         : <StatusBadge status={task.status} interrupted={task.interrupted} sessionControl={task.sessionControl} />}
       <span aria-hidden>·</span>
     </>}
-    {space && <span className={cn("min-w-0 truncate", !hideStatus && "flex-1",
-      !/[·/]/.test(space) && "[direction:rtl] text-left")} title={space}><bdi>{space}</bdi></span>}
+    {space && <SessionDetail label={space} className={hideStatus ? undefined : "flex-1"} />}
     {!detail?.includes(time) &&
       <time className={cn("shrink-0", space && "@max-[20rem]/task:sr-only")} dateTime={new Date(task.lastActivityAt).toISOString()}>{time}</time>}
   </span>;
@@ -48,9 +47,8 @@ export function TaskRow({ task, space, detail, compact, hideStatus, onOpen, rela
         <span className="truncate"><TaskTitle task={task} singleLine /></span>
       </span>
       {compact ? <>
-        {label && <span className={cn(typeStyle.note, "ml-auto max-w-[40%] shrink-0 truncate text-left text-muted-foreground",
-          !/[·/]/.test(label) && "[direction:rtl]", attention && "max-w-[30%]",
-          "@max-[18rem]/task:row-start-2 @max-[18rem]/task:ml-0 @max-[18rem]/task:max-w-full")} title={label}><bdi>{label}</bdi></span>}
+        {label && <SessionDetail label={label} className={cn(typeStyle.note, "ml-auto max-w-[40%] shrink-0 text-muted-foreground",
+          attention && "max-w-[30%]", "@max-[18rem]/task:row-start-2 @max-[18rem]/task:ml-0 @max-[18rem]/task:max-w-full")} />}
         {attention && <span className={cn("inline-flex shrink-0", label ? "@max-[18rem]/task:row-span-2 @max-[18rem]/task:col-start-2" : "ml-auto")}>
           <span aria-hidden className="inline-flex @min-[22rem]/task:hidden [&>svg]:size-4"><SessionIcon task={task} /></span>
           <Badge variant={task.status === "awaiting_input" ? "input" : "attention"} className="@max-[22rem]/task:sr-only">

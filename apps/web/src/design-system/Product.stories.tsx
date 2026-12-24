@@ -8,7 +8,7 @@ import { useDesktop } from "@/hooks/useDesktop";
 import { Folder } from "lucide-react";
 import type { Routine as RoutineModel, RoutinePreset, RoutineRun } from "@palmagent/shared";
 import { AgentTag, RepoChip, StatusBadge } from "../components/chips";
-import { ComposerExample, DockExample, QueueExample, MessageExample, PinkyThread, PreviewComposer, namedSpaces as spaces, SessionEntryExample, TaskRowExample, TaskStatusChoice, type ExampleStatus } from "./ProductExamples";
+import { ComposerExample, DockExample, QueueExample, MessageExample, usePinkyPreview, namedSpaces as spaces, SessionEntryExample, TaskRowExample, TaskStatusChoice, type ExampleStatus } from "./ProductExamples";
 import { SettingsCard, SettingsSelectRow } from "../components/SettingsLayout";
 import { SpaceRow as WorkspaceRow } from "@/design-system/product/SpaceRow";
 import { spaceQualifier } from "../space-context";
@@ -58,14 +58,14 @@ function SpaceExample() {
 }
 
 function PinkyExample() {
-  const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
-  return <Example title="Pinky" usage="Answer either worker in the conversation or send a separate message. Choosing an answer keeps your draft intact."
+  const { menu, thread, composer, reply, failure } = usePinkyPreview();
+  return <Example title="Pinky" controls={failure} usage="Answer either worker in the conversation or send a separate message. Choosing an answer keeps your draft intact."
     code={'<PinkyMessage>\n  <Message author="assistant" actions={inlineQuestion}>\n    {question}\n  </Message>\n</PinkyMessage>'}
     properties={{ actions: "Render the question with its message.", draft: "Keep answers by request, separate from the main draft.", busy: "Disable only the pending request." }}>
-    <PinkyHeader floating={false} as="h2" title="Pinky" />
-    <PinkyThread messages={messages} />
-    <PreviewComposer mode="Pinky" draft={draft} change={setDraft} send={text => setMessages([...messages, text])} />
+    <PinkyHeader floating={false} as="h2" title="Pinky" trailing={menu} />
+    {thread}
+    {reply}
+    {composer}
   </Example>;
 }
 

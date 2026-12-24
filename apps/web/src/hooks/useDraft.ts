@@ -3,6 +3,10 @@ import { useEffect } from "react";
 import { useUpdateState } from "../update-state";
 import type { Dispatch, SetStateAction } from "react";
 
+export function hasMessageContent(text: string, images: readonly unknown[], skills?: readonly unknown[]) {
+  return !!(text.trim() || images.length || skills?.length);
+}
+
 // Keep ordinary navigation drafts in localStorage. Controlled update transitions
 // additionally checkpoint each tab's current state before replacing its screen.
 // Storage errors never block typing; a failed update checkpoint keeps the page open.

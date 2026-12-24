@@ -1,3 +1,4 @@
+import type { TaskSection } from "@/lib/task-order";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,16 +27,16 @@ export function CollectionScreen({ header, grouped, scrollKey, onRefresh, childr
 
 // The section bounds the sticky heading. Consumers own the row actions,
 // persisted disclosure state and any list motion.
-export function CollectionGroup({ label, accessibleName = label, description, count, attention, actions, statusGroup, flat,
+export function CollectionGroup({ label, accessibleName = label, description, count, kind, actions,
   contentRef, children, ...state }: {
-  label: string; accessibleName?: string; description?: string; count: number; attention?: boolean;
-  actions?: ReactNode; statusGroup?: boolean; flat?: boolean;
+  label: string; accessibleName?: string; description?: string; count: number; kind?: TaskSection["kind"];
+  actions?: ReactNode;
   contentRef?: Ref<HTMLDivElement>; children: ReactNode;
 } & DisclosureState) {
-  if (flat) return <section aria-label={accessibleName} className="md:mx-4">
+  if (kind === "flat") return <section aria-label={accessibleName} className="md:mx-4">
     <div ref={contentRef} className="md:divide-y md:divide-border/50">{children}</div>
   </section>;
-  const single = statusGroup && count === 1;
+  const single = kind === "status" && count === 1;
   return <Disclosure asChild defaultOpen {...state}>
     <section aria-label={accessibleName} className="overflow-clip bg-background md:mx-4">
       <div className="sticky top-(--pds-scroll-top) z-(--pds-layer-sticky) flex items-center bg-background">
@@ -44,7 +45,7 @@ export function CollectionGroup({ label, accessibleName = label, description, co
             <Button variant="ghost" className={cn("h-auto min-h-(--pds-touch) w-full justify-start px-4 py-1 text-left text-sm font-semibold text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted",
               single && "min-h-9 gap-1 text-muted-foreground")}>
               <ChevronRight aria-hidden="true" className="order-last size-3.5 group-aria-expanded/button:rotate-90" />
-              {attention && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
+              {kind === "attention" && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />}
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate">{label}</span>

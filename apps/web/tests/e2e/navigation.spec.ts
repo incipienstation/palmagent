@@ -70,7 +70,9 @@ test("the drawer surfaces old unanswered tasks and distinguishes chats with the 
   const drawer = page.getByRole("dialog");
   await expect(drawer.getByRole("region", { name: "Needs you" }).getByText(question.title!)).toBeVisible();
   await expect(drawer.getByText(question.title!)).toHaveCount(1);
-  await expect(drawer.getByRole("button", { name: /^Review deployment.*sample-app/ })).toBeVisible();
+  const first = drawer.getByRole("button", { name: /^Review deployment.*sample-app/ });
+  await expect(first).toBeVisible();
+  await expect(first).not.toHaveAccessibleDescription(/sample-app/);
   await expect(drawer.getByRole("button", { name: /^Review deployment.*infra-tools/ })).toBeVisible();
   await drawer.getByRole("button", { name: /^Session actions for Review deployment.*infra-tools/ }).tap();
   await page.getByRole("menuitem", { name: "Archive", exact: true }).tap();

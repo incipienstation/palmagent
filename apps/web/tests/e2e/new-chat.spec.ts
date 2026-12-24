@@ -778,19 +778,27 @@ test("Pinky keeps one chat and its draft across account changes, search and old 
   await page.keyboard.press("Escape");
   await expect(activity).toBeFocused();
   await roomMenu.click();
+  let failed = false;
   await page.route("**/api/pinky/search", async route => {
     expect(route.request().postDataJSON()).toEqual({ query: "launch" });
+    if (!failed) {
+      failed = true;
+      return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+    }
     await route.fulfill({ json: { messages: [{ room: home.taskId, key: 1, role: "assistant",
       text: "The launch checklist is ready.", ts: Date.now() }] } });
   });
   await page.getByRole("menuitem", { name: "Search messages" }).click();
   const search = page.getByRole("dialog", { name: "Search messages" });
   await search.getByRole("searchbox").fill("launch");
+  await expect(search.getByRole("alert")).toContainText("Couldn’t search messages.");
+  await search.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(search.getByText("The launch checklist is ready.")).toBeVisible();
   await search.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.getByRole("button", { name: "Cancel reply" })).toBeVisible();
   await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Cancel reply" }).click();
+  await expect(page.getByRole("button", { name: "Cancel reply" })).toHaveCount(0);
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
   await page.goto("/#/new/space/repo-app");
   await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("Keep this ordinary draft");

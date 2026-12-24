@@ -1,5 +1,9 @@
-import type { ReactNode } from "react";
-import { Sparkles } from "lucide-react";
+import { usePinkyLanguage } from "@/pinky-language";
+import { IconButton } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ActionMenu, OpenOverlayItem } from "../patterns/ActionMenu";
+import type { ReactNode, RefObject } from "react";
+import { Ellipsis, Search, Sparkles } from "lucide-react";
 import { CenteredHeader } from "../patterns/Page";
 
 export function PinkyHeader({ title, activity, leading, trailing, status, floating, as: Heading = "h1" }: {
@@ -12,4 +16,17 @@ export function PinkyHeader({ title, activity, leading, trailing, status, floati
     </Heading>
     {status}
   </CenteredHeader>;
+}
+
+export function PinkyMenu({ trigger, onSearch, children }: {
+  trigger: RefObject<HTMLButtonElement | null>; onSearch?(): void; children?: ReactNode;
+}) {
+  const ko = usePinkyLanguage() === "ko";
+  return <DropdownMenu>
+    <DropdownMenuTrigger asChild><IconButton ref={trigger} aria-label={ko ? "Pinky 메뉴" : "Pinky menu"}><Ellipsis /></IconButton></DropdownMenuTrigger>
+    <ActionMenu>
+      {onSearch && <OpenOverlayItem onOpen={onSearch}><Search />{ko ? "메시지 검색" : "Search messages"}</OpenOverlayItem>}
+      {children}
+    </ActionMenu>
+  </DropdownMenu>;
 }

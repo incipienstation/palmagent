@@ -1,3 +1,4 @@
+import { PinkyMessageRow, pinkyBubbleStyle } from "@/design-system/product/PinkyMessageRow";
 import { createPortal } from "react-dom";
 import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Archive, Copy, CornerDownRight, Ellipsis, Reply, TextSelect } from "lucide-react";
@@ -19,8 +20,6 @@ import { cn } from "../lib/utils";
 const interactive = "a,button,input,textarea,select,summary,video,[role=button],[contenteditable=true]";
 const isMessage = (target: EventTarget, bubble: HTMLElement) =>
   target instanceof Element && bubble.contains(target) && !target.closest(interactive);
-const bubbleStyle = (self?: boolean) => cn("min-w-0 [&_[data-slot=message]]:mb-0 [&_[data-slot=bubble]]:max-w-full",
-  !self && "rounded-3xl bg-muted px-4 py-2.5");
 
 const slide = "motion-safe:transition-transform motion-safe:duration-150";
 const menuGap = 8;
@@ -277,7 +276,7 @@ function PinkyBubble({ target, messageId, text, self, children }: {
     <PopoverAnchor virtualRef={anchor} />
     <MessageSlot slot={slot} actions={actions} open={open} pressY={menu === "hold" ? pressY.current : undefined}>
       <div style={feedback ? { transform: `translateX(${feedback.offset}px)` } : undefined}
-        className={cn(bubbleStyle(self), "relative", chat?.reply && "[touch-action:pan-y_pinch-zoom]",
+        className={cn(pinkyBubbleStyle(self), "relative", chat?.reply && "[touch-action:pan-y_pinch-zoom]",
           !feedback && slide,
           chat?.reply && text && "[@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none]",
           open && "z-10 [translate:var(--message-slide)]")}
@@ -355,19 +354,17 @@ export function PinkyMessage({ self, pending, target, messageId, text, parent, c
   if (!chat) return children;
   const branch = target && chat.conversation?.branches.get(target.key);
   const count = branch && branch.root.key === target?.key ? branch.rows.length - 1 : 0;
-  return <div className={cn("mb-2 flex min-w-0 flex-col items-start", self && "items-end")}>
-    {parent && !chat.insideReplies && (!branch || branch.root.key !== target?.key) && <button type="button" className="flex max-w-[84%] items-center gap-1 truncate px-2 pb-1 text-xs text-muted-foreground"
+  return <PinkyMessageRow self={self}
+    quote={parent && !chat.insideReplies && (!branch || branch.root.key !== target?.key) && <button type="button" className="flex max-w-[84%] items-center gap-1 truncate px-2 pb-1 text-xs text-muted-foreground"
       disabled={!chat.openReplies} aria-label={`${ko ? "인용한 메시지 열기" : "Open quoted message"}: ${parent.text.slice(0, 80)}`} onClick={event => chat.openReplies?.(parent, event.currentTarget)}>
       <Reply className="size-3 shrink-0" /><span className="truncate">{parent.text.split("\n", 1)[0]}</span>
     </button>}
-    <div className={cn("group/reply flex max-w-[96%] min-w-0 items-end gap-1 @min-[30rem]/conversation:max-w-[89%]", self && "flex-row-reverse")}>
-      {target ? <PinkyBubble target={target} messageId={messageId} text={text} self={self}>{children}</PinkyBubble> :
-        <div className={bubbleStyle(self)}>{children}</div>}
-      {/* Keep the same line breaks and row height before the menu is available. */}
-      {!chat.insideReplies && (pending || (target && !chat.reply)) &&
-        <span aria-hidden className={cn(controlSize.touch, "shrink-0")} />}
-    </div>
-    {count > 0 && target && <button type="button" className="rounded px-3 py-1 text-xs text-muted-foreground hover:underline"
-      disabled={!chat.openReplies} onClick={event => chat.openReplies?.(target, event.currentTarget)}>{ko ? `답장 ${count}개` : `${count} ${count === 1 ? "reply" : "replies"}`}</button>}
-  </div>;
+    replies={count > 0 && target && <button type="button" className="rounded px-3 py-1 text-xs text-muted-foreground hover:underline"
+      disabled={!chat.openReplies} onClick={event => chat.openReplies?.(target, event.currentTarget)}>{ko ? `답장 ${count}개` : `${count} ${count === 1 ? "reply" : "replies"}`}</button>}>
+    {target ? <PinkyBubble target={target} messageId={messageId} text={text} self={self}>{children}</PinkyBubble> :
+      <div className={pinkyBubbleStyle(self)}>{children}</div>}
+    {/* Keep the same line breaks and row height before the menu is available. */}
+    {!chat.insideReplies && (pending || (target && !chat.reply)) &&
+      <span aria-hidden className={cn(controlSize.touch, "shrink-0")} />}
+  </PinkyMessageRow>;
 }

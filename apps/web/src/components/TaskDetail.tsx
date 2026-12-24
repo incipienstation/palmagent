@@ -37,13 +37,15 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { useRepos } from "../hooks/useRepos";
 import { useTaskStream } from "../hooks/useTaskStream";
-import { newTaskPath } from "../space-context";
+import { newTaskPath, spaceLabel } from "../space-context";
 import { navigate } from "../router";
 import { Feedback } from "@/design-system/patterns/Feedback";
 import { DraftFailure } from "@/design-system/product/ConversationFeedback";
 import { useUpdateFeedback } from "./update-feedback-context";
 import { AppBar, ConnPill, useOffline } from "./AppShell";
-import { PinkyReplyPreview, PinkyReplyHistory } from "./PinkyReplyHistory";
+import { PinkyReplyPreview } from "@/design-system/product/PinkyReplyPreview";
+import { PinkyMessageReminder } from "./PinkyReminder";
+import { PinkyReplyHistory } from "./PinkyReplyHistory";
 import { isPinkyReminderCommand } from "../pinky-reminder-command";
 import { pinkyConversation } from "../pinky-replies";
 import { Composer } from "./Composer";
@@ -83,7 +85,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   // inbox task for the first paint before the scoped snapshot arrives.
   const task = streamTask ?? inboxTask;
   const { repos } = useRepos();
-  const spaceName = task && repos.get(task.repoId)?.name;
+  const spaceName = task && repos.has(task.repoId) && spaceLabel(task.repoId, repos);
   useEffect(() => {
     if (task?.origin === "pinky" && location.hash.startsWith("#/task/")) {
       navigate("/pinky/" + encodeURIComponent(task.taskId), { replace: true, preserveLayers: true });
@@ -112,7 +114,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   }, [attention, taskId]);
   const {
     sendError, dismissSendError, reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills,
-    edit, editText, setEditText, att, deliveryMode, setDeliveryMode, confirmedQueue,
+    edit, editText, setEditText, att, draftReady, deliveryMode, setDeliveryMode, confirmedQueue,
     queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status,
     running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel,
     displayedEffort, setModel, setEffort, permission, setPermission, primaryAction,
@@ -131,7 +133,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
     || answering && (activity.kind === "answer" || activity.kind === "skipQuestion");
   const editor = edit && queueEditControls({
     busy, expired: edit.expired, finish: endEdit,
-    canSave: !att.preparing && !!(editText.trim() || editSkills.length || att.images.length),
+    canSave: draftReady,
   });
   const submit = () => {
     if (!reply && !edit && compose.trim() === "/compact") { compaction.request("command"); return; }
@@ -332,7 +334,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             onDelete={m => void queueAction(m, "delete")}
             onResume={() => void resume()} />}
           context={creating ? (!inPinky || !newChat.pinkySettings) && newChat.workspace : !questionOwnsDock && statusline}
-          reply={activeReply && <PinkyReplyPreview target={activeReply} task={task} busy={busy} onClose={() => selectReply(null)} />}>
+          reply={activeReply && <PinkyReplyPreview target={activeReply} busy={busy} onClose={() => selectReply(null)}>
+            {task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={activeReply} iconOnly />}
+          </PinkyReplyPreview>}>
           {hasComposer && !questionOwnsDock && (creating ? <Composer {...newChat.composer} compact={!!inPinky} /> : <Composer
             compact={!!inPinky} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label={ko ? "메시지" : "Message"} value={edit ? editText : compose}
@@ -345,7 +349,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             commandActive={!edit && (inPinky && isPinkyReminderCommand(compose) || !reply && (compose.trim() === "/compact" || !inPinky && task?.agent === "codex" && !!sideChatCommand(compose)))}
             header={editor?.header}
             controls={editor ? editor.controls : primaryAction === "send" && !inPinky ? <SendControl mode={deliveryMode} onMode={setDeliveryMode} onSend={submit} disabled={busy}
-                  sendDisabled={!composeMode || att.preparing || (!compose.trim() && att.images.length === 0 && !skills.length)} /> : undefined}
+                  sendDisabled={!composeMode || !draftReady} /> : undefined}
             description={description} settings={settings} />)}
         </ConversationDock>
       </ConversationBody>
