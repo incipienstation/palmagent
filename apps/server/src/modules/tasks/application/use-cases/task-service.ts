@@ -11,7 +11,7 @@ import { TaskExecution } from "./task-execution.js";
 import { recentPinkyChat } from "../../domain/pinky-handoff.js";
 import { pinkyText } from "../../domain/pinky-text.js";
 import { taskNotificationText, type TaskNotification } from "../../domain/task-notification.js";
-import { reviewProjects, projectNote, type ReviewProject } from "../../domain/pinky-suggestions.js";
+import { reviewProjects, projectNote, previousSuggestions, type ReviewProject } from "../../domain/pinky-suggestions.js";
 import { turnFailed, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskUseCases } from "../ports/inbound/task-use-cases.js";
 import { AGENT_KINDS, AGENT_HOOK_STOPPED, isClosedTaskStatus, compactUnavailableReason, type CompactTaskRequest } from "@palmagent/shared";
@@ -866,7 +866,7 @@ export class TaskService implements PrStatusSink {
     const home = this.pinkyHome();
     if (!home || home.status !== "idle" || this.updating ||
         now - home.lastActivityAt < 300_000 || this.hasPinkyWork?.(home.taskId)) return;
-    const last = this.db.recentPinkyNotes(home.taskId, true).at(-1);
+    const [last] = this.db.recentPinkyNotes(home.taskId, "cooldown");
     if (last && now - last.ts < 3_600_000) return;
     const provider = brain === "chat" ? home.agent : brain;
     if (provider === "antigravity") return;
@@ -880,6 +880,10 @@ export class TaskService implements PrStatusSink {
       projects: reviewProjects(this.pinkySource?.pinkyProjects() ?? [], this.db.pinkySuggestionReceipts(room)),
       history: recentPinkyChat(this.db.conversationPage(room).transcript, false) ?? [],
     };
+  }
+
+  pinkyPreviousSuggestions(room: string, projects: ReviewProject[]) {
+    return previousSuggestions(projects, this.db.recentPinkyNotes(room, "suggestions"));
   }
 
   deliverPinkyInsight(room: string, digest: string, selected: ReviewProject[], message: string, now: number) {

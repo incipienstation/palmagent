@@ -318,9 +318,11 @@ chat, and devices with notifications enabled receive an alert. On installations 
 executions, a compatible application update keeps the running agent and its pending follow-up.
 Results from delegated work quote the request so you can keep talking about other topics.
 For session details or tool activity, open **Pinky → Activity → Diagnostics**.
-While the chat is idle, Pinky can flag a decision, suggest a useful next step, stay
-quiet or check again later. A message can link up to three related tasks. Follow-up
-checks survive a server restart. They run in the background even with the browser closed.
+While the chat is idle, Pinky can flag a decision or suggest a next step when
+there’s a reason to act. A quiet week alone doesn’t warrant a message. Pinky
+can stay quiet or check again later. Follow-up checks survive a server restart
+and run even with the browser closed. Select a task title in a suggestion to
+open that task.
 
 **Pinky Brain** handles new chat messages, including in existing conversations. It uses
 the coding account and model by default. Open **⋯ → Agent & account → Account →
@@ -351,7 +353,8 @@ Your usual reply language stays separate.
 Pinky reviews changed activity or a follow-up it scheduled, at most once an hour.
 It waits for five quiet minutes after chat activity. The review can use recent chat,
 up to 20 project tasks across Spaces, pull request and check status, and up to eight
-completed work summaries. It can use saved notes and remember a short quote from
+completed work summaries. Pinky also checks the last eight suggestions for related
+work to avoid repeating itself. It can use saved notes and remember a short quote from
 a completed result. Reviews cannot run commands, browse the web, change projects
 or grant approval.
 
@@ -382,10 +385,9 @@ Delegated Codex work also uses a temporary thread. New turns stay out of the sav
 Codex session list. Older sessions already saved by Codex remain there. Continue in
 Pinky to keep this history. Quote an earlier reply or reattach a file if Pinky needs it again.
 
-Use **Review for archive** on a merged project suggestion to confirm archiving from the chat.
-Ask for research in any message. **Research an idea** prepares an editable request across
-Spaces. On a quiet project suggestion, **Research this project** prepares a message
-that names the project and asks for a recent source and a small experiment.
+Ask for research in any message or reply to a suggestion with your question.
+When all pull requests for an eligible task have merged, open the suggestion’s
+**⋯** menu and choose **Archive task…**. Check the task name before confirming.
 
 Messages go to the chat by default. To quote a message on a touchscreen, swipe
 its bubble to the right and release when the arrow lights up. Slide back before
@@ -416,7 +418,8 @@ Tell Pinky what to remind you about and when. For example, ask “Remind me to r
 If Pinky asks for a time, reply “At noon.” Pinky saves the reminder and confirms the time in the chat.
 Dates and clock times use the requesting device’s time zone. Explicit commands such as
 `/remind 30m Review the draft` or `/리마인드 내일 09:00 초안 확인` go directly to the scheduler.
-To revisit a message, choose **Reply** from its menu and select the bell above the input.
+To revisit a message, open its **⋯** menu and choose **Remind me**. While replying,
+you can also select the bell above the input.
 Pick a time there or enter a date and time. Each message can have its own reminder.
 
 **⋯ → Reminders** lists the upcoming reminders for this conversation. Select one to change
