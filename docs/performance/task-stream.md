@@ -2,8 +2,8 @@
 
 The optional Rust reader serves one local installation over a private Unix socket.
 The Go client prints one JSON line per event with its sequence, kind, timestamp and
-payload byte count. Use this for local inspection and timing. The normal application,
-browser SSE route and installation package do not start or require either component.
+payload byte count. Use this for local inspection and timing. The default server and installation
+package start and run independently of the optional reader and clients.
 
 ## Build and run
 
@@ -45,13 +45,58 @@ wait "$reader"
 rmdir "$socket_dir"
 ```
 
+## Optional Go API
+
+For a development server, leave the Rust reader running and use the same private
+directory. Run these commands from the repository root as the installation owner.
+Use an isolated development database and a single server process that owns writes.
+
+```sh
+(cd apps/task-watch && go build -mod=readonly -o ../../target/debug/palmagent-api ./cmd/palmagent-api)
+target/debug/palmagent-api -dir "$socket_dir" &
+api=$!
+```
+
+After `api.sock` appears, start the gateway with its usual authentication settings.
+
+```sh
+DISPATCHER_DB="$DATABASE" PALMAGENT_TASK_STREAM_DIR="$socket_dir" pnpm --filter @palmagent/server dev
+```
+
+Opening a project Task uses the existing `/api/stream?task=…&format=transcript`
+route. The gateway checks the session and opens `GET /v1/history` on `api.sock`.
+Go calls `WatchHistory` on `tasks.sock`. Both sockets require the same owner and
+private permissions. The reader checks the database device and inode at subscription.
+The private SSE data is a decimal committed sequence. The first head establishes
+readiness and repeated heads every five seconds keep idle connections alive.
+Advances beyond the initial browser snapshot produce `history-change` frames.
+The browser fetches transcript changes through REST. Pinky, global, snapshot-only
+and full event streams continue using local delivery.
+
+A missing service, wrong database or exhausted reader pool returns HTTP 503 at
+connection time. An interruption closes the stream. Reconnecting takes a fresh
+snapshot. To return to local delivery, stop the gateway, unset
+`PALMAGENT_TASK_STREAM_DIR` and restart it. Stop Go with `kill "$api"` and
+`wait "$api"` before stopping the reader and removing the directory.
+
+To exercise the route with temporary data, build both binaries, install workspace
+dependencies and run the following from the repository root.
+
+```sh
+export PALMAGENT_TEST_TASK_READER="$PWD/target/debug/palmagent-runtime"
+export PALMAGENT_TEST_TASK_API="$PWD/target/debug/palmagent-api"
+(cd apps/server && node --import tsx --test --test-name-pattern='Go history stream' tests/integration/http.test.ts)
+```
+
 ## Limits and verification
 
-The server admits eight subscriptions, each with a one-page channel. It reads at
+The reader admits eight subscriptions in total, including one per connected Go API
+client. Each has a single-slot channel. Only the raw replay method reads payloads, at
 most 128 events or 256 KiB of kind and payload per page, allowing one larger event
 up to 3 MiB. Larger events fail explicitly. Idle followers check for commits every
 25 ms. They release their read transactions before waiting for new rows or network
-capacity. Existing Task writers and browser clients are independent of the reader.
+capacity. The history method polls at the same interval and can coalesce a burst
+into a single head, regardless of payload size.
 
 ```sh
 python3 apps/task-watch/tests/contract.py target/debug/palmagent-runtime target/debug/task-watch

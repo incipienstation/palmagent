@@ -5,6 +5,8 @@ option go_package = "palmagent/task-watch/internal/tasksv1";
 // Read-only. One stream follows one project Task, independently of its execution lifetime.
 service TaskEvents {
   rpc Subscribe(Subscription) returns (stream EventBatch);
+  // First committed head, then coalesced advances and periodic repeats while idle.
+  rpc WatchHistory(HistoryRequest) returns (stream HistoryCursor);
 }
 
 message Subscription {
@@ -23,4 +25,15 @@ message CommittedEvent {
   string kind = 2;
   int64 timestamp_ms = 3;
   bytes payload_json = 4; // Preserve provider JSON verbatim.
+}
+
+// The installation owner supplies the project database's device:inode identity.
+message HistoryRequest {
+  string task_id = 1;
+  int64 after_seq = 2;
+  string database_id = 3;
+}
+
+message HistoryCursor {
+  int64 through = 1;
 }

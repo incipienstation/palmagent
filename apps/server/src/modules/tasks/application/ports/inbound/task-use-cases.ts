@@ -86,3 +86,6 @@ export interface TaskUseCases {
   cancel(id: string): TaskState | Promise<TaskState>;
   archive(id: string): TaskState;
 }
+
+/** Resolve after the first committed head. Cancellation releases the subscription. */
+export type WatchHistory = (taskId: string, after: number, signal: AbortSignal) => Promise<AsyncIterable<number>>;
