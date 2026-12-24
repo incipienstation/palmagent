@@ -269,7 +269,7 @@ export function usePinkyPreview(onSend?: () => void) {
   }
   const rows = [greeting, ...requests.map(r => r.question), ...messages];
   const menu = <>
-    <PinkyMenu trigger={trigger} onSearch={() => show(true)} />
+    <PinkyMenu trigger={trigger} panelOpen={open} onSearch={() => show(true)} />
     {open && <PinkyMessageSearch room="preview" trigger={trigger} onClose={() => { show(false); search(""); }}
       query={query} onSearch={search} failed={failed} retry={() => fail(false)} onReply={!target ? reply : undefined}
       matches={failed ? undefined : rows.map((text, index) => ({

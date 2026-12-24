@@ -169,7 +169,7 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
   const sections = taskSections(filtered, repos, mode, spaceOrder, { filtered: statusFilter !== "all", scoped: !!repoId });
   // Search results start open and never overwrite browsing preferences.
   const groupPreference = (group: string) => search ? undefined : `pref:task-group:${JSON.stringify([repoId, group])}`;
-  const selectedName = space ? spaceLabel(space.id, repos) : "Space";
+  const selectedName = space?.name ?? "Space";
   const missingSpace = !!repoId && reposLoaded && !space;
   const newTask = () => navigate(newTaskPath(repoId));
 
@@ -177,6 +177,7 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
     <ReposContext.Provider value={repos}>
       <CollectionScreen grouped header={
         <AppBar backRef={backRef} title={repoId ? selectedName : desktop || sessionSearch ? "All tasks" : "Tasks"} back={!!repoId || desktop || sessionSearch}
+          subtitle={space && spaceQualifier(space, repos)}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={conn} notice={archiving && <p role="status"><Pending>Archiving task…</Pending></p>}>
           {mobileHome && !sessionSearch && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={grouping}

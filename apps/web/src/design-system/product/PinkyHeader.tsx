@@ -18,15 +18,16 @@ export function PinkyHeader({ title, activity, leading, trailing, status, floati
   </CenteredHeader>;
 }
 
-export function PinkyMenu({ trigger, onSearch, children }: {
-  trigger: RefObject<HTMLButtonElement | null>; onSearch?(): void; children?: ReactNode;
+export function PinkyMenu({ trigger, panelOpen, onSearch, children }: {
+  trigger: RefObject<HTMLButtonElement | null>; panelOpen: boolean; onSearch?(): void; children?: ReactNode;
 }) {
   const ko = usePinkyLanguage() === "ko";
   return <DropdownMenu>
     <DropdownMenuTrigger asChild><IconButton ref={trigger} aria-label={ko ? "Pinky 메뉴" : "Pinky menu"}><Ellipsis /></IconButton></DropdownMenuTrigger>
-    <ActionMenu>
+    {/* An exiting menu can dismiss a freshly reopened one after the sheet returns focus. */}
+    {!panelOpen && <ActionMenu>
       {onSearch && <OpenOverlayItem onOpen={onSearch}><Search />{ko ? "메시지 검색" : "Search messages"}</OpenOverlayItem>}
       {children}
-    </ActionMenu>
+    </ActionMenu>}
   </DropdownMenu>;
 }

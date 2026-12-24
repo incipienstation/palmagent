@@ -15,7 +15,7 @@ import { TaskTitleGroup } from "@/components/TaskTitle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { taskSections, taskSpaceOrder } from "@/lib/task-order";
-import { spaceMatcher, spaceDetail, spaceLabel } from "@/space-context";
+import { spaceMatcher, spaceDetail, spaceLabel, spaceQualifier } from "@/space-context";
 import { spaceOption } from "@/components/SpaceSelectOptions";
 import { sessionQualifiers } from "./product/SessionEntry";
 import { TaskRow } from "./product/TaskRow";
@@ -140,7 +140,7 @@ export function CollectionExample() {
   const [list, setList] = useState<"Tasks" | "Spaces">("Tasks");
   const [query, search] = useState("");
   const [error, fail] = useState(false);
-  const [current, select] = useState("");
+  const [current, select] = useState<{ title: string; subtitle?: string }>();
   const [group, groupBy] = useState<"status" | "space">("status");
   const [items, update] = useState(() => titles.map((title, i) => ({
     ...sampleTask(String(i), title, i % 3 ? "idle" : "running", i === 10 ? "design" : i === 11 ? "research" : i % 2 ? "Website" : "Documentation"),
@@ -165,7 +165,7 @@ export function CollectionExample() {
   };
   return <Screen title="Collection" keyboardPreview summary="Filter tasks by status or search Spaces by name and path. Try a failed refresh while reading a result."
     controls={<>
-      <Choice label="List" options={["Tasks", "Spaces"]} value={list} change={next => { setList(next); search(""); select(""); }} />
+      <Choice label="List" options={["Tasks", "Spaces"]} value={list} change={next => { setList(next); search(""); select(undefined); }} />
       <Flag label="Refresh error" value={error} change={fail} />
     </>}
     code={'<CollectionScreen grouped header={header} desktop={desktop}\n  onRefresh={refresh} {...search}>\n  <SearchResults result={result} search={search} {...state} />\n  <CollectionGroup kind={kind} label={label} count={rows.length}>\n    {rows}\n  </CollectionGroup>\n</CollectionScreen>'}
@@ -192,7 +192,7 @@ export function CollectionExample() {
                 description={repoId ? spaceDetail(exampleRepos.get(repoId)!, exampleRepos, "") : undefined}>
                 {tasks.map(task => <TaskRow key={task.taskId} task={task} compact={!desktop} hideStatus={hideStatus}
                   space={showSpace ? spaceLabel(task.repoId, exampleRepos) : undefined}
-                  detail={details.get(task.taskId)} onOpen={() => select(task.prompt)}
+                  detail={details.get(task.taskId)} onOpen={() => select({ title: task.prompt })}
                   actions={<DropdownMenu>
                     <DropdownMenuTrigger asChild><IconButton aria-label={["Actions for " + task.prompt, details.get(task.taskId)?.join(" · ")].filter(Boolean).join(" · ")}><Ellipsis /></IconButton></DropdownMenuTrigger>
                     <DropdownMenuContent><DropdownMenuItem onSelect={() => update(items.map(item => item === task ?
@@ -205,12 +205,12 @@ export function CollectionExample() {
           </div>
         </TaskTitleGroup> : <div className="px-2 py-2 md:px-4">
           {spaceResult.rows.map(space => <SpaceRow key={space.id} repo={space}
-            qualifier={spaceDetail(space, exampleRepos, spaceResult.needle)} onSelect={() => select(spaceLabel(space.id, exampleRepos))} />)}
+            qualifier={spaceDetail(space, exampleRepos, spaceResult.needle)} onSelect={() => select({ title: space.name, subtitle: spaceQualifier(space, exampleRepos) })} />)}
         </div>}
       </CollectionScreen>
     </div>
     {current && <ConversationScreen>
-      <AppBar title={current} back onBack={() => select("")} />
+      <AppBar {...current} back onBack={() => select(undefined)} />
       <Thread />
     </ConversationScreen>}
   </Screen>;

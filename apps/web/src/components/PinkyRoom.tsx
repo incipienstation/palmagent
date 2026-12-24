@@ -59,7 +59,7 @@ export function PinkyRoomMenu({ task, controls, trigger, settings, description, 
   const results = usePinkyMessageSearch(query);
   const close = () => { setPanel(null); search(""); };
   return <>
-    <PinkyMenu trigger={trigger} onSearch={task && (() => setPanel("search"))}>
+    <PinkyMenu trigger={trigger} panelOpen={!!panel} onSearch={task && (() => setPanel("search"))}>
       {task && <OpenOverlayItem onOpen={() => setPanel("reminders")}><Bell />{ko ? "리마인더" : "Reminders"}</OpenOverlayItem>}
       {task && isPinkyHome(task.taskId) && <OpenOverlayItem onOpen={() => setPanel("memory")}><BookMarked />{ko ? "기억" : "Memory"}</OpenOverlayItem>}
       {task && !isClosedTaskStatus(task.status) && <>
