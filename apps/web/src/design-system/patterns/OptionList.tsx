@@ -2,12 +2,9 @@ import { createContext, useContext, useLayoutEffect, useRef, type KeyboardEvent,
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Item, type ItemProps } from "../primitives/Item";
-import { Text } from "../primitives/layout";
 import { radius } from "../tokens/foundations";
 
-export type Selection =
-  | { multiple?: false; value?: string; onChange(value: string): void }
-  | { multiple: true; value: readonly string[]; onChange(value: string[]): void };
+export type Selection = { value?: string; onChange(value: string): void };
 
 export const SelectionContext = createContext<Selection | undefined>(undefined);
 
@@ -63,7 +60,7 @@ export function OptionList({ label, children, selection, activeId, id, className
   }
 
   return <SelectionContext.Provider value={state}>
-    <div ref={ref} id={id} role="listbox" aria-label={label} aria-multiselectable={state?.multiple || undefined}
+    <div ref={ref} id={id} role="listbox" aria-label={label}
       onFocus={event => {
         const target: Element = event.target;
         if (activeId || !target.matches('[role="option"]')) return;
@@ -75,23 +72,14 @@ export function OptionList({ label, children, selection, activeId, id, className
   </SelectionContext.Provider>;
 }
 
-export function OptionGroup({ label, children }: { label: string; children: ReactNode }) {
-  return <div role="group" aria-label={label}>
-    <Text aria-hidden variant="note" tone="muted" className="block px-(--pds-item-inset) pt-3 pb-1">{label}</Text>
-    {children}
-  </div>;
-}
-
 export function OptionItem({ value, selected, onSelect, disabled, suggestion, id, title, ...item }: Omit<ItemProps, "value" | "end" | "as"> & {
   value?: string; selected?: boolean; onSelect?(): void; disabled?: boolean; suggestion?: boolean; id?: string; title?: string;
 }) {
   const state = useContext(SelectionContext);
-  const chosen = selected ?? (value !== undefined && (state?.multiple ? state.value.includes(value) : state?.value === value));
+  const chosen = selected ?? (value !== undefined && state?.value === value);
   function choose() {
     if (onSelect) return onSelect();
-    if (!state || value === undefined) return;
-    if (state.multiple) state.onChange(chosen ? state.value.filter(v => v !== value) : [...state.value, value]);
-    else state.onChange(value);
+    if (value !== undefined) state?.onChange(value);
   }
   return <button type="button" role="option" id={id} title={title} aria-selected={chosen} disabled={disabled}
     tabIndex={-1} onMouseDown={suggestion ? event => event.preventDefault() : undefined} onClick={choose}

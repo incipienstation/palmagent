@@ -74,7 +74,7 @@ function AppInner() {
     : route.name === "routines" ? <RoutinesView />
     : route.name === "usage" ? <UsageView />
     : route.name === "pinky" ? <PinkyHome />
-    : route.name === "task" || route.name === "new" ? <TaskDetailView pinkyThread={route.name === "task" && route.pinky} pinkyProjects={route.name === "task" && route.pinky ? tasks : undefined} key={route.name !== "task" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
+    : route.name === "task" || route.name === "new" ? <TaskDetailView pinkyThread={route.name === "task" && route.pinky} projects={tasks} key={route.name !== "task" || route.id === conversation.taskId ? `new-${conversation.key}` : route.id} taskId={route.name === "task" ? route.id : undefined} initialRepoId={route.name === "new" ? route.repoId : undefined} task={active} onCreated={onCreated} />
     : route.name === "spaces" || route.name === "space" ? <SpacesView repoId={route.name === "space" ? route.repoId : undefined}
         all={route.name === "spaces" && route.all} inbox={inbox} />
     : <InboxView sessionSearch={route.name === "inbox" && route.sessionSearch} inbox={inbox} />;

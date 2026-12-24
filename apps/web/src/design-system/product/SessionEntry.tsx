@@ -3,10 +3,8 @@ import { NavigationEntry } from "@/design-system/patterns/Navigation";
 import { TaskTitle } from "@/components/TaskTitle";
 import { AGENT_NAMES, taskTitle, type Repo, type TaskState } from "@palmagent/shared";
 import { CircleAlert, Clock3, GripVertical, LoaderCircle, Pin, MessageSquare, MessageSquareDot, MessageSquareText } from "lucide-react";
-import { compactActivityTime } from "@/format";
 import { statusLabel, statusTone } from "@/lib/status";
 import { spaceLabel } from "@/space-context";
-import { duplicateLabels } from "@/lib/duplicate-labels";
 import { cn } from "@/lib/utils";
 import { needsResponse } from "@/lib/task-order";
 
@@ -36,13 +34,6 @@ export function SessionIcon({ task }: { task: TaskState }) {
   if (task.status === "queued") return <Clock3 className={tone} />;
   if (task.status === "failed") return <CircleAlert className={tone} />;
   return <MessageSquare className="text-muted-foreground" />;
-}
-
-export function sessionQualifiers(tasks: TaskState[], repos: Map<string, Repo>, showSpace = true) {
-  const now = Date.now();
-  return duplicateLabels(tasks, task => task.taskId, taskTitle,
-    ...(showSpace ? [(task: TaskState) => spaceLabel(task.repoId, repos)] : []), task => AGENT_NAMES[task.agent],
-    task => compactActivityTime(task.lastActivityAt, { now }));
 }
 
 type EntryProps = Omit<ComponentProps<typeof NavigationEntry>, "children" | "start" | "end" | "title" | "description">;

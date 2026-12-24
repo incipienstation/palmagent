@@ -9,9 +9,10 @@ import { compareTasks } from "@/lib/task-order";
 import { Status, type Retry } from "../patterns/Feedback";
 import { searchCollection, SearchResults } from "../patterns/SearchResults";
 import { DetailList } from "../patterns/DetailList";
-import { SessionEntry, sessionQualifiers } from "./SessionEntry";
+import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
+import { SessionEntry } from "./SessionEntry";
 
-type SessionActions = (task: TaskState, qualifier?: string, ordering?: ReactNode) => ReactNode;
+type SessionActions = (task: TaskState, subject: string, ordering?: ReactNode) => ReactNode;
 
 export type PinnedGroupProps = {
   actions: SessionActions;
@@ -41,7 +42,7 @@ export function SessionRows({ PinnedGroup, actions, attention, pinned, recent, a
   const visible = matches.slice(0, limit);
   const selected = activeId && !needle ? recent.find(task => task.taskId === activeId) : undefined;
   const entries = (tasks: TaskState[]) => tasks.map(task => (
-    <SessionEntry key={task.taskId} task={task} repos={repos} drawer={drawer} actions={actions(task, details.get(task.taskId)?.join(" · "))}
+    <SessionEntry key={task.taskId} task={task} repos={repos} drawer={drawer} actions={actions(task, sessionLabel(task, details.get(task.taskId)))}
       current={task.taskId === activeId} labelLines={needle ? 2 : undefined} showSpace={!commonSpace} detail={details.get(task.taskId)}
       onClick={event => onNavigate(task.taskId, event.detail === 0)} />
   ));

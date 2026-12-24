@@ -9,7 +9,8 @@ import { X } from "lucide-react";
 
 import { IconButton } from "./button";
 import { ScrollArea } from "./scroll-area";
-import { elevation, radius, typeStyle } from "@/design-system/tokens/foundations";
+import { dialogBackdrop, dialogPanel } from "@/design-system/controls";
+import { typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
 function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -34,10 +35,7 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 z-(--pds-layer-portal) bg-black/25 supports-backdrop-filter:backdrop-blur-[1px] pds-backdrop",
-        className,
-      )}
+      className={cn(dialogBackdrop, className)}
       {...props}
     />
   );
@@ -62,8 +60,7 @@ function DialogContent({
         className={cn(
           layout === "page"
             ? "fixed inset-x-0 top-0 z-(--pds-layer-portal) flex h-app flex-col overflow-hidden bg-background text-foreground"
-            : cn(radius.panel, elevation.panel,
-              "fixed top-[calc(var(--visual-top,0px)+var(--app-height,100dvh)/2)] left-1/2 z-(--pds-layer-portal) flex max-h-[calc(var(--app-height,100dvh)-2rem)] flex-col overflow-hidden w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 gap-3 bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/5 sm:p-6 dark:ring-foreground/10 pds-reveal"),
+            : cn(dialogPanel, "overflow-hidden"),
           className,
         )}
         {...props}

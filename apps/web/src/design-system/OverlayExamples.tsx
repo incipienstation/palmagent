@@ -9,12 +9,12 @@ import { ConfirmDialog } from "./patterns/ConfirmDialog";
 const sessions = ["Review search", "Check mobile layout", "Plan the next release", "Organize notes", "Test keyboard input",
   "Review permissions", "Update examples", "Triage issues", "Prepare screenshots", "Verify links", "Publish documentation"];
 
-export function ResponsiveExample() {
+export function OverlayExample() {
   const [selected, select] = useState(sessions[0]);
   const [draft, change] = useState(selected);
-  return <Example title="Responsive overlay" usage="Open the list, choose a session and resize the window. At 768px the sheet moves to the center with your selection intact."
-    code={'<Sheet>\n  <SheetTrigger asChild>{trigger}</SheetTrigger>\n  <SheetContent>{header}{body}{footer}</SheetContent>\n</Sheet>'}
-    properties={{ open: "Control visibility when a menu opens the overlay.", onOpenChange: "Handle dismissal from Back, Escape, the close button or a touch drag.", direction: "Use bottom for adaptive sheets. Left and right panels stay anchored." }}>
+  return <Example title="Overlay" usage="Choose a session and resize the window. At 768px the sheet moves to the center with your choice intact. Cancel keeps the saved session."
+    code={'<SheetContent>\n  <SheetHeader>{title}</SheetHeader>\n  <SheetBody>{choices}</SheetBody>\n  <SheetFooter>{cancel}{apply}</SheetFooter>\n</SheetContent>'}
+    properties={{ SheetBody: "Scroll the choices while the title and actions stay visible.", SheetClose: "Restore focus to the trigger.", direction: "Bottom sheets adapt to the viewport. Left and right panels stay anchored." }}>
     <output className="text-sm">{selected}</output>
     <Sheet onOpenChange={open => { if (open) change(selected); }}>
       <SheetTrigger asChild><Button variant="outline">Choose session</Button></SheetTrigger>
@@ -44,11 +44,11 @@ export function ConfirmExample() {
   const [archived, archive] = useState(false);
   return <Example title="Confirm dialog" usage="Open a destructive action. Keep receives focus first. Simulate a failed request to try again without leaving the dialog."
     controls={<Flag label="Fail first attempt" value={fail} change={setFail} />}
-    code={'<ConfirmDialog trigger={trigger} title="Archive task?"\n  description={consequences} cancel="Keep"\n  confirm="Archive task" destructive onConfirm={archive} />'}
+    code={'<ConfirmDialog trigger={trigger} title={`Archive “${subject}”?`}\n  description={consequences} cancel="Keep"\n  confirm="Archive task" destructive onConfirm={archive} />'}
     properties={{ trigger: "Use a visible button or menu item.", destructive: "Emphasize an irreversible action.", busy: "Disable both actions during verification.", onConfirm: "Prevent the default close to display a recoverable error.", returnFocus: "Resolve a replacement trigger when the original has unmounted." }}>
     <output className="text-sm">Review search · {archived ? "Archived" : "Active"}</output>
     <ConfirmDialog trigger={<Button variant="outline" disabled={archived}>Archive task</Button>}
-      title="Archive this task?" description="The task will leave your inbox. You won’t be able to send more messages."
+      title="Archive “Review search”?" description="Archiving removes the task from your inbox and deletes its git worktree. You won’t be able to send further turns."
       cancel="Keep" confirm="Archive task" destructive onOpenChange={() => setError(false)}
       onConfirm={event => {
         if (fail && !error) { event.preventDefault(); setError(true); }

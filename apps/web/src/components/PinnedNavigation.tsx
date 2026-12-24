@@ -1,4 +1,5 @@
 import { NavigationSection } from "@/design-system/patterns/Navigation";
+import { sessionLabel } from "@/lib/task-title";
 import { SessionEntry } from "@/design-system/product/SessionEntry";
 import { useRef, useState, type DragEvent } from "react";
 import type { PinnedGroupProps } from "@/design-system/product/SessionList";
@@ -48,7 +49,7 @@ export function PinnedNavigation({ actions, movePin, busy = false, tasks, allPin
         void move(id, target);
       }}>
       <SessionEntry task={task} repos={repos} drawer={drawer} pinnedGroup current={activeId === task.taskId} detail={details.get(task.taskId)}
-        actions={actions(task, details.get(task.taskId)?.join(" · "), tasks.length > 1 && <>
+        actions={actions(task, sessionLabel(task, details.get(task.taskId)), tasks.length > 1 && <>
           <DropdownMenuItem disabled={busy || index === 0} onSelect={() => { void move(task.taskId, { id: tasks[index - 1].taskId, placement: "before" }); }}>
             <ArrowUp />Move up
           </DropdownMenuItem>

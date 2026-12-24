@@ -28,7 +28,7 @@ export function PinkyMessageSearch({ room, trigger, onClose, onReply, onOpenRoom
   const rows = current && query ? matches : undefined;
   const error = current && failed ? (ko ? "메시지를 검색할 수 없어요." : "Couldn’t search messages.") : undefined;
   return <Sheet open onOpenChange={open => { if (!open) onClose(); }}>
-    <SheetContent autoFocus aria-describedby={undefined} returnFocus={trigger} onCloseAutoFocus={event => {
+    <SheetContent size="panel" autoFocus aria-describedby={undefined} returnFocus={trigger} onCloseAutoFocus={event => {
       if (selected.current) { event.preventDefault(); onReply?.(selected.current); }
     }}>
       <SheetHeader>

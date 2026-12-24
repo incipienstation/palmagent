@@ -17,7 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { taskSections, taskSpaceOrder } from "@/lib/task-order";
 import { spaceMatcher, spaceDetail, spaceLabel, spaceQualifier } from "@/space-context";
 import { spaceOption } from "@/components/SpaceSelectOptions";
-import { sessionQualifiers } from "./product/SessionEntry";
+import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
 import { TaskRow } from "./product/TaskRow";
 import { searchCollection, SearchResults } from "./patterns/SearchResults";
 import { TaskFilters, useTaskSearch, type TaskFilter } from "./product/TaskFilters";
@@ -152,6 +152,7 @@ export function CollectionExample() {
   const field = { inputRef: input, value: query, onChange: search };
   const { result, panel } = useTaskSearch(items, exampleRepos, query, { status, onStatusChange: setStatus });
   const filtered = result.rows;
+  const details = sessionQualifiers(filtered, exampleRepos);
   const groups = taskSections(filtered, exampleRepos, desktop ? "desktop" : group, taskSpaceOrder(items), { filtered: status !== "all" });
   const spaceResult = searchCollection(spaces, query, spaceMatcher(exampleRepos));
   const label = grouped ? "Search tasks" : "Search Spaces";
@@ -187,14 +188,13 @@ export function CollectionExample() {
         {grouped ? <TaskTitleGroup tasks={filtered}>
           <div className="flex flex-col gap-1 pb-4 md:gap-3">
             {groups.map(({ key, label, tasks, kind, repoId, showSpace, hideStatus }) => {
-              const details = sessionQualifiers(tasks, exampleRepos, showSpace);
               return <CollectionGroup key={key} label={label} count={tasks.length} kind={kind}
                 description={repoId ? spaceDetail(exampleRepos.get(repoId)!, exampleRepos, "") : undefined}>
                 {tasks.map(task => <TaskRow key={task.taskId} task={task} compact={!desktop} hideStatus={hideStatus}
                   space={showSpace ? spaceLabel(task.repoId, exampleRepos) : undefined}
                   detail={details.get(task.taskId)} onOpen={() => select({ title: task.prompt })}
                   actions={<DropdownMenu>
-                    <DropdownMenuTrigger asChild><IconButton aria-label={["Actions for " + task.prompt, details.get(task.taskId)?.join(" · ")].filter(Boolean).join(" · ")}><Ellipsis /></IconButton></DropdownMenuTrigger>
+                    <DropdownMenuTrigger asChild><IconButton aria-label={`Actions for ${sessionLabel(task, details.get(task.taskId))}`}><Ellipsis /></IconButton></DropdownMenuTrigger>
                     <DropdownMenuContent><DropdownMenuItem onSelect={() => update(items.map(item => item === task ?
                       { ...item, pinnedAt: item.pinnedAt === undefined ? Date.now() : undefined } : item))}>
                       <Pin />{task.pinnedAt === undefined ? "Pin" : "Unpin"}
@@ -441,7 +441,7 @@ export function PinkyScreenExample() {
   const viewport = useRef<HTMLDivElement>(null);
   const { menu, thread, composer, reply, failure } = usePinkyPreview(() =>
     requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight)));
-  return <Screen title="Pinky" keyboardPreview controls={failure} summary="Answer one request while drafting another message. Search for a report in the Pinky menu and try a reply."
+  return <Screen title="Pinky" keyboardPreview controls={failure} summary="Answer one request while drafting another message. Search for a report in the Pinky menu. Try a different query or a failed search while the field stays in place."
     code={'<ConversationScreen room>\n  <PinkyHeader title="Pinky" trailing={menu} />\n  <ConversationBody>{messages}{dock}</ConversationBody>\n</ConversationScreen>'}
     properties={{ room: "Use the room reading width.", messages: "Place questions and replies in the transcript.", dock: "Keep the composer available while questions are open." }}>
     <ConversationScreen room>

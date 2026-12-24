@@ -2,7 +2,8 @@ import { PinkyMessageRow, pinkyBubbleStyle } from "@/design-system/product/Pinky
 import { createPortal } from "react-dom";
 import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Archive, Copy, CornerDownRight, Ellipsis, Reply, TextSelect } from "lucide-react";
-import { isClosedTaskStatus, taskTitle, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
+import { canArchiveTask } from "@/lib/task-order";
+import { isClosedTaskStatus, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { PinkyMessageReminderSheet, PinkyReminderMenuItem } from "./PinkyReminder";
@@ -215,11 +216,11 @@ function archiveCandidate(messageId?: string, projects?: TaskState[]) {
     task.prs.every(pr => pr.status === "merged") ? task : undefined;
 }
 
-function PinkyArchiveDialog({ task, trigger, close }: {
-  task: TaskState; trigger: RefObject<HTMLButtonElement | null>; close(): void;
+function PinkyArchiveDialog({ task, subject, trigger, close }: {
+  task: TaskState; subject: string; trigger: RefObject<HTMLButtonElement | null>; close(): void;
 }) {
   const pending = useTaskMutations().get(task.taskId)?.pending;
-  return <ArchiveTaskDialog subject={taskTitle(task)} triggerRef={trigger} disabled={!!pending} onClose={close}
+  return <ArchiveTaskDialog subject={subject} triggerRef={trigger} disabled={!!pending || !canArchiveTask(task)} onClose={close}
     onArchive={() => { close(); void mutateTask(task.taskId, { hidden: true }); }} />;
 }
 
@@ -327,7 +328,7 @@ function PinkyBubble({ target, messageId, text, self, children }: {
         chat?.reply?.(target);
       }}><Reply />{ko ? "답장" : "Reply"}</Button>
       {thread && <PinkyReminderMenuItem onClick={() => show("reminder")} />}
-      {archive && <Button variant="ghost" size="navigation" onClick={() => show("archive")}>
+      {archive && chat?.archiveSubject && <Button variant="ghost" size="navigation" disabled={!canArchiveTask(archive)} onClick={() => show("archive")}>
         <Archive />{ko ? "작업 보관…" : "Archive task…"}
       </Button>}
       {text && <>
@@ -336,7 +337,8 @@ function PinkyBubble({ target, messageId, text, self, children }: {
       </>}
     </PopoverContent>}
     {panel === "reminder" && thread && <PinkyMessageReminderSheet task={thread} target={target} trigger={trigger} close={close} />}
-    {panel === "archive" && archive && <PinkyArchiveDialog task={archive} trigger={trigger} close={close} />}
+    {panel === "archive" && archive && chat?.archiveSubject &&
+      <PinkyArchiveDialog task={archive} subject={chat.archiveSubject(archive)} trigger={trigger} close={close} />}
     {panel === "select" && <Dialog open onOpenChange={open => { if (!open) close(); }}>
       <DialogContent aria-describedby={undefined} returnFocus={trigger}>
         <DialogHeader><DialogTitle>{ko ? "텍스트 선택" : "Select text"}</DialogTitle></DialogHeader>
