@@ -295,12 +295,17 @@ installation without running its CLI yourself.
 
 ## Pinky (experimental)
 
-Turn on **Settings → Experimental → Pinky** on a device, then open **Pinky** in navigation.
+Turn on **Settings → Experimental → Pinky** to start your chat and automatic background
+reviews across devices. Pinky uses your selected Brain account’s quota. A browser that
+previously had Pinky on carries that choice over the first time it connects after the update.
+Turning Pinky off stops background reviews and clears their follow-up checks. It preserves
+the chat, requested reminders and work already underway.
+
+Open **Pinky** in navigation.
 Tell Pinky “영어로 답해줘” or “Please reply in Korean” to set your usual reply language across
 conversations, devices, and coding accounts. “Write just this answer in English” or a request
 to translate a document applies to that output. Say “Forget my language preference” to return
-to following the conversation. Pinky’s controls follow your device’s language. Built-in
-project check-ins and reminder notices have Korean and English translations.
+to following the conversation. Pinky’s controls follow your device’s language.
 
 Pinky opens your main chat and can send the first message. Reply to discuss a
 waiting decision, review a project whose pull requests have merged, or revisit quiet work.
@@ -313,14 +318,14 @@ chat, and devices with notifications enabled receive an alert. On installations 
 executions, a compatible application update keeps the running agent and its pending follow-up.
 Results from delegated work quote the request so you can keep talking about other topics.
 For session details or tool activity, open **⋯ → Pinky settings → Advanced → Diagnostics**.
-When several tasks need a decision, a single check-in links up to three of them.
-Pinky spaces project suggestions at least an hour apart. In **⋯ → Pinky settings**,
-switch **Proactive messages** off to pause updates and ideas. Switch it back on to
-resume your previous choice. Scheduled reminders and work results still arrive.
+While the chat is idle, Pinky can flag a decision, suggest a useful next step, stay
+quiet or check again later. A message can link up to three related tasks. Follow-up
+checks survive a server restart. They run in the background even with the browser closed.
 
 **Pinky Brain** handles new chat messages, including in existing conversations. It uses
 the chat’s Codex or Claude account and model by default. Open **Pinky settings →
-Advanced → Pinky Brain** to choose a separate local CLI login on this device.
+Advanced → Pinky Brain** to choose a separate local CLI login. Your selection applies
+to chat on this device and sets the account for background reviews across devices.
 With Antigravity as the coding agent, select a
 local Codex or Claude login for Brain. Existing local login choices carry over. A previous
 **Off** setting becomes **Use chat account**. There is no need to restart the conversation.
@@ -336,25 +341,19 @@ Once Pinky delegates the work, you can keep chatting while the agent runs.
 Open **⋯ → Memory** in the main chat to inspect or forget individual notes.
 **Long-term memory** starts on. You can pause it under **Pinky settings → Advanced**.
 Pinky can save preferences, decisions, project facts and commitments from your own
-messages. Tell Pinky when a decision changes or ask
-it to forget one. The selected Brain receives up to 48 short notes across Spaces,
+messages. Tell Pinky when a decision changes or ask it to forget one. The selected Brain receives up to 48 short notes across Spaces,
 devices and accounts. It matches them by meaning. A saved note never approves work
 or schedules a reminder. Turning memory off pauses saving and recall. Forgetting a
 note leaves the original messages and execution records intact. Your usual reply
 language stays separate.
 
-Project ideas start off. In **Pinky settings**, expand **Proactive messages** and choose
-**Include ideas** while updates and memory are on. This saves the current Brain
-choice across devices. **Use chat account** follows the main chat account.
-Choose **Stop ideas** to keep basic updates only. To change the background
-account, stop ideas, change Brain and opt in again. Each review uses that
-account’s quota. While the chat is idle, Pinky can review changes up to once every
-24 hours. It compares saved notes with titles,
-Space names, activity times and pull request status for up to 20 recent idle tasks,
-plus up to eight completed work summaries. It can remember a short excerpt from a
-result and send one idea with a task link, or stay quiet. This review uses local
-project information and makes no web searches or project changes. Pausing memory
-or proactive messages pauses reviews.
+Pinky reviews changed activity or a follow-up it scheduled, at most once an hour.
+It waits for five quiet minutes after chat activity. The review can use recent chat,
+up to 20 project tasks across Spaces, pull request and check status, and up to eight
+completed work summaries. When long-term memory is enabled, it also uses saved
+notes and can remember a short quote from a completed result. Reviews continue
+without saved notes when memory is paused. They cannot run commands, browse the
+web, change projects or grant approval.
 
 While Pinky works, the dots in chat can show an icon for the current action, such as
 searching, reading files or checking GitHub. The indicator clears when work finishes

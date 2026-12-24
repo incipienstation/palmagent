@@ -21,13 +21,13 @@ export function PinkyQuickReply({ messageId, target }: { messageId: string; targ
       choice={chat.conversation?.choices.get(id)} reply={target && chat.reply ? () => chat.reply?.(target) : undefined} />;
   }
   if (chat.insideReplies) return null;
-  const suggestion = /^pinky-note:(merged|quiet):(.+)$/.exec(messageId);
+  const suggestion = /^pinky-note:(merged|quiet|insight:[^:]+):(.+)$/.exec(messageId);
   const task = suggestion ? chat.projects?.find(t => t.taskId === suggestion[2]) : undefined;
-  const researchProject = suggestion?.[1] === "quiet" && task?.status === "idle" && chat.researchProject;
-  const canArchive = suggestion?.[1] === "merged" && task && !task.origin && task.status === "idle" && !task.pinnedAt && !!task.prs?.length && task.prs.every(pr => pr.status === "merged");
+  const canArchive = suggestion?.[1] !== "quiet" && task && !task.origin && task.status === "idle" && !task.pinnedAt && !!task.prs?.length && task.prs.every(pr => pr.status === "merged");
+  const researchProject = !canArchive && suggestion?.[1] !== "merged" && task?.status === "idle" && chat.researchProject;
   const pending = task && changes.get(task.taskId)?.pending;
   const welcome = messageId === "pinky-note:welcome" && chat.research;
-  const offerReminder = chat.thread && !isClosedTaskStatus(chat.thread.status) && /^pinky-note:(merged|quiet|awaiting_input|awaiting_approval|decisions):/.test(messageId) ? target : undefined;
+  const offerReminder = chat.thread && !isClosedTaskStatus(chat.thread.status) && /^pinky-note:(merged|quiet|awaiting_input|awaiting_approval|decisions|insight):/.test(messageId) ? target : undefined;
   if (!welcome && !researchProject && !canArchive && task?.status !== "archived" && !offerReminder) return null;
   return <div className="mt-2 flex flex-wrap items-center gap-2">
     {welcome && <Button variant="outline" size="sm" onClick={() => welcome()}>{korean ? "아이디어 조사" : "Research an idea"}</Button>}

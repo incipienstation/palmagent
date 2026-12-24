@@ -140,7 +140,6 @@ export interface TaskState {
   /** The conversation-wide reminder, also included in pinkyReminders. */
   pinkyReminderAt?: number;
   pinkyReminders?: PinkyReminder[];
-  pinkyCheckInsPaused?: boolean;
   taskId: string;
   pinnedAt?: number; // mutable pin ordering key; absent when unpinned
   contextUsage?: import("./context-usage.js").ContextUsage;

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { z } from "zod";
-import { taskTitle, type PinkyMemoryAction, type PinkyActivity } from "@palmagent/shared";
+import { taskTitle, type PinkyMemoryAction, type PinkyActivity, type PinkyPreferenceChange } from "@palmagent/shared";
 import { PinkyNoteSchema } from "@palmagent/shared/requests";
 import type { ResourceScope } from "../kernel/resource-scope.js";
 import { SqliteMemory } from "../modules/pinky/adapters/outbound/sqlite-memory.js";
@@ -12,7 +12,7 @@ import { cliBrain } from "./pinky-brain.js";
 
 const index = z.number().int().nonnegative();
 const insight = z.strictObject({
-  project: index,
+  project: index, related: z.array(index).max(2).optional(),
   message: z.string().trim().min(1).max(500).regex(/^[^<>\[\]]+$/).nullable(),
   finding: z.strictObject({
     outcome: index, topic: PinkyNoteSchema.shape.topic, quote: PinkyNoteSchema.shape.text,
@@ -31,60 +31,82 @@ export function createPinkyMemory(directory: string, service: TaskService, sourc
   service.savePinkyMemory = source.savePinkyMemory = ({ note, replace }, receipt, at) =>
     book.apply({ note, replace, receipt, at, source: "chat" });
 
+  function snapshot(room: string) {
+    const { projects, history } = service.pinkyReviewContext(room);
+    const names = new Map(source.listRepos().map(repo => [repo.id, repo.name]));
+    const jobs = activity(room).jobs.filter(job => job.state === "done" && job.outcome === "completed" && job.summary).slice(0, 8);
+    const entries = projects.map(({ task }) => ({
+      title: taskTitle(task).slice(0, 160), space: names.get(task.repoId) ?? "", status: task.status,
+      updated: task.lastActivityAt, pinned: !!task.pinnedAt,
+      prs: task.prs?.slice(0, 5).map(({ status, checks }) => ({ status, checks })) ?? [],
+    }));
+    // Do not let Pinky's own message trigger another review.
+    const user = history.filter(line => line.role === "user").at(-1)?.key;
+    const digest = hash([room, user, entries, projects.map(p => [p.task.taskId, p.decision]), jobs.map(job => job.id)]);
+    return { projects, history, jobs, digest, entries };
+  }
+
   let active: AbortController | undefined;
   async function review(now: number, select = cliBrain) {
-    if (active) return;
+    const assistant = book.assistant();
+    if (!assistant?.enabled || active) return;
     const settings = book.settings();
-    if (!settings.enabled || !settings.research || settings.next > now) return;
-    const profile = service.pinkyResearchProfile(settings.research, now);
+    if (settings.next > now) return;
+    const profile = service.pinkyResearchProfile(assistant.brain, now);
     if (!profile) return;
-    const projects = source.pinkyProjects().filter(task => task.status === "idle" && now - task.lastActivityAt < 30 * 86_400_000)
-      .sort((a, b) => b.lastActivityAt - a.lastActivityAt).slice(0, 20);
-    if (!projects.length) return;
-    const names = new Map(source.listRepos().map(repo => [repo.id, repo.name]));
-    const jobs = activity(profile.room).jobs.filter(job => job.state === "done" && job.outcome === "completed" && job.summary).slice(0, 8);
+    const { projects, history, jobs, digest, entries } = snapshot(profile.room);
+    const due = assistant.wake_at !== null && assistant.wake_at <= now;
+    if (!projects.length || (!due && settings.digest === digest) || !book.claim(settings.revision, now)) return;
     const input = {
-      language: profile.language,
-      projects: projects.map(task => ({
-        title: taskTitle(task).slice(0, 160), space: names.get(task.repoId) ?? "", status: task.status,
-        updated: task.lastActivityAt, prs: task.prs?.slice(0, 5).map(pr => pr.status) ?? [],
-      })),
-      outcomes: jobs.map(job => job.summary!),
+      language: profile.language, history, projects: entries,
+      outcomes: jobs.map(job => job.summary!.slice(0, 1600)),
+      followUp: due ? assistant.reason ?? undefined : undefined,
     };
-    const digest = hash([input.projects, jobs.map(job => job.id)]);
-    if (settings.digest === digest || !book.claim(settings.revision, now)) return;
     const controller = active = new AbortController();
     try {
       const result = await research(select(profile), input, book, now, controller.signal);
       if (controller.signal.aborted || settings.revision !== book.settings().revision ||
-        !isDeepStrictEqual(service.pinkyResearchProfile(settings.research, now), profile)) return;
-      if (result) {
-        const { project, message, finding } = insight.parse(result);
-        const task = projects[project];
-        if (!task || !source.pinkyProjects().some(current => current.taskId === task.taskId &&
-            current.lastActivityAt === input.projects[project].updated && current.status === "idle")) return;
-        if (finding && input.projects[project].space && input.outcomes[finding.outcome]?.includes(finding.quote)) {
+        !isDeepStrictEqual(service.pinkyResearchProfile(assistant.brain, now), profile) ||
+        snapshot(profile.room).digest !== digest) return;
+      if (result.type === "tool_call") {
+        const { project, related = [], message, finding } = insight.parse(result.args);
+        const indexes = [...new Set([project, ...related])];
+        if (indexes.some(i => !projects[i])) return;
+        if (settings.enabled && finding && entries[project].space && input.outcomes[finding.outcome]?.includes(finding.quote)) {
           book.apply({ at: now, source: "worker", receipt: "worker:" + jobs[finding.outcome].id,
-            replace: finding.replace, note: { kind: "knowledge", space: input.projects[project].space,
+            replace: finding.replace, note: { kind: "knowledge", space: entries[project].space,
               topic: finding.topic, text: finding.quote } });
         }
-        if (message) service.deliverPinkyInsight(profile.room, digest, task.taskId, message, now);
+        if (message) service.deliverPinkyInsight(profile.room, due ? hash([digest, assistant.wake_at]) : digest,
+          indexes.map(i => projects[i]), message, now);
       }
-      book.reviewed(digest);
+      book.reviewed(digest, now, result.type === "wait" ? { until: result.until, reason: result.reason.slice(0, 300) } : undefined);
     } catch (error) {
       if (!controller.signal.aborted) throw error;
     } finally { active = undefined; }
   }
 
+  function preference() {
+    const assistant = book.assistant();
+    return { enabled: assistant ? !!assistant.enabled : null };
+  }
+
   let pending: Promise<void> | undefined;
   resources.onStop(async () => { active?.abort(); await pending; });
   return {
+    preference,
+    configure(change: PinkyPreferenceChange) {
+      if (change.type === "enable" && !(change.migrate && book.assistant())) service.openPinkyHome(change.home);
+      const previous = book.settings().revision;
+      book.configure(change);
+      if (book.settings().revision !== previous) active?.abort();
+      return preference();
+    },
     read: () => book.read(),
     act(input: PinkyMemoryAction) {
       active?.abort();
       if (input.type === "memory") book.enable(input.enabled, Date.now());
-      else if (input.type === "forget") book.forget(input.id, Date.now());
-      else book.research(input.brain);
+      else book.forget(input.id, Date.now());
       return book.read();
     },
     tick(now: number, select = cliBrain) {

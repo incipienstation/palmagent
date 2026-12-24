@@ -48,12 +48,10 @@ export type PinkyRemember = z.infer<typeof PinkyRememberSchema>;
 export const PinkyMemoryActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("forget"), id: memoryId }),
   z.object({ type: z.literal("memory"), enabled: z.boolean() }),
-  z.object({ type: z.literal("research"), brain: z.enum(["chat", "codex", "claude"]).nullable() }),
 ]);
 export type PinkyMemoryAction = z.infer<typeof PinkyMemoryActionSchema>;
 export interface PinkyMemoryState {
   enabled: boolean;
-  research: "chat" | "codex" | "claude" | null;
   notes: PinkyMemory[];
 }
 export const PinkySearchSchema = z.object({ query: z.string().trim().min(1).max(160) });
@@ -75,7 +73,8 @@ const timeZone = text.min(1).max(100).refine(zone => {
   try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; }
   catch { return false; }
 }, "Choose a valid time zone.");
-export const PinkyDeviceSchema = z.object({ brain: z.enum(["chat", "codex", "claude"]).optional(), timeZone, endpoint: text.max(4096).optional() });
+const pinkyBrain = z.enum(["chat", "codex", "claude"]);
+export const PinkyDeviceSchema = z.object({ brain: pinkyBrain.optional(), timeZone, endpoint: text.max(4096).optional() });
 export type PinkyDevice = z.infer<typeof PinkyDeviceSchema>;
 export const PinkyScheduleSchema = z.object({
   requestKey: z.number().int().positive().describe("Request key supplied with the user's current Pinky message"),
@@ -107,7 +106,13 @@ export const CreateTaskSchema = createConversation.refine(input => input.repoId 
 export const FollowupSchema = z.object({ prompt: text, images, ...settings });
 export const PinkyAccountSchema = z.object({ agent, accountId: required, previousAccountId: required });
 export type PinkyAccountRequest = z.infer<typeof PinkyAccountSchema>;
-export const PinkyCheckInsSchema = z.object({ enabled: z.boolean() });
+export const PinkyPreferenceChangeSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("enable"), brain: pinkyBrain, home: PinkyHomeSchema, migrate: z.literal(true).optional() }),
+  z.strictObject({ type: z.literal("disable") }),
+  z.strictObject({ type: z.literal("brain"), brain: pinkyBrain }),
+]);
+export type PinkyPreferenceChange = z.infer<typeof PinkyPreferenceChangeSchema>;
+export interface PinkyPreference { enabled: boolean | null }
 export const PinkyReminderSchema = z.object({
   at: pinkyReminderTime.nullable(), endpoint: z.string().max(4096).optional(),
   replyToKey: z.number().int().positive().optional(),
