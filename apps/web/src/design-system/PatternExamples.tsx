@@ -1,5 +1,5 @@
 import { BackButton } from "@/design-system/patterns/BackButton";
-import { useDesktop } from "./screens/responsive";
+import { useDesktop } from "@/hooks/useDesktop";
 import { useEffect, useRef, useState } from "react";
 import { Folder, MessageSquare, Search } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";

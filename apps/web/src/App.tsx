@@ -1,3 +1,7 @@
+import { registerBackLayer } from "./navigation";
+import { BackLayerRegistration } from "./hooks/useBackLayer";
+import { ToastRegion } from "./components/ui/toaster";
+import { useTheme } from "./ThemeProvider";
 import { PinkyLanguageProvider } from "./pinky-language";
 import { PinkyHome } from "./components/PinkyRoom";
 import { usePinkyPreference } from "./pinky-preference";
@@ -83,9 +87,11 @@ function AppInner() {
 export function App() {
   // AuthGate decides login vs app vs enrollment; AppInner (and its live SSE
   // stream) only mounts once authenticated.
-  return (
-    <NavigationGestureProvider><UpdateFeedback><AuthGate>
-      <AppInner />
-    </AuthGate></UpdateFeedback></NavigationGestureProvider>
-  );
+  const { resolved } = useTheme();
+  return <NavigationGestureProvider>
+    <BackLayerRegistration value={registerBackLayer}>
+      <UpdateFeedback><AuthGate><AppInner /></AuthGate></UpdateFeedback>
+      <ToastRegion theme={resolved} />
+    </BackLayerRegistration>
+  </NavigationGestureProvider>;
 }

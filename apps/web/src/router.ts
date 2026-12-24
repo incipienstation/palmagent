@@ -1,4 +1,4 @@
-import { desktopQuery } from "@/design-system/screens/responsive";
+import { desktopQuery } from "@/hooks/useDesktop";
 import { useMemo, useSyncExternalStore } from "react";
 import { navigationHash, subscribeNavigation } from "./navigation";
 export { navigate, goBack, goBackTo } from "./navigation";

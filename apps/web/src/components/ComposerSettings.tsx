@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import { ChevronDown, ShieldAlert, SlidersHorizontal } from "lucide-react";
 import { AGENT_NAMES, PERMISSIONS, permissionAlias } from "@palmagent/shared";
 import { cn } from "@/lib/utils";
-import { useDesktop } from "@/design-system/screens/responsive";
+import { useDesktop } from "@/hooks/useDesktop";
 import { ComposerMenu, useComposerMenu } from "@/design-system/product/ComposerMenu";
 import { DEFAULT_OPTION, effortChoices, modelChoices } from "../model-choices";
 import { AgentSettingsSheetContent, ComposerSettingsMenu, permissionLabel, type AgentSettingsProps } from "./AgentSettings";

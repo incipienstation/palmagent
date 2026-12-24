@@ -1,6 +1,8 @@
 import { OverlayHeader } from "@/design-system/patterns/OverlayHeader";
 import { OverlayActions } from "@/design-system/patterns/OverlayActions";
-import { CenteredOverlay, ResponsiveOverlay as Drawer } from "@/design-system/patterns/ResponsiveOverlay";
+import { useBlockNavigationGestures } from "@/NavigationGestureProvider";
+import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
+import { useDesktop } from "@/hooks/useDesktop";
 import { returnFocusTo, type FocusReturn } from "@/design-system/patterns/FocusReturn";
 import * as React from "react";
 import { ScrollArea } from "./scroll-area";
@@ -10,6 +12,24 @@ import { X } from "lucide-react";
 import { IconButton } from "./button";
 import { elevation, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
+
+const CenteredOverlay = React.createContext(false);
+
+// Keep the same primitive mounted across the breakpoint. Edge panels retain
+// their direction. The app viewport already accounts for the virtual keyboard.
+function Drawer(props: React.ComponentProps<typeof DrawerPrimitive.Root>) {
+  const { depth, ...back } = useBackDismiss(props);
+  useBlockNavigationGestures(back.open && props.modal !== false);
+  const desktop = useDesktop();
+  const bottom = !props.direction || props.direction === "bottom";
+  const centered = bottom && desktop;
+  return <BackLayerScope depth={depth}>
+    <CenteredOverlay.Provider value={centered}>
+      <DrawerPrimitive.Root data-slot="drawer" autoFocus={bottom} {...props} {...back} handleOnly={centered || props.handleOnly}
+        repositionInputs={bottom ? false : props.repositionInputs} />
+    </CenteredOverlay.Provider>
+  </BackLayerScope>;
+}
 
 function DrawerTrigger(props: React.ComponentProps<typeof DrawerPrimitive.Trigger>) {
   return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />;

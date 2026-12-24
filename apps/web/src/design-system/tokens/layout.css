@@ -143,10 +143,10 @@
 }
 
 [data-pds-density="comfortable"] {
-  --pds-item-height: calc(var(--pds-touch) + var(--pds-space-compact));
+  --pds-item-height: calc(var(--pds-touch) + var(--pds-space-related));
   --pds-item-gap: var(--pds-space-row);
   --pds-item-inset: var(--pds-space-group);
-  --pds-item-padding: --spacing(2.5);
+  --pds-item-padding: var(--pds-space-compact);
   --pds-item-icon: var(--pds-icon-row);
 }
 

@@ -1,26 +1,25 @@
-import { floatingField } from "@/design-system/controls";
 import { Icon } from "@/design-system/primitives/layout";
 import { controlSize, spacing } from "@/design-system/tokens/foundations";
 import type { RefObject } from "react";
 import { CircleX, Search } from "lucide-react";
-import { cn } from "../lib/utils";
-import { IconButton } from "./ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
+import { cn } from "@/lib/utils";
+import { IconButton } from "./button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "./input-group";
 
 export type SearchFieldProps = {
   inputRef: RefObject<HTMLInputElement | null>;
   label: string;
   clearLabel: string;
-  placeholder: string;
+  placeholder?: string;
   value: string;
   onChange(value: string): void;
 };
 
-export function SearchField({ inputRef, label, clearLabel, placeholder, value, onChange, compact, shortcut, className, controls, onNavigate }: SearchFieldProps & {
+export function SearchField({ inputRef, label, clearLabel, placeholder = label, value, onChange, compact, shortcut, className, controls, onNavigate }: SearchFieldProps & {
   controls?: string; onNavigate?(last: boolean): void; compact?: boolean; shortcut?: boolean; className?: string;
 }) {
-  return <InputGroup className={cn(!compact && floatingField, "flex-nowrap", spacing.compact,
-    compact ? cn(controlSize.large, "rounded-full border-border pr-1 pl-2.5") : "min-h-12 pr-1 pl-4", className)}
+  return <InputGroup className={cn("flex-nowrap rounded-full pr-1", spacing.compact,
+    compact ? cn(controlSize.large, "border-border pl-2.5") : "min-h-(--pds-touch) border-transparent bg-muted pl-3", className)}
     onClick={() => inputRef.current?.focus()}>
     <InputGroupInput data-blur-on-dismiss aria-controls={controls} ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
       onChange={event => onChange(event.target.value)} className={compact ? undefined : "text-base"}

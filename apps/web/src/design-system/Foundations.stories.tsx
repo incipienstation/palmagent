@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Folder, Inbox, Plus } from "lucide-react";
+import { Bell, Folder, Inbox, Pencil, Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { RenameDialog } from "../components/RenameDialog";
+import { SettingsAction, SettingsCard, SettingsSwitchRow } from "../components/SettingsLayout";
 import { Input } from "../components/ui/input";
 import { cn } from "../lib/utils";
 import { foundationConfig, generateScales } from "./tokens/scales";
@@ -286,3 +288,40 @@ function OverviewPage() {
   </Page>;
 }
 export const Overview: Story = { render: () => <OverviewPage /> };
+
+function PrinciplesPage() {
+  const [name, setName] = useState("Release notes");
+  const [draft, setDraft] = useState<string>();
+  const trigger = useRef<HTMLButtonElement>(null);
+  return <Preview title="Design principles" wide>
+    <div className="grid items-start gap-6 md:grid-cols-2 md:gap-10">
+      <NavigationGestureProvider>
+        <SettingsCard divided aria-label="Session preferences">
+          <SettingsAction icon={Pencil} detail={name} ref={trigger} aria-haspopup="dialog"
+            onClick={() => setDraft(name)}>Session name</SettingsAction>
+          <SettingsSwitchRow icon={Bell} id="session-notifications" label="Notifications"
+            description="Notify me when the task finishes." defaultChecked />
+        </SettingsCard>
+        {draft !== undefined && <RenameDialog entity="Session" initialTitle={name} title={draft}
+          onChange={setDraft} valid={!!draft.trim() && draft.trim() !== name} returnFocus={trigger}
+          onCancel={() => setDraft(undefined)} onSave={() => { setName(draft.trim()); setDraft(undefined); }} />}
+      </NavigationGestureProvider>
+      <dl className="grid gap-5">
+        {[
+          ["Hierarchy", "Lead with the label. Keep the current value quieter and explain only the consequence."],
+          ["Density", "Group related rows. Let a long name wrap and keep the switch within easy reach."],
+          ["Actions", "Apply a switch immediately. Give Save the strongest emphasis only while editing."],
+          ["Overlays", "Use a menu for a short choice and a sheet for a draft. Confirm before discarding edits, then return focus."],
+        ].map(([title, detail]) => <div key={title}>
+          <dt className="font-semibold">{title}</dt>
+          <dd className="mt-1 text-sm text-muted-foreground">{detail}</dd>
+        </div>)}
+      </dl>
+    </div>
+    <p className="border-t pt-4 text-sm text-muted-foreground">
+      PDS Core handles layout, focus and presentation. Product UI supplies the session name,
+      decides when Save is available and commits the edit.
+    </p>
+  </Preview>;
+}
+export const Principles: Story = { render: () => <PrinciplesPage /> };

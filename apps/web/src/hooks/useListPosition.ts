@@ -1,8 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
-import { onCacheSessionReset } from "../query-lifecycle";
 
 const positions = new Map<string, number>();
-onCacheSessionReset(() => positions.clear());
+export function clearListPositions() { positions.clear(); }
 
 export function useListPosition(scrollRef: RefObject<HTMLDivElement | null>, scrollKey?: string) {
   useLayoutEffect(() => {

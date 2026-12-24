@@ -1,7 +1,6 @@
 import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { CenteredHeader } from "@/design-system/patterns/Page";
-import { preferenceRow } from "@/design-system/controls";
 import { Children, useId, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
 import { DialogTitle } from "@/components/ui/dialog";
@@ -11,7 +10,7 @@ import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "
 import { Switch } from "./ui/switch";
 import { Item, itemLayout } from "@/design-system/primitives/Item";
 import { Icon, Stack, Surface, Text } from "@/design-system/primitives/layout";
-import { spacing, typeStyle } from "@/design-system/tokens/foundations";
+import { radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
 import { cn } from "@/lib/utils";
 
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
@@ -28,37 +27,36 @@ export function SettingsPanel({ className, ...props }: ComponentProps<"section">
   return <Stack asChild gap="section"><section className={className} {...props} /></Stack>;
 }
 
+// Keep the rule on the row boundary so it never follows a button's rounded corners.
+export function SettingsRow(props: Pick<ComponentProps<"div">, "children" | "hidden">) {
+  return <div className="min-w-0 empty:hidden [&:not([hidden]):not(:empty)~div]:border-t" {...props} />;
+}
+
 export function SettingsCard({ className, divided, children, ...props }: ComponentProps<typeof FieldGroup> & { divided?: boolean }) {
   return <Surface density="comfortable" asChild>
-    <FieldGroup className={cn("gap-0", spacing.inset, className)} {...props}>
-      {divided ? Children.map(children, row =>
-        <div className="min-w-0 empty:hidden [&:not(:empty)~div]:border-t">{row}</div>) : children}
+    <FieldGroup className={cn("gap-0 rounded-(--pds-radius-large)", spacing.inset, className)} {...props}>
+      {divided ? Children.map(children, row => <SettingsRow>{row}</SettingsRow>) : children}
     </FieldGroup>
   </Surface>;
 }
 
-const rowStyles = {
-  title: typeStyle.reading,
-  detail: cn(typeStyle.detail, "min-w-0 text-right text-muted-foreground"),
-};
+const preferenceRow = cn(typeStyle.reading, radius.row,
+  "relative min-w-0 px-px hover:bg-foreground/5 data-[disabled=true]:hover:bg-transparent");
 
-export function SettingsField({ className, orientation = "horizontal", icon, children, ...props }: ComponentProps<typeof Field> & { icon?: LucideIcon }) {
-  return <Field orientation={orientation} className={cn(
-    rowStyles.title, "px-px",
-    orientation === "horizontal" ? cn(itemLayout, "justify-between has-[>[data-slot=field-content]]:items-center") : "gap-2 py-3",
-    className,
-  )} {...props}>
-    {icon && <Icon icon={icon} />}
+export function SettingsField({ className, icon, children, ...props }: Omit<ComponentProps<typeof Field>, "orientation"> & { icon?: LucideIcon }) {
+  return <Field orientation="horizontal" className={cn(typeStyle.reading, itemLayout,
+    "justify-between px-px has-[>[data-slot=field-content]]:items-center", className)} {...props}>
+    {icon && <Icon icon={icon} tone="muted" />}
     {children}
   </Field>;
 }
 
 export function SettingsLabel({ className, ...props }: ComponentProps<typeof FieldLabel>) {
-  return <FieldLabel className={cn(rowStyles.title, "wrap-anywhere", className)} {...props} />;
+  return <FieldLabel className={cn(typeStyle.reading, "wrap-anywhere", className)} {...props} />;
 }
 
 export function SettingsDetail({ className, ...props }: ComponentProps<"span">) {
-  return <span className={cn(rowStyles.detail, "whitespace-normal wrap-anywhere", className)} {...props} />;
+  return <span className={cn(typeStyle.detail, "min-w-0 text-right whitespace-normal text-muted-foreground wrap-anywhere", className)} {...props} />;
 }
 
 export function SettingsSwitchRow({ icon, label, id, description, error, className, ...props }: {
@@ -67,7 +65,7 @@ export function SettingsSwitchRow({ icon, label, id, description, error, classNa
   const hint = description ? id + "-description" : undefined;
   const failure = error ? id + "-error" : undefined;
   return <Field orientation="horizontal" data-disabled={props.disabled} className={preferenceRow}>
-    <Item as="div" inset={false} start={icon && <Icon icon={icon} />}
+    <Item as="div" inset={false} start={icon && <Icon icon={icon} tone="muted" />}
       label={<SettingsLabel htmlFor={id} className="cursor-pointer after:absolute after:inset-0">{label}</SettingsLabel>}
       description={description && <FieldDescription id={hint}>{description}</FieldDescription>}
       status={error && <FieldError id={failure}>{error}</FieldError>}
@@ -81,7 +79,7 @@ export function SettingsAction({ icon, children, detail, showChevron = true, cla
 }) {
   return <Button type="button" variant="ghost" size="item"
     className={cn(preferenceRow, className)} {...props}>
-    <Item inset={false} start={<Icon icon={icon} />} label={children} value={detail}
+    <Item inset={false} start={<Icon icon={icon} tone={showChevron ? "muted" : "inherit"} />} label={children} value={detail}
       end={showChevron && <Icon icon={ChevronRight} size="inline" tone="muted" className="group-aria-expanded/button:rotate-90" />} />
   </Button>;
 }
@@ -93,11 +91,10 @@ export function SettingsHelp({ title, children }: { title: string; children: Rea
   </Disclosure>;
 }
 
-export function SettingsGroup({ label, children }: { label: string; children: ReactNode }) {
-  const id = useId();
+export function SettingsGroup({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
   return <Stack asChild>
-    <section aria-labelledby={id}>
-      <Text asChild variant="control" weight="semibold" className={spacing.inset}><h3 id={id}>{label}</h3></Text>
+    <section aria-label={label} className={className}>
+      {label && <Text asChild variant="control" weight="semibold" className={spacing.inset}><h3>{label}</h3></Text>}
       {children}
     </section>
   </Stack>;
@@ -110,10 +107,10 @@ export function SettingsSelectRow({ label, icon, labelContent = label, valueLabe
   const id = useId();
   return <Select {...props}>
     <Field orientation="horizontal" data-disabled={props.disabled} className={preferenceRow}>
-      <Item as="div" inset={false} start={icon && <Icon icon={icon} />}
+      <Item as="div" inset={false} start={icon && <Icon icon={icon} tone="muted" />}
         label={<SettingsLabel htmlFor={id}>{labelContent}</SettingsLabel>}
         value={<SelectTrigger variant="row" id={id} aria-label={label}>
-          <Text variant="detail" className="min-w-0"><SelectValue placeholder={placeholder}>{valueLabel}</SelectValue></Text>
+          <SelectValue placeholder={placeholder}>{valueLabel}</SelectValue>
         </SelectTrigger>}
         end={<Icon icon={ChevronDown} size="inline" tone="muted" className="pointer-events-none" />} />
     </Field>

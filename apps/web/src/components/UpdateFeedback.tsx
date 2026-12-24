@@ -2,7 +2,7 @@ import { UpdateFeedbackContext } from "./update-feedback-context";
 import type { ReactNode } from "react";
 import { retryServerReads, useServerRestart } from "../update-recovery";
 import { Pending, usePendingIndicator } from "@/components/ui/spinner";
-import { UpdateStatus } from "@/design-system/patterns/ConnectionFeedback";
+import { UpdateStatus } from "@/design-system/product/ConnectionFeedback";
 import { useRoute } from "../router";
 import { Button } from "@/components/ui/button";
 import { useToastObstacle } from "../hooks/useToastObstacle";

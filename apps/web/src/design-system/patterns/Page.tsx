@@ -28,10 +28,11 @@ export function CenteredHeader({ leading, children, trailing, className, floatin
 }
 
 // Detail pages own one persistent viewport. Hidden settings panes retain their scroll and drafts.
-export function PageBody({ children, hidden, viewportProps, ...props }: Pick<ComponentProps<typeof ScrollArea>, "viewportProps" | "hidden" | "children">) {
+export function PageBody({ children, hidden, viewportProps, width = "detail", ...props }:
+  Pick<ComponentProps<typeof ScrollArea>, "viewportProps" | "hidden" | "children"> & { width?: keyof typeof widths }) {
   return <ScrollArea {...props} hidden={hidden} className={cn("pds-page-scroll flex-1", hidden && "hidden")}
     viewportProps={viewportProps}
-    contentClassName={cn("mx-auto flex w-full flex-col px-(--pds-space-group) pt-[calc(var(--pds-scroll-top)+0.5rem)] pb-[calc(1.5rem+var(--safe-bottom))]", spacing.section, widths.detail)}>
+    contentClassName={cn("mx-auto flex w-full flex-col px-(--pds-space-group) pt-[calc(var(--pds-scroll-top)+0.5rem)] pb-[calc(1.5rem+var(--safe-bottom))]", spacing.section, widths[width])}>
     {children}
   </ScrollArea>;
 }

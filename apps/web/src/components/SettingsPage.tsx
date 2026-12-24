@@ -20,7 +20,7 @@ import { useUpdateState } from "../update-state";
 import { PushToggle } from "./PushToggle";
 import { RepoSettings } from "./RepoSettings";
 import { SecuritySettings } from "./SecuritySettings";
-import { SettingsIndex } from "@/design-system/patterns/SettingsIndex";
+import { SettingsIndex } from "@/design-system/product/SettingsIndex";
 import { SettingsAction, SettingsPageHeader, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
 import { SpaceSettings } from "./SpaceSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
@@ -75,7 +75,7 @@ function SettingsPanels({ section, link }: {
   const shakeId = useId();
   const sharing = metrics.status;
   return <>
-    <Pane active={section === "general"}>
+    <PageBody data-slot="settings-scroll" hidden={section !== "general"} width="room">
       <SettingsIndex groups={[
         { label: "Account", rows: {
           [titles.security]: link("security", ShieldCheck),
@@ -118,7 +118,7 @@ function SettingsPanels({ section, link }: {
             destructive disabled={signingOut} onConfirm={signOut} />,
         } },
       ]} />
-    </Pane>
+    </PageBody>
     <Pane active={section === "spaces"}><RepoSettings /></Pane>
     <Pane active={section === "base-branches"}><SpaceSettings /></Pane>
     <Pane active={section === "updates"}><UpdateSettings active={section === "updates"} /></Pane>

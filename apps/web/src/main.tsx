@@ -7,7 +7,8 @@ import { SendShortcutProvider } from "./SendShortcutProvider";
 import { VoicePreferencesProvider } from "./VoicePreferencesProvider";
 import { ThemeProvider } from "./ThemeProvider";
 import { setupNavigation } from "./navigation";
-import { Toaster } from "./components/ui/toaster";
+import { clearListPositions } from "./hooks/useListPosition";
+import { onCacheSessionReset } from "./query-lifecycle";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { initViewportHeight } from "./viewport";
 import { startPwaUpdates } from "./pwa";
@@ -21,10 +22,11 @@ import "./index.css";
 // shells size to the real viewport — dodges the iOS standalone-PWA dvh
 // over-measurement that hides bottom controls on reload (see viewport.ts).
 initViewportHeight();
+onCacheSessionReset(clearListPositions);
 
 // ThemeProvider keeps the .dark class + theme-color-meta in sync (the no-flash
 // blocking theme-bootstrap.js applies the initial theme before first paint).
-// Toaster + TooltipProvider are mounted app-wide (above AuthGate) so transient
+// ToastRegion and TooltipProvider are mounted app-wide (above AuthGate) so transient
 // feedback and tooltips work on every route, including the login/enroll gate.
 async function boot() {
   await setupNavigation();
@@ -39,7 +41,6 @@ async function boot() {
                 <VoicePreferencesProvider>
                   <TooltipProvider>
                     <App />
-                    <Toaster />
                   </TooltipProvider>
                 </VoicePreferencesProvider>
               </SendShortcutProvider>

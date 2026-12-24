@@ -2,10 +2,9 @@ import { ActionFeedback } from "./patterns/Feedback";
 import { useRef, useState } from "react";
 import { RenameDialog } from "@/components/RenameDialog";
 import { Button } from "@/components/ui/button";
-import { SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Example, Flag } from "./Example";
 import { ConfirmDialog } from "./patterns/ConfirmDialog";
-import { ResponsiveOverlay } from "./patterns/ResponsiveOverlay";
 
 const sessions = ["Review search", "Check mobile layout", "Plan the next release", "Organize notes", "Test keyboard input",
   "Review permissions", "Update examples", "Triage issues", "Prepare screenshots", "Verify links", "Publish documentation"];
@@ -14,10 +13,10 @@ export function ResponsiveExample() {
   const [selected, select] = useState(sessions[0]);
   const [draft, change] = useState(selected);
   return <Example title="Responsive overlay" usage="Open the list, choose a session and resize the window. At 768px the sheet moves to the center with your selection intact."
-    code={'<ResponsiveOverlay>\n  <SheetTrigger asChild>{trigger}</SheetTrigger>\n  <SheetContent>{header}{body}{footer}</SheetContent>\n</ResponsiveOverlay>'}
+    code={'<Sheet>\n  <SheetTrigger asChild>{trigger}</SheetTrigger>\n  <SheetContent>{header}{body}{footer}</SheetContent>\n</Sheet>'}
     properties={{ open: "Control visibility when a menu opens the overlay.", onOpenChange: "Handle dismissal from Back, Escape, the close button or a touch drag.", direction: "Use bottom for adaptive sheets. Left and right panels stay anchored." }}>
     <output className="text-sm">{selected}</output>
-    <ResponsiveOverlay onOpenChange={open => { if (open) change(selected); }}>
+    <Sheet onOpenChange={open => { if (open) change(selected); }}>
       <SheetTrigger asChild><Button variant="outline">Choose session</Button></SheetTrigger>
       <SheetContent className="max-w-lg">
         <SheetHeader>
@@ -35,7 +34,7 @@ export function ResponsiveExample() {
           <SheetClose asChild><Button onClick={() => select(draft)}>Apply</Button></SheetClose>
         </SheetFooter>
       </SheetContent>
-    </ResponsiveOverlay>
+    </Sheet>
   </Example>;
 }
 
@@ -91,7 +90,7 @@ export function FocusExample() {
     code={'<SheetContent returnFocus={trigger}>\n  <ConfirmDialog trigger={action} {...confirmation} />\n</SheetContent>'}
     properties={{ returnFocus: "Provide a ref or a function that finds the current target.", onCloseAutoFocus: "Prevent the default to hand focus to the next overlay during a transition." }}>
     <Button variant="outline" ref={trigger} onClick={() => { remove(false); show(true); }}>Space details</Button>
-    <ResponsiveOverlay open={open} onOpenChange={show} autoFocus>
+    <Sheet open={open} onOpenChange={show} autoFocus>
       <SheetContent className="max-w-md" returnFocus={trigger}>
         <SheetHeader>
           <SheetTitle>Documentation</SheetTitle>
@@ -104,7 +103,7 @@ export function FocusExample() {
             cancel="Keep Space" confirm="Remove Space" destructive onConfirm={() => { remove(true); show(false); }} />}
         </SheetBody>
       </SheetContent>
-    </ResponsiveOverlay>
+    </Sheet>
     {removed && <output className="text-sm">Space removed</output>}
   </Example>;
 }

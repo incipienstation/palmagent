@@ -95,7 +95,11 @@ test("mobile settings scroll, preserve preferences, and keep sign-out cancellabl
   await page.getByRole("button", { name: "Back to settings" }).click();
   await expect(accounts).toBeFocused();
   await expect(search).toHaveValue("account");
+  await search.fill("missing setting");
+  const empty = settings.getByText("No matching settings");
+  await expect(empty).toBeVisible();
   await settings.getByRole("button", { name: "Clear settings search" }).click();
+  await expect(empty).toBeHidden();
   await expect(search).toBeFocused();
   await expect(settings.getByRole("region", { name: "On this device" })).toBeVisible();
   const experimental = settings.getByRole("region", { name: "Experimental" });

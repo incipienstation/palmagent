@@ -3,11 +3,10 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import * as DismissableLayer from "@radix-ui/react-dismissable-layer";
 import { Toaster as Sonner, toast as notify } from "sonner";
 
-import { useTheme } from "../../ThemeProvider";
 import { updateToastClearance } from "../../hooks/useToastObstacle";
 import { Button } from "./button";
 
-export type ToastOptions = {
+type ToastOptions = {
   title?: ReactNode;
   description?: ReactNode;
   variant?: "default" | "success" | "info" | "destructive";
@@ -54,15 +53,7 @@ export function dismissToast(id: number) {
   notify.dismiss(id);
 }
 
-export function useToast() {
-  return { toast, dismiss: dismissToast };
-}
-
 const bottom = "max(calc(24px + var(--safe-bottom)), var(--toast-obstacle-bottom, 0px), calc(var(--keyboard-inset, 0px) + 24px))";
-
-export function Toaster() {
-  return <ToastRegion theme={useTheme().resolved} />;
-}
 
 export function ToastRegion({ theme }: { theme: "light" | "dark" | "system" }) {
   const region = useRef<HTMLElement>(null);

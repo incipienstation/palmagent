@@ -4,7 +4,7 @@ import { useState, useRef } from "react";
 import { Folder, ListTodo } from "lucide-react";
 import { NavigationEntry, NavigationList } from "@/design-system/patterns/Navigation";
 import { FormField } from "../components/ui/field";
-import { SearchField } from "../components/SearchField";
+import { SearchField } from "@/components/ui/search-field";
 import { SettingsGroup } from "../components/SettingsLayout";
 import { Button as Action } from "../components/ui/button";
 import { CodeBlock, CodeBlockContent } from "../components/ui/code-block";
@@ -36,7 +36,7 @@ function ControlStates() {
   return <Preview title="Control states">
     <SettingsGroup label="Navigation">
       <NavigationList className="grid gap-1">
-        <SearchField inputRef={search} compact label="Search views" clearLabel="Clear search" placeholder="Search views" value={query} onChange={setQuery} />
+        <SearchField inputRef={search} compact label="Search views" clearLabel="Clear search" value={query} onChange={setQuery} />
         {[{ label: "Tasks", Icon: ListTodo }, { label: "Spaces", Icon: Folder }]
           .filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase())).map(({ label, Icon }) =>
           <NavigationEntry key={label} current={current === label} start={<Icon aria-hidden />} onClick={() => setCurrent(label)}>

@@ -34,10 +34,11 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-variant={variant}
       className={cn(
-        "flex min-w-0 w-full items-center justify-between gap-1.5 text-foreground whitespace-nowrap data-[placeholder]:text-muted-foreground [&>[data-slot=select-value]]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex min-w-0 w-full items-center justify-between gap-1.5 text-foreground whitespace-nowrap data-[placeholder]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        variant !== "row" && "[&>[data-slot=select-value]]:truncate",
         variant === "field" && singleLineField,
         // The nearest positioned ancestor is the entire preference row.
-        variant === "row" && cn(controlState.feedback, typeStyle.reading,
+        variant === "row" && cn(controlState.feedback, typeStyle.detail,
           "text-left whitespace-normal wrap-anywhere text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-(--pds-radius-row) focus-visible:after:control-focus"),
         variant === "toolbar" && cn(control, controlSize.target, radius.control, typeStyle.detail, "gap-1 px-2 hover:bg-muted"),
         className,

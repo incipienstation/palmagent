@@ -2,7 +2,7 @@ import { BackButton } from "@/design-system/patterns/BackButton";
 import { HeaderActions, HeaderTitle, NavigationHeader } from "@/design-system/patterns/NavigationHeader";
 import { Spinner } from "@/components/ui/spinner";
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
-import { ConnectionFeedback } from "@/design-system/patterns/ConnectionFeedback";
+import { ConnectionFeedback } from "@/design-system/product/ConnectionFeedback";
 import { cn } from "@/lib/utils";
 import type { ConnState } from "../hooks/useInbox";
 import { goBack } from "../router";

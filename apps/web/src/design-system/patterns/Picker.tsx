@@ -1,7 +1,7 @@
 import { useId, useRef, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { SearchField, type SearchFieldProps } from "@/components/SearchField";
+import { SearchField, type SearchFieldProps } from "@/components/ui/search-field";
 import { Status } from "./Feedback";
 import { ViewState } from "./ViewState";
 import { focusOption, OptionList, SelectionContext, type Selection } from "./OptionList";
