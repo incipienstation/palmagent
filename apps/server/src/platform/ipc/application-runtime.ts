@@ -4,15 +4,19 @@ import { request } from "node:http";
 import { join } from "node:path";
 
 /** Private owner-only HTTP transport; match the native canonical-path socket identity. */
-export function applicationSocket(dataDir: string): string {
+export function applicationDirectory(dataDir: string): string {
   const uid = process.getuid?.();
   if (uid === undefined) throw new Error("Application runtime requires a Unix installation owner");
   const hash = createHash("sha256").update(realpathSync(dataDir)).digest("hex").slice(0, 20);
-  const directory = `/tmp/palmagentd-${uid}-${hash}`, socket = join(directory, "application.sock");
-  return privateSocket(directory, socket);
+  return `/tmp/palmagentd-${uid}-${hash}`;
 }
 
-function privateSocket(directory: string, socket: string): string {
+export function applicationSocket(dataDir: string): string {
+  const directory = applicationDirectory(dataDir);
+  return privateSocket(directory, join(directory, "application.sock"));
+}
+
+export function privateSocket(directory: string, socket: string): string {
   const uid = process.getuid?.();
   for (const path of [directory, socket]) {
     const stat = lstatSync(path);

@@ -13,6 +13,7 @@ use std::{
 };
 
 struct Clock {
+    database: PathBuf,
     now: Arc<AtomicI64>,
     updating: Arc<AtomicBool>,
     ids: AtomicU64,
@@ -24,8 +25,11 @@ impl Environment for Clock {
     fn id(&self) -> anyhow::Result<String> {
         Ok(format!("{:032x}", self.ids.fetch_add(1, Ordering::SeqCst)))
     }
-    fn next_run(&self, schedule: &str, from: i64) -> Result<Option<i64>, String> {
-        palmagent_runtime::modules::routines::domain::Cron::parse(schedule)?;
+    fn due(&self, kind: &str, now: i64, startup: bool) -> anyhow::Result<Vec<String>> {
+        let db = Connection::open(&self.database)?;
+        Ok(db.prepare("SELECT id FROM routines WHERE kind=? AND enabled=1 AND preset!='manual' AND (next_run_at<=? OR (? AND next_run_at IS NULL)) ORDER BY created_at,rowid")?.query_map(rusqlite::params![kind,now,startup],|r|r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+    fn next_run(&self, _schedule: &str, from: i64) -> Result<Option<i64>, String> {
         Ok(Some((from / 60_000 + 1) * 60_000))
     }
     fn updating(&self) -> bool {
@@ -64,6 +68,7 @@ impl Fixture {
     }
     fn environment(&self) -> Clock {
         Clock {
+            database: self.directory.join("db"),
             now: self.clock.clone(),
             updating: self.updating.clone(),
             ids: AtomicU64::new(1),
@@ -97,7 +102,7 @@ fn launch(service: &mut Service, routine: &str) -> i64 {
             worktree: None,
         }),
     ));
-    let jobs = service.poll(false);
+    let jobs = service.reconcile(false);
     assert!(matches!(jobs.as_slice(), [Job::Launch { id: launched, .. }] if *launched == id));
     service.complete(Completion::Launched(id));
     id
@@ -161,10 +166,12 @@ fn uncertain_launch_is_only_inspected_and_completed_results_survive_sqlite_conte
         "manual runs preserve cadence"
     );
     for _ in 0..3 {
-        assert!(matches!(service.poll(true).as_slice(), [Job::Inspect { id, .. }] if *id == run));
+        assert!(
+            matches!(service.reconcile(true).as_slice(), [Job::Inspect { id, .. }] if *id == run)
+        );
         service.complete(Completion::Inspected(run, None));
         assert!(
-            service.poll(false).is_empty(),
+            service.reconcile(false).is_empty(),
             "no hot-loop inspection or replay"
         );
     }
@@ -176,17 +183,17 @@ fn uncertain_launch_is_only_inspected_and_completed_results_survive_sqlite_conte
         run,
         Some(json!({"status":"succeeded","finishedAt":1_800_010,"output":"ok","exitCode":0})),
     ));
-    assert!(service.poll(true).is_empty());
+    assert!(service.reconcile(true).is_empty());
     assert_eq!(
         service.active(),
         1,
         "a result awaiting persistence retains its slot"
     );
     connection.execute_batch("ROLLBACK").unwrap();
-    assert!(matches!(service.poll(true).as_slice(), [Job::Acknowledge { id }] if *id == run));
+    assert!(matches!(service.reconcile(true).as_slice(), [Job::Acknowledge { id }] if *id == run));
     service.complete(Completion::Acknowledged(run, false));
     assert!(matches!(
-        service.poll(true).as_slice(),
+        service.reconcile(true).as_slice(),
         [Job::Acknowledge { .. }]
     ));
     service.complete(Completion::Acknowledged(run, true));
@@ -209,7 +216,7 @@ fn admission_and_cadence_rollback_together_before_any_launch() {
         original
     );
     assert_eq!(service.active(), 0);
-    assert!(service.poll(true).is_empty());
+    assert!(service.reconcile(true).is_empty());
     assert_eq!(service.runs(&id).unwrap()["runs"], json!([]));
 }
 
@@ -220,13 +227,13 @@ fn scheduled_capacity_and_maintenance_preserve_admission_rules() {
     let ids: Vec<_> = (0..5).map(|_| create(&mut service, "hourly")).collect();
     fixture.clock.store(1_860_000, Ordering::SeqCst);
     fixture.updating.store(true, Ordering::SeqCst);
-    assert!(service.poll(true).is_empty());
+    assert!(service.reconcile(true).is_empty());
     assert_eq!(
         service.run(&ids[0]).unwrap_err().kind,
         ErrorKind::Unavailable
     );
     fixture.updating.store(false, Ordering::SeqCst);
-    assert_eq!(service.poll(true).len(), 4);
+    assert_eq!(service.reconcile(true).len(), 4);
     assert_eq!(service.active(), 4);
     let runs: Vec<Value> = ids
         .iter()
@@ -250,7 +257,9 @@ fn runtime_restart_skips_script_backlog_and_coordinator_restart_skips_agent_back
     fixture.clock.store(2_000_000, Ordering::SeqCst);
     let mut restarted = fixture.service();
     assert_eq!(restarted.active(), 1);
-    assert!(matches!(restarted.poll(true).as_slice(), [Job::Inspect { id, .. }] if *id == run));
+    assert!(
+        matches!(restarted.reconcile(true).as_slice(), [Job::Inspect { id, .. }] if *id == run)
+    );
     let history = restarted.runs(&id).unwrap();
     assert_eq!(history["runs"][0]["status"], "skipped");
     assert_eq!(history["runs"][0]["reason"], "missed_while_down");

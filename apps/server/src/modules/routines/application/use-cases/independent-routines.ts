@@ -8,8 +8,7 @@ import type { TaskEventPublisher } from "../../../../kernel/events.js";
 
 /** All mutations target the native owner. Only the ready Tasks coordinator delivers agent runs. */
 export class IndependentRoutines implements RoutineUseCases {
-  private timer?: ReturnType<typeof setInterval>;
-  private agentTimer?: ReturnType<typeof setInterval>;
+  private subscription?: AbortController;
   private ticking?: Promise<void>;
   private deliveries = new Map<number, Promise<DispatchSettlement>>();
   private refreshing?: Promise<void>;
@@ -27,22 +26,37 @@ export class IndependentRoutines implements RoutineUseCases {
     await this.drain(pending).catch(() => {});
   }
   start() {
-    if (this.timer) return;
+    if (this.subscription) return;
     this.closed = false;
-    this.timer = setInterval(() => { void this.refresh().catch(() => {}); }, 1000);
-    this.timer.unref();
-    this.agentTimer = setInterval(() => {
-      if (this.tasks.updating) return;
-      this.ticking ??= this.native.agentTick(false).then(pending => this.drain(pending)).catch(() => {}).finally(() => { this.ticking = undefined; });
-    }, 15_000);
-    this.agentTimer.unref();
+    this.subscription = new AbortController();
+    this.ticking = this.follow(this.subscription.signal);
+  }
+  private async follow(signal: AbortSignal) {
+    while (!signal.aborted) {
+      try {
+        for await (const status of this.native.changes(signal)) {
+          if (signal.aborted) return;
+          const replaced = this.observed?.instance !== status.instance;
+          if (replaced) await this.refresh();
+          if (this.observed?.instance !== status.instance) break;
+          this.observe(status);
+          if (status.agent || replaced) {
+            if (this.tasks.updating) break;
+            await this.drain(await this.native.agentTick(replaced));
+          }
+        }
+      } catch { /* Reconnect to the retained owner after a failed delivery or restart. */ }
+      if (!signal.aborted) await new Promise<void>(resolve => {
+        const done = () => { clearTimeout(timer); signal.removeEventListener("abort", done); resolve(); };
+        const timer = setTimeout(done, 1000);
+        signal.addEventListener("abort", done, { once: true });
+      });
+    }
   }
   async stop() {
     this.closed = true;
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
-    if (this.agentTimer) clearInterval(this.agentTimer);
-    this.agentTimer = undefined;
+    this.subscription?.abort();
+    this.subscription = undefined;
     await this.ticking;
     await Promise.allSettled(this.deliveries.values());
   }
@@ -68,7 +82,7 @@ export class IndependentRoutines implements RoutineUseCases {
     } catch (error) {
       if (error instanceof ApplicationError && ["service_unavailable", "update_in_progress"].includes(error.code)) throw error;
       // A post-commit failure may leave a real Task. A disconnected Tasks owner
-      // cannot confirm absence and its pending receipt is retried on the next tick.
+      // cannot confirm absence and its pending receipt is retried on the next notification.
       const committed = this.tasks.createdTask(request);
       receipt = committed ? { taskId: committed.taskId } : { note: error instanceof Error ? error.message : String(error) };
     }
@@ -95,7 +109,7 @@ export class IndependentRoutines implements RoutineUseCases {
   }
   private async changed<T>(operation: Promise<T>): Promise<T> {
     const result = await operation;
-    // A poll started before this mutation may still contain the previous count.
+    // A read started before this mutation may still contain the previous count.
     // Settle it first, then refresh so health and read invalidations reflect admission.
     await this.refreshing?.catch(() => {});
     await this.refresh().catch(() => {});

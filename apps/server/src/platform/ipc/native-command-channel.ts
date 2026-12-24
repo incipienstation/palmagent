@@ -5,7 +5,7 @@ import { toUSVString } from "node:util";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/** Blocking owner calls preserve synchronous transaction and callback ordering in the API.
+/** Blocking owner calls preserve transaction ordering in the API.
  * Both pipes are unlinked before startup completes. EOF releases the child lease on API exit. */
 export class NativeCommandChannel {
   private child: ChildProcess;
@@ -61,41 +61,22 @@ export class NativeCommandChannel {
     }
   }
 
-  request(body: object, project?: (input: unknown) => object): unknown {
+  request(body: object): unknown {
     if (this.closed) throw new Error("Native Task owner channel is closed");
-    if (this.busy) throw new Error("Unexpected nested Task command during projection");
+    if (this.busy) throw new Error("Unexpected nested Task command");
     this.busy = true;
-    let renderingFailed = false, renderingError: unknown;
     try {
       const deadline = performance.now() + 30_000;
-      let message = body;
-      for (;;) {
-        const line = JSON.stringify(message, (_key, value) => typeof value === "string" ? toUSVString(value) : value) + "\n";
-        Atomics.store(this.signal, 0, 0);
-        this.port.postMessage(line);
-        if (Atomics.wait(this.signal, 0, 0, deadline - performance.now()) === "timed-out") {
-          throw new Error("Native Task owner timed out before its receipt");
-        }
-        const reply = receiveMessageOnPort(this.port)?.message;
-        if (typeof reply !== "string") throw new Error("Native Task owner closed before its receipt");
-        const frame = JSON.parse(reply);
-        if (!Object.hasOwn(frame, "project")) {
-          if (renderingFailed) throw renderingError;
-          return frame;
-        }
-        let projection: object;
-        try {
-          if (!project) throw new Error("Unexpected projection request");
-          projection = project(frame.project);
-        } catch (error) {
-          renderingFailed = true;
-          renderingError = error;
-          projection = { failed: true };
-        }
-        message = projection;
+      const line = JSON.stringify(body, (_key, value) => typeof value === "string" ? toUSVString(value) : value) + "\n";
+      Atomics.store(this.signal, 0, 0);
+      this.port.postMessage(line);
+      if (Atomics.wait(this.signal, 0, 0, deadline - performance.now()) === "timed-out") {
+        throw new Error("Native Task owner timed out before its receipt");
       }
+      const reply = receiveMessageOnPort(this.port)?.message;
+      if (typeof reply !== "string") throw new Error("Native Task owner closed before its receipt");
+      return JSON.parse(reply);
     } catch (error) {
-      if (renderingFailed && error === renderingError) throw error;
       this.fail();
       throw error;
     } finally { this.busy = false; }
@@ -122,7 +103,7 @@ export class NativeCommandChannel {
 }
 
 // Embedded with the server bundle so package consumers need no separate script.
-// The peer has exactly one request outstanding, including projection callbacks.
+// The peer has exactly one request outstanding.
 const fifoWorker = `
 const { workerData: { port, signal, input, output } } = require("node:worker_threads");
 const { readSync, writeSync } = require("node:fs");

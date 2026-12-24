@@ -1,4 +1,5 @@
-import { openHandoffSocket } from "../platform/http/handoff-socket.js";
+import { openGoGateway } from "../platform/http/go-gateway.js";
+import { handoffSocket, openHandoffSocket } from "../platform/http/handoff-socket.js";
 import { startTaskAdmission } from "./task-admission.js";
 import { config } from "./config.js";
 import { retainedWebDirectory } from "../modules/installation/adapters/outbound/retained-assets.js";
@@ -98,11 +99,16 @@ try {
   const local = await startSessionControl(dirname(runtime.config.dbPath), runtime.service, runtime.terminals, runtime.routines, viewControl,
     id => id.startsWith("p_") ? runtime.pinky.service : runtime.service);
   resources.defer(() => closeServer(local));
-  if (admission) resources.defer(await openHandoffSocket(runtime.config.dataDir, server));
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen({ port: runtime.config.port, host: runtime.config.host, reusePort: Boolean(admission) }, () => { server.off("error", reject); resolve(); });
-  });
+  if (runtime.taskApi) {
+    const gateway = await openGoGateway(server, runtime.taskApi, runtime.config, admission ? handoffSocket(runtime.config.dataDir) : undefined);
+    resources.defer(gateway.close);
+  } else {
+    if (admission) resources.defer(await openHandoffSocket(runtime.config.dataDir, server));
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen({ port: runtime.config.port, host: runtime.config.host, reusePort: Boolean(admission) }, () => { server.off("error", reject); resolve(); });
+    });
+  }
   void updateActivity.wake();
   console.log(`${BRANDING.productName} internal listener on ${runtime.config.host}:${runtime.config.port}  ·  TLS required at the public edge  ·  db=${runtime.config.dbPath}  ·  cap=${runtime.config.concurrency}`);
   return { close: () => resources.close() };

@@ -42,14 +42,15 @@ export function installTerminalGateway(server: Server, deps: {
       let pong = true;
       let inputBytes = 0;
       const timeout = setTimeout(() => { if (!attached) ws.close(1008, "Attach timed out"); }, 5000);
+      const stopObserving = deps.auth.observeSession?.(token, () => ws.terminate());
       const heartbeat = setInterval(() => {
         inputBytes = 0;
-        if (!deps.auth.sessionValid(token) || !pong) { ws.terminate(); return; }
+        if (!pong) { ws.terminate(); return; }
         pong = false; ws.ping();
       }, 10_000);
       ws.on("pong", () => { pong = true; });
       ws.on("error", () => ws.terminate());
-      ws.on("close", () => { clearTimeout(timeout); clearInterval(heartbeat); channel?.close(); });
+      ws.on("close", () => { clearTimeout(timeout); clearInterval(heartbeat); stopObserving?.(); channel?.close(); });
       ws.on("message", async (raw, binary) => {
         try {
           if (binary || !deps.auth.sessionValid(token)) { ws.close(1008, "Authentication required"); return; }

@@ -5,13 +5,21 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+
 	"palmagent/task-watch/internal/owner"
+	"palmagent/task-watch/internal/schedule"
 )
 
 // Release builds set these through the linker.
 var version, sourceCommit string
 
 func main() {
+	if len(os.Args) == 5 && os.Args[1] == "routine-scheduler" {
+		if err := schedule.Run(os.Args[2], os.Args[3], os.Args[4]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) == 2 && (os.Args[1] == "--version" || os.Args[1] == "version") {
 		if err := json.NewEncoder(os.Stdout).Encode(map[string]string{"version": version, "sourceCommit": sourceCommit}); err != nil {
 			log.Fatal(err)

@@ -21,7 +21,7 @@ import { acquireRuntimeLock } from "../../src/platform/filesystem/update-lock.js
 import { NativeRetainedTurns } from "../../src/modules/tasks/adapters/outbound/native-retained-turns.js";
 import { NativeTaskTranscript } from "../../src/modules/tasks/adapters/outbound/native-task-transcript.js";
 import { goAuth } from "../../src/modules/auth/adapters/outbound/go-auth.js";
-import { historyStream } from "../../src/modules/tasks/adapters/outbound/history-stream.js";
+import { openGoGateway } from "../../src/platform/http/go-gateway.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -88,7 +88,7 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
   const resources = new ResourceScope();
   const pinky = extra.withPinky ? createPinkyConversations(dir, service, resources,
     new ProcessSupervisor(1), backend, new WorktreeManager(), push) : undefined;
-  const app = createApp({ watchHistory: extra.withHistory ? historyStream(dir, db.path) : undefined,
+  const app = createApp({ goGateway: extra.withHistory,
     hub, service, pinky, spaceCatalog: db, auth, config: settings, settings: repoSettings, shutdown: shutdown.signal,
     push, routines: new RoutineService(db, service, new NodeIdentifierGenerator(), new LocalRoutineScriptRunner(new WorktreeManager()), hub), ...extra, modelCatalog });
   // Ordinary fixture writes represent browser requests from the configured origin.
@@ -792,26 +792,39 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   const path = "/api/stream?task=t&format=transcript";
   f.db.createSession("owner", Date.now(), Date.now() + 60_000);
   const headers = { cookie: `${f.settings.cookieName}=owner` };
-  const open = () => f.app.request(path, { headers });
   f.db.insertRepo({ id: "r", name: "fixture", path: f.dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
   f.db.insertTask({ taskId: "t", repoId: "r", agent: "codex", prompt: "Question", permission: "read-only", status: "idle", interrupted: false, createdAt: 1, updatedAt: 1, lastActivityAt: 1 });
   f.db.selectTaskOwner(f.native!);
   await f.service.init();
-  assert.equal((await f.app.request(path)).status, 401);
-
-  const snapshots = await f.app.request(path + "&snapshots=1", { headers });
+  const server = createServer(getRequestListener(f.app.fetch));
+  f.closeListener(server);
+  const api = { taskApiDir: f.dir };
+  const settings = { ...f.settings, dbPath: f.db.path, host: "localhost", port: 0 };
+  const gateway = await openGoGateway(server, api, settings);
+  const base = "http://localhost:" + gateway.port;
+  const open = () => fetch(base + path, { headers });
+  assert.equal((await fetch(base + path)).status, 401);
+  const snapshots = await fetch(base + path + "&snapshots=1", { headers });
   assert.equal(snapshots.status, 200);
   await snapshots.body!.cancel();
 
-  const otherPath = join(f.dir, "other.db");
-  writeFileSync(otherPath, "");
-  const other = historyStream(f.dir, otherPath);
-  await assert.rejects(other("t", 0, t.signal), /refused/, "reject a different database identity");
+  async function* frames(response: Response) {
+    let pending = "";
+    const decoder = new TextDecoder();
+    for await (const chunk of response.body!) {
+      pending += decoder.decode(chunk, { stream: true });
+      let end;
+      while ((end = pending.indexOf("\n\n")) >= 0) {
+        const frame = pending.slice(0, end);
+        pending = pending.slice(end + 2);
+        if (frame.startsWith("data: ")) yield JSON.parse(frame.slice(6));
+      }
+    }
+  }
   const response = await open();
   assert.equal(response.status, 200);
-  const reader = response.body!.getReader();
-  const decode = new TextDecoder();
-  assert.match(decode.decode((await reader.read()).value), /"historyThrough":0/);
+  const reader = frames(response);
+  assert.equal((await reader.next()).value.historyThrough, 0);
   // No TS Hub publication. Only outer commits may advance the private stream.
   const append = (text: string, ts: number) => f.db.appendAgentEvents("t", [{ taskId: "t", agent: "codex",
     kind: "assistant_text", payload: { text, messageId: "answer", phase: "final" }, ts }]);
@@ -821,38 +834,41 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   }
   let through = 0;
   while (through < 64) {
-    const chunk = await reader.read();
-    assert.equal(chunk.done, false);
-    const text = decode.decode(chunk.value);
-    assert.doesNotMatch(text, /private token/);
-    if (!text.includes('"history-change"')) continue;
-    const frame = JSON.parse(text.slice(6));
+    const { value: frame, done } = await reader.next();
+    assert.equal(done, false);
+    assert.doesNotMatch(JSON.stringify(frame), /private token/);
+    if (frame.type !== "history-change") continue;
     assert.equal(frame.taskId, "t");
     assert.ok(frame.through > through);
     through = frame.through;
   }
   assert.equal(through, 64);
-  const patch = await f.app.request("/api/tasks/t/history/changes?format=transcript&after=0&through=64", { headers });
+  const patch = await fetch(base + "/api/tasks/t/history/changes?format=transcript&after=0&through=64", { headers });
   assert.equal(patch.status, 200);
   assert.match(await patch.text(), /private token/);
-  await reader.cancel();
+  await reader.return(undefined);
 
   const resumedResponse = await open();
   assert.equal(resumedResponse.status, 200);
-  const resumed = resumedResponse.body!.getReader();
-  assert.match(decode.decode((await resumed.read()).value), /"historyThrough":64/);
-  await resumed.read(); // Initial limits revalidation.
-  await f.app.request("/api/auth/logout", { method: "POST", headers });
+  const resumed = frames(resumedResponse);
+  assert.equal((await resumed.next()).value.historyThrough, 64);
+  await resumed.next(); // Initial limits revalidation.
+  await fetch(base + "/api/auth/logout", { method: "POST", headers: { ...headers, origin: f.settings.authOrigin } });
   append("revoked", 65);
-  assert.equal((await resumed.read()).done, true);
+  assert.equal((await resumed.next()).done, true);
   f.db.createSession("owner", Date.now(), Date.now() + 60_000);
+  const idle = frames(await open());
+  await idle.next(); await idle.next();
+  f.db.refreshSession("owner", Date.now() - 1);
+  assert.equal((await idle.next()).done, true, "an external session change interrupts an idle stream");
+  f.db.refreshSession("owner", Date.now() + 60_000);
   const liveResponse = await open();
   assert.equal(liveResponse.status, 200);
-  const live = liveResponse.body!.getReader();
-  await live.read();
-  await live.read();
-  await f.native!.close();
-  assert.equal((await live.read()).done, true, "Go shutdown closes the browser stream for recovery");
+  const live = frames(liveResponse);
+  await live.next();
+  await live.next();
+  await gateway.close();
+  assert.equal(await live.next().then(r => r.done, () => true), true, "Go shutdown closes the browser stream for recovery");
 });
 
 test("display-record history is bounded and its scoped stream invalidates durable records", async t => {

@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { goAuth } from "../modules/auth/adapters/outbound/go-auth.js";
 import { goApiBinary } from "../modules/installation/adapters/outbound/daemon-runtime.js";
-import { historyStream } from "../modules/tasks/adapters/outbound/history-stream.js";
 import { LocalAccountProfiles } from "../modules/tasks/adapters/outbound/account-profiles.js";
 import { NativeReadHttp } from "../modules/installation/adapters/outbound/native-read-http.js";
 import { NativeTaskTranscript } from "../modules/tasks/adapters/outbound/native-task-transcript.js";
@@ -185,12 +184,13 @@ export async function createRuntime(runtimeLease: number) {
     github = new GithubService(service, config.githubToken);
     resources.onStop(() => github?.stop());
     const authStore = retainedTurns ? goAuth(body => retainedTurns.requestAuth(body), work => retainedTurns.transaction(work)) : undefined;
+    if (authStore) authStore.observeSessions = change => db.auth.observeSessions(change);
     const auth = new AuthService(authStore ?? db.auth, config, webauthn,
       new GitHubLogin(authStore ?? db.auth, authStore ?? db.gitHubBindings, gitHubOAuth(), webauthn.token, config.authOrigin));
     const modelCatalog = new ModelCatalogService();
     return {
       db, hub, service, pinky, auth, push, routines, modelCatalog, config, terminals, terminalTickets: new TerminalTickets(),
-      watchHistory: taskApi ? historyStream(taskApi.taskApiDir, config.dbPath) : undefined,
+      taskApi, goGateway: Boolean(taskApi),
       spaceCatalog: { getRepoByPath: db.getRepoByPath, discoveredRepoIds: retainedTurns?.spaces.discoveredRepoIds ?? db.discoveredRepoIds },
       start() {
         routines.start(); github?.start(); terminals.start(); pinky.workers.start();

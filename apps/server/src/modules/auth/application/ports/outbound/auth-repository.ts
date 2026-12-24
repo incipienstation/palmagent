@@ -2,6 +2,7 @@ import type { StoredCredential } from "../../../domain/credential.js";
 
 export interface AuthRepository {
   checkSession?(token: string, ttl: number, label?: string): boolean;
+  observeSessions?(change: () => void): () => void;
   transaction<T>(work: () => T): T;
   authEpoch(): number;
   countCredentials(): number;

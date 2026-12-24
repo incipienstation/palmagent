@@ -51,8 +51,8 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
 
   requestAuth(body: object): unknown { return this.command({ ...body, kind: "auth" }); }
 
-  private command(body: object, project?: (rows: unknown) => object): unknown {
-    const reply = this.channel.request(body, project) as { ok: boolean; value?: unknown; error?: string };
+  private command(body: object): unknown {
+    const reply = this.channel.request(body) as { ok: boolean; value?: unknown; error?: string };
     if (!reply.ok) throw new Error(reply.error ?? "Native Task command failed");
     return reply.value;
   }
@@ -87,10 +87,9 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
     return prepareFiles ? this.transaction(insert) : insert();
   }
 
-  append(taskId: string, events: AgentEvent[], rawSeq: number | undefined, project: (rows: AssignedEvent[]) => BatchProjection, session?: SessionImport, provider?: ProviderLine) {
+  append(taskId: string, events: AgentEvent[], rawSeq: number | undefined, metadata: BatchProjection, session?: SessionImport, provider?: ProviderLine) {
     const records = events.map(event => ({ kind: event.kind, payload: JSON.stringify(event.payload ?? null), ts: event.ts }));
-    const assigned = this.command({ kind: "append", taskId, events: records, rawSeq, session, provider, now: Date.now() },
-      rows => project(rows as AssignedEvent[])) as AssignedEvent[];
+    const assigned = this.command({ kind: "append", taskId, events: records, rawSeq, session, provider, metadata, now: Date.now() }) as AssignedEvent[];
     return assigned.map(({ id, seq }, i) => ({ id, seq, event: events[i] }));
   }
 

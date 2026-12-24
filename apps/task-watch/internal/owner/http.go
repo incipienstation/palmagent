@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"syscall"
 	"time"
 )
@@ -43,43 +42,8 @@ func (o *Owner) Listen(file, directory string) (func(), error) {
 	}
 	mux := http.NewServeMux()
 	readTasks(reader, mux)
-	mux.HandleFunc("GET /v1/history", func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		task := q.Get("task")
-		after, err := strconv.ParseInt(q.Get("after"), 10, 64)
-		if r.Method != "GET" || task == "" || err != nil || after < 0 || identity != q.Get("database") {
-			http.Error(w, "invalid history request", 400)
-			return
-		}
-		// Subscribe before the snapshot. Concurrent commits can be redundant, never lost.
-		changes, cancel := o.hub.Subscribe(task)
-		defer cancel()
-		var through int64
-		err = reader.QueryRowContext(r.Context(), `SELECT coalesce((SELECT max(seq) FROM events WHERE task_id=?1),0)
-  FROM tasks WHERE id=?1 AND origin IS NULL`, task).Scan(&through)
-		if err != nil || through < after {
-			http.Error(w, "history unavailable", 503)
-			return
-		}
-		controller := http.NewResponseController(w)
-		w.Header().Set("Content-Type", "text/event-stream")
-		w.Header().Set("Cache-Control", "no-store")
-		send := func(cursor int64) error {
-			if err := controller.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
-				return err
-			}
-			if _, err := fmt.Fprintf(w, "data: %d\n\n", cursor); err != nil {
-				return err
-			}
-			if err := controller.Flush(); err != nil {
-				return err
-			}
-			return controller.SetWriteDeadline(time.Time{})
-		}
-		if send(through) == nil {
-			follow(r.Context(), changes, through, send)
-		}
-	})
+	gateway := &gateway{hub: o.hub, db: reader, file: file, dir: directory, identity: identity}
+	mux.HandleFunc("/v1/gateway", gateway.control)
 	ctx, stop := context.WithCancel(context.Background())
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192, BaseContext: func(net.Listener) context.Context { return ctx }}
 	go func() {
@@ -88,5 +52,5 @@ func (o *Owner) Listen(file, directory string) (func(), error) {
 			os.Stdin.Close()
 		}
 	}()
-	return func() { stop(); server.Close(); reader.Close() }, nil
+	return func() { stop(); server.Close(); gateway.close(); reader.Close() }, nil
 }

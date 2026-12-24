@@ -44,6 +44,7 @@ pub trait Environment: Send {
         ))
     }
     fn next_run(&self, schedule: &str, from: i64) -> std::result::Result<Option<i64>, String>;
+    fn due(&self, kind: &str, now: i64, startup: bool) -> anyhow::Result<Vec<String>>;
     fn updating(&self) -> bool;
 }
 
@@ -56,7 +57,6 @@ pub struct Repo {
 
 pub trait Repository: Send {
     fn list(&self) -> anyhow::Result<Vec<Routine>>;
-    fn due(&self, kind: &str, now: i64, startup: bool) -> anyhow::Result<Vec<Routine>>;
     fn has_dispatch(&self, id: &str) -> anyhow::Result<bool>;
     fn pending_dispatch(&self) -> anyhow::Result<Option<AgentDispatch>>;
     fn settle_dispatch(
@@ -204,6 +204,7 @@ pub enum Completion {
     Prepared(i64, std::result::Result<Prepared, String>),
     Launched(i64),
     Inspected(i64, Option<Value>),
+    InspectionFailed(i64),
     Acknowledged(i64, bool),
     Stopped(i64, bool),
 }
@@ -224,7 +225,6 @@ pub struct Service {
     environment: Box<dyn Environment>,
     pending: BTreeMap<i64, Pending>,
     pub revision: u64,
-    next_tick: i64,
     agent_coordinator_ready: bool,
     pub stopping: bool,
 }
@@ -259,18 +259,28 @@ impl Service {
             environment,
             pending,
             revision: 0,
-            next_tick: 0,
             agent_coordinator_ready: false,
             stopping: false,
         };
         let now = service.environment.now();
         service.skip_missed("script", now)?;
-        service.next_tick = now + 15_000;
         Ok(service)
     }
 
+    fn due(&self, kind: &str, now: i64, startup: bool) -> anyhow::Result<Vec<Routine>> {
+        self.environment
+            .due(kind, now, startup)?
+            .into_iter()
+            .map(|id| {
+                self.repository
+                    .get(&id)?
+                    .ok_or_else(|| anyhow::anyhow!("Scheduled routine disappeared"))
+            })
+            .collect()
+    }
+
     fn skip_missed(&mut self, kind: &str, now: i64) -> anyhow::Result<()> {
-        for mut routine in self.repository.due(kind, now, true)? {
+        for mut routine in self.due(kind, now, true)? {
             let skipped = routine.next_run_at.is_some();
             routine.next_run_at = self
                 .environment
@@ -358,10 +368,11 @@ impl Service {
         )
         .map_err(Error::bad)?;
         let enabled = input.enabled.unwrap_or(true);
-        let next_run_at = if enabled && !schedule.is_empty() {
+        let next_run_at = if preset != "manual" {
             self.environment
                 .next_run(&schedule, now)
                 .map_err(Error::bad)?
+                .filter(|_| enabled)
         } else {
             None
         };
@@ -446,14 +457,14 @@ impl Service {
             routine.enabled = enabled;
         }
         routine.updated_at = self.environment.now();
-        routine.next_run_at =
-            if routine.enabled && routine.preset != "manual" && !routine.schedule.is_empty() {
-                self.environment
-                    .next_run(&routine.schedule, routine.updated_at)
-                    .map_err(Error::bad)?
-            } else {
-                None
-            };
+        routine.next_run_at = if routine.preset != "manual" {
+            self.environment
+                .next_run(&routine.schedule, routine.updated_at)
+                .map_err(Error::bad)?
+                .filter(|_| routine.enabled)
+        } else {
+            None
+        };
         self.repository.update(&routine)?;
         self.revision += 1;
         Ok(json!({"routine":routine}))
@@ -559,7 +570,7 @@ impl Service {
             self.skip_missed("agent", now)?;
             self.agent_coordinator_ready = true;
         } else if !self.stopping && !self.environment.updating() {
-            for routine in self.repository.due("agent", now, false)? {
+            for routine in self.due("agent", now, false)? {
                 self.admit_agent(routine, false)?;
             }
         }
@@ -671,6 +682,11 @@ impl Service {
                     pending.busy = false;
                 }
             }
+            Completion::InspectionFailed(id) => {
+                if let Some(pending) = self.pending.get_mut(&id) {
+                    pending.busy = false;
+                }
+            }
             Completion::Inspected(id, result) => {
                 if let Some(pending) = self.pending.get_mut(&id) {
                     pending.busy = false;
@@ -694,7 +710,12 @@ impl Service {
         }
     }
 
-    pub fn poll(&mut self, reconcile: bool) -> Vec<Job> {
+    pub fn needs_retry(&self) -> bool {
+        self.pending
+            .values()
+            .any(|p| !p.busy && (p.prepared.is_some() || p.result.is_some()))
+    }
+    pub fn reconcile(&mut self, wake: bool) -> Vec<Job> {
         let mut jobs = Vec::new();
         for (&id, pending) in &mut self.pending {
             if pending.busy {
@@ -727,7 +748,7 @@ impl Service {
                     worktree: prepared.worktree,
                     script: pending.script.take().unwrap(),
                 });
-            } else if reconcile {
+            } else if wake {
                 pending.busy = true;
                 jobs.push(Job::Inspect {
                     id,
@@ -737,13 +758,14 @@ impl Service {
             }
         }
         let now = self.environment.now();
-        if now >= self.next_tick && !self.stopping && !self.environment.updating() {
-            self.next_tick = now + 15_000;
-            if let Ok(routines) = self.repository.due("script", now, false) {
-                for routine in routines {
-                    if let Ok(admitted) = self.fire(routine, false) {
-                        jobs.extend(admitted);
-                    }
+        if wake
+            && !self.stopping
+            && !self.environment.updating()
+            && let Ok(routines) = self.due("script", now, false)
+        {
+            for routine in routines {
+                if let Ok(admitted) = self.fire(routine, false) {
+                    jobs.extend(admitted);
                 }
             }
         }

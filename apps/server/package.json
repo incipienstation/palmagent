@@ -28,7 +28,7 @@
     "@xterm/addon-serialize": "^0.14.0",
     "@xterm/headless": "^6.0.0",
     "better-sqlite3": "^13.0.3",
-    "hono": "^4.13.18",
+    "hono": "^4.13.26",
     "mdast-util-from-markdown": "2.0.3",
     "mdast-util-to-hast": "13.2.1",
     "node-pty": "^1.1.0",

@@ -1,6 +1,6 @@
 # Native backend migration
 
-Go owns installed Task transactions and their notifications. Rust owns process supervision and the independent routine host. Each change moves a working
+Go owns the installed HTTP listener, Task transactions, live rendering and routine clock. Rust owns process supervision and the independent routine host. Each change moves a working
 behavior through the same feature, application, domain and adapter boundaries used by the
 TypeScript backend. The PWA and cross-tier contracts remain TypeScript. Language choice
 alone does not establish a performance improvement.
@@ -10,21 +10,22 @@ alone does not establish a performance improvement.
 | Behavior | Authoritative owner | Boundary that remains |
 | --- | --- | --- |
 | Host supervision, retained processes and activation | Rust daemon | Existing installation and update protocols |
-| Agent and script routine definitions, cadence, admission and history on daemon installations | Rust application runtime | The ready API coordinator delivers agent runs through Tasks and serves the committed read projection |
+| Cron validation, local calendar, due selection and notifications | Independent Go scheduler | The retained application starts a verified scheduler even when the web host is unavailable |
+| Agent and script routine definitions, admission and history on daemon installations | Rust application runtime | The ready API coordinator delivers agent runs through Tasks and serves the committed read projection |
 | Retained script execution and completion | Rust routine host | Older releases may still use the packaged Node host |
 | Task usage aggregation on daemon-backed installations | Go Task read use case | TypeScript authentication and HTTP response |
 | Historical Task activity-detail expansion on daemon-backed installations | Go Task activity read use case | TypeScript authentication, task/range validation and public response; legacy/source setups keep their local reader |
 | Transcript pages and incremental changes on daemon-backed installations | Go Task transcript read use case | TypeScript schema bootstrap, repair, authentication and public response |
 | Transcript activity operation lists on daemon-backed installations | Go Task transcript read use case | TypeScript authentication, shared display contract and public response |
-| Task message transitions, retained dispatch and restart recovery on daemon installations | Go Tasks worker under the API coordinator lease | TypeScript HTTP, provider adapters, source and legacy configurations |
-| Task creation, control actions, provider events and projection writes on daemon installations | Go Tasks worker | Provider handles, compatibility rendering and schema bootstrap in the API |
+| Task message transitions, retained dispatch and restart recovery on daemon installations | Go Tasks worker under the API coordinator lease | TypeScript routes, provider adapters, source and legacy configurations |
+| Task creation, control actions, provider events and projection writes on daemon installations | Go Tasks worker | Provider handles and schema bootstrap in the API |
 | Legacy history, execution records and expanded conversation content on daemon installations | Go Tasks SQLite reader | Shared display serialization, UTF-16 content boundaries and public response |
 | Space catalog writes and discovery matches, attachment index and push subscriptions on daemon installations | Go worker | Space registration and removal preflight, catalog listing and path validation, file operations and network delivery in their existing adapters |
 | Installed session checks, credentials and GitHub binding storage | Go worker | Public authentication routes and provider libraries in TypeScript |
 | Standalone release selection, file preparation and activation on capable installations | Rust update worker | CLI admission and host lock, shared wire schemas, plugin managers, daemon operations and update gateway |
 | Remaining Space, WebAuthn and OAuth ceremonies, terminal and installation use cases | TypeScript backend | Feature-specific ports and adapters |
 
-The coordinator starts the [Go owner](decisions/0020-go-task-owner.md) from
+The coordinator starts the [Go gateway and owner](decisions/0021-go-task-gateway.md) from
 the release manifest. The existing Rust loopback experiment has a separate
 capability handshake. Source development retains the in-process implementation
 unless explicitly configured with [the Go binary](performance/task-stream.md#optional-go-api).
@@ -35,14 +36,14 @@ projection fails closed. Activity expansion preserves the full inclusive
 tool range, including large outputs. Transcript pages use the existing
 30-item and 256 KiB budgets, revision and key continuation, tombstones,
 and 50-step activity pages. TypeScript still bootstraps the schema, repairs
-dirty projections and renders display records. Routine host availability
+historical dirty projections and runs the fallback renderer in local configurations. Routine host availability
 and direct loopback routing are independent of this read selection.
 
 ## Direct public read experiment
 
 An opt-in same-origin ingress split sends the five migrated GET routes directly to a separate
 Rust loopback listener. Rust owns cookie-session verification, public validation, task existence
-checks and final response encoding for those requests. Node serves the default route and
+checks and final response encoding for those requests. Go forwards feature routes to Node, which
 owns authentication ceremonies and schema migrations. Production event
 batches already publish events and projection updates atomically; startup repairs retained dirty
 projections before enabling the direct listener. Direct reads reject dirty projections and never
@@ -57,7 +58,7 @@ can leave direct committed reads available; ordinary owner shutdown disables the
 The listener also provides routine definition creation, updates and deletion on startup.
 The API checks the `routineWriteHttp: 1` capability. Ingress selects by method
 and path. The public adapter sends the validated command directly to the existing Rust routine
-owner. The API revision poll publishes changes to SSE clients. Manual run/stop and agent Task
+owner. The scheduler pushes revision changes through its private socket. Manual run/stop and agent Task
 delivery continue through Node. Reverting ingress selects the mediated path against the same owner.
 
 ## Gates for every slice
@@ -121,7 +122,7 @@ before notifying subscribers. Shared-session imports preserve source identities,
 hashes and the intermediate display revision for supplemental results.
 
 The API owns provider and filesystem calls, maintenance preflight, in-memory UI state,
-push delivery and shared display rendering. It passes external observations to the worker
+push delivery and provider integrations. Go renders the live transcript on the write connection. It passes external observations to the worker
 and publishes committed state. Existing source and legacy deployments keep their local
 adapters. Opening or upgrading a database still runs the schema bootstrap and repairs
 historical dirty projections before the worker takes over.
@@ -152,8 +153,11 @@ ID. The API delivers it through ordinary Task admission and returns the Task ID 
 error to the routine owner. Restarting the API can retry an unacknowledged request with the same
 identity. A manual run preserves cadence. Users stop the resulting Task from its Task controls.
 
-Script scheduling continues without the web process. Agent scheduling advances on a heartbeat
-from the ready Tasks coordinator. On the first heartbeat after either owner starts, Rust records missed agent schedules as skipped
+Script scheduling continues without the web process. The Go scheduler arms the next deadline
+from committed definitions and watches retained host records for completion.
+It sends agent readiness and revision changes to the Tasks coordinator over
+`scheduler.sock`. On the first connection after either owner starts, the application
+records missed agent schedules as skipped
 and resumes delivery of already admitted requests. Routine lists and history use the shared
 committed read projection. Source installations retain their local scheduler.
 

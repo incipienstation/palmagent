@@ -126,8 +126,12 @@ rather than resetting a task or resending a message. Recovery timestamps and que
 the clock supplied by composition.
 
 The daemon's historical `web` host now retains the API and Task owner. `server.js` holds a
-process-lifetime lock before opening the database, owns API/SSE/WebSocket listeners and local
-control, and launches `view.js` for PWA files only. The private view socket is never an API route;
+process-lifetime lock before opening the database, owns local control, and launches `view.js` for PWA files only.
+The Go owner binds the public HTTP listener and the update handoff socket. It forwards feature
+requests and WebSocket upgrades over `routes.sock`. Its private `api.sock` is a separate control
+listener. The Go gateway combines route snapshots with committed transcript notifications.
+The independent application starts a second instance of the verified Go binary for routine
+deadlines and host notifications. That process has a read-only database connection. The private view socket is never an API route;
 static requests are streamed through the owner. View restart or recovery cannot instantiate a
 second TaskService or stop admission. The child's IPC lease ends it when the owner exits.
 During compatible full updates a temporary gateway can accept authenticated, idempotent Task
@@ -210,8 +214,8 @@ with the existing owner.
 
 Transcript page and incremental-change reads use a separate application port. The Task owner first
 refreshes the durable display projection through its existing persistence port, then invokes the
-composition-selected native reader. The Rust domain applies page/byte limits and continuation policy;
-its repository supplies one committed head-and-row snapshot, while adapters own SQL, canonical wire
+composition-selected native reader. The Go reader applies page/byte limits and continuation policy on the default path.
+The optional Rust reader follows the same rules for snapshot isolation, canonical wire
 byte accounting, and serialization. TypeScript handles projection schema upgrades and dirty-event repair.
 Incompatible stored projection versions fail closed.
 

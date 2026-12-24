@@ -1,6 +1,6 @@
 import { acquireRuntimeLock } from "../../src/platform/filesystem/update-lock.js";
 import { NativeRetainedTurns } from "../../src/modules/tasks/adapters/outbound/native-retained-turns.js";
-import { taskApiBinary } from "../support/task-api.js";
+import { taskApiBinary, installScheduler } from "../support/task-api.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { request } from "node:http";
@@ -24,10 +24,11 @@ import { ApplicationError } from "../../src/kernel/errors.js";
 
 // Exercise both the Go owner and the independent runtime against the product schema.
 // The same fixture covers usage accounting, activity expansion and transcript pagination without a provider or browser.
-test("native private and public Task reads preserve auth, accounting, pagination and committed snapshots", { timeout: 30_000 }, async t => {
+test("native private and public Task reads preserve auth, accounting, pagination and committed snapshots", { timeout: 60_000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), "native-task-usage-"));
   const release = join(root, "releases/fixture"), node = join(root, "runtimes/node"), ready = join(root, "ready");
   mkdirSync(release, { recursive: true }); mkdirSync(dirname(node), { recursive: true });
+  writeFileSync(join(release, "daemon/manifest.json"), JSON.stringify({ apiArtifacts: installScheduler(root, release) }));
   copyFileSync(process.execPath, node);
   const telemetryPath = join(root, "telemetry.json");
   const revision = "00000000-0000-4000-8000-000000000001";
@@ -62,8 +63,9 @@ test("native private and public Task reads preserve auth, accounting, pagination
   const sessionTtlMs = 60_000;
   const directSettings = { port: 0, authEnabled: true, cookieName: "palmagent_session", sessionTtlMs, authOrigin: "https://localhost" };
   db.createSession("read-session", Date.now(), Date.now() + sessionTtlMs);
+  // The details case transfers a 16 MiB result through the debug runtime on shared runners.
   const publicRead = async (path: string, cookie = "palmagent_session=read-session", method = "GET") => {
-    const response = await fetch(`http://${[127, 0, 0, 1].join(".")}:${publicPort}${path}`, { method, headers: { cookie, origin: "https://localhost" }, signal: AbortSignal.timeout(5000) });
+    const response = await fetch(`http://${[127, 0, 0, 1].join(".")}:${publicPort}${path}`, { method, headers: { cookie, origin: "https://localhost" }, signal: AbortSignal.timeout(path.includes("/history/details?") ? 15_000 : 5000) });
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(response.headers.get("x-palmagent-read-runtime"), "rust");
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
@@ -102,7 +104,7 @@ test("native private and public Task reads preserve auth, accounting, pagination
     for (let i = 0; !existsSync(ready); i++) {
       assert.equal(host.exitCode, null, diagnostic);
       assert.equal(host.signalCode, null, diagnostic);
-      assert(i < 200, `Runtime readiness timed out: ${diagnostic}`);
+      assert(i < 1000, `Runtime readiness timed out: ${diagnostic}`);
       await new Promise(resolve => setTimeout(resolve, 10));
     }
     socketDirectory = dirname(applicationSocket(root));

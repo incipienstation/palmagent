@@ -18,6 +18,7 @@ export interface AuthUseCases {
   status(credentials: AuthCredentials): AuthStatus;
   readonly origin: string;
   sessionValid(token: string | undefined): boolean;
+  observeSession?(token: string | undefined, invalidate: () => void): () => void;
   verifySession(token: string | undefined, deviceLabel?: string): boolean;
   logout(credentials: AuthCredentials): void;
   beginRegistration(credentials: AuthCredentials, enrollToken?: string, authorization?: string): Promise<{ options: RegistrationOptions; challenge: IssuedToken; }>;

@@ -122,22 +122,6 @@ impl Repository for SqliteRepository {
             .query_map([], routine)?
             .collect::<rusqlite::Result<_>>()?)
     }
-    fn due(&self, kind: &str, now: i64, startup: bool) -> Result<Vec<Routine>> {
-        let condition = if startup {
-            "(next_run_at<=?2 OR next_run_at IS NULL)"
-        } else {
-            "next_run_at<=?2"
-        };
-        let sql = format!(
-            "SELECT * FROM routines WHERE enabled=1 AND preset!='manual' AND schedule!=''
-            AND kind=?1 AND {condition} ORDER BY created_at,rowid"
-        );
-        Ok(self
-            .connection
-            .prepare_cached(&sql)?
-            .query_map(params![kind, now], routine)?
-            .collect::<rusqlite::Result<_>>()?)
-    }
     fn get(&self, id: &str) -> Result<Option<Routine>> {
         Ok(self
             .connection

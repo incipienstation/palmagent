@@ -28,12 +28,14 @@ pub enum Message {
 
 #[derive(Clone)]
 pub struct Client {
+    pub completions: tokio::sync::watch::Sender<()>,
     sender: mpsc::Sender<Message>,
     measurements: Measurements,
 }
 impl Client {
     pub fn new(sender: mpsc::Sender<Message>, measurements: Measurements) -> Self {
         Self {
+            completions: tokio::sync::watch::channel(()).0,
             sender,
             measurements,
         }
@@ -109,13 +111,14 @@ pub fn router(client: Client) -> Router {
         .route("/v1/routines/{id}/runs", get(|State(client): State<Client>, Path(id): Path<String>| async move { client.request(Action::Runs(id)).await.map(Json) }))
         .route("/v1/routines/{id}/run", post(|State(client): State<Client>, Path(id): Path<String>| async move { client.request(Action::Run(id)).await.map(Json) }))
         .route("/v1/routines/{id}/stop", post(|State(client): State<Client>, Path(id): Path<String>| async move {
+            let mut completions=client.completions.subscribe();
             client.request(Action::Stop(id.clone())).await?;
             let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
             loop {
                 let state = client.request(Action::Pending(id.clone())).await?;
                 if state["pending"] == false { return Ok::<_, Error>(Json(json!({"routine":state["routine"]}))); }
-                if tokio::time::Instant::now() >= deadline { return Err(Error::busy()); }
-                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                tokio::time::timeout_at(deadline, completions.changed()).await
+                    .map_err(|_| Error::busy())?.map_err(|_| Error::busy())?;
                 client.request(Action::Stop(id.clone())).await?;
             }
         }))

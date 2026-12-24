@@ -1,7 +1,6 @@
 package owner
 
-// The display renderer runs synchronously on the other end of the private
-// pipe. Returning an incomplete projection aborts the entire command.
+// Render before commit on the same connection as raw events and provider state.
 func (o *Owner) appendEvents(id string, batch object) any {
 	require(o.scalar("SELECT version FROM conversation_projection_version") == int64(7), "Incompatible conversation projection")
 	previous := o.scalar("SELECT last_raw_seq FROM tasks WHERE id=?", id)
@@ -36,10 +35,8 @@ func (o *Owner) appendEvents(id string, batch object) any {
 		compact := o.scalar("SELECT payload_json FROM event_compact_payloads WHERE event_id=?", row)
 		assigned = append(assigned, object{"id": row, "seq": cursor, "compact": compact})
 	}
-	check(o.send(object{"project": assigned}))
-	response, err := o.input.ReadString('\n')
-	check(err)
-	o.project(id, cursor, decode(response))
+	o.render(id, cursor, batch, assigned)
+	o.metadata(id, obj(batch["metadata"]))
 	o.update("UPDATE tasks SET last_raw_seq=coalesce(?,last_raw_seq),last_activity_at=? WHERE id=?", raw, now, id)
 	o.pending[len(o.pending)-1][id] = cursor
 	for _, row := range assigned {
@@ -61,22 +58,7 @@ func (o *Owner) importSession(id string, session object) {
 	o.update("UPDATE tasks SET session_control=? WHERE id=?", session["control"], id)
 }
 
-func (o *Owner) project(id string, cursor int64, p object) {
-	require(p["failed"] != true && num(p["cursor"]) == cursor && num(p["start"]) > 0 && num(p["start"]) <= cursor, "Projection does not cover the event batch")
-	require(list(p["changes"]) != nil && p["log"] != nil && p["activity"] != nil, "Incomplete projection")
-	for _, v := range list(p["changes"]) {
-		m := obj(v)
-		key, end := num(m["key"]), num(m["end"])
-		require(key > 0 && key <= end && end <= cursor && num(m["revision"]) <= cursor && (m["body"] == nil) == (m["wire"] == nil), "Invalid conversation row in projection")
-		o.exec(`INSERT INTO conversation_rows(task_id,seq,block_start,end_seq,revision,body_json,wire_json)
-    VALUES (?,?,?,?,?,?,?) ON CONFLICT(task_id,seq) DO UPDATE SET block_start=excluded.block_start,
-    end_seq=excluded.end_seq,revision=excluded.revision,body_json=excluded.body_json,wire_json=excluded.wire_json`,
-			id, key, m["start"], end, m["revision"], m["body"], m["wire"])
-	}
-	o.exec(`INSERT INTO conversation_state(task_id,cursor,block_start,log_json,activity) VALUES(?,?,?,?,?)
- ON CONFLICT(task_id) DO UPDATE SET cursor=excluded.cursor,block_start=excluded.block_start,log_json=excluded.log_json,activity=excluded.activity`,
-		id, cursor, p["start"], p["log"], p["activity"])
-	o.exec("DELETE FROM conversation_dirty WHERE task_id=?", id)
+func (o *Owner) metadata(id string, p object) {
 	if pr := obj(p["prs"]); pr != nil {
 		o.exec("INSERT INTO task_pr_evidence VALUES (?,?) ON CONFLICT(task_id) DO UPDATE SET state_json=excluded.state_json", id, pr["evidence"])
 		o.update("UPDATE tasks SET pr_urls=?,pr_url=?,updated_at=coalesce(?,updated_at) WHERE id=?", pr["body"], pr["first"], pr["updatedAt"], id)

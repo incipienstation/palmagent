@@ -46,6 +46,26 @@ export class AuthService implements AuthUseCases {
   sessionValid(token: string | undefined): boolean {
     return this.checkSession(token);
   }
+  observeSession(token: string | undefined, invalidate: () => void) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let closed = false;
+    const check = () => {
+      if (closed) return;
+      clearTimeout(timer);
+      try {
+        const session = token && this.db.getSession(token);
+        const remaining = session && Math.min(session.expiresAt, session.createdAt + this.settings.sessionTtlMs) - Date.now();
+        if (remaining && remaining > 0) {
+          timer = setTimeout(check, Math.min(remaining, 2_147_483_647));
+          return;
+        }
+      } catch { /* Fail closed if the session cannot be read. */ }
+      invalidate();
+    };
+    const stop = this.db.observeSessions?.(check);
+    queueMicrotask(check);
+    return () => { closed = true; clearTimeout(timer); stop?.(); };
+  }
   private checkSession(token: string | undefined, deviceLabel?: string): boolean {
     if (!token) return false;
     if (this.db.checkSession) return this.db.checkSession(token, this.settings.sessionTtlMs, deviceLabel);

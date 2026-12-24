@@ -1,22 +1,22 @@
 # Follow committed project Task events
 
-The optional Rust reader serves one local installation over a private Unix socket.
+The optional Go reader serves one local installation over a private Unix socket.
 The Go client prints one JSON line per event with its sequence, kind, timestamp and
 payload byte count. Use this for local inspection and timing. The default server and installation
 package start and run independently of the optional reader and clients.
 
 ## Build and run
 
-Use Linux, the repository Rust toolchain, a proto3-capable `protoc` and Go 1.26 or later.
+Use Linux and Go 1.26 or later.
 From the repository root, run the following commands. Set `DATABASE` to the absolute
 path of the project database and `TASK_ID` to the project Task to observe. Use the
 installation owner account and a fresh private directory.
 
 ```sh
-cargo build --locked -p palmagent-runtime --features task-stream
+mkdir -p target/debug
 (cd apps/task-watch && go build -mod=readonly -o ../../target/debug/task-watch .)
 socket_dir=$(mktemp -d)
-target/debug/palmagent-runtime task-stream "$DATABASE" "$socket_dir" &
+target/debug/task-watch task-stream "$DATABASE" "$socket_dir" &
 reader=$!
 ```
 
@@ -59,11 +59,12 @@ PALMAGENT_GO_API="$PWD/target/debug/palmagent-api" DISPATCHER_DB="$DATABASE" pnp
 
 The coordinator creates a private directory, passes the runtime lease, and
 starts the worker. No extra reader process or gRPC socket is needed. On a
-project transcript stream, the worker sends an initial head, then an advance
+project transcript stream, the gateway forwards the initial snapshot, then an advance
 after each outer commit, coalescing bursts within 25 ms. A subscriber holds
-one pending sequence. The stream is idle between commits. Browser keepalives
-and authorization checks remain separate. The gateway fetches a fresh snapshot
-after readiness and serves changes through the existing authenticated routes.
+one pending sequence. The stream is idle between commits. The Go listener checks the session at delivery and expiry.
+It watches database changes to catch revocation by a separate administrator.
+The gateway registers for commits before rereading the head to cover the interval
+between the route snapshot and the subscription. Reconnect through the same authenticated routes.
 
 A broken stream closes the connection. Reconnect using the same Task ID and
 resume from the last applied sequence. To revert a source checkout, stop the
@@ -80,25 +81,26 @@ export PALMAGENT_TEST_TASK_API="$PWD/target/debug/palmagent-api"
 
 The optional raw gRPC reader admits eight diagnostic subscriptions in total. Each has a single-slot channel. Only the raw replay method reads payloads, at
 most 128 events or 256 KiB of kind and payload per page, allowing one larger event
-up to 3 MiB. Larger events fail explicitly. Idle followers check for commits every
-25 ms. They release their read transactions before waiting for new rows or network
-capacity. This diagnostic loop is independent of browser history delivery.
+up to 3 MiB. Larger events fail explicitly. Followers register Linux file notifications before the first snapshot.
+Changes to the database or journal trigger a fresh read after a short coalescing delay.
+File activity alone never advances the cursor. A lost watch ends the subscription.
+Readers release their transactions before waiting for file or network activity.
+Browser delivery uses the writer's commit notifications directly.
 
 ```sh
-python3 apps/task-watch/tests/contract.py target/debug/palmagent-runtime target/debug/task-watch
+python3 apps/task-watch/tests/contract.py target/debug/task-watch target/debug/task-watch
 (cd apps/task-watch && go test -bench Replay -benchmem -count=3)
 ```
 
 The benchmark compares warmed Go endpoints on Unix sockets. Each iteration replays
 4,096 synthetic events in pages of 128. Both transports preserve opaque payload bytes,
 so the HTTP baseline uses JSON's base64 byte encoding. This isolates transport and
-codec costs. It excludes SQLite, the Rust reader, live arrival timing and UI rendering.
+codec costs. It excludes SQLite, the diagnostic reader, live arrival timing and UI rendering.
 
 ## Contract changes
 
 Edit [events.proto](../../packages/protocol/palmagent/tasks/v1/events.proto).
-Keep field numbers stable and reserve retired numbers. Rust generates its server
-during the optional build. Regenerate the checked-in Go bindings from the repository
+Keep field numbers stable and reserve retired numbers. Regenerate the checked-in Go bindings from the repository
 root with the versions recorded in the generated headers.
 
 ```sh

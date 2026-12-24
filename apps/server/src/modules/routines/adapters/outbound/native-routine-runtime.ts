@@ -1,10 +1,12 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { createConnection } from "node:net";
+import { createInterface } from "node:readline";
+import { readFileSync, watch } from "node:fs";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 import type { CreateRoutineRequest, Routine, RoutineRun, UpdateRoutineRequest } from "@palmagent/shared";
 import { DaemonStatusSchema, DaemonHostStateSchema } from "@palmagent/shared/daemon";
 import { ApplicationError } from "../../../../kernel/errors.js";
-import { applicationRequest } from "../../../../platform/ipc/application-runtime.js";
+import { applicationDirectory, applicationRequest, applicationSocket, privateSocket } from "../../../../platform/ipc/application-runtime.js";
 import { daemonRequest } from "../../../../platform/process/daemon-client.js";
 import type { AgentDispatch, DispatchSettlement, RoutineAdmission, RoutineRuntime } from "../../application/ports/outbound/routine-runtime.js";
 
@@ -22,14 +24,21 @@ export class NativeRoutineRuntime implements RoutineRuntime {
     if (status.applicationRuntime !== 1) throw new Error("The daemon must be updated before starting this application runtime");
     const state = DaemonHostStateSchema.parse(await daemonRequest(this.dataDir, { action: "start-application", release }));
     if (!state.alive || !["ready", "pending"].includes(state.lifecycle?.readiness ?? "")) throw new Error("Application startup was not confirmed");
-    const deadline = Date.now() + 55_000;
-    for (;;) {
-      try { return await this.status(); }
-      catch (error) {
-        if (Date.now() >= deadline) throw error;
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-    }
+    // A pending owner binds and secures its socket before serving requests.
+    // Watch first so readiness cannot race the initial status request.
+    return new Promise<Awaited<ReturnType<NativeRoutineRuntime["status"]>>>((resolve, reject) => {
+      const watcher = watch(applicationDirectory(this.dataDir), (_, file) => {
+        if (!file || file === "application.sock") check();
+      });
+      let failure: unknown = new Error("Application startup timed out");
+      const finish = () => { clearTimeout(deadline); watcher.close(); };
+      const deadline = setTimeout(() => { finish(); reject(failure); }, 55_000);
+      watcher.once("error", error => { finish(); reject(error); });
+      const check = () => {
+        void this.status().then(status => { finish(); resolve(status); }, error => { failure = error; });
+      };
+      check();
+    });
   }
   private async call<T>(path: string, method = "GET", input?: unknown): Promise<T> {
     let result: Awaited<ReturnType<typeof applicationRequest>>;
@@ -48,6 +57,19 @@ export class NativeRoutineRuntime implements RoutineRuntime {
       throw new ApplicationError("service_unavailable", "Application runtime identity changed");
     }
     return status;
+  }
+  async *changes(signal: AbortSignal) {
+    const directory = dirname(applicationSocket(this.dataDir));
+    const path = privateSocket(directory, join(directory, "scheduler.sock"));
+    const socket = createConnection({ path, signal });
+    const lines = createInterface({ input: socket });
+    const notification = Status.pick({ instance: true, revision: true, activeScripts: true }).extend({ agent: z.boolean() });
+    try {
+      for await (const line of lines) yield notification.parse(JSON.parse(line));
+    } finally {
+      lines.close();
+      socket.destroy();
+    }
   }
   private path(id: string) { return `/v1/routines/${encodeURIComponent(id)}`; }
   async list() { return (await this.call<{ routines: Routine[] }>("/v1/routines")).routines; }

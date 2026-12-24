@@ -42,7 +42,9 @@ func parseQueueJSON(raw string) object {
 	return decode(b.String())
 }
 func queueJSON(m object) string {
-	text := encode(m)
+	return restoreUnits(encode(m))
+}
+func restoreUnits(text string) string {
 	var b strings.Builder
 	for {
 		left, tail, found := strings.Cut(text, marker)
