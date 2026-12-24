@@ -1,9 +1,10 @@
 # 0019. Serve project Task history cursors through an optional Go API
 
 - Date: 2026-12-24
-- Status: Proposed
-- Implementation: Partial
-- Review question: Should the optional Go API supply transcript invalidations for project Tasks behind the existing session gateway?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1157](https://github.com/incipienstation/palmagent/pull/1157) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/c93f7ab5863c1a155849d116b36a80e756bbc8bb)
+- Implementation review: [The gateway opens the configured history subscription only for project Task transcript streams and rejects failed handshakes.](https://github.com/incipienstation/palmagent/blob/c93f7ab5863c1a155849d116b36a80e756bbc8bb/apps/server/src/modules/tasks/adapters/inbound/stream.ts#L23-L36)
 
 ## Question and constraints
 
@@ -40,7 +41,7 @@ No other stream or database write changes ownership.
 
 ## Follow-up
 
-Review the merged route and process contract before recording adoption. Default
+Adoption covers the opt-in project Task transcript path. Default
 enablement, process supervision, packaging and moving other API routes require
 separate decisions. Measure idle CPU, concurrent readers and delivery latency
 before expanding the scope. Unset the directory and restart the gateway to roll back.
