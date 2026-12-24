@@ -2,7 +2,6 @@ import { Description, DescriptionList } from "@/design-system/patterns/Descripti
 import { OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
 import { ConversationBody, ConversationScreen } from "@/design-system/screens/Workspace";
 import { PinkyChatActions } from "./PinkyChatActions";
-import { PinkyQuickReply } from "./PinkyQuickReply";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyActivityTitle, useActivityControls } from "./PinkyActivity";
 import { PinkyRoomHeader, PinkyRoomMenu } from "./PinkyRoom";
@@ -179,17 +178,6 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   }
   useBackLayer(!!activeReply && !busy, () => setReply(null));
   const heading = inPinky ? "Pinky" : creating ? "New task" : task ? taskTitle(task) : "Conversation";
-  const canResearch = creating ? !newChat.composer.busy && !newChat.composer.value.trim() : !busy && !edit && !compose.trim() && !!composeMode;
-  function researchProject(title: string) {
-    setCompose(ko ? `“${title}” 프로젝트에 도움이 될 만한 최근 동향을 조사해 줘. 출처를 알려주고 시도할 만한 작은 실험 하나를 제안해 줘.`
-      : `Find a recent development that could help “${title}”. Cite the source and suggest one small experiment I can try.`);
-    focusComposer();
-  }
-  function research() {
-    const request = ko ? "내 프로젝트들을 살펴보고 그중 한 곳에 적용할 만한 최근 동향을 조사해 줘. 출처를 알려주고 현재 작업에 맞는 작은 실험 하나를 제안해 줘." : "Look across my projects and research a recent development relevant to one of them. Cite the source and suggest one small experiment grounded in our current work.";
-    if (creating) newChat.composer.onChange(request); else setCompose(request);
-    document.getElementById(creating ? newChat.composer.id : `task-compose-${taskId}`)?.focus();
-  }
   const showingFirstMessage = !!newChat.preview && !history.earlier.hasMore && !log.some(item => item.kind === "status" && (item.event.payload as { subtype?: string })?.subtype === "dispatch");
   const delivery: DeliveryControls = creating ? newChat.delivery : {
     messages: [...(showingFirstMessage ? newChat.delivery.messages : []), ...pendingDeliveries],
@@ -290,14 +278,10 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           </div>)}>
         <PinkyChatActions.Provider value={inPinky ? { decisions, thread: task, projects: pinkyProjects,
           choose, conversation, openReplies: !busy && !edit ? openReplies : undefined,
-          reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? selectReply : undefined,
-          researchProject: !activeReply && canResearch ? researchProject : undefined,
-          research: !activeReply && canResearch ? research : undefined } : undefined}><EventLog indexSlot={indexSlot} taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
+          reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? selectReply : undefined } : undefined}><EventLog indexSlot={indexSlot} taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
           approval={awaiting && !localOwner ? { request: task?.pendingApproval, busy: busy || (task?.sessionControl?.owner === "shared" && task.sessionControl.connection !== "connected"), action: activity.kind, onDecision: approve } : undefined}
-          empty={creating ? <ConversationWelcome title={inPinky ? (ko ? "무엇을 도와드릴까요?" : "What’s on your mind?") : "What should we work on?"}>
-            {inPinky && <PinkyQuickReply messageId="pinky-note:welcome" />}
-          </ConversationWelcome> : undefined}
+          empty={creating ? <ConversationWelcome title={inPinky ? (ko ? "무엇을 도와드릴까요?" : "What’s on your mind?") : "What should we work on?"} /> : undefined}
           initialTask={showingFirstMessage ? undefined : task}
           delivery={{ ...delivery, waitingForConnection: !!messageRetry, pendingHint: messageRetry ? undefined : delivery.pendingHint }} /></PinkyChatActions.Provider>
 

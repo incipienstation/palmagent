@@ -110,6 +110,11 @@ function ReminderEditor({ task, subject, close }: { task: TaskState; subject: Su
   </FormOverlay>;
 }
 
+export function PinkyReminderMenuItem({ onClick }: { onClick(): void }) {
+  const t = labels[usePinkyLanguage()];
+  return <Button variant="ghost" size="navigation" onClick={onClick}><Bell />{t.remindMe}</Button>;
+}
+
 export function PinkyMessageReminder({ task, target, iconOnly = false }: {
   task: TaskState; target: PinkyReplyTarget; iconOnly?: boolean;
 }) {
@@ -120,12 +125,18 @@ export function PinkyMessageReminder({ task, target, iconOnly = false }: {
     <Button ref={trigger} variant="ghost" size={iconOnly ? "icon" : "sm"} className="text-muted-foreground" aria-label={t.remindMe} title={t.remindMe} onClick={() => setOpen(true)}>
       <Bell aria-hidden />{!iconOnly && t.remindMe}
     </Button>
-    {open && <Sheet open onOpenChange={setOpen}>
-      <SheetContent returnFocus={trigger}>
-        <ReminderEditor task={task} subject={{ replyTo: target }} close={() => setOpen(false)} />
-      </SheetContent>
-    </Sheet>}
+    {open && <PinkyMessageReminderSheet task={task} target={target} trigger={trigger} close={() => setOpen(false)} />}
   </>;
+}
+
+export function PinkyMessageReminderSheet({ task, target, trigger, close }: {
+  task: TaskState; target: PinkyReplyTarget; trigger: RefObject<HTMLButtonElement | null>; close(): void;
+}) {
+  return <Sheet open onOpenChange={open => { if (!open) close(); }}>
+    <SheetContent returnFocus={trigger}>
+      <ReminderEditor task={task} subject={{ replyTo: target }} close={close} />
+    </SheetContent>
+  </Sheet>;
 }
 
 export function PinkyReminder({ task, open, onOpenChange, trigger }: {

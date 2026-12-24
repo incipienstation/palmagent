@@ -2090,6 +2090,8 @@ test("Pinky Brain groups outstanding decisions into bounded check-ins and rememb
     projects.push(waiting("a", "awaiting_approval", 4), waiting("b", "awaiting_input", 3),
       waiting("c", "awaiting_input", 2), waiting("d", "awaiting_approval", 1));
     projects[1].pendingApproval = { requestId: "initial", tool: "tool" };
+    projects[2].title = undefined;
+    projects[2].prompt = "Do not use this prompt as the link label";
     await first.memory.tick(now, select);
     await first.memory.tick(now + 1, select);
     const notes = messages(first.service);
@@ -2098,6 +2100,8 @@ test("Pinky Brain groups outstanding decisions into bounded check-ins and rememb
     assert.match(notes[2], /^함께 확인할까요/);
     assert.match(notes[2], /승인 필요/);
     assert.match(notes[2], /답변 필요/);
+    assert.ok(notes[2].includes("[작업 열기](/#/task/b)"));
+    assert.ok(!notes[2].includes(projects[2].prompt));
     first.memory.configure({ type: "disable" });
   } finally { await first.resources.close(); }
   const reopened = await open();
@@ -2256,7 +2260,8 @@ test("Pinky activation enables grounded reviews, durable rechecks and cancellati
   const home = service.openPinkyHome({ agent: "claude" });
   const now = home.lastActivityAt + 3_600_001;
   const project: TaskState = { ...home, origin: undefined, taskId: "sample", repoId: "repo", title: "Calendar tests" };
-  t.mock.method(f.service, "pinkyProjects", () => [project]);
+  const projects = [project];
+  t.mock.method(f.service, "pinkyProjects", () => projects);
   t.mock.method(f.service, "listRepos", () => [{ id: "repo", name: "Planner", path: f.dir, defaultBaseRef: "", createdAt: 0, vcs: "none" as const }]);
   const jobs = new PinkyJobs(join(f.dir, "pinky", "jobs.sqlite"));
   const quote = "Date tests use UTC.";
@@ -2291,11 +2296,12 @@ test("Pinky activation enables grounded reviews, durable rechecks and cancellati
   assert.deepEqual(profiles, ["codex/project_insight"]);
   assert.equal(memory.read().notes[0].text, quote);
   assert.equal(push.mock.calls.length, 1);
-  assert.match((await pinkyAnswers(service, home.taskId)).at(-1)!.text, /midnight boundaries.*\/task\/sample/s);
+  assert.equal((await pinkyAnswers(service, home.taskId)).at(-1)!.text, "Check midnight boundaries.\n\n[Calendar tests](/#/task/sample)");
   const hour = 3_600_000;
   await memory.tick(now + hour, select);
   assert.equal(profiles.length, 1, "unchanged inputs stay quiet");
-  project.lastActivityAt = now + hour;
+  const other = { ...project, taskId: "other", title: "Other project", lastActivityAt: now + hour };
+  projects.push(other);
   const until = now + 4 * hour;
   await memory.tick(now + hour, () => ({ async think() {
     return { type: "wait", until, reason: "Verify midnight" };
@@ -2319,9 +2325,19 @@ test("Pinky activation enables grounded reviews, durable rechecks and cancellati
     assert.match(reasons[0], /Verify midnight/);
     await reopened.memory.tick(until + hour, select);
     assert.equal(profiles.length, 1, "a silent recheck is consumed once across updates");
-    project.lastActivityAt = until + hour;
+    // An unrelated change reorders the snapshot. Prior suggestions must still refer to the same task.
+    other.lastActivityAt = until + hour;
+    let previous: unknown;
+    await reopened.memory.tick(until + hour, () => ({ async think({ event }) {
+      if (event.type === "wakeup") previous = JSON.parse(event.reason.split("\n").at(-1)!).previousSuggestions;
+      return { type: "tool_call", name: "project_insight", args: { project: 1, message: "Check midnight boundaries." } };
+    } }));
+    assert.deepEqual(previous, [{ at: now, projects: [1], message: "Check midnight boundaries." }]);
+    assert.equal(push.mock.calls.length, 1, "repeating an unchanged suggestion never pushes twice");
+    assert.equal((await pinkyAnswers(reopened.service, home.taskId)).filter(note => note.text.includes("midnight boundaries")).length, 1);
+    project.lastActivityAt = until + 2 * hour;
     let recalled: readonly string[] | undefined;
-    await reopened.memory.tick(until + hour, () => ({ async think(context, signal) {
+    await reopened.memory.tick(until + 2 * hour, () => ({ async think(context, signal) {
       recalled = context.memory;
       reopened.memory.configure({ type: "disable" });
       assert.equal(signal.aborted, true);

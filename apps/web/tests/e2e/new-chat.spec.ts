@@ -203,11 +203,15 @@ test.describe("Pinky with a mouse", () => {
     await page.goto("/#/pinky/" + home.taskId);
     await expect.poll(() => page.evaluate(id => (window as unknown as Harness).hasScopedStream(id), home.taskId)).toBe(true);
     await send(page, home.taskId, { type: "tasks", tasks: [home], historyThrough: 0 });
-    const text = "Ready for review";
+    const text = "The draft covers the rollout, but the rollback steps still need a reviewer.";
     await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", kind: "assistant_text",
-      ts: Date.now(), payload: { text, phase: "final" } } }, 1);
+      ts: Date.now(), payload: { text: text + "\n\n[Draft release notes](/#/task/t-idle-scratch)", phase: "final",
+        messageId: "pinky-note:insight:example:t-idle-scratch" } } }, 1);
     const menu = page.getByRole("button", { name: "Message actions: " + text });
     await expect(menu).toHaveCSS("opacity", "0");
+    await expect(page.getByRole("link", { name: "Draft release notes", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Research this project|Remind me)$/ })).toHaveCount(0);
+    await captureForReview(page, "pinky-suggestion-desktop.png");
     const bubble = page.getByText(text, { exact: true });
     await bubble.hover();
     await expect(menu).toHaveCSS("opacity", "1");
@@ -411,18 +415,14 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   await expect(page.getByRole("combobox", { name: "Space", exact: true })).toHaveCount(0);
   await expect(page.getByText("What would you like to pick up today?", { exact: true })).toBeVisible();
   await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: sentAt + 1000, kind: "assistant_text",
-    payload: { text: "“Draft release notes” has been quiet for a week. Would you like to pick it up again?\n\n[Open task](/#/task/t-idle-scratch)", phase: "final", messageId: "pinky-note:insight:example:t-idle-scratch" } } }, 2);
+    payload: { text: "“Draft release notes” has been quiet for a week. Would you like to pick it up again?\n\n[Open task](/#/task/t-idle-scratch)", phase: "final", messageId: "pinky-note:quiet:t-idle-scratch" } } }, 2);
   await expect(page.getByText(/has been quiet for a week/)).toBeVisible();
   await captureForReview(page, "pinky-main-chat.png");
   const field = page.getByLabel("Message", { exact: true });
-  await page.getByRole("button", { name: "Research an idea" }).click();
-  await expect(field).toHaveValue(/Cite the source/);
+  await expect(page.getByRole("button", { name: /^(Research an idea|Research this project|Remind me)$/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Configure task settings" })).toHaveCount(0);
-  await field.fill("");
-  await page.getByRole("button", { name: "Research this project" }).click();
-  await expect(field).toHaveValue(/Draft release notes.*Cite the source/);
-  await expect(field).not.toHaveValue(/t-idle-scratch/);
-  const draft = await field.inputValue();
+  const draft = "Find one small experiment for the next release.";
+  await field.fill(draft);
   const replyPanel = page.getByRole("region", { name: "Replying to message" });
   await expect(replyPanel).toHaveCount(0);
 
@@ -442,6 +442,14 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   await expect(replyPanel).toHaveCount(0);
   await expect(actions).toBeInViewport({ ratio: 1 });
   await captureForReview(page, "pinky-message-actions.png");
+  await actions.getByRole("button", { name: "Remind me" }).tap();
+  const reminder = page.getByRole("dialog", { name: "Message reminder" });
+  await expect(reminder).toContainText("Draft release notes");
+  await page.keyboard.press("Escape");
+  await expect(reminder).toHaveCount(0);
+  await expect(field).toHaveValue(draft);
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Enter");
   await actions.getByRole("button", { name: "Reply", exact: true }).tap();
   await expect(replyPanel).toContainText("Draft release notes");
   await expect(field).toBeFocused();

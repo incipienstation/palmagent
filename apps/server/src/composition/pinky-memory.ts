@@ -59,6 +59,8 @@ export function createPinkyMemory(directory: string, service: TaskService, sourc
     if (!projects.length || (!due && settings.digest === digest) || !book.claim(settings.revision, now)) return;
     const input = {
       language: profile.language, history, projects: entries,
+      // Read only after claiming the review. Pinky's own messages must never invalidate the digest.
+      previousSuggestions: service.pinkyPreviousSuggestions(profile.room, projects),
       outcomes: jobs.map(job => job.summary!.slice(0, 1600)),
       followUp: due ? assistant.reason ?? undefined : undefined,
     };
@@ -77,7 +79,10 @@ export function createPinkyMemory(directory: string, service: TaskService, sourc
             replace: finding.replace, note: { kind: "knowledge", space: entries[project].space,
               topic: finding.topic, text: finding.quote } });
         }
-        if (message) service.deliverPinkyInsight(profile.room, due ? hash([digest, assistant.wake_at]) : digest,
+        const duplicate = message && input.previousSuggestions.some(previous =>
+          previous.message === message && previous.projects.length === indexes.length &&
+          indexes.every(i => previous.projects.includes(i) && !projects[i].decision && entries[i].updated <= previous.at));
+        if (message && !duplicate) service.deliverPinkyInsight(profile.room, due ? hash([digest, assistant.wake_at]) : digest,
           indexes.map(i => projects[i]), message, now);
       }
       book.reviewed(digest, now, result.type === "wait" ? { until: result.until, reason: result.reason.slice(0, 300) } : undefined);

@@ -2,8 +2,7 @@ import { Pending } from "@/components/ui/spinner";
 import { AssistantMessage, UserBubble } from "./ChatMessage";
 export { UserBubble } from "./ChatMessage";
 import { PinkyChatActions } from "./PinkyChatActions";
-import { PinkyClarification } from "./PinkyDecision";
-import { PinkyQuickReply } from "./PinkyQuickReply";
+import { PinkyClarification, PinkyDecision } from "./PinkyDecision";
 import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyWorking } from "./PinkyWorking";
@@ -267,9 +266,11 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
       width={img.width} height={img.height} onLoad={onImageLoad} /><figcaption className="mt-1 text-xs text-muted-foreground">Session output</figcaption></figure>;
   }
   if (item.kind === "assistant_text") {
-    return <PinkyMessage target={target} text={item.text} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
+    const decisionId = item.messageId?.startsWith("pinky-note:decision:") ? item.messageId.slice("pinky-note:decision:".length) : undefined;
+    return <PinkyMessage target={target} messageId={item.messageId} text={item.text} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
       {target && item.pinkyOptions && <PinkyClarification target={target} />}
-      {item.messageId?.startsWith("pinky-note:") && <PinkyQuickReply messageId={item.messageId} target={target} />}
+      {decisionId && pinky?.decisions && <PinkyDecision key={decisionId} controls={pinky.decisions} prompt={pinky.decisions.find(decisionId)}
+        choice={pinky.conversation?.choices.get(decisionId)} reply={target && pinky.reply ? () => pinky.reply?.(target) : undefined} />}
     </AssistantMessage></ImageMessageContext.Provider></PinkyMessage>;
   }
 

@@ -1,7 +1,10 @@
 import { createPortal } from "react-dom";
 import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Copy, CornerDownRight, Ellipsis, Reply, TextSelect } from "lucide-react";
-import type { PinkyReplyTarget } from "@palmagent/shared";
+import { Archive, Copy, CornerDownRight, Ellipsis, Reply, TextSelect } from "lucide-react";
+import { isClosedTaskStatus, taskTitle, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
+import { mutateTask, useTaskMutations } from "../task-mutations";
+import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
+import { PinkyMessageReminderSheet, PinkyReminderMenuItem } from "./PinkyReminder";
 import { useLongPress } from "../hooks/useLongPress";
 import { useSwipeToReply } from "../hooks/useSwipeToReply";
 import { usePinkyLanguage } from "../pinky-language";
@@ -206,14 +209,33 @@ function MessageSlot({ slot, actions, open, pressY, children }: {
   </div>;
 }
 
-function PinkyBubble({ target, text, self, children }: {
-  target: PinkyReplyTarget; text?: string; self?: boolean; children: ReactNode;
+function archiveCandidate(messageId?: string, projects?: TaskState[]) {
+  const id = messageId && /^pinky-note:(?:merged|insight:[^:]+):(.+)$/.exec(messageId)?.[1];
+  const task = id ? projects?.find(project => project.taskId === id) : undefined;
+  return task && !task.origin && task.status === "idle" && !task.pinnedAt && task.prs?.length &&
+    task.prs.every(pr => pr.status === "merged") ? task : undefined;
+}
+
+function PinkyArchiveDialog({ task, trigger, close }: {
+  task: TaskState; trigger: RefObject<HTMLButtonElement | null>; close(): void;
+}) {
+  const pending = useTaskMutations().get(task.taskId)?.pending;
+  return <ArchiveTaskDialog subject={taskTitle(task)} triggerRef={trigger} disabled={!!pending} onClose={close}
+    onArchive={() => { close(); void mutateTask(task.taskId, { hidden: true }); }} />;
+}
+
+type MessagePanel = "select" | "reminder" | "archive";
+
+function PinkyBubble({ target, messageId, text, self, children }: {
+  target: PinkyReplyTarget; messageId?: string; text?: string; self?: boolean; children: ReactNode;
 }) {
   const chat = useContext(PinkyChatActions);
   const ko = usePinkyLanguage() === "ko";
   const [menu, setMenu] = useState<"hold" | "trigger" | null>(null);
   const open = !!menu && !!chat?.reply;
-  const [selecting, setSelecting] = useState(false);
+  const [panel, setPanel] = useState<MessagePanel | null>(null);
+  const archive = open || panel === "archive" ? archiveCandidate(messageId, chat?.projects) : undefined;
+  const thread = chat?.thread && !isClosedTaskStatus(chat.thread.status) ? chat.thread : undefined;
   const slot = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const transferFocus = useRef(false);
@@ -221,7 +243,7 @@ function PinkyBubble({ target, text, self, children }: {
   const pressY = useRef<number>(undefined);
   const suppressRelease = useRef(false);
   const press = useLongPress(() => { suppressRelease.current = true; setMenu("hold"); }, undefined, !chat?.reply);
-  const swipe = useSwipeToReply(target.key, chat?.reply && !open && !selecting ? () => chat.reply?.(target) : undefined);
+  const swipe = useSwipeToReply(target.key, chat?.reply && !open && !panel ? () => chat.reply?.(target) : undefined);
   const { feedback } = swipe;
   // Anchor to the destination so the menu never flips sides mid-slide.
   const actions = useRef<HTMLDivElement>(null);
@@ -232,6 +254,15 @@ function PinkyBubble({ target, text, self, children }: {
     },
   });
   useLayoutEffect(() => { if (!chat?.reply) setMenu(null); }, [!!chat?.reply]);
+  useLayoutEffect(() => {
+    if ((panel === "archive" && !archive) || (panel === "reminder" && !thread)) setPanel(null);
+  }, [panel, !!archive, !!thread]);
+  function show(panel: MessagePanel) {
+    transferFocus.current = true;
+    setMenu(null);
+    setPanel(panel);
+  }
+  const close = () => setPanel(null);
   async function copy() {
     setMenu(null);
     if (!text) return;
@@ -296,16 +327,18 @@ function PinkyBubble({ target, text, self, children }: {
         setMenu(null);
         chat?.reply?.(target);
       }}><Reply />{ko ? "답장" : "Reply"}</Button>
+      {thread && <PinkyReminderMenuItem onClick={() => show("reminder")} />}
+      {archive && <Button variant="ghost" size="navigation" onClick={() => show("archive")}>
+        <Archive />{ko ? "보관 전 검토" : "Review for archive"}
+      </Button>}
       {text && <>
         <Button variant="ghost" size="navigation" onClick={copy}><Copy />{ko ? "복사" : "Copy"}</Button>
-        <Button variant="ghost" size="navigation" onClick={() => {
-          transferFocus.current = true;
-          setMenu(null);
-          setSelecting(true);
-        }}><TextSelect />{ko ? "텍스트 선택" : "Select text"}</Button>
+        <Button variant="ghost" size="navigation" onClick={() => show("select")}><TextSelect />{ko ? "텍스트 선택" : "Select text"}</Button>
       </>}
     </PopoverContent>}
-    {selecting && <Dialog open onOpenChange={setSelecting}>
+    {panel === "reminder" && thread && <PinkyMessageReminderSheet task={thread} target={target} trigger={trigger} close={close} />}
+    {panel === "archive" && archive && <PinkyArchiveDialog task={archive} trigger={trigger} close={close} />}
+    {panel === "select" && <Dialog open onOpenChange={open => { if (!open) close(); }}>
       <DialogContent aria-describedby={undefined} returnFocus={trigger}>
         <DialogHeader><DialogTitle>{ko ? "텍스트 선택" : "Select text"}</DialogTitle></DialogHeader>
         <DialogBody><p className="whitespace-pre-wrap [overflow-wrap:anywhere] select-text">{text}</p></DialogBody>
@@ -314,8 +347,8 @@ function PinkyBubble({ target, text, self, children }: {
   </Popover>;
 }
 
-export function PinkyMessage({ self, pending, target, text, parent, children }: {
-  self?: boolean; pending?: boolean; target?: PinkyReplyTarget; text?: string; parent?: PinkyReplyTarget; children: ReactNode;
+export function PinkyMessage({ self, pending, target, messageId, text, parent, children }: {
+  self?: boolean; pending?: boolean; target?: PinkyReplyTarget; messageId?: string; text?: string; parent?: PinkyReplyTarget; children: ReactNode;
 }) {
   const chat = useContext(PinkyChatActions);
   const ko = usePinkyLanguage() === "ko";
@@ -328,7 +361,7 @@ export function PinkyMessage({ self, pending, target, text, parent, children }: 
       <Reply className="size-3 shrink-0" /><span className="truncate">{parent.text.split("\n", 1)[0]}</span>
     </button>}
     <div className={cn("group/reply flex max-w-[96%] min-w-0 items-end gap-1 @min-[30rem]/conversation:max-w-[89%]", self && "flex-row-reverse")}>
-      {target ? <PinkyBubble target={target} text={text} self={self}>{children}</PinkyBubble> :
+      {target ? <PinkyBubble target={target} messageId={messageId} text={text} self={self}>{children}</PinkyBubble> :
         <div className={bubbleStyle(self)}>{children}</div>}
       {/* Keep the same line breaks and row height before the menu is available. */}
       {!chat.insideReplies && (pending || (target && !chat.reply)) &&

@@ -13,6 +13,4 @@ export const PinkyChatActions = createContext<{
   thread?: TaskState;
   projects?: TaskState[];
   reply?: (target: PinkyReplyTarget) => void;
-  research?: () => void;
-  researchProject?: (title: string) => void;
 } | undefined>(undefined);

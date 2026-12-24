@@ -455,13 +455,16 @@ pinkySuggestionReceipts(id: string): { key: string; ts: number }[] {
     return rows.map(({ note, ts }) => ({ key: note.slice("pinky-note:".length), ts }));
   }
 
-recentPinkyNotes(id: string, suggestionsOnly = false) {
-    const rows = this.db.prepare(`SELECT seq AS key, json_extract(payload_json, '$.text') AS text, ts,
-      json_quote(json_extract(payload_json, '$.replyTo')) AS reply_json FROM events WHERE task_id=? AND kind='assistant_text' AND json_valid(payload_json)
-      AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*'
-      ${suggestionsOnly ? "AND json_extract(payload_json, '$.messageId') != 'pinky-note:welcome' AND json_extract(payload_json, '$.messageId') NOT GLOB 'pinky-note:reminder:*'" : ""}
-      ORDER BY seq DESC LIMIT ?`).all(id, suggestionsOnly ? 1 : 4) as { key: number; text: string; ts: number; reply_json: string }[];
-    return rows.reverse().map(({ reply_json, ...note }) => ({ ...note, replyTo: readPinkyReply(JSON.parse(reply_json)) }));
+  recentPinkyNotes(id: string, scope: "cooldown" | "suggestions") {
+    // Worker updates also delay a review, but only proactive messages belong in its context.
+    const filter = scope === "cooldown"
+      ? "note != 'pinky-note:welcome' AND note NOT GLOB 'pinky-note:reminder:*'"
+      : `note GLOB 'pinky-note:insight:*' OR note GLOB 'pinky-note:decisions:*'
+        OR note GLOB 'pinky-note:quiet:*' OR note GLOB 'pinky-note:merged:*' OR note GLOB 'pinky-note:awaiting_*'`;
+    return this.db.prepare(`SELECT json_extract(payload_json, '$.messageId') AS note, json_extract(payload_json, '$.text') AS text, ts
+      FROM events WHERE task_id=? AND kind='assistant_text' AND json_valid(payload_json)
+      AND json_extract(payload_json, '$.messageId') GLOB 'pinky-note:*' AND (${filter})
+      ORDER BY seq DESC LIMIT ?`).all(id, scope === "cooldown" ? 1 : 8) as { text: string; ts: number }[];
   }
 
 insertTask(t: TaskState) {
