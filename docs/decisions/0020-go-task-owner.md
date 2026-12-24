@@ -1,9 +1,11 @@
 # 0020. Publish project Task history from the Go writer
 
 - Date: 2026-12-24
-- Status: Proposed
-- Implementation: Partial
-- Review question: Should the installed coordinator use a release-matched Go worker for Task transactions and live history, retaining the browser gateway and independent script host?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1166](https://github.com/incipienstation/palmagent/pull/1166) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/f88c1a991bdfa60f14e4fd0ac30714e666f2cfa9)
+- Implementation review: [Nested commits transfer pending heads to the parent. Only a successful outer SQLite commit publishes them to the hub.](https://github.com/incipienstation/palmagent/blob/f88c1a991bdfa60f14e4fd0ac30714e666f2cfa9/apps/task-watch/internal/owner/owner.go#L193-L219)
+- Supersedes: [0019](0019-go-history-stream.md)
 
 ## Question and constraints
 
@@ -56,9 +58,9 @@ schema and lease. No second writer may take over while the worker is alive.
 
 ## Follow-up
 
-This proposal replaces the browser path in [0019](0019-go-history-stream.md).
+The installed coordinator replaces the browser path in [0019](0019-go-history-stream.md).
 The separate diagnostic contract in [0018](0018-task-event-stream.md) remains.
-Check the merged code and release packaging before recording adoption. Revisit
+Revisit
 the boundary if command latency or resource usage outweighs the savings from
 removing the history reader.
 

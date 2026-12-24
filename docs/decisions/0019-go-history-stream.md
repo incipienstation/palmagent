@@ -1,10 +1,11 @@
 # 0019. Serve project Task history cursors through an optional Go API
 
 - Date: 2026-12-24
-- Status: Accepted
+- Status: Superseded
 - Implementation: Implemented
 - Adopted via: [#1157](https://github.com/incipienstation/palmagent/pull/1157) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/c93f7ab5863c1a155849d116b36a80e756bbc8bb)
 - Implementation review: [The gateway opens the configured history subscription only for project Task transcript streams and rejects failed handshakes.](https://github.com/incipienstation/palmagent/blob/c93f7ab5863c1a155849d116b36a80e756bbc8bb/apps/server/src/modules/tasks/adapters/inbound/stream.ts#L23-L36)
+- Superseded by: [0020](0020-go-task-owner.md)
 
 ## Question and constraints
 
@@ -41,13 +42,14 @@ No other stream or database write changes ownership.
 
 ## Follow-up
 
-Adoption covers the opt-in project Task transcript path. Default
-enablement, process supervision, packaging and moving other API routes require
-separate decisions. Measure idle CPU, concurrent readers and delivery latency
-before expanding the scope. Unset the directory and restart the gateway to roll back.
+[ADR 0020](0020-go-task-owner.md) replaces the polling cursor subscription.
+Installed coordinators now start the Go writer and take their history stream
+from that process. The standalone raw diagnostic in [ADR 0018](0018-task-event-stream.md)
+remains separate. For rollback, restart the previous compatible release with
+its original configuration after the current owner has released the lease.
 
 ## References
 
 - Implementation PRs: [#1157](https://github.com/incipienstation/palmagent/pull/1157)
 - Tests: [Authenticated stream, durable catch-up and disconnect](../../apps/server/tests/integration/http.test.ts), [Raw replay isolation](../../apps/task-watch/tests/contract.py)
-- Discussion and other evidence: [Run the optional Go API](../performance/task-stream.md#optional-go-api)
+- Discussion and other evidence: [Original opt-in instructions](https://github.com/incipienstation/palmagent/blob/c93f7ab5863c1a155849d116b36a80e756bbc8bb/docs/performance/task-stream.md#optional-go-api)
