@@ -87,8 +87,8 @@ test("empty global terminals asks for a concrete Space before creation", async (
   await expect(page.getByRole("button", { name: "Open terminal", exact: true })).toBeDisabled();
   await picker.click();
   await expect(page.getByRole("option", { name: "All spaces", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("option", { name: "api · team-a/api" })).toBeVisible();
-  await page.getByRole("option", { name: "api · team-b/api" }).click();
+  await expect(page.getByRole("option", { name: "api · team-a", exact: true })).toBeVisible();
+  await page.getByRole("option", { name: "api · team-b", exact: true }).click();
   await expect(page.getByRole("button", { name: "Open terminal", exact: true })).toBeEnabled();
   await assertViewportLocked(page);
   await page.getByRole("button", { name: "Terminal actions" }).click();
