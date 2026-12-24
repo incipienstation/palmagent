@@ -1,4 +1,6 @@
 pub mod sqlite_activity;
+#[cfg(feature = "task-stream")]
+pub mod sqlite_committed_events;
 pub mod sqlite_events;
 pub mod sqlite_files;
 pub mod sqlite_lifecycle;
