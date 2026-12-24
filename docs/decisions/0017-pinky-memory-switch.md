@@ -1,9 +1,11 @@
 # 0017. Tie long-term memory to the Pinky switch
 
 - Date: 2026-12-24
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should the installation's Pinky switch govern memory even for an installation that previously paused it?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1149](https://github.com/incipienstation/palmagent/pull/1149) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/d942ea5262950663f6c6446e7a07c0bb1dee194c)
+- Implementation review: [The store derives recall from the installation switch, rejects writes while disabled and fences out older writes on reactivation.](https://github.com/incipienstation/palmagent/blob/d942ea5262950663f6c6446e7a07c0bb1dee194c/apps/server/src/modules/pinky/adapters/outbound/sqlite-memory.ts#L37-L98)
+- Supersedes: [0016](0016-pinky-proactive.md)
 
 ## Question and constraints
 
@@ -42,9 +44,10 @@ in the main chat. Deleting a note leaves its original message intact.
 
 ## Follow-up
 
-Check the upgrade path, cancellation and the old API request against the merged
-implementation before replacing the earlier policy. Keep the legacy database
-column readable for older builds on rollback.
+The [API](../../packages/shared/src/requests.ts) accepts individual forget requests.
+An older client attempting to pause memory receives a validation error. Keep the
+legacy database column readable for older builds on rollback. Those builds may
+honor a previously saved pause again.
 
 ## References
 
