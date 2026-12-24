@@ -334,5 +334,17 @@
     "node": "v24.21.0",
     "baselineSchemaSha256": "863a09cbcd1ca09d7330e495acd8cce667915d4c1406609bba8fa83f3347fa68",
     "candidateSchemaSha256": "863a09cbcd1ca09d7330e495acd8cce667915d4c1406609bba8fa83f3347fa68"
+  },
+  {
+    "version": "0.180.0",
+    "baseline": "0.179.0",
+    "source": "bb073e4280d556d3ed30f17ff57b79bf6c4b93ea",
+    "mode": "schema-contract",
+    "checkedAt": "2026-12-24T00:01:01.471Z",
+    "platform": "linux",
+    "arch": "arm64",
+    "node": "v24.21.0",
+    "baselineSchemaSha256": "863a09cbcd1ca09d7330e495acd8cce667915d4c1406609bba8fa83f3347fa68",
+    "candidateSchemaSha256": "863a09cbcd1ca09d7330e495acd8cce667915d4c1406609bba8fa83f3347fa68"
   }
 ]
