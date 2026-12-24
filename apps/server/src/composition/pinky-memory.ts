@@ -72,7 +72,7 @@ export function createPinkyMemory(directory: string, service: TaskService, sourc
         const { project, related = [], message, finding } = insight.parse(result.args);
         const indexes = [...new Set([project, ...related])];
         if (indexes.some(i => !projects[i])) return;
-        if (settings.enabled && finding && entries[project].space && input.outcomes[finding.outcome]?.includes(finding.quote)) {
+        if (finding && entries[project].space && input.outcomes[finding.outcome]?.includes(finding.quote)) {
           book.apply({ at: now, source: "worker", receipt: "worker:" + jobs[finding.outcome].id,
             replace: finding.replace, note: { kind: "knowledge", space: entries[project].space,
               topic: finding.topic, text: finding.quote } });
@@ -105,8 +105,7 @@ export function createPinkyMemory(directory: string, service: TaskService, sourc
     read: () => book.read(),
     act(input: PinkyMemoryAction) {
       active?.abort();
-      if (input.type === "memory") book.enable(input.enabled, Date.now());
-      else book.forget(input.id, Date.now());
+      book.forget(input.id, Date.now());
       return book.read();
     },
     tick(now: number, select = cliBrain) {

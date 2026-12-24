@@ -1,8 +1,11 @@
 import { Status } from "@/design-system/patterns/Feedback";
 import { useReadError } from "@/hooks/useReadError";
 import { ViewState } from "@/design-system/patterns/ViewState";
-import { useEffect, useState } from "react";
-import { ChevronDown, Send } from "lucide-react";
+import { useEffect, useState, type RefObject } from "react";
+import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
+import { preserveNewFocus } from "@/design-system/patterns/FocusReturn";
+import { SettingsAction } from "./SettingsLayout";
+import { ChevronDown, Info, ListTree, Send } from "lucide-react";
 import type { PinkyAction, QuestionAnswer, PinkyWork } from "@palmagent/shared";
 import { usePinkyActivity } from "../hooks/remote-operations";
 import { navigate } from "../router";
@@ -10,7 +13,7 @@ import { usePinkyLanguage } from "../pinky-language";
 import { useUpdateState } from "../update-state";
 import { PinkyDecision } from "./PinkyDecision";
 import { Button, IconButton } from "./ui/button";
-import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
+import { Sheet, SheetBody, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "./ui/sheet";
 import { Textarea } from "./ui/textarea";
 import { toast } from "./ui/toaster";
 
@@ -90,32 +93,48 @@ function Work({ job, controls }: { job: PinkyWork; controls: ActivityControls })
   </section>;
 }
 
-export function PinkyActivityTitle({ title, controls }: { title: string; controls: ActivityControls }) {
+export function PinkyActivityTitle({ title, controls, trigger, closed, onDetails, onRecords }: {
+  title: string; controls: ActivityControls; trigger: RefObject<HTMLButtonElement | null>; closed: boolean;
+  onDetails(): void; onRecords(): void;
+}) {
   const ko = usePinkyLanguage() === "ko";
   const { count, jobs, query } = controls;
+  const [open, setOpen] = useState(false);
   const readError = useReadError(query);
-  const name = ko ? "작업 현황" : "Activity";
+  const diagnostics = ko ? "진단" : "Diagnostics";
+  const name = closed ? diagnostics : ko ? "작업 현황" : "Activity";
   const earlier = query.data?.earlierDecisionRoom;
-  return <Sheet onOpenChange={open => { if (open) void query.refetch(); }}>
+  return <Sheet open={open} onOpenChange={value => {
+    setOpen(value);
+    if (value && !closed) void query.refetch();
+  }}>
     <SheetTrigger asChild>
-      <button type="button" title={name} aria-label={title + " · " + name + (count ? " (" + count + ")" : "")}
+      <button ref={trigger} type="button" title={name} aria-label={title + " · " + name + (count ? " (" + count + ")" : "")}
         className="flex min-h-10 min-w-0 items-center gap-1 rounded-full after:absolute after:inset-0 after:rounded-full focus-visible:control-focus">
         <span className="truncate">{title}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         {count > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{count}</span>}
       </button>
     </SheetTrigger>
-    <SheetContent aria-describedby={undefined}>
-      <SheetHeader><SheetTitle>{name}</SheetTitle></SheetHeader>
+    {/* Release the focus trap before either diagnostics sheet takes over. */}
+    {open && <SheetContent aria-describedby={undefined} onCloseAutoFocus={preserveNewFocus}>
+      <SheetHeader><SheetTitle closeLabel={ko ? "닫기" : "Close"}>{name}</SheetTitle></SheetHeader>
       <SheetBody>
-        {earlier && <Button variant="outline" className="my-2" onClick={() => navigate("/pinky/" + encodeURIComponent(earlier))}>
+        {!closed && earlier && <Button variant="outline" className="my-2" onClick={() => navigate("/pinky/" + encodeURIComponent(earlier))}>
           {ko ? "이전 요청에 답하기" : "Answer earlier request"}
         </Button>}
-        <ViewState compact hasRows={!!jobs.length || !!earlier} loaded={!!query.data} pending={query.isFetching}
+        {!closed && <ViewState compact hasRows={!!jobs.length || !!earlier} loaded={!!query.data} pending={query.isFetching}
           label={ko ? "작업 불러오는 중" : "Loading work"} error={readError && (ko ? "작업을 불러올 수 없어요." : "Couldn’t load work.")}
           retry={{ label: ko ? "다시 시도" : "Try again", busy: query.isFetching, onRetry: () => void query.refetch() }}
-          empty={<Status>{ko ? "아직 작업이 없어요." : "No work yet."}</Status>} />
-        {!!jobs.length && <div className="divide-y">{jobs.map(job => <Work key={job.id} job={job} controls={controls} />)}</div>}
+          empty={<Status>{ko ? "아직 작업이 없어요." : "No work yet."}</Status>} />}
+        {!closed && !!jobs.length && <div className="divide-y">{jobs.map(job => <Work key={job.id} job={job} controls={controls} />)}</div>}
+        <Disclosure defaultOpen={closed} className={closed ? undefined : "mt-2 border-t pt-2"}>
+          {!closed && <DisclosureTrigger>{diagnostics}</DisclosureTrigger>}
+          <DisclosureContent>
+            <SheetClose asChild><SettingsAction icon={Info} onClick={onDetails}>{ko ? "세션 정보" : "Session details"}</SettingsAction></SheetClose>
+            <SheetClose asChild><SettingsAction icon={ListTree} onClick={onRecords}>{ko ? "실행 기록" : "Execution records"}</SettingsAction></SheetClose>
+          </DisclosureContent>
+        </Disclosure>
       </SheetBody>
-    </SheetContent>
+    </SheetContent>}
   </Sheet>;
 }

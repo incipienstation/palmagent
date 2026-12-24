@@ -35,21 +35,18 @@ export class SqliteMemory implements MemoryBook {
   close() { this.db.close(); }
 
   settings() {
-    return this.db.prepare("SELECT * FROM settings WHERE id=1").get() as {
-      enabled: number; barrier: number;
+    // Older builds stored a separate memory pause here. Leave the column for
+    // rollback, but only the installation's assistant switch controls recall.
+    return this.db.prepare("SELECT barrier, next, digest, revision FROM settings WHERE id=1").get() as {
+      barrier: number;
       next: number; digest: string | null; revision: number;
     };
   }
 
   read(): PinkyMemoryState {
-    const { enabled } = this.settings();
+    const enabled = !!this.assistant()?.enabled;
     const notes = this.db.prepare("SELECT * FROM notes ORDER BY id DESC").all() as PinkyMemory[];
-    return { enabled: !!enabled, notes };
-  }
-
-  enable(enabled: boolean, now: number) {
-    this.db.prepare("UPDATE settings SET enabled=?, barrier=?, revision=revision+1 WHERE id=1 AND enabled<>?")
-      .run(+enabled, now, +enabled);
+    return { enabled, notes };
   }
 
   forget(id: number, now: number) {
@@ -64,8 +61,8 @@ export class SqliteMemory implements MemoryBook {
       const { receipt, at, source, note } = change;
       const saved = this.db.prepare("SELECT result FROM receipts WHERE id=?").pluck().get(receipt);
       if (typeof saved === "string") return saved;
-      const { enabled, barrier } = this.settings();
-      if (!enabled || at <= barrier) return "Memory disabled or changed since this request.";
+      const { barrier } = this.settings();
+      if (!this.assistant()?.enabled || at <= barrier) return "Memory disabled or changed since this request.";
       const { ids, error } = consolidate(this.read().notes, change);
       if (!ids) return error;
       for (const id of ids) this.db.prepare("DELETE FROM notes WHERE id=?").run(id);
@@ -94,7 +91,9 @@ export class SqliteMemory implements MemoryBook {
       if (current?.enabled === +enabled && current.brain === brain) return;
       // A disabled installation cannot be reactivated by a second browser migrating an old local flag.
       this.db.prepare("INSERT OR REPLACE INTO assistant(id, enabled, brain) VALUES(1, ?, ?)").run(+enabled, brain);
-      this.db.prepare("UPDATE settings SET research=NULL, revision=revision+1 WHERE id=1").run();
+      // A late tool result from a disabled session must not reappear on reactivation.
+      this.db.prepare("UPDATE settings SET research=NULL, revision=revision+1, barrier=max(barrier,?) WHERE id=1")
+        .run(enabled ? 0 : Date.now());
     }).immediate();
   }
 

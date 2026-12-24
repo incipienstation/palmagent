@@ -49,7 +49,7 @@ function brainProvider(agent: AgentKind, device?: import("@palmagent/shared").Pi
   // Older clients omitted the selection, including when the previous toggle was off.
   const selected = device?.brain ?? "chat";
   const provider = selected === "chat" ? agent : selected;
-  if (provider === "antigravity") throw badRequest("Choose Codex or Claude in Pinky settings under Advanced.");
+  if (provider === "antigravity") throw badRequest("Choose Codex or Claude as your chat account under Agent & account.");
   return { provider, useChat: selected === "chat" };
 }
 

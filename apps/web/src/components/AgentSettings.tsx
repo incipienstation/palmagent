@@ -170,20 +170,34 @@ export function ComposerSettingsMenu({ settings, close }: { settings: AgentSetti
   </>;
 }
 
-export function AgentSettings({ agent, onAgentChange, catalog, model, onModelChange, effort, onEffortChange,
-  permission, onPermissionChange, worktree }: AgentSettingsProps) {
+export function ModelSetting({ catalog, model, onModelChange }: AgentSettingsProps) {
+  const ko = usePinkyLanguage() === "ko";
+  return <SettingSelect label={ko ? "모델" : "Model"} value={model} choices={modelChoices(catalog, model)} onChange={onModelChange} />;
+}
+
+export function EffortSetting({ catalog, model, effort, onEffortChange }: AgentSettingsProps) {
+  const ko = usePinkyLanguage() === "ko";
+  return <SettingSelect label={ko ? "추론 강도" : "Effort"} value={effort} choices={effortChoices(catalog, model, effort)} onChange={onEffortChange} />;
+}
+
+export function PermissionSetting({ agent, permission, onPermissionChange }: AgentSettingsProps) {
+  const ko = usePinkyLanguage() === "ko";
+  return permission === "managed"
+    ? <SettingsField><span>{ko ? "권한" : "Permission"}</span><SettingsDetail>{ko ? "Codex에서 관리" : "Managed in Codex"}</SettingsDetail></SettingsField>
+    : <SettingSelect label={ko ? "권한" : "Permission"} value={selectablePermission(agent, permission)} choices={permissionChoices(agent, ko)} onChange={onPermissionChange} />;
+}
+
+export function AgentSettings(settings: AgentSettingsProps) {
+  const { agent, onAgentChange, worktree } = settings;
   const korean = usePinkyLanguage() === "ko";
-  const permissions = permissionChoices(agent, korean);
   return <SettingsCard divided>
     {onAgentChange && <SettingsField className="flex-wrap">
       <span>{korean ? "에이전트" : "Agent"}</span>
       <AgentPicker label={korean ? "에이전트" : "Agent"} agent={agent} onChange={onAgentChange} />
     </SettingsField>}
-    <SettingSelect label={korean ? "모델" : "Model"} value={model} choices={modelChoices(catalog, model)} onChange={onModelChange} />
-    {agent !== "antigravity" && <SettingSelect label={korean ? "추론 강도" : "Effort"} value={effort} choices={effortChoices(catalog, model, effort)} onChange={onEffortChange} />}
-    {permission === "managed"
-      ? <SettingsField><span>{korean ? "권한" : "Permission"}</span><SettingsDetail>{korean ? "Codex에서 관리" : "Managed in Codex"}</SettingsDetail></SettingsField>
-      : <SettingSelect label={korean ? "권한" : "Permission"} value={selectablePermission(agent, permission)} choices={permissions} onChange={onPermissionChange} />}
+    <ModelSetting {...settings} />
+    {agent !== "antigravity" && <EffortSetting {...settings} />}
+    <PermissionSetting {...settings} />
     {worktree && <SettingsSwitchRow label="Isolated worktree" id="dispatch-isolation" {...worktree}
       description="Run in a separate branch and worktree." />}
   </SettingsCard>;

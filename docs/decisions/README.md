@@ -24,6 +24,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0014. Keep a bounded memory across Pinky conversations](0014-pinky-memory.md) | Superseded | 2026-12-21 |
 | [0015. Keep general file bodies outside the execution journal](0015-execution-file-inputs.md) | Accepted | 2026-12-22 |
 | [0016. Run background reviews whenever Pinky is enabled](0016-pinky-proactive.md) | Accepted | 2026-12-24 |
+| [0017. Tie long-term memory to the Pinky switch](0017-pinky-memory-switch.md) | Proposed | 2026-12-24 |
 
 ## Recording a choice
 
