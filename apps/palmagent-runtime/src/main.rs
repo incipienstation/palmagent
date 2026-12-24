@@ -189,6 +189,17 @@ async fn serve(args: &[String]) -> Result<()> {
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
+        #[cfg(feature = "task-stream")]
+        Some("task-stream") => {
+            ensure!(
+                args.len() == 3,
+                "Usage: palmagent-runtime task-stream <database> <socket-directory>"
+            );
+            return composition::task_stream::serve(
+                std::path::Path::new(&args[1]),
+                std::path::Path::new(&args[2]),
+            );
+        }
         Some("standalone-catalog") => {
             ensure!(
                 (3..=4).contains(&args.len()),

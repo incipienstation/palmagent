@@ -1,0 +1,76 @@
+# Follow committed project Task events
+
+The optional Rust reader serves one local installation over a private Unix socket.
+The Go client prints one JSON line per event with its sequence, kind, timestamp and
+payload byte count. Use this for local inspection and timing. The normal application,
+browser SSE route and installation package do not start or require either component.
+
+## Build and run
+
+Use Linux, the repository Rust toolchain, a proto3-capable `protoc` and Go 1.26 or later.
+From the repository root, run the following commands. Set `DATABASE` to the absolute
+path of the project database and `TASK_ID` to the project Task to observe. Use the
+installation owner account and a fresh private directory.
+
+```sh
+cargo build --locked -p palmagent-runtime --features task-stream
+(cd apps/task-watch && go build -mod=readonly -o ../../target/debug/task-watch .)
+socket_dir=$(mktemp -d)
+target/debug/palmagent-runtime task-stream "$DATABASE" "$socket_dir" &
+reader=$!
+```
+
+Once `tasks.sock` is present, run the client in the same shell.
+
+```sh
+target/debug/task-watch -dir "$socket_dir" -task "$TASK_ID" -after 0
+```
+
+Add `-follow` to continue after catch-up. Stop with Ctrl+C. On reconnect, pass the
+last fully consumed `seq` to `-after` with the same Task ID. Zero starts at the
+beginning. A replay has a 30-second deadline and stops at its initial committed
+head. Each page uses a fresh SQLite snapshot. A gap, missing Task or cursor beyond
+the current head fails the request. A failed stream can have already printed complete
+lines. The page's `through` value describes the head and can exceed the last returned
+sequence. Always resume from the last processed event.
+
+The socket carries complete event payloads. Treat it as private as the database.
+The client omits payloads by default. Only use `-payload` when the output destination
+can hold sensitive content. Base64 preserves the original JSON bytes. The reader
+does not fetch attachments. Stop it and remove the empty socket directory when done.
+
+```sh
+kill "$reader"
+wait "$reader"
+rmdir "$socket_dir"
+```
+
+## Limits and verification
+
+The server admits eight subscriptions, each with a one-page channel. It reads at
+most 128 events or 256 KiB of kind and payload per page, allowing one larger event
+up to 3 MiB. Larger events fail explicitly. Idle followers check for commits every
+25 ms. They release their read transactions before waiting for new rows or network
+capacity. Existing Task writers and browser clients are independent of the reader.
+
+```sh
+python3 apps/task-watch/tests/contract.py target/debug/palmagent-runtime target/debug/task-watch
+(cd apps/task-watch && go test -bench Replay -benchmem -count=3)
+```
+
+The benchmark compares warmed Go endpoints on Unix sockets. Each iteration replays
+4,096 synthetic events in pages of 128. Both transports preserve opaque payload bytes,
+so the HTTP baseline uses JSON's base64 byte encoding. This isolates transport and
+codec costs. It excludes SQLite, the Rust reader, live arrival timing and UI rendering.
+
+## Contract changes
+
+Edit [events.proto](../../packages/protocol/palmagent/tasks/v1/events.proto).
+Keep field numbers stable and reserve retired numbers. Rust generates its server
+during the optional build. Regenerate the checked-in Go bindings from the repository
+root with the versions recorded in the generated headers.
+
+```sh
+protoc -I packages/protocol --go_out=apps/task-watch --go_opt=module=palmagent/task-watch \
+  --go-grpc_out=apps/task-watch --go-grpc_opt=module=palmagent/task-watch palmagent/tasks/v1/events.proto
+```
