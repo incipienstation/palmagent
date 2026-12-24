@@ -69,7 +69,7 @@ function SettingsPanels({ section, link }: {
   const { shake } = useVoicePreferences();
   const { signingOut, signOut } = useSignOut();
   const metrics = useTelemetrySettings();
-  const [pinky, setPinky] = usePinkyPreference();
+  const [pinky, setPinky, pinkyPending, pinkyError] = usePinkyPreference();
   const pinkyId = useId();
   const arcadeId = useId();
   const shakeId = useId();
@@ -97,8 +97,9 @@ function SettingsPanels({ section, link }: {
         } },
         { label: "Experimental", rows: {
           "Pinky reminders threads": <SettingsSwitchRow icon={Sparkles} label="Pinky" id={pinkyId}
-            checked={pinky} onCheckedChange={setPinky}
-            description="A room for project reminders and agent threads." />,
+            checked={pinky} disabled={pinkyPending} onCheckedChange={setPinky}
+            error={pinkyError ? "Couldn’t load Pinky settings. Try again." : undefined}
+            description="Your assistant across devices. Pinky uses your account quota to check for useful updates in the background." />,
           "Arcade mode games": <SettingsSwitchRow icon={Gamepad2} label="Arcade mode" id={arcadeId}
             checked={enabled} onCheckedChange={setEnabled}
             description="Auto-open games" />,

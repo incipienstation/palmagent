@@ -383,7 +383,20 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   await expect(page.getByRole("heading", { name: "All tasks", exact: true })).toBeVisible();
   await page.goto("/#/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("switch", { name: "Pinky", exact: true }).click();
+  const pinky = page.getByRole("switch", { name: "Pinky", exact: true });
+  let enabled = false;
+  await page.route("**/api/pinky/preference", async route => {
+    if (route.request().method() === "PUT") enabled = route.request().postDataJSON().type === "enable";
+    await route.fulfill({ json: { enabled } });
+  });
+  await pinky.click();
+  await expect(pinky).toBeChecked();
+  expect(enabled).toBe(true);
+  await pinky.click();
+  await expect(pinky).not.toBeChecked();
+  expect(enabled).toBe(false);
+  await pinky.click();
+  await expect(pinky).toBeChecked();
   await page.getByRole("button", { name: "Close settings" }).click();
   await page.goto("/#/new/space/repo-app");
   await page.getByLabel("Prompt", { exact: true }).fill("Keep this ordinary draft");
@@ -398,7 +411,7 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   await expect(page.getByRole("combobox", { name: "Space", exact: true })).toHaveCount(0);
   await expect(page.getByText("What would you like to pick up today?", { exact: true })).toBeVisible();
   await send(page, home.taskId, { type: "event", event: { taskId: home.taskId, agent: "codex", ts: sentAt + 1000, kind: "assistant_text",
-    payload: { text: "“Draft release notes” has been quiet for a week. Would you like to pick it up again?\n\n[Open task](/#/task/t-idle-scratch)", phase: "final", messageId: "pinky-note:quiet:t-idle-scratch" } } }, 2);
+    payload: { text: "“Draft release notes” has been quiet for a week. Would you like to pick it up again?\n\n[Open task](/#/task/t-idle-scratch)", phase: "final", messageId: "pinky-note:insight:example:t-idle-scratch" } } }, 2);
   await expect(page.getByText(/has been quiet for a week/)).toBeVisible();
   await captureForReview(page, "pinky-main-chat.png");
   const field = page.getByLabel("Message", { exact: true });
@@ -641,19 +654,17 @@ test("Pinky memory controls keep the main draft and require confirmation before 
   const home = await mockPinkyHome(page);
   const notes = [{ id: 1, source: "chat", kind: "preference", topic: "Release notes", space: "Planner",
     text: "Keep release notes short and include a link to the full changes.", updatedAt: Date.now() }];
-  await page.route("**/api/pinky/threads/p_home_example/pinky-check-ins", async route => {
-    const task = { ...home, pinkyCheckInsPaused: !route.request().postDataJSON().enabled };
-    await route.fulfill({ json: { task } });
-    await send(page, home.taskId, { type: "tasks", tasks: [task] });
+  const migrations: unknown[] = [];
+  await page.route("**/api/pinky/preference", async route => {
+    if (route.request().method() === "PUT") migrations.push(route.request().postDataJSON());
+    await route.fulfill({ json: { enabled: migrations.length ? true : null } });
   });
-  let research: string | null = null;
   await page.route("**/api/pinky/memory", async route => {
     if (route.request().method() === "POST") {
       const input = route.request().postDataJSON();
-      if (input.type === "research") research = input.brain;
       if (input.type === "forget" && input.id === 1) notes.pop();
     }
-    await route.fulfill({ json: { enabled: true, research, notes } });
+    await route.fulfill({ json: { enabled: true, notes } });
   });
   await page.goto("/#/pinky/" + home.taskId);
   await expect.poll(() => page.evaluate(() => (window as unknown as Harness).hasScopedStream("p_home_example"))).toBe(true);
@@ -666,18 +677,12 @@ test("Pinky memory controls keep the main draft and require confirmation before 
   await captureForReview(page, "pinky-menu.png");
   await page.getByRole("menuitem", { name: "Pinky settings" }).click();
   const settings = page.getByRole("dialog", { name: "Pinky settings" });
-  const proactive = settings.getByRole("switch", { name: "Proactive messages" });
-  await expect(settings.getByText("Updates only")).toBeVisible();
+  await expect(settings.getByRole("button", { name: /Agent & account/ })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Advanced" })).toBeVisible();
+  await expect(settings.getByRole("switch")).toHaveCount(0);
+  await expect(settings.getByText(/Proactive messages|Include ideas/)).toHaveCount(0);
+  expect(migrations).toMatchObject([{ type: "enable", migrate: true, brain: "chat" }]);
   await captureForReview(page, "pinky-settings.png");
-  await proactive.click();
-  await expect(proactive).not.toBeChecked();
-  await proactive.click();
-  await expect(proactive).toBeChecked();
-  await expect(settings.getByText(/quota/)).toBeVisible();
-  expect(research).toBeNull();
-  await settings.getByRole("button", { name: "Include ideas" }).click();
-  await expect(settings.getByText("Updates & ideas")).toBeVisible();
-  expect(research).toBe("chat");
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await menu.click();
@@ -698,7 +703,7 @@ test("Pinky keeps one chat and its draft across account changes, search and old 
   await page.setViewportSize({ width: 1360, height: 860 });
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
   const home = await mockPinkyHome(page);
-  await page.route("**/api/pinky/memory", route => route.fulfill({ json: { enabled: true, research: null, notes: [] } }));
+  await page.route("**/api/pinky/memory", route => route.fulfill({ json: { enabled: true, notes: [] } }));
   let review = false;
   await page.route("**/api/pinky/activity/p_home_example", async route => {
     if (route.request().method() === "POST") {

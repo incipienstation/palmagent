@@ -1,48 +1,36 @@
 import { needsTaskAttention, taskTitle, type PinkyLanguage, type TaskState } from "@palmagent/shared";
 import { pinkyText } from "./pinky-text.js";
 
-type Reason = "awaiting_input" | "awaiting_approval" | "merged" | "quiet";
+export interface ReviewProject { task: TaskState; decision?: string }
 
-function taskLink(id: string) { return "/#/task/" + encodeURIComponent(id).replaceAll("(", "%28").replaceAll(")", "%29"); }
-function displayTitle(task: TaskState, limit: number) {
-  return taskTitle(task).replace(/\s+/g, " ").slice(0, limit).replace(/[\\`*_{}\[\]<>#~|]/g, "\\$&");
-}
-
-export function nextPinkySuggestion(projects: TaskState[], now: number, receipts: { key: string; ts: number }[], language: PinkyLanguage = "en") {
+// Bound the snapshot, keeping unresolved decisions visible. Only Brain decides
+// whether a project warrants an interruption and which related items belong together.
+export function reviewProjects(projects: TaskState[], receipts: { key: string; ts: number }[]) {
   const seen = new Map(receipts.map(({ key, ts }) => [key, ts]));
   const decisions = new Set(receipts.flatMap(({ key }) =>
     key.startsWith("decisions:") ? key.slice("decisions:".length).split(",") : []));
-  const priority: Record<Reason, number> = { awaiting_input: 0, awaiting_approval: 0, merged: 1, quiet: 2 };
-  const candidates = projects.flatMap(task => {
-    let reason: Reason;
-    if (task.status === "awaiting_input" || task.status === "awaiting_approval") reason = task.status;
-    else if (task.status !== "idle" || task.pinnedAt) return [];
-    else if (task.prs?.length && task.prs.every(pr => pr.status === "merged")) reason = "merged";
-    else if (task.lastActivityAt <= now - 7 * 86400_000) reason = "quiet";
-    else return [];
-    let key = reason + ":" + task.taskId;
-    if (reason === "awaiting_input" || reason === "awaiting_approval") {
-      const request = reason === "awaiting_input" ? task.pendingInput?.requestId : task.pendingApproval?.requestId;
-      const identity = encodeURIComponent(task.taskId) + "/" + (request ? "r" + encodeURIComponent(request) : "t" + task.lastActivityAt);
-      // Older individual notes only identify the task. A newer activity can represent a new request.
-      const legacy = Math.max(seen.get("awaiting_input:" + task.taskId) ?? -1, seen.get("awaiting_approval:" + task.taskId) ?? -1);
-      if (decisions.has(identity) || legacy >= task.lastActivityAt) return [];
-      key = "decisions:" + identity;
-    } else if (seen.has(key)) return [];
-    return [{ task, reason, key }];
-  }).sort((a, b) => priority[a.reason] - priority[b.reason] || b.task.lastActivityAt - a.task.lastActivityAt ||
-    a.task.taskId.localeCompare(b.task.taskId));
-  const first = candidates[0];
-  if (!first) return;
-  const waiting = candidates.filter(({ task }) => needsTaskAttention(task.status)).slice(0, 3);
+  return projects.flatMap<ReviewProject>(task => {
+    if (!needsTaskAttention(task.status))
+      return task.status === "idle" || task.status === "failed" ? [{ task }] : [];
+    const request = task.status === "awaiting_input" ? task.pendingInput?.requestId : task.pendingApproval?.requestId;
+    const decision = encodeURIComponent(task.taskId) + "/" + (request ? "r" + encodeURIComponent(request) : "t" + task.lastActivityAt);
+    const legacy = Math.max(seen.get("awaiting_input:" + task.taskId) ?? -1, seen.get("awaiting_approval:" + task.taskId) ?? -1);
+    if (decisions.has(decision) || legacy >= task.lastActivityAt) return [];
+    return [{ task, decision }];
+  }).sort((a, b) => Number(!!b.decision) - Number(!!a.decision) || b.task.lastActivityAt - a.task.lastActivityAt ||
+    a.task.taskId.localeCompare(b.task.taskId)).slice(0, 20);
+}
+
+export function projectNote(projects: ReviewProject[], digest: string, message: string, language: PinkyLanguage) {
+  const decisions = projects.flatMap(project => project.decision ? [project.decision] : []);
+  const key = decisions.length ? "decisions:" + decisions.join(",") : "insight:" + digest + ":" + projects[0].task.taskId;
   const copy = pinkyText[language];
-  if (waiting.length < 2) {
-    const text = copy.suggestion[first.reason](displayTitle(first.task, 220));
-    return { key: first.key, text: text + "\n\n[" + copy.openTask + "](" + taskLink(first.task.taskId) + ")" };
-  }
-  // One immutable note receipt records every covered task, including across a restart.
-  const key = "decisions:" + waiting.map(item => item.key.slice("decisions:".length)).join(",");
-  const links = waiting.map(({ task, reason }) =>
-    `- [${displayTitle(task, 90)}](${taskLink(task.taskId)}) — ${reason === "awaiting_approval" ? copy.awaiting_approval : copy.awaiting_input}`);
-  return { key, text: copy.decisions + "\n\n" + links.join("\n") };
+  const links = projects.map(({ task }) => {
+    const url = "/#/task/" + encodeURIComponent(task.taskId).replaceAll("(", "%28").replaceAll(")", "%29");
+    if (projects.length === 1) return `[${copy.openTask}](${url})`;
+    const title = taskTitle(task).replace(/\s+/g, " ").slice(0, 90).replace(/[\`*_{}\[\]<>#~|]/g, "\\$&");
+    const reason = task.status === "awaiting_approval" ? copy.awaiting_approval : task.status === "awaiting_input" ? copy.awaiting_input : "";
+    return `- [${title}](${url})` + (reason ? " — " + reason : "");
+  });
+  return { key, text: message + "\n\n" + links.join("\n") };
 }

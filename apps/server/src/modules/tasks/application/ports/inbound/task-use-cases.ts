@@ -66,7 +66,6 @@ export interface TaskUseCases {
   getTask(id: string): TaskState;
   schedulePinkyReminder(id: string, input: import("@palmagent/shared").PinkyReminderCommandRequest): TaskState;
   switchPinkyAccount(id: string, input: import("@palmagent/shared").PinkyAccountRequest): TaskState;
-  setPinkyCheckIns(id: string, enabled: boolean): TaskState;
   setPinkyReminder(id: string, at: number | null, endpoint?: string, replyToKey?: number): TaskState;
   pin(id: string, pinned: boolean): TaskState;
   movePin(id: string, targetId: string, placement: "before" | "after"): TaskState[];

@@ -188,6 +188,10 @@ export function createApi(lifecycle: ApiLifecycle, fetcher?: typeof fetch) {
       }
       return response.blob();
     },
+    pinkyPreference: (signal?: AbortSignal) => read<import("@palmagent/shared").PinkyPreference>(() =>
+      client.pinky.preference.$get({}, requestOptions(signal)), signal),
+    configurePinky: (json: import("@palmagent/shared").PinkyPreferenceChange) => write<import("@palmagent/shared").PinkyPreference>(() =>
+      client.pinky.preference.$put({ json })),
     pinkyMemory: (signal?: AbortSignal) => read<import("@palmagent/shared").PinkyMemoryState>(() =>
       client.pinky.memory.$get({}, requestOptions(signal)), signal),
     updatePinkyMemory: (json: import("@palmagent/shared").PinkyMemoryAction) => write<import("@palmagent/shared").PinkyMemoryState>(() =>
@@ -255,8 +259,6 @@ export function createApi(lifecycle: ApiLifecycle, fetcher?: typeof fetch) {
       conversation(id)["pinky-reminder-command"].$put({ param: idParam(id), json })).then(r => r.task),
     switchPinkyAccount: (id: string, json: import("@palmagent/shared").PinkyAccountRequest) => write(() =>
       conversation(id)["pinky-account"].$put({ param: idParam(id), json })).then(r => r.task),
-    setPinkyCheckIns: (id: string, enabled: boolean) => write(() =>
-      conversation(id)["pinky-check-ins"].$put({ param: idParam(id), json: { enabled } })).then(r => r.task),
     setPinkyReminder: (id: string, at: number | null, endpoint?: string, replyToKey?: number) => write(() =>
       conversation(id)["pinky-reminder"].$put({ param: idParam(id), json: { at, endpoint, replyToKey } })).then(r => r.task),
     pinTask: (id: string, pinned: boolean) => write(() => conversation(id).pin.$patch({ param: idParam(id), json: { pinned } })).then((r) => r.task),
