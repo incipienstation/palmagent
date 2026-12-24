@@ -329,7 +329,7 @@ function PinkyBubble({ target, messageId, text, self, children }: {
       }}><Reply />{ko ? "답장" : "Reply"}</Button>
       {thread && <PinkyReminderMenuItem onClick={() => show("reminder")} />}
       {archive && <Button variant="ghost" size="navigation" onClick={() => show("archive")}>
-        <Archive />{ko ? "보관 전 검토" : "Review for archive"}
+        <Archive />{ko ? "작업 보관…" : "Archive task…"}
       </Button>}
       {text && <>
         <Button variant="ghost" size="navigation" onClick={copy}><Copy />{ko ? "복사" : "Copy"}</Button>

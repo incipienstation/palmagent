@@ -387,7 +387,7 @@ Pinky to keep this history. Quote an earlier reply or reattach a file if Pinky n
 
 Ask for research in any message or reply to a suggestion with your question.
 When all pull requests for an eligible task have merged, open the suggestion’s
-**⋯** menu and choose **Review for archive**. Check the task name before confirming.
+**⋯** menu and choose **Archive task…**. Check the task name before confirming.
 
 Messages go to the chat by default. To quote a message on a touchscreen, swipe
 its bubble to the right and release when the arrow lights up. Slide back before
