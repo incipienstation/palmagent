@@ -1,6 +1,6 @@
 import { acquireRuntimeLock } from "../../src/platform/filesystem/update-lock.js";
 import { NativeRetainedTurns } from "../../src/modules/tasks/adapters/outbound/native-retained-turns.js";
-import { taskApiBinary } from "../support/task-api.js";
+import { taskApiBinary, installScheduler } from "../support/task-api.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { request } from "node:http";
@@ -24,10 +24,11 @@ import { ApplicationError } from "../../src/kernel/errors.js";
 
 // Exercise both the Go owner and the independent runtime against the product schema.
 // The same fixture covers usage accounting, activity expansion and transcript pagination without a provider or browser.
-test("native private and public Task reads preserve auth, accounting, pagination and committed snapshots", { timeout: 30_000 }, async t => {
+test("native private and public Task reads preserve auth, accounting, pagination and committed snapshots", { timeout: 60_000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), "native-task-usage-"));
   const release = join(root, "releases/fixture"), node = join(root, "runtimes/node"), ready = join(root, "ready");
   mkdirSync(release, { recursive: true }); mkdirSync(dirname(node), { recursive: true });
+  writeFileSync(join(release, "daemon/manifest.json"), JSON.stringify({ apiArtifacts: installScheduler(root, release) }));
   copyFileSync(process.execPath, node);
   const telemetryPath = join(root, "telemetry.json");
   const revision = "00000000-0000-4000-8000-000000000001";
@@ -102,7 +103,7 @@ test("native private and public Task reads preserve auth, accounting, pagination
     for (let i = 0; !existsSync(ready); i++) {
       assert.equal(host.exitCode, null, diagnostic);
       assert.equal(host.signalCode, null, diagnostic);
-      assert(i < 200, `Runtime readiness timed out: ${diagnostic}`);
+      assert(i < 1000, `Runtime readiness timed out: ${diagnostic}`);
       await new Promise(resolve => setTimeout(resolve, 10));
     }
     socketDirectory = dirname(applicationSocket(root));

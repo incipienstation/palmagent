@@ -28,7 +28,7 @@ function fixture() {
   return { service, release, get starts() { return starts; }, get changes() { return changes; }, failStatus() { failStatus = true; } };
 }
 
-test("confirmed native admission refreshes health after an older in-flight poll", async () => {
+test("confirmed native admission refreshes health after an older in-flight read", async () => {
   const f = fixture();
   const initial = f.service.initialize();
   const admitted = f.service.runNow(routine.id);
@@ -65,15 +65,15 @@ test("script reads reuse the persisted projection without a native round trip", 
   assert.equal(limit, 7);
 });
 
-test("scheduled acknowledgements drain in order and an older poll cannot replace receipt health", async t => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+test("scheduled acknowledgements drain in order and an older notification cannot replace receipt health", async t => {
   let reads = 0;
   const status = (revision: number) => ({ instance: "fixture", revision, activeScripts: revision });
   let release!: (value: ReturnType<typeof status>) => void;
   const stale = new Promise<ReturnType<typeof status>>(resolve => { release = resolve; });
   const dispatch = (id: number) => ({ id, task: { clientRequestId: String(id) } as CreateTaskRequest });
   const native = {
-    status: async () => ++reads === 1 ? status(0) : stale,
+    status: async () => { reads++; return status(0); },
+    async *changes() { yield { ...await stale, agent: false }; },
     agentTick: async () => dispatch(1),
     run: async () => ({ routine, dispatch: dispatch(3) }),
     async settleDispatch(id: number, receipt: {taskId?: string}, includeNext: boolean) {
@@ -89,11 +89,10 @@ test("scheduled acknowledgements drain in order and an older poll cannot replace
   t.after(() => service.stop());
   await service.initialize();
   service.start();
-  t.mock.timers.tick(1000);
   await service.runNow("routine");
   release(status(2));
   await new Promise<void>(resolve => setImmediate(resolve));
   assert.deepEqual(created, ["1", "2", "3"]);
-  assert.equal(reads, 2);
+  assert.equal(reads, 1);
   assert.equal(service.activeScriptCount, 3);
 });

@@ -16,7 +16,7 @@ use palmagent_runtime::{
     modules::routines::{
         adapters::{
             inbound::http::{self, Client, Message},
-            outbound::{calendar, hosts::Hosts, sqlite::SqliteRepository},
+            outbound::{hosts::Hosts, sqlite::SqliteRepository},
         },
         application::{Environment, Service},
     },
@@ -26,6 +26,7 @@ use serde_json::json;
 use std::{os::unix::fs::FileTypeExt, path::PathBuf, time::Duration};
 
 struct RuntimeEnvironment {
+    scheduler: std::sync::Arc<platform::scheduler::Scheduler>,
     db: PathBuf,
 }
 impl Environment for RuntimeEnvironment {
@@ -36,7 +37,20 @@ impl Environment for RuntimeEnvironment {
         platform::unique_id()
     }
     fn next_run(&self, schedule: &str, from: i64) -> std::result::Result<Option<i64>, String> {
-        calendar::next_run(schedule, from)
+        let reply = self
+            .scheduler
+            .request(json!({"op":"next","schedule":schedule,"from":from}))
+            .map_err(|error| error.to_string())?;
+        if let Some(error) = reply.error {
+            return Err(error);
+        }
+        Ok(reply.next)
+    }
+    fn due(&self, kind: &str, now: i64, startup: bool) -> Result<Vec<String>> {
+        Ok(self
+            .scheduler
+            .request(json!({"op":"due","kind":kind,"from":now,"startup":startup}))?
+            .ids)
     }
     fn updating(&self) -> bool {
         platform::maintenance(&self.db)
@@ -76,6 +90,23 @@ async fn serve(args: &[String]) -> Result<()> {
         node,
     };
     let (sender, receiver) = tokio::sync::mpsc::channel(128);
+    let ticks = sender.clone();
+    let notify = std::sync::Arc::new(tokio::sync::Notify::new());
+    let pending = notify.clone();
+    let scheduler = std::sync::Arc::new(platform::scheduler::Scheduler::start(
+        &hosts.release,
+        &data,
+        &db,
+        move || pending.notify_one(),
+    )?);
+    tokio::spawn(async move {
+        loop {
+            notify.notified().await;
+            if ticks.send(Message::Tick).await.is_err() {
+                break;
+            }
+        }
+    });
     let measurements = platform::telemetry::Measurements::new(
         std::env::var_os("PALMAGENT_HOME")
             .map(PathBuf::from)
@@ -84,6 +115,7 @@ async fn serve(args: &[String]) -> Result<()> {
     );
     measurements.tick(0);
     let client = Client::new(sender.clone(), measurements.clone());
+    let completions = client.completions.clone();
     let public_reads =
         composition::read_http::Listener::new(db.clone(), measurements.clone(), client.clone());
     let usage = task_http::Client::new(Box::new(TaskUsageService::new(Box::new(
@@ -103,7 +135,10 @@ async fn serve(args: &[String]) -> Result<()> {
         let service = (|| -> Result<Service> {
             Service::new(
                 Box::new(SqliteRepository::open(&db)?.measured(measurements.clone())),
-                Box::new(RuntimeEnvironment { db }),
+                Box::new(RuntimeEnvironment {
+                    db,
+                    scheduler: scheduler.clone(),
+                }),
             )
         })();
         match service {
@@ -115,6 +150,12 @@ async fn serve(args: &[String]) -> Result<()> {
                         return;
                     }
                 };
+                if let Err(error) =
+                    scheduler.arm(&instance, service.revision, service.active(), "startup")
+                {
+                    let _ = ready_send.send(Err(error));
+                    return;
+                }
                 let _ = ready_send.send(Ok(()));
                 composition::run_owner(
                     service,
@@ -124,6 +165,8 @@ async fn serve(args: &[String]) -> Result<()> {
                     handle,
                     composition::ObservationContext {
                         instance,
+                        scheduler,
+                        completions,
                         measurements,
                     },
                 );
@@ -146,7 +189,6 @@ async fn serve(args: &[String]) -> Result<()> {
     let listener = tokio::net::UnixListener::bind(&path)?;
     platform::secure_socket(&path)?;
     platform::ready()?;
-    let ticks = sender.clone();
     let timer = tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -154,9 +196,6 @@ async fn serve(args: &[String]) -> Result<()> {
             interval.tick().await;
             // Consent and self-resource sampling continue during a busy owner pass.
             sampler.refresh();
-            if ticks.try_send(Message::Tick).is_err() && ticks.is_closed() {
-                break;
-            }
         }
     });
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
@@ -189,17 +228,6 @@ async fn serve(args: &[String]) -> Result<()> {
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        #[cfg(feature = "task-stream")]
-        Some("task-stream") => {
-            ensure!(
-                args.len() == 3,
-                "Usage: palmagent-runtime task-stream <database> <socket-directory>"
-            );
-            return composition::task_stream::serve(
-                std::path::Path::new(&args[1]),
-                std::path::Path::new(&args[2]),
-            );
-        }
         Some("standalone-catalog") => {
             ensure!(
                 (3..=4).contains(&args.len()),

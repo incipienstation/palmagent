@@ -1,3 +1,5 @@
+import { watch } from "node:fs";
+import { basename, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import Database from "better-sqlite3";
 import type { StoredCredential } from "../../domain/credential.js";
@@ -21,6 +23,17 @@ function rowToCredential(r: CredentialRow): StoredCredential {
 
 export class SqliteAuth {
 constructor(private readonly db: Database.Database) {}
+  observeSessions(change: () => void) {
+    const name = basename(this.db.name);
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const watcher = watch(dirname(this.db.name), { persistent: false }, (_, file) => {
+      if (!file || file === name || file === name + "-wal") {
+        pending ??= setTimeout(() => { pending = undefined; change(); }, 20);
+      }
+    });
+    watcher.on("error", change);
+    return () => { clearTimeout(pending); watcher.close(); };
+  }
   authEpoch(): number {
     return (this.db.prepare("SELECT epoch FROM auth_policy WHERE id = 1").get() as { epoch: number }).epoch;
   }

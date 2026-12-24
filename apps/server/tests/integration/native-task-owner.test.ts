@@ -85,7 +85,7 @@ test("native queue commits before dispatch, rolls back with completion and prese
   assert.equal(db.appendAgentEvents("task", events, 1)[0].seq, 1);
   assert.equal(db.conversationPage("task").cursor, 1);
   assert.equal(db.getTaskRawSeq("task"), 1);
-  assert.throws(() => native.append("task", events, 2, () => { throw new Error("projection refused"); }), /projection refused/);
+  assert.throws(() => native.append("task", events, 2, { boundary: -1 }), /Invalid projection boundary/);
   assert.equal(db.conversationPage("task").cursor, 1);
   assert.equal(db.getTaskRawSeq("task"), 1);
   assert.equal(db.eventCursor("task"), 1);
@@ -108,8 +108,8 @@ test("native queue commits before dispatch, rolls back with completion and prese
   const question = { requestId: "ask", questions: [] };
   const questionEvent = { ...terminal, kind: "question" as const, payload: question };
   native.metadata.setTaskStatus(mirror.taskId, "running", false, 4);
-  assert.throws(() => native.append(mirror.taskId, [questionEvent], 1, () => { throw new Error("provider render failed"); },
-    undefined, {independent: true, sessionId: "provider-session"}), /provider render failed/);
+  assert.throws(() => native.append(mirror.taskId, [questionEvent], 1, { boundary: -1 },
+    undefined, {independent: true, sessionId: "provider-session"}), /Invalid projection boundary/);
   assert.equal(db.getTask(mirror.taskId)?.pendingInput, undefined);
   assert.equal(db.getTask(mirror.taskId)?.sessionId, undefined);
   db.appendAgentEvents(mirror.taskId, [questionEvent], 1, {independent: true, sessionId: "provider-session"});
@@ -159,8 +159,8 @@ test("native queue commits before dispatch, rolls back with completion and prese
   assert.throws(() => native.transaction(() => {
     native.metadata.setTaskStatus("task", "idle", false, 7);
     controller.finish("task", false, false, undefined, false);
-    native.append("task", events, 2, () => { throw new Error("render failed at completion"); });
-  }), /render failed at completion/);
+    native.append("task", events, 2, { boundary: -1 });
+  }), /Invalid projection boundary/);
   assert.equal(db.readMessageState("task")?.runId, runId!);
   assert.equal(db.getTask("task")?.status, "running");
   assert.equal(db.eventCursor("task"), 1);
@@ -184,4 +184,53 @@ test("native queue commits before dispatch, rolls back with completion and prese
   assert.equal(db.getRepo("space"), undefined);
   assert.equal(db.getTask("task"), undefined);
   assert.equal(db.attachment("task", file.id), undefined);
+});
+
+test("Go transcript matches replay across late phases, approvals, tools, failure and a new turn", async t => {
+  const root = mkdtempSync(join(tmpdir(), "palmagent-render-"));
+  const db = new Db(join(root, "go.db")), reference = new Db(join(root, "reference.db"));
+  const lease = acquireRuntimeLock(root);
+  const native = new NativeRetainedTurns(taskApiBinary(root), db.path, lease.fd);
+  t.after(async () => { await native.close(); db.close(); reference.close(); lease(); rmSync(root, { recursive: true, force: true }); });
+  for (const store of [db, reference]) {
+    store.insertRepo({ id: "r", name: "Fixture", path: root, vcs: "none", defaultBaseRef: "", createdAt: 1 });
+    store.insertTask({ taskId: "t", repoId: "r", agent: "codex", prompt: "Initial", status: "idle", permission: "read-only", interrupted: false, createdAt: 1, updatedAt: 1, lastActivityAt: 1 });
+  }
+  db.selectTaskOwner(native);
+  native.recover([], () => assert.fail(), 1);
+  const request = { requestId: "request", tool: "shell" };
+  const sequence: [string, object][] = [
+    ["status", { subtype: "dispatch", text: "synthetic input" }],
+    ["assistant_text", { text: "progress", messageId: "m" }],
+    ["assistant_text", { text: " 🌱\ud800", messageId: "m" }],
+    ["status", { subtype: "assistant_message", messageId: "m", phase: "progress" }],
+    ["tool_call", { id: "x", input: { command: ["echo", "ok"] } }],
+    ["approval_request", request],
+    ["status", { subtype: "approval", request, decision: "approve" }],
+    ["tool_result", { tool_use_id: "x", status: "failed", output: "large".repeat(5000) }],
+    ["assistant_text", { text: "answer", phase: "final" }],
+    ["error", { message: "synthetic failure" }],
+    ["result", { subtype: "error_during_execution" }],
+    ["status", { subtype: "process_exit", code: 1 }],
+    ["status", { subtype: "followup", source: "local", text: "<environment_context>hidden</environment_context>" }],
+    ["status", { subtype: "followup", text: "new" }],
+    ["output_image", { path: "generated.png", source: "message" }],
+    ["result", { result: "final" }],
+  ];
+  for (const [index, [kind, payload]] of sequence.entries()) {
+    const event = { taskId: "t", agent: "codex", kind, payload, ts: index } as import("@palmagent/shared").AgentEvent;
+    for (const store of [db, reference]) store.appendAgentEvents("t", [event]);
+    const page = db.conversationPage("t");
+    assert.deepEqual(page, reference.conversationPage("t"), "page at " + index);
+    assert.deepEqual(db.conversationChanges("t", index), reference.conversationChanges("t", index), "patch at " + index);
+    for (const item of page.transcript ?? []) if (item.type === "activity") {
+      assert.deepEqual(db.conversationSteps("t", item.key), reference.conversationSteps("t", item.key));
+    }
+  }
+  const text = "🌱 progress <&> ".repeat(5000);
+  db.appendAgentEvents("t", [{ taskId: "t", agent: "codex", kind: "assistant_text", payload: { text, phase: "progress" }, ts: 21 }]);
+  const activity = db.conversationPage("t").transcript?.at(-1);
+  assert(activity?.type === "activity" && activity.previewContent);
+  const { key, member, version } = activity.previewContent;
+  assert(db.conversationContent("t", key, version, 0, member).chunk.includes("progress"));
 });

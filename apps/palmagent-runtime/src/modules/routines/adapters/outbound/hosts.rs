@@ -151,7 +151,10 @@ impl Hosts {
                     }
                     Ok(Some(value))
                 })();
-                Completion::Inspected(id, result.ok().flatten())
+                match result {
+                    Ok(value) => Completion::Inspected(id, value),
+                    Err(_) => Completion::InspectionFailed(id),
+                }
             }
             Job::Stop { id } => Completion::Stopped(
                 id,

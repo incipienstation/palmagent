@@ -15,7 +15,7 @@ export function versionHeader({ build }: HttpRuntime): MiddlewareHandler {
   };
 }
 
-export function authenticate({ auth, config }: HttpRuntime & { auth: SessionAccess }): MiddlewareHandler {
+export function authenticate({ auth, config, goGateway }: HttpRuntime & { auth: SessionAccess }): MiddlewareHandler {
   return async (c, next) => {
     const path = c.req.path;
     const publicRoute = (path === "/api/health" && c.req.method === "GET") || path.startsWith("/api/auth/");
@@ -27,11 +27,11 @@ export function authenticate({ auth, config }: HttpRuntime & { auth: SessionAcce
       if (!publicRoute && !auth.verifySession(token, deviceLabel(c.req.header("user-agent")))) return c.json({ error: "unauthorized" }, 401);
     }
     await next();
-    if (auth.enabled && c.res.body && c.res.headers.get("content-type")?.startsWith("text/event-stream")) {
+    if (!goGateway && auth.enabled && c.res.body && c.res.headers.get("content-type")?.startsWith("text/event-stream")) {
       c.res = guardSessionStream(c.res, () => {
         try { return auth.sessionValid(token); }
         catch { return false; } // A disconnected owner cannot authorize further frames.
-      });
+      }, close => auth.observeSession?.(token, close));
     }
   };
 }

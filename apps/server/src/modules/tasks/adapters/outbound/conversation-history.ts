@@ -1,5 +1,5 @@
 import type { TaskRecordSource } from "../../application/ports/outbound/record-source.js";
-import type { BatchProjection, DisplayChange } from "../../application/ports/outbound/event-batches.js";
+import type { DisplayChange } from "../../application/ports/outbound/event-batches.js";
 import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import {
@@ -123,14 +123,10 @@ export class ConversationHistory {
     return item;
   }
 
-  private blockChanges(taskId: string, start: number, log: LogItem[], revision: number, previous: boolean, staged?: DisplayChange[]): DisplayChange[] {
+  private blockChanges(taskId: string, start: number, log: LogItem[], revision: number, previous: boolean): DisplayChange[] {
     const changes: DisplayChange[] = [];
     const prior = new Map((this.db.prepare("SELECT seq, end_seq, revision, body_json, wire_json FROM conversation_rows WHERE task_id = ? AND block_start = ?")
       .all(taskId, start) as StoredRow[]).map(row => [row.seq, row]));
-    for (const change of staged ?? []) {
-      if (change.start === start) prior.set(change.key, { seq: change.key, revision: change.revision,
-        body_json: change.body, wire_json: change.wire, end_seq: change.end });
-    }
     const identities = new Map<number, number>();
     for (const old of prior.values()) {
       if (!old.body_json) continue;
@@ -161,30 +157,6 @@ export class ConversationHistory {
     for (const change of this.blockChanges(taskId, start, log, revision, previous)) {
       save.run(taskId, change.key, start, change.end, revision, change.body, change.wire);
     }
-  }
-
-  projectAppend(taskId: string, rows: { seq: number; event: AgentEvent }[], boundary?: number): BatchProjection {
-    const state = this.state(taskId);
-    let start = state.block_start, cursor = state.cursor, log: LogItem[] = JSON.parse(state.log_json);
-    const changes: DisplayChange[] = [];
-    const base = cursor;
-    for (const { seq, event } of rows) {
-      if (boundary && cursor === base + boundary) {
-        changes.push(...this.blockChanges(taskId, start, log, cursor, false));
-      }
-      if (seq !== cursor + 1) throw new Error("Native append and conversation cursor disagree");
-      cursor = seq;
-      if (isNativeEnvironmentContext(event)) continue;
-      if (reset(event) && log.length) {
-        changes.push(...this.blockChanges(taskId, start, log, seq, true, boundary ? changes : undefined));
-        start = seq;
-        log = [];
-      }
-      const compact = deferActivityEventDetails(event);
-      appendHistoryEvent(log, compact.event, seq, compact.detailsDeferred);
-    }
-    changes.push(...this.blockChanges(taskId, start, log, cursor, false, boundary ? changes : undefined));
-    return { cursor, start, log: JSON.stringify(log), activity: transcriptActivity(log, { running: true }), changes };
   }
 
   update(taskId: string): void { this.refresh(taskId); }

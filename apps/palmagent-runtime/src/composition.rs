@@ -1,17 +1,17 @@
 pub mod read_http;
 pub mod standalone_update;
-#[cfg(feature = "task-stream")]
-pub mod task_stream;
 use crate::modules::routines::{
     adapters::{inbound::http::Message, outbound::hosts::Hosts},
     api::Action,
-    application::{Error, Service},
+    application::{Completion, Error, Service},
 };
 use crate::platform::telemetry::Measurements;
 use serde_json::json;
 use tokio::sync::mpsc;
 
 pub struct ObservationContext {
+    pub completions: tokio::sync::watch::Sender<()>,
+    pub scheduler: std::sync::Arc<crate::platform::scheduler::Scheduler>,
     pub instance: String,
     pub measurements: Measurements,
 }
@@ -26,27 +26,40 @@ pub fn run_owner(
 ) {
     let ObservationContext {
         instance,
+        scheduler,
+        completions,
         measurements,
     } = observations;
     let mut workers = 0usize;
     while let Some(message) = receiver.blocking_recv() {
         measurements.set_active(service.active());
         let mut jobs = Vec::new();
+        let before = (service.revision, service.active());
+        let rearm = matches!(
+            &message,
+            Message::Tick | Message::Request(Action::AgentTick { .. }, ..) | Message::Completed(_)
+        );
+        let reason = match &message {
+            Message::Completed(Completion::Launched(_)) => "inspect",
+            Message::Completed(Completion::InspectionFailed(_)) => "retry",
+            _ => "",
+        };
         match message {
             Message::Shutdown => service.stopping = true,
             Message::Completed(completion) => {
                 workers -= 1;
                 service.complete(completion);
+                completions.send_replace(());
                 if !service.stopping {
                     let timing = measurements.begin("routine.poll");
-                    jobs.extend(service.poll(false));
+                    jobs.extend(service.reconcile(false));
                     measurements.finish(timing, true);
                 }
             }
             Message::Tick => {
                 if !service.stopping {
                     let timing = measurements.begin("routine.poll");
-                    jobs.extend(service.poll(true));
+                    jobs.extend(service.reconcile(true));
                     measurements.finish(timing, true);
                 }
             }
@@ -105,6 +118,15 @@ pub fn run_owner(
             }
         }
         measurements.set_active(service.active());
+        if !service.stopping && (rearm || before != (service.revision, service.active())) {
+            let reason = if service.needs_retry() {
+                "retry"
+            } else {
+                reason
+            };
+            // The transport terminates this owner if the scheduler disappears.
+            let _ = scheduler.arm(&instance, service.revision, service.active(), reason);
+        }
         // Hold the owner lock until every launched worker settles. Otherwise an
         // old launch could race the next owner's retained-admission inspection.
         if service.stopping && workers == 0 {

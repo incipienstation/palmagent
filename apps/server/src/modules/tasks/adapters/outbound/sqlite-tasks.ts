@@ -561,14 +561,9 @@ private nativeBatch(writer: TaskEventBatches, taskId: string, events: AgentEvent
       this.conversation.update(taskId);
       const task = this.getTask(taskId);
       if (!task) throw new Error("Task disappeared before event batch");
-      return writer.append(taskId, events, rawSeq, assigned => {
-        const rows = assigned.map(({ seq, compact }, i) => {
-          const source = events[i];
-          const event = { taskId, agent: task.agent, kind: source.kind, payload: compact == null ? source.payload ?? null : JSON.parse(compact),
-            ts: source.ts, sessionId: provider?.sessionId ?? task.sessionId } as AgentEvent;
-          return { seq, event };
-        });
-        return { ...this.conversation.projectAppend(taskId, rows, boundary), prs: this.prChange(taskId, events), context: this.contextChange(taskId, events, !!provider?.sessionId && provider.sessionId !== task.sessionId) };
+      return writer.append(taskId, events, rawSeq, {
+        boundary, prs: this.prChange(taskId, events),
+        context: this.contextChange(taskId, events, !!provider?.sessionId && provider.sessionId !== task.sessionId),
       }, session, provider);
   }
 

@@ -1,4 +1,4 @@
-"""Exercise the generated Go client against the real Rust listener and SQLite WAL."""
+"""Exercise the generated Go client against the real Go listener and SQLite WAL."""
 
 import base64
 import json

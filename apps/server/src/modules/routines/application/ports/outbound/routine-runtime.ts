@@ -8,6 +8,7 @@ export interface RoutineAdmission { routine: Routine; dispatch?: AgentDispatch }
 /** Independent routine owner. The API delivers durable agent requests to Tasks. */
 export interface RoutineRuntime {
   status(): Promise<RoutineStatus>;
+  changes(signal: AbortSignal): AsyncIterable<RoutineStatus & { agent: boolean }>;
   create(input: CreateRoutineRequest): Promise<Routine>;
   update(id: string, input: UpdateRoutineRequest): Promise<Routine>;
   remove(id: string): Promise<Routine>;

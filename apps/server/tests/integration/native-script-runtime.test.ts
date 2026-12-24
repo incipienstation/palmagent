@@ -1,3 +1,4 @@
+import { installScheduler } from "../support/task-api.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
@@ -32,7 +33,7 @@ test("native scripts schedule and persist without web, recover without replay, a
   copyFileSync(binary, join(root, "daemon/launcher"));
   const node = join(root, "runtimes/node"); copyFileSync(process.execPath, node);
   const version = JSON.parse(execFileSync(join(artifact, "palmagent-runtime"), ["version"], { encoding: "utf8" }));
-  writeFileSync(join(release, "daemon/manifest.json"), JSON.stringify({ ...version, applicationRuntime: 1, hostReadiness: 1, routineHost: 1 }));
+  writeFileSync(join(release, "daemon/manifest.json"), JSON.stringify({ ...version, apiArtifacts: installScheduler(root, release), applicationRuntime: 1, hostReadiness: 1, routineHost: 1 }));
   writeFileSync(join(release, "package.json"), '{"type":"module"}');
   buildSync({ stdin: { contents: `
     import { NativeRoutineRuntime } from ${JSON.stringify(join(repository, "apps/server/src/modules/routines/adapters/outbound/native-routine-runtime.ts"))};
@@ -76,6 +77,17 @@ test("native scripts schedule and persist without web, recover without replay, a
   process.kill(z.object({ pid: z.number().int().positive() }).parse(web.child).pid, "SIGSTOP");
   const scheduled = await create("printf scheduled", "hourly");
   db.updateRoutine({ ...scheduled, nextRunAt: Date.now() - 1 });
+  // Rearm the clock after moving the fixture deadline. The notification socket
+  // must remain available even while the web coordinator is suspended.
+  const subscription = new AbortController();
+  const changes = native.changes(subscription.signal);
+  const initial = (await changes.next()).value!;
+  const marker = await create("true");
+  let notification = (await changes.next()).value!;
+  while (notification.revision <= initial.revision) notification = (await changes.next()).value!;
+  assert.equal(notification.instance, initial.instance);
+  await changes.return(undefined);
+  await native.remove(marker.id);
   await until(async () => (await native.runs(scheduled.id)).length, "scheduled admission without web");
   assert.equal((await finished(scheduled.id)).output, "scheduled");
   const measurements = (await snapshot()).telemetry!.points;
