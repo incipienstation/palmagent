@@ -1,4 +1,5 @@
 import { deferActivityEventDetails, type SseTaskChangesFrame, type TaskState } from "@palmagent/shared";
+import { ApplicationError } from "../../../../kernel/errors.js";
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { StreamQuerySchema } from "@palmagent/shared/requests";
@@ -15,24 +16,45 @@ const MAX_PENDING_FRAMES = 1024;
 const changeFrames = new WeakMap<SseTaskChangesFrame, string>();
 const legacyFrames = new WeakMap<SseTaskChangesFrame, string>();
 
-export function sessionStream(c: Context, { hub, service, config, shutdown, build, measurements }: HttpDependencies, query: z.output<typeof StreamQuerySchema>) {
+export async function sessionStream(c: Context, { watchHistory, hub, service, config, shutdown, build, measurements }: HttpDependencies, query: z.output<typeof StreamQuerySchema>) {
   const taskId = query.task || undefined;
-  if (taskId) service.getTask(taskId);
+  const task = taskId ? service.getTask(taskId) : undefined;
   const snapshotsOnly = query.snapshots === "1";
+  let subscription: AbortController | undefined;
+  let updates: AsyncIterable<number> | undefined;
+  if (watchHistory && taskId && !task?.origin && !taskId.startsWith("p_") &&
+      query.format === "transcript" && !snapshotsOnly) {
+    subscription = new AbortController();
+    const signal = AbortSignal.any([subscription.signal, c.req.raw.signal, ...(shutdown ? [shutdown] : [])]);
+    const after = service.eventCursor(taskId);
+    try {
+      updates = await watchHistory(taskId, after, signal);
+    } catch {
+      subscription.abort();
+      throw new ApplicationError("service_unavailable", "Task history stream unavailable");
+    }
+  }
+  const historyChange = (through: number) => `data: ${JSON.stringify({ type: "history-change", taskId, through })}\n\n`;
   const idOf = (row: EventRow) => taskId ? row.seq : row.id;
   const frame = (row: EventRow) => {
-    if (taskId && query.format === "transcript") return `data: ${JSON.stringify({ type: "history-change", taskId, through: row.seq })}\n\n`;
+    if (taskId && query.format === "transcript") return historyChange(row.seq);
     const compact = taskId && query.details === "summary" ? deferActivityEventDetails(row.event) : undefined;
     return `id: ${idOf(row)}\ndata: ${JSON.stringify({ type: "event", event: compact?.event ?? row.event, ...(compact?.detailsDeferred ? { detailsDeferred: true } : {}) })}\n\n`;
   };
   const snapshot = (tasks: TaskState[], historyThrough?: number) => `data: ${JSON.stringify({ type: "tasks", tasks, historyThrough, version: build?.version })}\n\n`;
 
+  // Re-read after the private handshake. A commit during connection is covered
+  // by this fence or by a later cursor, even when no local event was published.
+  let boundary: number;
+  let initialTasks: TaskState[];
+  try {
+    boundary = service.eventCursor(taskId);
+    initialTasks = taskId ? [service.getTask(taskId)] : service.listTasks();
+  } catch (error) {
+    subscription?.abort();
+    throw error;
+  }
   const response = streamSSE(c, async (stream) => {
-    // Capture a durable boundary and subscribe synchronously BEFORE the first
-    // asynchronous write. Persisted events through this fence come from REST;
-    // only events produced after subscription are published on this stream.
-    const boundary = service.eventCursor(taskId);
-    const initialTasks = taskId ? [service.getTask(taskId)] : service.listTasks();
     const legacyTasks = !taskId && !query.taskChanges ? new Map(initialTasks.map(task => [task.taskId, task])) : undefined;
     let lastTaskSnapshot = taskId ? snapshot(initialTasks) : undefined;
     const firstSnapshot = snapshot(initialTasks, taskId ? boundary : undefined);
@@ -48,7 +70,7 @@ export function sessionStream(c: Context, { hub, service, config, shutdown, buil
       wake?.();
     };
     const legacyPinkyIds = !taskId && !snapshotsOnly ? new Set(service.listPinkyThreads().map(task => task.taskId)) : undefined;
-    const offEvent = snapshotsOnly ? () => {} : hub.onEvent((row) => {
+    const offEvent = snapshotsOnly || updates ? () => {} : hub.onEvent((row) => {
       if ((!taskId ? !legacyPinkyIds?.has(row.event.taskId) : row.event.taskId === taskId) && idOf(row) > boundary) enqueue(frame(row), true);
     });
     const offUpdates = taskId ? () => {} : hub.onUpdates(() => enqueue('data: {"type":"updates"}\n\n'));
@@ -108,6 +130,7 @@ export function sessionStream(c: Context, { hub, service, config, shutdown, buil
     const close = () => {
       if (closed) return;
       closed = true;
+      subscription?.abort();
       clearInterval(keepAlive);
       offEvent(); offTasks(); offUpdates(); offRead(); offLimits();
       shutdown?.removeEventListener("abort", abort);
@@ -121,6 +144,18 @@ export function sessionStream(c: Context, { hub, service, config, shutdown, buil
     if (shutdown?.aborted || c.req.raw.signal.aborted) stream.abort();
     try {
       if (closed) return;
+      if (updates) {
+        // Closing on EOF or failure makes EventSource reconnect and resume from REST.
+        const follow = async (heads: AsyncIterable<number>) => {
+          let last = boundary;
+          for await (const through of heads) {
+            if (through <= last) continue;
+            last = through;
+            enqueue(historyChange(through), true);
+          }
+        };
+        void follow(updates).then(abort, abort);
+      }
       await stream.write(": connected\n\n" + firstSnapshot);
       while (!closed) {
         if (!queue.length) { await new Promise<void>((resolve) => { wake = resolve; }); wake = undefined; }
