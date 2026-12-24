@@ -64,6 +64,6 @@ removing the history reader.
 
 ## References
 
-- Implementation PRs: Pending review.
+- Implementation PRs: [#1166](https://github.com/incipienstation/palmagent/pull/1166)
 - Tests: [Recovery and rollback](../../apps/server/tests/integration/native-task-owner.test.ts), [Private and public reads](../../apps/server/tests/integration/native-task-usage.test.ts), [Browser SSE](../../apps/server/tests/integration/http.test.ts), [Commit publication](../../apps/task-watch/internal/owner/hub_test.go)
 - Discussion and other evidence: [Ownership and rollback](../RUST-MIGRATION.md#tasks-ownership), [Local verification](../performance/task-stream.md#optional-go-api)
