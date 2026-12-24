@@ -1,0 +1,26 @@
+syntax = "proto3";
+package palmagent.tasks.v1;
+option go_package = "palmagent/task-watch/internal/tasksv1";
+
+// Read-only. One stream follows one project Task, independently of its execution lifetime.
+service TaskEvents {
+  rpc Subscribe(Subscription) returns (stream EventBatch);
+}
+
+message Subscription {
+  string task_id = 1;
+  int64 after_seq = 2; // Exclusive. Zero starts at the beginning.
+  bool follow = 3; // Otherwise stop at the head captured on subscription.
+}
+
+message EventBatch {
+  repeated CommittedEvent events = 1;
+  int64 through = 2; // Highest committed sequence in this read snapshot.
+}
+
+message CommittedEvent {
+  int64 seq = 1;
+  string kind = 2;
+  int64 timestamp_ms = 3;
+  bytes payload_json = 4; // Preserve provider JSON verbatim.
+}

@@ -1,5 +1,7 @@
 //! Usage reads and cache policy, independent of SQLite and transport.
 pub mod activity;
+#[cfg(feature = "task-stream")]
+pub mod committed_events;
 pub mod event_batches;
 pub mod lifecycle;
 pub mod message_queue;
