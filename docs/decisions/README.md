@@ -21,9 +21,9 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0011. Use a provider-independent Brain for new Pinky turns](0011-pinky-brain.md) | Accepted | 2026-12-15 |
 | [0012. Bind worker answers and approvals to the delegated Pinky job](0012-pinky-worker-decisions.md) | Accepted | 2026-12-16 |
 | [0013. Capture reply images from recorded output links](0013-capture-recorded-reply-images.md) | Accepted | 2026-12-21 |
-| [0014. Keep a bounded memory across Pinky conversations](0014-pinky-memory.md) | Accepted | 2026-12-21 |
+| [0014. Keep a bounded memory across Pinky conversations](0014-pinky-memory.md) | Superseded | 2026-12-21 |
 | [0015. Keep general file bodies outside the execution journal](0015-execution-file-inputs.md) | Accepted | 2026-12-22 |
-| [0016. Run background reviews whenever Pinky is enabled](0016-pinky-proactive.md) | Proposed | 2026-12-24 |
+| [0016. Run background reviews whenever Pinky is enabled](0016-pinky-proactive.md) | Accepted | 2026-12-24 |
 
 ## Recording a choice
 

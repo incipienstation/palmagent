@@ -1,9 +1,11 @@
 # 0016. Run background reviews whenever Pinky is enabled
 
 - Date: 2026-12-24
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should one installation preference enable both the assistant and its bounded, model-led project reviews?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1145](https://github.com/incipienstation/palmagent/pull/1145) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/a624561c6be0f0c47fde426d407069e2a9f2d7cd)
+- Implementation review: [The server gates inference on the assistant switch and changed activity or a due check. It rejects stale results before posting and persists the next model-requested wakeup.](https://github.com/incipienstation/palmagent/blob/a624561c6be0f0c47fde426d407069e2a9f2d7cd/apps/server/src/composition/pinky-memory.ts#L51-L103)
+- Supersedes: [0014](0014-pinky-memory.md)
 
 ## Question and constraints
 
@@ -30,8 +32,8 @@ several Spaces. A review cannot execute work or grant permissions.
 
 Keep the bounded memory and its provenance, deletion, replacement and retrieval
 rules from [0014](0014-pinky-memory.md). Pausing memory stops recall and new notes.
-A background review can still use current activity. The separate opt-in and daily
-review schedule in that decision would be replaced.
+A background review can still use current activity. The assistant switch and
+hourly limit replace the separate opt-in and daily schedule in that decision.
 
 ## Options and rationale
 
@@ -50,9 +52,10 @@ An unavailable provider never causes a silent account change.
 
 ## Follow-up
 
-Verify the migration and recheck behavior against the merged implementation before
-retiring the original review policy. Revisit the budget if repeated changes create
-too many interruptions.
+[Browser migration](../../apps/web/src/pinky-preference.ts) only initializes an
+unset installation. The [store](../../apps/server/src/modules/pinky/adapters/outbound/sqlite-memory.ts)
+preserves an explicit off across reconnects and restarts. Revisit the budget if
+repeated changes create too many interruptions.
 
 ## References
 
