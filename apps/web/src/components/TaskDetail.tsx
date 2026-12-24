@@ -74,6 +74,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const statuslineTrigger = useRef<HTMLButtonElement>(null);
   const taskActionsTrigger = useRef<HTMLButtonElement>(null);
   const roomMenuTrigger = useRef<HTMLButtonElement>(null);
+  const activityTrigger = useRef<HTMLButtonElement>(null);
   const sideReturnToComposer = useRef(false);
   useBackLayer(terminalOpen, () => setTerminalOpen(false));
   const { log, transcript, conn, history, task: streamTask } = useTaskStream(taskId, !creating);
@@ -93,7 +94,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const inPinky = pinkyThread || task?.origin === "pinky";
   const ko = inPinky && language === "ko";
   const decisions = useActivityControls(taskId, !!inPinky && !!task && !isClosedTaskStatus(task.status), task?.status === "running", task?.lastActivityAt);
-  const headerTrigger = inPinky ? roomMenuTrigger : taskActionsTrigger;
+  const headerTrigger = inPinky ? activityTrigger : taskActionsTrigger;
   const side = useSideChat(taskId, !inPinky && !creating && task?.agent === "codex");
   const closeSide = () => {
     side.hide();
@@ -219,9 +220,10 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
       </>}>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
         {inPinky ? <PinkyRoomHeader title={heading} nested={!isPinkyHome(taskId) || (!!task && isClosedTaskStatus(task.status))}
-          activity={task && !isClosedTaskStatus(task.status) ? <PinkyActivityTitle title={heading} controls={decisions} /> : undefined} conn={creating ? undefined : conn}>
+          activity={task && <PinkyActivityTitle title={heading} controls={decisions} trigger={activityTrigger}
+            closed={isClosedTaskStatus(task.status)} onDetails={() => setDetailsOpen(true)} onRecords={() => setRecordsOpen(true)} />} conn={creating ? undefined : conn}>
           <div ref={setIndexSlot} className="empty:hidden" />
-          <PinkyRoomMenu controls={decisions} key={taskId} task={task} trigger={roomMenuTrigger} onDetails={() => setDetailsOpen(true)} onRecords={() => setRecordsOpen(true)}
+          <PinkyRoomMenu controls={decisions} key={taskId} task={task} trigger={roomMenuTrigger}
             onReply={!activeReply && !busy && !edit && hasComposer ? selectReply : undefined}
             settings={settings} description={description}
             settingsDisabled={!!(settingsReadOnly || !composeMode || busy)}

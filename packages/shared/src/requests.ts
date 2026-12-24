@@ -45,13 +45,11 @@ export const PinkyRememberSchema = z.strictObject({
   note: PinkyNoteSchema.nullable(),
 }).refine(input => input.note || input.replace.length);
 export type PinkyRemember = z.infer<typeof PinkyRememberSchema>;
-export const PinkyMemoryActionSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("forget"), id: memoryId }),
-  z.object({ type: z.literal("memory"), enabled: z.boolean() }),
-]);
+export const PinkyMemoryActionSchema = z.strictObject({ type: z.literal("forget"), id: memoryId });
 export type PinkyMemoryAction = z.infer<typeof PinkyMemoryActionSchema>;
 export interface PinkyMemoryState {
-  enabled: boolean;
+  /** Reflects the installation's Pinky switch. */
+  readonly enabled: boolean;
   notes: PinkyMemory[];
 }
 export const PinkySearchSchema = z.object({ query: z.string().trim().min(1).max(160) });

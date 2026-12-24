@@ -2199,6 +2199,9 @@ async function pinkyToolFixture(t: test.TestContext) {
 
 test("Pinky consolidates grounded memories across rooms and a retry cannot restore a forgotten note", async t => {
   const { f, pinky, room } = await pinkyToolFixture(t);
+  const memory = f.pinky!.memory;
+  const enable = { type: "enable", brain: "chat", home: { agent: "codex" } } as const;
+  memory.configure(enable);
   const first = room("Prefer short changelogs");
   const note = { kind: "preference" as const, topic: "Release summaries", space: null, text: "Keep changelogs concise." };
   const change = { note, evidence: "short changelogs", replace: [] };
@@ -2218,7 +2221,6 @@ test("Pinky consolidates grounded memories across rooms and a retry cannot resto
     async think({ memory }) { prior = memory.join(" "); return { type: "reply", message: "OK" }; },
   })).done;
   assert.match(prior, /Keep changelogs concise/);
-  const memory = f.pinky!.memory;
   const old = memory.read().notes[0];
   const correction = { note: { ...note, topic: "Release format", text: "Use two bullets." }, replace: [old.id],
     evidence: "two bullets", requestKey: next.key, callId: "correction" };
@@ -2231,13 +2233,19 @@ test("Pinky consolidates grounded memories across rooms and a retry cannot resto
   assert.equal(notes.length, 1);
   assert.equal(notes[0].text, "Use two bullets.");
   const write = (body: object) => f.app.request("/api/pinky/memory", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await write({ type: "memory", enabled: false })).status, 400, "an old client cannot pause memory");
+  assert.equal(memory.read().enabled, true);
   assert.equal((await write({ type: "forget", id: notes[0].id })).status, 200);
   pinky.updatePinkyMemory(next.id, next.run, correction);
   assert.deepEqual(memory.read().notes, []);
-  await write({ type: "memory", enabled: false });
   const other = room("Prefer short changelogs");
+  memory.configure({ type: "disable" });
+  assert.equal(memory.read().enabled, false);
   pinky.updatePinkyMemory(other.id, other.run, { ...change, requestKey: other.key, callId: "disabled" });
   assert.deepEqual(memory.read().notes, []);
+  memory.configure(enable);
+  pinky.updatePinkyMemory(other.id, other.run, { ...change, requestKey: other.key, callId: "late" });
+  assert.deepEqual(memory.read().notes, [], "reactivation cannot revive an earlier write");
 });
 
 test("Pinky activation enables grounded reviews, durable rechecks and cancellation without a second switch", async t => {
@@ -2292,10 +2300,14 @@ test("Pinky activation enables grounded reviews, durable rechecks and cancellati
   await memory.tick(now + hour, () => ({ async think() {
     return { type: "wait", until, reason: "Verify midnight" };
   } }));
+  // Simulate an upgrade with an existing note and a paused legacy memory preference.
+  const legacy = new Database(join(f.dir, "pinky", "memory.sqlite"));
+  try { legacy.exec("UPDATE settings SET enabled=0 WHERE id=1"); } finally { legacy.close(); }
   const resources = new ResourceScope();
   try {
     const reopened = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(1), new InProcessBackend(), new WorktreeManager(), f.push);
     await reopened.service.init();
+    assert.equal(reopened.memory.read().enabled, true);
     assert.equal(reopened.memory.read().notes[0].source, "worker");
     await reopened.memory.tick(until - 1, select);
     assert.equal(profiles.length, 1);
@@ -2307,7 +2319,6 @@ test("Pinky activation enables grounded reviews, durable rechecks and cancellati
     assert.match(reasons[0], /Verify midnight/);
     await reopened.memory.tick(until + hour, select);
     assert.equal(profiles.length, 1, "a silent recheck is consumed once across updates");
-    reopened.memory.act({ type: "memory", enabled: false });
     project.lastActivityAt = until + hour;
     let recalled: readonly string[] | undefined;
     await reopened.memory.tick(until + hour, () => ({ async think(context, signal) {
@@ -2316,7 +2327,9 @@ test("Pinky activation enables grounded reviews, durable rechecks and cancellati
       assert.equal(signal.aborted, true);
       return { type: "tool_call", name: "project_insight", args: { project: 0, message: "Stale suggestion" } };
     } }));
-    assert.deepEqual(recalled, [], "reviews still run without memory and cannot recall disabled notes");
+    assert.ok(recalled?.join(" ").includes(quote), "an old pause cannot silently suppress recall");
+    assert.equal(reopened.memory.read().enabled, false);
+    assert.equal(reopened.memory.read().notes[0].text, quote, "disabling Pinky preserves saved notes");
     assert.equal(push.mock.calls.length, 1);
     assert.equal(reopened.memory.preference().enabled, false);
     assert.equal((await pinkyAnswers(reopened.service, home.taskId)).some(note => note.text.includes("Stale suggestion")), false);

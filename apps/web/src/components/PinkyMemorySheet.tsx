@@ -26,9 +26,6 @@ export function PinkyMemorySheet({ trigger, onClose }: {
           error={readError && (ko ? "기억을 불러올 수 없어요." : "Couldn’t load memory.")}
           retry={{ busy: state.isFetching, label: ko ? "다시 시도" : "Retry", onRetry: () => void state.refetch() }} />
         {data && <div className="divide-y text-sm">
-            {!data.enabled && <p className="py-3 text-muted-foreground">{ko
-              ? "장기 기억이 꺼져 있어요. Pinky 설정의 고급 설정에서 다시 켤 수 있어요."
-              : "Memory is paused. Resume it in Pinky settings under Advanced."}</p>}
             <ActionFeedback pending={change.isPending} error={change.isError && (ko ? "변경하지 못했어요. 다시 시도해 주세요." : "Couldn’t save changes. Try again.")} />
             {!data.notes.length ? <p className="py-4 text-muted-foreground">{ko ? "아직 저장된 기억이 없어요." : "No saved memories yet."}</p>
               : <ul className="divide-y">{data.notes.map(note =>

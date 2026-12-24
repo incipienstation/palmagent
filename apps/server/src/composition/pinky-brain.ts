@@ -110,7 +110,7 @@ export function startBrain(agent: AgentKind, args: StartArgs, emit: (event: RawE
       const runtime = new PinkyAgent({
         brainFor: () => select(brain),
         context: { read: () => ({ ...context, memory: [...context.memory, ...recall(book)] }) },
-        tools: () => book.settings().enabled ? tools : tools.filter(tool => tool.name !== "update_memory"),
+        tools: () => book.assistant()?.enabled ? tools : tools.filter(tool => tool.name !== "update_memory"),
         journal, now: Date.now,
         workers: { async enqueue(_turn, assignment) {
           jobs!.enqueue(taskId, runId, { brain, assignment, request: args.prompt, agent, cwd: args.cwd,
@@ -129,7 +129,7 @@ export function startBrain(agent: AgentKind, args: StartArgs, emit: (event: RawE
       emit({ taskId, kind: "result", payload: { is_error: false } });
     } finally { memory?.close(); jobs?.close(); journal.close(); }
   }).catch(() => {
-    if (!abort.signal.aborted) emit({ taskId, kind: "error", payload: { message: "Pinky Brain could not complete this turn. Check the account in Pinky settings under Advanced and retry." } });
+    if (!abort.signal.aborted) emit({ taskId, kind: "error", payload: { message: "Pinky Brain could not complete this turn. Check the chat account under Agent & account and retry." } });
     emit({ taskId, kind: "result", payload: { is_error: true } });
   });
   return { done, cancel: () => abort.abort(), interrupt: () => false, answer: () => false, steer: () => false, approve: () => false };

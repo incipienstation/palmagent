@@ -673,16 +673,15 @@ test("Pinky memory controls keep the main draft and require confirmation before 
   await editor.fill("Keep this draft");
   const menu = page.getByRole("button", { name: "Pinky menu" });
   await menu.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Search messages", "Reminders", "Memory", "Pinky settings"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Search messages", "Reminders", "Memory", /Agent & account.*Codex/]);
   await captureForReview(page, "pinky-menu.png");
-  await page.getByRole("menuitem", { name: "Pinky settings" }).click();
-  const settings = page.getByRole("dialog", { name: "Pinky settings" });
-  await expect(settings.getByRole("button", { name: /Agent & account/ })).toBeVisible();
-  await expect(settings.getByRole("button", { name: "Advanced" })).toBeVisible();
+  await page.getByRole("menuitem", { name: /Agent & account/ }).click();
+  const settings = page.getByRole("dialog", { name: "Agent & account" });
+  await expect(settings.getByRole("button", { name: /^Account/ })).toBeVisible();
   await expect(settings.getByRole("switch")).toHaveCount(0);
-  await expect(settings.getByText(/Proactive messages|Include ideas/)).toHaveCount(0);
+  await expect(settings.getByRole("combobox")).toHaveCount(0);
   expect(migrations).toMatchObject([{ type: "enable", migrate: true, brain: "chat" }]);
-  await captureForReview(page, "pinky-settings.png");
+  await captureForReview(page, "pinky-account.png");
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await menu.click();
@@ -703,7 +702,6 @@ test("Pinky keeps one chat and its draft across account changes, search and old 
   await page.setViewportSize({ width: 1360, height: 860 });
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
   const home = await mockPinkyHome(page);
-  await page.route("**/api/pinky/memory", route => route.fulfill({ json: { enabled: true, notes: [] } }));
   let review = false;
   await page.route("**/api/pinky/activity/p_home_example", async route => {
     if (route.request().method() === "POST") {
@@ -724,30 +722,32 @@ test("Pinky keeps one chat and its draft across account changes, search and old 
     await route.fulfill({ json: { task: { ...home, agent: "claude" } } });
   });
   const roomMenu = page.getByRole("button", { name: "Pinky menu" });
-  async function openSettings() {
+  const settings = page.getByRole("dialog", { name: "Agent & account" });
+  async function openAccount() {
     await roomMenu.click();
-    await page.getByRole("menuitem", { name: "Pinky settings" }).click();
-    return page.getByRole("dialog", { name: "Pinky settings" });
+    await page.getByRole("menuitem", { name: /Agent & account/ }).click();
+    await settings.getByRole("button", { name: /^Account/ }).click();
   }
-  const settings = await openSettings();
-  await settings.getByRole("button", { name: "Advanced" }).click();
-  const brain = settings.getByRole("combobox", { name: "Pinky Brain" });
-  await expect(brain).toHaveText("Use chat account");
+  await openAccount();
+  const brain = settings.getByRole("combobox", { name: "Chat account" });
+  await expect(brain).toHaveText("Same as coding");
   await brain.click();
   await expect(page.getByRole("option", { name: "Off", exact: true })).toHaveCount(0);
   await page.getByRole("option", { name: "Codex · Local" }).click();
   await expect(brain).toHaveText("Codex · Local");
+  await settings.getByRole("button", { name: /^Model/ }).click();
   await expect(settings.getByRole("combobox", { name: "Model" })).toBeVisible();
+  await expect(settings.getByRole("combobox", { name: "Effort" })).toBeVisible();
+  await settings.getByRole("button", { name: /^Permissions/ }).click();
   await expect(settings.getByRole("combobox", { name: "Permission" })).toBeVisible();
   const approval = settings.getByRole("switch", { name: "Ask before starting new work" });
   await approval.click();
   await expect(approval).toBeChecked();
-  await captureForReview(page, "pinky-advanced.png");
+  await captureForReview(page, "pinky-permissions.png");
   await page.keyboard.press("Escape");
   await expect(roomMenu).toBeFocused();
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep the room draft");
-  await openSettings();
-  await settings.getByRole("button", { name: /Agent & account/ }).click();
+  await openAccount();
   await page.getByRole("button", { name: /^Choose account, Codex/ }).click();
   await page.getByRole("radio", { name: "Claude", exact: true }).click();
   await page.getByRole("button", { name: "Switch for this chat" }).click();
@@ -757,13 +757,18 @@ test("Pinky keeps one chat and its draft across account changes, search and old 
   await roomMenu.click();
   await expect(page.getByRole("menuitem", { name: "Conversation history" })).toHaveCount(0);
   await expect(page.getByText("Main chat", { exact: true })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Pinky settings" }).click();
-  await settings.getByRole("button", { name: "Advanced" }).click();
+  await page.getByRole("menuitem", { name: /Agent & account/ }).click();
+  await settings.getByRole("button", { name: /^Account/ }).click();
   await expect(brain).toHaveText("Codex · Local");
-  await settings.getByRole("button", { name: "Session details" }).click();
-  await expect(page.getByRole("dialog", { name: "Session details" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(roomMenu).toBeFocused();
+  const activity = page.getByRole("button", { name: /Pinky · Activity/ });
+  await activity.click();
+  await page.getByRole("button", { name: "Diagnostics" }).click();
+  await page.getByRole("button", { name: "Session details" }).click();
+  const details = page.getByRole("dialog", { name: "Session details" });
+  await expect(details.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(activity).toBeFocused();
   await roomMenu.click();
   await page.route("**/api/pinky/search", async route => {
     expect(route.request().postDataJSON()).toEqual({ query: "launch" });
