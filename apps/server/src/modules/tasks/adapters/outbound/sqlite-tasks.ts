@@ -19,7 +19,6 @@ type TaskRow = {
   worktree_path: string | null; permission: string; model: string | null; effort: string | null;
   session_control: string | null;
   origin?: string | null;
-  pinky_check_ins_paused: number;
   skills_json: string | null;
   context_usage_json?: string | null;
   pr_url: string | null; pr_urls: string | null; pending_input: string | null; pending_approval: string | null;
@@ -51,7 +50,6 @@ function rowToTask(r: TaskRow): TaskState {
   return {
     taskId: r.id,
     contextUsage: r.context_usage_json ? JSON.parse(r.context_usage_json) : undefined,
-    ...(r.pinky_check_ins_paused === 1 && { pinkyCheckInsPaused: true }),
     origin: r.origin === "pinky" ? "pinky" : undefined,
     pinnedAt: r.pinned_at ?? undefined,
     repoId: r.repo_id,
@@ -83,7 +81,6 @@ export function taskToRow(t: TaskState) {
   return {
     id: t.taskId,
     origin: t.origin ?? null,
-    pinky_check_ins_paused: t.pinkyCheckInsPaused ? 1 : 0,
     pinned_at: t.pinnedAt ?? null,
     repo_id: t.repoId,
     agent: t.agent,
@@ -344,10 +341,6 @@ setPinkyLanguage(language: PinkyLanguage, onlyIfUnset: boolean): void {
     this.db.prepare(`INSERT INTO pinky_preferences (id, language) VALUES (1, ?) ON CONFLICT(id) ${onConflict}`).run(language);
   }
 
-setPinkyCheckIns(id: string, enabled: boolean): void {
-    this.db.prepare("UPDATE tasks SET pinky_check_ins_paused = ? WHERE id = ?").run(enabled ? 0 : 1, id);
-  }
-
 savePinkyBinding(task: TaskState): void {
     this.db.transaction(() => {
       this.db.prepare(`UPDATE tasks SET agent=?, session_control=?, session_id=NULL, last_raw_seq=0,
@@ -473,9 +466,9 @@ recentPinkyNotes(id: string, suggestionsOnly = false) {
 
 insertTask(t: TaskState) {
     this.db.prepare(
-      `INSERT INTO tasks (id, repo_id, agent, origin, pinky_check_ins_paused, title, provider_title, pinned_at, prompt, status, interrupted, session_id,
+      `INSERT INTO tasks (id, repo_id, agent, origin, title, provider_title, pinned_at, prompt, status, interrupted, session_id,
          branch, worktree_path, permission, model, effort, pr_url, pr_urls, pending_input, pending_approval, session_control, skills_json, created_at, updated_at, last_activity_at)
-       VALUES (@id, @repo_id, @agent, @origin, @pinky_check_ins_paused, @title, @provider_title, @pinned_at, @prompt, @status, @interrupted, @session_id,
+       VALUES (@id, @repo_id, @agent, @origin, @title, @provider_title, @pinned_at, @prompt, @status, @interrupted, @session_id,
          @branch, @worktree_path, @permission, @model, @effort, @pr_url, @pr_urls, @pending_input, @pending_approval, @session_control, @skills_json, @created_at, @updated_at, @last_activity_at)`,
     ).run(taskToRow(t));
   }

@@ -8,7 +8,6 @@ import { usePinkyBrain } from "../pinky-preference";
 import { usePinkyLanguage } from "../pinky-language";
 import { AgentSettings, type AgentSettingsProps } from "./AgentSettings";
 import type { ActivityControls } from "./PinkyActivity";
-import { PinkyCheckIns } from "./PinkyCheckIns";
 import { SettingsAction, SettingsCard, SettingsGroup, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
 import { SelectItem } from "./ui/select";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
@@ -20,12 +19,11 @@ export function PinkySettings({ task, trigger, controls, settings, settingsDisab
   onClose(): void; onAccount(): void; onDetails(): void; onRecords(): void;
 }) {
   const ko = usePinkyLanguage() === "ko";
-  const [brain, selectBrain] = usePinkyBrain();
+  const [brain, selectBrain, selectingBrain, brainError] = usePinkyBrain();
   const [advanced, setAdvanced] = useState(false);
   const closed = isClosedTaskStatus(task.status);
   const home = isPinkyHome(task.taskId);
-  const memory = usePinkyMemory(home);
-  const { state, change } = memory;
+  const { state, change } = usePinkyMemory(home && advanced);
   const readError = useReadError(state);
   const activityError = useReadError(controls.query);
   const leaving = useRef(false);
@@ -43,7 +41,6 @@ export function PinkySettings({ task, trigger, controls, settings, settingsDisab
         <SettingsCard divided>
           <SettingsAction icon={UserRound} disabled={busy || closed} onClick={() => open(onAccount)}
             detail={AGENT_NAMES[task.agent] + " · " + account}>{ko ? "에이전트 및 계정" : "Agent & account"}</SettingsAction>
-          {home && !closed && <PinkyCheckIns task={task} memory={memory} />}
           <SettingsAction icon={SlidersHorizontal} aria-expanded={advanced}
             onClick={() => setAdvanced(!advanced)}>{ko ? "고급 설정" : "Advanced"}</SettingsAction>
         </SettingsCard>
@@ -53,7 +50,7 @@ export function PinkySettings({ task, trigger, controls, settings, settingsDisab
         {advanced && <>
           {!closed && <SettingsGroup label={ko ? "대화" : "Chat"}>
             <SettingsCard divided>
-              <SettingsSelectRow label="Pinky Brain" icon={Brain} disabled={busy} value={brain}
+              <SettingsSelectRow label="Pinky Brain" icon={Brain} disabled={busy || selectingBrain} value={brain}
                 onValueChange={value => {
                   if (value === "chat" || value === "codex" || value === "claude") selectBrain(value);
                 }}>
@@ -63,15 +60,16 @@ export function PinkySettings({ task, trigger, controls, settings, settingsDisab
               </SettingsSelectRow>
               {home && state.data && <SettingsSwitchRow id="pinky-memory" label={ko ? "장기 기억" : "Long-term memory"}
                 checked={state.data.enabled} disabled={change.isPending}
-                description={ko ? "끄면 기존 기억을 보관하고 저장과 회상, 아이디어 제안을 멈춰요."
-                  : "Turning this off keeps existing notes and pauses saving, recall and project ideas."}
+                description={ko ? "끄면 기존 기억은 보관하고 새 기억 저장과 회상을 멈춰요."
+                  : "Turning this off keeps existing notes and pauses saving and recall."}
                 onCheckedChange={enabled => change.mutate({ type: "memory", enabled })} />}
             </SettingsCard>
+            {brainError && <Feedback state="error">{ko ? "Brain 계정을 변경하지 못했어요." : "Couldn’t change the Brain account."}</Feedback>}
             {brain === "chat" && task.agent === "antigravity" && <Feedback state="notice">
               {ko ? "Brain에 사용할 로컬 계정을 선택해 주세요." : "Choose a local account for Brain."}</Feedback>}
             <p className="text-sm text-muted-foreground">{ko
-              ? "이 기기에서 선택한 Brain에 최근 대화와 필요한 이전 메시지, 활성화된 기억이 전달돼요."
-              : "The Brain selected on this device receives recent chat, earlier messages as needed and enabled memories."}</p>
+              ? "선택한 Brain이 이 기기의 대화와 백그라운드 검토를 맡아요. 최근 대화와 작업, 켜 둔 기억을 참고해요."
+              : "The selected Brain handles chat on this device and background reviews across devices using recent messages, projects and enabled memories."}</p>
           </SettingsGroup>}
           {!closed && <SettingsGroup label={ko ? "모델 및 권한" : "Model & permissions"}>
             {settingsDisabled ? <p className="text-sm text-muted-foreground">{ko

@@ -11,7 +11,7 @@ import { TaskExecution } from "./task-execution.js";
 import { recentPinkyChat } from "../../domain/pinky-handoff.js";
 import { pinkyText } from "../../domain/pinky-text.js";
 import { taskNotificationText, type TaskNotification } from "../../domain/task-notification.js";
-import { nextPinkySuggestion } from "../../domain/pinky-suggestions.js";
+import { reviewProjects, projectNote, type ReviewProject } from "../../domain/pinky-suggestions.js";
 import { turnFailed, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskUseCases } from "../ports/inbound/task-use-cases.js";
 import { AGENT_KINDS, AGENT_HOOK_STOPPED, isClosedTaskStatus, compactUnavailableReason, type CompactTaskRequest } from "@palmagent/shared";
@@ -862,47 +862,32 @@ export class TaskService implements PrStatusSink {
     return rows[0].seq;
   }
 
-  setPinkyCheckIns(id: string, enabled: boolean): TaskState {
-    const task = this.getTask(id);
-    if (task.origin !== "pinky" || !isPinkyHome(id) || isClosedTaskStatus(task.status)) throw conflict("Choose the open Pinky main chat.");
-    this.db.setPinkyCheckIns(id, enabled);
-    task.pinkyCheckInsPaused = enabled ? undefined : true;
-    this.broadcastTask(id);
-    return task;
-  }
-
   pinkyResearchProfile(brain: "codex" | "claude" | "chat", now: number) {
     const home = this.pinkyHome();
-    if (!home || home.status !== "idle" || this.updating || home.pinkyCheckInsPaused ||
+    if (!home || home.status !== "idle" || this.updating ||
         now - home.lastActivityAt < 300_000 || this.hasPinkyWork?.(home.taskId)) return;
     const last = this.db.recentPinkyNotes(home.taskId, true).at(-1);
     if (last && now - last.ts < 3_600_000) return;
     const provider = brain === "chat" ? home.agent : brain;
     if (provider === "antigravity") return;
-    return { room: home.taskId, provider, language: this.pinkyPreferences?.rememberedReplyLanguage() ?? this.pinkyLanguage() ?? "en",
+    return { room: home.taskId, cursor: this.db.eventCursor(home.taskId), provider, language: this.pinkyPreferences?.rememberedReplyLanguage() ?? this.pinkyLanguage() ?? "en",
       home: brain === "chat" && home.sessionControl?.home ? home.sessionControl.home : this.nativeSession.home(provider),
       model: brain === "chat" ? home.model : undefined };
   }
 
-  deliverPinkyInsight(room: string, digest: string, taskId: string, message: string, now: number) {
-    const home = this.pinkyHome();
-    if (home?.taskId !== room) return;
-    const label = pinkyText[this.pinkyLanguage() ?? "en"].openTask;
-    const link = "/#/task/" + encodeURIComponent(taskId).replaceAll("(", "%28").replaceAll(")", "%29");
-    if (this.postPinkyMessage(home, "insight:" + digest, message + "\n\n[" + label + "](" + link + ")", now))
-      this.notifyPinkyOutcome(room, "insight:" + digest, message);
+  pinkyReviewContext(room: string) {
+    return {
+      projects: reviewProjects(this.pinkySource?.pinkyProjects() ?? [], this.db.pinkySuggestionReceipts(room)),
+      history: recentPinkyChat(this.db.conversationPage(room).transcript, false) ?? [],
+    };
   }
 
-  deliverPinkySuggestion(now: number, home = this.pinkyHome()): void {
-    if (!this.pinkySource || !home || home.status !== "idle" || home.pinkyCheckInsPaused || this.updating) return;
-    const populated = this.db.eventCursor(home.taskId) > 0;
-    if (populated && now - home.lastActivityAt < 5 * 60_000) return;
-    const recent = this.db.recentPinkyNotes(home.taskId, true).at(-1);
-    if (recent && now - recent.ts < 3_600_000) return;
-    const language = this.pinkyLanguage() ?? "en";
-    const suggestion = nextPinkySuggestion(this.pinkySource.pinkyProjects(), now, this.db.pinkySuggestionReceipts(home.taskId), language);
-    if (suggestion) this.postPinkyMessage(home, suggestion.key, suggestion.text, now);
-    else if (!populated) this.postPinkyMessage(home, "welcome", pinkyText[language].welcome, now);
+  deliverPinkyInsight(room: string, digest: string, selected: ReviewProject[], message: string, now: number) {
+    const home = this.pinkyHome();
+    if (home?.taskId !== room) return;
+    const note = projectNote(selected, digest, message, this.pinkyLanguage() ?? "en");
+    if (this.postPinkyMessage(home, note.key, note.text, now))
+      this.notifyPinkyOutcome(room, note.key, message);
   }
 
   deliverPinkyReminders(now: number): void {
@@ -1439,7 +1424,7 @@ export class TaskService implements PrStatusSink {
     if (!this.pinkySource) throw badRequest("Open Pinky from its own room.");
     const existing = this.pinkyHome();
     const task = existing ?? this.createConversation({ ...input, repoId: PINKY_WORKSPACE_ID, origin: "pinky", title: "Pinky", prompt: "" }, "p_home_" + this.ids.uuid());
-    this.deliverPinkySuggestion(Date.now(), task);
+    if (!this.db.eventCursor(task.taskId)) this.postPinkyMessage(task, "welcome", pinkyText[this.pinkyLanguage() ?? "en"].welcome, Date.now());
     return task;
   }
 

@@ -110,7 +110,7 @@ export function usePersistedMapEntry<T extends string | boolean>(
   return [value, setValue];
 }
 
-function readMap<T>(key: string): Record<string, T> {
+export function readMap<T>(key: string): Record<string, T> {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return {};

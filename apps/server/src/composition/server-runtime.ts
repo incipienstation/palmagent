@@ -189,7 +189,6 @@ export async function createRuntime(runtimeLease: number) {
           try {
             service.deliverPinkyReminders(now);
             pinky.service.deliverPinkyReminders(now);
-            pinky.service.deliverPinkySuggestion(now);
             void pinky.memory.tick(now);
           } catch (error) { console.error("[reminders] Could not check due reminders", error); }
         };

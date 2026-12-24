@@ -9,7 +9,6 @@ export function useTaskOperations(taskId: string) {
   return useMemo(() => ({
     schedulePinkyReminder: (input: import("@palmagent/shared").PinkyReminderCommandRequest) => api.schedulePinkyReminder(taskId, input),
     switchPinkyAccount: (input: import("@palmagent/shared").PinkyAccountRequest) => api.switchPinkyAccount(taskId, input),
-    setPinkyCheckIns: (enabled: boolean) => api.setPinkyCheckIns(taskId, enabled),
     setPinkyReminder: (at: number | null, endpoint?: string, replyToKey?: number) => api.setPinkyReminder(taskId, at, endpoint, replyToKey),
     handoff: () => api.handoff(taskId),
     messageAction: (messageId: string, input: MessageAction) => api.messageAction(taskId, messageId, input),

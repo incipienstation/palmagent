@@ -16,7 +16,6 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   searchPinkyMessages(room: string, query: string, before?: number): import("@palmagent/shared").PinkyMessageMatch[];
   savePinkyBinding(task: TaskState): void;
   pinkyReminderState(id: string): Pick<TaskState, "pinkyReminderAt" | "pinkyReminders">;
-  setPinkyCheckIns(id: string, enabled: boolean): void;
   setPinkyReminder(id: string, at: number | null, endpoint?: string, replyTo?: PinkyReplyTarget, text?: string): void;
   duePinkyReminders(now: number): (PinkyReminder & { id: string; endpoint: string | null })[];
   acknowledgePinkyReminder(id: string, at: number, replyToKey?: number): boolean;

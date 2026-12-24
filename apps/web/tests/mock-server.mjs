@@ -177,6 +177,14 @@ const server = createServer(async (req, res) => {
   }
 
   if (pathname.startsWith("/api/")) {
+    if (pathname === "/api/pinky/preference") {
+      if (m === "GET") return json(res, 200, { enabled: null });
+      if (m === "PUT") {
+        let body = "";
+        for await (const chunk of req) body += chunk;
+        return json(res, 200, { enabled: JSON.parse(body).type !== "disable" });
+      }
+    }
     // ---- GET reads ----
     if (m === "GET") {
       if (pathname === "/api/auth/me")
