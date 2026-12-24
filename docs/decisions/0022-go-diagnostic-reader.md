@@ -37,6 +37,6 @@ Review the merged contract and build graph before recording adoption.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170)
 - Tests: [SQLite WAL replay and follow](../../apps/task-watch/tests/contract.py)
 - Discussion and other evidence: [Local diagnostics](../performance/task-stream.md)

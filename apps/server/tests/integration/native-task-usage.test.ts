@@ -63,8 +63,9 @@ test("native private and public Task reads preserve auth, accounting, pagination
   const sessionTtlMs = 60_000;
   const directSettings = { port: 0, authEnabled: true, cookieName: "palmagent_session", sessionTtlMs, authOrigin: "https://localhost" };
   db.createSession("read-session", Date.now(), Date.now() + sessionTtlMs);
+  // The details case transfers a 16 MiB result through the debug runtime on shared runners.
   const publicRead = async (path: string, cookie = "palmagent_session=read-session", method = "GET") => {
-    const response = await fetch(`http://${[127, 0, 0, 1].join(".")}:${publicPort}${path}`, { method, headers: { cookie, origin: "https://localhost" }, signal: AbortSignal.timeout(5000) });
+    const response = await fetch(`http://${[127, 0, 0, 1].join(".")}:${publicPort}${path}`, { method, headers: { cookie, origin: "https://localhost" }, signal: AbortSignal.timeout(path.includes("/history/details?") ? 15_000 : 5000) });
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(response.headers.get("x-palmagent-read-runtime"), "rust");
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");

@@ -44,6 +44,6 @@ Verify the merged writer, listener and replay tests before recording adoption.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170)
 - Tests: [Authenticated cursor recovery](../../apps/server/tests/integration/http.test.ts), [Projection parity and rollback](../../apps/server/tests/integration/native-task-owner.test.ts), [Commit order](../../apps/task-watch/internal/owner/hub_test.go)
 - Discussion and other evidence: [Installed authority](../RUST-MIGRATION.md)

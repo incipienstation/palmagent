@@ -39,6 +39,6 @@ recording adoption. Older releases keep their bundled scheduler and schema.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170)
 - Tests: [Calendar parity](../../apps/task-watch/internal/schedule/calendar_test.go), [Suspended web and restart](../../apps/server/tests/integration/native-script-runtime.test.ts), [Admission rollback](../../apps/palmagent-runtime/tests/routines.rs)
 - Discussion and other evidence: [Agent routines](../RUST-MIGRATION.md#agent-routines)
