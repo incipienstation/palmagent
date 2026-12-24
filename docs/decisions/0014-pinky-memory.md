@@ -1,10 +1,11 @@
 # 0014. Keep a bounded memory across Pinky conversations
 
 - Date: 2026-12-21
-- Status: Accepted
+- Status: Superseded
 - Implementation: Implemented
 - Adopted via: [#1112](https://github.com/incipienstation/palmagent/pull/1112) on [2026-12-21](https://github.com/incipienstation/palmagent/commit/033de3a0af7281583f614cdf46267bd25ba87c9b)
 - Implementation review: [Chat and project reviews share one memory store. A background inference requires separate consent, changed activity and a quota reservation.](https://github.com/incipienstation/palmagent/blob/033de3a0af7281583f614cdf46267bd25ba87c9b/apps/server/src/composition/pinky-memory.ts#L29-L71)
+- Superseded by: [0016](0016-pinky-proactive.md)
 
 ## Question and constraints
 
@@ -45,6 +46,11 @@ their own lifetimes. Reserving quota before a review prevents duplicate calls af
 an update and may delay a retry by a day.
 
 ## Follow-up
+
+[0016](0016-pinky-proactive.md) retains the bounded memory contract and replaces
+the separate background opt-in and daily review schedule. The Experimental
+Pinky switch now controls automatic reviews. Turning off long-term memory
+continues to pause saving and recall.
 
 Revisit retrieval if the note limit or prompt cost regularly interferes with work.
 [Reply language](0009-remember-pinky-reply-language.md) and
