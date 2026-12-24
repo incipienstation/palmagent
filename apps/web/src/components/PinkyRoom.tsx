@@ -1,13 +1,13 @@
-import { PinkyHeader } from "@/design-system/product/PinkyHeader";
+import { PinkyHeader, PinkyMenu } from "@/design-system/product/PinkyHeader";
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { LoadError, Status } from "@/design-system/patterns/Feedback";
 import { Page } from "@/design-system/patterns/Page";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { AGENT_NAMES, isClosedTaskStatus, isPinkyHome, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import type { ActivityControls } from "./PinkyActivity";
-import { Bell, BookMarked, Ellipsis, Search, UserRound } from "lucide-react";
+import { Bell, BookMarked, UserRound } from "lucide-react";
 import { useNewChat } from "../hooks/useNewChat";
-import { usePinkyHome, useCurrentPinkyHome } from "../hooks/remote-operations";
+import { usePinkyMessageSearch, usePinkyHome, useCurrentPinkyHome } from "../hooks/remote-operations";
 import { goBackTo, navigate } from "../router";
 import { ReconnectStatus } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
@@ -16,10 +16,10 @@ import type { AgentSettingsProps } from "./AgentSettings";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyAccountSheet } from "./PinkyAccountSheet";
 import { PinkyReminder } from "./PinkyReminder";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
+import { DropdownMenuSeparator } from "./ui/dropdown-menu";
 import { PinkyMemorySheet } from "./PinkyMemorySheet";
-import { PinkyMessageSearch } from "./PinkyMessageSearch";
-import { IconButton } from "./ui/button";
+import { PinkyMessageSearch } from "@/design-system/product/PinkyMessageSearch";
 
 export function PinkyHome() {
   const ko = usePinkyLanguage() === "ko";
@@ -55,28 +55,27 @@ export function PinkyRoomMenu({ task, controls, trigger, settings, description, 
 }) {
   const ko = usePinkyLanguage() === "ko";
   const [panel, setPanel] = useState<"search" | "account" | "reminders" | "memory" | null>(null);
-  const close = () => setPanel(null);
+  const [query, search] = useState("");
+  const results = usePinkyMessageSearch(query);
+  const close = () => { setPanel(null); search(""); };
   return <>
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><IconButton ref={trigger} aria-label={ko ? "Pinky 메뉴" : "Pinky menu"}><Ellipsis /></IconButton></DropdownMenuTrigger>
-      {/* A closing menu can reclaim focus from a sheet or its trigger during a quick reopen. */}
-      {!panel && <DropdownMenuContent>
-        {task && <DropdownMenuItem onSelect={() => setPanel("search")}><Search />{ko ? "메시지 검색" : "Search messages"}</DropdownMenuItem>}
-        {task && <DropdownMenuItem onSelect={() => setPanel("reminders")}><Bell />{ko ? "리마인더" : "Reminders"}</DropdownMenuItem>}
-        {task && isPinkyHome(task.taskId) && <DropdownMenuItem onSelect={() => setPanel("memory")}><BookMarked />{ko ? "기억" : "Memory"}</DropdownMenuItem>}
-        {task && !isClosedTaskStatus(task.status) && <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setPanel("account")}>
-            <UserRound />{ko ? "에이전트 및 계정" : "Agent & account"}
-            <span className="ml-auto max-w-32 truncate pl-2 text-xs text-muted-foreground">
-              {AGENT_NAMES[task.agent]} · {task.sessionControl?.accountName || (ko ? "로컬" : "Local")}
-            </span>
-          </DropdownMenuItem>
-        </>}
-      </DropdownMenuContent>}
-    </DropdownMenu>
+    <PinkyMenu trigger={trigger} panelOpen={!!panel} onSearch={task && (() => setPanel("search"))}>
+      {task && <OpenOverlayItem onOpen={() => setPanel("reminders")}><Bell />{ko ? "리마인더" : "Reminders"}</OpenOverlayItem>}
+      {task && isPinkyHome(task.taskId) && <OpenOverlayItem onOpen={() => setPanel("memory")}><BookMarked />{ko ? "기억" : "Memory"}</OpenOverlayItem>}
+      {task && !isClosedTaskStatus(task.status) && <>
+        <DropdownMenuSeparator />
+        <OpenOverlayItem onOpen={() => setPanel("account")}>
+          <UserRound />{ko ? "에이전트 및 계정" : "Agent & account"}
+          <span className="ml-auto max-w-32 truncate pl-2 text-xs text-muted-foreground">
+            {AGENT_NAMES[task.agent]} · {task.sessionControl?.accountName || (ko ? "로컬" : "Local")}
+          </span>
+        </OpenOverlayItem>
+      </>}
+    </PinkyMenu>
     {task && panel === "memory" && <PinkyMemorySheet trigger={trigger} onClose={close} />}
-    {task && panel === "search" && <PinkyMessageSearch room={task.taskId} trigger={trigger} onClose={close} onReply={onReply} />}
+    {task && panel === "search" && <PinkyMessageSearch room={task.taskId} trigger={trigger} onClose={close} onReply={onReply}
+      onOpenRoom={room => navigate("/pinky/" + encodeURIComponent(room))} query={query} onSearch={search}
+      matches={results.data} failed={results.isError} retry={() => void results.refetch()} />}
     {task && panel === "reminders" && <PinkyReminder task={task} open onOpenChange={open => { if (!open) close(); }} trigger={trigger} />}
     {task && panel === "account" && <PinkyAccountSheet task={task} trigger={trigger} controls={controls}
       settings={settings} description={description} settingsDisabled={settingsDisabled} busy={busy} onClose={close} />}

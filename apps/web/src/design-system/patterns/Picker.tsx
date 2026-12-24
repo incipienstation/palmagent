@@ -43,15 +43,15 @@ export function Picker({ title, description, trigger, children, open, onOpenChan
   </Sheet>;
 }
 
-type Results = {
-  loaded?: boolean; loading?: boolean; loadingLabel: string; error?: string; onRetry(): void; empty: boolean; emptyLabel: string;
-};
+type Results = Pick<ComponentProps<typeof ViewState>, "loaded" | "pending" | "label" | "hasRows" | "error" | "retry">
+  & { emptyLabel: string };
 
 // Keep the sheet mounted while a folder browser or a manual editor takes over.
 // The caller owns matching and requests, including stale results during retries.
 export function SearchPicker({ search, results, children, after, before, listLabel, ...props }: Omit<PickerProps, "header" | "onEscapeKeyDown"> & {
   search?: Omit<SearchFieldProps, "inputRef">; results: Results; listLabel: string; after?: ReactNode; before?: ReactNode;
 }) {
+  const { emptyLabel, ...state } = results;
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   return <Picker {...props} onEscapeKeyDown={event => {
@@ -63,9 +63,7 @@ export function SearchPicker({ search, results, children, after, before, listLab
   }} header={search && <SearchField {...search} inputRef={input} controls={id}
     onNavigate={last => focusOption(document.getElementById(id), last)} />}>
     {before}
-    {search && <ViewState compact hasRows={!results.empty} filtered={!!search.value} loaded={results.loaded ?? !results.empty}
-      pending={!!results.loading} error={results.error} label={results.loadingLabel}
-      retry={{ busy: !!results.loading, onRetry: results.onRetry }} empty={<Status className="p-2">{results.emptyLabel}</Status>} />}
+    {search && <ViewState compact {...state} empty={<Status className="p-2">{emptyLabel}</Status>} />}
     {search ? <OptionList label={listLabel} id={id}>{children}</OptionList> : children}
     {after}
   </Picker>;

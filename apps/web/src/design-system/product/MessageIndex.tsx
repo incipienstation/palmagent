@@ -60,8 +60,9 @@ export function MessageIndex({ ko, messages, onJump, earlier }: Props) {
     trigger={<IconButton aria-label={title} title={title}><Search /></IconButton>}
     closeLabel={ko ? "닫기" : "Close"} listLabel={ko ? "메시지" : "Messages"}
     search={{ label: search, placeholder: search, value: query, onChange: filter, clearLabel: ko ? "검색어 지우기" : "Clear search" }}
-    results={{ loadingLabel: loading, error: matches.length ? undefined : earlier?.error, onRetry: () => earlier?.load(),
-      empty: !matches.length, emptyLabel: ko ? "불러온 메시지 중 일치하는 내용이 없어요." : "No matches in loaded messages." }}
+    results={{ loaded: true, pending: !!earlier?.busy, label: loading, hasRows: !!matches.length,
+      error: matches.length ? undefined : earlier?.error, retry: earlier && { busy: earlier.busy, onRetry: earlier.load, label: ko ? "다시 시도" : "Retry" },
+      emptyLabel: ko ? "불러온 메시지 중 일치하는 내용이 없어요." : "No matches in loaded messages." }}
     selection={{ onChange: onJump }}
     after={moreResults()}>
     {matches.slice(0, limit).map(({ key, author, text }) => {

@@ -1,6 +1,6 @@
 import { OverlayHeader } from "@/design-system/patterns/OverlayHeader";
 import { Fragment, useEffect } from "react";
-import { Reply, X } from "lucide-react";
+import { X } from "lucide-react";
 import { isClosedTaskStatus, type PendingMessage, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
 import type { ActivityControls } from "./PinkyActivity";
 import type { pinkyConversation, PinkyReplyBranch } from "../pinky-replies";
@@ -18,21 +18,6 @@ import { DialogTitle } from "./ui/dialog";
 import { IconButton, Button } from "./ui/button";
 import { MessageScroller, MessageScrollerContent, MessageScrollerProvider, MessageScrollerViewport } from "./ui/message-scroller";
 import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
-
-export function PinkyReplyPreview({ target, task, busy, onClose }: {
-  target: PinkyReplyTarget; task?: TaskState; busy: boolean; onClose: () => void;
-}) {
-  const ko = usePinkyLanguage() === "ko";
-  return <div className="flex min-w-0 items-center gap-1 rounded-2xl bg-muted py-1 pr-1 pl-3">
-    <Reply className="mr-1 size-4 shrink-0 text-primary" aria-hidden />
-    <div role="status" className="min-w-0 flex-1 border-l-2 border-primary pl-2 text-sm">
-      <div className="text-xs font-medium text-primary">{target.role === "assistant" ? "Pinky" : ko ? "나" : "You"}</div>
-      <p className="truncate">{target.text.split("\n", 1)[0]}</p>
-    </div>
-    {task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={target} iconOnly />}
-    <IconButton aria-label={ko ? "답장 취소" : "Cancel reply"} disabled={busy} onClick={onClose}><X /></IconButton>
-  </div>;
-}
 
 export function PinkyReplyHistory({ task, taskId, worktreePath, legacy, selected, branch, choose, decisions, conversation, pending, delivery, history, onClose }: {
   task?: TaskState; taskId: string; worktreePath?: string; legacy: boolean; selected: PinkyReplyTarget; branch?: PinkyReplyBranch;

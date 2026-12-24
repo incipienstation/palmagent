@@ -15,6 +15,7 @@ import { Popover, PopoverAnchor } from "./ui/popover";
 import type { SkillContext, SkillSelection } from "@palmagent/shared";
 import { ComposerSettings, useSettingsMenu } from "./ComposerSettings";
 import { useUpdateState } from "../update-state";
+import { hasMessageContent } from "../hooks/useDraft";
 import { AttachmentMenu, AttachmentTray, type useImageAttachments } from "./Attachments";
 import { Button } from "./ui/button";
 import { InputGroupAddon } from "./ui/input-group";
@@ -67,7 +68,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     const next = draft + (draft && !/\s$/.test(draft) ? " " : "") + text;
     latest.current.value = next; latest.current.onChange(next);
   }, () => !composing.current);
-  const hasDraft = !!value.trim() || attachments.images.length > 0 || !!skills?.length;
+  const hasDraft = hasMessageContent(value, attachments.images, skills);
   const compactVoice = voice.active && !hasDraft;
   const cannotSend = voice.active || disabled || busy || sendDisabled || attachments.preparing || !hasDraft;
   const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || settingsMenu.open || menuOpen || attachments.preparing;

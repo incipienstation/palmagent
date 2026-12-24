@@ -14,7 +14,7 @@ import { Divider } from "@/design-system/primitives/Divider";
 import { Stack } from "@/design-system/primitives/layout";
 import { SpaceRow } from "@/design-system/product/SpaceRow";
 import { goBackTo, navigate } from "../router";
-import { matchesSpace, selectedSpaceKey, spaceActivities, spaceActivitySummary, spaceDetail, spacePath, type SpaceActivity } from "../space-context";
+import { spaceMatcher, selectedSpaceKey, spaceActivities, spaceActivitySummary, spaceDetail, spacePath, type SpaceActivity } from "../space-context";
 
 import { AppBar } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
@@ -44,7 +44,7 @@ export function SpacesView({ inbox, repoId, all }: { inbox: Inbox; repoId?: stri
     const positions = new Map(order.current.map((id, index) => [id, index]));
     return sorted.sort((a, b) => (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity));
   }, [repos, activities, loading]);
-  const result = searchCollection(rows, query, matchesSpace);
+  const result = searchCollection(rows, query, spaceMatcher(repos));
   const { needle, rows: matches } = result;
   // Keep the landing selection stable when Back returns from an explicit Space.
   const { entryRef, detailRef, overviewRef } = useListDetailNavigation(repoId, { docked: !!desktop && !all });

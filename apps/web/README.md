@@ -413,7 +413,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.18 catalog
+## PDS 0.19 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -464,8 +464,11 @@ Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decisi
   filter a [collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
   edit a [detail form](https://pds.palmagent.dev/?path=/story/pds-screens--detail)
   or jump to a reply in a [conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation).
-  In [Pinky](https://pds.palmagent.dev/?path=/story/pds-screens--pinky), answer an inline question while drafting an unrelated message. In a task, open side chat to
-  check how the two editors and their messages fit the remaining space.
+  Attach a sample file and switch the conversation dock to **Question and queue**.
+  Return to **Queue** to check that the original text and file are still there.
+  In [Pinky](https://pds.palmagent.dev/?path=/story/pds-screens--pinky), answer one
+  worker while drafting a separate message. Enable **Search error**, search for
+  “report” from the Pinky menu, retry and cancel a reply to recover the draft.
 
 Register new pages in [the catalog](.storybook/catalog.ts) in sidebar order.
 The static build fails if a registered page is missing.
@@ -620,9 +623,10 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
   choice closes the picker. Multiple choices apply immediately and Done closes it.
   Keep a simple field on `Select` when it needs no extra controls.
 - [SearchPicker](https://pds.palmagent.dev/?path=/story/pds-patterns--search-picker)
-  accepts the caller’s query and matching logic. Keep results available on
-  a failed refresh. Distinguish a filtered list with no matches from an empty
-  source. Use the footer for a separate confirmation before connecting a folder.
+  accepts the caller’s query and matching logic. Set `loaded` after the first
+  successful read, even when there are no rows. Keep it set while filtering or
+  refreshing. Use `hasRows` for the visible matches and keep existing rows on
+  a failed refresh. Distinguish a search with no matches from an empty source. Use the footer for a separate confirmation before connecting a folder.
 - [FilterPanel](https://pds.palmagent.dev/?path=/story/pds-patterns--filter-panel)
   shares active filters with `FilterChips`. Derive the count, visible labels
   and reset actions from the same entries. Apply changes as fields change and
@@ -651,6 +655,8 @@ responses with their data owner. A partial page cannot establish a hidden count.
 
 In [Collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
 `useTaskSearch` supplies status and Worktree rules to `TaskFilters` and the results.
+Try “design/Workspace” to find just one of the two Spaces named Workspace.
+Tasks, Spaces and navigation match the displayed Space name and its folder path.
 In [Navigation](https://pds.palmagent.dev/?path=/story/pds-patterns--sidebar),
 try searching for “Archived report” and expanding to all tasks. The app owns
 the destination, draft and separate search history for that list.
@@ -841,6 +847,8 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   navigation, show the menu on touch, hover or focus. Keep movement commands
   in the same menu for manually ordered pins. Confirm the named task before
   archiving and preserve the current conversation when editing another row.
+  Check `canArchiveTask` in the list, navigation and conversation so the action
+  stays unavailable while a shared session reconnects.
   Use the same status labels in groups, filters and rows. Interrupted work
   appears under Stopped. Reserve Done for completed work. Omit a repeated
   badge under a status heading or an active status filter. Keep the status in
@@ -893,6 +901,9 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   place `InlineQuestion`, `InlineOptions` and `DecisionActions` with the original
   message. Key drafts and pending actions by request. A worker waiting for
   input leaves the composer, other workers and their answers available.
+  Show the selected answer or the scope of a completed approval in place.
+  Keep the original draft and each reply separate. `PinkyReplyPreview` keeps
+  the editor focused while the user presses Cancel, so the button stays put.
 - Keep approval scope and the full request accessible before a decision.
   Preserve the selected response in the conversation. Use `Activity` for
   expandable summaries, steps and execution records. Fetch details on demand.

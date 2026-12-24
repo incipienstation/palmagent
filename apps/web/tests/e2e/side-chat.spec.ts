@@ -150,7 +150,10 @@ test("jumping to an older reply survives a desktop session switch with both draf
   await side.fill("Side draft");
   await page.getByRole("button", { name: "Back to main chat" }).click();
   await page.getByRole("button", { name: "Jump to message" }).click();
-  await page.getByRole("searchbox", { name: "Find in conversation" }).fill("Earlier response 4.");
+  const search = page.getByRole("searchbox", { name: "Find in conversation" });
+  await search.fill("missing passage");
+  await expect(page.getByText("No matches in loaded messages.")).toBeVisible();
+  await search.fill("Earlier response 4.");
   await page.getByRole("option", { name: /Earlier response 4\./ }).click();
   const answer = page.getByText(/^Earlier response 4\./);
   await expect(answer).toBeInViewport();

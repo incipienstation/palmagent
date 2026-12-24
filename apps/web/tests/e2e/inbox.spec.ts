@@ -218,6 +218,8 @@ for (const width of [320]) test(`attention rows keep Space context, search and n
   await assertViewportLocked(page);
   await captureForReview(page, `tasks-attention-${width}.png`);
   const search = page.getByRole("searchbox", { name: "Search tasks" });
+  await search.fill(names[0]);
+  await expect(context).toHaveText([names[0]]);
   await search.fill("Scaffold");
   await expect(attention.locator("[data-swipe-surface]")).toHaveCount(1);
   await expect(attention).not.toContainText(tasks[0].pendingInput!.questions[0].question);

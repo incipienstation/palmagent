@@ -1,5 +1,5 @@
 import { needsResponse } from "./lib/task-order";
-import type { Repo, TaskState } from "@palmagent/shared";
+import { AGENT_NAMES, taskTitle, type Repo, type TaskState } from "@palmagent/shared";
 
 export const selectedSpaceKey = "spaces:selected";
 export const spacePath = (repoId: string) => `/spaces/${encodeURIComponent(repoId)}`;
@@ -35,8 +35,28 @@ export function spaceLabel(repoId: string, repos: Map<string, Repo>) {
   return qualifier + (spaceContext(repo).namedFolder ? "/" : " · ") + repo.name;
 }
 
-export function matchesSpace(repo: Repo, needle: string) {
-  return `${repo.name} ${repo.path}`.toLocaleLowerCase().includes(needle);
+// Use the name shown in the UI as well as the folder path. Many tasks can
+// share one Space, so resolve its distinguishing label only once per search.
+export function spaceMatcher(repos: Map<string, Repo>) {
+  const labels = new Map<string, string>();
+  return (repo: Repo, needle: string) => {
+    if (repo.name.toLocaleLowerCase().includes(needle) || repo.path.toLocaleLowerCase().includes(needle)) return true;
+    let label = labels.get(repo.id);
+    if (!label) {
+      label = spaceLabel(repo.id, repos).toLocaleLowerCase();
+      labels.set(repo.id, label);
+    }
+    return label.includes(needle);
+  };
+}
+
+export function taskMatcher(repos: Map<string, Repo>) {
+  const matchesSpace = spaceMatcher(repos);
+  return (task: TaskState, needle: string) => {
+    const repo = repos.get(task.repoId);
+    return [taskTitle(task), task.prompt, AGENT_NAMES[task.agent]].some(text => text?.toLocaleLowerCase().includes(needle))
+      || !!repo && matchesSpace(repo, needle);
+  };
 }
 
 export function spaceDetail(repo: Repo, repos: Map<string, Repo>, needle: string) {

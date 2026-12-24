@@ -67,7 +67,9 @@ export function AppBar({
           <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} title={title} className={cn("line-clamp-2 wrap-anywhere font-semibold leading-tight text-strong",
             conversation ? "text-sm line-clamp-1" : "text-base @max-[20rem]/appbar:text-sm")}>{title}</h1>
           {connection ? <ConnectionFeedback offline={offline} />
-            : subtitle && <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground @max-[21rem]/appbar:sr-only">{subtitle}</div>}
+            : subtitle && <div className={cn("flex min-w-0 items-center gap-1 text-xs text-muted-foreground", conversation && "@max-[21rem]/appbar:sr-only")}>
+              {typeof subtitle === "string" ? <span className="truncate" title={subtitle}>{subtitle}</span> : subtitle}
+            </div>}
         </HeaderTitle>}
       {children && <HeaderActions className={compactHeader ? "min-w-0 flex-1" : "ml-auto"}>{children}</HeaderActions>}
     </div>

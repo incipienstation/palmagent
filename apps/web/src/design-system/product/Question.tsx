@@ -2,7 +2,7 @@ import { usePinkyLanguage } from "@/pinky-language";
 import { cn } from "@/lib/utils";
 import { Questionnaire } from "@shadcn/react/questionnaire";
 import { useMemo, type ReactNode } from "react";
-import { Check, CircleHelp, Ellipsis, Reply, Square } from "lucide-react";
+import { Check, Ellipsis, Reply, Square } from "lucide-react";
 import type { AskQuestion, AskQuestionOption, QuestionAnswer } from "@palmagent/shared";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -26,11 +26,15 @@ function OptionText({ option }: { option: AskQuestionOption }) {
 export function InlineOptions({ options, selected, choose, busy }: {
   options: AskQuestionOption[]; selected: string[]; choose?: (label: string) => void; busy?: boolean;
 }) {
-  return <div className="grid min-w-0 gap-2">
+  const settled = !choose && selected.length > 0;
+  return <div className="grid min-w-0 gap-1.5">
     {options.map((option, i) => {
       const checked = selected.includes(option.label);
+      if (settled && !checked) return null;
       return <button key={i} type="button" aria-pressed={checked} disabled={busy || !choose}
-        onClick={() => choose?.(option.label)} className={optionStyle}>
+        onClick={() => choose?.(option.label)} className={settled
+          ? "flex min-w-0 items-center gap-2 text-left text-sm text-muted-foreground"
+          : cn(optionStyle, "items-center border-transparent bg-background py-2")}>
         <span className="min-w-0 flex-1 wrap-anywhere"><OptionText option={option} /></span>
         {checked && <Check className="size-4 shrink-0" aria-hidden />}
       </button>;
@@ -52,11 +56,8 @@ function AnswerField({ value, onChange, disabled }: {
 export function InlineResponse({ answered, children }: { answered?: boolean; children: ReactNode }) {
   const ko = usePinkyLanguage() === "ko";
   const label = answered ? (ko ? "답변 완료" : "Answered") : (ko ? "질문" : "Question");
-  const Icon = answered ? Check : CircleHelp;
-  return <div data-inline-response="" className="mt-1 grid min-w-0 gap-2 border-t border-border pt-2.5">
-    <span className={cn("flex items-center gap-1.5 text-sm font-medium", answered ? "text-muted-foreground" : "text-primary")}>
-      <Icon aria-hidden className="size-4" />{label}
-    </span>
+  return <div data-inline-response="" className="mt-1 grid min-w-0 gap-1.5">
+    <span className={answered ? "text-xs font-medium text-muted-foreground" : "sr-only"}>{label}</span>
     {children}
   </div>;
 }

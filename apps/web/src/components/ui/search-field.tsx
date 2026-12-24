@@ -1,6 +1,6 @@
 import { Icon } from "@/design-system/primitives/layout";
 import { controlSize, spacing } from "@/design-system/tokens/foundations";
-import type { RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 import { CircleX, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./button";
@@ -15,7 +15,8 @@ export type SearchFieldProps = {
   onChange(value: string): void;
 };
 
-export function SearchField({ inputRef, label, clearLabel, placeholder = label, value, onChange, compact, shortcut, className, controls, onNavigate }: SearchFieldProps & {
+export function SearchField({ inputRef, label, clearLabel, placeholder = label, value, onChange, compact, shortcut, className, controls, onNavigate,
+  maxLength, onCompositionStart, onCompositionEnd }: SearchFieldProps & Pick<ComponentProps<"input">, "maxLength" | "onCompositionStart" | "onCompositionEnd"> & {
   controls?: string; onNavigate?(last: boolean): void; compact?: boolean; shortcut?: boolean; className?: string;
 }) {
   return <InputGroup className={cn("flex-nowrap rounded-full pr-1", spacing.compact,
@@ -23,6 +24,7 @@ export function SearchField({ inputRef, label, clearLabel, placeholder = label, 
     onClick={() => inputRef.current?.focus()}>
     <InputGroupInput data-blur-on-dismiss aria-controls={controls} ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
       onChange={event => onChange(event.target.value)} className={compact ? undefined : "text-base"}
+      maxLength={maxLength} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd}
       inputMode="search" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
       aria-keyshortcuts={shortcut ? "Control+k Meta+k" : undefined}
       onKeyDown={event => {

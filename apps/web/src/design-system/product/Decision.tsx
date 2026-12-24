@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { usePinkyLanguage } from "@/pinky-language";
 import { Check, ChevronDown, Terminal } from "lucide-react";
 import { useState } from "react";
@@ -80,10 +81,15 @@ export function DecisionActions({ turn, review, selected, busy, onDecision, clas
   const ko = usePinkyLanguage() === "ko";
   const yes = review ? (ko ? "작업 시작" : "Start work") : turn ? (ko ? "이번 응답 동안 허용" : "Allow for this turn") : (ko ? "한 번 허용" : "Allow once");
   const no = review ? (ko ? "거절" : "Decline") : (ko ? "거부" : "Deny");
+  if (selected !== undefined) {
+    const approved = review ? (ko ? "작업 시작 승인됨" : "Start approved") : turn ? (ko ? "이번 응답 동안 허용됨" : "Allowed for this turn") : (ko ? "한 번 허용됨" : "Allowed once");
+    const denied = review ? (ko ? "거절됨" : "Declined") : (ko ? "거부됨" : "Denied");
+    return <span role="status" className={cn("inline-flex items-center gap-1.5 text-sm text-muted-foreground", className)}>
+      {selected && <Check aria-hidden className="size-4" />}{selected ? approved : denied}
+    </span>;
+  }
   return <Inline wrap justify="end" className={className}>
-    <Button type="button" variant="outline" disabled={busy || selected !== undefined}
-      aria-pressed={selected === undefined ? undefined : !selected} onClick={() => onDecision("deny")}>{selected === false && <Check aria-hidden />}{no}</Button>
-    <Button type="button" variant={selected === false ? "outline" : "default"} disabled={busy || selected !== undefined}
-      aria-pressed={selected} onClick={() => onDecision("approve")}>{selected && <Check aria-hidden />}{yes}</Button>
+    <Button type="button" variant="outline" disabled={busy} onClick={() => onDecision("deny")}>{no}</Button>
+    <Button type="button" disabled={busy} onClick={() => onDecision("approve")}>{yes}</Button>
   </Inline>;
 }

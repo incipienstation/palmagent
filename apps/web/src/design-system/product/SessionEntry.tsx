@@ -10,13 +10,20 @@ import { duplicateLabels } from "@/lib/duplicate-labels";
 import { cn } from "@/lib/utils";
 import { needsResponse } from "@/lib/task-order";
 
-function sessionDescription(task: TaskState, repos: Map<string, Repo> | undefined, reorderable = false) {
-  const description = [repos && spaceLabel(task.repoId, repos), AGENT_NAMES[task.agent],
-    statusLabel(task.status, task.interrupted, task.sessionControl), task.pinnedAt !== undefined && "Pinned"].filter(Boolean).join(" · ");
+function sessionDescription(task: TaskState, space?: string, detail?: string[], reorderable = false) {
+  const context = [space, AGENT_NAMES[task.agent]].filter((value): value is string => !!value);
+  const state = [statusLabel(task.status, task.interrupted, task.sessionControl), task.pinnedAt !== undefined && "Pinned"].filter(Boolean);
+  // Qualifiers already belong to the button name. Keep the full context in its tooltip.
+  const description = [...context.filter(value => !detail?.includes(value)), ...state].join(" · ");
   return {
-    title: taskTitle(task) + " — " + description,
-    "aria-description": [description, reorderable && "Drag to reorder, or use Move up or Move down in the session menu."].filter(Boolean).join(". ") || undefined,
+    title: taskTitle(task) + " — " + [...context, ...state].join(" · "),
+    "aria-description": [description, reorderable && "Drag to reorder, or use Move up or Move down in the session menu."].filter(Boolean).join(". "),
   };
+}
+
+export function SessionDetail({ label, className, hiddenFromName }: { label: string; className?: string; hiddenFromName?: boolean }) {
+  return <span aria-hidden={hiddenFromName} title={label} className={cn("block min-w-0 truncate text-left",
+    !/[·/]/.test(label) && "[direction:rtl]", className)}><bdi>{label}</bdi></span>;
 }
 
 export function SessionIcon({ task }: { task: TaskState }) {
@@ -38,19 +45,17 @@ export function sessionQualifiers(tasks: TaskState[], repos: Map<string, Repo>, 
     task => compactActivityTime(task.lastActivityAt, { now }));
 }
 
-type EntryProps = Omit<ComponentProps<typeof NavigationEntry>, "children" | "start" | "end" | "title">;
+type EntryProps = Omit<ComponentProps<typeof NavigationEntry>, "children" | "start" | "end" | "title" | "description">;
 
-export function SessionEntry({ task, repos, drawer, pinnedGroup, actions, showSpace = true, description, className, ...props }: EntryProps & {
-  task: TaskState; repos?: Map<string, Repo>; drawer?: boolean; pinnedGroup?: boolean; showSpace?: boolean; actions?: ReactNode;
+export function SessionEntry({ task, repos, drawer, pinnedGroup, actions, showSpace = true, detail, className, ...props }: EntryProps & {
+  task: TaskState; repos?: Map<string, Repo>; drawer?: boolean; pinnedGroup?: boolean; showSpace?: boolean; detail?: string[]; actions?: ReactNode;
 }) {
   const showStatus = needsResponse(task) || (!drawer && ["running", "queued", "failed"].includes(task.status));
-  const space = showSpace && !drawer && (props.current || props.labelLines === 2) && repos && spaceLabel(task.repoId, repos);
-  const project = description ?? space;
-  const entry = <NavigationEntry {...props} {...sessionDescription(task, repos, !!props.draggable)}
+  const space = repos && spaceLabel(task.repoId, repos);
+  const project = detail?.join(" · ") ?? (showSpace && !drawer && (props.current || props.labelLines === 2) && space);
+  const entry = <NavigationEntry {...props} {...sessionDescription(task, space, detail, !!props.draggable)}
     className={cn(!drawer && "min-h-(--pds-control-large) scroll-my-1", className)}
-    description={typeof project === "string" && !/[·/]/.test(project)
-      ? <span aria-hidden={!description || undefined} className="block truncate [direction:rtl] text-left"><bdi>{project}</bdi></span>
-      : description ?? (space && <span aria-hidden>{space}</span>)}
+    description={project && <SessionDetail label={project} hiddenFromName={!detail || undefined} />}
     start={drawer && pinnedGroup ? <GripVertical /> : drawer && showStatus && <SessionIcon task={task} />}
     end={!drawer && showStatus ? <SessionIcon task={task} /> :
       !pinnedGroup && task.pinnedAt !== undefined && <Pin className="size-3.5 text-muted-foreground" aria-hidden />}>

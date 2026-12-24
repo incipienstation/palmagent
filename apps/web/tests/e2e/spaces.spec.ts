@@ -94,7 +94,7 @@ test("Space scope survives reload and search is restored when returning to the l
   await mainSpace(page).press("Enter");
   await expect(search).toHaveValue(query);
   await page.reload();
-  await expect(page.getByRole("heading", { name: /^Palmagent/, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Palmagent", exact: true, level: 1 })).toBeVisible();
   await expect(page.getByText("Separate Space task", { exact: true })).toHaveCount(0);
 });
 

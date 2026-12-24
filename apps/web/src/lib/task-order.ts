@@ -1,4 +1,4 @@
-import { AGENT_NAMES, isActiveTaskStatus, needsTaskAttention, taskTitle, type Repo, type TaskState } from "@palmagent/shared";
+import { isActiveTaskStatus, needsTaskAttention, type Repo, type TaskState } from "@palmagent/shared";
 import { displayStatus, statusLabels, statusOrder, type DisplayStatus } from "./status";
 
 // Pins follow their saved manual order; the remaining tasks follow recent activity.
@@ -21,9 +21,9 @@ export function needsResponse(task: TaskState): boolean {
   return needsTaskAttention(task.status) && canManageSession(task);
 }
 
-export function canArchiveTask(task: TaskState): boolean {
+export function canArchiveTask(task: TaskState, queue = task.messageQueue): boolean {
   return !isActiveTaskStatus(task.status) && task.status !== "archived" && canManageSession(task)
-    && task.messageQueue?.compaction?.status !== "running";
+    && queue?.compaction?.status !== "running";
 }
 
 export function groupTasks(tasks: TaskState[], prioritizeResponses: boolean) {
@@ -46,19 +46,17 @@ export function taskSpaceOrder(tasks: TaskState[]) {
   return [...new Set(tasks.slice().sort(byStatus).map(task => task.repoId))];
 }
 
-export type TaskSection = {
+type Section = {
   key: string; label: string; tasks: TaskState[]; repoId?: string;
-  attention?: boolean; statusGroup?: boolean; flat?: boolean; showSpace: boolean; hideStatus: boolean;
+  kind: "attention" | "pinned" | "status" | "flat" | "space";
 };
 
 export function taskSections(tasks: TaskState[], repos: Map<string, Repo>, mode: "desktop" | "space" | "status",
-  spaceOrder: string[], filtered: boolean, scoped = false) {
+  spaceOrder: string[], { filtered, scoped = false }: { filtered: boolean; scoped?: boolean }) {
   const { attention, pinned, recent } = groupTasks(tasks, mode === "desktop");
-  const sections: TaskSection[] = [];
-  if (attention.length) sections.push({ key: "attention", label: "Needs you", tasks: attention.sort(compareTasks),
-    attention: true, showSpace: true, hideStatus: filtered });
-  if (pinned.length) sections.push({ key: "pinned", label: "Pinned", tasks: pinned.sort(compareTasks),
-    showSpace: !scoped, hideStatus: filtered });
+  const sections: Section[] = [];
+  if (attention.length) sections.push({ kind: "attention", key: "attention", label: "Needs you", tasks: attention.sort(compareTasks) });
+  if (pinned.length) sections.push({ kind: "pinned", key: "pinned", label: "Pinned", tasks: pinned.sort(compareTasks) });
 
   const groups = new Map<string, TaskState[]>();
   for (const task of recent) {
@@ -72,17 +70,18 @@ export function taskSections(tasks: TaskState[], repos: Map<string, Repo>, mode:
     if (mode === "status") {
       const label = statusLabels[key as DisplayStatus];
       sections.push({ key: "status:" + (scoped ? key : label), label, tasks: rows.sort(compareTasks),
-        statusGroup: true, flat: filtered && !pinned.length, showSpace: !scoped, hideStatus: true });
+        kind: filtered && !pinned.length ? "flat" : "status" });
     } else {
       rows.sort((a, b) => Number(needsResponse(b)) - Number(needsResponse(a)) || byStatus(a, b));
       sections.push({ key: "space:" + key, label: repos.get(key)?.name ?? "Unavailable Space",
-        repoId: key, tasks: rows, showSpace: false, hideStatus: filtered });
+        kind: "space", repoId: key, tasks: rows });
     }
   }
-  return sections;
+  return sections.map(section => ({
+    ...section,
+    showSpace: !scoped && section.kind !== "space",
+    hideStatus: filtered || section.kind === "status",
+  }));
 }
 
-export function matchesTask(task: TaskState, repos: Map<string, Repo>, needle: string) {
-  return !needle || [taskTitle(task), task.prompt, repos.get(task.repoId)?.name, AGENT_NAMES[task.agent]]
-    .some(text => text?.toLocaleLowerCase().includes(needle));
-}
+export type TaskSection = ReturnType<typeof taskSections>[number];
