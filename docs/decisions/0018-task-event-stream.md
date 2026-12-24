@@ -44,5 +44,5 @@ with a Go reader that wakes on database changes.
 ## References
 
 - Implementation PRs: [#1153](https://github.com/incipienstation/palmagent/pull/1153)
-- Tests: [Rust to Go replay, cancellation and isolation](https://github.com/incipienstation/palmagent/blob/49f7754361e1858758d3f296c576d7bffb1b0b94/apps/task-watch/tests/contract.py), [Transport comparison](../../apps/task-watch/transport_test.go)
+- Tests: [Current replay contract](../../apps/task-watch/tests/contract.py), [Rust to Go replay, cancellation and isolation](https://github.com/incipienstation/palmagent/blob/49f7754361e1858758d3f296c576d7bffb1b0b94/apps/task-watch/tests/contract.py), [Transport comparison](../../apps/task-watch/transport_test.go)
 - Discussion and other evidence: [Run the Task stream](../performance/task-stream.md)
