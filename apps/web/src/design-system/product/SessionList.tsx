@@ -4,6 +4,7 @@ import { TaskTitleGroup } from "@/components/TaskTitle";
 import { NavigationList, NavigationSection } from "@/design-system/patterns/Navigation";
 import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
+import { spaceLabel } from "@/space-context";
 import { compareTasks, matchesTask } from "@/lib/task-order";
 import { Status, type Retry } from "../patterns/Feedback";
 import { searchCollection, SearchResults } from "../patterns/SearchResults";
@@ -27,18 +28,23 @@ export function SessionRows({ PinnedGroup, actions, attention, pinned, recent, a
   onNavigate: (id: string, keyboard: boolean) => void; limit: number; drawer?: boolean; query?: string; onSearchAll?(query: string): void; onMore?: () => void;
 }) {
   const groups = useMemo(() => [...attention, ...pinned, ...recent], [attention, pinned, recent]);
-  const details = useMemo(() => sessionQualifiers(groups, repos), [groups, repos]);
   const result = useMemo(() => searchCollection(groups, query, (task, needle) => matchesTask(task, repos, needle)),
     [groups, query, repos]);
   const { needle } = result;
   const matches = needle ? result.rows : recent;
+  const commonSpace = needle && matches.length > 1 && matches.every(task => task.repoId === matches[0].repoId)
+    ? repos.get(matches[0].repoId) : undefined;
+  const details = useMemo(() => {
+    const labels = sessionQualifiers(needle ? result.rows : groups, repos, !commonSpace);
+    return new Map([...labels].map(([id, parts]) => [id, parts.join(" · ")]));
+  }, [groups, repos, result.rows, needle, commonSpace]);
   // Manual ordering includes pins temporarily displayed in Needs you.
   const allPins = useMemo(() => pinned.concat(attention.filter(task => task.pinnedAt !== undefined)).sort(compareTasks), [pinned, attention]);
   const visible = matches.slice(0, limit);
   const selected = activeId && !needle ? recent.find(task => task.taskId === activeId) : undefined;
   const entries = (tasks: TaskState[]) => tasks.map(task => (
     <SessionEntry key={task.taskId} task={task} repos={repos} drawer={drawer} actions={actions(task, details.get(task.taskId))}
-      current={task.taskId === activeId} labelLines={needle ? 2 : undefined} description={details.get(task.taskId)}
+      current={task.taskId === activeId} labelLines={needle ? 2 : undefined} showSpace={!commonSpace} description={details.get(task.taskId)}
       onClick={event => onNavigate(task.taskId, event.detail === 0)} />
   ));
   return <TaskTitleGroup tasks={groups}>
@@ -46,7 +52,8 @@ export function SessionRows({ PinnedGroup, actions, attention, pinned, recent, a
       error={error} retry={retry} noMatches="No matching sessions"
       expand={onSearchAll && { label: "Search all tasks", onSelect: onSearchAll }}
       empty={<Status className="px-5 py-2">Your tasks will appear here.</Status>} />
-    {needle ? visible.length > 0 && <NavigationSection title="Results">{entries(visible)}</NavigationSection> : <>
+    {needle ? visible.length > 0 && <NavigationSection accessibleName="Results"
+      title={commonSpace ? "Results · " + spaceLabel(commonSpace.id, repos) : "Results"}>{entries(visible)}</NavigationSection> : <>
       {attention.length > 0 && <NavigationSection title="Needs you">{entries(attention)}</NavigationSection>}
       {PinnedGroup ? <PinnedGroup actions={actions} tasks={pinned} allPins={allPins} repos={repos} drawer={drawer} details={details} activeId={activeId} onNavigate={onNavigate} />
         : pinned.length > 0 && <NavigationSection title="Pinned">{entries(pinned)}</NavigationSection>}

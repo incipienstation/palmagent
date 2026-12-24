@@ -413,7 +413,7 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.17 catalog
+## PDS 0.18 catalog
 
 Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
 
@@ -771,7 +771,9 @@ drafts and actions. The layout owns placement, reading width and scroll boundari
   a stable scroll key. Place grouping beside filters in the header so it stays
   reachable during search and never covers a row. For grouped results, use
   `CollectionGroup` inside a grouped screen. Each heading stays within its own
-  section and can collapse independently.
+  section and can collapse independently. Use `taskSections` in both
+  [Collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection)
+  and the task list to keep manual pin order, response priority and grouping aligned.
 - **DetailScreen** keeps the header visible while the form or report scrolls.
   Routines and Agents use the same 36rem reading width as settings details.
   With a visible list in the sidebar, open the last selected routine or the
@@ -841,14 +843,16 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   archiving and preserve the current conversation when editing another row.
   Use the same status labels in groups, filters and rows. Interrupted work
   appears under Stopped. Reserve Done for completed work. Omit a repeated
-  badge under a status heading and omit the count for a single task.
+  badge under a status heading or an active status filter. Keep the status in
+  the accessible description and omit the count for a single status result.
   Keep distinct titles on one line. When titles begin alike, allow a second
   line or preserve the suffix of very long titles. For identical titles, add
   only the detail needed to tell them apart, such as Space or agent. Compact rows
   keep the Space beside the task title. Below 18rem of available width, the Space moves below
   the title so both labels are easier to read. Allow two lines for
   the current session and search results. Show their Space when there is
-  no other distinguishing detail. Keep the conversation title visible
+  no other distinguishing detail. When all search matches belong to one
+  Space, name it once above the results. Keep the conversation title visible
   when the desktop list is collapsed.
 - In [Workspace](https://pds.palmagent.dev/?path=/story/pds-screens--workspace),
   use the desktop session list to search and switch between drafts. Arrow
@@ -895,6 +899,10 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
 - Keep waiting turns in `MessageQueue`. Render `MessageDelivery` beside the
   affected message for failed or uncertain delivery. Only offer recovery
   when the caller can safely check or retry the original request.
+  In [Conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation)
+  and [ConversationDock](https://pds.palmagent.dev/?path=/story/pds-product--conversation-dock),
+  edit a copy using `queueEditControls`. Save in place or cancel, then restore
+  the ordinary draft. The task owns edit leases and delivery.
 - Pass context usage, account limits and the current time to `ContextIndicator`.
   Show the remaining context at rest. In a short pane, the expanded editor
   has a usage button in the toolbar. Keep warnings, stale readings and
@@ -902,8 +910,11 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   The task owns refresh and compaction. Return focus to the trigger before
   opening the compaction flow.
 - Use `SpaceRow` with a unique path qualifier for duplicate names.
-  Use `RoutineSchedule` for editing and `RoutineRow` with `RoutineHistory`
-  for inspection. Keep schedule changes and history requests in the screen.
+  In rows and pickers, omit the folder name when it repeats the Space name.
+  Keep the shortest unique path in compact labels.
+  Use `RoutineSchedule` for editing. Pass history to `RoutineRow` and keep
+  requests in the screen. Show the last run until the first visible history
+  entry provides the same timestamp.
 
 ### Controls and forms
 

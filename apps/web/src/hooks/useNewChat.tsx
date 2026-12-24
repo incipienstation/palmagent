@@ -19,7 +19,7 @@ import { stopTaskTurn } from "../task-stop";
 import { useRepoMutations } from "../repo-mutations";
 import { modelSelection, useAgentCatalog } from "../model-catalog";
 import { navigate } from "../router";
-import { spaceQualifier } from "../space-context";
+import { spaceOption } from "../components/SpaceSelectOptions";
 import { newTaskPath } from "../space-context";
 import { useUpdateState } from "../update-state";
 import { clearDraft, readDraft, useDraft, usePersistedMapEntry, usePersistedString } from "./useDraft";
@@ -282,12 +282,8 @@ export function useNewChat(enabled: boolean, onCreated?: (task: TaskState) => vo
     loading: reposLoading, isolated: isGit && isolate,
     onChange: value => { if (value === "__add__") setPickerOpen(true); else selectSpace(value); },
     options: [
-      ...repos.map(repo => {
-        const qualifier = spaceQualifier(repo, registered);
-        return { value: repo.id, text: [repo.name, qualifier].filter(Boolean).join(" · "),
-          label: <>{repo.name}{qualifier && <span className="text-muted-foreground"> · {qualifier}</span>}</> };
-      }),
-      { value: "__add__", label: <><Plus className="size-4" />Add Space</> },
+      ...repos.map(repo => spaceOption(repo, registered)),
+      { value: "__add__", label: <span className="inline-flex items-center gap-2"><Plus className="size-4" />Add Space</span> },
     ],
   }}>
     <TaskAccountPicker settings={accounts.data} agent={agent} account={submission?.request.accountId ? accounts.data?.accounts.find(a => a.id === submission.request.accountId) : account} repoId={draftRepoId} selectedId={selectedId} disabled={locked} onChoose={(next, id) => {

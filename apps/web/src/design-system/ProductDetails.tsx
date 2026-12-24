@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import type { AccountLimits, PendingMessage } from "@palmagent/shared";
+import type { AccountLimits } from "@palmagent/shared";
 import maskableImage from "../../public/icon-512-maskable.png?inline";
 import sampleImage from "../../public/icon-192.png?inline";
 import { Button } from "@/components/ui/button";
 import { Trace } from "@/components/ui/trace";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Choice, Example, Flag } from "./Example";
 import { LoadError } from "./patterns/Feedback";
-import { Message } from "./product/Message";
 import { Activity } from "./product/Activity";
 import { Attachment } from "./product/Attachment";
 import { ContextIndicator } from "./product/ContextIndicator";
 import { ApprovalCard, DecisionActions } from "./product/Decision";
-import { MessageQueue, MessageDelivery } from "./product/MessageQueue";
 import { QuestionCard } from "./product/Question";
 
 export function QuestionExample() {
@@ -92,49 +89,6 @@ export function IndicatorExample() {
     code={'<ContextIndicator task={task} {...limits}\n  triggerRef={trigger} onCompact={compact} />'}
     properties={{ task: "The current session and its context reading.", report: "Account limits from the same agent.", now: "Time used to calculate stale readings and resets.", onCompact: "Run after closing the sheet and restoring focus." }}>
     <ContextExample key={reading} reading={reading} />
-  </Example>;
-}
-
-export const sampleQueue: PendingMessage[] = ["Review mobile search", "Check keyboard navigation"].map(text => ({
-  id: text, version: 1, mode: "queue", status: "queued", text,
-}));
-
-export function QueueExample() {
-  const [messages, setMessages] = useState(sampleQueue);
-  const [paused, pause] = useState(false);
-  const [edit, setEdit] = useState<PendingMessage>();
-  const [result, setResult] = useState("");
-  const [delivery, setDelivery] = useState<"Queued" | "Rejected" | "Unconfirmed">("Queued");
-  const remove = (message: PendingMessage) => setMessages(current => current.filter(m => m.id !== message.id));
-  return <Example title="Message queue" usage="Edit or cancel a waiting message, steer the active run or send now when idle. A delivery receipt stays beside its message so you can check an uncertain result."
-    controls={<><Choice label="Delivery" options={["Queued", "Rejected", "Unconfirmed"]} value={delivery}
-      change={value => { setDelivery(value); setEdit(undefined); setResult(""); }} />
-      <Flag label="Paused" value={paused} change={pause} /></>}
-    code={'<MessageQueue queue={queue} disabled={busy} resumeDisabled={blocked}\n  onResume={resume} onEdit={edit} onDelete={remove} onSend={send} />'}
-    properties={{ queue: "Only waiting messages belong in the queue.", onEdit: "Edit a copy until saved.", onResume: "Resume a paused queue.", recovery: "Pass retry and status checks to MessageDelivery when safe." }}>
-    {delivery === "Queued" ? messages.length ? <MessageQueue queue={{ messages, revision: 1, paused, runId: paused ? null : "example-run" }}
-      disabled={!!edit} resumeDisabled={false} onResume={() => pause(false)}
-      onDelete={remove} onEdit={setEdit} onSend={message => { remove(message); setResult("Sent " + message.text); }} />
-      : <Button variant="outline" onClick={() => { setMessages(sampleQueue); setResult(""); }}>Reset queue</Button>
-      : <div>
-        <Message author="user">{sampleQueue[0].text}</Message>
-        <MessageDelivery inline message={{ ...sampleQueue[0], status: delivery === "Rejected" ? "rejected" : "unknown",
-          error: delivery === "Rejected" ? "This folder is no longer available." : "The connection was interrupted." }}
-          paused={false} disabled={false} resumeDisabled onResume={() => pause(false)}
-          onDelete={message => { setDelivery("Queued"); setMessages(sampleQueue); setEdit(message); }}
-          recovery={{ check: () => setDelivery("Rejected"), retry: () => { setResult("Retried delivery"); setDelivery("Queued"); } }} />
-      </div>}
-    {edit && <>
-      <Textarea aria-label="Edit message" value={edit.text} onChange={event => setEdit({ ...edit, text: event.target.value })} />
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={() => setEdit(undefined)}>Cancel</Button>
-        <Button disabled={!edit.text.trim()} onClick={() => {
-          setMessages(messages.map(m => m.id === edit.id ? { ...m, text: edit.text } : m));
-          setEdit(undefined);
-        }}>Save</Button>
-      </div>
-    </>}
-    {result && <output className="wrap-anywhere">{result}</output>}
   </Example>;
 }
 

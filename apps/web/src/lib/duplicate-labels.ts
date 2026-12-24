@@ -1,29 +1,26 @@
-// Refine only the labels that still collide. The most specific difference goes
-// first so it stays visible when a narrow row truncates the end of the detail.
+// Only add a field when it separates rows that are still tied. Keep the most
+// specific difference first so it survives truncation on narrow screens.
 export function duplicateLabels<T>(items: readonly T[], id: (item: T) => string, title: (item: T) => string,
   ...qualifiers: ((item: T) => string)[]) {
-  const details = new Map<string, string>();
-  let pending = items;
-  for (const qualify of [...qualifiers, (item: T) => id(item).slice(-6)]) {
-    const groups = new Map<string, T[]>();
-    for (const item of pending) {
-      const label = title(item).trim().toLocaleLowerCase() + "\n" + (details.get(id(item)) ?? "");
-      const group = groups.get(label);
-      if (group) group.push(item);
-      else groups.set(label, [item]);
+  const details = new Map<string, string[]>();
+  const fields = [(item: T) => title(item).trim().toLocaleLowerCase(), ...qualifiers,
+    (item: T) => id(item).slice(-6), id];
+  function refine(group: readonly T[], depth: number) {
+    if (group.length < 2 || depth === fields.length) return;
+    const buckets = new Map<string, T[]>();
+    for (const item of group) {
+      const value = fields[depth](item);
+      const bucket = buckets.get(value);
+      if (bucket) bucket.push(item);
+      else buckets.set(value, [item]);
     }
-    const collisions: T[] = [];
-    for (const group of groups.values()) {
-      if (group.length < 2) continue;
-      for (const item of group) {
-        const previous = details.get(id(item));
-        const detail = qualify(item);
-        details.set(id(item), previous ? detail + " · " + previous : detail);
-        collisions.push(item);
+    for (const [value, bucket] of buckets) {
+      if (depth > 0 && buckets.size > 1) {
+        for (const item of bucket) details.set(id(item), [value, ...(details.get(id(item)) ?? [])]);
       }
+      refine(bucket, depth + 1);
     }
-    if (!collisions.length) break;
-    pending = collisions;
   }
+  refine(items, 0);
   return details;
 }

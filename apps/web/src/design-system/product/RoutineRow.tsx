@@ -1,5 +1,5 @@
 import { ActionMenu, OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { ActionFeedback, Status } from "@/design-system/patterns/Feedback";
 import { ViewState } from "@/design-system/patterns/ViewState";
 import { Pending } from "@/components/ui/spinner";
@@ -103,7 +103,7 @@ export function RoutineSchedule({ preset, setPreset, hour, setHour, dayOfWeek, s
 
 export type RoutineRowProps = {
   r: Routine;
-  detail?: string;
+  detail?: string[];
   error?: string;
   action?: "run" | "stop" | "delete";
   saving: boolean;
@@ -114,15 +114,16 @@ export type RoutineRowProps = {
   onDelete: () => void;
 };
 
-export function RoutineRow({ r, detail, expanded, onExpand, action, error, saving, stale, onToggle, onRun, onStop, onDelete, children }: RoutineRowProps & {
-  expanded: boolean; onExpand(value: boolean): void; children: ReactNode;
+export function RoutineRow({ r, detail, expanded, onExpand, action, error, saving, stale, onToggle, onRun, onStop, onDelete, ...runs }: RoutineRowProps & HistoryProps & {
+  expanded: boolean; onExpand(value: boolean): void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [confirm, setConfirm] = useState(false);
   const busy = !!action;
   const content = r.script?.command ?? r.prompt;
   const title = routineTitle(r);
-  const name = detail ? title + " · " + detail : title;
+  const qualifier = detail?.join(" · ");
+  const name = qualifier ? title + " · " + qualifier : title;
   const schedule = scheduleLabel(r);
   const blocked = busy || saving || stale;
 
@@ -136,8 +137,8 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, error, savin
               id={`routine-row-${r.id}`} aria-describedby={`schedule-${r.id}`} aria-label={`Details and history for ${name}`}>
               <span className="line-clamp-2 wrap-anywhere">{title}</span>
               <span id={`schedule-${r.id}`} className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                {detail && <span className="wrap-anywhere">{detail}</span>}
-                {!detail?.split(" · ").includes(schedule) && <span className={cn(r.preset === "custom" && "font-mono wrap-anywhere")}>{schedule}</span>}
+                {qualifier && <span className="wrap-anywhere">{qualifier}</span>}
+                {!detail?.includes(schedule) && <span className={cn(r.preset === "custom" && "font-mono wrap-anywhere")}>{schedule}</span>}
                 {r.enabled && r.preset !== "manual" && r.nextRunAt && <span>{fmtNext(r.nextRunAt)}</span>}
               </span>
             </SettingsAction>
@@ -177,21 +178,23 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, error, savin
         <DisclosureContent className="flex min-w-0 flex-col gap-2 border-t border-border py-3">
           <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
             <span>{r.kind === "script" ? "Script" : AGENT_NAMES[r.agent]}</span>
-            {r.lastRunAt && <span>Last run {fmtTime(r.lastRunAt)}</span>}
+            {r.lastRunAt && r.lastRunAt !== runs.history?.[0]?.firedAt && <span>Last run {fmtTime(r.lastRunAt)}</span>}
           </p>
           <p className={cn("whitespace-pre-wrap break-words text-sm", r.kind === "script" && "font-mono")}>{content}</p>
           <h3 className="text-sm font-medium">History</h3>
-          {children}
+          <RoutineHistory {...runs} />
         </DisclosureContent>
       </li>
     </Disclosure>
   );
 }
 
-export function RoutineHistory({ history, historyLoading, historyError, loadHistory, onOpen }: {
+type HistoryProps = {
   history: RoutineRun[] | null; historyLoading: boolean; historyError: string;
   loadHistory(): void; onOpen(taskId: string): void;
-}) {
+};
+
+function RoutineHistory({ history, historyLoading, historyError, loadHistory, onOpen }: HistoryProps) {
   return <div className="flex min-w-0 flex-col gap-1.5" aria-busy={historyLoading}>
     <ViewState compact hasRows={!!history?.length} pending={historyLoading} loaded={history !== null} label="Loading history"
       error={historyError && "Couldn't load history. " + historyError}

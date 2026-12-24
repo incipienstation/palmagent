@@ -1,5 +1,5 @@
 import { Alert } from "@/components/ui/alert";
-import { ChevronDown, ChevronUp, CornerDownRight, Ellipsis, List, Paperclip, Pencil, Trash2 } from "lucide-react";
+import { Check, X, ChevronDown, ChevronUp, CornerDownRight, Ellipsis, List, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { Pending } from "@/components/ui/spinner";
 import { SkillChips } from "@/components/SkillChips";
 import { CompactQueue } from "./ConversationDock";
@@ -11,6 +11,24 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useLongPress } from "@/hooks/useLongPress";
 import { cn } from "@/lib/utils";
+
+// The host owns the edit lease and draft. The same action closes the editor
+// from the save button and from the composer's keyboard shortcut.
+export function queueEditControls({ busy, expired, canSave, finish }: {
+  busy: boolean; expired?: boolean; canSave: boolean; finish(save: boolean): void;
+}) {
+  const sendDisabled = busy || expired || !canSave;
+  return {
+    sendDisabled,
+    header: <div className="flex w-full items-center gap-2">
+      <span className="text-sm" role="status">{expired ? "Edit expired — draft preserved" : "Editing queued message"}</span>
+      <Button type="button" variant="ghost" size="icon-lg" className="ml-auto shrink-0"
+        aria-label="Cancel editing" disabled={busy} onClick={() => finish(false)}><X /></Button>
+    </div>,
+    controls: <Button type="button" size="icon-lg" aria-label="Save queued message"
+      disabled={sendDisabled} onClick={() => finish(true)}><Check /></Button>,
+  };
+}
 
 const queueActionStyle = "min-h-(--pds-touch) gap-4 rounded-2xl px-4 py-1 text-left text-lg whitespace-normal wrap-anywhere";
 

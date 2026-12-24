@@ -5,21 +5,46 @@ export const selectedSpaceKey = "spaces:selected";
 export const spacePath = (repoId: string) => `/spaces/${encodeURIComponent(repoId)}`;
 export const newTaskPath = (repoId?: string) => repoId ? `/new/space/${encodeURIComponent(repoId)}` : "/new";
 
-/** Distinguish duplicate names without exposing long paths in every row. */
-export function spaceQualifier(repo: Repo, repos: Map<string, Repo>): string | undefined {
-  if (![...repos.values()].some(other => other.id !== repo.id && other.name === repo.name)) return;
+// A folder named after its Space adds no information beside that name.
+function spaceContext(repo: Repo) {
   const parts = repo.path.split("/").filter(Boolean);
-  for (let length = 2; length <= parts.length; length++) {
+  const namedFolder = parts.at(-1)?.toLowerCase() === repo.name.toLowerCase();
+  if (namedFolder) parts.pop();
+  return { parts, namedFolder };
+}
+
+export function spaceQualifier(repo: Repo, repos: Map<string, Repo>): string | undefined {
+  const peers = [...repos.values()].filter(other => other.id !== repo.id && other.name === repo.name);
+  if (!peers.length) return;
+  const { parts } = spaceContext(repo);
+  const others = peers.map(other => spaceContext(other).parts);
+  for (let length = 1; length <= parts.length; length++) {
     const suffix = parts.slice(-length).join("/");
-    if (![...repos.values()].some(other => other.id !== repo.id && other.name === repo.name
-      && other.path.split("/").filter(Boolean).slice(-length).join("/") === suffix)) return suffix;
+    if (!others.some(peer => peer.slice(-length).join("/") === suffix)) return suffix;
   }
-  return repo.path;
+  // A root path or two custom labels can have identical shortened context.
+  return peers.some(other => other.path === repo.path) ? repo.id : repo.path;
 }
 
 export function spaceLabel(repoId: string, repos: Map<string, Repo>) {
   const repo = repos.get(repoId);
-  return repo ? spaceQualifier(repo, repos) ?? repo.name : "Unavailable Space";
+  if (!repo) return "Unavailable Space";
+  const qualifier = spaceQualifier(repo, repos);
+  if (!qualifier) return repo.name;
+  if (qualifier === repo.path) return repo.path;
+  return qualifier + (spaceContext(repo).namedFolder ? "/" : " · ") + repo.name;
+}
+
+export function matchesSpace(repo: Repo, needle: string) {
+  return `${repo.name} ${repo.path}`.toLocaleLowerCase().includes(needle);
+}
+
+export function spaceDetail(repo: Repo, repos: Map<string, Repo>, needle: string) {
+  const qualifier = spaceQualifier(repo, repos);
+  if (needle && !repo.name.toLocaleLowerCase().includes(needle) && !qualifier?.toLocaleLowerCase().includes(needle)) {
+    return repo.path;
+  }
+  return qualifier;
 }
 
 export function taskDirectoryFor(task: TaskState, repos: Map<string, Repo>): string {

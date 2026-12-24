@@ -9,6 +9,8 @@ test("desktop opens one history, remembers the selection and keeps the full list
   const rows = page.getByRole("button", { name: /^Details and history for / });
   await expect(rows).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
+  await expect(page.getByText("Skipped (server was down)", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Last run /)).toHaveCount(0);
   await page.getByRole("button", { name: "Collapse navigation" }).click();
   await expect(rows).toHaveCount(1);
   await page.getByRole("button", { name: "Open navigation" }).click();
