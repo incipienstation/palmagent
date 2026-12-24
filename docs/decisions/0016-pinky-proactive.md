@@ -56,5 +56,6 @@ too many interruptions.
 
 ## References
 
+- Implementation PRs: [#1145](https://github.com/incipienstation/palmagent/pull/1145)
 - Tests: [Activation, cancellation, deferred review and decision receipts](../../apps/server/tests/integration/http.test.ts), [Browser migration, account selection and draft continuity](../../apps/web/tests/e2e/new-chat.spec.ts)
 - [User controls](../USER-GUIDE.md#pinky-experimental)
