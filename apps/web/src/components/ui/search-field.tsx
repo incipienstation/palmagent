@@ -20,7 +20,7 @@ export function SearchField({ inputRef, label, clearLabel, placeholder = label, 
   controls?: string; onNavigate?(last: boolean): void; compact?: boolean; shortcut?: boolean; className?: string;
 }) {
   return <InputGroup className={cn("flex-nowrap rounded-full pr-1", spacing.compact,
-    compact ? cn(controlSize.large, "border-border pl-2.5") : "min-h-(--pds-touch) border-transparent bg-muted pl-3", className)}
+    compact ? cn(controlSize.large, "border-border pl-2.5") : "min-h-(--pds-touch) border-0 bg-muted pl-3", className)}
     onClick={() => inputRef.current?.focus()}>
     <InputGroupInput data-blur-on-dismiss aria-controls={controls} ref={inputRef} type="search" aria-label={label} placeholder={placeholder} value={value}
       onChange={event => onChange(event.target.value)} className={compact ? undefined : "text-base"}

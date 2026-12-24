@@ -8,7 +8,6 @@ import { NavigationEntry, NavigationList } from "@/design-system/patterns/Naviga
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Choice, Example, Flag, Reference } from "./Example";
 import { Preview } from "./Preview";
 import { NavigationTarget, NavigationPanel } from "./patterns/NavigationPanel";
@@ -208,30 +207,5 @@ export function FloatingExample() {
         </div>
       </FloatingSearch>
     </div>
-  </Example>;
-}
-
-export function OverlayPatternExample() {
-  const [selected, select] = useState(spaces[0]);
-  const [draft, edit] = useState(selected);
-  return <Example title="Overlay" usage="Keep the title and actions visible while the choices scroll. Cancel leaves the saved selection unchanged."
-    code={'<SheetContent>\n  <SheetHeader>{title}</SheetHeader>\n  <SheetBody>{choices}</SheetBody>\n  <SheetFooter>{cancel}{apply}</SheetFooter>\n</SheetContent>'}
-    properties={{ SheetBody: "Give one region ownership of scrolling.", SheetFooter: "Use the same action order in sheets, drawers and dialogs.", SheetClose: "Return keyboard focus to the trigger." }}>
-    <Sheet onOpenChange={open => { if (open) edit(selected); }}>
-      <SheetTrigger asChild><Button variant="outline">Choose Space</Button></SheetTrigger>
-      <SheetContent>
-        <SheetHeader><SheetTitle>Choose Space</SheetTitle><SheetDescription>Set the default for new tasks.</SheetDescription></SheetHeader>
-        <SheetBody>
-          {spaces.map(name => <label className="flex min-h-12 items-center gap-3 text-sm" key={name}>
-            <input className="size-4 accent-primary" type="radio" name="space" checked={name === draft} onChange={() => edit(name)} />{name}
-          </label>)}
-        </SheetBody>
-        <SheetFooter>
-          <SheetClose asChild><Button variant="outline">Cancel</Button></SheetClose>
-          <SheetClose asChild><Button onClick={() => select(draft)}>Apply</Button></SheetClose>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
-    <output className="text-sm">{selected}</output>
   </Example>;
 }

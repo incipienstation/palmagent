@@ -58,11 +58,11 @@ import { QuestionCard } from "@/design-system/product/Question";
 import { SessionHandoff } from "./SessionHandoff";
 import { Alert } from "./ui/alert";
 import { SessionActionsMenu } from "./SessionActionsMenu";
-import { taskTitle } from "@/lib/task-title";
+import { sessionLabel, sessionQualifiers, taskTitle } from "@/lib/task-title";
 import { TaskStatusline } from "./TaskStatusline";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
 
-export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated, initialRepoId, pinkyThread, pinkyProjects }: { pinkyProjects?: TaskState[]; pinkyThread?: boolean; initialRepoId?: string; taskId?: string; task?: TaskState; onCreated?: (task: TaskState) => void }) {
+export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated, initialRepoId, pinkyThread, projects }: { projects: TaskState[]; pinkyThread?: boolean; initialRepoId?: string; taskId?: string; task?: TaskState; onCreated?: (task: TaskState) => void }) {
   const taskId = existingId ?? "new";
   const navigation = useAppNavigation();
   const creating = !existingId;
@@ -198,7 +198,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const statusline = !inPinky && task && <TaskStatusline key={taskId} task={task} triggerRef={statuslineTrigger} compactionLabel={compactionLabel} compactReason={compaction.unavailable} onCompact={() => compaction.request("statusline")} />;
   const stop = () => void stopTaskTurn(taskId, confirmedQueue?.runId);
   const startTask = () => navigate(newTaskPath(task?.repoId ?? initialRepoId));
-  const taskActions = () => task && <TaskActionsMenu task={task} onNewTask={!navigation?.desktop && !creating ? startTask : undefined} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { side.hide(); setTerminalOpen(true); }}
+  // Resolve duplicate names only when a confirmation opens, never on each streamed token.
+  const archiveSubject = (target: TaskState) => sessionLabel(target, sessionQualifiers(projects, repos).get(target.taskId));
+  const taskActions = () => task && <TaskActionsMenu task={task} archiveSubject={archiveSubject} onNewTask={!navigation?.desktop && !creating ? startTask : undefined} busy={busy} canCancel={canCancel} canArchive={canArchive} triggerRef={taskActionsTrigger} onTerminal={() => { side.hide(); setTerminalOpen(true); }}
     onSideChat={showSide} sideChatActive={side.hasSession} sideChatUnread={side.unread}
     onDetails={() => { setDetailsOpen(true); }} onRecords={() => { setRecordsOpen(true); }}
     onCompact={() => { compaction.request(); }} compactReason={compaction.unavailable}
@@ -278,7 +280,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             <Feedback state="pending">Reconnecting to your Codex session. Your draft is saved.</Feedback>
             {task.sessionControl?.error && <p className="wrap-anywhere">{task.sessionControl?.error}</p>}
           </div>)}>
-        <PinkyChatActions.Provider value={inPinky ? { decisions, thread: task, projects: pinkyProjects,
+        <PinkyChatActions.Provider value={inPinky ? { decisions, thread: task, projects, archiveSubject,
           choose, conversation, openReplies: !busy && !edit ? openReplies : undefined,
           reply: task && !localOwner && !isClosedTaskStatus(task.status) && !busy && !edit ? selectReply : undefined } : undefined}><EventLog indexSlot={indexSlot} taskId={existingId} legacyPinky={legacyPinky} worktreePath={task?.worktreePath} log={log} transcript={transcript} live={running && !compaction.running} blocked={status === "awaiting_input" || status === "awaiting_approval"} history={history}
           activeQuestionId={answering ? task?.pendingInput?.requestId : undefined}
@@ -361,6 +363,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
 // Destructive lifecycle actions stay in the overflow menu; Stop stays beside the current input.
 function TaskActionsMenu({
   task,
+  archiveSubject,
   busy,
   canCancel,
   canArchive,
@@ -378,6 +381,7 @@ function TaskActionsMenu({
   sideChatUnread,
 }: {
   task: TaskState;
+  archiveSubject(task: TaskState): string;
   busy: boolean;
   canCancel: boolean;
   canArchive: boolean;
@@ -433,7 +437,7 @@ function TaskActionsMenu({
         cancel="Keep" confirm="Cancel task"
         destructive onConfirm={onCancel} />
 
-      {confirm === "archive" && <ArchiveTaskDialog triggerRef={triggerRef} disabled={busy || !canArchive || !!mutationPending}
+      {confirm === "archive" && <ArchiveTaskDialog subject={archiveSubject(task)} triggerRef={triggerRef} disabled={busy || !canArchive || !!mutationPending}
         onArchive={onArchive} onClose={() => setConfirm(null)} />}
     </>
   );

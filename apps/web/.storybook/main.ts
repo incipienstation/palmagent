@@ -1,13 +1,19 @@
 import { checkCatalog, sortCatalog } from "./catalog";
 import type { StorybookConfig } from "@storybook/react-vite";
 
-// Keep bookmarks to the original Settings page working in both the manager and the standalone frame.
-const preserveSettingsLink = (head = "") => head + `<script>
+// Preserve bookmarked stories in both the manager and the standalone frame.
+const preserveStoryLinks = (head = "") => head + `<script>
   (() => {
     const url = new URL(location.href);
+    const redirects = new Map([
+      ["pds-components--settings", "pds-patterns--settings"],
+      ["pds-patterns--responsive-overlay", "pds-patterns--overlay"],
+    ]);
     for (const [key, prefix] of [["path", "/story/"], ["id", ""]]) {
-      if (url.searchParams.get(key) === prefix + "pds-components--settings") {
-        url.searchParams.set(key, prefix + "pds-patterns--settings");
+      const path = url.searchParams.get(key);
+      const target = path?.startsWith(prefix) && redirects.get(path.slice(prefix.length));
+      if (target) {
+        url.searchParams.set(key, prefix + target);
         history.replaceState(history.state, "", url);
       }
     }
@@ -15,8 +21,8 @@ const preserveSettingsLink = (head = "") => head + `<script>
 </script>`;
 
 export default {
-  managerHead: preserveSettingsLink,
-  previewHead: preserveSettingsLink,
+  managerHead: preserveStoryLinks,
+  previewHead: preserveStoryLinks,
   stories: ["../src/design-system/*.stories.tsx"],
   framework: {
     name: "@storybook/react-vite",

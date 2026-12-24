@@ -16,7 +16,7 @@ export function SessionActionsMenu(props: Omit<ComponentProps<typeof SessionMenu
   return <SessionMenu {...props} {...commands} />;
 }
 
-export function NavigationActions(props: Pick<ComponentProps<typeof SessionNavigationActions>, "task" | "qualifier" | "children" | "onArchiveCurrent">) {
+export function NavigationActions(props: Pick<ComponentProps<typeof SessionNavigationActions>, "task" | "subject" | "children" | "onArchiveCurrent">) {
   const commands = useSessionCommands(props.task.taskId);
   return <SessionNavigationActions {...props} {...commands} />;
 }

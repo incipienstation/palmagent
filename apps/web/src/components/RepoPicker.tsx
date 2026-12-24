@@ -287,7 +287,7 @@ export function RepoPicker({ open, repos, onClose, onRegistered, onChanged }: Pr
     const repo = registeredByPath.get(row.path);
     return !repo || !mutations.removed.has(repo.id);
   });
-  return <SearchPicker open={open} onOpenChange={next => { if (!next) onClose(); }} size="panel"
+  return <SearchPicker open={open} onOpenChange={next => { if (!next) onClose(); }}
     title="Add Space" closeRef={closeRef} listLabel="Folders"
     description="Connect a discovered folder, browse folders, or enter a path manually."
     leading={mode !== "search" && <BackButton aria-label="Back to Spaces" onClick={backToSearch} />}

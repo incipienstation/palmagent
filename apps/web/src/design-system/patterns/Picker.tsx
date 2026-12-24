@@ -1,6 +1,5 @@
 import { useId, useRef, type ComponentProps, type ReactNode, type RefObject } from "react";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SearchField, type SearchFieldProps } from "@/components/ui/search-field";
 import { Status } from "./Feedback";
 import { ViewState } from "./ViewState";
@@ -18,10 +17,10 @@ export function Picker({ title, description, trigger, children, open, onOpenChan
   closeLabel, closeRef, header, footer, size, onEscapeKeyDown }: PickerProps) {
   const local = useRef<HTMLButtonElement>(null);
   const close = closeRef ?? local;
-  const state = selection && !selection.multiple
-    ? { value: selection.value, onChange(value: string) { selection.onChange(value); onOpenChange(false); } }
-    : selection;
-  const controls = footer ?? (selection?.multiple && <SheetClose asChild><Button type="button">Done</Button></SheetClose>);
+  const state = selection && {
+    value: selection.value,
+    onChange(value: string) { selection.onChange(value); onOpenChange(false); },
+  };
   return <Sheet open={open} onOpenChange={onOpenChange}>
     {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
     <SheetContent {...(!description && { "aria-describedby": undefined })} size={size} className={size === "panel" ? undefined : "max-w-lg"}
@@ -38,7 +37,7 @@ export function Picker({ title, description, trigger, children, open, onOpenChan
       <SheetBody className="px-2">
         <SelectionContext.Provider value={state}>{children}</SelectionContext.Provider>
       </SheetBody>
-      {controls && <SheetFooter>{controls}</SheetFooter>}
+      {footer && <SheetFooter>{footer}</SheetFooter>}
     </SheetContent>
   </Sheet>;
 }
@@ -48,13 +47,13 @@ type Results = Pick<ComponentProps<typeof ViewState>, "loaded" | "pending" | "la
 
 // Keep the sheet mounted while a folder browser or a manual editor takes over.
 // The caller owns matching and requests, including stale results during retries.
-export function SearchPicker({ search, results, children, after, before, listLabel, ...props }: Omit<PickerProps, "header" | "onEscapeKeyDown"> & {
+export function SearchPicker({ search, results, children, after, before, listLabel, ...props }: Omit<PickerProps, "header" | "size" | "onEscapeKeyDown"> & {
   search?: Omit<SearchFieldProps, "inputRef">; results: Results; listLabel: string; after?: ReactNode; before?: ReactNode;
 }) {
   const { emptyLabel, ...state } = results;
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
-  return <Picker {...props} onEscapeKeyDown={event => {
+  return <Picker {...props} size="panel" onEscapeKeyDown={event => {
     if (event.isComposing || event.keyCode === 229) event.preventDefault();
     else if (search?.value && document.activeElement === input.current) {
       event.preventDefault();

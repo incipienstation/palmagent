@@ -1,5 +1,5 @@
 import { ItemContent } from "@/design-system/primitives/Item";
-import { control, singleLineField } from "@/design-system/controls";
+import { control, menuEvents, menuItem, singleLineField } from "@/design-system/controls";
 import { BackLayerScope, useBackDismiss } from "@/hooks/useBackLayer";
 import * as React from "react";
 import { Select as SelectPrimitive } from "radix-ui";
@@ -31,7 +31,7 @@ function SelectTrigger({
 }) {
   return (
     <SelectPrimitive.Trigger
-      data-slot="select-trigger"
+      data-slot="select-trigger" {...menuEvents}
       data-variant={variant}
       className={cn(
         "flex min-w-0 w-full items-center justify-between gap-1.5 text-foreground whitespace-nowrap data-[placeholder]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0",
@@ -62,7 +62,7 @@ function SelectContent({
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
-        data-slot="select-content"
+        data-slot="select-content" {...menuEvents}
         className={cn(
           "nested-surface", elevation.overlay,
           "relative z-(--pds-layer-portal) origin-(--radix-select-content-transform-origin) max-h-[min(24rem,var(--radix-select-content-available-height))] max-w-[var(--radix-select-content-available-width)] min-w-[8rem] overflow-hidden bg-popover text-popover-foreground ring-1 ring-foreground/5 dark:ring-foreground/10 pds-reveal",
@@ -103,8 +103,7 @@ function SelectItem({
       data-slot="select-item"
       aria-describedby={description ? descriptionId : undefined}
       className={cn(
-        controlSize.row, radius.nested, typeStyle.detail, spacing.compact,
-        "relative flex w-full cursor-default items-center py-(--pds-item-padding) pr-9 pl-2 outline-none select-none data-[highlighted]:inset-focus data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-40",
+        menuItem, spacing.compact, "w-full pr-9 pl-2",
         className,
       )}
       {...props}

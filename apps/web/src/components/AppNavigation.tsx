@@ -120,7 +120,7 @@ export function AppNavigation({ route, active, inbox, children }: {
   const groups = useMemo(() =>
     groupTasks(tasks.filter(task => task.status !== "archived").sort(compareTasks), true), [tasks]);
   const sessions = { ...groups, activeId, repos, loading, error: inbox.error,
-    actions: (task: TaskState, qualifier?: string, ordering?: ReactNode) => <NavigationActions task={task} qualifier={qualifier}
+    actions: (task: TaskState, subject: string, ordering?: ReactNode) => <NavigationActions task={task} subject={subject}
       onArchiveCurrent={task.taskId === activeId ? () => go("/") : undefined}>{ordering}</NavigationActions>,
     retry: { busy: inbox.refreshing, onRetry: () => void inbox.refresh() } };
   const openNavigation = useCallback((element: HTMLButtonElement) => {

@@ -1,3 +1,4 @@
+import { menuEvents } from "../controls";
 import { ActionMenu, OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
 import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
 import { useUpdateState } from "@/update-state";
@@ -57,7 +58,7 @@ export function SessionMenu({ task, navigation = false, commit, pending, draft, 
   </>}</>;
   return (
     <>
-      {menu === "dormant" ? <IconButton {...triggerProps} aria-haspopup="menu" aria-expanded={false}
+      {menu === "dormant" ? <IconButton {...triggerProps} {...menuEvents} aria-haspopup="menu" aria-expanded={false}
         onPointerDown={event => {
           if (!navigation && event.button === 0 && !event.ctrlKey) {
             event.preventDefault();
@@ -148,16 +149,15 @@ function RenameSessionDialog({ taskId, commit, draft, discardDraft, initialTitle
     onSave={save} onCancel={cancel} returnFocus={returnFocus} />;
 }
 
-export function SessionNavigationActions({ task, qualifier, children, commit, pending, onArchiveCurrent, ...draft }: Commands & {
+export function SessionNavigationActions({ task, subject, children, commit, pending, onArchiveCurrent, ...draft }: Commands & {
   task: TaskState;
   children?: ReactNode;
-  qualifier?: string;
+  subject: string;
   onArchiveCurrent?: () => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [confirm, setConfirm] = useState(false);
   const canArchive = !pending && canArchiveTask(task);
-  const title = [taskTitle(task), qualifier].filter(Boolean).join(" · ");
 
   const change: Commands["commit"] = (id, patch) => {
     const button = trigger.current;
@@ -174,12 +174,12 @@ export function SessionNavigationActions({ task, qualifier, children, commit, pe
   };
 
   return <>
-    <SessionMenu task={task} {...draft} pending={pending} navigation deferMount label={`Session actions for ${title}`}
+    <SessionMenu task={task} {...draft} pending={pending} navigation deferMount label={`Session actions for ${subject}`}
       commit={change} triggerRef={trigger}
       lifecycle={<OpenOverlayItem disabled={!canArchive} onOpen={() => setConfirm(true)}><Archive />Archive</OpenOverlayItem>}>
       {children}
     </SessionMenu>
-    {confirm && <ArchiveTaskDialog subject={title} triggerRef={trigger} disabled={!canArchive}
+    {confirm && <ArchiveTaskDialog subject={subject} triggerRef={trigger} disabled={!canArchive}
       onArchive={() => change(task.taskId, { hidden: true })} onClose={() => setConfirm(false)} />}
   </>;
 }

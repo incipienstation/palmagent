@@ -614,13 +614,13 @@ Choose a [shared pattern](src/design-system/patterns) before adding page-specifi
   pairs a label with an optional icon, qualifier and availability state.
   Use a check for a chosen value. Keep independent actions beside the option.
 - [OptionList](https://pds.palmagent.dev/?path=/story/pds-patterns--option-list)
-  groups related choices. Arrow keys move focus past disabled items.
+  presents a single choice. Arrow keys move focus past disabled items.
   Home and End reach the first and last enabled options. Enter or Space selects.
   For slash suggestions, keep focus and composition in the editor, point
   `aria-activedescendant` at the highlighted option and pass its ID as `activeId`.
 - [Picker](https://pds.palmagent.dev/?path=/story/pds-patterns--picker)
-  uses a bottom sheet below 768px and a centered dialog at 768px and wider. A single
-  choice closes the picker. Multiple choices apply immediately and Done closes it.
+  uses a bottom sheet below 768px and a centered dialog at 768px and wider.
+  Selecting a value closes the picker. Dismissing it preserves the prior choice.
   Keep a simple field on `Select` when it needs no extra controls.
 - [SearchPicker](https://pds.palmagent.dev/?path=/story/pds-patterns--search-picker)
   accepts the caller’s query and matching logic. Set `loaded` after the first
@@ -727,13 +727,19 @@ for writes. Keep network requests, reconciliation and retry safety with the feat
   steps use a brief fade that leaves pointer targets in place. A menu opens
   from its anchor and dismisses more quickly than it enters.
 
-- [Responsive sheets](https://pds.palmagent.dev/?path=/story/pds-patterns--responsive-overlay)
+- [Responsive sheets](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay)
   use one Drawer implementation. A bottom sheet becomes a centered dialog at 768px.
   Keep one instance mounted during resize to retain the draft, selection,
   focus and scroll position. Navigation and records panels stay on their
-  chosen edge. Full-page settings and content viewers keep their own layouts.
+  chosen edge. Use `size="panel"` for search so the field stays put when
+  the result count changes. Only the results scroll. Full-page settings and
+  content viewers keep their own layouts.
 - [ConfirmDialog](https://pds.palmagent.dev/?path=/story/pds-patterns--confirm-dialog)
   puts the consequences before the actions and focuses the safe choice first.
+  Name the target of a destructive action. For tasks, use `sessionLabel` with
+  `sessionQualifiers` so a duplicate title retains its distinguishing Space
+  or other detail outside the list. Check `canArchiveTask` at both the menu
+  and confirmation, including when Pinky suggests a merged task.
   Use destructive styling for actions that remove data or access. To verify
   asynchronously, prevent the default close, keep the dialog controlled and
   show failures inside it. Block dismissal while verification is pending.
@@ -951,6 +957,8 @@ Views choose a role and supply layout constraints such as width.
 - Use a regular `SelectTrigger` in forms and `variant="toolbar"` in a toolbar.
   Use `SettingsSelectRow` for preferences. It keeps the label separate from
   the current value and makes the row clickable even when the value wraps.
+  In menus and Select, a check marks the choice, a fill follows the pointer
+  and an inset outline identifies keyboard focus.
 - Use `SettingsSwitchRow` for a labeled preference. Its `description` and
   `error` props link the switch to supporting text. Use the standalone
   `Switch` beside an independent action, with its own accessible name.

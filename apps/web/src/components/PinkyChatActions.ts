@@ -12,5 +12,6 @@ export const PinkyChatActions = createContext<{
   openReplies?: (target: PinkyReplyTarget, trigger: HTMLElement) => void;
   thread?: TaskState;
   projects?: TaskState[];
+  archiveSubject?(task: TaskState): string;
   reply?: (target: PinkyReplyTarget) => void;
 } | undefined>(undefined);

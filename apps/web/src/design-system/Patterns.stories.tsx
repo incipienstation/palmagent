@@ -1,8 +1,8 @@
 import { ViewerExample, ControlsExample, MenuExample, CopyExample, DownloadExample, MetadataExample, DisclosureExample } from "./ViewerExamples";
 import { EditExample, ActionsExample, DiscardExample } from "./EditingExamples";
 import { OptionItemExample, OptionListExample, PickerExample, SearchPickerExample, FilterPanelExample, SearchResultsExample } from "./SelectionExamples";
-import { ConfirmExample, FocusExample, FormOverlayExample, ResponsiveExample } from "./OverlayExamples";
-import { EntryExample, PanelExample, ActionFeedbackExample, BackExample, FloatingExample, ListDetailExample, OverlayPatternExample, PageExample, ViewStateExample } from "./PatternExamples";
+import { ConfirmExample, FocusExample, FormOverlayExample, OverlayExample } from "./OverlayExamples";
+import { EntryExample, PanelExample, ActionFeedbackExample, BackExample, FloatingExample, ListDetailExample, PageExample, ViewStateExample } from "./PatternExamples";
 import { HeaderExample, MotionExample } from "./OverlayInteractionExamples";
 import { searchCollection, SearchResults as Results } from "./patterns/SearchResults";
 import { Feedback as FeedbackMessage } from "./patterns/Feedback";
@@ -58,8 +58,7 @@ export const Picker: Story = { name: "Picker", render: () => <PickerExample /> }
 export const SearchPicker: Story = { name: "SearchPicker", render: () => <SearchPickerExample /> };
 export const SearchResults: Story = { name: "SearchResults", render: () => <SearchResultsExample /> };
 export const FilterPanel: Story = { name: "FilterPanel", render: () => <FilterPanelExample /> };
-export const Overlay: Story = { render: () => <OverlayPatternExample /> };
-export const ResponsiveOverlay: Story = { name: "ResponsiveOverlay", render: () => <ResponsiveExample /> };
+export const Overlay: Story = { render: () => <OverlayExample /> };
 export const OverlayHeader: Story = { name: "OverlayHeader", render: () => <HeaderExample /> };
 export const OverlayMotion: Story = { name: "OverlayMotion", render: () => <MotionExample /> };
 export const ConfirmDialog: Story = { name: "ConfirmDialog", render: () => <ConfirmExample /> };
