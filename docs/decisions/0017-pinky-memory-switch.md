@@ -48,5 +48,6 @@ column readable for older builds on rollback.
 
 ## References
 
+- Implementation PRs: [#1149](https://github.com/incipienstation/palmagent/pull/1149)
 - Tests: [Upgrade, stale writes, recall and deletion](../../apps/server/tests/integration/http.test.ts), [Account controls, draft continuity and forgetting a note](../../apps/web/tests/e2e/new-chat.spec.ts)
 - [Pinky controls](../USER-GUIDE.md#pinky-experimental)
