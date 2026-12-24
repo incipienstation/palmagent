@@ -75,6 +75,7 @@ export async function buildStandalone({ target = `linux-${process.arch}-glibc`, 
     const daemonPath = join(app, 'daemon/manifest.json'), daemon = JSON.parse(readFileSync(daemonPath, 'utf8'));
     daemon.artifacts = { [nativePlatform]: daemon.artifacts[nativePlatform] };
     daemon.applicationArtifacts = { [nativePlatform]: daemon.applicationArtifacts[nativePlatform] };
+    daemon.apiArtifacts = { [nativePlatform]: daemon.apiArtifacts[nativePlatform] };
     writeFileSync(daemonPath, JSON.stringify(daemon, null, 2) + '\n');
     const identity = BundleIdentitySchema.parse({ schemaVersion: 1, distribution: 'standalone', version: info.version, sourceCommit: info.sourceCommit,
       target, nodeVersion, nodeAbi: process.versions.modules, minGlibc: '2.35' });

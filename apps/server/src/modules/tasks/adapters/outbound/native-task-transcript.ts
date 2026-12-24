@@ -4,7 +4,7 @@ import { applicationRequest } from "../../../../platform/ipc/application-runtime
 import type { TaskTranscriptReader } from "../../application/ports/outbound/transcript.js";
 
 export class NativeTaskTranscript implements TaskTranscriptReader {
-  constructor(private readonly dataDir: string) {}
+  constructor(private readonly dataDir: { taskApiDir: string } | string) {}
   async conversationSteps(taskId: string, key: number, after?: number) {
     const query = new URLSearchParams({ taskId, key: String(key) });
     if (after !== undefined) query.set("after", String(after));

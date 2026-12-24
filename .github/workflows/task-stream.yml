@@ -14,6 +14,8 @@ on:
       - 'apps/server/src/platform/sqlite/migrations/**'
       - 'apps/server/src/modules/tasks/adapters/inbound/stream.ts'
       - 'apps/server/src/modules/tasks/adapters/outbound/history-stream.ts'
+      - 'apps/server/src/platform/ipc/native-command-channel.ts'
+      - 'apps/server/src/modules/tasks/adapters/outbound/native-retained-turns.ts'
       - 'apps/server/tests/integration/http.test.ts'
 
 permissions:
@@ -43,13 +45,13 @@ jobs:
           cargo build --locked -p palmagent-runtime --features task-stream
           cd apps/task-watch
           go test -mod=readonly ./...
+          go vet -mod=readonly ./...
           go build -mod=readonly -o "$RUNNER_TEMP/task-watch" .
-          go build -mod=readonly -o "$RUNNER_TEMP/palmagent-api" ./cmd/palmagent-api
+          CGO_ENABLED=0 go build -mod=readonly -o "$RUNNER_TEMP/palmagent-api" ./cmd/palmagent-api
           python3 tests/contract.py ../../target/debug/palmagent-runtime "$RUNNER_TEMP/task-watch"
-      - name: Exercise authenticated Task SSE across all three runtimes
+      - name: Exercise authenticated Task SSE with the Go owner
         run: |
           pnpm --filter @palmagent/server... install --frozen-lockfile
-          export PALMAGENT_TEST_TASK_READER="$PWD/target/debug/palmagent-runtime"
           export PALMAGENT_TEST_TASK_API="$RUNNER_TEMP/palmagent-api"
           cd apps/server
           node --import tsx --test --test-name-pattern='Go history stream' tests/integration/http.test.ts

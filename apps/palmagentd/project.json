@@ -19,6 +19,7 @@
           "runtime": "git rev-parse HEAD"
         },
         "{workspaceRoot}/apps/palmagent-runtime/**/*",
+        "{workspaceRoot}/apps/task-watch/**/*",
         "{workspaceRoot}/packages/native-telemetry/**/*",
         "{workspaceRoot}/packages/shared/src/telemetry-contract.json",
         "{workspaceRoot}/scripts/lib/native-toolchain.mjs"

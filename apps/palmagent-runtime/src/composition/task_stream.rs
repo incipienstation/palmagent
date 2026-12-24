@@ -7,11 +7,7 @@ use crate::{
     platform,
 };
 use anyhow::{Result, ensure};
-use std::{
-    fs,
-    os::unix::fs::{MetadataExt, PermissionsExt},
-    path::Path,
-};
+use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 use tokio::{
     net::UnixListener,
     signal::unix::{SignalKind, signal},
@@ -25,13 +21,7 @@ pub async fn serve(database: &Path, directory: &Path) -> Result<()> {
     let path = directory.join("tasks.sock");
     let db = database.to_owned();
     CommittedEvents::open(&db)?;
-    let service = task_stream::service(move |expected| {
-        if let Some(identity) = expected {
-            let file = fs::metadata(&db).map_err(|_| Failure::Unavailable)?;
-            if identity != format!("{}:{}", file.dev(), file.ino()) {
-                return Err(Failure::Unavailable);
-            }
-        }
+    let service = task_stream::service(move || {
         CommittedEvents::open(&db)
             .map(|reader| Box::new(reader) as _)
             .map_err(|_| Failure::Unavailable)

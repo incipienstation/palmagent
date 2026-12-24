@@ -18,9 +18,9 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
   readonly attachments: NativeAttachmentIndex;
   readonly metadata = new NativeTaskMetadata(changes => this.command({ kind: "lifecycle", changes }) as number | null);
   private readonly channel: NativeCommandChannel;
-  constructor(binary: string, database: string, lease: number, onFailure?: () => void) {
+  constructor(binary: string, database: string, lease: number, onFailure?: () => void, directory?: string) {
     this.attachments = new NativeAttachmentIndex(database, body => this.command(body), work => this.transaction(work));
-    this.channel = new NativeCommandChannel(binary, ["task-command", database], lease, onFailure);
+    this.channel = new NativeCommandChannel(binary, ["task-command", database, ...(directory ? [directory] : [])], lease, onFailure);
   }
   creation(id: string, repo: string, agent: string, prompt: string) {
     return this.command({kind: "creation", id, repo, agent, prompt}) as boolean | null;
@@ -48,6 +48,8 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
     return (this.command({kind: "subscription", operation: {kind: "list"}}) as string[]).map(body => JSON.parse(body));
   }
   close(): Promise<void> { this.attachments.isOpen = false; return this.channel.close(); }
+
+  requestAuth(body: object): unknown { return this.command({ ...body, kind: "auth" }); }
 
   private command(body: object, project?: (rows: unknown) => object): unknown {
     const reply = this.channel.request(body, project) as { ok: boolean; value?: unknown; error?: string };

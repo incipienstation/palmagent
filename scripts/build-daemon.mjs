@@ -1,4 +1,4 @@
-// Build every supported native package artifact; consumers never need a Rust toolchain.
+// Build every supported native package artifact; consumers never need a build toolchain.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,6 +21,7 @@ if (selectedPlatform && !Object.hasOwn(targets, selectedPlatform)) throw new Err
 const output = join(root, 'build', 'daemon');
 const artifacts = {};
 const applicationArtifacts = {};
+const apiArtifacts = {};
 const toolchain = await sqliteToolchain(root);
 try {
 for (const [platform, target] of Object.entries(targets)) {
@@ -36,6 +37,13 @@ for (const [platform, target] of Object.entries(targets)) {
   });
   const directory = join(output, platform);
   mkdirSync(directory, { recursive: true });
+  const api = join(directory, 'palmagent-api');
+  execFileSync('go', ['build', '-mod=readonly', '-trimpath', '-buildvcs=false', `-ldflags=-s -w -X main.version=${version} -X main.sourceCommit=${sourceCommit}`, '-o', api, './cmd/palmagent-api'], {
+    cwd: join(root, 'apps', 'task-watch'), stdio: 'inherit',
+    env: { ...process.env, GOOS: 'linux', GOARCH: platform === 'linux-x64' ? 'amd64' : 'arm64', CGO_ENABLED: '0' },
+  });
+  chmodSync(api, 0o755);
+  apiArtifacts[platform] = createHash('sha256').update(readFileSync(api)).digest('hex');
   const binary = join(directory, 'palmagentd');
   copyFileSync(join(root, 'target', target, 'release', 'palmagentd'), binary);
   chmodSync(binary, 0o755);
@@ -46,4 +54,4 @@ for (const [platform, target] of Object.entries(targets)) {
   applicationArtifacts[platform] = createHash('sha256').update(readFileSync(application)).digest('hex');
 }
 } finally { toolchain.close(); }
-writeFileSync(join(output, 'manifest.json'), JSON.stringify({ protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, version, sourceCommit, artifacts, applicationArtifacts }, null, 2) + '\n');
+writeFileSync(join(output, 'manifest.json'), JSON.stringify({ protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, version, sourceCommit, artifacts, applicationArtifacts, apiArtifacts }, null, 2) + '\n');

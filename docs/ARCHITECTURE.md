@@ -112,7 +112,7 @@ evidence that a boundary is respected.
 ## Task execution and recovery
 
 On daemon installations the API delegates durable transitions and recovery to the
-[Rust Tasks worker](RUST-MIGRATION.md#tasks-ownership). In the local TypeScript path,
+[Go Tasks worker](RUST-MIGRATION.md#tasks-ownership). In the local TypeScript path,
 `MessagePolicy` owns queue and delivery decisions. `TaskExecution` owns execution admission,
 reserved capacity, active handles, replay baselines, and terminal evidence. `TaskService` applies
 persisted task effects and coordinates queue advancement after execution ownership is released.
@@ -133,7 +133,7 @@ second TaskService or stop admission. The child's IPC lease ends it when the own
 During compatible full updates a temporary gateway can accept authenticated, idempotent Task
 submissions into a separate SQLite inbox while the owner and view restart. The gateway has
 read-only access to login sessions. Only the locked Task owner drains commands through existing
-Task use cases and commits delivery decisions. Selected Rust read routes keep their read-only
+Task use cases and commits delivery decisions. Optional direct Rust read routes keep their read-only
 boundary. See [Task owner and web view](TASK_RUNTIME.md) for lifecycle,
 compatibility, verification and limits, and the [boundary experiment](performance/task-runtime/README.md)
 for the original measurements.

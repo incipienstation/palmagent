@@ -48,6 +48,7 @@ export class AuthService implements AuthUseCases {
   }
   private checkSession(token: string | undefined, deviceLabel?: string): boolean {
     if (!token) return false;
+    if (this.db.checkSession) return this.db.checkSession(token, this.settings.sessionTtlMs, deviceLabel);
     const session = this.db.getSession(token), now = Date.now();
     if (!session || session.expiresAt <= now || session.createdAt + this.settings.sessionTtlMs <= now) return false;
     // Stream authorization checks must not make an idle browser appear active.

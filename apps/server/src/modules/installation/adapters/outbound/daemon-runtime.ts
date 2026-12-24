@@ -25,6 +25,7 @@ export function daemonBinary(release: string, platform = process.platform, arch 
     const application = join(release, "daemon", name, "palmagent-runtime");
     if (createHash("sha256").update(readFileSync(application)).digest("hex") !== manifest.applicationArtifacts[name]) throw new Error("Application runtime artifact integrity mismatch");
   }
+  if (manifest.apiArtifacts !== undefined) goApiBinary(release, name);
   return binary;
 }
 
@@ -118,4 +119,13 @@ export async function activateDaemon(cfg: InstallConfig, replace = true): Promis
     if (!ready) throw new Error("Replacement daemon identity could not be verified");
   }
   await daemonRequest(cfg.dataDir, { action: "restart-web" });
+}
+
+export function goApiBinary(release: string, name = `${process.platform}-${process.arch}`): string {
+  const manifest = JSON.parse(readFileSync(join(release, "daemon", "manifest.json"), "utf8"));
+  const path = join(release, "daemon", name, "palmagent-api");
+  if (createHash("sha256").update(readFileSync(path)).digest("hex") !== manifest.apiArtifacts?.[name]) {
+    throw new Error("API artifact integrity mismatch");
+  }
+  return path;
 }

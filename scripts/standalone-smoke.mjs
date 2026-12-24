@@ -29,7 +29,7 @@ try {
     for (const command of ['node', 'npm', 'pnpm']) assert.throws(() => execFileSync('/bin/sh', ['-c', 'command -v ' + command]));
     const db = new (req('better-sqlite3'))(':memory:');
     assert.equal(db.prepare('select 42 as n').get().n, 42); db.close();
-    for (const name of ['palmagentd', 'palmagent-runtime']) {
+    for (const name of ['palmagentd', 'palmagent-runtime', 'palmagent-api']) {
       const result = JSON.parse(execFileSync('/bundle/app/daemon/linux-' + process.arch + '/' + name, ['--version']));
       assert.equal(result.version, identity.version); assert.equal(result.sourceCommit, identity.sourceCommit);
     }

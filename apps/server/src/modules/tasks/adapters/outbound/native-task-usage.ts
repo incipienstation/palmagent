@@ -5,7 +5,7 @@ import type { TaskUsageReader } from "../../application/ports/outbound/usage.js"
 
 /** Composition selects this reader only after the native capability/identity handshake. */
 export class NativeTaskUsage implements TaskUsageReader {
-  constructor(private readonly dataDir: string) {}
+  constructor(private readonly dataDir: { taskApiDir: string } | string) {}
   async usageByAgent(): Promise<AgentUsage[]> {
     try {
       const response = await applicationRequest(this.dataDir, "/v1/tasks/usage");

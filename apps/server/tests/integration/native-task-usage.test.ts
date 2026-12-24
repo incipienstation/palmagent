@@ -1,3 +1,6 @@
+import { acquireRuntimeLock } from "../../src/platform/filesystem/update-lock.js";
+import { NativeRetainedTurns } from "../../src/modules/tasks/adapters/outbound/native-retained-turns.js";
+import { taskApiBinary } from "../support/task-api.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { request } from "node:http";
@@ -19,7 +22,7 @@ import type { TelemetryPoint } from "@palmagent/shared/telemetry";
 import { NativeMetricReader } from "../../src/modules/telemetry/adapters/outbound/native-metrics.js";
 import { ApplicationError } from "../../src/kernel/errors.js";
 
-// One real runtime and the actual product schema exercise the cross-language read boundary.
+// Exercise both the Go owner and the independent runtime against the product schema.
 // The same fixture covers usage accounting, activity expansion and transcript pagination without a provider or browser.
 test("native private and public Task reads preserve auth, accounting, pagination and committed snapshots", { timeout: 30_000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), "native-task-usage-"));
@@ -44,9 +47,13 @@ test("native private and public Task reads preserve auth, accounting, pagination
     for (const marker of [root, "read-session", "atomic-projection", "resumed-session"]) assert(!serialized.includes(marker), "metrics must not retain request or stored content");
   };
   const db = new Db(join(root, "palmagent.db")), writer = new Database(db.path);
-  const client = new NativeTaskUsage(root);
-  const activity = new NativeTaskActivity(root);
-  const transcript = new NativeTaskTranscript(root);
+  const lease = acquireRuntimeLock(root);
+  const owner = new NativeRetainedTurns(taskApiBinary(root), db.path, lease.fd, undefined, root);
+  owner.recover([], () => assert.fail(), 1);
+  const api = { taskApiDir: root };
+  const client = new NativeTaskUsage(api);
+  const activity = new NativeTaskActivity(api);
+  const transcript = new NativeTaskTranscript(api);
   const binary = fileURLToPath(new URL("../../../../target/debug/palmagent-runtime", import.meta.url));
   const hosts: ChildProcess[] = [];
   let socketDirectory: string | undefined;
@@ -78,6 +85,7 @@ test("native private and public Task reads preserve auth, accounting, pagination
   };
   t.after(async () => {
     for (const child of hosts) await stop(child, "SIGKILL");
+    await owner.close(); lease();
     writer.close(); db.close();
     if (socketDirectory) rmSync(socketDirectory, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
@@ -495,6 +503,7 @@ test("native private and public Task reads preserve auth, accounting, pagination
   publicPort = (enabled.value as { port: number }).port;
   await publicSame("/api/usage", { usage: [] });
   await stop(host!);
+  await owner.close();
   await assert.rejects(publicRead("/api/usage"));
   await assert.rejects(client.usageByAgent(), error => error instanceof ApplicationError && error.code === "service_unavailable");
   await assert.rejects(activity.activityDetails(activityTask, 1, 1), error => error instanceof ApplicationError && error.code === "service_unavailable");

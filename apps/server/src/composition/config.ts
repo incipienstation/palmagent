@@ -48,7 +48,7 @@ const Env = z
     DISPATCHER_DATA_DIR: z.string().min(1).optional(),
     XDG_STATE_HOME: z.string().min(1).optional(),
     DISPATCHER_DB: z.string().min(1).optional(),
-    PALMAGENT_TASK_STREAM_DIR: z.string().min(1).optional(),
+    PALMAGENT_GO_API: z.string().min(1).optional(),
     VAPID_KEY_PATH: z.string().min(1).optional(),
     STATIC_DIR: z.string().min(1).optional(),
     REPO_ROOTS: z.string().optional(), // no default — empty ⇒ repo-discovery scan off
@@ -116,7 +116,7 @@ export const config = {
   },
   dataDir,
   dbPath,
-  taskStreamDir: env.PALMAGENT_TASK_STREAM_DIR ? resolve(env.PALMAGENT_TASK_STREAM_DIR) : undefined,
+  goApi: env.PALMAGENT_GO_API ? resolve(env.PALMAGENT_GO_API) : undefined,
   keepAliveMs: env.SSE_KEEPALIVE_MS,
   // Optional default model / reasoning effort per agent (task-level overrides win).
   claudeModel: env.CLAUDE_MODEL,
