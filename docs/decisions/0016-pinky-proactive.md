@@ -1,11 +1,12 @@
 # 0016. Run background reviews whenever Pinky is enabled
 
 - Date: 2026-12-24
-- Status: Accepted
+- Status: Superseded
 - Implementation: Implemented
 - Adopted via: [#1145](https://github.com/incipienstation/palmagent/pull/1145) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/a624561c6be0f0c47fde426d407069e2a9f2d7cd)
 - Implementation review: [The server gates inference on the assistant switch and changed activity or a due check. It rejects stale results before posting and persists the next model-requested wakeup.](https://github.com/incipienstation/palmagent/blob/a624561c6be0f0c47fde426d407069e2a9f2d7cd/apps/server/src/composition/pinky-memory.ts#L51-L103)
 - Supersedes: [0014](0014-pinky-memory.md)
+- Superseded by: [0017](0017-pinky-memory-switch.md)
 
 ## Question and constraints
 
@@ -51,6 +52,10 @@ Background checks use the latest explicit Brain selection or the chat account.
 An unavailable provider never causes a silent account change.
 
 ## Follow-up
+
+[0017](0017-pinky-memory-switch.md) keeps the installation switch, read-only
+reviews and recheck budget. It replaces the independent memory pause. With Pinky
+enabled, previous pauses no longer prevent saving or recall after an upgrade.
 
 [Browser migration](../../apps/web/src/pinky-preference.ts) only initializes an
 unset installation. The [store](../../apps/server/src/modules/pinky/adapters/outbound/sqlite-memory.ts)
