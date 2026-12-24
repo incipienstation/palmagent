@@ -14,10 +14,13 @@ export function SettingsIndex({ groups }: {
   const input = useRef<HTMLInputElement>(null);
   const search = query.trim().toLocaleLowerCase();
   const words = search.split(/\s+/);
-  return <SettingsPanel aria-label="General settings" className="group/settings w-full">
+  return <SettingsPanel aria-label="General settings" className="w-full">
     <SearchField className={searchWidth} inputRef={input} label="Search settings"
       clearLabel="Clear settings search" value={query} onChange={setQuery} />
-    <div className={cn("-mb-(--pds-space-section)", search ? searchWidth : "columns-[21rem] gap-6")}>
+    <div className={cn("group/results -mb-(--pds-space-section)", search ? searchWidth : "columns-[21rem] gap-6")}>
+      {search && <p role="status" className="px-3 pb-(--pds-space-section) text-sm text-muted-foreground group-has-[[data-match]:not(:empty)]/results:hidden">
+        No matching settings
+      </p>}
       {groups.map(({ label, rows }) =>
         <SettingsGroup key={label ?? "actions"} label={label}
           className="break-inside-avoid pb-(--pds-space-section) [&:not(:has([data-match]:not(:empty)))]:hidden">
@@ -30,9 +33,5 @@ export function SettingsIndex({ groups }: {
           </SettingsCard>
         </SettingsGroup>)}
     </div>
-    {search && <p role="status" className={cn(searchWidth,
-      "px-3 text-sm text-muted-foreground group-has-[[data-match]:not(:empty)]/settings:hidden")}>
-      No matching settings
-    </p>}
   </SettingsPanel>;
 }
