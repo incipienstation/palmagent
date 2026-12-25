@@ -15,6 +15,8 @@ test("copying a transcript selection past the composer excludes its placeholder 
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/#/task/t-idle-interrupted");
   const message = page.getByText(/^Add a 5-field cron parser/);
+  await expect(message).toBeVisible();
+  await expect(page.getByText("Loading conversation…")).toBeHidden();
   const input = page.getByRole("textbox", { name: "Message", exact: true });
   const copy = async () => {
     await page.keyboard.press("Control+c");
