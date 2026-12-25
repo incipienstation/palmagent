@@ -62,6 +62,8 @@ function compactHistory(data: TaskHistoryData | undefined): TaskHistoryData | un
   };
 }
 
+const LIVE_READ_INTERVAL_MS = 50;
+
 export function useTaskStream(taskId: string, enabled = true): TaskStream {
   const queryKey = useMemo(() => taskHistoryKey(taskId), [taskId]);
   const restoredData = useMemo(() => {
@@ -141,10 +143,9 @@ export function useTaskStream(taskId: string, enabled = true): TaskStream {
     let animation = 0;
     let disposed = false;
     let recovering = false;
-    let catchupPromise: Promise<void> | undefined;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let catchupFailures = 0;
-    let projectionTimer: ReturnType<typeof setTimeout> | undefined;
+    let catchupTimer: ReturnType<typeof setTimeout> | undefined;
+    let nextProjectionAt = 0;
     let overflowReconnectRequested = false;
     let connection: ReturnType<typeof connectSse> | undefined;
 
@@ -198,99 +199,123 @@ export function useTaskStream(taskId: string, enabled = true): TaskStream {
     };
     resumeLiveRef.current = schedule;
 
-    const beginCatchup = () => {
-      if (disposed || catchupPromise) return;
-      if (retryTimer) { clearTimeout(retryTimer); retryTimer = undefined; }
-      if (appliedSeq >= catchupTarget) {
-        recovering = false;
-        schedule();
-        return;
+    // A newer edit can replace a transcript row before the notified revision
+    // is read. Take the latest committed snapshot, then pin continuation pages
+    // to its boundary. Legacy events still replay to the exact stream fence.
+    const applyChanges = async (target: number) => {
+      let through = projected ? undefined : target;
+      let after = appliedSeq;
+      let afterKey: number | undefined;
+      while (!disposed && (through === undefined || after < through || afterKey !== undefined)) {
+        const boundary: number | undefined = through;
+        const key = taskHistoryChangesKey(taskId, after, boundary);
+        let page;
+        try {
+          page = await queryClient.fetchQuery({
+            queryKey: key,
+            queryFn: ({ signal }) => api.taskHistoryChanges(taskId, after, boundary,
+              "summary", signal, projected, afterKey),
+            staleTime: Number.POSITIVE_INFINITY,
+            gcTime: TASK_HISTORY_GC_TIME,
+            retry: false,
+          });
+        } finally {
+          queryClient.removeQueries({ queryKey: key, exact: true });
+        }
+        // InfiniteQuery prepends against the pages captured when its
+        // request started. Let that write finish before adding catch-up
+        // events, just as we already defer live publication during it.
+        while (!disposed && loadingOlderRef.current?.taskId === taskId) {
+          await loadingOlderRef.current.settled;
+        }
+        if (disposed) return;
+        if (page.after !== after || !Number.isSafeInteger(page.through) ||
+          (through === undefined ? page.through < target : page.through !== through)) {
+          throw new Error("History catch-up boundary changed");
+        }
+        through = page.through;
+        catchupTarget = Math.max(catchupTarget, through);
+        const nextAfter = page.nextAfter ?? page.through;
+        if (nextAfter < after || nextAfter > through || (page.nextAfter !== null && nextAfter === after && (page.nextKey === undefined || page.nextKey <= (afterKey ?? -1)))) {
+          throw new Error("Invalid history catch-up cursor");
+        }
+        if (projected && page.transcript) {
+          const safeCursor = page.nextKey === undefined ? nextAfter : Math.max(appliedSeq, nextAfter - 1);
+          queryClient.setQueryData<TaskHistoryData>(queryKey, data => mergeConversationChanges(data, page.transcript!, safeCursor, page.activity));
+          for (const patch of page.transcript) {
+            if (patch.item) for (const item of conversationLogItems([patch.item])) if (finalReply(item)) notifyConversation(taskId);
+          }
+          appliedSeq = safeCursor;
+          receivedSeq = Math.max(receivedSeq, appliedSeq);
+          after = nextAfter; afterKey = page.nextKey;
+          continue;
+        }
+        let newReply = false;
+        if (!updateLatestPage((historyPage) => {
+          const items = page.events.length ? [...historyPage.items] : historyPage.items;
+          for (const entry of page.events) {
+            append(items, entry.event, entry.seq, entry.detailsDeferred);
+            newReply = finalReply(items.at(-1)!) || newReply;
+          }
+          return { ...historyPage, items, cursor: Math.max(historyPage.cursor, nextAfter) };
+        })) throw new Error("History query disappeared during catch-up");
+        if (newReply) notifyConversation(taskId);
+        appliedSeq = nextAfter;
+        receivedSeq = Math.max(receivedSeq, appliedSeq);
+        after = nextAfter;
+      }
+      if (disposed) return;
+      if (through === undefined || after < through) throw new Error("History catch-up did not reach its boundary");
+    };
+
+    const beginCatchup = async () => {
+      if (disposed || recovering || appliedSeq >= catchupTarget) return;
+      // Reconnect snapshots can preempt a pending live read.
+      if (catchupTimer !== undefined) {
+        clearTimeout(catchupTimer);
+        catchupTimer = undefined;
       }
       recovering = true;
-      const running = (async () => {
-        try {
-          while (!disposed && appliedSeq < catchupTarget) {
-            const through = catchupTarget;
-            let after = appliedSeq;
-            let afterKey: number | undefined;
-            while (!disposed && (after < through || afterKey !== undefined)) {
-              const key = taskHistoryChangesKey(taskId, after, through);
-              let page;
-              try {
-                page = await queryClient.fetchQuery({
-                  queryKey: key,
-                  queryFn: ({ signal }) => api.taskHistoryChanges(taskId, after, through,
-                    "summary", signal, projected, afterKey),
-                  staleTime: Number.POSITIVE_INFINITY,
-                  gcTime: TASK_HISTORY_GC_TIME,
-                  retry: false,
-                });
-              } finally {
-                queryClient.removeQueries({ queryKey: key, exact: true });
-              }
-              // InfiniteQuery prepends against the pages captured when its
-              // request started. Let that write finish before adding catch-up
-              // events, just as we already defer live publication during it.
-              while (!disposed && loadingOlderRef.current?.taskId === taskId) {
-                await loadingOlderRef.current.settled;
-              }
-              if (disposed) return;
-              if (page.after !== after || page.through !== through) throw new Error("History catch-up boundary changed");
-              const nextAfter = page.nextAfter ?? page.through;
-              if (nextAfter < after || nextAfter > through || (page.nextAfter !== null && nextAfter === after && (page.nextKey === undefined || page.nextKey <= (afterKey ?? -1)))) {
-                throw new Error("Invalid history catch-up cursor");
-              }
-              if (projected && page.transcript) {
-                const safeCursor = page.nextKey === undefined ? nextAfter : Math.max(appliedSeq, nextAfter - 1);
-                queryClient.setQueryData<TaskHistoryData>(queryKey, data => mergeConversationChanges(data, page.transcript!, safeCursor, page.activity));
-                for (const patch of page.transcript) {
-                  if (patch.item) for (const item of conversationLogItems([patch.item])) if (finalReply(item)) notifyConversation(taskId);
-                }
-                appliedSeq = safeCursor;
-                receivedSeq = Math.max(receivedSeq, appliedSeq);
-                after = nextAfter; afterKey = page.nextKey;
-                continue;
-              }
-              let newReply = false;
-              if (!updateLatestPage((historyPage) => {
-                const items = page.events.length ? [...historyPage.items] : historyPage.items;
-                for (const entry of page.events) {
-                  append(items, entry.event, entry.seq, entry.detailsDeferred);
-                  newReply = finalReply(items.at(-1)!) || newReply;
-                }
-                return { ...historyPage, items, cursor: Math.max(historyPage.cursor, nextAfter) };
-              })) throw new Error("History query disappeared during catch-up");
-              if (newReply) notifyConversation(taskId);
-              appliedSeq = nextAfter;
-              receivedSeq = Math.max(receivedSeq, appliedSeq);
-              after = nextAfter;
-            }
-            if (disposed) return;
-            if (after < through) throw new Error("History catch-up did not reach its boundary");
-          }
-          if (!disposed) {
-            recovering = false;
-            catchupFailures = 0;
-            overflowReconnectRequested = false;
-            schedule();
-          }
-        } catch {
-          // Keep live frames buffered behind a failed REST gap and retry with
-          // backoff; advancing either cursor here would lose durable events.
-          catchupFailures++;
-        }
-      })();
-      catchupPromise = running;
-      void running.finally(() => {
-        if (catchupPromise === running) catchupPromise = undefined;
-        if (recovering && !disposed && !retryTimer) {
-          const delay = Math.min(1000 * 2 ** Math.min(catchupFailures - 1, 4), 10_000);
-          retryTimer = setTimeout(() => {
-            retryTimer = undefined;
-            beginCatchup();
-          }, delay);
-        }
-      });
+      if (projected) nextProjectionAt = performance.now() + LIVE_READ_INTERVAL_MS;
+      try {
+        await applyChanges(catchupTarget);
+      } catch {
+        if (disposed) return;
+        // Keep live frames buffered during backoff. Further notifications can
+        // raise the target, but must not trigger a separate retry.
+        const delay = Math.min(1000 * 2 ** Math.min(catchupFailures, 4), 10_000);
+        catchupFailures++;
+        catchupTimer = setTimeout(() => {
+          catchupTimer = undefined;
+          recovering = false;
+          void beginCatchup();
+        }, delay);
+        return;
+      }
+      if (disposed) return;
+      recovering = false;
+      catchupFailures = 0;
+      overflowReconnectRequested = false;
+      if (appliedSeq < catchupTarget) {
+        if (projected) scheduleProjection();
+        else void beginCatchup();
+      }
+      schedule();
+    };
+
+    // Fetch immediately after idle. During a burst retain one target and
+    // space read starts, including advances received during the previous read.
+    const scheduleProjection = () => {
+      if (disposed || recovering || catchupTimer !== undefined || appliedSeq >= catchupTarget) return;
+      const remaining = nextProjectionAt - performance.now();
+      if (remaining <= 0) {
+        void beginCatchup();
+      } else {
+        catchupTimer = setTimeout(() => {
+          catchupTimer = undefined;
+          void beginCatchup();
+        }, remaining);
+      }
     };
 
     connection = connectSse(
@@ -299,11 +324,9 @@ export function useTaskStream(taskId: string, enabled = true): TaskStream {
         let frame: SseFrame;
         try { frame = JSON.parse(message.data) as SseFrame; } catch { return; }
         if (frame.type === "history-change" && projected && frame.taskId === taskId) {
-          catchupTarget = Math.max(catchupTarget, frame.through);
-          if (!projectionTimer) projectionTimer = setTimeout(() => {
-            projectionTimer = undefined;
-            beginCatchup();
-          }, 100);
+          if (!Number.isSafeInteger(frame.through) || frame.through <= catchupTarget) return;
+          catchupTarget = frame.through;
+          scheduleProjection();
           return;
         }
         if (frame.type === "read-change" && frame.taskLimits === taskId) {
@@ -321,9 +344,8 @@ export function useTaskStream(taskId: string, enabled = true): TaskStream {
           }
           if (Number.isSafeInteger(frame.historyThrough) && frame.historyThrough! > appliedSeq) {
             catchupTarget = Math.max(catchupTarget, frame.historyThrough!);
-            recovering = true;
             overflowReconnectRequested = false;
-            beginCatchup();
+            void beginCatchup();
           }
           return;
         }
@@ -350,8 +372,7 @@ export function useTaskStream(taskId: string, enabled = true): TaskStream {
     return () => {
       disposed = true;
       connection?.close();
-      if (retryTimer) clearTimeout(retryTimer);
-      if (projectionTimer) clearTimeout(projectionTimer);
+      if (catchupTimer !== undefined) clearTimeout(catchupTimer);
       cancelAnimationFrame(animation);
       pendingEvents = [];
       pendingBytes = 0;

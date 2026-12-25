@@ -208,8 +208,8 @@ export function createApi(lifecycle: ApiLifecycle, fetcher?: typeof fetch) {
     taskHistory: (id: string, before?: number, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false) => read(() => conversation(id).history.$get({
       param: idParam(id), query: { ...(transcript ? { format: "transcript" as const } : {}), ...(before === undefined ? {} : { before: String(before) }), ...(details === "summary" ? { details } : {}) },
     }, { init: { signal } }), signal),
-    taskHistoryChanges: (id: string, after: number, through: number, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false, afterKey?: number) => read(() => conversation(id).history.changes.$get({
-      param: idParam(id), query: { ...(transcript ? { format: "transcript" as const } : {}), ...(afterKey === undefined ? {} : { afterKey: String(afterKey) }), after: String(after), through: String(through), ...(details === "summary" ? { details } : {}) },
+    taskHistoryChanges: (id: string, after: number, through: number | undefined, details: "summary" | "full" = "full", signal?: AbortSignal, transcript = false, afterKey?: number) => read(() => conversation(id).history.changes.$get({
+      param: idParam(id), query: { ...(transcript ? { format: "transcript" as const } : {}), ...(afterKey === undefined ? {} : { afterKey: String(afterKey) }), after: String(after), ...(through === undefined ? {} : { through: String(through) }), ...(details === "summary" ? { details } : {}) },
     }, { init: { signal } }), signal),
     conversationSteps: (id: string, key: number, after?: number, signal?: AbortSignal) => read(() => conversation(id).history.steps.$get({
       param: idParam(id), query: { key: String(key), ...(after === undefined ? {} : { after: String(after) }) },
