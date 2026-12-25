@@ -256,7 +256,7 @@ func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history
 		}
 		var heads <-chan int64
 		var task string
-		var through int64
+		var through, current int64
 		if history != "" {
 			fence, id, ok := strings.Cut(history, "/")
 			var err error
@@ -270,26 +270,17 @@ func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history
 			}
 			events, off := g.hub.Subscribe(task)
 			defer off()
-			var current int64
+			heads = events
 			if g.db.QueryRowContext(ctx, `SELECT coalesce((SELECT max(seq) FROM events WHERE task_id=?1),0) FROM tasks WHERE id=?1 AND origin IS NULL`, task).Scan(&current) != nil || current < through {
 				return
 			}
-			updates := make(chan int64)
-			heads = updates
-			go func() {
-				send := func(n int64) error {
-					select {
-					case <-ctx.Done():
-						return ctx.Err()
-					case updates <- n:
-						return nil
-					}
-				}
-				if current > through && send(current) != nil {
-					return
-				}
-				follow(ctx, events, current, send)
-			}()
+		}
+		send := func(data []byte) bool {
+			if !valid() {
+				return false
+			}
+			_, err := out.Write(data)
+			return err == nil
 		}
 		frames := make(chan []byte)
 		go readFrames(ctx, source, frames)
@@ -299,7 +290,6 @@ func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history
 			if initial >= 2 {
 				ready = heads
 			}
-			var data []byte
 			select {
 			case <-ctx.Done():
 				return
@@ -310,20 +300,21 @@ func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history
 					return
 				}
 				continue
-			case head := <-ready:
-				data = []byte(fmt.Sprintf("data: {\"type\":\"history-change\",\"taskId\":%s,\"through\":%d}\n\n", encode(task), head))
+			case current = <-ready:
+				// Read directly from the hub so a blocked write leaves only
+				// the latest pending commit in the subscriber's single slot.
 			case frame, ok := <-frames:
-				if !ok {
+				if !ok || !send(frame) {
 					return
 				}
-				data = frame
 				initial++
 			}
-			if !valid() {
-				return
-			}
-			if _, err := out.Write(data); err != nil {
-				return
+			// Also bridge the snapshot gap when no further commit arrives.
+			if initial >= 2 && current > through {
+				if !send(fmt.Appendf(nil, "data: {\"type\":\"history-change\",\"taskId\":%s,\"through\":%d}\n\n", encode(task), current)) {
+					return
+				}
+				through = current
 			}
 		}
 	}()

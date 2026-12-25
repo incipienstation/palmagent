@@ -59,9 +59,11 @@ PALMAGENT_GO_API="$PWD/target/debug/palmagent-api" DISPATCHER_DB="$DATABASE" pnp
 
 The coordinator creates a private directory, passes the runtime lease, and
 starts the worker. No extra reader process or gRPC socket is needed. On a
-project transcript stream, the gateway forwards the initial snapshot, then an advance
-after each outer commit, coalescing bursts within 25 ms. A subscriber holds
-one pending sequence. The stream is idle between commits. The Go listener checks the session at delivery and expiry.
+project transcript stream, the gateway forwards the initial snapshot and sends
+newer committed cursors as soon as the connection can accept them. While a
+write is blocked, only the latest pending cursor is kept. A client can fetch
+all changes through that cursor. The stream is idle between commits.
+The Go listener checks the session at delivery and expiry.
 It watches database changes to catch revocation by a separate administrator.
 The gateway registers for commits before rereading the head to cover the interval
 between the route snapshot and the subscription. Reconnect through the same authenticated routes.

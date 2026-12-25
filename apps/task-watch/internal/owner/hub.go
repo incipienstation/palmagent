@@ -1,10 +1,6 @@
 package owner
 
-import (
-	"context"
-	"sync"
-	"time"
-)
+import "sync"
 
 // Hub holds at most one pending head per subscriber. Writers never wait for
 // consumers, including while a socket is flow controlled.
@@ -40,40 +36,5 @@ func (h *Hub) Publish(task string, head int64) {
 		default:
 		}
 		ch <- head
-	}
-}
-
-// The first change after an idle window is immediate. Only a second change
-// inside the window arms a trailing timer. No database reads on the idle path.
-func follow(ctx context.Context, heads <-chan int64, through int64, send func(int64) error) error {
-	var next time.Time
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case head := <-heads:
-			if head <= through {
-				continue
-			}
-			if delay := time.Until(next); delay > 0 {
-				timer := time.NewTimer(delay)
-				select {
-				case <-ctx.Done():
-					timer.Stop()
-					return ctx.Err()
-				case <-timer.C:
-				}
-				select {
-				case current := <-heads:
-					head = max(head, current)
-				default:
-				}
-			}
-			next = time.Now().Add(25 * time.Millisecond)
-			if err := send(head); err != nil {
-				return err
-			}
-			through = head
-		}
 	}
 }

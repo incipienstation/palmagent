@@ -2,9 +2,14 @@ package owner
 
 import (
 	"context"
-	"errors"
+	"database/sql"
+	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 func TestOnlyOutermostCommitPublishes(t *testing.T) {
@@ -52,34 +57,58 @@ func TestOnlyOutermostCommitPublishes(t *testing.T) {
 	}
 }
 
-func TestFollowCoalescesAndCancels(t *testing.T) {
-	h := NewHub()
-	ch, unsubscribe := h.Subscribe("task")
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	h.Publish("task", 1)
-	calls := 0
-	err := follow(ctx, ch, 0, func(head int64) error {
-		calls++
-		switch calls {
-		case 1:
-			if head != 1 {
-				t.Fatalf("initial head %d", head)
-			}
-			h.Publish("task", 2)
-			h.Publish("task", 3)
-		case 2:
-			if head != 3 {
-				t.Fatalf("final head %d", head)
-			}
-			cancel()
-		default:
-			t.Fatal("unexpected publication")
+func TestStreamConflatesOnlyWhileBlocked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db, err := sql.Open("sqlite", ":memory:")
+		if err != nil {
+			t.Fatal(err)
 		}
-		return nil
+		defer db.Close()
+		_, err = db.Exec("CREATE TABLE tasks(id,origin); INSERT INTO tasks VALUES('task',NULL); CREATE TABLE events(task_id,seq); INSERT INTO events VALUES('task',1)")
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := gateway{db: db, hub: NewHub()}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		src, route := io.Pipe()
+		defer route.Close()
+		res := &http.Response{Request: (&http.Request{}).WithContext(ctx), Body: src}
+		if err := g.stream(res, ingress{}, nil, "0/task"); err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		expect := func(want string) {
+			t.Helper()
+			buf := make([]byte, len(want))
+			if _, err := io.ReadFull(res.Body, buf); err != nil || string(buf) != want {
+				t.Fatalf("got %q, %v, want %q", buf, err, want)
+			}
+		}
+		change := func(n int) string {
+			return fmt.Sprintf("data: {\"type\":\"history-change\",\"taskId\":\"task\",\"through\":%d}\n\n", n)
+		}
+		const snapshot = ": connected\n\ndata: {\"type\":\"tasks\",\"historyThrough\":0}\n\n"
+		if _, err := io.WriteString(route, snapshot); err != nil {
+			t.Fatal(err)
+		}
+		expect(snapshot)
+		expect(change(1)) // Commit between route snapshot and subscription.
+		start := time.Now()
+		g.hub.Publish("task", 2)
+		synctest.Wait() // The write of 2 blocks until the reader resumes.
+		g.hub.Publish("task", 3)
+		synctest.Wait()
+		g.hub.Publish("task", 4)
+		expect(change(2))
+		expect(change(4))
+		if !time.Now().Equal(start) {
+			t.Fatal("a ready stream waited for a timer")
+		}
+		cancel()
+		synctest.Wait()
+		if len(g.hub.tasks) != 0 {
+			t.Fatal("subscriber outlived cancellation")
+		}
 	})
-	unsubscribe()
-	if !errors.Is(err, context.Canceled) || calls != 2 || len(h.tasks) != 0 {
-		t.Fatal("subscriber outlived cancellation")
-	}
 }
