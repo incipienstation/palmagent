@@ -46,7 +46,7 @@ async function routes(page: Page, history: History, older?: ReturnType<typeof ga
   await page.route(new RegExp(`/api/tasks/${taskId}/history/changes(?:\\?.*)?$`), async route => {
     const q = new URL(route.request().url()).searchParams;
     expect(q.get("format")).toBe("transcript");
-    const response = history.tasks.conversationChanges(taskId, Number(q.get("after")), Number(q.get("through")), q.has("afterKey") ? Number(q.get("afterKey")) : undefined);
+    const response = history.tasks.conversationChanges(taskId, Number(q.get("after")), q.has("through") ? Number(q.get("through")) : undefined, q.has("afterKey") ? Number(q.get("afterKey")) : undefined);
     changes.push(Buffer.byteLength(JSON.stringify(response)));
     await route.fulfill({ json: response });
   });
@@ -105,6 +105,47 @@ test("Compact first loads 30 display records and retains the reader during prepe
   await expect(page.getByRole("status", { name: "Loading conversation", exact: true })).toHaveCount(0);
 });
 
+test("live changes fetch immediately after idle and share one follow-up while a read is pending", async ({ page, history }) => {
+  history.add([user("Question"), message("First", "answer")]);
+  await page.clock.install({ time: new Date("2030-01-01T00:00:00Z") });
+  await routes(page, history);
+  const pending = gate();
+  const ranges: string[] = [];
+  await page.route(`**/api/tasks/${taskId}/history/changes?*`, async route => {
+    const q = new URL(route.request().url()).searchParams;
+    ranges.push(`${q.get("after")}-${q.get("through") ?? "latest"}`);
+    if (ranges.length > 1) return route.fallback();
+    // Capture the first revision before further edits replace its row.
+    const json = history.tasks.conversationChanges(taskId, Number(q.get("after")));
+    await pending.wait;
+    await route.fulfill({ json });
+  });
+  await page.goto(`/#/task/${taskId}`);
+  await expect(page.getByText("First", { exact: true })).toBeVisible();
+  await page.clock.pauseAt(new Date("2030-01-01T00:01:00Z"));
+  const advance = async (text: string) => {
+    history.add([message(text, "answer")]);
+    await send(page, taskId, { type: "history-change", taskId, through: history.tasks.eventCursor(taskId) });
+  };
+  await advance(" second");
+  await expect.poll(() => ranges).toEqual(["2-latest"]);
+  await advance(" third");
+  await advance(" fourth");
+  const applied = page.waitForResponse(response => response.url().includes("/history/changes?"));
+  pending.release();
+  await (await applied).finished();
+  await page.clock.runFor(40);
+  await expect(page.getByText("First second", { exact: true })).toBeVisible();
+  expect(ranges).toEqual(["2-latest"]);
+  await advance(" fifth");
+  // A newer revision can commit before its notification reaches the client.
+  history.add([message(" last", "answer")]);
+  await page.clock.runFor(100);
+  await expect.poll(() => ranges).toEqual(["2-latest", "3-latest"]);
+  await page.clock.resume();
+  await expect(page.getByText("First second third fourth fifth last", { exact: true })).toBeVisible();
+});
+
 test("Activity summary stays complete while operation summaries load in explicit pages", async ({ page, history }) => {
   history.add([user("Inspect files"), ...Array.from({ length: 400 }, (_, i) => [
     event("tool_call", { id: `tool-${i}`, name: "Read", input: { path: `fixture-${i}.txt` } }),
@@ -154,6 +195,8 @@ test("late commentary and tool completion retry a partial revision before conver
   const requests = await routes(page, history);
   let changeAttempts = 0;
   await page.route(new RegExp(`/api/tasks/${taskId}/history/changes(?:\\?.*)?$`), async route => {
+    const q = new URL(route.request().url()).searchParams;
+    if (q.has("afterKey")) expect(q.get("through")).toBe(String(history.tasks.eventCursor(taskId)));
     if (++changeAttempts === 2) await route.abort(); else await route.fallback();
   });
   await page.goto(`/#/task/${taskId}`);

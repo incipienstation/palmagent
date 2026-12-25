@@ -33,7 +33,7 @@ async function routes(page: Page, history: History) {
     const key = Number(q.get("key")), after = Number(q.get("after") ?? 0);
     let result;
     if (!name) result = history.tasks.conversationPage(taskId, q.has("before") ? Number(q.get("before")) : undefined);
-    else if (name === "/changes") result = history.tasks.conversationChanges(taskId, after, Number(q.get("through")), q.has("afterKey") ? Number(q.get("afterKey")) : undefined);
+    else if (name === "/changes") result = history.tasks.conversationChanges(taskId, after, q.has("through") ? Number(q.get("through")) : undefined, q.has("afterKey") ? Number(q.get("afterKey")) : undefined);
     else if (name === "/steps") result = history.tasks.conversationSteps(taskId, key, after);
     else if (name === "/step-details") result = history.tasks.conversationStepDetails(taskId, key, Number(q.get("step")), after);
     else if (name === "/content") result = history.tasks.conversationContent(taskId, key, q.get("version")!, Number(q.get("offset")), q.has("member") ? Number(q.get("member")) : undefined);
