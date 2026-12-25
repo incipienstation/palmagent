@@ -11,6 +11,38 @@ async function onScreen(control: Locator) {
   }), { message: "control is hittable after layout and overlay transitions settle" }).toBe(true);
 }
 
+test("copying a transcript selection past the composer excludes its placeholder and draft", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/#/task/t-idle-interrupted");
+  const message = page.getByText(/^Add a 5-field cron parser/);
+  await expect(message).toBeVisible();
+  await expect(page.getByText("Loading conversation…")).toBeHidden();
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  const copy = async () => {
+    await page.keyboard.press("Control+c");
+    return page.evaluate(async () => (await navigator.clipboard.readText()).trim());
+  };
+
+  for (const draft of ["", "Unsent draft"]) {
+    await input.fill(draft);
+    await input.blur();
+    await message.evaluate((start, editor) => {
+      const range = document.createRange();
+      range.setStart(start, 0);
+      range.setEndAfter(editor);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }, (await input.elementHandle())!);
+    await expect.poll(() => input.evaluate(el => window.getSelection()!.getRangeAt(0).intersectsNode(el))).toBe(false);
+    // Chromium can include native textarea content that Selection.toString() omits.
+    expect(await copy()).toBe(await message.innerText());
+  }
+
+  await input.press("Control+a");
+  expect(await copy()).toBe("Unsent draft");
+});
+
 test("narrow composers reveal settings on focus and keep them visible for a draft", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   for (const route of ["new/space/repo-app", "task/t-run", "task/t-idle-interrupted"]) {
