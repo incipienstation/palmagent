@@ -15,6 +15,7 @@ import { HeaderTitle } from "./patterns/NavigationHeader";
 import { useEffect, useRef, useState } from "react";
 import { Activity, Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, ShieldCheck, Sparkles } from "lucide-react";
 import { SettingsIndex } from "./product/SettingsIndex";
+import { VoiceAccountSetting } from "../components/VoiceAccountSetting";
 import { SettingsAction, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
 import { SelectItem } from "../components/ui/select";
 import { NavigationEntry as Entry, NavigationList, NavigationSection } from "@/design-system/patterns/Navigation";
@@ -118,6 +119,7 @@ function SidebarExample() {
 function SettingsRows() {
   const [appearance, setAppearance] = useState("light");
   const [shortcut, setShortcut] = useState("modified");
+  const [voice, setVoice] = useState("local");
   const [expanded, setExpanded] = useState(false);
   return <Preview title="Settings" wide dark={appearance === "dark"}>
     <SettingsIndex groups={[
@@ -134,6 +136,10 @@ function SettingsRows() {
           <SelectItem value="enter">Enter</SelectItem>
           <SelectItem value="modified">Cmd/Ctrl + Enter</SelectItem>
         </SettingsSelectRow>,
+        "Voice input account": <VoiceAccountSetting account={voice} setAccount={setVoice} accounts={[
+          { id: "local", name: "Local", agent: "codex", enabled: true, available: true },
+          { id: "work", name: "Mobile development team", agent: "codex", enabled: true, available: true },
+        ]} />,
         "Push notifications": <SettingsSwitchRow id="push" label="Push notifications" icon={Bell} defaultChecked />,
       } },
       { label: "Installation", rows: {

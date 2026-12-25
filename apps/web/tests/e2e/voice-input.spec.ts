@@ -326,7 +326,10 @@ test("shake opt-in starts and stops dictation in a visible conversation and keep
   await expect(shake).toBeVisible();
   await expect(shake).not.toBeChecked();
   await settings.getByRole("combobox", { name: "Voice input account" }).click();
-  await page.getByRole("option", { name: "Codex · Local account" }).click();
+  const local = page.getByRole("option", { name: "Codex · Local account" });
+  await expect(page.getByRole("option", { name: "Auto", exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(local).toBeInViewport({ ratio: 1 });
+  await local.click();
   await shake.click();
   await expect(shake).toBeChecked();
 

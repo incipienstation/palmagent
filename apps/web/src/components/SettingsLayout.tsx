@@ -100,9 +100,8 @@ export function SettingsGroup({ label, className, children }: { label?: string; 
   </Stack>;
 }
 
-export function SettingsSelectRow({ label, icon, labelContent = label, valueLabel, placeholder, children, align, ...props }: {
+export function SettingsSelectRow({ label, icon, labelContent = label, valueLabel, placeholder, children, ...props }: {
   label: string; icon?: LucideIcon; labelContent?: ReactNode; valueLabel?: ReactNode; placeholder?: ReactNode; children: ReactNode;
-  align?: ComponentProps<typeof SelectContent>["align"];
 } & Pick<ComponentProps<typeof Select>, "value" | "onValueChange" | "disabled">) {
   const id = useId();
   return <Select {...props}>
@@ -114,6 +113,8 @@ export function SettingsSelectRow({ label, icon, labelContent = label, valueLabe
         </SelectTrigger>}
         end={<Icon icon={ChevronDown} size="inline" tone="muted" className="pointer-events-none" />} />
     </Field>
-    <SelectContent align={align}><SelectGroup>{children}</SelectGroup></SelectContent>
+    <SelectContent align="end" className="min-w-32 max-w-[min(20rem,var(--radix-select-content-available-width))]">
+      <SelectGroup>{children}</SelectGroup>
+    </SelectContent>
   </Select>;
 }
