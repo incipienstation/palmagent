@@ -434,14 +434,6 @@
   scrollbar-width: none;
   transition: height var(--pds-duration-feedback) var(--pds-ease), padding var(--pds-duration-feedback) var(--pds-ease);
 }
-/* Keep the inactive editor out of transcript selections. Chromium can still
-   paint the placeholder or draft when a range extends past the whole field. */
-.composer-entry:not(:focus-within) {
-  user-select: none;
-}
-.composer-input:not(:focus)::selection {
-  background-color: transparent;
-}
 /* Soften partial lines at the edges of a scrolled draft. */
 .composer-entry:has([role="scrollbar"]:not([hidden])) .composer-input {
   --fade: var(--draft-edge, 0.625rem);

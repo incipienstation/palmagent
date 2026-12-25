@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { ArrowUp, ListPlus, Loader2, Square } from "lucide-react";
 import { floatingField } from "@/design-system/controls";
 import { useSendShortcut } from "../SendShortcutProvider";
@@ -27,6 +27,29 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
   const composing = externalComposing ?? localComposing;
   const { shortcut } = useSendShortcut();
   const hint = useFadingPlaceholder(placeholder, value.length === 0 && !compactVoice);
+  // Chromium can copy a textarea's placeholder or draft when a document
+  // selection spans the field, even with user-select: none.
+  useEffect(() => {
+    const editor = textarea.current;
+    if (!editor || compactVoice) return;
+    const entry = editor.parentElement!;
+    const doc = editor.ownerDocument;
+    const limitSelection = () => {
+      const selection = doc.getSelection();
+      if (!selection?.rangeCount || selection.isCollapsed || entry.contains(selection.anchorNode)) return;
+      const range = selection.getRangeAt(0);
+      if (!range.intersectsNode(editor) || !editor.getClientRects().length) return;
+      const forward = selection.anchorNode === range.startContainer && selection.anchorOffset === range.startOffset;
+      selection.extend(entry, forward ? 0 : entry.childNodes.length);
+    };
+    doc.addEventListener("selectionchange", limitSelection);
+    doc.addEventListener("copy", limitSelection);
+    return () => {
+      doc.removeEventListener("selectionchange", limitSelection);
+      doc.removeEventListener("copy", limitSelection);
+    };
+  }, [textarea, compactVoice]);
+
   useLayoutEffect(() => {
     const el = textarea.current;
     if (!el || compactVoice) return;
