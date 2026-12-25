@@ -61,7 +61,7 @@ function SettingSelect({ label, value, choices, onChange }: {
   onChange: (value: string) => void;
 }) {
   const korean = usePinkyLanguage() === "ko";
-  return <SettingsSelectRow label={label} align="end" value={value} onValueChange={v => v && onChange(v)}>
+  return <SettingsSelectRow label={label} value={value} onValueChange={v => v && onChange(v)}>
     {choices.map(choice => {
       const name = choice.value === DEFAULT_OPTION ? (korean ? "기본값" : "Default") : choice.label;
       return <SelectItem key={choice.value} value={choice.value} textValue={name}

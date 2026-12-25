@@ -11,6 +11,7 @@ import { SelectItem } from "@/components/ui/select";
 import { Pending } from "@/components/ui/spinner";
 import { useSignOut } from "../auth/useSignOut";
 import { useBackLayer } from "../hooks/useBackLayer";
+import { useTaskAccounts } from "../hooks/useTaskAccounts";
 import { useTelemetrySettings } from "../hooks/useTelemetrySettings";
 import { useArcadeMode } from "../ArcadeModeProvider";
 import { useSendShortcut } from "../SendShortcutProvider";
@@ -66,7 +67,8 @@ function SettingsPanels({ section, link }: {
   const { theme, setTheme } = useTheme();
   const { shortcut, setShortcut } = useSendShortcut();
   const { enabled, setEnabled } = useArcadeMode();
-  const { shake } = useVoicePreferences();
+  const { account, setAccount, shake } = useVoicePreferences();
+  const accounts = useTaskAccounts();
   const { signingOut, signOut } = useSignOut();
   const metrics = useTelemetrySettings();
   const [pinky, setPinky, pinkyPending, pinkyError] = usePinkyPreference();
@@ -86,7 +88,8 @@ function SettingsPanels({ section, link }: {
           "Send message with keyboard shortcut enter": <PreferenceSelect label="Send message with" icon={CornerDownLeft} value={shortcut} options={{ "modifier-enter": "Cmd/Ctrl + Enter", enter: "Enter" }} onChange={setShortcut}>
             Send <span className="sr-only">message </span>with
           </PreferenceSelect>,
-          "Voice input account": <VoiceAccountSetting />,
+          "Voice input account": <VoiceAccountSetting account={account} setAccount={setAccount}
+            accounts={accounts.data?.accounts} isPending={accounts.isPending} />,
           "Push notifications": <PushToggle />,
         } },
         { label: "Installation", rows: {
