@@ -207,9 +207,13 @@ test("composer controls stay reachable with a keyboard and long drafts", async (
     Object.defineProperty(window.visualViewport, "height", { configurable: true, value: 372 });
     window.visualViewport!.dispatchEvent(new Event("resize"));
   });
-  const draft = "긴 메시지를 입력할 때 마지막 줄과 전송 버튼을 확인합니다.\n".repeat(12);
+  const draft = "긴 메시지를 입력할 때 마지막 줄과 전송 버튼을 확인합니다.\n".repeat(12).trimEnd();
   await prompt.fill(draft);
   await prompt.press("Control+End");
+  await prompt.press("Shift+Enter");
+  await prompt.press("5");
+  // The native caret can be visible while the edge fade still clips its line.
+  await expect.poll(() => prompt.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(1);
   const space = page.getByRole("combobox", { name: "Space", exact: true });
   await expect.poll(async () => {
     const header = (await page.locator("header").boundingBox())!;
@@ -222,7 +226,7 @@ test("composer controls stay reachable with a keyboard and long drafts", async (
   }).toBe(true);
   await expect(prompt).toBeFocused();
   await prompt.blur();
-  await expect(prompt).toHaveValue(draft);
+  await expect(prompt).toHaveValue(`${draft}\n5`);
   await onScreen(prompt);
   await onScreen(page.getByRole("button", { name: "Send now", exact: true }));
   await assertViewportLocked(page);

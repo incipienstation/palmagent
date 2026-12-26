@@ -105,7 +105,7 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
         else if (submitOnEnter) event.currentTarget.form?.requestSubmit();
       }}
       hidden={compactVoice} placeholder={hint.text} data-placeholder-fading={hint.fading}
-      className="composer-input block w-full px-3 py-2.5"
+      className="composer-input block w-full px-3"
     />
     {value && !compactVoice ? <ComposerScrollbar textarea={textarea} value={value} /> : null}
   </div>;

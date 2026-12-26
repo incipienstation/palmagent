@@ -365,7 +365,6 @@
   }
   .pds-conversation-dock .composer[data-expanded="true"] .composer-input {
     --draft-edge: calc(var(--pds-space-row) / 2);
-    padding-block: var(--draft-edge);
     max-height: calc(3lh + var(--pds-space-row));
   }
   .pds-conversation-dock .composer:has([data-align="block-start"]) .composer-input {
@@ -427,6 +426,11 @@
    Both stay in flow so the transcript follows the actual animated height.
    Keep the textarea mounted and animate padding rather than reordering it. */
 .composer-input {
+  --draft-edge: --spacing(2.5);
+  padding-block: var(--draft-edge);
+  /* Native caret scrolling can stop inside the fade. Reserve the padding
+     and half the line's extra height so the whole active line stays visible. */
+  scroll-padding-block: calc(var(--draft-edge) + (1lh - 1em) / 2);
   height: 44px;
   max-height: clamp(5rem, calc(var(--app-height, 100dvh) * .25), 9rem);
   /* Fit complete text lines above the keyboard, including the input padding. */
@@ -436,9 +440,8 @@
 }
 /* Soften partial lines at the edges of a scrolled draft. */
 .composer-entry:has([role="scrollbar"]:not([hidden])) .composer-input {
-  --fade: var(--draft-edge, 0.625rem);
-  mask-image: linear-gradient(transparent var(--fade), black calc(var(--fade) + 2px),
-    black calc(100% - var(--fade) - 2px), transparent calc(100% - var(--fade)));
+  mask-image: linear-gradient(transparent var(--draft-edge), black calc(var(--draft-edge) + 2px),
+    black calc(100% - var(--draft-edge) - 2px), transparent calc(100% - var(--draft-edge)));
 }
 .composer-input::-webkit-scrollbar {
   display: none;
