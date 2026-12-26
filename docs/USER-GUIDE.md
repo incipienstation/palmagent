@@ -284,6 +284,11 @@ while the web is down. Source and legacy local runners stop scripts with the ser
 updates wait for those scripts to finish. Scripts are not automatically rerun, and missed
 schedules during scheduler downtime do not catch up. See the
 [runtime lifecycle](DAEMON.md#updates-and-migration) for backend and migration details.
+
+For agent routines, open the linked Task in run history to check the outcome or stop it.
+On current daemon installations, a restart skips missed schedules but resumes delivery
+of [already accepted Task requests](RUST-MIGRATION.md#agent-routines) with their original IDs.
+
 All schedules use the server timezone; the plugin checks it when interpreting natural-language times.
 
 ## Plugin skills

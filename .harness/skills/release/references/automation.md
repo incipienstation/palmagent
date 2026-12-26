@@ -25,38 +25,34 @@ no dependency installation or runtime tests. Typechecking, tooling, and runtime 
 are selected independently; shared contracts exercise both server and PWA tests. Classification
 uses the complete PR diff, so a documentation follow-up does not hide earlier
 code changes. Unknown paths or unavailable change history select the full gate.
-See [verification scope](../../verify/SKILL.md) for tooling-test and browser-case
-exceptions. Tooling tests run through `pkg:check`; mixed changes retain all affected
-lanes, and unknown test/helper paths default to the full gate.
+See the [scope classifier](../../../../scripts/lib/ci-scope.mjs) for the tooling-test
+allowlist and browser-case exception. Tooling tests run through `pkg:check`. Mixed
+changes retain all affected lanes, and unknown tooling paths select the full gate.
 
 All workflows use the exact Node version in the workflow checkout's `.nvmrc`, shared
 with local verification. Candidate source checkouts may predate this file;
 the workflow revision supplies the pin independently of the reviewed artifact/source.
 
 Release preparation PRs also use the metadata gate when their complete diff changes only
-the root and two plugin manifest versions plus optional release notes. CI reads both committed
-trees and requires synchronized valid versions with every other manifest field unchanged.
+the [coordinated manifest versions](policy.md#release-policy) plus optional release notes.
+CI compares both committed trees and requires synchronized valid versions with
+every other manifest field unchanged.
 Dependency, script, file-mode, runtime, or other changes retain the ordinary checks. The final
 release candidate still runs the full source and packed-install verification.
 
-After scope validation, type/tooling, server, and PWA checks run in separate concurrent jobs.
-The server matrix separates Node-only contracts and runtime smoke from Rust checks followed by
-contracts that execute Rust debug binaries. Every contract file is assigned to exactly one group;
-the combined local server command still runs the complete gate.
-The required `validate` job aggregates their results and rejects any failure or cancellation.
-Static and version-only changes skip the runtime jobs. PWA tests use four shards on separate
-runners, preserving the sequential stateful test group. Service-worker checks run on a fifth
-runner concurrently with all shards. A separate `pwa` job selects its scope alongside the
-scope gate and shares one verified build with browser, service-worker, package, and standalone
-checks. Consumers prepare concurrently and wait for the immutable artifact from the same run;
-see [CI PWA builds](../../../../docs/CI.md) for cache and rerun behavior. Selected package checks run
-in an independent Ubuntu 24.04 job alongside the browser matrix, preserving the systemd smoke
-runner. Packaging-only scope starts no browser or service-worker jobs. All selected lanes,
-including the shared PWA build, package verification, all four browser shards, and the service-worker runner, must
-succeed; an unexpectedly skipped lane fails validation.
-Native x64/arm64 jobs build Rust binaries once on Ubuntu 22.04. Package and standalone jobs
-import artifacts from those successful jobs in the same run, checking source/version identity,
-platform contracts, and both binary hashes before restoring executable modes. Platform smoke
+See [PR workflow topology](../../../../docs/CI.md#workflow-topology) for parallel jobs,
+runner platforms and the required `validate` gate, and
+[shared PWA builds](../../../../docs/CI.md#shared-pwa-builds) for cache and rerun behavior.
+Static and version-only changes skip runtime jobs. Packaging-only scope starts no browser
+or service-worker jobs. Browser shards preserve the sequential stateful test group.
+
+The server matrix separates Node contracts and runtime smoke from the native lane,
+which builds the Go Task owner and runs Rust checks before the native contracts.
+The [contract runner](../../../../apps/server/scripts/run-contracts.mjs) assigns each
+file to one group. The combined local server command still runs the complete gate.
+Package and standalone jobs [import native artifacts](../../../../scripts/lib/native-artifacts.mjs)
+from successful builders in the same run. They verify source and version identity,
+platform contracts and each binary's hash before restoring executable modes. Platform smoke
 checks remain independent and mandatory. Parallel jobs repeat setup to shorten the critical path;
 release candidates retain every source check using the compatible distributed gate below.
 

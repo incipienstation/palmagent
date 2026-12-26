@@ -102,7 +102,7 @@ Codex and Claude Code manage their own installations, versions and scopes.
 | [User guide](docs/USER-GUIDE.md) | Spaces, routines, sessions, release channels, and updates |
 | [Authentication and security](docs/SECURITY.md) | Passkeys, session expiry, access revocation, and HTTP protections |
 | [Message delivery](docs/MESSAGES.md) | Queues, delivery behavior, and recovery |
-| [Native supervisor](docs/DAEMON.md) | Rust runtime, OS adapters, updates and migration |
+| [Native supervisor](docs/DAEMON.md) | Process supervision, routine scheduling, updates and migration |
 | [Session lifecycle](docs/SESSION-LIFECYCLE.md) | Session ownership and application updates |
 | [Codex context recovery](docs/CODEX-CONTINUITY.md) | Optional safeguard for context switches that lose the active request |
 | [Persistent shells](docs/terminals.md) | Task and Space shell access |
@@ -114,8 +114,9 @@ Codex and Claude Code manage their own installations, versions and scopes.
 ## Development
 
 The [backend architecture policy](docs/ARCHITECTURE.md) defines feature ownership,
-ports, adapters, composition and dependency checks. Native runtime builds also require
-rustup and the toolchain pinned in [`rust-toolchain.toml`](rust-toolchain.toml).
+ports, adapters, composition and dependency checks. For native runtime builds, use
+rustup with the toolchain pinned in [`rust-toolchain.toml`](rust-toolchain.toml)
+and Go as specified in [`apps/task-watch/go.mod`](apps/task-watch/go.mod).
 
 Use the Node.js version in [`.nvmrc`](.nvmrc) and the pnpm version pinned in
 [`package.json`](package.json):
@@ -146,7 +147,7 @@ Preview releases use the standalone bundle. Stable releases also provide the npm
 The operator plugin handles bootstrap, service setup, and updates. The bundle includes Node
 and native dependencies, so installation needs no system Node, npm, or native compiler.
 
-The official bootstrap entry point is `https://releases.palmagent.dev/install.sh`. See
+The official bootstrap entry point is `https://palmagent.dev/install.sh`. See
 [standalone installation and migration](docs/STANDALONE.md) for platform prerequisites,
 verification, and the 0.1.x to 0.2.x compatibility transition. See
 [release hosting setup](docs/RELEASE-HOSTING.md) for deployment prerequisites; source support

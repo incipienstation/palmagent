@@ -72,14 +72,19 @@ state, and next run when present. Commands `enable`, `disable`, `delete`, `run`,
 `runs` take the ID. Inspect the exact routine before updating or deleting it.
 If a mutation times out, read back before retrying so a lost response cannot duplicate it.
 
-After a requested run, inspect `routine runs <id>`: agent runs link to a task; scripts
-record running/succeeded/failed/interrupted, exit code, bounded combined output, and a
-retained worktree path. A run request being accepted is not completion. Scripts have
-no overlapping runs per routine and share four execution slots. Missed or capacity-limited
-scheduled runs are skipped, not queued for catch-up. On native daemon installations,
-running scripts survive web restarts and updates. Releases with the independent application
-runtime also keep script scheduling and result persistence active while the web is down.
-Agent scheduling still belongs to the web in this migration stage. Retained invocations
-are recovered without rerunning them. Legacy local script runners stop
-with the server and do not retry after restart. Disabling only prevents future
-scheduled runs; `stop` interrupts the current script.
+After a requested run, inspect `routine runs <id>`. Report acceptance, dispatch and
+completion separately. Disabling only prevents future scheduled runs.
+
+- **Agent tasks.** Check for pending dispatch, an error or a linked Task. Use the
+  Task to verify the outcome or stop work. On current daemon installations the
+  independent scheduler tracks deadlines, but agent admission and delivery require
+  a ready Tasks coordinator. After restart, missed schedules are skipped and pending
+  requests resume with their original IDs. Check history before requesting another run.
+- **Scripts.** Check running/succeeded/failed/interrupted status, exit code, bounded
+  combined output and the retained worktree path. Use `stop` to interrupt the current
+  script. Each routine can run one script at a time. All routines share four slots. Missed
+  or capacity-limited scheduled runs are skipped. On native daemon installations,
+  running scripts survive web restarts and updates. Releases with the independent
+  application runtime also keep scheduling scripts and recording results while the
+  web is down. Retained invocations recover without replay. Legacy local runners
+  stop scripts with the server and do not retry after restart.

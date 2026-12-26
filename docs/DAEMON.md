@@ -1,15 +1,17 @@
 # Native runtime supervisor
 
-New Linux package installations use the bundled Rust `palmagentd` and
-`palmagent-runtime` application service. The web server,
+New Linux package installations use the Rust supervisor `palmagentd` and
+application service `palmagent-runtime`. The Go binary `palmagent-api` runs the
+[Task gateway and owner](TASK_RUNTIME.md) and, in a separate process, the
+[routine scheduler](#independent-application-service). The API coordinator, feature routes,
 provider adapters, execution journals and terminal hosts remain in TypeScript. On capable
 standalone installations, the [Rust update worker](RUST-MIGRATION.md#standalone-updates)
 drives release selection and activation while the CLI holds the installation lock.
-Nx runs the Rust build and checks alongside the existing projects.
 
-The daemon's historical `web` host now owns the API and starts a separate PWA file-serving
-child. See [Task owner and web view](TASK_RUNTIME.md) for view-only restart behavior;
-web activation below replaces the API owner and its child together.
+The daemon's historical `web` host runs the API coordinator and starts a separate
+PWA file-serving child.
+[Restarting the view](TASK_RUNTIME.md#lifecycle) leaves the API available.
+Web activation replaces the API owner and its child together.
 
 ## Ownership and platform boundary
 
@@ -183,13 +185,14 @@ records and configuration live beside it. Do not publish those files or delete
 retained releases referenced by live hosts. Stopping the bootstrap alone stops
 the control plane; use the CLI uninstall flow for verified idle shutdown.
 
-Maintainers need rustup and the pinned `rust-toolchain.toml` toolchain. End users
+For build prerequisites, see [Development](../README.md#development). End users
 receive Linux x64 or arm64 native binaries in the standalone bundle; Stable also provides
 the npm package. See [standalone distribution](STANDALONE.md) for prerequisites.
-`pnpm daemon:check` runs formatting, Clippy and real-process lifecycle tests.
-`pnpm daemon:build` builds both executables for Linux x64 and arm64 and their integrity
-manifest. Bundled SQLite is cross-compiled with SHA-256-verified Zig 0.15.2, cached
-under the builder's `.cache/palmagent-build`. Consumers need neither Rust nor Zig.
+Through Nx, `pnpm daemon:check` runs Rust formatting, Clippy and real-process lifecycle tests.
+`pnpm daemon:build` builds `palmagentd`, `palmagent-runtime` and `palmagent-api` for
+Linux x64 and arm64 and writes their integrity manifest. The Rust build cross-compiles
+bundled SQLite with SHA-256-verified Zig 0.15.2, cached under the builder's
+`.cache/palmagent-build`. End users need no build toolchain.
 
 After building the package, run the delegated Linux acceptance on a test host:
 
@@ -206,23 +209,25 @@ sudo/systemctl calls. It removes only its own service and confirmed-empty fixtur
 
 ## Independent application service
 
-The first application migration moves script-routine definitions, scheduling, admission,
-worktree preparation and completion persistence into `palmagent-runtime` (Tokio and Axum).
-Each invocation's retained host runs its command and writes its durable result. Host selection
-uses the release capability described under [Updates and migration](#updates-and-migration).
-The Node application retains agent routines and provider integrations. It delegates durable
-Task and message transitions to the [Tasks worker](RUST-MIGRATION.md#tasks-ownership).
-Source and legacy installations keep their existing local scheduler.
+On current daemon installations, `palmagent-runtime` (Tokio and Axum) owns definitions,
+admission and run history for both scripts and agents. It starts a verified
+[Go scheduler](decisions/0023-go-routine-scheduler.md) that reads schedules, tracks
+deadlines and watches retained host records. Source and legacy installations keep
+their existing local scheduler.
 
 The web initializes product migrations, then asks the daemon to start the application
 service for the selected release. A private Unix HTTP socket connects the web's routine
 write adapter to the single native owner. Web reads reuse the existing SQLite projection,
 avoiding a socket round trip and duplicate reads when combining script and agent rows.
-Script and agent rows keep the existing SQLite schema;
-the native repository only writes script rows. Admission and cadence changes commit in
-one transaction before launching work. Unconfirmed launch requests are inspected, never
-replayed. Completed results retain their admission slot until persistence and acknowledgement
-succeed. The four-script limit and maintenance admission gate remain in force.
+Admission and cadence changes commit in one transaction before work starts.
+
+For [agent routines](RUST-MIGRATION.md#agent-routines), a ready API coordinator
+delivers admitted requests through the Tasks worker and handles provider integrations.
+For scripts, the application prepares the worktree and the
+[retained host](#updates-and-migration) runs the command and writes its durable result.
+Unconfirmed script launches are inspected, never replayed. Completed results retain
+their admission slot until persistence and acknowledgement succeed. The four-script
+limit and maintenance admission gate remain in force.
 
 Web shutdown leaves script scheduling and result persistence running. A service crash
 recovers retained invocations; missed schedules during application-service downtime are
