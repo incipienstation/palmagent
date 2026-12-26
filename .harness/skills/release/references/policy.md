@@ -4,10 +4,12 @@ Palmagent uses one fixed product version for every user-facing artifact. The roo
 `package.json` is the canonical version source even though the workspace remains
 `private: true` and is never published directly.
 
-The generated `palmagent` npm package and both versioned plugin manifests must
-match the root version. Internal workspace packages remain private at `0.0.0`;
-they are implementation boundaries, not independently supported products.
-`pnpm release:check` enforces these rules.
+The generated `palmagent` npm package and every plugin manifest in
+[`versionedManifests`](../../../../packages/shared/src/distribution.json) must match
+the root version. Internal workspace packages remain private at `0.0.0` and have
+no independent release cycle. Run `pnpm release:check` for source versions.
+The [artifact check](../../../../scripts/check-release.mjs) adds the assembled package
+with `--artifact` and expects a private build unless `EXPECT_PUBLISHABLE=1` is set.
 
 ## Version policy
 

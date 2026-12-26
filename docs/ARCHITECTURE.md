@@ -154,9 +154,11 @@ for the original measurements.
 
 `apps/palmagent-runtime` follows the same dependency direction. Its initial routines module
 uses `domain.rs` for pure policy and `application.rs` for use cases and outbound traits;
-Axum HTTP, SQLite, local calendar conversion and retained-host adapters live under
-`adapters/inbound` and `adapters/outbound`. `composition.rs` serializes admissions and
-coordinates bounded adapter workers; `main.rs` owns startup and shutdown. Shared private
+Axum HTTP, SQLite and retained-host adapters live under `adapters/inbound` and
+`adapters/outbound`. The [Go scheduler](decisions/0023-go-routine-scheduler.md) handles
+local calendar conversion through the transport in `platform/scheduler.rs`.
+`composition.rs` serializes admissions and coordinates bounded adapter workers.
+`main.rs` owns startup and shutdown. Shared private
 filesystem and process transport live in `platform.rs`. Native aggregate telemetry is shared
 by the daemon and application through `packages/native-telemetry`; application adapters use
 `platform/telemetry.rs`. Core routine policy does not import the collector or host timing APIs.
@@ -170,9 +172,10 @@ The retained release's `routineHost: 1` capability selects this host; releases w
 their Node host. The Node entrypoint remains packaged for older daemon compatibility.
 
 `pnpm architecture:check` also runs the Rust syntax-tree boundary check, including imports,
-qualified paths, unknown source placement and cycles. Rust has an explicit wire projection
-of the TypeScript contracts; calendar vectors and real-process server contracts check parity
-at that boundary. Product database migrations remain owned by the retained TypeScript API bootstrap.
+qualified paths, unknown source placement and cycles. Real-process server contracts check
+the Rust wire projection against the TypeScript contracts. The
+[calendar vectors](../apps/task-watch/internal/schedule/calendar_test.go) exercise the Go
+scheduler. The TypeScript API bootstrap owns product database migrations.
 
 ### Rust feature boundaries
 
