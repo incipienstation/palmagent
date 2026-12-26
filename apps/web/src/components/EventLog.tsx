@@ -342,7 +342,7 @@ const TranscriptScroller = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElem
     return <ScrollAreaPrimitive.Viewport asChild>
       <MessageScrollerViewport {...props} ref={ref} data-transcript-viewport="" aria-label="Session transcript"
         preserveScrollOnPrepend={false}
-        className="h-full w-full scroll-pb-(--dock-bottom) text-[13px] [overflow-anchor:none]"
+        className="h-full w-full scroll-pb-(--dock-bottom) data-selecting:scroll-pb-0 text-[13px] [overflow-anchor:none]"
         onScroll={(event) => {
           context.onScrollPosition?.(event.currentTarget);
           onScroll?.(event);
@@ -479,10 +479,16 @@ function VirtualTranscript({ taskId, indexSlot, rows, running, sourceLog, liveKe
     followFrame.current = requestAnimationFrame(() => {
       // Virtuoso can finish a measurement after the user starts reading. Check
       // intent here, then use the controller against the committed layout.
-      if (initialized.current && following.current && !jumping.current) scrollToEnd({ behavior: "instant" });
+      const el = viewport.current;
+      if (el && initialized.current && following.current && !jumping.current) {
+        if (!el.hasAttribute("data-selecting")) scrollToEnd({ behavior: "instant" });
+        // If output grew during selection, keep the reading position until
+        // the reader returns to the bottom. A selection alone need not unpin it.
+        else if (el.scrollHeight - el.clientHeight - el.scrollTop > 1) onFollowingChange(false);
+      }
       updateJump();
     });
-  }, [scrollToEnd, following, updateJump]);
+  }, [scrollToEnd, following, onFollowingChange, updateJump]);
   const jumpToBottom = useCallback(() => {
     const el = viewport.current;
     if (!el) return;
@@ -568,6 +574,12 @@ function VirtualTranscript({ taskId, indexSlot, rows, running, sourceLog, liveKe
       if (["ArrowUp", "PageUp", "Home"].includes(event.key)) pause();
       else if (["ArrowDown", "PageDown", "End", " "].includes(event.key)) cancelRestore();
     };
+    // Chromium starts native drag autoscroll at the scroll-padding edge.
+    // Keep the full viewport available until the selection is dismissed.
+    const selectionChanged = () => {
+      const selection = el.ownerDocument.getSelection();
+      el.toggleAttribute("data-selecting", !!selection && !selection.isCollapsed && el.contains(selection.anchorNode));
+    };
     const root = el.closest("[data-transcript-root]");
     const scrollbar = (event: Event) => {
       if (event instanceof PointerEvent && event.type === "pointermove" && !(event.buttons & 1)) return;
@@ -576,6 +588,8 @@ function VirtualTranscript({ taskId, indexSlot, rows, running, sourceLog, liveKe
         if (event.type === "pointerdown") pause();
       }
     };
+    el.ownerDocument.addEventListener("selectionchange", selectionChanged);
+    selectionChanged();
     root?.addEventListener("pointerdown", scrollbar, { capture: true, passive: true });
     root?.addEventListener("pointermove", scrollbar, { capture: true, passive: true });
     el.addEventListener("wheel", wheel, { passive: true });
@@ -587,6 +601,8 @@ function VirtualTranscript({ taskId, indexSlot, rows, running, sourceLog, liveKe
       el.removeEventListener("touchstart", touchStart);
       el.removeEventListener("touchmove", touchMove);
       el.removeEventListener("keydown", key);
+      el.ownerDocument.removeEventListener("selectionchange", selectionChanged);
+      el.removeAttribute("data-selecting");
       root?.removeEventListener("pointerdown", scrollbar, true);
       root?.removeEventListener("pointermove", scrollbar, true);
     };
