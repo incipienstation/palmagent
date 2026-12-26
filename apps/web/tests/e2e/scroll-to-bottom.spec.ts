@@ -29,6 +29,36 @@ async function readAbove(page: Page, distance = 450) {
   await expect(button(page)).toHaveCSS("pointer-events", "auto");
 }
 
+test("selecting a reply keeps the reading position through live output and a drag above the composer", async ({ page }) => {
+  await longConversation(page);
+  const pane = viewport(page);
+  const { top, inset } = await pane.evaluate(el => ({ top: el.scrollTop, inset: getComputedStyle(el).scrollPaddingBottom }));
+  const line = (await page.getByText("Reading a long conversation", { exact: true }).nth(-5).boundingBox())!;
+  await page.mouse.move(line.x + 5, line.y + line.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(line.x + 100, line.y + line.height / 2, { steps: 4 });
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain("Reading");
+
+  await event(page, "t-idle-rich", 2, "New output during selection\n\n".repeat(12));
+  await expect(button(page)).toBeVisible();
+  const composer = (await page.getByRole("group", { name: "Message composer", exact: true }).boundingBox())!;
+  await page.mouse.move(line.x + 100, composer.y - 12, { steps: 6 });
+  // Give native drag autoscroll a chance to run while the pointer is stationary.
+  const position = await pane.evaluate(async el => {
+    for (let i = 0; i < 4; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+    return el.scrollTop;
+  });
+  // Drag back to the original line. The endpoint should still track the pointer.
+  await page.mouse.move(line.x + 100, line.y + line.height / 2, { steps: 4 });
+  await page.mouse.up();
+  expect(position).toBe(top);
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toMatch(/^Reading[^\n]*$/);
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+  await expect(pane).toHaveCSS("scroll-padding-bottom", inset);
+  await button(page).click();
+  await expectBottom(page);
+});
+
 test("returning to latest preserves the draft and resumes streaming follow", async ({ page }) => {
   await longConversation(page);
   const input = page.getByRole("textbox", { name: "Message", exact: true });
