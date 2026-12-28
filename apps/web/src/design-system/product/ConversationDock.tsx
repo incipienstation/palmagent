@@ -43,7 +43,14 @@ export function ConversationDock({ floating, side, onResize, feedback, interacti
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   return <div ref={dock} {...props} className={cn("floating-dock pds-conversation-dock flex-col", spacing.inset,
     side ? "pt-3 pb-[calc(0.75rem+var(--safe-bottom))]" : "pt-2.5 pb-1 md:pb-[calc(0.625rem+var(--safe-bottom))]")}>
-    <div className={cn("flex shrink-0 flex-col", spacing.compact)}>
+    <div className={cn("flex shrink-0 flex-col", spacing.compact)} onMouseDownCapture={event => {
+      // Blurring an empty editor moves the controls above it between press
+      // and release. Let the activated menu take focus after the click.
+      const button = event.target instanceof Element && event.target.closest("button");
+      const input = document.activeElement;
+      if (event.button === 0 && button && event.currentTarget.contains(button) && !button.closest(".composer") &&
+        input instanceof HTMLTextAreaElement && event.currentTarget.contains(input)) event.preventDefault();
+    }}>
       {feedback}
       {interaction}
       <div className="pds-dock-tools flex min-w-0 flex-wrap items-center justify-between gap-1 empty:hidden">
