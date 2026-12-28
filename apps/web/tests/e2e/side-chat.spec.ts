@@ -69,14 +69,21 @@ test("mobile side chat preserves drafts and reading position and routes actions 
   const question = panel.getByRole("textbox", { name: "Side question" });
   await expect(question).toBeFocused();
   await expect(main).toBeHidden();
-  await question.fill("Why this design?");
-  // With only a send action, keep a short draft and its button on one row.
   const send = panel.getByRole("button", { name: "Send side question" });
+  const positions = async () => {
+    const input = (await question.boundingBox())!;
+    const button = (await send.boundingBox())!;
+    return { textRight: input.x + input.width, textBottom: input.y + input.height, button };
+  };
+  await question.fill("Why this design? ".repeat(8));
   await expect.poll(async () => {
-    const input = await question.boundingBox();
-    const button = await send.boundingBox();
-    return !!input && !!button && input.x + input.width <= button.x &&
-      button.y + button.height / 2 > input.y && button.y + button.height / 2 < input.y + input.height;
+    const { textRight, textBottom, button } = await positions();
+    return textBottom <= button.y && textRight >= button.x + button.width - 1;
+  }).toBe(true);
+  await question.fill("Why this design?");
+  await expect.poll(async () => {
+    const { textRight, textBottom, button } = await positions();
+    return textRight <= button.x && textBottom > button.y;
   }).toBe(true);
   // Confirming an IME candidate must never submit the side question.
   await question.dispatchEvent("compositionstart");

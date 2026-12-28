@@ -453,8 +453,8 @@
 .composer-input[data-placeholder-fading="true"]::placeholder {
   opacity: 0;
 }
-/* Inline controls take their own space, including when a side draft wraps. */
-.composer[data-inline] .composer-entry { flex: 1; }
+/* The side action shares a short row, then moves below a full-width draft. */
+.composer[data-inline] .composer-entry:not([data-wrapped]) { flex: 1; }
 .composer[data-expanded="false"] .composer-input {
   padding-inline: var(--pds-space-related);
   white-space: nowrap;

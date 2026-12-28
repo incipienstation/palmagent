@@ -53,7 +53,9 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
   useLayoutEffect(() => {
     const el = textarea.current;
     if (!el || compactVoice) return;
+    const entry = el.parentElement!;
     if (!expanded) {
+      entry.removeAttribute("data-wrapped");
       // Return to the native single row.
       el.style.height = "";
       return;
@@ -64,6 +66,12 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
       const current = el.getBoundingClientRect().height;
       el.style.transition = "none";
       el.style.height = "0px";
+      if (entry.closest(".composer[data-inline]")) {
+        // Test the narrow row first, even when the last draft used the full
+        // width. Otherwise text that fits only at full width can oscillate.
+        entry.removeAttribute("data-wrapped");
+        if (value && el.scrollHeight > el.clientHeight + 1) entry.setAttribute("data-wrapped", "");
+      }
       el.style.height = `${el.scrollHeight}px`;
       const target = el.offsetHeight;
       el.style.height = `${current}px`;

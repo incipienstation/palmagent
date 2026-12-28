@@ -43,7 +43,7 @@ export function ComposerField({ layout, input, leading, actions, children, ...su
       {slot && layout.expanded && !input.hidden && <div ref={slot} className="empty:hidden" />}
     </InputGroupAddon>}
     <InputGroupAddon align="inline-end" className={cn("composer-toolbar composer-actions min-w-0 justify-end gap-1",
-      inline ? "shrink-0 self-end" : "flex-1 @container/commands")}>
+      inline ? "ml-auto shrink-0 self-end" : "flex-1 @container/commands")}>
       {actions}
     </InputGroupAddon>
   </ComposerSurface>;
