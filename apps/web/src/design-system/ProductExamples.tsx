@@ -4,11 +4,11 @@ import { PinnedNavigation } from "@/components/PinnedNavigation";
 import { compareTasks, groupTasks } from "@/lib/task-order";
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PendingMessage, PinkyReplyTarget, QuestionAnswer, Repo, TaskState, TaskStatus } from "@palmagent/shared";
-import { Ellipsis, Mic, Paperclip, Pin } from "lucide-react";
+import { Ellipsis, Mic, Pin, Plus } from "lucide-react";
 import { NavigationList } from "@/design-system/patterns/Navigation";
 import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings";
 import type { AgentKind } from "@palmagent/shared";
-import { ComposerAction } from "@/components/ComposerPrimitives";
+import { ComposerAction, SkillTrigger } from "@/components/ComposerPrimitives";
 import { ReplyMarkdown } from "./product/ReplyMarkdown";
 import { Attachment, DraftAttachment, FileAttachment } from "@/design-system/product/Attachment";
 import { MessageDelivery, MessageQueue, queueEditControls } from "@/design-system/product/MessageQueue";
@@ -137,7 +137,7 @@ export function usePreviewDraft(key = 0) {
   return { draft: draft.text, file: draft.file, change: (text: string) => patch({ text }), setFile: (file: boolean) => patch({ file }) };
 }
 
-export function PreviewComposer({ mode, draft, change, file, setFile, send, action = "Send", stop, agent, blocked, cancelEdit, inputRef }: {
+export function PreviewComposer({ mode, draft, change, file, setFile, send, action = "Send", stop, agent = mode === "Task" || mode === "New task" ? "codex" : undefined, blocked, cancelEdit, inputRef }: {
   file?: boolean; setFile?(value: boolean): void; inputRef?: RefObject<HTMLTextAreaElement | null>;
   cancelEdit?(): void;
   mode: Mode; agent?: AgentKind; draft: string; change(value: string): void; send(text: string): void; action?: Action; stop?(): void; blocked?: boolean;
@@ -161,17 +161,21 @@ export function PreviewComposer({ mode, draft, change, file, setFile, send, acti
   const submit = () => {
     if (disabled) return;
     if (editor) return send(draft.trim());
-    send([draft.trim(), attached && (agent || mode === "Pinky" ? "icon.png" : "notes.txt")].filter(Boolean).join(" · "));
+    send([draft.trim(), attached && "icon.png"].filter(Boolean).join(" · "));
     change("");
     setFile?.(false);
   };
-  const placeholder = { Task: "Message…", "New task": "Start a task…", Pinky: "Message Pinky…", "Side chat": "Ask a side question…" };
+  const placeholder = { Task: "Message Palmagent…", "New task": "Work with Palmagent", Pinky: "Message Pinky…", "Side chat": "Ask a side question…" };
   return <SendShortcutProvider>
-    <ComposerField layout={layout} pending={busy} aria-label="Message composer" data-voice={!!agent || mode === "Pinky"}
+    <ComposerField layout={layout} pending={busy} aria-label="Message composer"
       input={{ textarea, value: draft, "aria-label": "Message", placeholder: action === "Send reply" ? "Write a reply…" : placeholder[mode],
         onChange: e => change(e.target.value), cannotSend: disabled, disabled: locked, onSend: submit, submitOnEnter: !editor }}
-      leading={!editor && setFile && mode !== "Side chat" && <IconButton aria-label="Attach sample file" disabled={locked} aria-pressed={attached}
-        onClick={() => setFile(!file)}><Paperclip /></IconButton>}
+      leading={mode !== "Side chat" && <>
+        {setFile && !editor && <IconButton aria-label="Attach sample file" disabled={locked} aria-pressed={attached}
+          onClick={() => setFile(!file)}><Plus /></IconButton>}
+        {agent !== "antigravity" && <SkillTrigger aria-label="Insert sample skill" title="Insert sample skill" disabled={locked}
+          onClick={() => { change([draft, "/review "].filter(Boolean).join(" ")); textarea.current?.focus(); }} />}
+      </>}
       actions={<>
         {agent && <ComposerSettings menu={settingsMenu} settings={{
           agent, model, effort, permission, onModelChange: setModel, onEffortChange: setEffort, onPermissionChange: setPermission,
@@ -185,15 +189,14 @@ export function PreviewComposer({ mode, draft, change, file, setFile, send, acti
             change([draft, "Check whether a longer message wraps above the voice and send buttons."].filter(Boolean).join(" "));
             textarea.current?.focus();
           }}><Mic /></IconButton>}
-        {editor ? editor.controls : action === "Stop" ? <ComposerAction stop aria-label="Stop" onClick={stop} /> :
-        <ComposerAction aria-label={action} queue={action === "Queue"} busy={busy} disabled={disabled} onClick={submit} />}
+        {editor ? editor.controls : action === "Stop" ? <ComposerAction intent="stop" aria-label="Stop" onClick={stop} /> :
+        <ComposerAction aria-label={action} intent={action === "Queue" ? "queue" : "send"} busy={busy} disabled={disabled} onClick={submit} />}
       </>}>
       {editor && <InputGroupAddon align="block-start" className="px-3">{editor.header}</InputGroupAddon>}
       {attached && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
         <div className="min-w-0 py-1">
           <DraftAttachment removeLabel="Remove attachment" disabled={locked} onRemove={() => setFile?.(false)}>
-            {agent || mode === "Pinky" ? <Attachment kind="image" draft src={sampleImage} label="icon.png" />
-              : <span className="min-w-0 truncate">notes.txt</span>}
+            <Attachment kind="image" draft src={sampleImage} label="icon.png" />
           </DraftAttachment>
         </div>
       </InputGroupAddon>}

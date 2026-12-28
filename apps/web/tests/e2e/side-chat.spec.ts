@@ -69,7 +69,22 @@ test("mobile side chat preserves drafts and reading position and routes actions 
   const question = panel.getByRole("textbox", { name: "Side question" });
   await expect(question).toBeFocused();
   await expect(main).toBeHidden();
+  const send = panel.getByRole("button", { name: "Send side question" });
+  const positions = async () => {
+    const input = (await question.boundingBox())!;
+    const button = (await send.boundingBox())!;
+    return { textRight: input.x + input.width, textBottom: input.y + input.height, button };
+  };
+  await question.fill("Why this design? ".repeat(8));
+  await expect.poll(async () => {
+    const { textRight, textBottom, button } = await positions();
+    return textBottom <= button.y && textRight >= button.x + button.width - 1;
+  }).toBe(true);
   await question.fill("Why this design?");
+  await expect.poll(async () => {
+    const { textRight, textBottom, button } = await positions();
+    return textRight <= button.x && textBottom > button.y;
+  }).toBe(true);
   // Confirming an IME candidate must never submit the side question.
   await question.dispatchEvent("compositionstart");
   await question.press("Control+Enter");
@@ -77,7 +92,7 @@ test("mobile side chat preserves drafts and reading position and routes actions 
   await question.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, keyCode: 229 });
   expect(f.calls.filter(call => call.path.endsWith("/messages"))).toHaveLength(0);
   await expect(question).toHaveValue("Why this design?");
-  await panel.getByRole("button", { name: "Send side question" }).click();
+  await send.click();
   await expect(panel.getByRole("button", { name: "Stop side response" })).toBeVisible();
   await expect(panel.getByRole("group", { name: "Your message" })).toContainText("Why this design?");
   const multilineDraft = Array.from({ length: 20 }, (_, index) => `Draft line ${index + 1}`).join("\n");

@@ -104,7 +104,7 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
           placeholder: busy && !snapshot ? "Opening side chat…" : "Ask a side question…",
           cannotSend, onSend: send,
         }}
-        actions={running ? <ComposerAction stop aria-label="Stop side response" disabled={busy} onClick={() => void side.stop()} /> :
+        actions={running ? <ComposerAction intent="stop" aria-label="Stop side response" disabled={busy} onClick={() => void side.stop()} /> :
           <ComposerAction aria-label="Send side question" disabled={cannotSend} busy={busy} onClick={send} />} />
     </ConversationDock>
   </aside>;

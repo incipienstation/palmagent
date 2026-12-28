@@ -26,8 +26,9 @@ type FieldProps = ComponentProps<typeof ComposerSurface> & {
 // Extra content (attachments, notices, edit state) follows it in the DOM.
 export function ComposerField({ layout, input, leading, actions, children, ...surface }: FieldProps) {
   const slot = useContext(UsageSlot);
+  const inline = !leading || !layout.expanded;
   return <ComposerSurface {...surface} data-expanded={layout.expanded}
-    data-leading-control={leading ? undefined : "false"}
+    data-inline={inline || undefined}
     onFocusCapture={event => {
       // React also bubbles focus from portalled menus.
       if (event.currentTarget.contains(event.target)) layout.setFocused(true);
@@ -37,12 +38,12 @@ export function ComposerField({ layout, input, leading, actions, children, ...su
     }}>
     <ComposerInput {...input} expanded={layout.expanded} />
     {children}
-    {leading && <InputGroupAddon align="inline-start" className="composer-toolbar order-2 shrink-0">
+    {leading && <InputGroupAddon align="inline-start" className={cn("composer-toolbar shrink-0", !inline && "order-2")}>
       {leading}
       {slot && layout.expanded && !input.hidden && <div ref={slot} className="empty:hidden" />}
     </InputGroupAddon>}
     <InputGroupAddon align="inline-end" className={cn("composer-toolbar composer-actions min-w-0 justify-end gap-1",
-      leading ? "flex-1 @container/commands" : "basis-full")}>
+      inline ? "ml-auto shrink-0 self-end" : "flex-1 @container/commands")}>
       {actions}
     </InputGroupAddon>
   </ComposerSurface>;

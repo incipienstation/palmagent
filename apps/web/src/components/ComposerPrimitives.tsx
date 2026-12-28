@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
-import { ArrowUp, ListPlus, Loader2, Square } from "lucide-react";
+import { ArrowUp, Check, ListPlus, Loader2, Square } from "lucide-react";
 import { floatingField } from "@/design-system/controls";
 import { useSendShortcut } from "../SendShortcutProvider";
 import { useFadingPlaceholder } from "../hooks/useFadingPlaceholder";
@@ -53,28 +53,30 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
   useLayoutEffect(() => {
     const el = textarea.current;
     if (!el || compactVoice) return;
+    const entry = el.parentElement!;
     if (!expanded) {
-      // The collapsed textarea already has a fixed CSS height.
+      entry.removeAttribute("data-wrapped");
+      // Return to the native single row.
       el.style.height = "";
       return;
     }
     const resize = () => {
-      // An empty, minimum-height input can keep its size if the placeholder fits.
-      if (!value && el.style.height === "56px" && el.scrollHeight <= 56) return;
-      // Measure without animating through zero. Resume from the current visual
-      // height so a focus reversal during the transition remains continuous.
+      // The field owns the line height and viewport cap. Measure at the
+      // actual editor width, including when actions sit beside the text.
       const current = el.getBoundingClientRect().height;
-      const { paddingLeft, paddingRight } = getComputedStyle(el);
       el.style.transition = "none";
       el.style.height = "0px";
-      el.style.paddingLeft = el.style.paddingRight = "12px";
-      const target = Math.max(56, Math.min(el.scrollHeight, 144));
+      if (entry.closest(".composer[data-inline]")) {
+        // Test the narrow row first, even when the last draft used the full
+        // width. Otherwise text that fits only at full width can oscillate.
+        entry.removeAttribute("data-wrapped");
+        if (value && el.scrollHeight > el.clientHeight + 1) entry.setAttribute("data-wrapped", "");
+      }
+      el.style.height = `${el.scrollHeight}px`;
+      const target = el.offsetHeight;
       el.style.height = `${current}px`;
-      el.style.paddingLeft = paddingLeft;
-      el.style.paddingRight = paddingRight;
       void el.offsetHeight;
       el.style.transition = "";
-      el.style.paddingLeft = el.style.paddingRight = "";
       el.style.height = `${target}px`;
     };
     resize();
@@ -87,7 +89,7 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
     return () => observer.disconnect();
   }, [value, expanded, compactVoice]);
 
-  return <div className="composer-entry relative order-1 basis-full" hidden={compactVoice}>
+  return <div className="composer-entry relative order-1 min-w-0 basis-full" hidden={compactVoice}>
     <InputGroupTextarea data-blur-on-dismiss {...props} ref={textarea} value={value} rows={1}
       aria-keyshortcuts={shortcut === "enter" ? "Enter Meta+Enter Control+Enter" : "Meta+Enter Control+Enter"}
       onCompositionStart={() => { composing.current = true; }}
@@ -111,12 +113,23 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
   </div>;
 }
 
-export function ComposerAction({ stop, busy, queue, className, ...props }: Omit<ComponentProps<typeof Button>, "children"> & { stop?: boolean; busy?: boolean; queue?: boolean }) {
-  const SendIcon = queue ? ListPlus : ArrowUp;
+export function SkillTrigger(props: ComponentProps<typeof Button>) {
+  return <Button type="button" variant="ghost" size="icon-lg" className="composer-skill" {...props}>
+    <Square aria-hidden><line x1="10" y1="17" x2="14" y2="7" /></Square>
+  </Button>;
+}
+
+const actionIcons = { send: ArrowUp, queue: ListPlus, save: Check, stop: Square };
+
+export function ComposerAction({ intent = "send", busy, className, ...props }: Omit<ComponentProps<typeof Button>, "children"> & {
+  intent?: keyof typeof actionIcons; busy?: boolean;
+}) {
+  const stop = intent === "stop";
+  const Icon = busy ? Loader2 : actionIcons[intent];
   return <Button type="button" variant="ghost" size="icon-lg" className={cn("group shrink-0 active:bg-transparent", className)} {...props}>
     <span data-stop-visual={stop || undefined} data-send-visual={!stop || undefined} aria-hidden="true"
       className="pointer-events-none flex size-10 items-center justify-center rounded-full border border-action-pressed bg-primary text-primary-foreground group-active:bg-action-pressed">
-      {stop ? <Square className="size-(--pds-icon-row)" fill="currentColor" /> : busy ? <Loader2 className="size-(--pds-icon-row) motion-safe:animate-spin" /> : <SendIcon className="size-(--pds-icon-row)" />}
+      <Icon className={cn("size-(--pds-icon-row)", busy && "motion-safe:animate-spin")} fill={stop && !busy ? "currentColor" : undefined} />
     </span>
   </Button>;
 }

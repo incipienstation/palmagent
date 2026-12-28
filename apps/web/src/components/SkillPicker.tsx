@@ -3,7 +3,6 @@ import { Feedback } from "@/design-system/patterns/Feedback";
 import { useEffect, useId, useState, type Dispatch, type SetStateAction, type KeyboardEvent, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SkillIcon } from "./SkillChips";
-import { Square } from "lucide-react";
 import { SelectedSkillsSchema, type AvailableSkill, type SkillContext, type SkillSelection } from "@palmagent/shared";
 import { skillsQueryOptions } from "../client-queries";
 import { useDraft } from "../hooks/useDraft";
@@ -107,10 +106,4 @@ export function SkillMenu({ picker, textarea }: { picker: ReturnType<typeof useS
       </OptionList>}
     {picker.warning && <p role="status" className="p-2 text-xs text-muted-foreground">{picker.warning}</p>}
   </PopoverContent>;
-}
-export function SkillTrigger({ onClick, disabled, open }: { onClick: () => void; disabled?: boolean; open: boolean }) {
-  return <Button type="button" variant="ghost" size="icon-lg" aria-label="Choose a skill" title="Skills (/)"
-    aria-haspopup="listbox" aria-expanded={open} disabled={disabled} onClick={onClick}>
-    <Square aria-hidden><line x1="10" y1="17" x2="14" y2="7" /></Square>
-  </Button>;
 }
