@@ -72,18 +72,29 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
         entry.removeAttribute("data-wrapped");
         if (value && el.scrollHeight > el.clientHeight + 1) entry.setAttribute("data-wrapped", "");
       }
-      el.style.height = `${el.scrollHeight}px`;
-      const target = el.offsetHeight;
+      // Keep the natural row count. A pixel height measured under the keyboard
+      // would keep clipping a row when the viewport cap and padding change.
+      const { lineHeight, paddingTop } = getComputedStyle(el);
+      const rows = Math.round((el.scrollHeight - 2 * parseFloat(paddingTop)) / parseFloat(lineHeight));
       el.style.height = `${current}px`;
       void el.offsetHeight;
       el.style.transition = "";
-      el.style.height = `${target}px`;
+      el.style.height = `calc(${rows}lh + 2 * var(--draft-edge))`;
     };
     resize();
     let width = el.clientWidth;
+    let previousMax = 0;
     const observer = new ResizeObserver(() => {
       // Width changes can wrap text without a value change (rotation/split view).
       if (width !== el.clientWidth) { width = el.clientWidth; resize(); }
+      // The first notification follows an edit. On later resizes, follow the
+      // end only if the user was still there before the keyboard or layout changed.
+      const max = el.scrollHeight - el.clientHeight;
+      if (max > previousMax && el.scrollTop >= previousMax - 1 &&
+          el === el.ownerDocument.activeElement && el.selectionStart === el.value.length) {
+        el.scrollTop = max;
+      }
+      previousMax = max;
     });
     observer.observe(el);
     return () => observer.disconnect();

@@ -433,7 +433,7 @@
   height: auto;
   max-height: clamp(5rem, calc(var(--app-height, 100dvh) * .25), 9rem);
   /* Fit complete text lines above the keyboard, including the input padding. */
-  max-height: clamp(calc(2lh + 1.25rem), calc(round(down, var(--app-height, 100dvh) * .25 - 1.25rem, 1lh) + 1.25rem), 9rem);
+  max-height: calc(clamp(2lh, round(down, var(--app-height, 100dvh) * .25 - 2 * var(--draft-edge), 1lh), 5lh) + 2 * var(--draft-edge));
   scrollbar-width: none;
   transition: height var(--pds-duration-feedback) var(--pds-ease);
 }
