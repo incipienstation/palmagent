@@ -31,7 +31,7 @@ export function ComposerSettings({ menu, settings, expanded, disabled, configure
     aria-label={settingsReadOnly ? "Current task settings" : quick ? "Change model or effort" : "Configure task settings"}
     aria-haspopup="dialog" aria-expanded={menu.open || configure}
     title={settingsReadOnly ? `${summary} — ${settingsReadOnly}` : summary}
-    shape="pill" className="max-w-full min-w-0 shrink gap-1 px-1.5">
+    shape="pill" className="max-w-full min-w-0 shrink gap-1 px-1.5 @max-[11rem]/commands:min-w-(--pds-touch)">
     {highRisk && <ShieldAlert role="img" aria-label={permission} className="text-destructive" />}
     {!quick && !highRisk && <SlidersHorizontal className="hidden @max-[11rem]/commands:block" />}
     <span className={cn("truncate", !quick && "@max-[11rem]/commands:hidden")}>{model}</span>

@@ -20,7 +20,7 @@ export function SendControl({ mode, onMode, onSend, disabled, sendDisabled }: {
   }, () => { if (!sendDisabled) onSend(); }, disabled);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverAnchor asChild>
-      <ComposerAction ref={button} queue={mode === "queue"} className={cn("relative touch-pan-y select-none [-webkit-touch-callout:none]", press.pressing && "scale-95")}
+      <ComposerAction ref={button} intent={mode} className={cn("relative touch-pan-y select-none [-webkit-touch-callout:none]", press.pressing && "scale-95")}
         disabled={disabled} aria-disabled={disabled || sendDisabled} aria-label={mode === "send" ? "Send now" : "Add to queue"}
         aria-haspopup="dialog" aria-expanded={open} aria-keyshortcuts="ArrowDown Shift+F10" title="Hold or press Arrow Down to choose Send or Queue" {...press.handlers} />
     </PopoverAnchor>

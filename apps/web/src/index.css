@@ -422,21 +422,20 @@
   .pinky-working-dot:nth-child(3) { animation-delay: 480ms; }
 }
 
-/* The toolbar overlaps the empty input's row, then slides below it on focus.
-   Both stay in flow so the transcript follows the actual animated height.
-   Keep the textarea mounted and animate padding rather than reordering it. */
+/* Keep the editor mounted as the controls move below a draft. */
 .composer-input {
   --draft-edge: --spacing(2.5);
   padding-block: var(--draft-edge);
   /* Native caret scrolling can stop inside the fade. Reserve the padding
      and half the line's extra height so the whole active line stays visible. */
   scroll-padding-block: calc(var(--draft-edge) + (1lh - 1em) / 2);
-  height: 44px;
+  min-height: var(--pds-touch);
+  height: auto;
   max-height: clamp(5rem, calc(var(--app-height, 100dvh) * .25), 9rem);
   /* Fit complete text lines above the keyboard, including the input padding. */
   max-height: clamp(calc(2lh + 1.25rem), calc(round(down, var(--app-height, 100dvh) * .25 - 1.25rem, 1lh) + 1.25rem), 9rem);
   scrollbar-width: none;
-  transition: height var(--pds-duration-feedback) var(--pds-ease), padding var(--pds-duration-feedback) var(--pds-ease);
+  transition: height var(--pds-duration-feedback) var(--pds-ease);
 }
 /* Soften partial lines at the edges of a scrolled draft. */
 .composer-entry:has([role="scrollbar"]:not([hidden])) .composer-input {
@@ -454,11 +453,15 @@
 .composer-input[data-placeholder-fading="true"]::placeholder {
   opacity: 0;
 }
-.composer-toolbar {
-  position: relative;
-  margin-top: 0;
-  transition: margin-top var(--pds-duration-feedback) var(--pds-ease);
+/* Inline controls take their own space, including when a side draft wraps. */
+.composer[data-inline] .composer-entry { flex: 1; }
+.composer[data-expanded="false"] .composer-input {
+  padding-inline: var(--pds-space-related);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
+.composer:has(.composer-input:focus-visible) { outline-offset: -1px; }
 .composer-actions {
   pointer-events: none;
 }
@@ -466,53 +469,16 @@
   pointer-events: auto;
 }
 .composer-skill,
-.composer-settings {
-  display: flex;
-  overflow: hidden;
-  opacity: 1;
-  transition: opacity var(--pds-duration-feedback) var(--pds-ease);
-}
-.composer-skill { max-width: 44px; }
-.composer-settings { max-width: 100%; }
-.composer[data-expanded="false"] .composer-input {
-  --composer-actions: var(--pds-touch);
-  padding-left: calc(var(--pds-touch) + 0.75rem);
-  padding-right: calc(var(--composer-actions) + 0.75rem);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-.composer[data-expanded="false"][data-leading-control="false"] .composer-input {
-  padding-left: 12px;
-}
-.composer[data-expanded="false"][data-voice="true"] .composer-input {
-  --composer-actions: calc(2 * var(--pds-touch) + 0.25rem);
-}
-.composer[data-expanded="false"] .composer-input:placeholder-shown {
-  /* Some native textarea placeholders paint into the trailing button padding. */
-  mask-image: linear-gradient(to left, transparent var(--composer-actions), black calc(var(--composer-actions) + 1rem));
-}
-.composer[data-expanded="false"] .composer-toolbar {
-  margin-top: -44px;
-}
-.composer[data-expanded="false"] .composer-skill,
-.composer[data-expanded="false"] .composer-settings {
-  max-width: 0;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-/* The textarea leaves the layout immediately during empty dictation. Do not
-   slide its controls through the removed row while recording starts. */
-.composer[data-voice-active="true"] .composer-toolbar {
-  transition: none;
+.composer-settings { display: flex; }
+.composer[data-expanded="false"] :is(.composer-skill, .composer-settings) {
+  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .composer-input[data-placeholder-fading]::placeholder {
     opacity: 1;
     transition: none;
   }
-  .composer-input, .composer-toolbar, .composer-skill, .composer-settings {
+  .composer-input {
     transition: none;
   }
 }

@@ -2,7 +2,7 @@ import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
 import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { Pending } from "@/components/ui/spinner";
 import { VoiceWaveform } from "./VoiceWaveform";
-import { ComposerAction } from "./ComposerPrimitives";
+import { ComposerAction, SkillTrigger } from "./ComposerPrimitives";
 import { ComposerField, useComposerLayout } from "@/design-system/product/ComposerField";
 import { usePinkyLanguage } from "../pinky-language";
 import { useVoiceInput } from "../use-voice-input";
@@ -10,7 +10,7 @@ import { Alert } from "./ui/alert";
 import { useRef, useState, type ReactNode } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
 import { SkillChips } from "./SkillChips";
-import { SkillMenu, SkillTrigger, useSkillPicker } from "./SkillPicker";
+import { SkillMenu, useSkillPicker } from "./SkillPicker";
 import { Popover, PopoverAnchor } from "./ui/popover";
 import type { SkillContext, SkillSelection } from "@palmagent/shared";
 import { ComposerSettings, useSettingsMenu } from "./ComposerSettings";
@@ -79,7 +79,6 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
 
   return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerField
     aria-label={ko ? "메시지 입력창" : "Message composer"} layout={layout} pending={busy || stopping}
-    data-voice="true" data-voice-active={voice.active}
     input={{
       textarea, composing, hidden: compactVoice, id, "aria-label": label, value, placeholder, disabled: disabled || busy,
       cannotSend, onSend, submitOnEnter: !controls,
@@ -94,9 +93,8 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
       <AttachmentMenu language={compact ? language : undefined} open={menuOpen} onOpenChange={setMenuOpen} disabled={disabled || busy || attachments.preparing}
         preparing={attachments.preparing} onAdd={(files) => void attachments.addFiles(files)}
         voiceActive={voice.active} onCancelVoice={voice.cancel} />
-      {!voice.active && skillContext && onSkillsChange && <span className="composer-skill" inert={!layout.expanded}>
-        <SkillTrigger onClick={picker.trigger} disabled={disabled || busy} open={picker.open} />
-      </span>}
+      {!voice.active && skillContext && onSkillsChange && <SkillTrigger aria-label="Choose a skill" title="Skills (/)"
+        aria-haspopup="listbox" aria-expanded={picker.open} onClick={picker.trigger} disabled={disabled || busy} />}
     </>}
     actions={<>
       {voice.state === "starting" && <span role="status" className="mr-auto text-xs text-muted-foreground"><Pending>{ko ? "마이크 여는 중…" : "Opening microphone"}</Pending></span>}
@@ -125,7 +123,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
           </SheetBody>
         </SheetContent>
       </Sheet>}
-      {onStop && <ComposerAction stop aria-label={stopLabel} title={stopping ? (ko ? "중지 중…" : "Stopping…") : stopLabel}
+      {onStop && <ComposerAction intent="stop" aria-label={stopLabel} title={stopping ? (ko ? "중지 중…" : "Stopping…") : stopLabel}
         disabled={stopping} onClick={onStop} />}
       {controls ? <fieldset disabled={voice.active} className="min-w-0 shrink-0 disabled:opacity-40">{controls}</fieldset> : !onStop &&
         <ComposerAction type={onSend ? "button" : "submit"} onClick={onSend} aria-label={action} title={action}
