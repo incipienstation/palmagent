@@ -8,7 +8,7 @@ import { Hono } from "hono";
 import { ActivityDetailsQuerySchema, AnswerSchema, ApproveSchema, StopTaskSchema, CreatePinkyThreadSchema, CreateTaskSchema, EmptyBodySchema, FollowupSchema, HistoryChangesQuerySchema, HistoryQuerySchema, IdParamsSchema, MessageParamsSchema, MoveTaskPinSchema, PinTaskSchema, PinkyReminderCommandSchema, PinkyAccountSchema, PinkyReminderSchema, RenameTaskSchema, SteerSchema, TaskQuerySchema } from "@palmagent/shared/requests";
 import { jsonBody, query, params } from "../../../../platform/http/input.js";
 import type { HttpDependencies } from "./http-dependencies.js";
-import { TaskFileDownloadQuerySchema, TaskImageQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
+import { TaskFileDownloadQuerySchema, TaskReplyPreviewQuerySchema, TaskPreviewQuerySchema } from "@palmagent/shared/requests";
 import { SideChatSendSchema, SideChatSessionSchema } from "@palmagent/shared";
 
 export function taskRoutes({ service, admission, legacyThreads, legacyReceipt }: Pick<HttpDependencies, "service"> & { admission?: UpdateAdmission; legacyThreads?: typeof service.listPinkyThreads; legacyReceipt?: typeof service.createdTask }) {
@@ -99,15 +99,16 @@ export function taskRoutes({ service, admission, legacyThreads, legacyReceipt }:
       const text = await service.readTaskFile(c.req.valid("param").id, c.req.valid("query").path);
       return c.json({ text }, 200);
     })
-    .get("/:id/visualization", params(IdParamsSchema), query(TaskPreviewQuerySchema), async (c) => {
+    .get("/:id/visualization", params(IdParamsSchema), query(TaskReplyPreviewQuerySchema), async (c) => {
       // The document must keep its opaque origin even when opened outside our iframe.
       c.header("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
       c.header("X-Frame-Options", "SAMEORIGIN");
       c.header("Cross-Origin-Resource-Policy", "same-origin");
-      const bytes = await service.readTaskVisualization(c.req.valid("param").id, c.req.valid("query").path);
+      const { path, message } = c.req.valid("query");
+      const bytes = await service.readTaskVisualization(c.req.valid("param").id, path, message);
       return c.body(new Uint8Array(bytes), 200, { "Content-Type": "text/html; charset=utf-8" });
     })
-    .get("/:id/image", params(IdParamsSchema), query(TaskImageQuerySchema), async (c) => {
+    .get("/:id/image", params(IdParamsSchema), query(TaskReplyPreviewQuerySchema), async (c) => {
       c.header("Cache-Control", "no-store");
       c.header("X-Content-Type-Options", "nosniff");
       c.header("Cross-Origin-Resource-Policy", "same-origin");

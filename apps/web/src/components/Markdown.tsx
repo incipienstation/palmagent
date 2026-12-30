@@ -8,7 +8,7 @@ import { taskFileLink } from "../task-file-link";
 import { Dialog, DialogTrigger } from "./ui/dialog";
 import { TaskFileViewer } from "./TaskFileViewer";
 import { MermaidBlock } from "./MermaidBlock";
-import { VisualizationPreview } from "./VisualizationPreview";
+import { VisualizationPreview, VisualizationViewer } from "./VisualizationPreview";
 
 const GeneratedImages = createContext<readonly { path: string; key: number }[] | undefined>(undefined);
 
@@ -36,7 +36,9 @@ function MarkdownLink({ href, children, node }: { href?: string; children?: Reac
   if (file && taskId) {
     return <ImageLinkContext.Provider value={true}><Dialog>
       <DialogTrigger type="button" className={className + " cursor-pointer text-left"}>{children}</DialogTrigger>
-      <TaskFileViewer taskId={taskId} path={file.path} line={file.line} />
+      {node?.properties.previewHtml === true
+        ? <VisualizationViewer taskId={taskId} path={file.path} message={message} />
+        : <TaskFileViewer taskId={taskId} path={file.path} line={file.line} />}
     </Dialog></ImageLinkContext.Provider>;
   }
   const target = image ? previewSource(generated ? imagePathSource(generated.path) : href, taskId, generated?.key ?? message) : href;

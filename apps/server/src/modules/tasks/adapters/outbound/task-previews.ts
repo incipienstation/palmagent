@@ -24,23 +24,25 @@ export function readTaskImage(cwd: string | undefined, path: string, nativeSessi
 // The caller verifies the exact link against a stored assistant reply. An exported
 // image need not have been inspected by a tool, which may resize it or flatten a GIF.
 export function readReplyImage(path: string, root = "/mnt/data") {
-  try {
-    if (process.platform !== "linux" || !isAbsolute(path) || resolve(path) !== path || !inside(root, path)
-      || realpathSync(root) !== root || realpathSync(path) !== path) throw unavailable("Image");
-    return readImageTarget({ file: path, root, label: "Image" }, true);
-  } catch (error) {
-    if (error instanceof ApplicationError) throw error;
-    throw unavailable("Image");
-  }
+  return readImageTarget(replyTarget(path, root, "Image"));
 }
 
-function readImageTarget(target: ReturnType<typeof taskFileTarget>, owned = false) {
+function replyTarget(path: string, root: string, label: string) {
+  try {
+    if (process.platform !== "linux" || !isAbsolute(path) || resolve(path) !== path || !inside(root, path)
+      || realpathSync(root) !== root || realpathSync(path) !== path) throw unavailable(label);
+    return { file: path, root, label, exported: true };
+  } catch { throw unavailable(label); }
+}
+
+type PreviewTarget = { file: string; root: string; label: string; exported?: boolean };
+
+function readImageTarget(target: PreviewTarget) {
   let fd: number;
   try { fd = openSync(target.file, flags); } catch { throw unavailable("Image"); }
   try {
     const stat = fstatSync(fd);
-    const openedFile = checkOpenedFile(target, fd, stat);
-    if (owned && (openedFile !== target.file || stat.uid !== process.getuid!() || stat.nlink !== 1)) throw unavailable("Image");
+    checkOpenedFile(target, fd, stat);
     if (stat.size > MAX_IMAGE_BYTES) throw new ApplicationError("payload_too_large", `Image exceeds the ${MAX_IMAGE_BYTES / (1024 * 1024)} MB preview limit`);
     const bytes = Buffer.alloc(stat.size + 1);
     let length = 0;
@@ -58,7 +60,7 @@ function readImageTarget(target: ReturnType<typeof taskFileTarget>, owned = fals
 }
 
 export async function readTaskFile(cwd: string | undefined, path: string) {
-  const bytes = await readPreview(cwd, path, "file");
+  const bytes = await readPreview(taskFileTarget(cwd, path, "File"), "file");
   const text = previewText(bytes);
   if (text === undefined) throw new ApplicationError("unsupported_media_type", "Only UTF-8 text files can be previewed");
   return text;
@@ -75,7 +77,7 @@ function fileRevision(stat: Stats) {
 }
 
 export async function inspectTaskFile(cwd: string | undefined, path: string): Promise<TaskFileDetails> {
-  const { handle, stat } = await openTaskFile(cwd, path, "File");
+  const { handle, stat } = await openPreview(taskFileTarget(cwd, path, "File"));
   try {
     const details = { name: basename(path), size: stat.size, revision: fileRevision(stat) };
     if (stat.size > MAX_TEXT_BYTES || /\.(?:pdf|docx?|xlsx?|pptx?|zip)$/i.test(details.name)) return details;
@@ -84,7 +86,7 @@ export async function inspectTaskFile(cwd: string | undefined, path: string): Pr
 }
 
 export async function downloadTaskFile(cwd: string | undefined, path: string, revision: string) {
-  const { handle, stat } = await openTaskFile(cwd, path, "File");
+  const { handle, stat } = await openPreview(taskFileTarget(cwd, path, "File"));
   try {
     if (fileRevision(stat) !== revision) throw new ApplicationError("conflict", "This file changed. Reopen the link to review it again.");
     // Read only the reviewed length and release the descriptor on completion or cancellation.
@@ -117,14 +119,18 @@ export async function downloadTaskFile(cwd: string | undefined, path: string, re
   }
 }
 
-export function readTaskVisualization(cwd: string | undefined, path: string, nativeSession?: PreviewSession) {
-  return readPreview(cwd, path, "visualization", nativeSession);
+export async function readTaskVisualization(cwd: string | undefined, path: string, nativeSession?: PreviewSession) {
+  return readPreview(taskFileTarget(cwd, path, "Visualization", nativeSession), "visualization");
 }
 
-async function readPreview(cwd: string | undefined, path: string, kind: "visualization" | "file", nativeSession?: PreviewSession) {
+export async function readReplyVisualization(path: string, root = "/mnt/data") {
+  return readPreview(replyTarget(path, root, "Visualization"), "visualization");
+}
+
+async function readPreview(target: PreviewTarget, kind: "visualization" | "file") {
   const limit = { visualization: MAX_VISUALIZATION_BYTES, file: MAX_TEXT_BYTES }[kind];
-  const label = { visualization: "Visualization", file: "File" }[kind];
-  const { handle, stat, openedFile } = await openTaskFile(cwd, path, label, nativeSession);
+  const { label } = target;
+  const { handle, stat, openedFile } = await openPreview(target);
   try {
     if (stat.size > limit) throw new ApplicationError("payload_too_large", `${label} exceeds the ${limit / (1024 * 1024)} MB preview limit`);
     if (kind === "visualization" && !/\.html?$/i.test(openedFile)) {
@@ -164,14 +170,15 @@ function taskFileTarget(cwd: string | undefined, path: string, label: string, na
   } catch { throw unavailable(label); }
 }
 
-function checkOpenedFile(target: ReturnType<typeof taskFileTarget>, fd: number, stat: Stats) {
+function checkOpenedFile(target: PreviewTarget, fd: number, stat: Stats) {
   const openedFile = process.platform === "linux" ? realpathSync(`/proc/self/fd/${fd}`) : target.file;
   if (!stat.isFile() || !inside(target.root, openedFile)) throw unavailable(target.label);
+  if (target.exported && (openedFile !== target.file || stat.uid !== process.getuid!() || stat.nlink !== 1)) throw unavailable(target.label);
   return openedFile;
 }
 
-async function openTaskFile(cwd: string | undefined, path: string, label: string, nativeSession?: PreviewSession) {
-  const target = taskFileTarget(cwd, path, label, nativeSession);
+async function openPreview(target: PreviewTarget) {
+  const { label } = target;
   const handle = await open(target.file, flags).catch(() => { throw unavailable(label); });
   try {
     const stat = await handle.stat();
@@ -184,6 +191,6 @@ async function openTaskFile(cwd: string | undefined, path: string, label: string
 
 export const taskPreviews = {
   inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile,
-  readReplyImage,
+  readReplyImage, readReplyVisualization,
   readImage: readTaskImage, readVisualization: readTaskVisualization,
 };

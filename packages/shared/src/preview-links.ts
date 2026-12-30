@@ -33,3 +33,13 @@ export function localImagePath(safe: string): string | undefined {
   try { return decodeURIComponent(/^file:/i.test(safe) ? new URL(safe).pathname : safe); }
   catch { return undefined; }
 }
+
+// Only explicit sandbox exports opt into rendering. Ordinary file and line
+// references still open the source viewer.
+export function sandboxHtmlPath(href: string): string | undefined {
+  if (!/^sandbox:\/(?!\/)/i.test(href) || /[?#]/.test(href)) return;
+  try {
+    const path = decodeURIComponent(href.slice(8));
+    if (/\.html?$/i.test(path) && !/[\\\u0000-\u001f\u007f]/.test(path)) return path;
+  } catch { /* Invalid URL encoding. */ }
+}

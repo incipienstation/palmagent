@@ -178,7 +178,7 @@ export const ConversationContentQuerySchema = z.object({ key: historyCursor, ver
 export const ActivityDetailsQuerySchema = z.object({ from: historyCursor, through: historyCursor });
 export const TaskPreviewQuerySchema = z.object({ path: text.min(1).max(4096).regex(/^[^\u0000-\u001f\u007f]*$/) });
 export const TaskFileDownloadQuerySchema = TaskPreviewQuerySchema.extend({ revision: z.string().regex(/^[a-f0-9]{64}$/) });
-export const TaskImageQuerySchema = TaskPreviewQuerySchema.extend({ message: z.coerce.number().int().positive().optional() });
+export const TaskReplyPreviewQuerySchema = TaskPreviewQuerySchema.extend({ message: z.coerce.number().int().positive().optional() });
 export const DeliveredImageSchema = z.object({
   path: TaskPreviewQuerySchema.shape.path.startsWith("/"),
   image: z.object({ mediaType: z.enum(IMAGE_MEDIA_TYPES), data: required }),
