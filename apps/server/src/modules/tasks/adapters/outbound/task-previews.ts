@@ -88,7 +88,7 @@ export async function readTaskFile(cwd: string | undefined, path: string) {
   return text;
 }
 
-function previewText(bytes: Buffer) {
+function previewText(bytes: Uint8Array) {
   if (bytes.includes(0)) return undefined;
   try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
   catch { return undefined; }
