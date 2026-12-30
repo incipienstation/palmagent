@@ -54,7 +54,7 @@ SSE, WebSockets, login, health and static files use their normal gateway routes.
 
 The port setting starts the listener. The operator controls ingress routing. Normal installations
 remain unchanged until both steps are applied. Browser-facing HTTP/SSE/WebSocket contracts and
-operator CLI/plugin compatibility are unchanged. The listener closes with the Node owner during
+operator CLI/plugin compatibility are unchanged. The API coordinator disables the listener during
 an orderly shutdown. After a crash it can continue serving committed reads until owner recovery.
 The next startup reapplies configuration. Native process exit closes it as well.
 

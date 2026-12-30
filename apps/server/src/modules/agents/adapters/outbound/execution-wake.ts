@@ -7,8 +7,8 @@ export function notifyExecutionCommands(directory: string, id: string): void {
   catch { /* Periodic reconciliation also supports older clients without hints. */ }
 }
 
-/** File notifications are hints; bounded reconciliation repairs missed wakeups.
- * This observes execution state, never release availability. */
+/** Source and legacy execution adapters only. The Go journal observes WAL
+ * commits and retained process exits through its own notification channel. */
 export function watchExecutions(directory: string, reconcile: () => void, commandExecution?: string): () => void {
   let scheduled: NodeJS.Immediate | undefined;
   const wake = () => { scheduled ??= setImmediate(() => { scheduled = undefined; reconcile(); }); };

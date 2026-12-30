@@ -57,6 +57,6 @@ retained hosts when changing either protocol.
 
 ## References
 
-- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170)
+- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170), [#1189](https://github.com/incipienstation/palmagent/pull/1189)
 - Tests: [Admission, contention and recovery](../../apps/task-watch/internal/schedule/service_test.go), [Local calendar](../../apps/task-watch/internal/schedule/calendar_test.go), [Suspended web process and rollback](../../apps/server/tests/integration/native-script-runtime.test.ts)
 - Discussion and other evidence: [Agent routine delivery](../RUST-MIGRATION.md#agent-routines)

@@ -1,4 +1,4 @@
-//! Only the migrated GET routes. Other APIs are routed directly to Node by the ingress.
+//! Opt-in loopback GET routes. Other feature requests stay on the Go gateway.
 use super::{
     activity_http, http, public_contract::Contract, read_metrics::ReadMeasurement, transcript_http,
 };

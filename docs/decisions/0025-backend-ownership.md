@@ -65,6 +65,6 @@ state, without inferring responsibility from the language of the entrypoint.
 
 ## References
 
-- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170)
+- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170), [#1189](https://github.com/incipienstation/palmagent/pull/1189)
 - Tests: [Retained turns and journal](../../apps/server/tests/integration/native-task-owner.test.ts), [Pinky isolation and HTTP contracts](../../apps/server/tests/integration/http.test.ts), [Routine recovery](../../apps/server/tests/integration/native-script-runtime.test.ts)
-- Discussion and other evidence: [Ownership inventory](../RUST-MIGRATION.md), [Backend architecture](../ARCHITECTURE.md)
+- Discussion and other evidence: [Ownership inventory](../RUST-MIGRATION.md), [Backend architecture](../ARCHITECTURE.md), [Stream and build measurements](../performance/backend-stream.md)

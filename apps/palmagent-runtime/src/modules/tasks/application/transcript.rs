@@ -1,4 +1,4 @@
-//! The repository returns a single committed projection; TypeScript owns projection refresh.
+//! Read one committed projection. The feature listener handles historical repairs.
 use super::super::domain::steps::{StepsPage, StepsSnapshot, page};
 use super::super::domain::transcript::{
     TranscriptQuery, TranscriptRead, TranscriptSnapshot, project,

@@ -1,4 +1,4 @@
-//! Read-only product database adapter. TypeScript owns schema initialization and all writes.
+//! The optional usage reader has no schema or event write authority.
 use crate::modules::tasks::{
     application::UsageRepository,
     domain::{Metric, UsageRecord},

@@ -114,7 +114,7 @@ retry deduplication and is never exported into metrics.
 | `read.queue.usage/transcript/changes/steps/details` | Direct Rust read-pool admission through acquisition of a worker | Records successful acquisition, immediate rejection, timeout, failure or cancellation; excludes auth/task lookup and worker execution |
 | `event.deliver` | Event callback enqueue through completion of its SSE write | Server queue/write latency, not browser render time; concurrency is queued frames |
 | `storage.queue` | Execution persistence submission to the serial write attempt | Local queue delay; one serial writer |
-| `storage.write` | Each execution adapter write attempt, including any journal round trip | Successful and failed attempts remain separate; retry wait is not write execution time |
+| `storage.write` | Each execution adapter write attempt, including any journal round trip | Track successful and failed attempts separately and exclude the retry wait |
 | `execution.start` | Synchronous provider runner start call | Host dispatch cost, not model time or provider readiness |
 | `terminal.start` | Terminal host initialization through shell readiness | Excludes time before this host begins initialization |
 | `daemon.*` | Native request dispatch through completion, including lifecycle waits | Native daemon work; status/telemetry polling excluded |

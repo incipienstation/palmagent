@@ -28,21 +28,25 @@ shared transport retain saved-message preview.
 
 ```mermaid
 flowchart LR
-  Browser[Browser / PWA] --> Web[Replaceable HTTP server]
-  Web --> Product[Product database / event projection]
-  Web --> Registry[Execution registry / durable commands and journals]
-  Registry --> A[Execution host A / retained release R1]
-  Registry --> B[Execution host B / retained release R2]
+  Browser[Browser / PWA] --> Web[Go gateway and Task owner]
+  Web --> App[TypeScript feature handlers and SDK adapters]
+  App --> View[Replaceable static view]
+  Web --> Product[Product database and event projection]
+  Web --> Registry[Execution registry and journals]
+  Registry <--> A[Execution host and journal peer / release R1]
+  Registry <--> B[Execution host and journal peer / release R2]
   A --> Claude[Original Claude process / input channel]
   B --> Codex[Original Codex process / input channel]
   Updater[Update executor] --> Web
 ```
 
 Execution admission and durable control use a shared SQLite registry. The
-[native supervisor](DAEMON.md) controls process lifetimes separately. Web clients and finishing hosts reconcile admission
-through transactions. Journals are logically separated by execution in that
-registry, rather than stored in one database file per invocation. This keeps the
-execution database separate from product migrations without coupling existing hosts to a supervisor restart.
+[native supervisor](DAEMON.md) controls process lifetimes separately. The
+coordinator and finishing hosts submit admission requests to the
+[Go journal](RUST-MIGRATION.md#execution-journal). Each invocation has its own
+sequence in the shared registry. A retained host verifies its release's Go
+artifact before opening the journal. Existing hosts can keep working during
+a compatible supervisor or API replacement.
 
 ## Process and artifact boundaries
 
@@ -114,22 +118,28 @@ session mismatches are rejected inside the execution host, including when no web
 client is connected. A confirmed lost host produces an abnormal exit; it does not
 create a replacement invocation. Store or identity access errors retain ownership.
 
-File notifications trigger reconciliation. A one-second repair interval covers
-missed filesystem notifications for local execution state; it never checks release
-availability. The [update guide](USER-GUIDE.md#updates) explains what triggers
-release checks and when the app reuses cached results.
+The Go journal watches the database and WAL before the first read. A
+file event can arrive before commit. The reader crosses the SQLite writer
+lock, then checks the committed rows. A retained host drains only commands
+addressed to its invocation. The coordinator also watches each host's process
+descriptor and verifies its boot and start identity. Idle native delivery
+has no repair interval. A lost watch closes the affected channel.
 
-Execution hosts watch command hints addressed to their own invocation. Hints are
-written after the command commits; losing a hint or using an older web client is
-safe because periodic reconciliation still reads the durable queue. Empty command
-and admission queues are checked without a write transaction. Command claiming
-rechecks the queue inside the transaction to preserve exclusive delivery.
+Source and legacy execution adapters retain their one-second reconciliation
+interval and per-invocation command hints. In both paths an empty command
+or admission queue needs only a read. An exclusive claim rechecks the queue
+inside its transaction. Release checks are [independent](USER-GUIDE.md#updates).
+
+For a retained approval the provider receipt and decision are committed
+together. A rejected decision can be retried. Uncertain delivery retains
+the original identity. Replaying an older receipt must leave a newer
+permission request or question open.
 
 Host persistence runs in order with short SQLite waits and asynchronous backoff
 for `SQLITE_BUSY`. Each operation retries for up to 60 seconds, allowing provider
 pipes to drain while another process holds the write lock. Final output commits
-before the execution is marked finished. Only database operations are retried;
-provider commands are never resent because receipt persistence was delayed.
+before the execution is marked finished. Only database operations are retried.
+Provider commands are never resent because receipt persistence was delayed.
 Permanent errors or an exhausted retry window stop the host with an explicit
 storage failure, leaving uncertain delivery for reconciliation.
 

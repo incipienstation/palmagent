@@ -5,6 +5,9 @@ The Go client prints one JSON line per event with its sequence, kind, timestamp 
 payload byte count. Use this for local inspection and timing. The default server and installation
 package start and run independently of the optional reader and clients.
 
+For end-to-end measurements of the installed path, see the
+[provider to browser comparison](backend-stream.md).
+
 ## Build and run
 
 Use Linux and Go 1.26 or later.

@@ -63,6 +63,6 @@ depending on state outside the snapshot.
 
 ## References
 
-- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170), [#1173](https://github.com/incipienstation/palmagent/pull/1173), [#1175](https://github.com/incipienstation/palmagent/pull/1175)
+- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170), [#1173](https://github.com/incipienstation/palmagent/pull/1173), [#1175](https://github.com/incipienstation/palmagent/pull/1175), [#1189](https://github.com/incipienstation/palmagent/pull/1189)
 - Tests: [Authorization and route parity](../../apps/server/tests/integration/http.test.ts), [Subscriber backpressure](../../apps/task-watch/internal/owner/hub_test.go), [Committed pagination](../../apps/web/tests/e2e/conversation-pagination.spec.ts)
 - Discussion and other evidence: [Task read ownership](../RUST-MIGRATION.md#tasks-ownership)

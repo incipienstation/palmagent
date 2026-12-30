@@ -26,7 +26,8 @@ Use separate protocols for separate lifetimes.
   Fold adjacent text for the same turn and session into bounded transactions
   while preserving every event. Start the first write immediately. Keep one
   asynchronous provider write in flight, and combine only waiting text.
-  A command, different event kind or session ends the group. Acknowledge delivery only with the corresponding durable events.
+  A command, different event kind or session ends the group. Acknowledge
+  delivery only with the corresponding durable events.
 - Use file notifications to wake readers across independently replaceable
   processes. Cross the SQLite writer lock after WAL activity, then read a
   committed snapshot. Check the retained process identity while registering
@@ -64,6 +65,6 @@ receipts dominates live delivery. Preserve [file input compatibility](0015-execu
 
 ## References
 
-- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170), [#1173](https://github.com/incipienstation/palmagent/pull/1173)
+- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170), [#1173](https://github.com/incipienstation/palmagent/pull/1173), [#1189](https://github.com/incipienstation/palmagent/pull/1189)
 - Tests: [Provider replacement and lock contention](../../apps/server/tests/integration/execution.test.ts), [Replay and process exit](../../apps/server/tests/integration/native-task-owner.test.ts), [Committed delivery](../../apps/task-watch/internal/owner/hub_test.go)
-- Discussion and other evidence: [Task stream and diagnostics](../performance/task-stream.md)
+- Discussion and other evidence: [Task stream and diagnostics](../performance/task-stream.md), [Provider to browser comparison](../performance/backend-stream.md)

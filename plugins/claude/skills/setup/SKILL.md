@@ -53,14 +53,15 @@ Persist `NATIVE_READ_HTTP_PORT` in `install.env`, choosing a free loopback port 
 reject it. The flag alone does not change ingress. For a reads-only cutover, use the five GET rules from the release's routing
 map, retaining the existing origin and ingress controls.
 After cutover run `<cli> connection diagnose`: when configured, it also requires authenticated
-Rust responses and the expected version for every selected route. For rollback, restore Node
-routing first, then remove the setting and apply setup.
+Rust responses and the expected version for every selected route. For rollback, return the
+routes to the normal gateway on `PORT` first, then remove the setting and apply setup.
 
 For a routine-definition cutover, use the matching release's listener and routing instructions.
 Probe the loopback listener with an authenticated, same-origin malformed create request and check
 for HTTP 400 and the Rust response marker. Apply the two routine method/path rules and repeat
-the probe through ingress. Manual run and stop continue through Node. To roll back just the
-writes, remove the two routine rules and reload ingress. Connection diagnosis covers the five reads.
+the probe through ingress. Manual run and stop stay on the normal gateway. Both routes
+reach the same retained scheduler on current releases. To roll back just the writes, remove
+the two routine rules and reload ingress. Connection diagnosis covers the five reads.
 
 Verify runtime and public HTTPS separately. For login method changes, recovery or a changed
 domain follow [login methods](../.shared/login-methods.md). Preserve unrelated login methods.

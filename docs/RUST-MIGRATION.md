@@ -4,7 +4,8 @@ On daemon installations, write product policy in the [owner of the affected
 state](decisions/0025-backend-ownership.md). Keep provider and host interfaces
 behind explicit ports. Use [the runtime contracts](decisions/0026-runtime-boundaries.md)
 to choose a transport and recovery rule. Compare latency, resource use, edit
-time and release size separately.
+time and release size separately. See the [measured streaming and build
+tradeoffs](performance/backend-stream.md).
 
 ## Current ownership
 
@@ -84,10 +85,11 @@ Reverting the ingress returns requests to the ordinary Go gateway.
 ## Tasks ownership
 
 The installed Go worker owns durable task state, message queue progression, retained
-execution coordination, recovery, event batches and conversation projection writes.\nThe public HTTP, SSE and local session contracts continue to use
-the shared TypeScript definitions. The API and CLI can adapt those requests to the new
-owner. Provider invocation, Space and worktree management, attachment files, and push
-delivery are ports called by Tasks.
+execution coordination, recovery, event batches and conversation projection writes.
+The public HTTP, SSE and local session contracts continue to use
+the shared TypeScript definitions. The API and CLI adapt requests for the
+selected owner. Provider invocation, Space and worktree management, attachment files
+and push delivery use dedicated ports.
 
 On daemon-backed installations the API coordinator passes its locked file description to
 a release-matched Go worker. The worker validates the lock inode before opening the
@@ -163,7 +165,9 @@ with a Linux pidfd and checks process identity. A failed watch or unsupported
 process monitor stops the channel. Idle native execution delivery has no
 periodic reconciliation. Launch uncertainty, staged writes and transient
 errors can schedule retries. Older coordinator and host code can still use
-their v1 reconciliation interval.
+their v1 reconciliation interval. During a [full application
+update](TASK_RUNTIME.md#full-application-updates) a client may also poll
+a pending submission receipt until its decision is available.
 
 ## Pinky
 

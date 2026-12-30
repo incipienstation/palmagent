@@ -128,9 +128,10 @@ verifies daemon protocol and artifact hashes, writes private configuration and a
 selects the native executable through `daemon/current`,
 replaces the daemon with `exec` (preserving its bootstrap PID), verifies the new
 build identity, and replaces the web process. Existing hosts keep their original
-release. Daemon-managed routine scripts also keep their original release and process. Script scheduling,
-admission and run history belong to the independent application service; the script host persists its result
-independently and the application service records it without rerunning the command.
+release. Daemon-managed routine scripts also keep their original release and process.
+The retained Go scheduler manages script admission and run history under the application
+lease. The script host persists its own result. The scheduler records it without
+rerunning the command.
 Releases advertising `routineHost: 1` run the retained host and its pipe-lease watchdog
 with the native application binary. Host selection uses the invocation's retained
 release, so older Node hosts and their pending results continue to work across updates.
