@@ -59,6 +59,27 @@ test("a visualize marker renders in the conversation and opens an interactive vi
   await assertViewportLocked(page);
 });
 
+test("a sandbox HTML link opens its message's interactive preview on demand", async ({ page }) => {
+  await page.route("**/api/tasks/*/visualization?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get("path")).toBe("/mnt/data/report 1.html");
+    expect(params.get("message")).toBe("1");
+    return route.fulfill({ contentType: "text/html", body: '<button onclick="this.textContent=2">1</button>' });
+  });
+  await reply(page, "[Compare](sandbox:/mnt/data/report%201.html)");
+  const trigger = page.getByRole("button", { name: "Compare" });
+  await expect(trigger).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "report 1.html" });
+  const frame = dialog.locator("iframe");
+  await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+  await frame.contentFrame().getByRole("button", { name: "1" }).click();
+  await expect(frame.contentFrame().getByRole("button", { name: "2" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(trigger).toBeFocused();
+});
+
 test("a report link shows file details before an explicit download", async ({ page }) => {
   const pdfName = "보고서.pdf";
   const pdf = Buffer.from([0x25, 0x50, 0x44, 0x46, 0, 255]);

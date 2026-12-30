@@ -31,6 +31,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0021. Serve live Task history from the Go gateway](0021-go-task-gateway.md) | Accepted | 2026-12-24 |
 | [0022. Wake the Go diagnostic reader on file changes](0022-go-diagnostic-reader.md) | Accepted | 2026-12-24 |
 | [0023. Schedule routines in a retained Go process](0023-go-routine-scheduler.md) | Accepted | 2026-12-24 |
+| [0024. Open recorded sandbox HTML links in the isolated viewer](0024-sandbox-html-links.md) | Proposed | 2026-12-30 |
 
 ## Recording a choice
 

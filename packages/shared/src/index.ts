@@ -50,4 +50,4 @@ export * from "./activity.js";
 export * from "./transcript.js";
 
 export * from "./task-read-http.js";
-export * from "./image-links.js";
+export * from "./preview-links.js";

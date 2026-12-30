@@ -1,3 +1,4 @@
+import { sandboxHtmlPath } from "@palmagent/shared";
 import type { Element, Root } from "hast";
 import { imageSource, isLocalImageLink, localImagePath } from "./image-source";
 
@@ -10,6 +11,7 @@ export function linkedImagePreviews() {
       for (const node of parent.children) {
         if (node.type !== "element") continue;
         const { src, href } = node.properties;
+        if (node.tagName === "a" && typeof href === "string" && sandboxHtmlPath(href)) node.properties.previewHtml = true;
         if (node.tagName === "img" && typeof src === "string") shown.add(localImagePath(imageSource(src)) ?? "");
         if (node.tagName === "a" && typeof href === "string" && isLocalImageLink(href)
           && !node.children.some(child => child.type === "element" && child.tagName === "img")) links.push(node);

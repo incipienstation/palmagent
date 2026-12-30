@@ -14,7 +14,7 @@ import { Hub } from "../../src/platform/events/hub.js";
 import { InProcessBackend } from "../../src/modules/agents/adapters/outbound/inproc-backend.js";
 import { LocalNativeSessionAdapter } from "../../src/modules/tasks/adapters/outbound/native-session-adapter.js";
 import { LocalRepositoryPaths } from "../../src/modules/spaces/adapters/outbound/repository-paths.js";
-import { readReplyImage, taskPreviews } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
+import { readReplyImage, readReplyVisualization, taskPreviews } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
 import { stageImageFile } from "../../src/modules/tasks/adapters/outbound/image-delivery.js";
 import { NodeIdentifierGenerator } from "../../src/platform/process/id-generator.js";
 import { ProcessSupervisor } from "../../src/modules/agents/adapters/outbound/supervisor.js";
@@ -53,6 +53,7 @@ async function setup(t: test.TestContext, preview = false) {
     backend.agentRunner = () => { throw new Error("A shared session must not start a second writer"); };
     const service = createTaskService(db, new Hub(), new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db), new LocalRepositoryPaths(), native, new NodeIdentifierGenerator(), undefined, undefined, undefined, {
       ...taskPreviews,
+      readReplyVisualization: path => readReplyVisualization(path, join(dir, "sandbox")),
       readReplyImage: path => readReplyImage(path, join(dir, "sandbox")),
     });
     service.sharedSessions = { connect: async request => {
@@ -184,6 +185,30 @@ test("recorded replies retain final exported images without inspection or native
   f.service.beginShutdown();
   const restarted = await f.make();
   assert.deepEqual((await restarted.readTaskImage(id, animation, key)).bytes, gif);
+});
+
+test("only the recorded sandbox HTML link opens an exported visualization", { skip: process.platform !== "linux" }, async t => {
+  const f = await setup(t), id = f.task.taskId;
+  const dir = join(dirname(f.task.sessionControl!.home), "sandbox");
+  mkdirSync(dir);
+  const path = join(dir, "report 1.html"), alias = join(dir, "alias.html"), example = join(dir, "example.html");
+  const outside = join(dirname(dir), "outside.html"), hardlink = join(dir, "hardlink.html");
+  const html = "<button>Compare</button>";
+  for (const file of [path, example, outside]) writeFileSync(file, html);
+  symlinkSync(path, alias);
+  linkSync(outside, hardlink);
+  const links = [path, alias, outside, hardlink].map(file => `[Preview](sandbox:${encodeURI(file)})`);
+  f.event("report", "assistant_text", { text: [...links, "`[Example](sandbox:" + example + ")`"].join("\n") });
+  await f.refresh();
+  const key = f.db.eventsAfterSeq(id, 0).find(row => row.event.kind === "assistant_text")!.seq;
+  const preview = (file: string, message?: number) => f.service.readTaskVisualization(id, file, message);
+  assert.equal(new TextDecoder().decode(await preview(path, key)), html);
+  await assert.rejects(preview(path), /unavailable/);
+  await assert.rejects(preview(path, key + 1), /unavailable/);
+  await assert.rejects(f.service.inspectTaskFile(id, path), /unavailable/);
+  for (const file of [example, outside, alias, hardlink]) await assert.rejects(preview(file, key), /unavailable/);
+  writeFileSync(path, Buffer.alloc(5 * 1024 * 1024 + 1));
+  await assert.rejects(preview(path, key), /preview limit/);
 });
 
 test("dispatch joins the live writer; browser input, questions and stop use that connection", { skip: process.platform !== "linux" }, async t => {

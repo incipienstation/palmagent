@@ -6,7 +6,7 @@ import { PinkyJobs, type Job } from "../modules/pinky/adapters/outbound/sqlite-j
 import { SqliteJournal } from "../modules/pinky/adapters/outbound/sqlite-journal.js";
 import { PinkyAgent } from "../modules/pinky/application/use-cases/pinky-agent.js";
 import type { TaskService } from "../modules/tasks/application/use-cases/task-service.js";
-import { replyImagePaths } from "../modules/tasks/adapters/outbound/reply-image-paths.js";
+import { replyImagePaths } from "../modules/tasks/adapters/outbound/reply-preview-paths.js";
 import type { ResourceScope } from "../kernel/resource-scope.js";
 import { brainContext, cliBrain } from "./pinky-brain.js";
 
