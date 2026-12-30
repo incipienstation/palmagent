@@ -2,7 +2,7 @@ import type { PinkyThreadStore } from "../../application/ports/outbound/persiste
 import type { TaskRecordSource } from "../../application/ports/outbound/record-source.js";
 import type { TaskEventBatches, BatchProjection, ImportChange, ImportMarker, SessionImport, ProviderLine } from "../../application/ports/outbound/event-batches.js";
 import { createHash } from "node:crypto";
-import { replyImagePaths, replyPreviewPaths } from "./reply-preview-paths.js";
+import { replyOutputs } from "./reply-preview-paths.js";
 import { ConversationHistory } from "./conversation-history.js";
 import { projectContextUsage } from "./context-usage.js";
 import { projectConfirmedPrs } from "../../domain/pr-projection.js";
@@ -554,22 +554,26 @@ setTaskTitle(id: string, title: string, now: number) {
 
 // The browser cannot grant file access by inventing a path or message key.
 // Synthesized replies need no provider message ID to authorize their own links.
-replyPreviewMessage(taskId: string, key: number, path: string, kind: "image" | "html"): { id?: string } | undefined {
+replyPreviewMessage(taskId: string, key: number, path: string, kind: "image" | "html" | "file"): { id?: string } | undefined {
     const row = this.db.prepare(`SELECT json_extract(body_json, '$.item.messageId') AS id,
       json_extract(body_json, '$.item.text') AS text FROM conversation_rows
       WHERE task_id = ? AND seq = ? AND json_extract(body_json, '$.type') = 'message'
         AND json_extract(body_json, '$.item.kind') = 'assistant_text'`).get(taskId, key) as { id?: string; text: string } | undefined;
-    return row && replyPreviewPaths(row.text, kind).has(path) ? { id: row.id ?? undefined } : undefined;
+    return row && replyOutputs(row.text)[kind].has(path) ? { id: row.id ?? undefined } : undefined;
   }
 
 // Use the complete projected message and its original key even when the link spans
 // several provider deltas or the visible reply was synthesized from a result.
-revisedReplyImages(taskId: string, from: number, through: number) {
-    const replies = this.db.prepare(`SELECT seq AS key, json_extract(body_json, '$.item.text') AS text FROM conversation_rows
+revisedReplyOutputs(taskId: string, from: number, through: number) {
+    const replies = this.db.prepare(`SELECT seq AS key, json_extract(body_json, '$.item.messageId') AS id,
+      json_extract(body_json, '$.item.text') AS text FROM conversation_rows
       WHERE task_id = ? AND revision BETWEEN ? AND ? AND instr(body_json, '[') > 0
         AND json_extract(body_json, '$.type') = 'message' AND json_extract(body_json, '$.item.kind') = 'assistant_text'`)
-      .all(taskId, from, through) as { key: number; text: string }[];
-    return replies.flatMap(({ key, text }) => Array.from(replyImagePaths(text), path => ({ key, path })));
+      .all(taskId, from, through) as { key: number; id: string | null; text: string }[];
+    return replies.map(({ key, id, text }) => {
+      const { image: images, file: files } = replyOutputs(text);
+      return { key, id: id ?? undefined, images, files };
+    });
   }
 
 appendAgentEvents(taskId: string, events: AgentEvent[], rawSeq?: number, provider?: ProviderLine): EventRow[] {

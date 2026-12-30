@@ -192,11 +192,12 @@ execution records remain intact.
 
 Very large messages and images offer a separate load button for their full content.
 
-Select a file link in a reply to inspect the current copy in the task's working
-directory. The viewer previews UTF-8 text up to 1 MiB and highlights lines in
-references such as `src/app.ts:42` or `src/app.ts#L42`. For other files it shows
-the name, type and size. Choose **Download file** to save a copy. If the file has
-changed, reopen the link to review it again. Close the viewer to return to the link.
+Select a file link to open the viewer. Saved PDFs support page navigation and zoom.
+For other documents and archives, check the name, type and size before choosing
+**Download file**. The viewer previews UTF-8 text up to 1 MiB. Source references
+such as `src/app.ts:42` and `src/app.ts#L42` highlight the line in the current workspace.
+If the source changes, reopen the link to review it again. Closing the viewer returns
+focus to the link.
 
 The chat uses one display style. Older Compact/Verbose preferences no longer change
 it. Use **Task actions → Execution records** to inspect recorded events, including
@@ -573,6 +574,15 @@ as a JSON string in a standalone paragraph in the reply:
 ```text
 visualize{"path":"/absolute/path/to/preview.html"}
 ```
+
+Palmagent saves linked files from the registered session output directory and, on Linux,
+from `/mnt/data/`. For example, a reply can link to `sandbox:/mnt/data/report.pdf`.
+The exact file link must appear in the saved assistant message. On Linux the file must
+belong to the application user and have no symbolic or additional hard links. Common
+workspace documents, spreadsheets, presentations and archives are also saved. Each
+copy is subject to the 256 MiB file limit, available attachment storage and retention
+settings. When you open an older link or retry a failed capture, Palmagent can save
+the file if it still exists. Pinky keeps linked worker files before worker cleanup.
 
 On Linux, Palmagent also captures reply images under `/mnt/data/` when the path
 matches a link in the saved assistant reply. Images do not need prior tool inspection

@@ -45,8 +45,8 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   setTaskPendingApproval(id: string, pending: PermissionRequest | undefined, now: number): void;
   setTaskRawSeq(id: string, seq: number): void;
   getTaskRawSeq(id: string): number;
-  replyPreviewMessage(taskId: string, key: number, path: string, kind: "image" | "html"): { id?: string } | undefined;
-  revisedReplyImages(taskId: string, from: number, through: number): { key: number; path: string }[];
+  replyPreviewMessage(taskId: string, key: number, path: string, kind: "image" | "html" | "file"): { id?: string } | undefined;
+  revisedReplyOutputs(taskId: string, from: number, through: number): { key: number; id?: string; images: Set<string>; files: Set<string> }[];
   appendAgentEvents(taskId: string, events: AgentEvent[], rawSeq?: number, provider?: import("./event-batches.js").ProviderLine): EventRow[];
   importSessionEvents(task: TaskState, events: AgentEvent[], sourceIds?: string[], supplement?: { events: AgentEvent[]; ids: string[] }): EventRow[];
   inFlightTaskIds(): string[];

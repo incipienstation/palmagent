@@ -7,7 +7,7 @@ import { PinkyJobs, type Job } from "../modules/pinky/adapters/outbound/sqlite-j
 import { SqliteJournal } from "../modules/pinky/adapters/outbound/sqlite-journal.js";
 import { PinkyAgent } from "../modules/pinky/application/use-cases/pinky-agent.js";
 import type { TaskService } from "../modules/tasks/application/use-cases/task-service.js";
-import { replyImagePaths } from "../modules/tasks/adapters/outbound/reply-preview-paths.js";
+import { replyOutputs } from "../modules/tasks/adapters/outbound/reply-preview-paths.js";
 import type { ResourceScope } from "../kernel/resource-scope.js";
 import { brainContext, cliBrain } from "./pinky-brain.js";
 
@@ -64,9 +64,9 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
   const signal = shutdown.signal;
   const decisions = pinkyDecisions(jobs, active, room => isPinkyThreadId(room) ? service : legacy, backend, wake, signal);
 
-  function captureImages(job: Job, text: string, sessionId?: string) {
+  function captureOutputs(job: Job, text: string, sessionId?: string) {
     const owner = isPinkyThreadId(job.room) ? service : legacy;
-    owner.capturePinkyWorkerImages(job.room, job.id, replyImagePaths(text), {
+    owner.capturePinkyWorkerOutputs(job.room, job.id, replyOutputs(text), {
       cwd: job.input.cwd, directories: job.input.directories,
       session: sessionId && job.input.providerHome
         ? { agent: job.input.agent, sessionId, home: job.input.providerHome } : undefined,
@@ -75,7 +75,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
 
   async function report(job: Job) {
     const { brain, request } = job.input;
-    if (job.outcome === "completed" && job.summary) captureImages(job, job.summary);
+    if (job.outcome === "completed" && job.summary) captureOutputs(job, job.summary);
     const deliver = (text?: string) => {
       signal.throwIfAborted();
       const owner = isPinkyThreadId(job.room) ? service : legacy;
@@ -143,7 +143,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       if (failed) jobs.finish(job.id, "unconfirmed", "");
       else {
         const result = output.finish();
-        if (result[0] === "completed") captureImages(job, result[1], output.sessionId());
+        if (result[0] === "completed") captureOutputs(job, result[1], output.sessionId());
         jobs.finish(job.id, ...result);
       }
       backend.release?.(taskId);

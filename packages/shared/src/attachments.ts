@@ -8,6 +8,7 @@ export interface TaskFileDetails {
   name: string;
   size: number;
   revision: string;
+  pdf?: boolean;
   text?: string;
 }
 

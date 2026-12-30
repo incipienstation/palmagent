@@ -14,7 +14,7 @@ import { Hub } from "../../src/platform/events/hub.js";
 import { InProcessBackend } from "../../src/modules/agents/adapters/outbound/inproc-backend.js";
 import { LocalNativeSessionAdapter } from "../../src/modules/tasks/adapters/outbound/native-session-adapter.js";
 import { LocalRepositoryPaths } from "../../src/modules/spaces/adapters/outbound/repository-paths.js";
-import { readReplyImage, readReplyVisualization, taskPreviews } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
+import { readReplyFile, readReplyImage, readReplyVisualization, taskPreviews } from "../../src/modules/tasks/adapters/outbound/task-previews.js";
 import { stageImageFile } from "../../src/modules/tasks/adapters/outbound/image-delivery.js";
 import { NodeIdentifierGenerator } from "../../src/platform/process/id-generator.js";
 import { ProcessSupervisor } from "../../src/modules/agents/adapters/outbound/supervisor.js";
@@ -53,6 +53,7 @@ async function setup(t: test.TestContext, preview = false) {
     backend.agentRunner = () => { throw new Error("A shared session must not start a second writer"); };
     const service = createTaskService(db, new Hub(), new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db), new LocalRepositoryPaths(), native, new NodeIdentifierGenerator(), undefined, undefined, undefined, {
       ...taskPreviews,
+      readReplyFile: (cwd, path, session, worker) => readReplyFile(cwd, path, session, worker, join(dir, "sandbox")),
       readReplyVisualization: path => readReplyVisualization(path, join(dir, "sandbox")),
       readReplyImage: path => readReplyImage(path, join(dir, "sandbox")),
     });
@@ -185,6 +186,44 @@ test("recorded replies retain final exported images without inspection or native
   f.service.beginShutdown();
   const restarted = await f.make();
   assert.deepEqual((await restarted.readTaskImage(id, animation, key)).bytes, gif);
+});
+
+test("reply files survive cleanup and restart while access stays bound to the recorded link and revision", { skip: process.platform !== "linux" }, async t => {
+  const f = await setup(t), id = f.task.taskId, home = f.task.sessionControl!.home;
+  const dir = join(dirname(home), "sandbox"), session = join(home, "generated_images", f.task.sessionId!);
+  mkdirSync(dir);
+  mkdirSync(session, { recursive: true });
+  const pdf = join(dir, "report 1.pdf"), other = join(dir, "other.pdf"), outside = join(home, "outside.pdf");
+  const alias = join(dir, "alias.pdf"), hard = join(dir, "hard.pdf"), sheet = join(session, "data.xlsx");
+  const archive = join(f.task.worktreePath!, "files.zip"), lazy = join(dir, "later.docx");
+  for (const file of [pdf, other, outside, sheet, archive]) writeFileSync(file, "first");
+  symlinkSync(pdf, alias);
+  linkSync(outside, hard);
+  const link = (path: string) => `[File](sandbox:${encodeURI(path)})`;
+  const links = [pdf, sheet, alias, hard, outside, lazy].map(link);
+  f.event("report", "assistant_text", { messageId: "report", text: [...links, "[Archive](files.zip)", "`" + link(other) + "`"].join("\n") });
+  await f.refresh();
+  writeFileSync(pdf, "second");
+  f.event("revised", "assistant_text", { messageId: "revised", text: link(pdf) });
+  await f.refresh();
+  const [first, second] = f.db.eventsAfterSeq(id, 0).filter(row => row.event.kind === "assistant_text").map(row => row.seq);
+  for (const file of [other, outside, alias, hard, lazy]) await assert.rejects(f.service.inspectTaskFile(id, file, first), /unavailable/);
+  await assert.rejects(f.service.inspectTaskFile(id, pdf), /unavailable/);
+  await assert.rejects(f.service.inspectTaskFile(id, sheet, second), /unavailable/);
+  for (const file of [pdf, sheet, archive]) rmSync(file);
+  f.service.beginShutdown();
+  const service = await f.make();
+  const original = await service.inspectTaskFile(id, pdf, first);
+  assert.equal(original.name, "report 1.pdf");
+  assert.equal(original.pdf, true);
+  await assert.rejects(service.downloadTaskFile(id, pdf, original.revision, second), /changed/);
+  await assert.rejects(service.downloadTaskFile(id, pdf, original.revision), /unavailable/);
+  writeFileSync(lazy, "restored");
+  for (const file of [pdf, sheet, "files.zip", lazy]) {
+    const { revision } = await service.inspectTaskFile(id, file, first);
+    const download = await service.downloadTaskFile(id, file, revision, first);
+    assert.equal(await new Response(download.body).text(), file === lazy ? "restored" : "first");
+  }
 });
 
 test("only the recorded sandbox HTML link opens an exported visualization", { skip: process.platform !== "linux" }, async t => {

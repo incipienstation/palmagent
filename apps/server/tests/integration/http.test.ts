@@ -1385,6 +1385,20 @@ test("provider image and HTML previews stay scoped to the registered session", a
   assert.deepEqual(await bytes(await snapshot(2)), revised);
   assert.equal((await f.app.request(url("local.png", "ordinary") + "&message=1", { headers })).status, 404);
   writeFileSync(join(cwd, "local.png"), png);
+  const report = join(generated, "result.pdf");
+  writeFileSync(report, "saved");
+  const [reply] = f.db.appendAgentEvents("imported", [{ taskId: "imported", agent: "codex", kind: "assistant_text",
+    ts: Date.now(), payload: { text: `[Result](sandbox:${report})` } }]);
+  const query = new URLSearchParams({ path: report, message: String(reply.seq) });
+  const info = await f.app.request(`/api/tasks/imported/file-info?${query}`, { headers });
+  assert.equal(info.status, 200);
+  query.set("revision", (await info.json()).revision);
+  rmSync(report);
+  const download = (task: string) => f.app.request(`/api/tasks/${task}/file-download?${query}`, { headers });
+  assert.equal((await download("ordinary")).status, 404);
+  assert.equal(await (await download("imported")).text(), "saved");
+  query.delete("message");
+  assert.equal((await download("imported")).status, 404);
   // Even the expected session directory cannot be redirected to another directory.
   rmSync(generated, { recursive: true }); symlinkSync(other, generated);
   await assert.rejects(outputDir("--agent", "codex", "--session-id", sessionId, "--ensure"));
@@ -2703,7 +2717,8 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   const workspace = join(f.dir, "worker-workspace"), image = join(workspace, "preview.png");
   mkdirSync(workspace);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=", "base64");
-  const summary = `Draft B fixes the date.\n\n![Preview](<${image}>)`;
+  const report = join(workspace, "draft.pdf");
+  const summary = `Draft B fixes the date.\n\n![Preview](<${image}>) [Report](<${report}>)`;
   const pushes = t.mock.method(f.push, "notify", () => {});
   const open = async (release: string) => {
     const resources = new ResourceScope();
@@ -2824,6 +2839,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   const journal = new ExecutionStore(directory);
   try {
     writeFileSync(image, png);
+    writeFileSync(report, "draft");
     journal.append(job.id, { taskId: job.taskId, kind: "result", payload: { is_error: false, result: summary } });
     journal.finish(job.id);
   } finally { journal.close(); }
@@ -2852,6 +2868,10 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     const reply = [...page.transcript!].reverse().find(row => row.type === "message" && row.item.kind === "assistant_text");
     assert.ok(reply?.type === "message");
     assert.deepEqual((await replacement.service.readTaskImage(room.taskId, image, reply.item.key)).bytes, png);
+    const info = await replacement.service.inspectTaskFile(room.taskId, report, reply.item.key);
+    const download = await replacement.service.downloadTaskFile(room.taskId, report, info.revision, reply.item.key);
+    assert.equal(await new Response(download.body).text(), "draft");
+    await assert.rejects(replacement.service.inspectTaskFile(room.taskId, report), /unavailable/);
     await assert.rejects(replacement.service.readTaskImage(room.taskId, image), /unavailable/);
     await assert.rejects(replacement.service.readTaskImage(room.taskId, image, reply.item.key + 1), /unavailable/);
     assert.equal(pushes.mock.callCount(), 5);

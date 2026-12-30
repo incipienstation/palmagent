@@ -24,6 +24,8 @@ export interface AttachmentContentStorage {
 }
 
 export interface AttachmentStorage extends AttachmentContentStorage {
+  saveReplyFile(taskId: string, key: string, bytes: Uint8Array): void;
+  replyFile(taskId: string, key: string): StoredReplyFile | undefined;
   savePreview(taskId: string, key: string | undefined, bytes: Uint8Array): string;
   acceptDelivery(taskId: string, session: Omit<DispatchSessionRequest, "waitPid">, receipt: string): void;
   deliveredImageId(taskId: string, path: string): string | undefined;
@@ -57,9 +59,17 @@ export interface TaskFileDownload {
   body: ReadableStream<Uint8Array>;
 }
 
+export interface StoredReplyFile {
+  size: number;
+  revision: string;
+  read(): Uint8Array;
+}
+
 export interface TaskPreviewReader {
-  inspectFile(worktreePath: string | undefined, path: string): Promise<import("@palmagent/shared").TaskFileDetails>;
-  downloadFile(worktreePath: string | undefined, path: string, revision: string): Promise<TaskFileDownload>;
+  /** Only for a persisted reply link or completed worker result. */
+  readReplyFile(cwd: string | undefined, path: string, session?: PreviewSession, worker?: boolean): Uint8Array | undefined;
+  inspectFile(worktreePath: string | undefined, path: string, stored?: StoredReplyFile): Promise<import("@palmagent/shared").TaskFileDetails>;
+  downloadFile(worktreePath: string | undefined, path: string, revision: string, stored?: StoredReplyFile): Promise<TaskFileDownload>;
   readFile(worktreePath: string | undefined, requestedPath: string): Promise<string>;
   readVisualization(worktreePath: string | undefined, requestedPath: string, session?: PreviewSession): Promise<Uint8Array>;
   /** Only for an exact sandbox HTML link in the stored assistant reply. */
