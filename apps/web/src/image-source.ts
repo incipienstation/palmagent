@@ -1,5 +1,5 @@
 import { conversationApiPath } from "@palmagent/shared";
-import { taskFileLink } from "./task-file-link";
+import { taskFileLink } from "@palmagent/shared";
 import { receiptFromImagePath } from "@palmagent/shared";
 import { defaultUrlTransform } from "react-markdown";
 

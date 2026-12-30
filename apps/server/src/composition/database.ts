@@ -94,7 +94,7 @@ export class Db {
   readonly setTaskTitle: SqliteTasks["setTaskTitle"];
   readonly selectTaskOwner: (owner: Parameters<SqliteTasks["selectEventWriter"]>[0] & { spaces: SpaceCatalogWriter }) => void;
   readonly replyPreviewMessage: SqliteTasks["replyPreviewMessage"];
-  readonly revisedReplyImages: SqliteTasks["revisedReplyImages"];
+  readonly revisedReplyOutputs: SqliteTasks["revisedReplyOutputs"];
   readonly appendAgentEvents: SqliteTasks["appendAgentEvents"];
   readonly importSessionEvents: SqliteTasks["importSessionEvents"];
   readonly setTaskStatus: SqliteTasks["setTaskStatus"];
@@ -222,7 +222,7 @@ export class Db {
     this.setTaskTitle = tasks.setTaskTitle.bind(tasks);
     this.selectTaskOwner = owner => { tasks.selectEventWriter(owner); this.spaceWriter = owner.spaces; };
     this.replyPreviewMessage = tasks.replyPreviewMessage.bind(tasks);
-    this.revisedReplyImages = tasks.revisedReplyImages.bind(tasks);
+    this.revisedReplyOutputs = tasks.revisedReplyOutputs.bind(tasks);
     this.appendAgentEvents = tasks.appendAgentEvents.bind(tasks);
     this.importSessionEvents = tasks.importSessionEvents.bind(tasks);
     this.setTaskStatus = tasks.setTaskStatus.bind(tasks);

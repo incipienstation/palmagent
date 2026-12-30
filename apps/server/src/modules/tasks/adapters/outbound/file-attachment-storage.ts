@@ -42,6 +42,20 @@ export class LocalAttachmentFiles implements AttachmentContentStorage, Attachmen
         frames: image.video.frames.map(frame => ({ ...reference(records[offset++], frame.image), timestamp: frame.timestamp })) } };
     });
   }
+  // Reuse the delivery index and its retention references. Reply files have
+  // distinct keys from image paths, staged receipts and message images.
+  saveReplyFile(taskId: string, key: string, bytes: Uint8Array) {
+    if (bytes.length > INPUT_FILE_POLICY.maxBytes) throw new ApplicationError("payload_too_large", "File exceeds the attachment limit");
+    this.store(taskId, [{ mediaType: FILE_MEDIA_TYPE, bytes }], [key]);
+  }
+  replyFile(taskId: string, key: string) {
+    const id = this.db.deliveredImageId(taskId, key);
+    if (!id) return;
+    const record = this.db.attachment(taskId, id);
+    if (record?.mediaType !== FILE_MEDIA_TYPE) throw new ApplicationError("not_found", "File unavailable");
+    if (record.expiredAt !== null) throw new ApplicationError("gone", "File expired under the archived conversation retention policy");
+    return { size: record.size, revision: record.digest, read: () => this.read(taskId, id).bytes };
+  }
   savePreview(taskId: string, key: string | undefined, bytes: Uint8Array) {
     const mediaType = rasterMediaType(bytes);
     if (!mediaType || bytes.length > MAX_IMAGE_BYTES) throw new ApplicationError("bad_request", "Invalid preview image");

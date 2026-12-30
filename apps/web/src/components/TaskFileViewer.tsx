@@ -4,6 +4,7 @@ import { DownloadButton } from "@/design-system/patterns/TransferActions";
 import { useReadError } from "@/hooks/useReadError";
 import { useTaskFile } from "../hooks/useTaskFile";
 import { formatFileSize } from "@/design-system/product/Attachment";
+import { PdfPreview } from "./PdfPreview";
 import { CodeBlock } from "./CodeBlock";
 import { DialogBody } from "./ui/dialog";
 
@@ -14,15 +15,23 @@ function fileType(name: string) {
   return extension ? `${extension} file` : "File";
 }
 
-type FileReference = { taskId: string; path: string; line?: number };
+type FileReference = { taskId: string; path: string; message?: number; line?: number };
 
-function FileContents({ taskId, path, line }: FileReference) {
-  const { data, error, isFetching, refetch, download } = useTaskFile(taskId, path);
+function FileContents({ taskId, path, line, message }: FileReference) {
+  const { data, error, isFetching, refetch, download, preview } = useTaskFile(taskId, path, message);
   const readError = useReadError({ error, isFetching });
   const title = path + (line ? `:${line}` : "");
-  const action = <DownloadButton label="Download file" size={data?.text ? "icon-lg" : "default"}
+  const action = <DownloadButton label="Download file" size={data?.text || data?.pdf ? "icon-lg" : "default"}
     download={download} failure={error => error instanceof Error ? error.message : "Could not download this file."} />;
   const recovery = readError && <Feedback state="error" retry={{ busy: isFetching, onRetry: () => void refetch() }}>{readError}</Feedback>;
+  if (data?.pdf) return <>
+    <ViewerHeader file title={data.name} actions={action} />
+    {recovery}
+    <p className="px-4 pb-1 text-sm text-muted-foreground">PDF document · {formatFileSize(data.size)}</p>
+    {preview.data ? <PdfPreview key={data.revision} blob={preview.data} />
+      : preview.error ? <Feedback state="error" retry={{ busy: preview.isFetching, onRetry: () => void preview.refetch() }}>{preview.error.message}</Feedback>
+      : <Feedback state="pending">Loading PDF…</Feedback>}
+  </>;
   if (data?.text) {
     const language = /\.([a-z0-9]+)$/i.exec(path)?.[1].toLowerCase();
     return <>

@@ -179,9 +179,9 @@ export function createApi(lifecycle: ApiLifecycle, fetcher?: typeof fetch) {
     discoverRepos: (refresh = false, signal?: AbortSignal) => read(() => client.repos.discover.$get({ query: refresh ? { refresh: "1" } : {} }, requestOptions(signal)), signal),
     validateRepoPath: (path: string, signal?: AbortSignal) => read(() => client.repos.validate.$get({ query: { path } }, requestOptions(signal)), signal),
     listFs: (path?: string, signal?: AbortSignal) => read(() => client.fs.list.$get({ query: { path } }, requestOptions(signal)), signal),
-    taskFile: (id: string, path: string, signal: AbortSignal) => read(() => conversation(id)["file-info"].$get({ param: idParam(id), query: { path } }, requestOptions(signal)), signal),
-    async downloadTaskFile(id: string, path: string, revision: string, signal: AbortSignal) {
-      const response: Response = await conversation(id)["file-download"].$get({ param: idParam(id), query: { path, revision } }, requestOptions(signal));
+    taskFile: (id: string, path: string, signal: AbortSignal, message?: number) => read(() => conversation(id)["file-info"].$get({ param: idParam(id), query: { path, ...(message && { message: String(message) }) } }, requestOptions(signal)), signal),
+    async downloadTaskFile(id: string, path: string, revision: string, signal: AbortSignal, message?: number) {
+      const response: Response = await conversation(id)["file-download"].$get({ param: idParam(id), query: { path, revision, ...(message && { message: String(message) }) } }, requestOptions(signal));
       if (!response.ok || response.headers.get("content-type") !== "application/octet-stream") {
         if (response.status === 409) throw new Error("This file changed. Reopen the link to review it again.");
         throw new Error("Could not download this file. Reopen the link and try again.");

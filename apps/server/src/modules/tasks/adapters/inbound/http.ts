@@ -76,13 +76,14 @@ export function taskRoutes({ service, admission, legacyThreads, legacyReceipt }:
       c.header("Content-Length", String(size));
       return c.body(new Uint8Array(attachment.bytes), 200);
     })
-    .get("/:id/file-info", params(IdParamsSchema), query(TaskPreviewQuerySchema), async c => {
+    .get("/:id/file-info", params(IdParamsSchema), query(TaskReplyPreviewQuerySchema), async c => {
       c.header("Cache-Control", "no-store");
-      return c.json(await service.inspectTaskFile(c.req.valid("param").id, c.req.valid("query").path), 200);
+      const { path, message } = c.req.valid("query");
+      return c.json(await service.inspectTaskFile(c.req.valid("param").id, path, message), 200);
     })
     .get("/:id/file-download", params(IdParamsSchema), query(TaskFileDownloadQuerySchema), async c => {
-      const { path, revision } = c.req.valid("query");
-      const file = await service.downloadTaskFile(c.req.valid("param").id, path, revision);
+      const { path, revision, message } = c.req.valid("query");
+      const file = await service.downloadTaskFile(c.req.valid("param").id, path, revision, message);
       const filename = encodeURIComponent(file.name).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16));
       return c.body(file.body, 200, {
         "Content-Disposition": `attachment; filename*=UTF-8''${filename}`,
