@@ -142,6 +142,24 @@ for (const agent of ["claude", "codex"] as const) test(`${agent} native import p
   assert.equal(synchronizeSession(f.task).events.length, 0);
 });
 
+test("Codex preview includes async messages and imports ordinary replies only once", t => {
+  const f = setup(t);
+  const completed = (id: string, text: string, delivery?: "async") => line({ type: "event_msg",
+    payload: { type: "item_completed", item: { type: "AgentMessage", id, delivery,
+      phase: "final_answer", content: [{ type: "Text", text }] } } });
+  appendFileSync(f.transcript, completed("call_question", "Which option?", "async"));
+  const preview = synchronizeSession(f.task, { preview: true });
+  assert.deepEqual(preview.events.map(e => [e.kind, e.payload]), [
+    ["assistant_text", { text: "Which option?", messageId: "call_question", phase: "final" }],
+  ]);
+  f.task.sessionControl = preview.control;
+  appendFileSync(f.transcript, completed("reply", "Finished") + line(message("codex", "assistant", "Finished")));
+  const synced = synchronizeSession(f.task);
+  assert.deepEqual(synced.events.map(e => e.payload), [{ text: "Finished" }]);
+  f.task.sessionControl = synced.control;
+  assert.deepEqual(synchronizeSession(f.task).events, []);
+});
+
 test("structured image extraction bounds raster payloads and strips unsupported image bodies", () => {
   const out = extractOutputImages({ content: [{ type: "image", mimeType: "image/png", data: png }, { type: "tool_result", content: [{ type: "image", source: { type: "base64", media_type: "image/png", data: png } }] }] });
   assert.equal(out.images.length, 2);
@@ -390,7 +408,7 @@ test("a first local import preserves cwd, waits for exit, and fails closed on tr
 });
 
 
-test("the dispatch CLI detects its native parent and queues a transfer through the private socket", { skip: process.platform !== "linux", timeout: 10_000 }, async (t) => {
+for (const command of [["session", "dispatch"], ["dispatch"]]) test(`the ${command.join(" ")} CLI detects its native parent and queues a transfer through the private socket`, { skip: process.platform !== "linux", timeout: 10_000 }, async (t) => {
   const f = setup(t);
   const originalHome = process.env.CODEX_HOME;
   process.env.CODEX_HOME = f.home;
@@ -402,7 +420,7 @@ test("the dispatch CLI detects its native parent and queues a transfer through t
   await service.init();
   const socket = await startSessionControl(stateDir, service);
   f.defer(() => closeControl(socket));
-  const args = ["--import", "tsx", fileURLToPath(new URL("../../src/bootstrap/cli.ts", import.meta.url)), "session", "dispatch", "--cwd", f.cwd, "--data-dir", stateDir];
+  const args = ["--import", "tsx", fileURLToPath(new URL("../../src/bootstrap/cli.ts", import.meta.url)), ...command, "--cwd", f.cwd, "--data-dir", stateDir];
   // argv0 identifies a synthetic native writer. Its child uses the public CLI,
   // with session identity inherited exactly as in a Codex tool shell.
   const program = `const { spawn } = require('node:child_process'); const child = spawn(process.execPath, ${JSON.stringify(args)}, { stdio: 'inherit' }); child.on('exit', code => { if (code) process.exit(code); }); setInterval(() => {}, 1000);`;

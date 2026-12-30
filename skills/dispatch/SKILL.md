@@ -6,7 +6,9 @@ description: Connect a local Codex shared session to Palmagent, preview a standa
 # Continue this session in Palmagent
 
 Use the installed `palmagent session dispatch` command on the Palmagent host under
-its service account. For a session owned by a Codex app-server with a local control socket,
+its service account. `palmagent dispatch` is a shortcut on versions that list it in
+`palmagent --help`. Use the full command for compatibility with older installations.
+For a session owned by a Codex app-server with a local control socket,
 Palmagent connects to the same execution: the terminal can stay open and both clients
 can send input. Standalone Codex and Claude Code sessions use saved-message preview
 until their native writer exits. The user's dispatch request authorizes connecting

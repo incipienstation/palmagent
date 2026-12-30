@@ -501,7 +501,9 @@ command with the session ID, directory, provider home, instance binding, and sel
 Run it on the same host under the service account. The native CLI controls its own
 interactive permission prompts. Open only one local writer for a session.
 
-To connect a local session to Palmagent, use the **dispatch** plugin skill. A Codex
+To connect a local session to Palmagent, use the **dispatch** plugin skill or run
+`palmagent dispatch` (also available as `palmagent session dispatch`) from the active
+agent session in its original working directory. A Codex
 session whose app-server exposes a local control socket connects to the same native
 session. Keep the local app open: its messages and execution state appear in Palmagent,
 and **Send now** reaches the active turn. **Queue** waits for the turn to finish.

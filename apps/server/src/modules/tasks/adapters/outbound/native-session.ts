@@ -91,9 +91,15 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
       const info = row.payload.info;
       emit("status", { subtype: "usage", usage: { last: { totalTokens: info.last_token_usage?.total_tokens }, modelContextWindow: info.model_context_window } });
     }
+    let message = task.agent !== "codex" && (row.type === "user" || row.type === "assistant") ? row.message : undefined;
     if (task.agent === "codex" && row.type === "event_msg") {
       // Legacy rollouts emit image_generation_end. Paginated rollouts keep the completed turn item.
       const item = row.payload?.type === "item_completed" ? row.payload.item : undefined;
+      // Async questions have a completed message but no assistant response_item.
+      // Keep the ordinary response_item path authoritative for all other replies.
+      if (item?.type === "AgentMessage" && item.delivery === "async") {
+        message = { role: "assistant", id: item.id, phase: item.phase, content: item.content };
+      }
       // Direct resumes have completed turn items. Raw user response records
       // also include injected context that was never typed in the terminal.
       if (control.afterTurnId && item?.type === "UserMessage") {
@@ -120,9 +126,9 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
         }
       }
     }
-    // Codex response_item is canonical; event_msg repeats the same prose.
     if (task.agent === "codex" && row.type === "response_item") {
       const item = row.payload;
+      if (item?.type === "message") message = item;
       if (["function_call", "custom_tool_call"].includes(item?.type)) {
         emit("tool_call", { name: item.name, input: item.arguments ?? item.input, id: item.call_id });
         return;
@@ -134,11 +140,9 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
         return;
       }
     }
-    const message = task.agent === "codex" ? row.type === "response_item" && row.payload?.type === "message" ? row.payload : undefined
-      : row.type === "user" || row.type === "assistant" ? row.message : undefined;
     if (!message || !["user", "assistant"].includes(message.role)) return;
     const content = Array.isArray(message.content) ? message.content : [{ type: "text", text: message.content }];
-    const text = content.filter((b: Record<string, any>) => ["text", "input_text", "output_text"].includes(b.type) && typeof b.text === "string").map((b: Record<string, any>) => b.text).join("\n");
+    const text = content.filter((b: Record<string, any>) => ["text", "input_text", "output_text", "Text"].includes(b.type) && typeof b.text === "string").map((b: Record<string, any>) => b.text).join("\n");
     if (text && message.role === "user" && !control.afterTurnId) emit("status", { subtype: "followup", text, source: "local" });
     if (text && message.role === "assistant") {
       const phase = task.agent === "codex"

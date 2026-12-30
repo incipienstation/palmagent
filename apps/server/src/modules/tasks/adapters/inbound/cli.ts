@@ -19,6 +19,7 @@ export function findAgentParent(agent: AgentKind, initial = process.ppid): numbe
 
 const sessionHelp = `Usage:
   palmagent session dispatch [--wait-pid PID] [--data-dir PATH]
+  palmagent dispatch [--wait-pid PID] [--data-dir PATH]
   palmagent session attach-image --file PATH
   palmagent session output-dir [--ensure]
 
