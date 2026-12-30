@@ -66,6 +66,19 @@ test("native scripts schedule and persist without web, recover without replay, a
     throw error;
   }
   const create = (command: string, preset: "manual" | "hourly" = "manual") => native.create({ repoId: "space", kind: "script", script: { command, timeoutSeconds: 20 }, preset });
+  const agent = await native.create({ repoId: "space", kind: "agent", agent: "codex", prompt: "Plan", preset: "manual" });
+  const first = (await native.run(agent.id)).dispatch!;
+  assert.equal(first.task.accountId, "local-codex");
+  await native.update(agent.id, { prompt: "Later edit" });
+  assert.deepEqual(await native.agentTick(true), first);
+  await assert.rejects(native.settleDispatch(first.id, { taskId: "t_wrong" }, false));
+  assert.deepEqual(await native.nextDispatch(), first);
+  const taskId = "t_" + first.task.clientRequestId;
+  const settled = await native.settleDispatch(first.id, { taskId }, true);
+  assert.equal(settled.next, null);
+  assert.equal((await native.runs(agent.id))[0].taskId, taskId);
+  await native.remove(agent.id);
+
   const finished = async (id: string) => {
     await until(async () => (await native.runs(id))[0]?.status !== "running", "completion persisted");
     return (await native.runs(id))[0];

@@ -10,7 +10,7 @@ type plan struct {
 	retained      map[string]bool
 }
 
-func (o *Owner) prepare(live []any) any {
+func (o *Owner) prepare(live []any, legacy bool) any {
 	require(!o.ready && o.recovery == nil, "Recovery already started")
 	p := &plan{[]string{}, []string{}, make(map[string]bool)}
 	online := map[string]bool{}
@@ -40,11 +40,11 @@ func (o *Owner) prepare(live []any) any {
 		default:
 			check(errors.New("Unknown Task status"))
 		}
-		if r["waiting"] == int64(0) && online[id] {
+		if r["waiting"] == int64(0) && online[id] && (!legacy || r["status"] != "queued" && r["status"] != "cancelled") {
 			p.attach = append(p.attach, id)
 			p.retained[id] = true
 		} else if r["status"] != "cancelled" {
-			require(r["waiting"] == int64(1), "An in-flight task has no execution identity; refusing automatic recovery")
+			require(legacy || r["waiting"] == int64(1), "An in-flight task has no execution identity; refusing automatic recovery")
 			p.reset = append(p.reset, id)
 		}
 	}
@@ -55,8 +55,12 @@ func (o *Owner) recover(c object) any {
 	p := o.recovery
 	require(p != nil, "No pending recovery")
 	require(encode(p.attach) == encode(c["attached"]), "Execution attachments changed during recovery")
+	orphaned := map[string]string{}
 	o.atomic(func() any {
 		for _, id := range p.reset {
+			if run, ok := o.scalar("SELECT json_extract(q.state,'$.runId') FROM task_message_state q JOIN tasks t ON q.task_id=t.id WHERE q.task_id=? AND t.origin='pinky'", id).(string); ok {
+				orphaned[id] = run
+			}
 			o.update(`UPDATE tasks SET status='idle',interrupted=1,pending_input=NULL,pending_approval=NULL,updated_at=?
     WHERE id=? AND status IN ('running','queued','awaiting_approval','awaiting_input')`, c["now"], id)
 		}
@@ -68,7 +72,11 @@ func (o *Owner) recover(c object) any {
 	})
 	o.ready = true
 	o.recovery = nil
-	return object{"reattached": p.attach, "recovered": p.reset}
+	receipt := object{"reattached": p.attach, "recovered": p.reset}
+	if len(orphaned) > 0 {
+		receipt["interruptedRuns"] = orphaned
+	}
+	return receipt
 }
 
 type turn struct {

@@ -1,8 +1,9 @@
+import { watch } from "node:fs";
 import Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { ensurePrivateFile, ensurePrivateParent } from "../../../../platform/filesystem/private-files.js";
-import type { AgentKind, InputAttachment, SkillSelection, PinkyActivity, PinkyPrompt, PinkyWork } from "@palmagent/shared";
+import type { AgentKind, InputAttachment, SkillSelection, PinkyAction, QuestionAnswer, PinkyActivity, PinkyPrompt, PinkyWork } from "@palmagent/shared";
 import type { PinkyBrainInput } from "@palmagent/shared/executions";
 
 export interface Assignment {
@@ -30,6 +31,14 @@ export interface Job {
   summary?: string;
 }
 
+export type WorkerAction = Exclude<PinkyAction, { type: "policy" }>;
+export type WorkerTarget = {
+  id: string;
+  requestKey: number;
+  match?: { prompt: PinkyPrompt; request: string; posted: number };
+  answers?: QuestionAnswer[];
+};
+
 // The foreground host commits here before acknowledging. Only the application
 // owner drains the queue. The unique execution ID survives an ownership change.
 export class PinkyJobs {
@@ -55,6 +64,42 @@ export class PinkyJobs {
   }
 
   close() { this.db.close(); }
+
+  watch(changed: () => void) {
+    const base = basename(this.db.name);
+    const dir = dirname(this.db.name);
+    const barrier = this.db.transaction(() => {});
+    let watcher: ReturnType<typeof watch> | undefined;
+    let retry: NodeJS.Timeout | undefined;
+    let closed = false;
+    function subscribe() {
+      watcher = watch(dir, { persistent: false }, (_event, name) => {
+        if (!name || name === base || name === base + "-wal") reconcile();
+      });
+      watcher.on("error", () => {
+        watcher?.close();
+        watcher = undefined;
+        reschedule();
+      });
+    }
+    function reschedule() {
+      if (!closed) retry ??= setTimeout(reconcile, 1000).unref();
+    }
+    function reconcile() {
+      clearTimeout(retry);
+      retry = undefined;
+      if (closed) return;
+      try {
+        if (!watcher) subscribe();
+        // A WAL notification can precede commit. Wait for the writer
+        // before asking the consumer to take a fresh snapshot.
+        barrier.immediate();
+        changed();
+      } catch { reschedule(); }
+    }
+    subscribe();
+    return () => { closed = true; clearTimeout(retry); watcher?.close(); };
+  }
 
   enqueue(room: string, id: string, input: Assignment) {
     this.db.transaction(() => {
@@ -97,6 +142,31 @@ export class PinkyJobs {
     const rows = this.db.prepare("SELECT request,prompt,posted FROM decisions WHERE job=? AND prompt IS NOT NULL ORDER BY rowid")
       .all(job) as { request: string; prompt: string; posted: number }[];
     return rows.map(row => ({ ...row, prompt: JSON.parse(row.prompt) as PinkyPrompt }));
+  }
+
+  target(room: string, action: WorkerAction): WorkerTarget | undefined {
+    const controlling = action.type === "stop" || action.type === "guide";
+    const job = this.pending().find(j => j.room === room && j.id === (controlling ? action.id : action.id.split(":")[0]));
+    if (!job || job.state === "report") return;
+    const target: WorkerTarget = { id: job.id, requestKey: job.input.brain.requestKey };
+    const pending = this.prompts(job.id);
+    if (controlling) return job.state === "running" && (action.type === "stop" || !pending.length) ? target : undefined;
+    const match = pending.find(d => d.prompt.id === action.id);
+    if (!match) return;
+    const { prompt } = match;
+    if (action.type === "permission") {
+      if (prompt.kind === "review" ? job.state !== "review" : prompt.kind !== "permission" || job.state !== "running") return;
+      return { ...target, match };
+    }
+    if (job.state !== "running" || prompt.kind !== "question" || action.answers.length > prompt.questions.length) return;
+    const answers: QuestionAnswer[] = [];
+    for (const [i, answer] of action.answers.entries()) {
+      const q = prompt.questions[i];
+      if (!q || !q.multiSelect && answer.selected.length > 1 ||
+        answer.selected.some(label => !q.options.some(option => option.label === label))) return;
+      answers.push({ ...answer, question: q.question, questionId: q.id });
+    }
+    return { ...target, match, answers };
   }
 
   decideStart(id: string, allow: boolean) {

@@ -1,3 +1,4 @@
+import { installScheduler } from "../support/task-api.js";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
@@ -188,16 +189,28 @@ for (const agent of ["claude", "codex"] as const) {
       }
     });
     for (const part of ["bin", "home", "control", "repo"]) mkdirSync(join(root, part));
+    const binary = process.env.PALMAGENT_TEST_TASK_API;
+    const release = binary ? join(root, "release") : "/opt/releases/one";
+    if (binary) {
+      const apiArtifacts = installScheduler(root, release);
+      writeFileSync(join(release, "daemon", "manifest.json"), JSON.stringify({ apiArtifacts }));
+    }
     const cli = fileURLToPath(new URL("../support/lifecycle-cli.cjs", import.meta.url));
     writeFileSync(join(root, "bin", agent), `#!${process.execPath}\nprocess.argv.splice(2,0,${JSON.stringify(agent)}); require(${JSON.stringify(cli)});\n`, { mode: 0o700 });
     const launch = (record: ReturnType<ExecutionStore["get"]>) => {
       const child = spawn(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../../src/bootstrap/execution-host.ts", import.meta.url)), store.directory, record.id], {
-        detached: true, stdio: "pipe", env: { PATH: `${join(root, "bin")}:/usr/bin:/bin`, HOME: join(root, "home"), PROBE_CONTROL: join(root, "control") },
+        detached: true, stdio: "pipe", env: { PALMAGENT_DAEMON_DATA: binary ? root : undefined,
+          PATH: `${join(root, "bin")}:/usr/bin:/bin`, HOME: join(root, "home"), PROBE_CONTROL: join(root, "control") },
       });
       children.push(child); child.stdout?.on("data", (data) => { logs += data; }); child.stderr?.on("data", (data) => { logs += data; });
     };
-    const create = (release: string) => { const client = new ExecutionBackend(store.directory, release, process.execPath, 2, launch); clients.push(client); return client; };
-    const first = create("/opt/releases/one");
+    const create = (source: string) => {
+      // A retained host must also work across rollback to a legacy coordinator.
+      const client = new ExecutionBackend(store.directory, source, process.execPath, 2, launch);
+      clients.push(client);
+      return client;
+    };
+    const first = create(release);
     const args = { taskId: "task", executionId: randomUUID(), cwd: join(root, "repo"), prompt: JSON.stringify({ key: agent, mode: "answered-hold" }), interactive: true };
     const events: RawEvent[] = [];
     first.agentRunner(agent).start(args, (event) => events.push(event));
@@ -218,7 +231,7 @@ for (const agent of ["claude", "codex"] as const) {
     const handle = second.agentRunner(agent).start({ ...args, reattach: true }, (event) => replay.push(event));
     await until(() => replay.some((event) => JSON.stringify(event).includes(`${agent}:ping`)), "replay catches up");
     assert.equal(store.latest("task")!.id, execution.id);
-    assert.equal(store.latest("task")!.release, "/opt/releases/one");
+    assert.equal(store.latest("task")!.release, release);
     assert.equal(children.length, 1, "reconnection must not start a replacement process");
     assert.deepEqual(JSON.parse(readFileSync(marker(".ready"), "utf8")), original);
     assert(await handle.answer({ requestId: agent === "claude" ? "q1" : '"q1"', answers: [{ question: "Continue?", selected: ["Yes"] }] }));

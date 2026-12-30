@@ -24,9 +24,9 @@ export function createTaskService(...args: TaskDependencies): TaskService {
 
 const messageTiming: MessageTiming = {
   now: () => Date.now(),
-  every(intervalMs, callback) {
-    const timer = setInterval(callback, intervalMs);
+  after(delayMs, callback) {
+    const timer = setTimeout(callback, delayMs);
     timer.unref();
-    return () => clearInterval(timer);
+    return () => clearTimeout(timer);
   },
 };

@@ -1,3 +1,4 @@
+import { schedulePinky } from "./pinky-schedule.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { goAuth } from "../modules/auth/adapters/outbound/go-auth.js";
@@ -62,10 +63,11 @@ function localBrain(backend: RunnerBackend): RunnerBackend {
   };
 }
 
-async function selectBackend(): Promise<RunnerBackend> {
+async function selectBackend(owner?: NativeRetainedTurns): Promise<RunnerBackend> {
   if (config.executionRelease) {
     if (!config.executionNode) throw new Error("An immutable execution runtime is required");
-    return new ExecutionBackend(join(config.dataDir, "executions"), config.executionRelease, config.executionNode, config.concurrency);
+    return new ExecutionBackend(join(config.dataDir, "executions"), config.executionRelease,
+      config.executionNode, config.concurrency, undefined, owner?.openJournal, () => { process.kill(process.pid, "SIGTERM"); });
   }
   if (config.runnerSocket) {
     const daemon = new DaemonBackend(config.runnerSocket);
@@ -94,9 +96,6 @@ export async function createRuntime(runtimeLease: number) {
   let terminalService: TerminalService | undefined;
   let github: GithubService | undefined;
   try {
-    backend = await selectBackend();
-    const selectedBackend = backend;
-    resources.defer(() => selectedBackend.close?.());
     const voice = new VoiceSessions();
     resources.defer(() => voice.close());
     const accountLimits = new AccountLimitReader();
@@ -115,6 +114,9 @@ export async function createRuntime(runtimeLease: number) {
       resources.defer(() => retainedTurns.close());
       db.selectTaskOwner(retainedTurns);
     }
+    backend = await selectBackend(retainedTurns);
+    const selectedBackend = backend;
+    resources.defer(() => selectedBackend.close?.());
     const push = new PushService(retainedTurns ?? db, config.vapidKeyPath ?? join(dirname(config.dbPath), "vapid.json"), config.pushSubject);
     resources.defer(() => push.close());
     const attachments = createAttachmentStorage(retainedTurns?.attachments ?? db, config.attachmentStorage);
@@ -149,7 +151,9 @@ export async function createRuntime(runtimeLease: number) {
       supervisor, backend, worktrees, push, { model: { claude: config.claudeModel, codex: config.codexModel },
         effort: { claude: config.claudeEffort, codex: config.codexEffort } },
       taskPreviews,
-      accountLimits, config.attachmentStorage);
+      accountLimits, config.attachmentStorage, binary ? { binary,
+        failed() { console.error("Pinky owner disconnected. Restarting the coordinator."); process.kill(process.pid, "SIGTERM"); },
+      } : undefined);
     await service.init();
     await pinky.service.init();
     const scriptRunner = process.env.PALMAGENT_DAEMON_DATA && config.executionRelease && config.executionNode
@@ -194,18 +198,7 @@ export async function createRuntime(runtimeLease: number) {
       spaceCatalog: { getRepoByPath: db.getRepoByPath, discoveredRepoIds: retainedTurns?.spaces.discoveredRepoIds ?? db.discoveredRepoIds },
       start() {
         routines.start(); github?.start(); terminals.start(); pinky.workers.start();
-        const deliver = () => {
-          const now = Date.now();
-          try {
-            service.deliverPinkyReminders(now);
-            pinky.service.deliverPinkyReminders(now);
-            void pinky.memory.tick(now);
-          } catch (error) { console.error("[reminders] Could not check due reminders", error); }
-        };
-        deliver();
-        const timer = setInterval(deliver, 30_000);
-        timer.unref();
-        resources.onStop(() => clearInterval(timer));
+        schedulePinky(service, hub, pinky, resources);
       },
       close: () => resources.close(),
     };

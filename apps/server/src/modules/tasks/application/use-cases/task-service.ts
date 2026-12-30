@@ -1,5 +1,5 @@
 import type { PerformanceMeasurements } from "../../../../kernel/performance.js";
-import { usesTemporaryCodexThread, pinkyReplyTarget, readPinkyReply, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
+import { isPinkyThreadId, usesTemporaryCodexThread, pinkyReplyTarget, readPinkyReply, type PinkyReplyTarget, pinkySwitchUnavailable, agentMessageText, installationAccounts, taskAccount, type TaskAccountChange } from "@palmagent/shared";
 import type { AccountProfiles } from "../ports/outbound/task-accounts.js";
 import type { RetainedTurns, TaskMetadata, TaskAction } from "../ports/outbound/retained-turns.js";
 import type { TaskTranscriptReader } from "../ports/outbound/transcript.js";
@@ -431,9 +431,14 @@ export class TaskService implements PrStatusSink {
     this.voice = voice;
     this.skillCatalog = skillCatalog;
     this.messages = new MessageController(db, {
-      assertWritable: (id, state) => {
+      assertWritable: (id, state, input) => {
         this.assertTaskAdmission();
         const task = this.cachedTask(id);
+        if (retainedTurns) {
+          retainedTurns.taskAction(id, { action: "write", connected: this.sharedConnected(task), handle: this.supervisor.has(id),
+            account: input?.expectedAccountId, permission: input?.settings?.permission !== undefined, now: this.timing.now() });
+          return;
+        }
         this.assertSessionOwnership(task);
         if ((state ?? this.messages.state(id)).compaction?.status === "running") throw conflict("Wait for context compaction to finish.");
         if (isClosedTaskStatus(task.status)) throw conflict("This task is closed.");
@@ -442,9 +447,9 @@ export class TaskService implements PrStatusSink {
         const task = this.cachedTask(id);
         if (task.origin === "pinky") brainProvider(task.agent, req.pinkyDevice);
         if (req.pinkyDevice && task.origin !== "pinky") throw badRequest("Reminder settings belong to a Pinky conversation.");
-        if (req.expectedAccountId && req.expectedAccountId !== (task.sessionControl?.accountId ?? "local-" + task.agent))
+        if (!retainedTurns && req.expectedAccountId && req.expectedAccountId !== (task.sessionControl?.accountId ?? "local-" + task.agent))
           throw conflict("The coding account changed. Review the destination and send again.");
-        if (task.sessionControl?.owner === "shared" && req.settings?.permission !== undefined) throw conflict("Change the shared session permissions in the local CLI.");
+        if (!retainedTurns && task.sessionControl?.owner === "shared" && req.settings?.permission !== undefined) throw conflict("Change the shared session permissions in the local CLI.");
         if (req.replyToKey !== undefined) {
           if (task.origin !== "pinky") throw badRequest("Replies belong to a Pinky conversation.");
           const target = this.pinkyReply(id, req.replyToKey);
@@ -452,6 +457,7 @@ export class TaskService implements PrStatusSink {
           return target;
         }
       },
+      maintenance: () => this.updating,
       canStart: (id) => {
         const task = this.cache.get(id);
         return !this.shuttingDown && !this.updating && !!task
@@ -519,7 +525,7 @@ export class TaskService implements PrStatusSink {
         const directory = this.pinkyToolDirectory;
         if (!directory || !before) throw conflict("Pinky Brain requires a current message.");
         this.db.registerPinkyToolRequest(task.taskId, runId, before, device);
-        const history = recentPinkyChat(this.db.conversationPage(task.taskId, before).transcript, !task.taskId.startsWith("p_"));
+        const history = recentPinkyChat(this.db.conversationPage(task.taskId, before).transcript, !isPinkyThreadId(task.taskId));
         return { directory, directories, brain: {
           provider, index, requestKey: before, timeZone: device?.timeZone, history: history ?? [],
           language: this.pinkyPreferences?.rememberedReplyLanguage(),
@@ -538,6 +544,16 @@ export class TaskService implements PrStatusSink {
       resolveSkills: (taskId, skills) => this.resolveSkills({ taskId }, skills),
       error: (task, message) => this.emitSynthetic(task, { subtype: "error", message }),
       sessionMismatch: id => { this.pendingSteer.delete(id); this.persistControl(id); },
+      text: (task, run, first, ticket) => {
+        if (this.shuttingDown) return;
+        const ts = Date.now();
+        const events = run.map(event => ({ ...event, agent: task.agent, ts }));
+        this.acceptDeliveredImages(task, events);
+        const rows = this.db.appendAgentEvents(task.taskId, events, first + run.length - 1, {
+          independent: true, text: { first, ticket },
+        });
+        if (rows.length) { task.lastActivityAt = ts; this.publishReplyEvents(task, rows); }
+      },
       event: (task, event, rawSeq, replayed) => this.onRaw(task, event, rawSeq, replayed),
       finished: (task, evidence) => this.finishTurn(task, evidence),
     }, retainedTurns);
@@ -614,24 +630,27 @@ export class TaskService implements PrStatusSink {
       console.log(`[recovery] reset ${recovered.length} in-flight task(s) to idle(interrupted)`);
     }
     for (const task of shared) void this.refreshShared(task);
+    this.messages.restore();
     this.hub.emitTasks(this.listTasks());
     void this.refreshProviderTitles([...this.cache.values()].filter(task => !task.title && task.sessionControl?.owner !== "shared"));
+  }
+
+  private recoverPinkyOutcome(id: string, runId: string | null) {
+    const task = this.cache.get(id);
+    if (!runId || task?.origin !== "pinky" || !task.interrupted || this.stopping.has(id)) return;
+    const background = this.db.pinkyBackgroundReply(id, runId);
+    if (background) {
+      const text = pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
+      if (this.postPinkyMessage(task, "outcome:" + runId, text, this.timing.now(), background.replyTo))
+        this.notifyPinkyOutcome(id, runId, text);
+    }
   }
 
   private async recoverExecutions() {
     if (!this.retainedTurns) return recoverTaskExecutions(this.db, this.backend, this.cache, {
       reattach: task => this.execution.reattach(task),
       recoverMessages: (id, live) => {
-        const task = this.cache.get(id);
-        if (!live && task?.origin === "pinky" && task.interrupted && !this.stopping.has(id)) {
-          const runId = this.messages.state(id).runId;
-          const background = runId && this.db.pinkyBackgroundReply(id, runId);
-          if (runId && background) {
-            const text = pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
-            if (this.postPinkyMessage(task, "outcome:" + runId, text, this.timing.now(), background.replyTo))
-              this.notifyPinkyOutcome(id, runId, text);
-          }
-        }
+        if (!live) this.recoverPinkyOutcome(id, this.messages.state(id).runId);
         this.messages.recover(id, live);
       },
       now: () => this.timing.now(),
@@ -641,8 +660,11 @@ export class TaskService implements PrStatusSink {
         const task = this.cache.get(id);
         if (!task) throw new Error("Task disappeared during recovery");
         this.execution.reattach(task);
-      }, this.timing.now());
-      for (const id of result.recovered) this.cache.set(id, this.db.getTask(id)!);
+      }, this.timing.now(), !this.backend.independent);
+      for (const id of result.recovered) {
+        this.cache.set(id, this.db.getTask(id)!);
+        this.recoverPinkyOutcome(id, result.interruptedRuns?.[id] ?? null);
+      }
       return result;
     } catch (error) {
       // Discard any callbacks queued by handles installed before the failure.
@@ -699,7 +721,7 @@ export class TaskService implements PrStatusSink {
     const row = this.db.conversationPage(id, key + 1).transcript?.at(-1);
     if (row?.key !== key || row.type !== "message") return;
     if (explicitOnly && (row.item.kind !== "status" || !readPinkyReply((row.item.event.payload as Record<string, unknown>)?.replyTo))) return;
-    return pinkyReplyTarget(row.item, !id.startsWith("p_"));
+    return pinkyReplyTarget(row.item, !isPinkyThreadId(id));
   }
 
   private activePinkyToolRequest(id: string, runId: string, key: number) {
@@ -762,11 +784,14 @@ export class TaskService implements PrStatusSink {
     const local = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit",
       minute: "2-digit", timeZone, hourCycle: "h23" }).format(at).replace(" ", "T");
     if (local !== input.when.slice(0, 16)) throw badRequest(`The supplied time and UTC offset do not match ${timeZone} on that date.`);
-    this.db.transaction(() => {
+    const save = () => {
       this.db.setPinkyReminder(id, at, request.endpoint ?? undefined, source, input.topic);
       this.db.recordPinkySchedule(id, runId, input.requestKey, at, input.topic);
-    });
+    };
+    if (this.retainedTurns) this.retainedTurns.transaction(save);
+    else this.db.transaction(save);
     Object.assign(task, this.db.pinkyReminderState(id));
+    this.remindersChanged?.();
     this.broadcastTask(id);
     return receipt;
   }
@@ -831,7 +856,7 @@ export class TaskService implements PrStatusSink {
         pinkySwitch: { initialAgent: current?.pinkySwitch?.initialAgent ?? task.agent,
           initialAccountId: current?.pinkySwitch?.initialAccountId ?? currentId, through: this.db.eventCursor(id) } },
     };
-    this.db.savePinkyBinding(next);
+    this.db.savePinkyBinding(next, currentId);
     Object.assign(task, next);
     this.broadcastTask(id);
     return task;
@@ -846,6 +871,7 @@ export class TaskService implements PrStatusSink {
     if (replyToKey !== undefined && !replyTo) throw badRequest("Choose a message in this Pinky conversation.");
     this.db.setPinkyReminder(id, at, endpoint, replyTo, text);
     Object.assign(task, this.db.pinkyReminderState(id));
+    this.remindersChanged?.();
     this.broadcastTask(id);
     return task;
   }
@@ -862,12 +888,17 @@ export class TaskService implements PrStatusSink {
     return rows[0].seq;
   }
 
-  pinkyResearchProfile(brain: "codex" | "claude" | "chat", now: number) {
+  pinkyReviewAt(): number | undefined {
     const home = this.pinkyHome();
-    if (!home || home.status !== "idle" || this.updating ||
-        now - home.lastActivityAt < 300_000 || this.hasPinkyWork?.(home.taskId)) return;
+    if (!home || home.status !== "idle" || this.hasPinkyWork?.(home.taskId)) return;
     const [last] = this.db.recentPinkyNotes(home.taskId, "cooldown");
-    if (last && now - last.ts < 3_600_000) return;
+    return Math.max(home.lastActivityAt + 300_000, last ? last.ts + 3_600_000 : 0);
+  }
+
+  pinkyResearchProfile(brain: "codex" | "claude" | "chat", now: number) {
+    const at = this.pinkyReviewAt();
+    if (at === undefined || at > now || this.updating) return;
+    const home = this.pinkyHome()!;
     const provider = brain === "chat" ? home.agent : brain;
     if (provider === "antigravity") return;
     return { room: home.taskId, cursor: this.db.eventCursor(home.taskId), provider, language: this.pinkyPreferences?.rememberedReplyLanguage() ?? this.pinkyLanguage() ?? "en",
@@ -893,6 +924,9 @@ export class TaskService implements PrStatusSink {
     if (this.postPinkyMessage(home, note.key, note.text, now))
       this.notifyPinkyOutcome(room, note.key, message);
   }
+
+  remindersChanged?: () => void;
+  nextPinkyReminder() { return this.db.nextPinkyReminder(); }
 
   deliverPinkyReminders(now: number): void {
     for (const { id, endpoint, at, replyTo, text } of this.db.duePinkyReminders(now)) {
@@ -1291,7 +1325,7 @@ export class TaskService implements PrStatusSink {
     if (!native && snapshot.status === "idle" && (wasActive || this.messages.state(id).runId)) this.messages.finish(id, !completed, false);
     if (newQuestion) this.notifyPush(task, { kind: "input", question: snapshot.question! });
     if (newApproval) this.notifyPush(task, { kind: "approval" });
-    if (snapshot.status === "idle" && completed) this.messages.pump(id);
+    if (snapshot.status === "idle" && (completed || !wasActive)) this.messages.pump(id);
     if (wasActive && snapshot.status === "idle" && completed && !this.messages.state(id).runId) this.notifyPush(task, { kind: "finished" });
     if (snapshot.status === "idle") { this.sharedTerminal.delete(id); this.sharedTurns.delete(id); }
   }
@@ -1453,13 +1487,16 @@ export class TaskService implements PrStatusSink {
     if (!AGENT_KINDS.includes(req?.agent)) throw badRequest("Unknown task agent");
     const images = sanitizeImages(req.images);
     if (!homeId && !req.prompt.trim() && !images?.length && !req.skills?.length) throw badRequest("prompt is required");
-    const taskId = homeId ?? requestedId ?? this.ids.next(this.pinkySource ? "p" : "t");
+    const taskId = homeId ?? requestedId ?? this.ids.next(this.pinkySource ? "p_" : "t");
     const repo = req.origin === "pinky"
       ? { id: PINKY_WORKSPACE_ID, path: this.nativeSession.pinkyWorkspace(taskId), name: "Pinky", vcs: "none" as const, defaultBaseRef: "", createdAt: 0 }
       : this.spaces.findRepo(req.repoId);
     if (!repo) throw badRequest(`no such repo: ${req.repoId}`);
 
-    const account = taskAccount(this.listAccounts(), req.agent, repo.id, req.accountId);
+    const accounts = this.listAccounts();
+    const plan = this.retainedTurns?.planCreation({ agent: req.agent, accounts: accounts.accounts,
+      selected: req.accountId, defaultAccount: accounts.defaults[repo.id]?.[req.agent], isolate: req.isolate, vcs: repo.vcs });
+    const account = this.retainedTurns ? plan?.account : taskAccount(accounts, req.agent, repo.id, req.accountId);
     if (!account) throw badRequest("Choose an available account for this task.");
     const home = this.accountProfiles?.directory(account.id) ?? this.nativeSession.home(req.agent);
     const now = Date.now();
@@ -1469,7 +1506,7 @@ export class TaskService implements PrStatusSink {
     // vcs "none") the task runs in place: the registered directory is its stable
     // cwd and there is no branch.
     const wt =
-      req.isolate && repo.vcs !== "none" ? this.worktrees.create(repo, taskId, Boolean(requestedId)) : undefined;
+      (plan?.isolate ?? (req.isolate && repo.vcs !== "none")) ? this.worktrees.create(repo, taskId, Boolean(requestedId)) : undefined;
     const skills = req.skills?.map(skill => {
       const path = wt && skill.path?.startsWith(repo.path + "/") ? wt.path + skill.path.slice(repo.path.length) : skill.path;
       return { ...skill, path, id: this.ids.digest(JSON.stringify([req.agent, home, skill.name, path])) };
@@ -1535,13 +1572,17 @@ export class TaskService implements PrStatusSink {
   steer(id: string, text: string, rawImages?: unknown, model?: string, effort?: string, permission?: string): SteerResponse {
     if (!this.supervisor.has(id)) this.assertTaskAdmission();
     const task = this.getTask(id);
-    this.assertSessionOwnership(task);
-    if (task.sessionControl?.owner === "shared") throw conflict("Use the message composer to send input to a shared session.");
-    if (this.messages.state(id).compaction?.status === "running") throw conflict("Wait for context compaction to finish.");
+    const steering = this.nativeAction(task, "steer");
+    if (!steering) {
+      this.assertSessionOwnership(task);
+      if (task.sessionControl?.owner === "shared") throw conflict("Use the message composer to send input to a shared session.");
+      if (this.messages.state(id).compaction?.status === "running") throw conflict("Wait for context compaction to finish.");
+    }
     if (!text) throw badRequest("text is required");
     const images = sanitizeImages(rawImages);
     const nImages = images?.length ?? 0;
-    const attachments = this.supervisor.has(id) || ["idle", "failed"].includes(task.status)
+    const accepts = steering ? steering !== "noop" : this.supervisor.has(id) || ["idle", "failed"].includes(task.status);
+    const attachments = accepts
       ? this.attachments.save(id, images) : undefined;
     // Persist any model/effort/permission override up front — every turn reads it off the task.
     const settingsChanged = this.applySettings(task, model, effort, permission);
@@ -1575,8 +1616,8 @@ export class TaskService implements PrStatusSink {
       this.emitSynthetic(task, { subtype: "steer", injected: false, queued: true, text, attachments, images: nImages || undefined });
       return { injected: false, queued: true };
     }
-    // No active turn: run the steer as an immediate follow-up if resumable.
-    if (task.status === "idle" || task.status === "failed") {
+    // A steer can resume an idle turn.
+    if (steering ? steering === "followup" : task.status === "idle" || task.status === "failed") {
       this.emitSynthetic(task, { subtype: "steer", injected: false, queued: false, text, attachments, images: nImages || undefined, note: "ran as follow-up" });
       void this.execution.run(task, text, task.sessionId, images);
       return { injected: false, queued: false };
@@ -1587,24 +1628,40 @@ export class TaskService implements PrStatusSink {
 
   approve(id: string, decision: string, scope?: string, requestId?: string | null): TaskState | Promise<TaskState> {
     const task = this.getTask(id);
-    this.assertSessionOwnership(task);
-    if (requestId !== undefined && (task.status !== "awaiting_approval" || (task.pendingApproval?.requestId ?? null) !== requestId)) {
+    const approval = this.nativeAction(task, "approve", requestId);
+    if (!approval) this.assertSessionOwnership(task);
+    if (!approval && requestId !== undefined && (task.status !== "awaiting_approval" || (task.pendingApproval?.requestId ?? null) !== requestId)) {
       throw conflict("This approval request is no longer pending.");
     }
-    if (task.sessionControl?.owner === "shared") return this.approveShared(task, decision);
+    if (approval === "shared" || !approval && task.sessionControl?.owner === "shared") return this.approveShared(task, decision);
     const pending = task.pendingApproval;
     const handle = this.supervisor.get(id);
-    // New provider permission prompts carry a durable request and must be
-    // delivered to the live adapter before the task can resume. Keep the old
-    // event-only approval path usable for historical tasks that predate that
-    // request payload.
-    if (pending && !handle?.approve(decision, scope, pending.requestId)) {
-      throw conflict("Approval delivery could not be confirmed. The request has been kept; check the conversation before trying again.");
+    const unavailable = () => conflict("Approval delivery could not be confirmed. Check the conversation before trying again.");
+    if (pending && this.retainedTurns && handle?.confirmApproval && (decision === "approve" || decision === "deny")) {
+      return handle.confirmApproval(decision, pending.requestId, scope).then(delivered => {
+        if (!delivered) throw unavailable();
+        // A release-matched host journals the approval before its receipt.
+        // A retained older host may only acknowledge the command.
+        if (this.shuttingDown || task.pendingApproval?.requestId !== pending.requestId) return task;
+        return this.recordApproval(task, decision, scope);
+      });
     }
+    if (pending && !handle?.approve(decision, scope, pending.requestId)) throw unavailable();
+    return this.recordApproval(task, decision, scope);
+  }
+
+  private recordApproval(task: TaskState, decision: string, scope?: string) {
+    const id = task.taskId, pending = task.pendingApproval;
     const now = Date.now();
+    const body = pending ? JSON.stringify({ request: pending, scope }) : scope ? JSON.stringify({ scope }) : null;
+    if (this.retainedTurns) {
+      this.inputReceipt(task, { action: "approve", requestId: pending?.requestId, body, decision, now },
+        { subtype: "approval", decision, scope, request: pending });
+      return task;
+    }
     const status = task.status === "awaiting_approval" ? "running" : task.status;
     this.commitTask(task, { pendingApproval: undefined, status, updatedAt: now }, () => {
-      this.metadata.insertApproval(id, null, pending ? JSON.stringify({ request: pending, scope }) : scope ? JSON.stringify({ scope }) : null, decision, now);
+      this.metadata.insertApproval(id, null, body, decision, now);
       if (pending) this.metadata.setTaskPendingApproval(id, undefined, now);
       this.metadata.setTaskStatus(id, status, task.interrupted, now);
     }, { subtype: "approval", decision, scope, request: pending });
@@ -1617,12 +1674,13 @@ export class TaskService implements PrStatusSink {
   // resume `running`. 409 if the task isn't actually paused on a question.
   async answer(id: string, req: AnswerRequest): Promise<TaskState> {
     const task = this.getTask(id);
-    this.assertSessionOwnership(task);
-    if (task.status !== "awaiting_input") throw conflict(`task is not awaiting input (${task.status})`);
+    const answer = this.nativeAction(task, "answer", req?.requestId);
+    if (!answer) this.assertSessionOwnership(task);
+    if (!answer && task.status !== "awaiting_input") throw conflict(`task is not awaiting input (${task.status})`);
     if (!req?.requestId) throw badRequest("requestId is required");
     const handle = this.supervisor.get(id);
-    if (task.pendingInput?.requestId !== req.requestId) throw conflict("no matching pending question to answer");
-    if (task.sessionControl?.owner === "shared") {
+    if (!answer && task.pendingInput?.requestId !== req.requestId) throw conflict("no matching pending question to answer");
+    if (answer === "shared" || !answer && task.sessionControl?.owner === "shared") {
       if (!await this.sharedConnections.get(id)?.answer(req)) throw conflict("Answer delivery could not be confirmed. The question has been kept.");
       await this.refreshShared(task);
       return task;
@@ -1636,9 +1694,25 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
+  private inputReceipt(task: TaskState, receipt: import("../ports/outbound/retained-turns.js").InputReceipt, event?: object) {
+    if (event) this.db.prepareConversation(task.taskId);
+    const { status, rows } = this.retainedTurns!.transaction(() => {
+      const status = this.retainedTurns!.settleInput(task.taskId, receipt);
+      return { status, rows: status && event ? this.syntheticRows(task, event) : [] };
+    });
+    if (!status) return false;
+    if (receipt.action === "approve") task.pendingApproval = undefined;
+    else task.pendingInput = undefined;
+    Object.assign(task, { status, updatedAt: receipt.now });
+    if (rows.length) this.refreshContextUsage(task);
+    this.broadcastTask(task.taskId);
+    for (const row of rows) this.hub.emitEvent(row);
+    return true;
+  }
   private resolveInput(task: TaskState, requestId: string, response?: object): boolean {
     if (task.pendingInput?.requestId !== requestId) return false;
     const now = Date.now();
+    if (this.retainedTurns) return this.inputReceipt(task, { action: "answer", requestId, now }, response);
     const status = task.status === "awaiting_input" ? "running" : task.status;
     this.commitTask(task, { pendingInput: undefined, status, updatedAt: now }, () => {
       this.metadata.setTaskPendingInput(task.taskId, undefined, now);
@@ -1884,7 +1958,7 @@ export class TaskService implements PrStatusSink {
     const stopped = this.stopping.delete(task.taskId);
     // The turn is over — no question can be pending anymore (e.g. Stop while
     // awaiting_input, or the CLI declined). Clear it so the UI drops the answer form.
-    if (task.pendingInput || task.pendingApproval) {
+    if ((!this.retainedTurns || stopped || task.status === "cancelled") && (task.pendingInput || task.pendingApproval)) {
       const now = Date.now();
       this.metadata.transaction(() => {
         this.metadata.setTaskPendingInput(task.taskId, undefined, now);
@@ -1923,8 +1997,11 @@ export class TaskService implements PrStatusSink {
     const outcomeKind = failed ? "failed" : background?.answered ? "finished" : "unconfirmed";
     const outcome = background && pinkyText[this.pinkyLanguage() ?? "en"][outcomeKind];
     const commit = () => {
-      this.metadata.setTaskStatus(task.taskId, status, task.interrupted, now);
-      this.messages.finish(task.taskId, failed, false, evidence.failureMessage, false);
+      if (this.retainedTurns) this.retainedTurns.finishTurn(task.taskId, failed, now, evidence.failureMessage);
+      else {
+        this.metadata.setTaskStatus(task.taskId, status, task.interrupted, now);
+        this.messages.finish(task.taskId, failed, false, evidence.failureMessage, false);
+      }
       if (background && outcome && (failed || !background.answered)) return this.db.appendAgentEvents(task.taskId, [{
         taskId: task.taskId, agent: task.agent, kind: "assistant_text", ts: now,
         payload: { text: outcome, phase: "final", messageId: "pinky-note:outcome:" + state.runId, replyTo: background.replyTo },
@@ -1935,7 +2012,7 @@ export class TaskService implements PrStatusSink {
       }]) : [];
     };
     const rows = this.retainedTurns ? this.retainedTurns.transaction(commit) : this.db.transaction(commit);
-    Object.assign(task, { status, updatedAt: now });
+    Object.assign(task, { status, updatedAt: now, pendingApproval: undefined, pendingInput: undefined });
     if (rows.length) this.refreshContextUsage(task);
     this.broadcastTask(task.taskId);
     for (const row of rows) this.hub.emitEvent(row);

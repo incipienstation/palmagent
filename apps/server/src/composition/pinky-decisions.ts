@@ -1,7 +1,8 @@
 import { isClosedTaskStatus, type PinkyAction, type PinkyChoice, type PinkyPrompt } from "@palmagent/shared";
 import { ApplicationError } from "../kernel/errors.js";
 import type { RawEvent, RunHandle } from "../modules/agents/api.js";
-import type { PinkyJobs, Job } from "../modules/pinky/adapters/outbound/sqlite-jobs.js";
+import type { Jobs } from "../modules/pinky/adapters/outbound/native-pinky.js";
+import type { Job } from "../modules/pinky/adapters/outbound/sqlite-jobs.js";
 import type { TaskService } from "../modules/tasks/application/use-cases/task-service.js";
 
 function caption(prompt: PinkyPrompt, ko: boolean) {
@@ -13,7 +14,7 @@ function caption(prompt: PinkyPrompt, ko: boolean) {
 }
 
 const conflict = () => new ApplicationError("conflict", "This request is no longer available. Check Pinky activity.");
-export function pinkyDecisions(jobs: PinkyJobs, active: Map<string, RunHandle>, owner: (room: string) => TaskService) {
+export function pinkyDecisions(jobs: Jobs, active: Map<string, RunHandle>, owner: (room: string) => TaskService) {
   const sending = new Set<string>();
 
   function observe(job: Job, event: RawEvent, seq: number) {
@@ -51,11 +52,9 @@ export function pinkyDecisions(jobs: PinkyJobs, active: Map<string, RunHandle>, 
     const service = roomService(room);
     if (service.updating) throw conflict();
     if (action.type === "policy") return jobs.setReview(room, action.review);
-    const controlling = action.type === "guide" || action.type === "stop";
-    const job = jobs.pending().find(j => j.room === room && j.id === (controlling ? action.id : action.id.split(":")[0]));
-    if (!job || job.state === "report" || sending.has(job.id)) throw conflict();
+    const job = jobs.target(room, action);
+    if (!job || sending.has(job.id)) throw conflict();
     const handle = active.get(job.id);
-    const pending = jobs.prompts(job.id);
     const ko = service.pinkyLanguage() === "ko";
     sending.add(job.id);
     try {
@@ -65,13 +64,13 @@ export function pinkyDecisions(jobs: PinkyJobs, active: Map<string, RunHandle>, 
         return;
       }
       if (action.type === "guide") {
-        if (!handle?.send || pending.length) throw conflict();
+        if (!handle?.send) throw conflict();
         const receipt = await handle.send(action.text, undefined, action.messageId);
         if (receipt !== "delivered") throw conflict();
-        service.recordPinkyResponse(room, job.id + ":" + action.messageId, action.text, job.input.brain.requestKey);
+        service.recordPinkyResponse(room, job.id + ":" + action.messageId, action.text, job.requestKey);
         return;
       }
-      const match = pending.find(d => d.prompt.id === action.id);
+      const match = job.match;
       if (!match) throw conflict();
       const { prompt, request } = match;
       let text: string;
@@ -86,14 +85,8 @@ export function pinkyDecisions(jobs: PinkyJobs, active: Map<string, RunHandle>, 
           : { kind: "permission", allow: action.allow, turn: prompt.tool === "permissions" };
         text = action.allow ? (ko ? "허용했어요." : "Approved.") : (ko ? "거부했어요." : "Declined.");
       } else if (action.type === "answer" && prompt.kind === "question" && handle) {
-        // The caller supplies the choices. Question identities come from the retained request.
-        if (action.answers.length > prompt.questions.length) throw conflict();
-        const answers = action.answers.map((answer, i) => {
-          const q = prompt.questions[i];
-          if (!q || !q.multiSelect && answer.selected.length > 1 ||
-            answer.selected.some(label => !q.options.some(option => option.label === label))) throw conflict();
-          return { ...answer, question: q.question, questionId: q.id };
-        });
+        const answers = job.answers;
+        if (!answers) throw conflict();
         text = answers.flatMap(a => [...a.selected, a.notes?.trim()]).filter(Boolean).join("\n");
         if (!answers.length) text = ko ? "질문을 건너뛰었어요." : "Skipped the question.";
         if (!text || !await handle.answer({ requestId: request, answers })) throw conflict();

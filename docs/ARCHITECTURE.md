@@ -4,6 +4,11 @@ Palmagent organizes backend code by feature and uses ports and adapters at exter
 technology boundaries. Feature modules are code ownership boundaries, not separate
 packages or deployment units. Their internal structure follows the same rules.
 
+The [installed ownership inventory](RUST-MIGRATION.md#current-ownership) and
+[runtime contracts](decisions/0025-runtime-boundaries.md) apply across languages.
+A TypeScript feature can expose an HTTP adapter while the Go owner makes the
+admission decision and commits its result.
+
 ## Layout and ownership
 
 ```text
@@ -127,13 +132,14 @@ the clock supplied by composition.
 
 The daemon's historical `web` host now retains the API and Task owner. `server.js` holds a
 process-lifetime lock before opening the database, owns local control, and launches `view.js` for PWA files only.
-The Go owner binds the public HTTP listener and the update handoff socket. It forwards feature
-requests and WebSocket upgrades over `routes.sock`. Its private `api.sock` is a separate control
-listener. The Go gateway combines route snapshots with committed transcript notifications.
-The independent application starts a second instance of the verified Go binary for routine
-deadlines and host notifications. That process has a read-only database connection. The private view socket is never an API route;
-static requests are streamed through the owner. View restart or recovery cannot instantiate a
-second TaskService or stop admission. The child's IPC lease ends it when the owner exits.
+The Go owner binds the public HTTP listener and update handoff socket.
+[Selected reads](decisions/0026-go-snapshot-reads.md) authorize and read the same
+snapshot. Other feature requests and WebSocket upgrades go over `routes.sock`.
+The private `api.sock` listener remains separate. The Go gateway joins the initial
+route snapshot to committed transcript notifications. Static requests reach
+the private view socket. A view restart cannot instantiate another TaskService
+or stop admission. The child exits when its IPC lease ends.
+
 During compatible full updates a temporary gateway can accept authenticated, idempotent Task
 submissions into a separate SQLite inbox while the owner and view restart. The gateway has
 read-only access to login sessions. Only the locked Task owner drains commands through existing
@@ -152,16 +158,27 @@ for the original measurements.
 
 ## Native application modules
 
-`apps/palmagent-runtime` follows the same dependency direction. Its initial routines module
-uses `domain.rs` for pure policy and `application.rs` for use cases and outbound traits;
-Axum HTTP, SQLite and retained-host adapters live under `adapters/inbound` and
-`adapters/outbound`. The [Go scheduler](decisions/0023-go-routine-scheduler.md) handles
-local calendar conversion through the transport in `platform/scheduler.rs`.
-`composition.rs` serializes admissions and coordinates bounded adapter workers.
-`main.rs` owns startup and shutdown. Shared private
-filesystem and process transport live in `platform.rs`. Native aggregate telemetry is shared
-by the daemon and application through `packages/native-telemetry`; application adapters use
-`platform/telemetry.rs`. Core routine policy does not import the collector or host timing APIs.
+The installed Go binary lives under `apps/task-watch/cmd/palmagent-api`.
+Its private packages separate the Task writer and gateway (`owner`), execution
+journal and process monitor (`execution`), Brain and job stores (`pinky`) and
+routine policy and persistence (`schedule`). Shared change notifications and
+command framing live in `change` and `wire`. The separate diagnostic command
+at the module root uses the gRPC event contract.
+
+The API coordinator passes its lock to the project owner. A second owner uses
+a separate lock for Pinky threads. The project owner connects to the execution
+journal before recovery. Each retained provider host uses its own release's
+journal peer. Never couple provider lifetime to a web connection.
+
+`apps/palmagent-runtime` supervises the [retained Go scheduler](decisions/0027-go-routine-policy.md)
+through `platform/scheduler.rs`. The child verifies the shared application lease
+and owns routine mutations. Rust `composition.rs` serializes command handoff
+and dispatches the admitted host jobs. The routines module provides the HTTP
+adapter, command and job contracts, worktree operations and retained-host
+adapters. `main.rs` owns startup and shutdown. Shared filesystem and process
+transport live in `platform.rs`. The daemon and application share
+`packages/native-telemetry`. The application records scheduler write timings
+against the consent epoch in which it issued the command.
 
 Retained script invocations use the same binary in `routine-host` mode. The
 `application/retained.rs` use case owns one-shot admission and completion persistence policy;
@@ -173,7 +190,7 @@ their Node host. The Node entrypoint remains packaged for older daemon compatibi
 
 `pnpm architecture:check` also runs the Rust syntax-tree boundary check, including imports,
 qualified paths, unknown source placement and cycles. Real-process server contracts check
-the Rust wire projection against the TypeScript contracts. The
+native wire projections against the TypeScript contracts. The
 [calendar vectors](../apps/task-watch/internal/schedule/calendar_test.go) exercise the Go
 scheduler. The TypeScript API bootstrap owns product database migrations.
 
@@ -197,49 +214,42 @@ expansion: review generated code, macro implementations and newly introduced tec
 dependencies explicitly. Existing native routine JSON projections remain a
 compatibility boundary, not permission to introduce HTTP or database handles into core APIs.
 
-Follow the [Rust migration gates](RUST-MIGRATION.md) for each ownership transfer.
+Follow the [native migration gates](RUST-MIGRATION.md) for each ownership transfer.
 
-The native Tasks module owns usage aggregation on daemon-backed installations. Its domain
-folds normalized observations; its application owns the read port and revision cache; its
-SQLite adapter decodes provider payloads and streams a single committed snapshot over a
-read-only connection. The inbound adapter bounds admitted work before dispatching it to
-blocking workers. Authentication and the public `/api/usage` route remain in TypeScript,
-which selects the native reader during composition and awaits it through an outbound port.
-Source and legacy configurations retain their local reader. These read adapters have no write authority.
+### Read ownership
 
-Historical activity expansion follows the same composition-selected read boundary. Its application
-contract describes an ordered tool-event snapshot and inclusive range; the SQLite adapter reads
-cursor and rows in one transaction on a separate read-only connection. The inbound adapter retains
-opaque provider JSON while constructing the shared activity response. Bounded blocking workers
-perform reads and serialization outside the async executor. TypeScript retains authentication,
-task validation, JSON wire semantics and the public history-detail route; event writes remain
-with the existing owner.
+The [Go gateway](RUST-MIGRATION.md#read-routing) serves authenticated
+project Task lists and details, projected transcript pages and changes,
+operation summaries, activity details, usage and Routine reads. It checks
+session validity and scope in the snapshot that supplies the response.
+A Task view includes only public queue fields. Event rows, projection
+updates and the raw cursor commit together on the Task writer.
 
-Transcript page and incremental-change reads use a separate application port. The Task owner first
-refreshes the durable display projection through its existing persistence port, then invokes the
-composition-selected native reader. The Go reader applies page/byte limits and continuation policy on the default path.
-The optional Rust reader follows the same rules for snapshot isolation, canonical wire
-byte accounting, and serialization. TypeScript handles projection schema upgrades and dirty-event repair.
-Incompatible stored projection versions fail closed.
+The feature listener handles session refresh, projection repair, expanded
+operation details, file content and requests outside the direct contract.
+Its adapters use the private Go reader and the shared display serializer.
+Source and legacy installations can select the local TypeScript readers.
 
-The same native transcript port serves operation-list reads. Its SQLite adapter decodes only
-operation summaries from the versioned parent projection and removes internal member references;
-the domain orders and pages those summaries. The application distinguishes a missing parent from
-an unavailable read, and HTTP adapters preserve the public 404/503 mapping. The API refreshes dirty
-projections before invoking the reader. For expanded details and content, it uses the Task record reader and shared display serializer.
+Both Go and Rust readers enforce page limits, continuation keys, revision
+order, and the distinction between missing and unavailable data. Activity
+reads preserve the full inclusive range and opaque provider payloads.
+Operation summaries omit internal members. The optional Rust Tasks module
+uses bounded blocking workers, a read-only snapshot and a revision cache
+for usage. The default gateway has no dependency on that listener.
 
 The opt-in direct-read experiment adds a Rust auth read use case with a read-only session adapter.
-Its public HTTP middleware checks the same expiry and revocation state as the Node login owner.
+Its public HTTP middleware checks the same expiry and revocation state as the Go gateway and coordinator.
 The Tasks public adapter validates existing request contracts, checks task existence through a
 read port, and uses the existing native readers without a Node callback. Composition owns the
 separate loopback listener and its private configuration endpoint. The public listener never
 mounts private application control routes. A strict projection repository rejects dirty snapshots;
 Node repairs retained dirtiness before enabling it. The Tasks worker commits subsequent event
-batches and projection changes in one transaction. The ingress sends all unselected routes directly to Node,
-preserving the comparison boundary. See [direct-read experiment](performance/direct-task-reads/README.md).
+batches and projection changes in one transaction. The ingress sends unselected routes to the Go gateway. See [direct-read experiment](performance/direct-task-reads/README.md).
 
 ## Pinky Brain
 
+The [Pinky thread owner](RUST-MIGRATION.md#pinky) enforces durable choices and
+owns the worker queue, memory and conversation receipts on daemon installations.
 The [Pinky decision contract](decisions/0011-pinky-brain.md) runs in the
 execution host for every Pinky chat turn. The server drains accepted jobs, reattaches by
 execution ID across compatible updates, and delivers results to the originating room.

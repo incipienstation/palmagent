@@ -8,6 +8,7 @@ import { processIdentity } from "../../../../platform/process/identity.js";
 import { ExecutionStartSchema, ExecutionIdSchema, ExecutionCommandSchema, EXECUTION_PROTOCOL, type ExecutionStart, type ExecutionCommand, type ExecutionCommandResult } from "@palmagent/shared/executions";
 import type { RawEvent } from "../../domain/execution.js";
 import { prepareFiles, releaseFiles, restoreFiles, sweepFiles } from "./execution-files.js";
+import { NativeCommandChannel } from "../../../../platform/ipc/native-command-channel.js";
 import { notifyExecutionCommands } from "./execution-wake.js";
 
 export interface ExecutionRecord {
@@ -53,7 +54,40 @@ export class ExecutionStore {
     `);
     if (version === 0) this.db.pragma(`user_version = ${EXECUTION_PROTOCOL}`);
   }
-  close() { this.db.close(); }
+  private channel?: { request(body: object): unknown; close?(): Promise<void> };
+  get native() { return !!this.channel; }
+  // Bootstrap and restore file-backed inputs in the adapter. The Go peer
+  // owns journal transitions once attached, including command receipts.
+  attachJournal(binary: string, wake: () => void, failed: () => void, host: string) {
+    this.connect(() => new NativeCommandChannel(binary, ["execution-journal", this.directory, host], wake, failed));
+  }
+  connect(open: () => { request(body: object): unknown }) {
+    if (this.channel) throw new Error("Execution journal already attached");
+    this.channel = open();
+    if (this.request({ op: "hello" }) !== EXECUTION_PROTOCOL) throw new Error("Incompatible execution journal");
+  }
+  private request<T>(message: object): T {
+    const reply = this.channel!.request(message) as { ok: boolean; value: T; code?: string; error?: string };
+    if (!reply.ok) throw Object.assign(new Error(reply.error ?? "Execution journal request failed"), { code: reply.code });
+    return reply.value;
+  }
+  assistant(pinky: object) { return this.request({ op: "assistant", pinky }); }
+  page(id: string, after: number, receipts: string[]) {
+    const page = this.request<{ state: ExecutionRecord["state"]; lastSeq: number;
+      rows: { seq: number; body: string }[]; receipts: Record<string, ExecutionCommandResult> }>({ op: "page", id, after, receipts });
+    if (page.state === "lost") releaseFiles(this.directory, id);
+    return page;
+  }
+  provider(record: ExecutionRecord, expected: string | undefined, events: RawEvent[]) {
+    const session = events[0].sessionId;
+    return this.request<boolean>({ op: "provider", id: record.id, taskId: record.taskId, session, expected,
+      ownerKey: session && !expected ? this.ownerKey(record.args, session) : undefined,
+      events: events.map(event => JSON.stringify(event)) });
+  }
+  publish(id: string, events: RawEvent[]) {
+    return this.request<number>({ op: "events", id, events: events.map(event => JSON.stringify(event)) });
+  }
+  close() { void this.channel?.close?.(); this.db.close(); }
   sweepFiles() {
     const lookup = this.db.prepare("SELECT state FROM executions WHERE id=?").pluck();
     sweepFiles(this.directory, id => lookup.get(id) as string | undefined);
@@ -65,6 +99,7 @@ export class ExecutionStore {
     return join(this.directory, createHash("sha256").update(taskId).digest("hex") + ".control");
   }
   private writeControl(taskId: string, body: string): boolean {
+    if (this.native) return this.request<boolean>({ op: "saveControl", taskId, body });
     const timeout = this.db.pragma("busy_timeout", { simple: true }) as number;
     try {
       this.db.pragma("busy_timeout = 0");
@@ -86,6 +121,7 @@ export class ExecutionStore {
     writePrivateFileAtomic(this.pendingPath(taskId), body);
     this.pendingControls.set(taskId, body);
   }
+  get controlsPending() { return this.pendingControls.size > 0; }
   flushControls() {
     for (const [taskId, body] of this.pendingControls) {
       if (!this.writeControl(taskId, body)) return;
@@ -106,6 +142,10 @@ export class ExecutionStore {
       return JSON.parse(body);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    if (this.native) {
+      const body = this.request<string | null>({ op: "loadControl", taskId });
+      return body ? JSON.parse(body) : undefined;
     }
     const row = this.db.prepare("SELECT body FROM control_state WHERE taskId=?").get(taskId) as { body: string } | undefined;
     return row ? JSON.parse(row.body) : undefined;
@@ -166,6 +206,10 @@ export class ExecutionStore {
     const liveTask = this.db.prepare("SELECT id FROM executions WHERE taskId=? AND state IN ('queued','starting','running')").pluck();
     const published = compact && !liveTask.get(args.taskId) && !this.db.prepare("SELECT 1 FROM executions WHERE id=?").get(id);
     if (published) files.publish(this.directory, id);
+    const ownerKey = this.ownerKey(args, args.resumeId ?? id);
+    if (this.native) return this.get(this.request<string>({ op: "reserve", id, explicit: executionId !== undefined, taskId: args.taskId,
+      messageId: args.messageId, release, node, body, compact, published: !!published, skills: JSON.stringify(selected),
+      ephemeral, ownerKey, now: Date.now() }));
     const reserved = this.db.transaction(() => {
       const live = liveTask.get(args.taskId) as string | undefined;
       if (live) {
@@ -176,7 +220,6 @@ export class ExecutionStore {
       }
 
       if (compact && !published) throw new Error("Execution changed during file reservation");
-      const ownerKey = createHash("sha256").update(JSON.stringify([args.agent, args.providerHome ?? "", args.resumeId ?? id])).digest("hex");
       this.db.prepare("INSERT INTO executions(id,taskId,protocol,release,node,args,state,ownerKey,createdAt) VALUES (?,?,?,?,?,?,'queued',?,?)")
         .run(id, args.taskId, EXECUTION_PROTOCOL, release, node, compact ?? body, ownerKey, Date.now());
       if (compact) {
@@ -194,6 +237,7 @@ export class ExecutionStore {
   }
   setCapacity(capacity: number) {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new Error("Invalid execution capacity");
+    if (this.native) return this.request<void>({ op: "capacity", limit: capacity });
     if (this.db.prepare("SELECT 1 FROM admission_settings WHERE id=1 AND capacity=?").get(capacity)) return;
     this.db.prepare("INSERT INTO admission_settings VALUES (1,?) ON CONFLICT(id) DO UPDATE SET capacity=excluded.capacity").run(capacity);
   }
@@ -201,6 +245,7 @@ export class ExecutionStore {
     return this.admitQueued(limit).map(({ id }) => this.get(id));
   }
   admitQueued(limit: number) {
+    if (this.native) return this.request<string[]>({ op: "admit", limit }).map(id => ({ id }));
     // Reconciliation is frequent; an empty queue must not contend with output writes.
     if (!this.db.prepare("SELECT 1 FROM executions WHERE state='queued' LIMIT 1").get()) return [];
     return this.db.transaction(() => {
@@ -212,15 +257,19 @@ export class ExecutionStore {
       return rows;
     }).immediate();
   }
+  ownerKey(args: ExecutionStart, sessionId: string) {
+    return createHash("sha256").update(JSON.stringify([args.agent, args.providerHome ?? "", sessionId])).digest("hex");
+  }
   bindSession(id: string, sessionId: string): void {
     const row = this.get(id, false);
-    const ownerKey = createHash("sha256").update(JSON.stringify([row.args.agent, row.args.providerHome ?? "", sessionId])).digest("hex");
+    const ownerKey = this.ownerKey(row.args, sessionId);
     this.db.prepare("UPDATE executions SET ownerKey=? WHERE id=? AND state='running'").run(ownerKey, id);
   }
   claim(id: string, input = this.get(id).args): boolean {
     const identity = processIdentity(process.pid);
     if (!identity) throw new Error("Cannot establish execution host identity");
     const compact = input.images?.length || input.prompt.length > 64 * 1024 ? descriptor(input) : undefined;
+    if (this.native) return this.request<boolean>({ op: "claim", id, pid: process.pid, identity, compact });
     return this.db.transaction(() => {
       if (compact) {
         // Older reservations and inline media still have the full v1 input.
@@ -243,6 +292,7 @@ export class ExecutionStore {
     }).immediate();
   }
   recordPinkyBackground(taskId: string, runId: string, message: string) {
+    if (this.native) return this.request<{ recorded: true }>({ op: "background", taskId, id: runId, body: message });
     return this.db.transaction(() => {
       const run = this.get(runId, false);
       if (run.taskId !== taskId || run.args.pinkyTool?.runId !== runId || run.state !== "running")
@@ -254,6 +304,7 @@ export class ExecutionStore {
     }).immediate();
   }
   append(id: string, event: RawEvent): number {
+    if (this.native && !this.db.inTransaction) return this.publish(id, [event]);
     const body = JSON.stringify(event);
     return this.db.transaction(() => {
       const seq = this.db.prepare("UPDATE executions SET lastSeq=lastSeq+1 WHERE id=? RETURNING lastSeq").pluck().get(id) as number | undefined;
@@ -271,7 +322,7 @@ export class ExecutionStore {
       .map(({ seq, body }) => ({ seq, event: JSON.parse(body) as RawEvent }));
   }
   cancelBeforeStart(id: string): boolean {
-    const cancelled = this.db.transaction(() => {
+    const cancelled = this.native ? this.request<boolean>({ op: "cancel", id }) : this.db.transaction(() => {
       const row = this.progress(id);
       if (!["queued", "starting"].includes(row.state) || row.pid !== null) return false;
       this.append(id, { taskId: row.taskId, kind: "status", payload: { subtype: "process_exit", code: -1 } });
@@ -282,7 +333,8 @@ export class ExecutionStore {
     return cancelled;
   }
   finish(id: string, lost = false) {
-    this.db.transaction(() => {
+    if (this.native) this.request({ op: "finish", id, lost });
+    else this.db.transaction(() => {
       this.db.prepare("UPDATE executions SET state=?,question=NULL WHERE id=?").run(lost ? "lost" : "finished", id);
       this.db.prepare("UPDATE commands SET result='unknown' WHERE execution=? AND result='accepted'").run(id);
     }).immediate();
@@ -298,7 +350,8 @@ export class ExecutionStore {
       if (this.progress(execution).state !== "running") return "rejected";
       files.publish(this.directory, execution);
     }
-    const result = this.db.transaction(() => {
+    const result = this.native ? this.request<ExecutionCommandResult>({ op: "enqueue", id: execution, commandId: id, body })
+      : this.db.transaction(() => {
       const prior = this.command(execution, id);
       if (prior) {
         if (files && "images" in prior.body) prior.body.images = prepareFiles(prior.body.images).stored;
@@ -346,6 +399,7 @@ export class ExecutionStore {
     return { ...row, body };
   }
   pending(id: string): CommandRecord[] {
+    if (this.native) return this.request<string[]>({ op: "pending", id }).map(key => this.command(id, key)!);
     // Read first, then recheck under the write lock before claiming. The first
     // read is only a hint and must never authorize delivery on its own.
     if (!this.db.prepare("SELECT 1 FROM commands WHERE execution=? AND result='accepted' AND claimed=0 LIMIT 1").get(id)) return [];
@@ -356,6 +410,7 @@ export class ExecutionStore {
     }).immediate();
   }
   settle(execution: string, id: string, result: ExecutionCommandResult) {
+    if (this.native) { this.request({ op: "settle", id: execution, commandId: id, result }); return; }
     this.db.transaction(() => {
       const command = this.command(execution, id);
       if (!command || command.result !== "accepted") return;

@@ -114,7 +114,7 @@ retry deduplication and is never exported into metrics.
 | `read.queue.usage/transcript/changes/steps/details` | Direct Rust read-pool admission through acquisition of a worker | Records successful acquisition, immediate rejection, timeout, failure or cancellation; excludes auth/task lookup and worker execution |
 | `event.deliver` | Event callback enqueue through completion of its SSE write | Server queue/write latency, not browser render time; concurrency is queued frames |
 | `storage.queue` | Execution persistence submission to the serial write attempt | Local queue delay; one serial writer |
-| `storage.write` | Each execution SQLite write attempt | Successful and failed attempts remain separate; retry wait is not write execution time |
+| `storage.write` | Each execution adapter write attempt, including any journal round trip | Successful and failed attempts remain separate; retry wait is not write execution time |
 | `execution.start` | Synchronous provider runner start call | Host dispatch cost, not model time or provider readiness |
 | `terminal.start` | Terminal host initialization through shell readiness | Excludes time before this host begins initialization |
 | `daemon.*` | Native request dispatch through completion, including lifecycle waits | Native daemon work; status/telemetry polling excluded |
@@ -224,26 +224,25 @@ capacity panels before interpreting a change in observed sample volume as a prod
 
 ### Script-runtime migration boundary
 
-Script scheduling, persistence, and retained invocation hosts use Rust while retaining the public Node
-HTTP adapter. Older retained releases can still use Node invocation hosts. Existing HTTP metrics remain end-to-end web
-measurements and retain their Node label. The application service exports its own CPU, resident memory, command, queue, polling and
-SQLite write observations as `service.name=palmagent.application`, `runtime.implementation=rust`.
-The web transports these bounded snapshots using the existing consent and upload controls.
-It polls a dedicated private `/telemetry` endpoint every 15 seconds; ordinary application
-health checks do not serialize histograms. Consent and resource sampling run independently
-of the serialized routine owner.
-Local collection continues while the web is down; network export requires the web exporter.
-Daemon metrics remain limited to the daemon process.
-Compare the same routine workload across releases, and measure the total participating
-processes when assessing resource savings. The application resource samples cover the scheduler,
-not its separate invocation hosts, watchdogs, or user commands. Measure those processes separately
-when comparing script startup and total resources. Do not infer a Rust speedup from daemon graphs.
+The retained Go scheduler handles definitions, deadlines, admission, history and
+completion persistence. The Rust application issues serialized commands, executes
+host operations and exports `palmagent.application` observations with
+`runtime.implementation=rust`. The existing `routine.poll` label measures a
+reconciliation pass triggered by a deadline or notification. It does not indicate
+an idle polling loop. A `routine.storage.write` observation is the duration of
+a Go write attempt returned with its command receipt. The application keeps
+the original consent epoch and discards stale observations.
 
-The loopback benchmark also accepts `--scenario routines` and checks the routine count
-throughout each run. Routine lists retain their SQLite read projection in the web; native ownership applies
-to writes, scheduling and completion persistence. This is a useful regression measure
-for the retained read path, but it does not measure
-provider execution or prove that script commands themselves became faster.
+The web exporter reads bounded snapshots from the private `/telemetry` endpoint
+every 15 seconds when sharing is enabled. Collection and health checks are
+independent of serialized routine commands. The Rust resource samples cover
+only the application process. Include the Go scheduler, retained hosts,
+watchdogs and user commands separately when comparing total CPU or memory.
+Older retained invocations can still use their original Node hosts.
+
+The loopback benchmark accepts `--scenario routines` and checks the routine
+count throughout each run. This measures the selected committed read route.
+It cannot establish provider latency or script execution speed.
 
 ### Receiver compatibility
 
@@ -260,12 +259,13 @@ receiver acceptance does not prove the new application version is installed or a
 
 ### Direct Task read measurements
 
-Both the retained Node HTTP path and the direct Rust listener emit the five fixed `http.read.*`
-operations above. Node exports them as `palmagent.web` / `node`; Rust exports them as
-`palmagent.application` / `rust` through the existing native snapshot reader. Each request is
-counted once at its public boundary. Private Node-to-Rust reads do not emit another public HTTP
-sample. Older releases grouped these reads under `http.request` or `http.tasks.read`, or did
-not observe the direct listener at all; those older totals are not a matching baseline.
+The coordinator and optional direct Rust listener emit the five fixed
+`http.read.*` operations as `palmagent.web` / `node` and `palmagent.application` /
+`rust` respectively. Direct Go responses bypass both handlers. Those paths
+therefore have different coverage. Use the same external client clock for
+all requests and include Go processes in resource measurements. Never
+attribute a change in coordinator sample volume to a change in total load
+without checking route selection. Older releases used broader operation groups.
 
 HTTP outcomes are `success` (below 400), `client_error` (4xx, including rejected authentication),
 `unavailable` (503), and `error` (other 5xx). Dropping an unfinished Rust handler future records

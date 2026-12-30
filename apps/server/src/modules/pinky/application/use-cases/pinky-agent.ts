@@ -83,7 +83,10 @@ export class PinkyAgent {
         brain ??= this.ports.brainFor(turn);
         const value = await brain.think(structuredClone(input), signal);
         signal.throwIfAborted();
-        pending = journal.decide(turn, step, checkDecision(value, { ...input, now: this.ports.now() }));
+        const now = this.ports.now();
+        pending = journal.commitDecision
+          ? journal.commitDecision(turn, step, value, input.tools.map(tool => tool.name), now)
+          : journal.decide(turn, step, checkDecision(value, { ...input, now }));
       }
       if (pending.type !== "tool_call") return pending;
       const tool = available.get(pending.name);

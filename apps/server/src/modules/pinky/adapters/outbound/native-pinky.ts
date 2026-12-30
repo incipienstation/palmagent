@@ -1,0 +1,67 @@
+import type { Journal } from "../../application/ports/outbound/runtime.js";
+import type { Turn } from "../../domain/decision.js";
+import type { PinkyJobs } from "./sqlite-jobs.js";
+import type { SqliteJournal } from "./sqlite-journal.js";
+import type { SqliteMemory } from "./sqlite-memory.js";
+
+export type Jobs = Omit<PinkyJobs, "watch">;
+type BrainJournal = Journal & Pick<SqliteJournal, "currentTool" | "close">;
+type Memory = Pick<SqliteMemory, keyof SqliteMemory>;
+
+// The installation uses the already running thread owner or foreground
+// execution host. The child closes all three stores with its parent channel.
+export function nativePinky(send: (request: object) => unknown) {
+  function request<T>(store: string, op: string, params?: object): T {
+    return (send({ store, op, ...params }) ?? undefined) as T;
+  }
+  function job<T>(op: string, params?: object): T { return request("jobs", op, params); }
+  const jobs: Jobs = {
+    close() {},
+    enqueue: (room, id, input) => job("enqueue", { room, id, input }),
+    hasWork: room => job("hasWork", { room }),
+    review: room => job("review", { room }),
+    setReview: (room, review) => job("setReview", { room, review }),
+    ask: (id, request, prompt) => job("ask", { id, request, prompt }),
+    resolve: (id, request) => job("resolve", { id, request }),
+    posted: (id, key) => job("posted", { id, key }),
+    prompts: id => job("prompts", { id }),
+    target: (room, action) => job("target", { room, id: action.id, action: action.type, answers: action.type === "answer" ? action.answers : undefined }),
+    decideStart: (id, allow) => job("decideStart", { id, allow }),
+    earlierDecisionRoom: room => job("earlier", { room }),
+    activity: room => job("activity", { room }),
+    status: room => jobs.activity(room).jobs.slice(0, 8).map(({ request, state, outcome, summary, prompts }) =>
+      ({ request, state, outcome, summary, waitingFor: prompts.map(prompt => prompt.kind) })),
+    pending: () => job("pending"),
+    claim: id => job("claim", { id }),
+    progress: (id, summary) => job("progress", { id, summary }),
+    finish: (id, outcome, summary) => job("finish", { id, outcome, summary }),
+    delivered: id => job("delivered", { id }),
+  };
+  const key = (turn: Turn) => ({ id: turn.eventId, room: turn.roomId });
+  const journal: BrainJournal = {
+    close() {},
+    currentTool: (room, id) => request("brain", "currentTool", { room, id }),
+    admit: turn => request("brain", "admit", { ...key(turn), event: turn.event }),
+    read: turn => request("brain", "read", key(turn)),
+    pending: () => request("brain", "pending"),
+    markEnqueued: turn => request("brain", "enqueued", key(turn)),
+    acknowledge: turn => request("brain", "ack", key(turn)),
+    decide: (turn, step, decision) => request("brain", "decide", { ...key(turn), step, decision, tools: [], now: Date.now() }),
+    commitDecision: (turn, step, decision, tools, now) =>
+      request("brain", "decide", { ...key(turn), step, decision, tools, now }),
+    observe: (turn, step, result) => request("brain", "observe", { ...key(turn), step, result }),
+  };
+  const memory: Memory = {
+    close() {},
+    read: () => request("memory", "read"),
+    settings: () => request("memory", "settings"),
+    assistant: () => request("memory", "assistant"),
+    forget: (id, now) => request("memory", "forget", { id, now }),
+    apply: change => request("memory", "apply", { change }),
+    configure: change => request("memory", "configure", { change, now: Date.now() }),
+    claim: (revision, now) => request("memory", "claim", { revision, now }),
+    reviewed: (digest, now, wait) => request("memory", "reviewed", { digest, now, wait }),
+  };
+  return { jobs, journal, memory, watch: () => job<void>("watch") };
+}
+export type NativePinky = ReturnType<typeof nativePinky>;

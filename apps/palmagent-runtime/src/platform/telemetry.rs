@@ -64,11 +64,22 @@ impl Measurements {
             .map(|aggregate| aggregate.snapshot())
             .unwrap_or(Value::Null)
     }
-    pub fn write<T>(&self, action: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
-        let measurement = self.begin("routine.storage.write");
-        let result = action();
-        self.finish(measurement, result.is_ok());
-        result
+    pub fn child_writes(
+        &self,
+        sample: Option<Measurement>,
+        writes: impl Iterator<Item = (u64, bool)>,
+    ) {
+        if let Some(sample) = sample
+            && let Ok(mut aggregate) = self.aggregate.try_lock()
+        {
+            for (micros, ok) in writes {
+                aggregate.finish_child(
+                    &sample,
+                    std::time::Duration::from_micros(micros),
+                    if ok { Outcome::Success } else { Outcome::Error },
+                );
+            }
+        }
     }
 }
 

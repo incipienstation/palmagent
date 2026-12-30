@@ -1,5 +1,7 @@
 package owner
 
+import "strings"
+
 // Render before commit on the same connection as raw events and provider state.
 func (o *Owner) appendEvents(id string, batch object) any {
 	require(o.scalar("SELECT version FROM conversation_projection_version") == int64(7), "Incompatible conversation projection")
@@ -24,16 +26,33 @@ func (o *Owner) appendEvents(id string, batch object) any {
 		return assigned
 	}
 	if line := obj(batch["provider"]); line != nil {
-		o.provider(id, line, obj(events[0]), now)
+		if batch := obj(line["text"]); batch != nil {
+			ticket := obj(batch["ticket"])
+			t := o.turns[id]
+			if t == nil || ticket["taskId"] != id || num(ticket["generation"]) != t.generation || t.mismatch {
+				return assigned
+			}
+			first := num(batch["first"])
+			require(first > t.baseline && first > num(previous) && first+int64(len(events))-1 == num(raw), "Overlapping journal page")
+			assigned = o.insertText(id, cursor, events)
+			cursor += int64(len(events))
+		} else {
+			o.provider(id, line, obj(events[0]), now)
+		}
 	}
-	for _, event := range events {
-		cursor++
-		e := obj(event)
-		result := o.exec("INSERT INTO events(task_id,seq,kind,payload_json,ts) VALUES(?,?,?,?,?)", id, cursor, e["kind"], e["payload"], e["ts"])
-		row, err := result.LastInsertId()
-		check(err)
-		compact := o.scalar("SELECT payload_json FROM event_compact_payloads WHERE event_id=?", row)
-		assigned = append(assigned, object{"id": row, "seq": cursor, "compact": compact})
+	if len(assigned) == 0 {
+		for _, event := range events {
+			cursor++
+			e := obj(event)
+			result := o.exec("INSERT INTO events(task_id,seq,kind,payload_json,ts) VALUES(?,?,?,?,?)", id, cursor, e["kind"], e["payload"], e["ts"])
+			row, err := result.LastInsertId()
+			check(err)
+			var compact any
+			if e["kind"] == "tool_call" || e["kind"] == "tool_result" {
+				compact = o.scalar("SELECT payload_json FROM event_compact_payloads WHERE event_id=?", row)
+			}
+			assigned = append(assigned, object{"id": row, "seq": cursor, "compact": compact})
+		}
 	}
 	o.render(id, cursor, batch, assigned)
 	o.metadata(id, obj(batch["metadata"]))
@@ -41,6 +60,27 @@ func (o *Owner) appendEvents(id string, batch object) any {
 	o.pending[len(o.pending)-1][id] = cursor
 	for _, row := range assigned {
 		delete(row, "compact")
+	}
+	return assigned
+}
+
+// Each raw text delta retains its own event and trigger effects. SQLite
+// need not return rows in insertion order, so index receipts by sequence.
+func (o *Owner) insertText(id string, base int64, events []any) []object {
+	require(len(events) <= 256, "Text run exceeds a journal page")
+	args := make([]any, 0, len(events)*4)
+	for i, v := range events {
+		e := obj(v)
+		require(e["kind"] == "assistant_text", "Invalid text run")
+		args = append(args, id, base+int64(i+1), e["payload"], e["ts"])
+	}
+	const values = "(?,?,'assistant_text',?,?)"
+	sql := "INSERT INTO events(task_id,seq,kind,payload_json,ts) VALUES " + strings.Repeat(values+",", len(events)-1) + values + " RETURNING id,seq"
+	rows := o.rows(sql, args...)
+	require(len(rows) == len(events), "Incomplete text run")
+	assigned := make([]object, len(rows))
+	for _, r := range rows {
+		assigned[num(r["seq"])-base-1] = r
 	}
 	return assigned
 }
@@ -98,6 +138,18 @@ func (o *Owner) provider(id string, line, e object, now any) {
 			if status == "awaiting_input" {
 				status = "running"
 			}
+		case "approval":
+			// A provider may already have resolved this prompt or issued
+			// another. Record delivery once, never clear a newer prompt.
+			if request == nil || line["independent"] != true {
+				return
+			}
+			payload := decode(str(e["payload"]))
+			require(obj(payload["request"])["requestId"] == request, "Mismatched approval receipt")
+			body := object{"request": payload["request"]}
+			optional(body, "scope", payload["scope"])
+			o.lifecycle([]any{object{"kind": "approval", "taskId": id, "body": encode(body), "decision": payload["decision"], "now": now}})
+			fallthrough
 		case "approval_resolved":
 			if request == nil || request != row["approval"] {
 				return

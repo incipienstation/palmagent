@@ -1,87 +1,81 @@
 # Native backend migration
 
-Go owns the installed HTTP listener, Task transactions, live rendering and routine clock. Rust owns process supervision and the independent routine host. Each change moves a working
-behavior through the same feature, application, domain and adapter boundaries used by the
-TypeScript backend. The PWA and cross-tier contracts remain TypeScript. Language choice
-alone does not establish a performance improvement.
+On daemon installations, write product policy in the [owner of the affected
+state](decisions/0024-backend-ownership.md). Keep provider and host interfaces
+behind explicit ports. Use [the runtime contracts](decisions/0025-runtime-boundaries.md)
+to choose a transport and recovery rule. Compare latency, resource use, edit
+time and release size separately.
 
 ## Current ownership
 
-| Behavior | Authoritative owner | Boundary that remains |
+| Behavior on daemon installations | Authority | Remaining adapters |
 | --- | --- | --- |
-| Host supervision, retained processes and activation | Rust daemon | Existing installation and update protocols |
-| Cron validation, local calendar, due selection and notifications | Independent Go scheduler | The retained application starts a verified scheduler even when the web host is unavailable |
-| Agent and script routine definitions, admission and history on daemon installations | Rust application runtime | The ready API coordinator delivers agent runs through Tasks and serves the committed read projection |
-| Retained script execution and completion | Rust routine host | Older releases may still use the packaged Node host |
-| Task usage aggregation on daemon-backed installations | Go Task read use case | TypeScript authentication and HTTP response |
-| Historical Task activity-detail expansion on daemon-backed installations | Go Task activity read use case | TypeScript authentication, task/range validation and public response; legacy/source setups keep their local reader |
-| Transcript pages and incremental changes on daemon-backed installations | Go Task transcript read use case | TypeScript schema bootstrap, repair, authentication and public response |
-| Transcript activity operation lists on daemon-backed installations | Go Task transcript read use case | TypeScript authentication, shared display contract and public response |
-| Task message transitions, retained dispatch and restart recovery on daemon installations | Go Tasks worker under the API coordinator lease | TypeScript routes, provider adapters, source and legacy configurations |
-| Task creation, control actions, provider events and projection writes on daemon installations | Go Tasks worker | Provider handles and schema bootstrap in the API |
-| Legacy history, execution records and expanded conversation content on daemon installations | Go Tasks SQLite reader | Shared display serialization, UTF-16 content boundaries and public response |
-| Space catalog writes and discovery matches, attachment index and push subscriptions on daemon installations | Go worker | Space registration and removal preflight, catalog listing and path validation, file operations and network delivery in their existing adapters |
-| Installed session checks, credentials and GitHub binding storage | Go worker | Public authentication routes and provider libraries in TypeScript |
-| Standalone release selection, file preparation and activation on capable installations | Rust update worker | CLI admission and host lock, shared wire schemas, plugin managers, daemon operations and update gateway |
-| Remaining Space, WebAuthn and OAuth ceremonies, terminal and installation use cases | TypeScript backend | Feature-specific ports and adapters |
+| Public HTTP listener, handoff, committed Task SSE and selected authenticated reads | Go Task gateway | TypeScript feature handlers, initial stream snapshot, session activity updates, WebAuthn and OAuth ceremonies |
+| Task creation, queue, run and command admission, approval and answer receipts, recovery, projections and event cursors | Go Task owner under the API lease | TypeScript provider handles, shared sessions, push delivery, file operations and schema bootstrap |
+| Retained execution reservations, capacity, ordered journal, command claims, receipts and process-exit observation | Go journal in the Task owner and the independent execution host’s Go peer | TypeScript execution adapter, provider SDKs, protocol decoding, file materialization and launch |
+| Pinky threads, account transitions, reminder receipts, Brain decisions, worker jobs and memory | Separate Go thread owner and compatible execution journal peers | TypeScript context assembly, provider calls, tool execution, notifications and deadline callbacks |
+| Routine definitions, calendar, capacity, admission, cadence, pending Task requests and history | Go scheduler sharing the application lease | Rust application HTTP and host operations, TypeScript delivery to Tasks |
+| Retained script execution, stop and result files | Rust routine host | Older retained releases may use their original Node host |
+| Space catalog writes and discovery matches, attachment index, push subscriptions, sessions, credentials and GitHub bindings | Go Task owner | TypeScript filesystem discovery, preferences, external integrations and login ceremonies |
+| Release preparation, activation, supervision and watchdogs | Rust daemon, application and update worker | CLI installation lock, provisioning, shared wire contracts and host operations |
+| PWA, shared models, provider-specific tools, terminal sessions and remaining installation and Space operations | TypeScript | Native process supervision and the selected persistence ports |
 
-The coordinator starts the [Go gateway and owner](decisions/0021-go-task-gateway.md) from
-the release manifest. The existing Rust loopback experiment has a separate
-capability handshake. Source development retains the in-process implementation
-unless explicitly configured with [the Go binary](performance/task-stream.md#optional-go-api).
+The API starts the release-matched binary from the integrity manifest. Source
+and legacy configurations retain their local implementations. Enabling the
+[Go API in a source checkout](performance/task-stream.md#optional-go-api)
+selects the Task and Pinky paths. Independent execution hosts and routine
+scheduling depend on their installation capabilities.
 
-Mediated reads use read-only SQLite snapshots on the private Go socket.
-The gateway validates the shared schemas. An unavailable or incompatible
-projection fails closed. Activity expansion preserves the full inclusive
-tool range, including large outputs. Transcript pages use the existing
-30-item and 256 KiB budgets, revision and key continuation, tombstones,
-and 50-step activity pages. TypeScript still bootstraps the schema, repairs
-historical dirty projections and runs the fallback renderer in local configurations. Routine host availability
-and direct loopback routing are independent of this read selection.
+## Read routing
+
+The [Go gateway](decisions/0026-go-snapshot-reads.md) can return canonical
+project Task lists and details, transcript pages, changes, steps, activity
+details, usage and Routine reads directly. The same committed snapshot checks session lifetime and
+revocation, Task scope and data. A session needing an activity update, an
+ambiguous cookie, a dirty projection or a request outside these routes goes
+through the private feature listener with its ordinary checks. Pinky keeps a
+separate database and private reader. The public route never chooses a database
+or accepts a private reader command. Project lists exclude Pinky rooms.
+Read the queue and metadata together. Expose only pending public entries
+and omit delivery fingerprints, edit tokens and device details.
+
+Mediated reads use the private Go socket. TypeScript bootstraps the schema,
+repairs historical dirty projections and validates shared response shapes.
+Transcript pages retain the 30-item and 256 KiB budgets, continuation key and
+revision, tombstones and 50-step activity pages. Activity details preserve the
+full inclusive tool range.
 
 ## Direct public read experiment
 
-An opt-in same-origin ingress split sends the five migrated GET routes directly to a separate
-Rust loopback listener. Rust owns cookie-session verification, public validation, task existence
-checks and final response encoding for those requests. Go forwards feature routes to Node, which
-owns authentication ceremonies and schema migrations. Production event
-batches already publish events and projection updates atomically; startup repairs retained dirty
-projections before enabling the direct listener. Direct reads reject dirty projections and never
-call back to Node. Reader algorithms and admission limits are retained for controlled comparisons.
-
-This listener advertises `taskReadHttp: 1` on the private runtime health boundary and is configured
-through the private `/v1/task-reads/http` endpoint. `NATIVE_READ_HTTP_PORT` is disabled by default;
-ingress routing is a separate explicit step. See the [experiment and rollback instructions](performance/direct-task-reads/README.md).
-This adds a session-validation reader, not a second session or Task writer. An API-owner crash
-can leave direct committed reads available; ordinary owner shutdown disables the listener.
-
-The listener also provides routine definition creation, updates and deletion on startup.
-The API checks the `routineWriteHttp: 1` capability. Ingress selects by method
-and path. The public adapter sends the validated command directly to the existing Rust routine
-owner. The scheduler pushes revision changes through its private socket. Manual run/stop and agent Task
-delivery continue through Node. Reverting ingress selects the mediated path against the same owner.
+An independent, opt-in Rust loopback listener can serve five GET routes and
+routine definition writes. It authenticates against the same committed
+sessions. It rejects dirty projections and sends routine commands through
+the application to the same Go scheduler. The feature requires the
+`taskReadHttp: 1` and `routineWriteHttp: 1` capabilities. It is disabled by
+default. See [routing and rollback](performance/direct-task-reads/README.md).
+Reverting the ingress returns requests to the ordinary Go gateway.
 
 ## Gates for every slice
 
 1. **Name the behavior and authority.** Identify the existing use case, observable contract,
    persisted records, transaction boundary and single writer. State exactly what remains
    in TypeScript. Do not run competing schedulers or writers during a transition.
-2. **Keep the core portable.** Put policy and state transitions in domain code; put use cases
+2. **Keep the core portable.** Put policy and state transitions in domain code. Put use cases
    and inbound/outbound contracts in application code. Inject time, identity, persistence,
    process execution and external APIs through ports. Keep HTTP, SQLite, filesystem and
    provider mechanics in adapters, with explicit startup and shutdown in composition.
 3. **Preserve the boundary contract.** Reuse `packages/shared` wire definitions as the source
-   of truth; verify native projections against representative existing contract vectors.
+   of truth. Verify native projections against representative existing contract vectors.
    Preserve invalid-input behavior, ordering, cancellation and ambiguous-delivery semantics.
    Extend existing tests where they already exercise the boundary.
 4. **Transfer ownership with recovery.** Preserve atomic updates, durable admission and
    execution identity. Exercise interrupted startup, owner restart and pending completion
    where relevant. Rollback must select one compatible owner without replaying accepted
-   work; incompatible retained state must fail closed. Product database migrations remain
+   work. Incompatible retained state must fail closed. Product database migrations remain
    in the current bootstrap until their ownership is explicitly transferred.
 5. **Pass the harness.** Required CI checks backend architecture. Verify parity and recovery in CI, and
    exercise cases requiring a specific host or existing installation locally. Native CI includes format,
-   Clippy and workspace tests; real-process contracts cover the native/TypeScript boundary.
+   Clippy, Rust workspace tests and Go checks. Real-process contracts cover the runtime boundary.
    Architecture fixtures must demonstrate rejection of any newly supported bypass mechanism.
 6. **Record the result.** Update this inventory when ownership changes. Distinguish local
    evidence, current-head CI, merge, publication and installed behavior. Compare performance
@@ -90,7 +84,7 @@ delivery continue through Node. Reverting ingress selects the mediated path agai
 ## Tasks ownership
 
 The installed Go worker owns durable task state, message queue progression, retained
-execution coordination, recovery, event batches and conversation projection writes. The public HTTP, SSE and local session contracts continue to use
+execution coordination, recovery, event batches and conversation projection writes.\nThe public HTTP, SSE and local session contracts continue to use
 the shared TypeScript definitions. The API and CLI can adapt those requests to the new
 owner. Provider invocation, Space and worktree management, attachment files, and push
 delivery are ports called by Tasks.
@@ -121,11 +115,10 @@ raw cursor together. Successful compaction commits the queue receipt and display
 before notifying subscribers. Shared-session imports preserve source identities, prefix
 hashes and the intermediate display revision for supplemental results.
 
-The API owns provider and filesystem calls, maintenance preflight, in-memory UI state,
-push delivery and provider integrations. Go renders the live transcript on the write connection. It passes external observations to the worker
-and publishes committed state. Existing source and legacy deployments keep their local
-adapters. Opening or upgrading a database still runs the schema bootstrap and repairs
-historical dirty projections before the worker takes over.
+The coordinator resolves provider and filesystem calls, observes maintenance,
+manages live handles and delivers push notifications. The Go writer renders
+on the write connection and publishes only after the outer commit. Startup
+finishes schema bootstrap and projection repair before serving requests.
 
 The dispatch transition commits running status, the raw replay cursor reset and the
 queue's runtime-started marker together. The execution adapter can then start the
@@ -144,31 +137,72 @@ messages, including process loss before and after dispatch, reconnect, and rollb
 the retained release. Rollback must preserve committed queue receipts, event cursors and
 execution identities against a compatible SQLite schema. Agent routines deliver through the selected Tasks owner.
 
+## Execution journal
+
+The coordinator opens the private v1 execution database through its existing
+Task owner. Each independently retained host verifies the API artifact in its
+own release and starts a journal peer. A web restart cannot close provider
+stdin. The adapter bootstraps the schema, stages file-backed inputs and writes
+a private control file if the journal is busy. Replay restores the newest
+staged control before allowing a newer direct write.
+
+The host can commit up to 64 consecutive synchronous text callbacks from the
+same session together. Journal pages contain at most 256 events and stop at
+the first event reaching 256 KiB. A single larger event can therefore still
+make progress. The Task owner checks generation and raw sequence before
+committing a text run. A command receipt becomes visible only after the
+corresponding events. Lost acknowledgement never proves non-delivery.
+
+The Go readers watch the database and WAL and cross the writer lock before
+waking the adapter. The coordinator also registers for retained host exit
+with a Linux pidfd and checks process identity. A failed watch or unsupported
+process monitor stops the channel. Idle native execution delivery has no
+periodic reconciliation. Launch uncertainty, staged writes and transient
+errors can schedule retries. Older coordinator and host code can still use
+their v1 reconciliation interval.
+
+## Pinky
+
+A separate lease protects `pinky/threads.sqlite`. New threads keep independent
+attachments, events, reads and recovery. Earlier conversations retain their
+original source. Only explicit legacy recovery can reconcile a missing
+retained identity. Keep the original thread and request when delivering
+an answer, reminder or worker result.
+
+The thread owner and compatible foreground hosts open the existing Brain,
+job and memory stores. The journal checks tool authority, step limits and
+decision identity before execution. Worker claims and decisions survive
+coordinator replacement. A jobs watch is installed before the first drain.
+Reminders and enabled memory reviews wake on relevant changes and eligibility
+deadlines. Disablement cancels outstanding review work and preserves the
+existing memory boundary.
+
 ## Agent routines
 
-On daemon installations the application runtime stores agent definitions and admits manual and
-scheduled runs. Admission commits the next cadence, history row and immutable Task request in
-one SQLite transaction. The request carries an isolated-worktree flag and a stable Task creation
-ID. The API delivers it through ordinary Task admission and returns the Task ID or dispatch
-error to the routine owner. Restarting the API can retry an unacknowledged request with the same
-identity. A manual run preserves cadence. Users stop the resulting Task from its Task controls.
+The retained application starts the [Go scheduler](decisions/0027-go-routine-policy.md)
+with its locked file description. The scheduler commits the next cadence,
+run history and immutable Task request together. A ready coordinator delivers
+the request with its isolated-worktree flag and stable Task creation ID and
+returns the Task ID or dispatch error. Restart can retry an unacknowledged
+request under the same identity. A manual run preserves cadence. Stop the
+resulting Task from its Task controls.
 
-Script scheduling continues without the web process. The Go scheduler arms the next deadline
-from committed definitions and watches retained host records for completion.
-It sends agent readiness and revision changes to the Tasks coordinator over
-`scheduler.sock`. On the first connection after either owner starts, the application
-records missed agent schedules as skipped
-and resumes delivery of already admitted requests. Routine lists and history use the shared
-committed read projection. Source installations retain their local scheduler.
+Script scheduling continues without the web process. The scheduler arms
+deadlines, watches retained host records and sends revision, active count and
+agent readiness over `scheduler.sock`. The Rust application handles preparation,
+launch, inspection, stop and acknowledgement. Restored invocations are
+inspected by their original run ID. The Go owner records completion before
+authorizing cleanup. A failed acknowledgement retries on a later wake.
 
-The additive nullable dispatch column is ignored by earlier releases. After rollback they can
-read the original cadence and history and schedule future runs. An unacknowledged admission
-keeps its pending note and resumes with its original identity if the native agent owner returns.
+At startup missed schedules are recorded as skipped. Already admitted
+requests resume under their original identities. Earlier releases ignore the
+nullable dispatch column. An unacknowledged admission keeps its pending note
+and resumes with its original identity when a compatible agent owner returns.
+Restore the matching application and scheduler together.
 
-Keep the Node implementation that is required for older retained releases or rollback until
-compatibility evidence permits its removal. Do not widen an exception in the architecture
-checker to make a migration pass; change the dependency direction or document a narrowly
-reviewed boundary instead.
+Keep adapters required for retained releases and rollback until compatibility
+evidence permits their removal. Keep architecture checks effective by correcting
+dependencies or documenting a narrowly reviewed boundary.
 
 ## Standalone updates
 

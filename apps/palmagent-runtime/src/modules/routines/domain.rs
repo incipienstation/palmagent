@@ -1,7 +1,6 @@
-//! Script routine policy. Timestamps and calendar conversion are supplied by the caller.
+//! Revalidate retained script descriptors before executing a process.
 use serde::{Deserialize, Serialize};
 
-pub const SCRIPT_CAPACITY: usize = 4;
 pub const DEFAULT_TIMEOUT: u64 = 300;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -25,67 +24,4 @@ impl Script {
         }
         Ok(())
     }
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Routine {
-    pub id: String,
-    pub repo_id: String,
-    pub kind: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub script: Option<Script>,
-    pub agent: String,
-    pub prompt: String,
-    pub permission: String,
-    pub preset: String,
-    pub schedule: String,
-    pub enabled: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub effort: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub last_run_at: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub next_run_at: Option<i64>,
-    pub created_at: i64,
-    pub updated_at: i64,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Run {
-    pub id: i64,
-    pub routine_id: String,
-    pub fired_at: i64,
-    pub status: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
-    #[serde(flatten)]
-    pub result: serde_json::Map<String, serde_json::Value>,
-}
-
-pub fn cadence(
-    preset: &str,
-    schedule: Option<&str>,
-    hour: Option<u32>,
-    weekday: Option<u32>,
-) -> Result<String, String> {
-    if hour.is_some_and(|h| h > 23) || weekday.is_some_and(|d| d > 6) {
-        return Err("Invalid cadence time".into());
-    }
-    let hour = hour.unwrap_or(9);
-    let result = match preset {
-        "manual" => String::new(),
-        "custom" => schedule.ok_or("Schedule is required")?.to_owned(),
-        "hourly" => "0 * * * *".into(),
-        "daily" => format!("0 {hour} * * *"),
-        "weekly" => format!("0 {hour} * * {}", weekday.unwrap_or(1)),
-        "weekdays" => format!("0 {hour} * * 1-5"),
-        _ => return Err("Unknown cadence preset".into()),
-    };
-    Ok(result)
 }

@@ -187,6 +187,16 @@ func (q queue) complete(reason any) {
 		}
 	}
 }
+func (q queue) submitted(m object) bool {
+	for _, old := range q.items {
+		if old["id"] == m["id"] {
+			allow(old["fingerprint"] == m["fingerprint"], "This message ID was already used with different content.")
+			return true
+		}
+	}
+	return false
+}
+
 func (q *queue) transition(op object) (bool, object) {
 	s := q.state
 	id := op["id"]
@@ -201,11 +211,8 @@ func (q *queue) transition(op object) (bool, object) {
 	switch op["kind"] {
 	case "submit":
 		m := obj(op["message"])
-		for _, old := range q.items {
-			if old["id"] == m["id"] {
-				allow(old["fingerprint"] == m["fingerprint"], "This message ID was already used with different content.")
-				return false, nil
-			}
+		if q.submitted(m) {
+			return false, nil
 		}
 		allow(q.normalize() < 100, "The message queue is full.")
 		if m["mode"] == "send" {
@@ -376,6 +383,9 @@ func (o *Owner) queue(id string, op object) object {
 	require(row != nil, "Task disappeared during queue transition")
 	q := loadQueue(row["state"])
 	changed, claimed := q.transition(op)
+	if op["preview"] == true {
+		return object{"changed": false, "runId": q.state["runId"]}
+	}
 	if op["kind"] == "startingRuntime" {
 		n, err := o.exec("UPDATE tasks SET status='running',interrupted=0,last_raw_seq=0,updated_at=? WHERE id=? AND status IN ('queued','idle','failed','running','awaiting_approval','awaiting_input')", op["now"], id).RowsAffected()
 		check(err)
@@ -391,4 +401,26 @@ func (o *Owner) queue(id string, op object) object {
 		result["claimed"] = queueJSON(claimed)
 	}
 	return result
+}
+
+// Only the first queued edit may delay FIFO delivery. Re-evaluate eligibility
+// at claim time, since another client can renew or release the lease.
+func (q queue) readyAt(now int64) any {
+	if q.state["paused"] == true || q.state["runId"] != nil {
+		return nil
+	}
+	for _, m := range q.items {
+		if unresolved(m) || m["status"] == "rejected" {
+			return nil
+		}
+	}
+	for _, m := range q.items {
+		if m["status"] == "queued" {
+			if editing(m, now) {
+				return m["editingUntil"]
+			}
+			return now
+		}
+	}
+	return nil
 }

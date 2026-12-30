@@ -2,9 +2,10 @@
 
 New Linux package installations use the Rust supervisor `palmagentd` and
 application service `palmagent-runtime`. The Go binary `palmagent-api` runs the
-[Task gateway and owner](TASK_RUNTIME.md) and, in a separate process, the
-[routine scheduler](#independent-application-service). The API coordinator, feature routes,
-provider adapters, execution journals and terminal hosts remain in TypeScript. On capable
+[Task gateway and owner](TASK_RUNTIME.md), Pinky thread owner,
+[execution journal](RUST-MIGRATION.md#execution-journal) and independent
+[routine scheduler](#independent-application-service). The API coordinator,
+provider adapters, remaining feature routes and terminal hosts use TypeScript. On capable
 standalone installations, the [Rust update worker](RUST-MIGRATION.md#standalone-updates)
 drives release selection and activation while the CLI holds the installation lock.
 
@@ -209,17 +210,18 @@ sudo/systemctl calls. It removes only its own service and confirmed-empty fixtur
 
 ## Independent application service
 
-On current daemon installations, `palmagent-runtime` (Tokio and Axum) owns definitions,
-admission and run history for both scripts and agents. It starts a verified
-[Go scheduler](decisions/0023-go-routine-scheduler.md) that reads schedules, tracks
-deadlines and watches retained host records. Source and legacy installations keep
-their existing local scheduler.
+On daemon installations, `palmagent-runtime` verifies the bundled
+[Go scheduler](decisions/0027-go-routine-policy.md) and passes the application
+lease to it. The scheduler owns definitions, admission, deadlines and run history
+for scripts and agents. It watches retained host records and pushes status
+changes over a private socket. Source and legacy installations keep their
+local scheduler.
 
-The web initializes product migrations, then asks the daemon to start the application
-service for the selected release. A private Unix HTTP socket connects the web's routine
-write adapter to the single native owner. Web reads reuse the existing SQLite projection,
-avoiding a socket round trip and duplicate reads when combining script and agent rows.
-Admission and cadence changes commit in one transaction before work starts.
+The coordinator initializes product migrations and asks the daemon to start
+the selected application. A private Unix HTTP socket connects routine commands
+to the application. The application serializes the handoff to the scheduler.
+Admission and cadence changes commit together before work starts. Ordinary
+list and history requests can read the committed snapshot in the Go gateway.
 
 For [agent routines](RUST-MIGRATION.md#agent-routines), a ready API coordinator
 delivers admitted requests through the Tasks worker and handles provider integrations.

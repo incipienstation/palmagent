@@ -24,7 +24,7 @@ import { useUpdateState } from "../update-state";
 import type { DeliveryControls } from "@/design-system/product/MessageQueue";
 import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AGENT_NAMES, usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, isPinkyHome, needsTaskAttention, type TaskState } from "@palmagent/shared";
+import { isPinkyThreadId, AGENT_NAMES, usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, isPinkyHome, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
 import { Archive, Folder, Minimize2, Gamepad2, ListTodo, ListTree, Info, SquarePen, Trash2, Terminal, MessageCircle } from "lucide-react";
 import { openAllTasks } from "../session-search";
@@ -424,7 +424,7 @@ function TaskActionsMenu({
             {compactReason && <span className="max-w-56 whitespace-normal text-xs text-muted-foreground">{compactReason}</span>}
           </span>
         </DropdownMenuItem>}
-        {!task.taskId.startsWith("p_") && <OpenOverlayItem disabled={busy} onOpen={onTerminal}><Terminal />{ko ? "터미널 열기" : "Open terminal"}</OpenOverlayItem>}
+        {!isPinkyThreadId(task.taskId) && <OpenOverlayItem disabled={busy} onOpen={onTerminal}><Terminal />{ko ? "터미널 열기" : "Open terminal"}</OpenOverlayItem>}
         <OpenOverlayItem onOpen={onRecords}><ListTree />{ko ? "실행 기록" : "Execution records"}</OpenOverlayItem>
         <OpenOverlayItem onOpen={onDetails}><Info />{ko ? "세션 정보" : "Session details"}</OpenOverlayItem>
       </SessionActionsMenu>

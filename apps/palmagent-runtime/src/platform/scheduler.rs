@@ -1,12 +1,13 @@
 //! The scheduler shares the application lifetime. Its only unsolicited output
 //! is a wake request. Never wait for queue capacity on the RPC reader thread.
 use anyhow::{Context, Result, ensure};
-use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
+    os::{fd::AsRawFd, unix::process::CommandExt},
     path::Path,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
@@ -17,16 +18,9 @@ use std::{
     time::Duration,
 };
 
-#[derive(Deserialize)]
-pub struct Reply {
-    pub error: Option<String>,
-    pub next: Option<i64>,
-    #[serde(default)]
-    pub ids: Vec<String>,
-}
 pub struct Scheduler {
     child: Child,
-    channel: Mutex<(ChildStdin, mpsc::Receiver<Reply>)>,
+    channel: Mutex<(ChildStdin, mpsc::Receiver<Value>)>,
     closed: Arc<AtomicBool>,
 }
 impl Scheduler {
@@ -34,6 +28,7 @@ impl Scheduler {
         release: &Path,
         data: &Path,
         db: &Path,
+        lease: &fs::File,
         wake: impl Fn() + Send + 'static,
     ) -> Result<Self> {
         let target = match std::env::consts::ARCH {
@@ -50,11 +45,25 @@ impl Scheduler {
             "Scheduler artifact integrity mismatch"
         );
         let socket = super::socket(data)?.with_file_name("scheduler.sock");
-        let mut child = Command::new(binary)
+        let fd = lease.as_raw_fd();
+        ensure!(fd >= 3, "Invalid application lock descriptor");
+        let mut command = Command::new(binary);
+        // Clear close-on-exec only in this child. The original locked open file
+        // description fences writes until both sides of the pipe have exited.
+        unsafe {
+            command.pre_exec(move || {
+                if libc::fcntl(fd, libc::F_SETFD, 0) == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        let mut child = command
             .arg("routine-scheduler")
             .arg(db)
             .arg(data)
             .arg(socket)
+            .arg(fd.to_string())
             .env_remove("PALMAGENT_HOST_READY")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -92,15 +101,17 @@ impl Scheduler {
         })
     }
     pub fn arm(&self, instance: &str, revision: u64, active: usize, reason: &str) -> Result<()> {
-        self.request(json!({"op":"arm","instance":instance,"revision":revision,"active":active,"kind":reason}))?;
+        self.request::<Value>(json!({"op":"arm","instance":instance,"revision":revision,"active":active,"kind":reason}))?;
         Ok(())
     }
-    pub fn request(&self, command: Value) -> Result<Reply> {
+    pub fn request<T: DeserializeOwned>(&self, command: Value) -> Result<T> {
         ensure!(
             !self.closed.load(Ordering::Acquire),
             "Scheduler channel is closed"
         );
-        let result = self.exchange(command);
+        let result = self
+            .exchange(command)
+            .and_then(|reply| Ok(serde_json::from_value(reply)?));
         if result.is_err() && !self.closed.swap(true, Ordering::AcqRel) {
             // A late reply cannot safely be matched to another request.
             unsafe {
@@ -109,7 +120,7 @@ impl Scheduler {
         }
         result
     }
-    fn exchange(&self, command: Value) -> Result<Reply> {
+    fn exchange(&self, command: Value) -> Result<Value> {
         let mut channel = self.channel.lock().unwrap();
         writeln!(channel.0, "{command}")?;
         channel

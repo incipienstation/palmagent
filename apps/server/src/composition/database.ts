@@ -69,6 +69,7 @@ export class Db {
   readonly setPinkyLanguage: SqliteTasks["setPinkyLanguage"];
   readonly pinkyReminderState: SqliteTasks["pinkyReminderState"];
   readonly setPinkyReminder: SqliteTasks["setPinkyReminder"];
+  readonly nextPinkyReminder: SqliteTasks["nextPinkyReminder"];
   readonly duePinkyReminders: SqliteTasks["duePinkyReminders"];
   readonly acknowledgePinkyReminder: SqliteTasks["acknowledgePinkyReminder"];
   readonly lastAssistantMessageId: SqliteTasks["lastAssistantMessageId"];
@@ -196,6 +197,7 @@ export class Db {
     this.setPinkyLanguage = tasks.setPinkyLanguage.bind(tasks);
     this.pinkyReminderState = tasks.pinkyReminderState.bind(tasks);
     this.setPinkyReminder = tasks.setPinkyReminder.bind(tasks);
+    this.nextPinkyReminder = tasks.nextPinkyReminder.bind(tasks);
     this.duePinkyReminders = tasks.duePinkyReminders.bind(tasks);
     this.acknowledgePinkyReminder = tasks.acknowledgePinkyReminder.bind(tasks);
     this.lastAssistantMessageId = tasks.lastAssistantMessageId.bind(tasks);

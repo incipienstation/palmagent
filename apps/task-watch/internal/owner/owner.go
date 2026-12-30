@@ -3,10 +3,8 @@
 package owner
 
 import (
-	"bufio"
 	"context"
 	"database/sql"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +15,9 @@ import (
 	"syscall"
 
 	_ "modernc.org/sqlite"
+	"palmagent/task-watch/internal/execution"
+	"palmagent/task-watch/internal/pinky"
+	channel "palmagent/task-watch/internal/wire"
 )
 
 type object = map[string]any
@@ -25,7 +26,7 @@ type Owner struct {
 	ctx        context.Context
 	db         *sql.DB
 	conn       *sql.Conn
-	input      *bufio.Reader
+	input      io.Reader
 	output     io.Writer
 	pending    []pending
 	ready      bool
@@ -33,6 +34,8 @@ type Owner struct {
 	turns      map[string]*turn
 	generation int
 	hub        *Hub
+	assistant  *pinky.Store
+	journal    *execution.Journal
 }
 
 // commandError unwinds just the current command and its savepoint. Unexpected
@@ -104,7 +107,11 @@ func Open(file string, lease *os.File, input io.Reader, output io.Writer) (*Owne
 		db.Close()
 		return nil, err
 	}
-	return &Owner{ctx: context.Background(), db: db, conn: conn, input: bufio.NewReader(input), output: output, turns: map[string]*turn{}, hub: NewHub()}, nil
+	var state *pinky.Store
+	if filepath.Base(file) == "threads.sqlite" {
+		state = pinky.New(filepath.Dir(file))
+	}
+	return &Owner{assistant: state, ctx: context.Background(), db: db, conn: conn, input: input, output: output, turns: map[string]*turn{}, hub: NewHub()}, nil
 }
 
 func database(path string, readOnly bool) (*sql.DB, error) {
@@ -123,6 +130,8 @@ func database(path string, readOnly bool) (*sql.DB, error) {
 	return db, err
 }
 func (o *Owner) Close() {
+	o.assistant.Close()
+	o.journal.Close()
 	if len(o.pending) > 0 {
 		o.conn.ExecContext(context.Background(), "ROLLBACK")
 	}
@@ -231,21 +240,6 @@ func (o *Owner) atomic(fn func() any) any {
 	return value
 }
 
-func (o *Owner) send(frame object) error {
-	data, err := json.Marshal(frame)
-	if err != nil {
-		return err
-	}
-	if len(data) > 1<<32-1 {
-		return errors.New("oversized reply")
-	}
-	if err = binary.Write(o.output, binary.BigEndian, uint32(len(data))); err != nil {
-		return err
-	}
-	_, err = o.output.Write(data)
-	return err
-}
-
 func (o *Owner) reply(line string) (reply object) {
 	var command object
 	defer func() {
@@ -255,7 +249,7 @@ func (o *Owner) reply(line string) (reply object) {
 				return
 			}
 			if conflict, ok := failure.(conflict); ok {
-				if command["kind"] == "queue" || command["kind"] == "taskAction" {
+				if oneOf(command["kind"], "queue", "taskAction", "settleInput", "pinky") {
 					reply = object{"ok": true, "value": object{"conflict": string(conflict)}}
 				} else {
 					reply = object{"ok": false, "error": string(conflict)}
@@ -269,24 +263,30 @@ func (o *Owner) reply(line string) (reply object) {
 	return object{"ok": true, "value": o.handle(command)}
 }
 func (o *Owner) Run() error {
-	for {
-		line, err := o.input.ReadString('\n')
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if err = o.send(o.reply(line)); err != nil {
-			return err
-		}
-	}
+	return channel.Serve(o.input, o.output, func(line []byte) object { return o.reply(string(line)) })
 }
 func (o *Owner) handle(c object) any {
 	k, id := str(c["kind"]), str(c["taskId"])
 	switch k {
+	case "openJournal":
+		require(o.journal == nil && o.assistant == nil, "Expected the project coordinator")
+		var err error
+		o.journal, err = execution.Open(str(c["directory"]), "", 4)
+		check(err)
+		return nil
+	case "journal":
+		// Reattachment consults the journal before Task recovery is complete.
+		// Journal commits are independent of the product transaction.
+		require(o.journal != nil, "Missing execution journal")
+		return o.journal.Reply([]byte(encode(c["request"])))
+	case "pinky":
+		// Hydration and reattachment may read reminder and source identities.
+		// Keep all mutations behind the recovery commit.
+		if c["action"] == "reminders" || o.recovery != nil && oneOf(c["action"], "message", "runSource") {
+			return o.pinky(id, c)
+		}
 	case "plan":
-		return o.prepare(list(c["live"]))
+		return o.prepare(list(c["live"]), c["legacy"] == true)
 	case "recover":
 		return o.recover(c)
 	case "track", "end":
@@ -294,6 +294,11 @@ func (o *Owner) handle(c object) any {
 	}
 	require(o.ready, "Task recovery has not committed")
 	switch k {
+	case "assistant":
+		require(o.assistant != nil, "Expected the Pinky owner")
+		value, err := o.assistant.Handle(obj(c["request"]), true)
+		check(err)
+		return value
 	case "taskTransaction":
 		switch c["action"] {
 		case "begin", "beginRead":
@@ -306,8 +311,26 @@ func (o *Owner) handle(c object) any {
 		return nil
 	case "auth":
 		return o.auth(c)
+	case "pinky":
+		return o.pinky(id, c)
+	case "queue":
+		op := parseQueueJSON(str(c["operation"]))
+		if op["kind"] == "receipt" {
+			q := loadQueue(o.scalar("SELECT state FROM task_message_state WHERE task_id=?", id))
+			reply := object{"changed": false, "runId": q.state["runId"]}
+			if q.submitted(op) {
+				reply["receipt"] = q.snapshot()
+			}
+			return reply
+		}
+		return o.atomic(func() any { return o.queue(id, op) })
+	case "readyAt":
+		q := loadQueue(o.scalar("SELECT state FROM task_message_state WHERE task_id=?", id))
+		return q.readyAt(num(c["now"]))
 	case "observe":
 		return o.turn(c)
+	case "planCreation":
+		return planCreation(c)
 	case "creation":
 		v := o.scalar("SELECT repo_id=? AND agent=? AND prompt=? FROM tasks WHERE id=?", c["repo"], c["agent"], c["prompt"], c["id"])
 		if v == nil {
@@ -325,6 +348,10 @@ func (o *Owner) handle(c object) any {
 	}
 	return o.atomic(func() any {
 		switch k {
+		case "settleInput":
+			return o.settleInput(id, c)
+		case "finishTurn":
+			return o.finishTurn(id, c)
 		case "create":
 			o.create(decode(str(c["row"])))
 		case "lifecycle":
@@ -333,8 +360,6 @@ func (o *Owner) handle(c object) any {
 			return o.catalog(obj(c["mutation"]))
 		case "append":
 			return o.appendEvents(id, c)
-		case "queue":
-			return o.queue(id, parseQueueJSON(str(c["operation"])))
 		case "start":
 			o.queue(id, object{"kind": "startingRuntime", "runId": c["runId"], "now": c["now"]})
 		case "taskAction":

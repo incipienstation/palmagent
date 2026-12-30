@@ -17,6 +17,8 @@ func decide(row, r object) string {
 	allow(!shared || r["connected"] == true, "The shared session is reconnecting. Your draft is preserved.")
 	allow(shared || row["owner"] == nil || row["owner"] == "palmagent", "This session is controlled in a local shell. Dispatch it back after closing the local CLI.")
 	switch action {
+	case "write", "approve", "answer", "steer":
+		return inputAction(row, r)
 	case "stop":
 		if shared {
 			return "shared"
@@ -63,6 +65,8 @@ func decide(row, r object) string {
 
 func (o *Owner) action(id string, r object) object {
 	row := o.one(`SELECT status,interrupted,json_extract(session_control,'$.owner') owner,session_id,
+ coalesce(json_extract(session_control,'$.accountId'),'local-'||agent) account,
+ json_extract(pending_input,'$.requestId') question,json_extract(pending_approval,'$.requestId') approval,
  json_extract(q.state,'$.compaction.status')='running' compacting,json_extract(q.state,'$.runId') run
  FROM tasks t LEFT JOIN task_message_state q ON q.task_id=t.id WHERE t.id=?`, id)
 	require(row != nil, "Missing Task")

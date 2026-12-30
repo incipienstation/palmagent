@@ -23,7 +23,7 @@ func fixture(t *testing.T) *Owner {
 		t.Fatal(err)
 	}
 	t.Cleanup(o.Close)
-	o.exec(`CREATE TABLE tasks(id TEXT PRIMARY KEY, status TEXT, interrupted INTEGER DEFAULT 0, last_raw_seq INTEGER DEFAULT 9, session_control TEXT, pending_input TEXT, pending_approval TEXT, updated_at INTEGER);
+	o.exec(`CREATE TABLE tasks(id TEXT PRIMARY KEY, status TEXT, origin TEXT, interrupted INTEGER DEFAULT 0, last_raw_seq INTEGER DEFAULT 9, session_control TEXT, pending_input TEXT, pending_approval TEXT, updated_at INTEGER);
  CREATE TABLE task_message_state(task_id TEXT PRIMARY KEY,state TEXT);
  INSERT INTO tasks(id,status) VALUES('task','queued')`)
 	return o
@@ -116,7 +116,7 @@ func TestRecoveryRollsBackAndRespectsReceipts(t *testing.T) {
 	}
 	o.exec("INSERT INTO task_message_state VALUES('task',?)", queueJSON(q.state))
 	o.exec("INSERT INTO tasks(id,status) VALUES('z','idle'); INSERT INTO task_message_state VALUES('z','{}')")
-	o.prepare(nil)
+	o.prepare(nil, false)
 	const recoverCommand = `{"kind":"recover","attached":[],"now":1}`
 	if o.reply(recoverCommand)["ok"] != false || o.scalar("SELECT status FROM tasks WHERE id='task'") != "queued" || o.scalar("SELECT state FROM task_message_state WHERE task_id='task'") != queueJSON(q.state) {
 		t.Fatal("partial recovery")

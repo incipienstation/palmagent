@@ -8,6 +8,7 @@ import type { AttachmentContentStorage } from "../../../src/modules/tasks/applic
 function fixture(t: test.TestContext) {
   let persisted: MessageState | undefined;
   let now = 1000, tick = () => {}, cancellations = 0, nextId = 0, failWrite = false;
+  const delays: number[] = [];
   const repo: MessageStateRepository = {
     isOpen: true, readyMessageTaskIds: () => ["task"],
     readMessageState: () => persisted && structuredClone(persisted),
@@ -33,33 +34,38 @@ function fixture(t: test.TestContext) {
     next: prefix => `${prefix}-${++nextId}`, uuid: () => `run-${++nextId}`, digest: value => value,
   }, {
     now: () => now,
-    every(_ms, callback) {
+    after(delay, callback) {
+      delays.push(delay);
       tick = callback;
       return () => { cancellations++; };
     },
   });
   t.after(() => controller.close());
-  return { controller, repo, host, attachments, starts,
+  return { delays, controller, repo, host, attachments, starts,
     tick: () => tick(), time: (value: number) => { now = value; },
     cancellations: () => cancellations, failWrites: () => { failWrite = true; },
     submit: (id: string) => controller.submit("task", { clientMessageId: id, mode: "queue", text: id, expectedRunId: null }),
   };
 }
 
-test("the injected polling clock releases expired edits without bypassing FIFO or claiming twice", t => {
+test("one deadline releases expired edits without bypassing FIFO or claiming twice", t => {
   const f = fixture(t);
+  assert.deepEqual(f.delays, [], "idle queues schedule no scans");
   f.submit("first"); f.submit("second");
   f.controller.action("task", "first", { action: "edit", token: "editor", version: 1 });
   f.host.canStart = () => true;
+  assert.deepEqual(f.delays, [60000]);
   f.time(60999); f.tick(); assert.deepEqual(f.starts, []);
+  assert.deepEqual(f.delays, [60000, 1]);
   f.time(61000); f.tick(); assert.deepEqual(f.starts, ["first"]);
   f.tick(); assert.deepEqual(f.starts, ["first"]);
   f.controller.close(); f.controller.close();
-  f.tick(); assert.equal(f.cancellations(), 1);
+  f.tick(); assert.equal(f.cancellations(), 0, "spent deadlines are released");
 });
 
-test("database shutdown cancels polling before reading queue state", t => {
+test("database shutdown cancels a recovery wake before reading queue state", t => {
   const f = fixture(t);
+  f.controller.restore();
   Object.defineProperty(f.repo, "isOpen", { value: false });
   f.repo.readyMessageTaskIds = () => { throw new Error("closed database read"); };
   f.tick(); f.tick();

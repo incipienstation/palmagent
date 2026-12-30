@@ -1,10 +1,13 @@
 # Task owner and web view
 
 The TypeScript API process holds the coordinator lock and keeps its SQLite connection, service
-caches, authentication and feature routes. On daemon installations, the [Go Tasks worker](RUST-MIGRATION.md#tasks-ownership)
+caches, login ceremonies and feature adapters. On daemon installations, the [Go Tasks worker](RUST-MIGRATION.md#tasks-ownership)
 shares that lock and owns the loopback listener, update handoff, durable Task state, live
 transcript rendering, history notifications, message receipts, queue advancement and recovery.
-The coordinator serves feature handlers and terminal upgrades on a private Unix socket.
+The gateway can authorize selected committed GETs in a single SQLite snapshot.
+It sends remaining feature requests and terminal upgrades to a private Unix socket.
+The same owner handles [execution journal](RUST-MIGRATION.md#execution-journal)
+commands. Pinky has a separate thread lock and owner.
 Source and legacy configurations use the local TypeScript implementation.
 A separate child process serves PWA files. Restarting or losing that child leaves accepted
 messages advancing and new authenticated messages admissible through the same stable API route.

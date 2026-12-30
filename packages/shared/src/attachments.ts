@@ -44,8 +44,13 @@ export const AttachmentSchema = AttachmentReferenceSchema.extend({
   .refine(({ mediaType, file, width, height, video }) => (mediaType === FILE_MEDIA_TYPE) === !!file && (!file || (!video && width === undefined && height === undefined)));
 export type Attachment = z.infer<typeof AttachmentSchema>;
 export const AttachmentParamsSchema = z.object({ id: z.string().min(1), attachmentId: z.string().uuid() });
+// Rooms created without a client request ID on older installations used
+// a short generated key. Project-owned legacy chats still have Task IDs.
+export function isPinkyThreadId(id?: string): boolean {
+  return !!id && (id.startsWith("p_") || /^p[0-9a-f]{8}$/.test(id));
+}
 export function conversationApiPath(id: string): string {
-  return (id.startsWith("p_") ? "/api/pinky/threads/" : "/api/tasks/") + encodeURIComponent(id);
+  return (isPinkyThreadId(id) ? "/api/pinky/threads/" : "/api/tasks/") + encodeURIComponent(id);
 }
 export function attachmentUrl(taskId: string, attachmentId: string): string {
   return `${conversationApiPath(taskId)}/attachments/${encodeURIComponent(attachmentId)}`;

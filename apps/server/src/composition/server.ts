@@ -15,7 +15,7 @@ import { readUpdateAccess, updateAccessFile } from "../modules/installation/adap
 import { createServer, type Server } from "node:http";
 import { dirname } from "node:path";
 import { getRequestListener } from "@hono/node-server";
-import { BRANDING } from "@palmagent/shared";
+import { isPinkyThreadId, BRANDING } from "@palmagent/shared";
 import { createApp } from "./http-app.js";
 import { createRuntime } from "./server-runtime.js";
 import { startSessionControl } from "./session-control.js";
@@ -97,10 +97,10 @@ try {
   // Recover retained admissions before either control socket accepts new work.
   runtime.start();
   const local = await startSessionControl(dirname(runtime.config.dbPath), runtime.service, runtime.terminals, runtime.routines, viewControl,
-    id => id.startsWith("p_") ? runtime.pinky.service : runtime.service);
+    id => isPinkyThreadId(id) ? runtime.pinky.service : runtime.service);
   resources.defer(() => closeServer(local));
   if (runtime.taskApi) {
-    const gateway = await openGoGateway(server, runtime.taskApi, runtime.config, admission ? handoffSocket(runtime.config.dataDir) : undefined);
+    const gateway = await openGoGateway(server, runtime.taskApi, runtime.config, admission ? handoffSocket(runtime.config.dataDir) : undefined, build?.version);
     resources.defer(gateway.close);
   } else {
     if (admission) resources.defer(await openHandoffSocket(runtime.config.dataDir, server));

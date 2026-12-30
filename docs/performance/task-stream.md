@@ -63,6 +63,9 @@ project transcript stream, the gateway forwards the initial snapshot and sends
 newer committed cursors as soon as the connection can accept them. While a
 write is blocked, only the latest pending cursor is kept. A client can fetch
 all changes through that cursor. The stream is idle between commits.
+The browser starts a projected read when eligible, allows one in-flight read
+and spaces consecutive live read starts by 50 ms. The first page can catch up
+through the newest committed head. Continuations stay within that snapshot.
 The Go listener checks the session at delivery and expiry.
 It watches database changes to catch revocation by a separate administrator.
 The gateway registers for commits before rereading the head to cover the interval
@@ -74,9 +77,9 @@ server and restart without `PALMAGENT_GO_API`. For a packaged installation,
 use the previous compatible release. Never start two writers against one database.
 
 ```sh
-(cd apps/task-watch && go test -mod=readonly ./... && go test -race ./internal/owner)
+(cd apps/task-watch && go test -mod=readonly ./... && go test -race ./...)
 export PALMAGENT_TEST_TASK_API="$PWD/target/debug/palmagent-api"
-(cd apps/server && node --import tsx --test --test-name-pattern='Go history stream|native queue' tests/integration/http.test.ts tests/integration/native-task-owner.test.ts)
+(cd apps/server && node --import tsx --test --test-name-pattern='Go history stream|native queue|retained journal|application replacement' tests/integration/http.test.ts tests/integration/native-task-owner.test.ts tests/integration/execution.test.ts)
 ```
 
 ## Limits and verification

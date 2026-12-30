@@ -5,7 +5,7 @@ import { ExecutionStore } from "../modules/agents/adapters/outbound/execution-st
 import { PinkyBackgroundSchema, PinkyRememberLanguageSchema, PinkyScheduleSchema } from "@palmagent/shared/requests";
 import { controlRequest } from "../modules/tasks/adapters/inbound/session-control.js";
 
-const [directory, taskId, runId, journalDirectory] = process.argv.slice(2);
+const [directory, taskId, runId, journalDirectory, journalBinary] = process.argv.slice(2);
 if (!directory || !taskId || !runId) throw new Error("A Pinky conversation and active turn are required.");
 const tool = new McpServer({ name: "pinky", version: "1" });
 // Retained tools keep the same request identity while the application owner is replaced.
@@ -29,8 +29,10 @@ tool.registerTool("begin_background_work", {
   let receipt;
   if (journalDirectory) {
     const journal = new ExecutionStore(journalDirectory);
-    try { receipt = journal.recordPinkyBackground(taskId, runId, input.message); }
-    finally { journal.close(); }
+    try {
+      if (journalBinary) journal.attachJournal(journalBinary, () => {}, () => process.exit(1), runId);
+      receipt = journal.recordPinkyBackground(taskId, runId, input.message);
+    } finally { journal.close(); }
   } else receipt = await controlRequest(directory, "/pinky/background", { taskId, runId, input });
   return { content: [{ type: "text", text: JSON.stringify(receipt) }] };
 });

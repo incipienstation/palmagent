@@ -1,4 +1,4 @@
-import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
+import { isPinkyThreadId, PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { attachmentFetch, snapshotRequest, type UploadProgress } from "./attachment-request";
 import type { CreateTerminalRequest } from "@palmagent/shared/terminals";
 import { cacheSession, invalidateClientReads, type ClientReadScope } from "./query-lifecycle";
@@ -33,7 +33,7 @@ interface ApiLifecycle {
 export function createApi(lifecycle: ApiLifecycle, fetcher?: typeof fetch) {
   const { observeServerVersion, beginBrowserWork, onUnauthorized } = lifecycle;
   const client = hc<AppType>("/", { fetch: (input: RequestInfo | URL, init?: RequestInit) => (fetcher ?? fetch)(input, { ...init, cache: "no-store" }), headers: () => ({ "x-palmagent-version": lifecycle.version() }) }).api;
-  const conversation = (id: string) => id.startsWith("p_") ? client.pinky.threads[":id"] : client.tasks[":id"];
+  const conversation = (id: string) => isPinkyThreadId(id) ? client.pinky.threads[":id"] : client.tasks[":id"];
   const routines = client.routines[":id"];
   // hc substitutes path parameters verbatim; preserve the previous URL encoding.
   const idParam = (id: string) => ({ id: encodeURIComponent(id) });

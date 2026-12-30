@@ -3,21 +3,83 @@ pub mod standalone_update;
 use crate::modules::routines::{
     adapters::{inbound::http::Message, outbound::hosts::Hosts},
     api::Action,
-    application::{Completion, Error, Service},
+    application::{Completion, Decision, Error, Job},
 };
 use crate::platform::telemetry::Measurements;
-use serde_json::json;
+use crate::platform::{self, scheduler::Scheduler};
+use serde_json::{Value, json};
+use std::{path::PathBuf, sync::Arc};
 use tokio::sync::mpsc;
 
 pub struct ObservationContext {
     pub completions: tokio::sync::watch::Sender<()>,
-    pub scheduler: std::sync::Arc<crate::platform::scheduler::Scheduler>,
     pub instance: String,
     pub measurements: Measurements,
 }
 
+/// Last matched receipt from the child. This cache is only for observation
+/// and dispatch. All business transitions run on the scheduler connection.
+pub struct RoutineOwner {
+    db: PathBuf,
+    scheduler: Arc<Scheduler>,
+    measurements: Measurements,
+    pub revision: u64,
+    active: usize,
+    retry: bool,
+    stopping: bool,
+}
+impl RoutineOwner {
+    pub fn start(
+        db: PathBuf,
+        scheduler: Arc<Scheduler>,
+        measurements: Measurements,
+    ) -> anyhow::Result<Self> {
+        let mut owner = Self {
+            db,
+            scheduler,
+            measurements,
+            revision: 0,
+            active: 0,
+            retry: false,
+            stopping: false,
+        };
+        let mut jobs = Vec::new();
+        owner
+            .command(json!({"op":"startup"}), &mut jobs)
+            .map_err(|_| anyhow::anyhow!("Routine recovery failed"))?;
+        anyhow::ensure!(jobs.is_empty(), "Unexpected launch during routine recovery");
+        Ok(owner)
+    }
+    pub fn active(&self) -> usize {
+        self.active
+    }
+    fn command(&mut self, command: Value, jobs: &mut Vec<Job>) -> Result<Value, Error> {
+        let updating = matches!(command["op"].as_str(), Some("tick" | "agentTick" | "run"))
+            && platform::maintenance(&self.db);
+        let sample = self.measurements.begin("routine.storage.write");
+        let reply: Decision = self
+            .scheduler
+            .request(
+                json!({"op":"policy","command":command,"now":platform::now(),"updating":updating}),
+            )
+            .map_err(|_| Error::busy())?;
+        self.measurements.child_writes(
+            sample,
+            reply.writes.into_iter().map(|w| (w.micros, w.success)),
+        );
+        self.revision = reply.revision;
+        self.active = reply.active;
+        self.retry = reply.retry;
+        if let Some(error) = reply.error {
+            return Err(error);
+        }
+        jobs.extend(reply.jobs);
+        Ok(reply.value)
+    }
+}
+
 pub fn run_owner(
-    mut service: Service,
+    mut service: RoutineOwner,
     mut receiver: mpsc::Receiver<Message>,
     sender: mpsc::Sender<Message>,
     hosts: Hosts,
@@ -26,7 +88,6 @@ pub fn run_owner(
 ) {
     let ObservationContext {
         instance,
-        scheduler,
         completions,
         measurements,
     } = observations;
@@ -48,19 +109,18 @@ pub fn run_owner(
             Message::Shutdown => service.stopping = true,
             Message::Completed(completion) => {
                 workers -= 1;
-                service.complete(completion);
-                completions.send_replace(());
                 if !service.stopping {
                     let timing = measurements.begin("routine.poll");
-                    jobs.extend(service.reconcile(false));
-                    measurements.finish(timing, true);
+                    let outcome = service.command(completion.command(), &mut jobs);
+                    measurements.finish(timing, outcome.is_ok());
                 }
+                completions.send_replace(());
             }
             Message::Tick => {
                 if !service.stopping {
                     let timing = measurements.begin("routine.poll");
-                    jobs.extend(service.reconcile(true));
-                    measurements.finish(timing, true);
+                    let outcome = service.command(json!({"op":"tick"}), &mut jobs);
+                    measurements.finish(timing, outcome.is_ok());
                 }
             }
             Message::Request(action, response, queue) => {
@@ -78,40 +138,15 @@ pub fn run_owner(
                     Action::Telemetry => Ok(
                         json!({"version":env!("PALMAGENT_PRODUCT_VERSION"),"instance":instance,"telemetry":measurements.snapshot()}),
                     ),
-                    Action::AgentTick { startup } => service
-                        .agent_tick(startup)
-                        .and_then(|()| service.pending_dispatch())
-                        .map(|dispatch| json!(dispatch)),
-                    Action::NextDispatch => {
-                        service.pending_dispatch().map(|dispatch| json!(dispatch))
-                    }
-                    Action::SettleDispatch { id, task_id, note, include_next } => service
-                        .settle_dispatch(id, task_id.as_deref(), note.as_deref())
-                        .map(|()| {
-                            let mut result = json!({"status": {"instance":instance, "revision":service.revision,"activeScripts":service.active()}});
-                            // A failed lookahead cannot invalidate a committed receipt.
-                            if include_next && let Ok(next) = service.pending_dispatch() {
-                                result["next"] = json!(next);
+                    action => {
+                        let settle = matches!(action, Action::SettleDispatch { .. });
+                        service.command(action.command(),&mut jobs).map(|mut value| {
+                            if settle {
+                                value["status"]=json!({"instance":instance,"revision":service.revision,"activeScripts":service.active()});
                             }
-                            result
-                        }),
-                    Action::List => service.list(),
-                    Action::Get(id) => service.get(&id).map(|routine| json!({"routine":routine})),
-                    Action::Create(value) => service.create(value),
-                    Action::Update(id, value) => service.update(&id, value),
-                    Action::Remove(id) => service.remove(&id),
-                    Action::Runs(id) => service.runs(&id),
-                    Action::Run(id) => service.run(&id).map(|(value, admitted)| {
-                        jobs.extend(admitted);
-                        value
-                    }),
-                    Action::Stop(id) => service.stop(&id).map(|stops| {
-                        jobs.extend(stops);
-                        json!({"pending":service.has_pending(&id)})
-                    }),
-                    Action::Pending(id) => service.get(&id).map(
-                        |routine| json!({"routine":routine,"pending":service.has_pending(&id)}),
-                    ),
+                            value
+                        })
+                    }
                 };
                 measurements.finish(timing, result.is_ok());
                 let _ = response.send(result);
@@ -119,13 +154,11 @@ pub fn run_owner(
         }
         measurements.set_active(service.active());
         if !service.stopping && (rearm || before != (service.revision, service.active())) {
-            let reason = if service.needs_retry() {
-                "retry"
-            } else {
-                reason
-            };
+            let reason = if service.retry { "retry" } else { reason };
             // The transport terminates this owner if the scheduler disappears.
-            let _ = scheduler.arm(&instance, service.revision, service.active(), reason);
+            let _ = service
+                .scheduler
+                .arm(&instance, service.revision, service.active(), reason);
         }
         // Hold the owner lock until every launched worker settles. Otherwise an
         // old launch could race the next owner's retained-admission inspection.

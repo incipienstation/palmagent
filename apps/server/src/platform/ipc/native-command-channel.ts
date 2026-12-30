@@ -18,7 +18,7 @@ export class NativeCommandChannel {
   private readonly worker: Worker;
   private readonly port: MessagePort;
 
-  constructor(binary: string, args: string[], lease: number, private readonly onFailure?: () => void) {
+  constructor(binary: string, args: string[], inherited: number | (() => void) | undefined, private readonly onFailure?: () => void, notify?: () => void) {
     const directory = mkdtempSync(join(tmpdir(), "palmagent-ipc-"));
     const opened = new Set<number>();
     let spawned: ChildProcess | undefined;
@@ -38,7 +38,21 @@ export class NativeCommandChannel {
       const childOutput = open(reply, constants.O_WRONLY);
       this.input = open(request, constants.O_WRONLY);
       this.output = open(reply, constants.O_RDONLY);
-      this.child = spawned = spawn(binary, args, { stdio: [childInput, childOutput, "inherit", lease], env: {} });
+      this.child = spawned = spawn(binary, args, {
+        stdio: [childInput, childOutput, "inherit", typeof inherited === "function" ? "pipe" : inherited ?? "ignore", notify ? "pipe" : "ignore"], env: {},
+      });
+      if (notify) {
+        const wake = this.child.stdio[4]!;
+        wake.on("data", () => { if (!this.closed) notify(); });
+        wake.on("end", () => this.fail());
+        wake.on("error", () => this.fail());
+      }
+      if (typeof inherited === "function") {
+        const wake = this.child.stdio[3]!;
+        wake.on("data", () => { if (!this.closed) inherited(); });
+        wake.on("end", () => this.fail());
+        wake.on("error", () => this.fail());
+      }
       this.exited = new Promise(resolve => this.child.once("close", () => resolve()));
       this.child.once("close", () => this.fail());
       this.child.on("error", () => this.fail());
@@ -62,19 +76,23 @@ export class NativeCommandChannel {
   }
 
   request(body: object): unknown {
-    if (this.closed) throw new Error("Native Task owner channel is closed");
-    if (this.busy) throw new Error("Unexpected nested Task command");
+    if (this.closed) throw new Error("Native owner channel is closed");
+    if (this.busy) throw new Error("Unexpected nested native command");
     this.busy = true;
     try {
       const deadline = performance.now() + 30_000;
       const line = JSON.stringify(body, (_key, value) => typeof value === "string" ? toUSVString(value) : value) + "\n";
       Atomics.store(this.signal, 0, 0);
       this.port.postMessage(line);
-      if (Atomics.wait(this.signal, 0, 0, deadline - performance.now()) === "timed-out") {
-        throw new Error("Native Task owner timed out before its receipt");
+      // A previous notify can race the next request after the worker's
+      // store. Only the current receipt flag makes the message readable.
+      while (Atomics.load(this.signal, 0) === 0) {
+        if (Atomics.wait(this.signal, 0, 0, deadline - performance.now()) === "timed-out") {
+          throw new Error("Native owner timed out before its receipt");
+        }
       }
       const reply = receiveMessageOnPort(this.port)?.message;
-      if (typeof reply !== "string") throw new Error("Native Task owner closed before its receipt");
+      if (typeof reply !== "string") throw new Error("Native owner closed before its receipt");
       return JSON.parse(reply);
     } catch (error) {
       this.fail();

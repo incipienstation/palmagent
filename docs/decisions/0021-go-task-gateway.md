@@ -45,8 +45,16 @@ Keep the single writer and outer commit rule from [0020](0020-go-task-owner.md).
 Measure producer backlog alongside notification latency when tuning the gateway.
 Recheck display parity when changing transcript formats.
 
+[#1173](https://github.com/incipienstation/palmagent/pull/1173) removed
+the fixed delay before sending an available cursor. Only a blocked writer
+needs to merge pending heads. [#1175](https://github.com/incipienstation/palmagent/pull/1175)
+bounds live reads in the browser. It accepts the latest committed head
+on the first page and pins subsequent pages to that boundary. The client
+resumes at the last applied sequence. The proposed [0026](0026-go-snapshot-reads.md)
+reconsiders initial authentication for a narrow set of GET routes.
+
 ## References
 
-- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170)
-- Tests: [Authenticated cursor recovery](../../apps/server/tests/integration/http.test.ts), [Projection parity and rollback](../../apps/server/tests/integration/native-task-owner.test.ts), [Commit order](../../apps/task-watch/internal/owner/hub_test.go)
+- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170), [#1173](https://github.com/incipienstation/palmagent/pull/1173), [#1175](https://github.com/incipienstation/palmagent/pull/1175)
+- Tests: [Authenticated cursor recovery](../../apps/server/tests/integration/http.test.ts), [Projection parity and rollback](../../apps/server/tests/integration/native-task-owner.test.ts), [Commit order](../../apps/task-watch/internal/owner/hub_test.go), [Browser continuation and coalescing](../../apps/web/tests/e2e/conversation-pagination.spec.ts)
 - Discussion and other evidence: [Installed authority](../RUST-MIGRATION.md)
