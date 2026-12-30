@@ -74,8 +74,8 @@ function fatal(error: unknown) {
   void backend.close().finally(() => process.exit(1));
 }
 disconnected = () => fatal(new Error("Execution journal disconnected"));
-// Only contiguous synchronous callbacks may share a transaction. Seal a
-// batch before a command or a new session can change the ordering.
+// Send the first callback immediately. Only coalesce contiguous text
+// waiting behind a write. Seal on commands and session boundaries.
 let batch: RawEvent[] | undefined;
 const emit: (event: RawEvent) => void = (event) => {
   if (stopping || identityMismatch) return;
@@ -86,10 +86,10 @@ const emit: (event: RawEvent) => void = (event) => {
     }
     const rows = [event];
     batch = event.kind === "assistant_text" ? rows : undefined;
-    void persistence.run("event", () => {
+    void persistence.run("event", async () => {
       if (batch === rows) batch = undefined;
       if (identityMismatch) return;
-      if (store.provider(record, sessionId, rows)) { identityMismatch = true; handle?.cancel(); }
+      if (await store.provider(record, sessionId, rows)) { identityMismatch = true; handle?.cancel(); }
       else sessionId ??= event.sessionId;
     }).catch(fatal);
     return;
@@ -109,8 +109,7 @@ async function drain() {
   try {
     do {
       pending = false;
-      batch = undefined;
-      await drainExecutionCommands(store, persistence, id, handle, () => stopping);
+      await drainExecutionCommands(store, persistence, id, handle, () => stopping, () => { batch = undefined; });
     } while (pending && !stopping);
   } finally { busy = false; }
 }

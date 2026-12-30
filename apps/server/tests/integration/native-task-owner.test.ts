@@ -272,12 +272,16 @@ test("retained journal replays complete pages, fences receipts and detects exit 
   const record = host.get(id);
   assert.throws(() => host.finish(randomUUID()), /Unexpected execution identity/);
   const text = { taskId: args.taskId, kind: "assistant_text" as const, payload: { text: "x" } };
-  assert.throws(() => host.provider(record, undefined, [text, { ...text, sessionId: "another" }]), /Mixed provider/);
+  await assert.rejects(() => host.provider(record, undefined, [text, { ...text, sessionId: "another" }]), /Mixed provider/);
   assert.equal(host.progress(id).lastSeq, 1);
-  for (const count of [64, 64, 64, 64, 1]) {
-    assert(!host.provider(record, undefined, Array.from({ length: count }, () => text)));
+  for (let batch = 0; batch < 4; batch++) {
+    assert.equal(await host.provider(record, undefined, Array.from({ length: 64 }, () => text)), false);
   }
-  host.append(id, { taskId: args.taskId, kind: "question", payload: { requestId: "q", questions: [] } });
+  // A synchronous control write must stay behind in-flight output and
+  // leave the right receipt for each caller.
+  const tail = host.provider(record, undefined, [text]);
+  assert.equal(host.append(id, { taskId: args.taskId, kind: "question", payload: { requestId: "q", questions: [] } }), 259);
+  assert.equal(await tail, false);
   await caughtUp;
   assert.deepEqual(received, Array.from({ length: 259 }, (_, i) => i + 1));
   const delivery = handle.answer({ requestId: "q", answers: [] });

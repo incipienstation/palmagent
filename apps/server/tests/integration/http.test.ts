@@ -973,7 +973,7 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("retained Task decisions commit on
   host.append(run.id, { taskId, kind: "status", payload: { subtype: "execution_started" } });
   const events = Array.from({ length: 64 }, (_, i) => ({ kind: "assistant_text" as const, taskId,
     payload: { text: String(i) + " ", messageId: "m", phase: "final" as const } }));
-  assert(!host.provider(run, undefined, events));
+  assert.equal(await host.provider(run, undefined, events), false);
   const prompt = (requestId: string) => host.append(run.id, { taskId, kind: "approval_request", payload: { requestId, tool: "read" } });
   const approve = (requestId: string) => post(path + "/approve", { requestId, decision: "approve", scope: "turn" });
   const task = () => f.service.getTask(taskId);

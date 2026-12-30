@@ -146,8 +146,12 @@ stdin. The adapter bootstraps the schema, stages file-backed inputs and writes
 a private control file if the journal is busy. Replay restores the newest
 staged control before allowing a newer direct write.
 
-The host can commit up to 64 consecutive synchronous text callbacks from the
-same session together. Journal pages contain at most 256 events and stop at
+The host sends the first available output without a batching timer. A single
+asynchronous receipt keeps provider I/O moving while the journal commits.
+Group up to 64 consecutive text callbacks from one session if a previous
+write is pending or the provider emits a synchronous burst. Seal the group
+before claiming a command, settling it, or switching sessions or event kinds.
+Journal pages contain at most 256 events and stop at
 the first event reaching 256 KiB. A single larger event can therefore still
 make progress. The Task owner checks generation and raw sequence before
 committing a text run. A command receipt becomes visible only after the

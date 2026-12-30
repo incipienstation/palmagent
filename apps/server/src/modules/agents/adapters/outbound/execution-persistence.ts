@@ -15,7 +15,7 @@ export class ExecutionPersistence {
     this.timer = setInterval(() => this.flushMetrics(), 60_000);
     this.timer.unref();
   }
-  run<T>(operation: string, write: () => T): Promise<T> {
+  run<T>(operation: string, write: () => T | Promise<T>): Promise<T> {
     const queued = performance.now();
     const queueFinished = this.measurements?.beginOperation("storage.queue", 1);
     const result = this.tail.then(async () => {
@@ -29,7 +29,7 @@ export class ExecutionPersistence {
         const attempt = performance.now();
         const attemptFinished = this.measurements?.beginOperation("storage.write", 1);
         try {
-          const value = write();
+          const value = await write();
           sample.calls++;
           attemptFinished?.("success");
           if (retries) this.report(JSON.stringify({ event: "execution_store_recovered", operation, retries, elapsedMs: Math.round(performance.now() - started) }));

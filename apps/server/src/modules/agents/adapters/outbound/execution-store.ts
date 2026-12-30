@@ -54,7 +54,7 @@ export class ExecutionStore {
     `);
     if (version === 0) this.db.pragma(`user_version = ${EXECUTION_PROTOCOL}`);
   }
-  private channel?: { request(body: object): unknown; close?(): Promise<void> };
+  private channel?: { request(body: object): unknown; requestAsync?(body: object): Promise<unknown>; close?(): Promise<void> };
   get native() { return !!this.channel; }
   // Bootstrap and restore file-backed inputs in the adapter. The Go peer
   // owns journal transitions once attached, including command receipts.
@@ -67,7 +67,10 @@ export class ExecutionStore {
     if (this.request({ op: "hello" }) !== EXECUTION_PROTOCOL) throw new Error("Incompatible execution journal");
   }
   private request<T>(message: object): T {
-    const reply = this.channel!.request(message) as { ok: boolean; value: T; code?: string; error?: string };
+    return this.receipt<T>(this.channel!.request(message));
+  }
+  private receipt<T>(raw: unknown): T {
+    const reply = raw as { ok: boolean; value: T; code?: string; error?: string };
     if (!reply.ok) throw Object.assign(new Error(reply.error ?? "Execution journal request failed"), { code: reply.code });
     return reply.value;
   }
@@ -78,11 +81,13 @@ export class ExecutionStore {
     if (page.state === "lost") releaseFiles(this.directory, id);
     return page;
   }
-  provider(record: ExecutionRecord, expected: string | undefined, events: RawEvent[]) {
+  async provider(record: ExecutionRecord, expected: string | undefined, events: RawEvent[]) {
     const session = events[0].sessionId;
-    return this.request<boolean>({ op: "provider", id: record.id, taskId: record.taskId, session, expected,
+    const message = { op: "provider", id: record.id, taskId: record.taskId, session, expected,
       ownerKey: session && !expected ? this.ownerKey(record.args, session) : undefined,
-      events: events.map(event => JSON.stringify(event)) });
+      events: events.map(event => JSON.stringify(event)) };
+    if (!this.channel?.requestAsync) return this.request<boolean>(message);
+    return this.receipt<boolean>(await this.channel.requestAsync(message));
   }
   publish(id: string, events: RawEvent[]) {
     return this.request<number>({ op: "events", id, events: events.map(event => JSON.stringify(event)) });

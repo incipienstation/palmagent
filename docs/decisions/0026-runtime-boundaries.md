@@ -24,8 +24,9 @@ Use separate protocols for separate lifetimes.
 - Keep the execution journal and project database compatible with retained
   processes. Commit a sequence and its effects before publishing a cursor.
   Fold adjacent text for the same turn and session into bounded transactions
-  while preserving every event. A command, different event kind or session
-  ends the run. Acknowledge delivery only with the corresponding durable events.
+  while preserving every event. Start the first write immediately. Keep one
+  asynchronous provider write in flight, and combine only waiting text.
+  A command, different event kind or session ends the group. Acknowledge delivery only with the corresponding durable events.
 - Use file notifications to wake readers across independently replaceable
   processes. Cross the SQLite writer lock after WAL activity, then read a
   committed snapshot. Check the retained process identity while registering
@@ -48,7 +49,9 @@ recover after disconnect. The durable source already records the order.
 
 A synchronous receipt can block its caller. Bound the work per page and
 protect the coordinator with a receipt deadline. Keep blocking pipe I/O off
-the main thread. A missing reply leaves the outcome uncertain. Reattach using
+the main thread. Send blocking and asynchronous requests down the same
+ordered pipe. Give each kind a separate return channel so a control call
+cannot consume a pending provider receipt. A missing reply leaves the outcome uncertain. Reattach using
 the original identity and inspect the committed receipt before deciding to
 retry. Never repeat an uncertain provider invocation.
 
