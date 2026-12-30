@@ -73,7 +73,8 @@ test('interactive App Server requests, notifications and incoming handlers have 
 test('only explicitly open incoming enums tolerate new values while retaining type constraints', () => {
   const mask = protocolContracts.find(([name]) => name === 'ServerNotification')[2]['item/completed'].item.$variants.agentMessage;
   const phase = values => ({ anyOf: [{ oneOf: values.map(value => ({ type: 'string', enum: [value] })) }, { type: 'null' }] });
-  const before = object({ id: text, type: { type: 'string', enum: ['agentMessage'] }, phase: phase(['commentary', 'final_answer']) });
+  const before = object({ id: text, type: { type: 'string', enum: ['agentMessage'] }, phase: phase(['commentary', 'final_answer']),
+    delivery: text, questions: { type: 'array', items: object({ title: text, options: { type: 'array', items: text } }) } });
   const after = clone(before);
   after.properties.phase = phase(['commentary', 'partial_answer', 'final_answer', 'future_phase']);
   const project = value => projectSchema(value, mask, value, [], 'in');

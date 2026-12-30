@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { pinkyToolProcess } from "./pinky-tool.js";
 import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { CLI_DEFAULT_PERMISSION, TURN_RESULT_MISSING, codexSandbox, sampledAgentInput } from "@palmagent/shared";
@@ -7,6 +9,10 @@ import type { Emit, RawEvent, StartArgs } from "../../domain/execution.js";
 import type { RunHandle } from "../../domain/run-handle.js";
 import type { ProcessBackend } from "../../application/ports/outbound/provider-process.js";
 import { codexHookStop } from "./codex-hooks.js";
+
+const asyncQuestions = z.array(z.object({
+  title: z.string().trim().min(1), options: z.array(z.string()).nullish(),
+})).min(1);
 
 const messagePhase = (phase: unknown) => phase === "commentary" ? "progress"
   : phase === "partial_answer" ? "partial" : phase === "final_answer" ? "final" : undefined;
@@ -36,6 +42,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
   let usage: Record<string, number> | undefined;
   const pending = new Map<string, { resolve: (s: "delivered" | "rejected" | "unknown") => void; timer: ReturnType<typeof setTimeout> }>();
   const questions = new Map<string, QuestionRequest>();
+  const asyncItems = new Map<string, "started" | "completed">();
   if (reattach && args.pendingInput) questions.set(args.pendingInput.requestId, args.pendingInput);
   let approval = reattach ? args.pendingApproval : undefined;
   const permission = args.permission;
@@ -71,10 +78,23 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
     });
   };
   const event = <K extends AgentEventKind>(kind: K, payload: AgentEventPayloads[K], seq?: number) => emit({ taskId, sessionId, kind, payload } as RawEvent, seq);
+  const settle = (id: string, result: "delivered" | "rejected" | "unknown") => {
+    const p = pending.get(id);
+    if (p) { clearTimeout(p.timer); pending.delete(id); p.resolve(result); }
+  };
   const delivery = (messageId: string, seq?: number) => {
     event("status", { subtype: "message_delivered", messageId }, seq);
-    const p = pending.get(messageId);
-    if (p) { clearTimeout(p.timer); pending.delete(messageId); p.resolve("delivered"); }
+    settle(`message:${messageId}`, "delivered");
+  };
+  const steer = (input: ReturnType<typeof codexInput>, messageId?: string) => {
+    if (compacting || !turnId || completed || !proc.stdinWritable()) return Promise.resolve("rejected" as const);
+    const id = messageId ? `message:${messageId}` : `answer:${randomUUID()}`;
+    return new Promise<"delivered" | "rejected" | "unknown">(resolve => {
+      const timer = setTimeout(() => settle(id, "unknown"), 15_000).unref();
+      pending.set(id, { resolve, timer });
+      if (!rpc(id, "turn/steer", { threadId: sessionId, expectedTurnId: turnId, clientUserMessageId: messageId, input }))
+        settle(id, "unknown");
+    });
   };
   let startup = setTimeout(() => {
     if (!turnId && !completed) { event("error", { message: "Codex did not start a turn; the request will not be replayed automatically." }); proc.kill("SIGINT"); }
@@ -86,10 +106,11 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
     const p = ev.params ?? {};
     // RPC responses are also in daemon replay, including delivery receipts.
     if (typeof ev.id === "string" && ("result" in ev || "error" in ev)) {
-      if (ev.id.startsWith("message:")) {
-        const messageId = ev.id.slice(8), pendingMessage = pending.get(messageId);
-        if (ev.error) { if (pendingMessage) { clearTimeout(pendingMessage.timer); pending.delete(messageId); pendingMessage.resolve("rejected"); } }
-        else delivery(messageId, seq);
+      if (ev.id.startsWith("answer:")) {
+        settle(ev.id, ev.error ? "rejected" : ev.result?.turnId === turnId ? "delivered" : "unknown");
+      } else if (ev.id.startsWith("message:")) {
+        if (ev.error) settle(ev.id, "rejected");
+        else delivery(ev.id.slice(8), seq);
       } else if (ev.error) {
         event("error", { message: ev.error.message ?? "Codex request failed" }, seq);
         completed = true; proc.closeStdin();
@@ -131,6 +152,27 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
     }
     const sourceThread = p.threadId ?? p.thread?.id;
     if (sourceThread && sessionId && sourceThread !== sessionId) return;
+    // request_user_input_async has no server RPC to answer. Codex publishes
+    // the structured message at both boundaries, sometimes without text deltas.
+    if ((ev.method === "item/started" || ev.method === "item/completed") &&
+        p.item?.type === "agentMessage" && p.item.delivery === "async" && typeof p.item.id === "string") {
+      const parsed = asyncQuestions.safeParse(p.item.questions);
+      if (parsed.success) {
+        if (!turnId || p.turnId !== turnId || completed) return;
+        const id = p.item.id;
+        if (!id || asyncItems.get(id) === "completed") return;
+        if (ev.method === "item/started") { asyncItems.set(id, "started"); return; }
+        asyncItems.set(id, "completed");
+        if (reattach && seq <= (args.resumeFromSeq ?? 0)) return;
+        const requestId = `async:${id}`; // Disjoint from JSON-encoded server request IDs.
+        const question = { requestId, questions: parsed.data.map((q, index) => ({
+          id: String(index), question: q.title, options: (q.options ?? []).map(label => ({ label })),
+        })) };
+        questions.set(requestId, question);
+        event("question", question, seq);
+        return;
+      }
+    }
     switch (ev.method) {
       case "thread/started":
         sessionId = p.thread.id; event("status", { subtype: "thread_started", providerTitle: p.thread.name }, seq); break;
@@ -145,6 +187,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
         break;
       }
       case "item/agentMessage/delta":
+        if (asyncItems.has(p.itemId)) break;
         event("assistant_text", { text: p.delta, messageId: p.itemId }, seq); break;
       case "item/started":
         if (p.item?.type === "contextCompaction") event("status", { subtype: "context_compaction_started" }, seq);
@@ -245,17 +288,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
   }));
   if (!reattach) rpc("initialize", "initialize", { clientInfo: { name: "palmagent", version: "1.0.0" }, capabilities: inherited && args.resumeId ? { experimentalApi: true } : {} });
   return {
-    send: (text, images, messageId, skills) => {
-      if (compacting) return Promise.resolve("rejected");
-      if (!turnId || completed || !proc.stdinWritable()) return Promise.resolve("rejected");
-      return new Promise(resolve => {
-        const timer = setTimeout(() => { pending.delete(messageId); resolve("unknown"); }, 15_000); timer.unref();
-        pending.set(messageId, { resolve, timer });
-        if (!rpc(`message:${messageId}`, "turn/steer", { threadId: sessionId, expectedTurnId: turnId, clientUserMessageId: messageId, input: codexInput(text, images, skills) })) {
-          clearTimeout(timer); pending.delete(messageId); resolve("unknown");
-        }
-      });
-    },
+    send: (text, images, messageId, skills) => steer(codexInput(text, images, skills), messageId),
     steer: () => false,
     interrupt: () => !!turnId && !completed && rpc(`stop:${turnId}`, "turn/interrupt", { threadId: sessionId, turnId }),
     approve: (decision, _scope, requestId) => {
@@ -273,6 +306,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
       const question = questions.get(req.requestId);
       if (!question || completed || !proc.stdinWritable()) return false;
       const answers: Record<string, { answers: string[] }> = {};
+      let matched = 0;
       for (const q of question.questions) {
         if (!q.id) return false;
         const matching = req.answers.filter(a => a.questionId ? a.questionId === q.id : a.question === q.question);
@@ -280,8 +314,22 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
         // when two provider questions have the same wording.
         const a = matching[0];
         if (matching.length > 1 || (a && !a.questionId && question.questions.filter(other => other.question === q.question).length > 1)) return false;
+        if (a) matched++;
         const values = [...(a?.selected ?? []), ...[a?.notes?.trim(), req.response?.trim()].filter((s): s is string => !!s)];
         if (values.length) answers[q.id] = { answers: values };
+      }
+      if (req.requestId.startsWith("async:")) {
+        const replies = question.questions.map(q => ({ question: q.question, answers: answers[q.id!]?.answers ?? [] }));
+        const skipped = !Object.keys(answers).length;
+        if (matched !== req.answers.length || (skipped && matched)) return false;
+        const text = skipped ? "User skipped these questions: " : "User answers: ";
+        // Reserve while in flight. Only a definite rejection permits another attempt.
+        questions.delete(req.requestId);
+        return steer(codexInput(text + JSON.stringify(replies))).then(result => {
+          if (result === "rejected" && !completed) questions.set(req.requestId, question);
+          if (result === "unknown") throw new Error("Codex did not confirm answer delivery.");
+          return result === "delivered";
+        });
       }
       if (!write({ jsonrpc: "2.0", id: JSON.parse(req.requestId), result: { answers } })) return false;
       questions.delete(req.requestId);
