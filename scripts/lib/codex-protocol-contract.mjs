@@ -10,7 +10,8 @@ const item = { $variants: {
   userMessage: fields('id', 'type', 'clientId'),
   // Unknown phases preserve visible prose and never terminate the turn.
   // Only this field opts into additive enum values; lifecycle enums stay strict.
-  agentMessage: { ...fields('id', 'type'), phase: { $openEnum: true } },
+  agentMessage: { ...fields('id', 'type', 'delivery'), phase: { $openEnum: true },
+    questions: { $items: fields('title', 'options') } },
   commandExecution: fields('id', 'type', 'command', 'aggregatedOutput', 'exitCode'),
   fileChange: fields('id', 'type', 'changes'),
   mcpToolCall: fields('id', 'type', 'result', 'tool'),
@@ -43,8 +44,8 @@ export const protocolContracts = [
       ...fields('id', 'status'), entries: { $items: fields('kind', 'text') },
     } },
     'item/agentMessage/delta': fields('threadId', 'itemId', 'delta'),
-    'item/started': { threadId: true, item },
-    'item/completed': { threadId: true, item },
+    'item/started': { threadId: true, turnId: true, item },
+    'item/completed': { threadId: true, turnId: true, item },
     'thread/tokenUsage/updated': { threadId: true, tokenUsage: {
       last: fields('inputTokens', 'cachedInputTokens', 'outputTokens', 'totalTokens'),
       modelContextWindow: true,
@@ -69,5 +70,6 @@ export const responseContracts = {
   'v2/ThreadStartResponse': { thread, activePermissionProfile: fields('id'), sandbox: fields('type'),
     ...fields('approvalPolicy', 'approvalsReviewer') },
   'v2/ThreadResumeResponse': { thread },
+  'v2/TurnSteerResponse': fields('turnId'),
   'v2/TurnStartResponse': { turn: { id: true } },
 };

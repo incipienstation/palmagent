@@ -865,6 +865,73 @@ for (const rpcId of [17, "17"]) test(`Codex questions retain ${typeof rpcId} RPC
   backend.proc.exit(0); await handle.done;
 });
 
+test("Codex async questions register once and require a confirmed reply on the active turn", async () => {
+  const backend = new FakeBackend(), events: RawEvent[] = [];
+  const handle = new CodexRunner().start(startArgs({ taskId: "pinky-worker-test", ephemeral: true }), e => events.push(e), backend);
+  const emit = (method: string, params: object) => backend.proc.emit({ method, params: { threadId: "thread", turnId: "turn", ...params } });
+  backend.proc.emit({ id: "session", result: { thread: { id: "thread", ephemeral: true } } });
+  emit("turn/started", { turn: { id: "turn" } });
+  const item = { type: "agentMessage", id: "call", delivery: "async", phase: "final_answer", text: "Choose",
+    questions: [{ title: "Choose", options: ["A", "B"] }, { title: "Why?", options: null }] };
+  emit("item/completed", { item: { ...item, id: "notice", questions: null } });
+  emit("item/completed", { item, turnId: "old" });
+  assert.ok(!events.some(e => e.kind === "question"));
+  emit("item/started", { item });
+  emit("item/agentMessage/delta", { itemId: item.id, delta: item.text });
+  emit("item/completed", { item });
+  emit("item/completed", { item });
+  const questions = events.filter(e => e.kind === "question");
+  assert.equal(questions.length, 1);
+  assert.ok(!events.some(e => e.kind === "assistant_text" || e.kind === "status" && (e.payload as { messageId?: string }).messageId === item.id));
+  const pending = questions[0].payload;
+  const [first, second] = pending.questions;
+  assert.deepEqual(first.options, [{ label: "A" }, { label: "B" }]);
+  assert.deepEqual(second.options, []);
+  const reply = { requestId: pending.requestId, answers: [
+    { question: first.question, questionId: first.id, selected: ["B"] },
+    { question: second.question, questionId: second.id, selected: [], notes: "Fits better" },
+  ] };
+  const failed = handle.answer(reply);
+  const sent = writtenJson(backend.proc).at(-1);
+  assert.equal(sent.method, "turn/steer");
+  assert.equal(sent.params.threadId, "thread");
+  assert.equal(sent.params.expectedTurnId, "turn");
+  assert.match(sent.params.input[0].text, /Choose.*B/s);
+  assert.match(sent.params.input[0].text, /Why\?.*Fits better/s);
+  assert.equal(await handle.answer(reply), false);
+  backend.proc.emit({ id: sent.id, error: { message: "rejected" } });
+  assert.equal(await failed, false);
+  const retry = handle.answer(reply);
+  const next = writtenJson(backend.proc).at(-1);
+  assert.notEqual(next.id, sent.id);
+  backend.proc.emit({ id: next.id, result: { turnId: "turn" } });
+  assert.equal(await retry, true);
+  emit("item/completed", { item });
+  assert.equal(await handle.answer(reply), false);
+  assert.equal(events.filter(e => e.kind === "question").length, 1);
+  backend.proc.exit(0); await handle.done;
+});
+
+test("Codex replay keeps only the outstanding async question and never retries an uncertain answer", async () => {
+  const backend = new FakeBackend(), events: RawEvent[] = [];
+  const pendingInput = { requestId: "async:open", questions: [{ id: "0", question: "Continue?", options: [] }] };
+  const handle = new CodexRunner().start(startArgs({ interactive: true, reattach: true, resumeId: "thread",
+    resumeFromSeq: 3, pendingInput }), e => events.push(e), backend);
+  backend.proc.emit({ method: "turn/started", params: { turn: { id: "turn" } } });
+  for (const id of ["old", "open"]) backend.proc.emit({ method: "item/completed", params: { turnId: "turn",
+    item: { type: "agentMessage", id, delivery: "async", questions: [{ title: "Continue?" }] } } });
+  assert.ok(!events.some(e => e.kind === "question"));
+  assert.equal(await handle.answer({ requestId: "async:old", answers: [] }), false);
+  const skip = { requestId: pendingInput.requestId, answers: [] };
+  const sent = handle.answer(skip);
+  const [rpc] = writtenJson(backend.proc);
+  assert.match(rpc.params.input[0].text, /skipped.*Continue/s);
+  backend.proc.emit({ id: rpc.id, result: { turnId: "different" } });
+  await assert.rejects(Promise.resolve(sent), /did not confirm/);
+  assert.equal(await handle.answer(skip), false);
+  backend.proc.exit(0); await handle.done;
+});
+
 test("Codex restores only the pending question, supports Skip, and clears resolved requests", async () => {
   const backend = new FakeBackend(), events: RawEvent[] = [];
   const pendingInput: QuestionRequest = { requestId: '"current"', questions: [{ id: "choice", question: "Continue?", options: [] }] };
