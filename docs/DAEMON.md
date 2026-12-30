@@ -211,7 +211,7 @@ sudo/systemctl calls. It removes only its own service and confirmed-empty fixtur
 ## Independent application service
 
 On daemon installations, `palmagent-runtime` verifies the bundled
-[Go scheduler](decisions/0027-go-routine-policy.md) and passes the application
+[Go scheduler](decisions/0028-go-routine-policy.md) and passes the application
 lease to it. The scheduler owns definitions, admission, deadlines and run history
 for scripts and agents. It watches retained host records and pushes status
 changes over a private socket. Source and legacy installations keep their

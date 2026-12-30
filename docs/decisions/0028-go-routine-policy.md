@@ -1,4 +1,4 @@
-# 0027. Commit routine policy in the retained Go scheduler
+# 0028. Commit routine policy in the retained Go scheduler
 
 - Date: 2026-12-30
 - Status: Proposed

@@ -545,7 +545,14 @@ Codex uses `generated_images/<thread-id>/` under its provider home. Claude Code 
 `<session-id>/tool-results/` beside its project transcript. Self-contained HTML previews
 read the original file when opened. Both kinds of preview require sign-in.
 
-For a self-contained HTML preview, run `palmagent session output-dir --ensure` in the task's
+Select a Markdown link to `sandbox:/mnt/data/report.html` to open
+a self-contained HTML export in the isolated viewer. On Linux, a file under
+`/mnt/data/` must match the exact sandbox link in the saved assistant reply.
+It must be a regular `.html` or `.htm` file owned by the application user, up to
+5 MiB, with no symbolic or hard links. Keep the file in place. Each opening reads
+its current contents. Ordinary source links still open in the file viewer.
+
+For an inline HTML preview, run `palmagent session output-dir --ensure` in the task's
 working directory. Write the HTML file in the printed directory and include its absolute path
 as a JSON string in a standalone paragraph in the reply:
 

@@ -17,10 +17,25 @@ function VisualizationFrame({ src, name, preview = false }: { src: string; name:
   </div>;
 }
 
+function visualizationSource(taskId: string, path: string, message?: number) {
+  const params = new URLSearchParams({ path });
+  if (message !== undefined && message > 0) params.set("message", String(message));
+  return `${conversationApiPath(taskId)}/visualization?${params}`;
+}
+
+export function VisualizationViewer({ taskId, path, message }: { taskId: string; path: string; message?: number }) {
+  const src = visualizationSource(taskId, path, message);
+  const name = path.split("/").at(-1) || "Visualization";
+  return <ContentViewer variant="media">
+    <ViewerHeader title={name} />
+    <VisualizationFrame key={src} src={src} name={name} />
+  </ContentViewer>;
+}
+
 export function VisualizationPreview({ path }: { path: string }) {
   const taskId = useContext(ImageTaskContext);
   if (!taskId) return <p role="status">Visualization unavailable for this task.</p>;
-  const src = `${conversationApiPath(taskId)}/visualization?${new URLSearchParams({ path })}`;
+  const src = visualizationSource(taskId, path);
   const name = path.split("/").at(-1) || "Visualization";
   return <Dialog>
     <div className="relative my-2 overflow-hidden rounded-md border border-border">
@@ -30,9 +45,6 @@ export function VisualizationPreview({ path }: { path: string }) {
           className="absolute top-1 right-1"><Maximize /></Button>
       </DialogTrigger>
     </div>
-    <ContentViewer variant="media">
-      <ViewerHeader title={name} />
-      <VisualizationFrame key={src} src={src} name={name} />
-    </ContentViewer>
+    <VisualizationViewer taskId={taskId} path={path} />
   </Dialog>;
 }

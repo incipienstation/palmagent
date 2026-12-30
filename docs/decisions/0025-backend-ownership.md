@@ -1,4 +1,4 @@
-# 0024. Put installed product policy in Go
+# 0025. Put installed product policy in Go
 
 - Date: 2026-12-30
 - Status: Proposed
@@ -59,7 +59,7 @@ kernel capabilities.
 ## Follow-up
 
 Apply the [migration gates](../RUST-MIGRATION.md#gates-for-every-slice)
-before transferring another feature. Recheck the [runtime contracts](0025-runtime-boundaries.md)
+before transferring another feature. Recheck the [runtime contracts](0026-runtime-boundaries.md)
 when changing ownership. Evaluate new functionality by its lifecycle and
 state, without inferring responsibility from the language of the entrypoint.
 

@@ -135,10 +135,16 @@ export class TaskService implements PrStatusSink {
       ? { agent: task.agent, home: task.sessionControl.home, sessionId: task.sessionId } : undefined;
   }
 
-  async readTaskVisualization(taskId: string, requestedPath: string) {
+  async readTaskVisualization(taskId: string, requestedPath: string, message?: number) {
     const task = this.getTask(taskId);
     if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "Visualization preview unavailable");
-    return this.taskPreviews.readVisualization(task.worktreePath, requestedPath, this.previewSession(task));
+    try {
+      return await this.taskPreviews.readVisualization(task.worktreePath, requestedPath, this.previewSession(task));
+    } catch (error) {
+      if (!(error instanceof ApplicationError) || error.code !== "not_found" || message === undefined
+        || !this.db.replyPreviewMessage(taskId, message, requestedPath, "html")) throw error;
+      return this.taskPreviews.readReplyVisualization(requestedPath);
+    }
   }
 
   async readTaskImage(taskId: string, requestedPath: string, message?: number) {
@@ -171,7 +177,7 @@ export class TaskService implements PrStatusSink {
     const session = this.previewSession(task);
     const cwd = task.worktreePath, previews = this.taskPreviews!;
     const capture = async () => {
-      const reply = this.db.replyImageMessage(task.taskId, key, path);
+      const reply = this.db.replyPreviewMessage(task.taskId, key, path, "image");
       const id = reply?.id;
       const worker = id?.startsWith("pinky-note:worker:")
         ? this.attachments.deliveredImageId(task.taskId, workerImageKey(id.slice("pinky-note:worker:".length), path)) : undefined;

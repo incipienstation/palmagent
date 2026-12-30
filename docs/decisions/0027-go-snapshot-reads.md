@@ -1,4 +1,4 @@
-# 0026. Authorize committed reads in the Go gateway
+# 0027. Authorize committed reads in the Go gateway
 
 - Date: 2026-12-30
 - Status: Proposed

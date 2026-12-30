@@ -50,7 +50,7 @@ the fixed delay before sending an available cursor. Only a blocked writer
 needs to merge pending heads. [#1175](https://github.com/incipienstation/palmagent/pull/1175)
 bounds live reads in the browser. It accepts the latest committed head
 on the first page and pins subsequent pages to that boundary. The client
-resumes at the last applied sequence. The proposed [0026](0026-go-snapshot-reads.md)
+resumes at the last applied sequence. The proposed [0027](0027-go-snapshot-reads.md)
 reconsiders initial authentication for a narrow set of GET routes.
 
 ## References

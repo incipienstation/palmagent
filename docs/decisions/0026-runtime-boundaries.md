@@ -1,4 +1,4 @@
-# 0025. Match runtime transports to ownership and recovery
+# 0026. Match runtime transports to ownership and recovery
 
 - Date: 2026-12-30
 - Status: Proposed

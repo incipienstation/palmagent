@@ -37,7 +37,7 @@ Startup skips missed deadlines and preserves pending dispatch identities.
 
 Check local calendar behavior and pending receipts when changing scheduling
 policy. Restore the matching application and scheduler together on rollback.
-The proposed [0027](0027-go-routine-policy.md) would also move admission
+The proposed [0028](0028-go-routine-policy.md) would also move admission
 and receipt writes into the retained scheduler.
 
 ## References

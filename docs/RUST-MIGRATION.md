@@ -1,8 +1,8 @@
 # Native backend migration
 
 On daemon installations, write product policy in the [owner of the affected
-state](decisions/0024-backend-ownership.md). Keep provider and host interfaces
-behind explicit ports. Use [the runtime contracts](decisions/0025-runtime-boundaries.md)
+state](decisions/0025-backend-ownership.md). Keep provider and host interfaces
+behind explicit ports. Use [the runtime contracts](decisions/0026-runtime-boundaries.md)
 to choose a transport and recovery rule. Compare latency, resource use, edit
 time and release size separately.
 
@@ -28,7 +28,7 @@ scheduling depend on their installation capabilities.
 
 ## Read routing
 
-The [Go gateway](decisions/0026-go-snapshot-reads.md) can return canonical
+The [Go gateway](decisions/0027-go-snapshot-reads.md) can return canonical
 project Task lists and details, transcript pages, changes, steps, activity
 details, usage and Routine reads directly. The same committed snapshot checks session lifetime and
 revocation, Task scope and data. A session needing an activity update, an
@@ -179,7 +179,7 @@ existing memory boundary.
 
 ## Agent routines
 
-The retained application starts the [Go scheduler](decisions/0027-go-routine-policy.md)
+The retained application starts the [Go scheduler](decisions/0028-go-routine-policy.md)
 with its locked file description. The scheduler commits the next cadence,
 run history and immutable Task request together. A ready coordinator delivers
 the request with its isolated-worktree flag and stable Task creation ID and

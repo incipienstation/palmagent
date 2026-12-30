@@ -5,7 +5,7 @@ technology boundaries. Feature modules are code ownership boundaries, not separa
 packages or deployment units. Their internal structure follows the same rules.
 
 The [installed ownership inventory](RUST-MIGRATION.md#current-ownership) and
-[runtime contracts](decisions/0025-runtime-boundaries.md) apply across languages.
+[runtime contracts](decisions/0026-runtime-boundaries.md) apply across languages.
 A TypeScript feature can expose an HTTP adapter while the Go owner makes the
 admission decision and commits its result.
 
@@ -133,7 +133,7 @@ the clock supplied by composition.
 The daemon's historical `web` host now retains the API and Task owner. `server.js` holds a
 process-lifetime lock before opening the database, owns local control, and launches `view.js` for PWA files only.
 The Go owner binds the public HTTP listener and update handoff socket.
-[Selected reads](decisions/0026-go-snapshot-reads.md) authorize and read the same
+[Selected reads](decisions/0027-go-snapshot-reads.md) authorize and read the same
 snapshot. Other feature requests and WebSocket upgrades go over `routes.sock`.
 The private `api.sock` listener remains separate. The Go gateway joins the initial
 route snapshot to committed transcript notifications. Static requests reach
@@ -170,7 +170,7 @@ a separate lock for Pinky threads. The project owner connects to the execution
 journal before recovery. Each retained provider host uses its own release's
 journal peer. Never couple provider lifetime to a web connection.
 
-`apps/palmagent-runtime` supervises the [retained Go scheduler](decisions/0027-go-routine-policy.md)
+`apps/palmagent-runtime` supervises the [retained Go scheduler](decisions/0028-go-routine-policy.md)
 through `platform/scheduler.rs`. The child verifies the shared application lease
 and owns routine mutations. Rust `composition.rs` serializes command handoff
 and dispatches the admitted host jobs. The routines module provides the HTTP
