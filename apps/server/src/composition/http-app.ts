@@ -1,4 +1,4 @@
-import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
+import { isPinkyThreadId, PINKY_WORKSPACE_ID } from "@palmagent/shared";
 import { telemetryRoutes } from "../modules/telemetry/adapters/inbound/http.js";
 import { requestMeasurements } from "../platform/http/performance.js";
 import { SpaceDiscoveryService } from "../modules/spaces/application/use-cases/space-discovery.js";
@@ -44,7 +44,7 @@ export const MAX_IMAGE_BODY_BYTES = HOST_INGRESS_REQUIREMENTS.maxBodyBytes;
 const IMAGE_BODY_PATH = /^\/api\/(?:tasks|pinky\/threads)(?:\/[^/]+\/(?:messages(?:\/[^/]+)?|followup|steer))?$/;
 export function createApp(deps: HttpDependencies, view?: import("hono").MiddlewareHandler) {
   const { service, config } = deps;
-  const conversationService = (id?: string) => id?.startsWith("p_") && deps.pinky ? deps.pinky.service : service;
+  const conversationService = (id?: string) => isPinkyThreadId(id) && deps.pinky ? deps.pinky.service : service;
   const app = new Hono();
   app.onError(handleError);
   app.notFound((c) => c.json({ error: "not found" }, 404));
@@ -74,7 +74,7 @@ export function createApp(deps: HttpDependencies, view?: import("hono").Middlewa
     .get("/api/usage", async (c) => c.json({ usage: await service.usage() }, 200))
     .get("/api/stream", query(StreamQuerySchema), (c) => {
       const q = c.req.valid("query");
-      return sessionStream(c, q.task?.startsWith("p_") && deps.pinky ? { ...deps, ...deps.pinky } : deps, q);
+      return sessionStream(c, isPinkyThreadId(q.task) && deps.pinky ? { ...deps, ...deps.pinky } : deps, q);
     })
     .get("/api/skills", query(SkillContextSchema), async (c) => {
       c.header("Cache-Control", "no-store");

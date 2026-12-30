@@ -14,9 +14,10 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   getTask(id: string): TaskState | undefined;
   listTasks(status?: TaskStatus): TaskState[];
   searchPinkyMessages(room: string, query: string, before?: number): import("@palmagent/shared").PinkyMessageMatch[];
-  savePinkyBinding(task: TaskState): void;
+  savePinkyBinding(task: TaskState, expectedAccount: string): void;
   pinkyReminderState(id: string): Pick<TaskState, "pinkyReminderAt" | "pinkyReminders">;
   setPinkyReminder(id: string, at: number | null, endpoint?: string, replyTo?: PinkyReplyTarget, text?: string): void;
+  nextPinkyReminder(): number | null;
   duePinkyReminders(now: number): (PinkyReminder & { id: string; endpoint: string | null })[];
   acknowledgePinkyReminder(id: string, at: number, replyToKey?: number): boolean;
   lastAssistantMessageId(id: string): string | undefined;
@@ -78,3 +79,9 @@ export interface TaskHistoryReader {
   historyChanges(taskId: string, after: number, through?: number, includeActivityDetails?: boolean): TaskHistoryChangesResponse;
   activityDetails(taskId: string, from: number, through: number): TaskActivityDetailsResponse;
 }
+
+
+export type PinkyThreadStore = PinkyLanguageStore & Pick<TaskRepository,
+  "savePinkyBinding" | "pinkyReminderState" | "setPinkyReminder" | "nextPinkyReminder" | "duePinkyReminders" |
+  "acknowledgePinkyReminder" | "registerPinkyToolRequest" | "pinkyRunSourceKey" | "pinkyToolRequest" |
+  "recordPinkySchedule" | "pinkyUserMessageKey">;

@@ -27,7 +27,7 @@ function fixture(t: test.TestContext) {
     steer(_id: string, m: { text: string }) { steers.push(m.text); return new Promise<"delivered" | "unknown" | "rejected">(resolve => { receipt = resolve; }); },
   };
   const attachments = createAttachmentStorage(db);
-  let controller = new MessageController(db, host, attachments, new NodeIdentifierGenerator(), { now: Date.now, every: () => () => {} });
+  let controller = new MessageController(db, host, attachments, new NodeIdentifierGenerator(), { now: Date.now, after: () => () => {} });
   controller.beginRun("t");
   t.after(() => { controller.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
   return { get c() { return controller; }, db, started, steers,
@@ -41,7 +41,7 @@ function fixture(t: test.TestContext) {
     restart(live: boolean) {
       controller.close();
       active = live;
-      controller = new MessageController(db, host, attachments, new NodeIdentifierGenerator(), { now: Date.now, every: () => () => {} });
+      controller = new MessageController(db, host, attachments, new NodeIdentifierGenerator(), { now: Date.now, after: () => () => {} });
       controller.recover("t", live);
     },
   };

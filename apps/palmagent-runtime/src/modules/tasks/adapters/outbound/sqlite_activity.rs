@@ -1,4 +1,4 @@
-//! A separate read-only connection: TypeScript remains the sole event/schema writer.
+//! Read-only activity snapshots use a separate connection to the Task database.
 use crate::modules::tasks::application::activity::{
     ActivityRecord, ActivityRepository, ActivitySnapshot,
 };

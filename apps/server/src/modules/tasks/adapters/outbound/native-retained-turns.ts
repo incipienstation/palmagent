@@ -1,3 +1,4 @@
+import { pinkyThreadStore } from "./native-pinky-threads.js";
 import { toUSVString } from "node:util";
 import { NativeTaskRecords } from "./native-task-records.js";
 import { NativeAttachmentIndex } from "./native-attachment-index.js";
@@ -8,19 +9,38 @@ import { NativeTaskMetadata } from "./native-task-metadata.js";
 import { NativeCommandChannel } from "../../../../platform/ipc/native-command-channel.js";
 import { MessageConflict } from "../../domain/message-policy.js";
 import { ApplicationError } from "../../../../kernel/errors.js";
-import type { ActionEffect, ActionRequest, SharedObservation, QueueOperation, QueueReceipt, RecoveryResult, RetainedTurns, TurnTicket, TurnDisposition, TurnObservation } from "../../application/ports/outbound/retained-turns.js";
+import type { CreationFacts, InputReceipt, ActionEffect, ActionRequest, SharedObservation, QueueOperation, QueueReceipt, RecoveryResult, RetainedTurns, TurnTicket, TurnDisposition, TurnObservation } from "../../application/ports/outbound/retained-turns.js";
 
 /** The child inherits the coordinator's locked open file description. Keeping
  * this handoff synchronous prevents provider callbacks from running before commit. */
 export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
+  readonly pinky = pinkyThreadStore(body => this.command({ ...body, kind: "pinky" }));
   readonly records = new NativeTaskRecords((taskId, query) => this.command({ kind: "records", taskId, query }),
     work => this.transaction(work, true));
   readonly attachments: NativeAttachmentIndex;
   readonly metadata = new NativeTaskMetadata(changes => this.command({ kind: "lifecycle", changes }) as number | null);
   private readonly channel: NativeCommandChannel;
-  constructor(binary: string, database: string, lease: number, onFailure?: () => void, directory?: string) {
+  private journalChanged?: () => void;
+  readonly openJournal = (directory: string, wake: () => void) => {
+    this.journalChanged = wake;
+    this.command({ kind: "openJournal", directory });
+    return { request: (request: object) => this.command({ kind: "journal", request }) };
+  };
+  constructor(binary: string, database: string, lease: number, onFailure?: () => void, directory?: string, jobsChanged?: () => void) {
     this.attachments = new NativeAttachmentIndex(database, body => this.command(body), work => this.transaction(work));
-    this.channel = new NativeCommandChannel(binary, ["task-command", database, ...(directory ? [directory] : [])], lease, onFailure);
+    this.channel = new NativeCommandChannel(binary, ["task-command", database, ...(directory ? [directory] : [])], lease, onFailure,
+      jobsChanged ?? (() => this.journalChanged?.()));
+  }
+  planCreation(facts: CreationFacts) {
+    return this.command({ kind: "planCreation", ...facts }) as ReturnType<RetainedTurns["planCreation"]>;
+  }
+  settleInput(taskId: string, receipt: InputReceipt) {
+    const result = this.command({ kind: "settleInput", taskId, ...receipt }) as TaskState["status"] | null | { conflict: string };
+    if (result && typeof result === "object") throw new ApplicationError("conflict", result.conflict);
+    return result;
+  }
+  finishTurn(taskId: string, failed: boolean, now: number, error?: string) {
+    return this.command({ kind: "finishTurn", taskId, failed, now, error }) as TaskState["status"];
   }
   creation(id: string, repo: string, agent: string, prompt: string) {
     return this.command({kind: "creation", id, repo, agent, prompt}) as boolean | null;
@@ -49,6 +69,8 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
   }
   close(): Promise<void> { this.attachments.isOpen = false; return this.channel.close(); }
 
+  assistant(request: object): unknown { return this.command({ kind: "assistant", request }); }
+
   requestAuth(body: object): unknown { return this.command({ ...body, kind: "auth" }); }
 
   private command(body: object): unknown {
@@ -57,8 +79,8 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
     return reply.value;
   }
 
-  recover(live: string[], reattach: (taskId: string) => void, now: number): RecoveryResult {
-    const planned = this.command({ kind: "plan", live });
+  recover(live: string[], reattach: (taskId: string) => void, now: number, legacy?: boolean): RecoveryResult {
+    const planned = this.command({ kind: "plan", live, legacy });
     if (!Array.isArray(planned) || !planned.every(id => typeof id === "string")) throw new Error("Invalid native recovery plan");
     for (const id of planned) reattach(id);
     const result = this.command({ kind: "recover", attached: planned, now }) as RecoveryResult;
@@ -103,12 +125,15 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
     return this.command({ kind: "end", ticket, compacting, steerRestart }) as ReturnType<RetainedTurns["end"]>;
   }
 
-  queue(taskId: string, operation: QueueOperation): QueueReceipt {
-    const reply = this.command({ kind: "queue", taskId, operation: JSON.stringify(operation) }) as {
-      conflict?: string; changed: boolean; runId: string | null; claimed?: string;
+  readyAt(taskId: string, now: number) {
+    return this.command({ kind: "readyAt", taskId, now }) as number | null;
+  }
+  queue(taskId: string, operation: QueueOperation, preview = false): QueueReceipt {
+    const reply = this.command({ kind: "queue", taskId, operation: JSON.stringify({ ...operation, preview }) }) as {
+      conflict?: string; changed: boolean; runId: string | null; claimed?: string; receipt?: QueueReceipt["receipt"];
     };
     if (reply.conflict) throw new MessageConflict(reply.conflict);
-    return { changed: reply.changed, runId: reply.runId,
+    return { changed: reply.changed, runId: reply.runId, receipt: reply.receipt,
       claimed: reply.claimed ? JSON.parse(reply.claimed) : undefined };
   }
 

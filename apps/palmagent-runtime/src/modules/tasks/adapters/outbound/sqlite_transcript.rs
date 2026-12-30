@@ -1,4 +1,4 @@
-//! Read only the versioned projection. Schema and projection writes remain in TypeScript.
+//! Read the versioned projection committed by the leased Task owner.
 use crate::modules::tasks::domain::steps::{Step, StepsSnapshot};
 use crate::modules::tasks::{
     application::transcript::TranscriptRepository,

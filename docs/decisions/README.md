@@ -32,6 +32,10 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0022. Wake the Go diagnostic reader on file changes](0022-go-diagnostic-reader.md) | Accepted | 2026-12-24 |
 | [0023. Schedule routines in a retained Go process](0023-go-routine-scheduler.md) | Accepted | 2026-12-24 |
 | [0024. Open recorded sandbox HTML links in the isolated viewer](0024-sandbox-html-links.md) | Proposed | 2026-12-30 |
+| [0025. Put installed product policy in Go](0025-backend-ownership.md) | Proposed | 2026-12-30 |
+| [0026. Match runtime transports to ownership and recovery](0026-runtime-boundaries.md) | Proposed | 2026-12-30 |
+| [0027. Authorize committed reads in the Go gateway](0027-go-snapshot-reads.md) | Proposed | 2026-12-30 |
+| [0028. Commit routine policy in the retained Go scheduler](0028-go-routine-policy.md) | Proposed | 2026-12-30 |
 
 ## Recording a choice
 

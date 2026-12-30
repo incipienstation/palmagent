@@ -1,4 +1,4 @@
-//! Login, revocation and session cleanup remain with the Node auth owner.
+//! Login, revocation and cleanup use the leased session writer.
 use crate::modules::auth::application::SessionRepository;
 use crate::modules::auth::domain::Session;
 use anyhow::Result;

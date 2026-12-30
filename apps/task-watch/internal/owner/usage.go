@@ -15,6 +15,7 @@ func (o *Owner) usage() []object {
 	require(o.scalar("SELECT revision FROM task_usage_revision WHERE id=1") != nil, "Missing usage revision")
 	agents := o.rows("SELECT agent,count(*) taskCount FROM tasks GROUP BY agent ORDER BY agent")
 	for _, a := range agents {
+		checkAgent(a["agent"])
 		reported := []string{}
 		for _, key := range []string{"totalCostUsd", "durationMs", "inputTokens", "cachedInputTokens", "outputTokens", "reasoningOutputTokens"} {
 			a[key] = 0.0

@@ -1,0 +1,124 @@
+package pinky
+
+import (
+	"os"
+	"testing"
+)
+
+// Exercise the JSON boundary with two independent owners. A host can keep
+// writing while the web process is being replaced.
+func openTestStore(t *testing.T, dir string) func(string, string, obj) any {
+	t.Helper()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	s := New(dir)
+	t.Cleanup(s.Close)
+	return func(name, op string, req obj) any {
+		t.Helper()
+		req["store"], req["op"] = name, op
+		result, err := s.Handle(parse(jsonText(req)), false)
+		if err != nil {
+			t.Fatalf("%s.%s: %v", name, op, err)
+		}
+		return result
+	}
+}
+
+func TestDecisionOwnershipAcrossRestart(t *testing.T) {
+	dir := t.TempDir()
+	host, app := openTestStore(t, dir), openTestStore(t, dir)
+	request := func() obj { return obj{"id": "request", "room": "room"} }
+	turn := request()
+	turn["event"] = obj{"type": "message", "text": "test"}
+	host("brain", "admit", turn)
+	app("brain", "admit", turn)
+	reject := func(op string, fields obj) {
+		t.Helper()
+		s := New(dir)
+		defer s.Close()
+		r := request()
+		r["store"], r["op"] = "brain", op
+		for k, v := range fields {
+			r[k] = v
+		}
+		if _, err := s.Handle(parse(jsonText(r)), false); err == nil {
+			t.Fatalf("unexpected acceptance of %s", op)
+		}
+	}
+	reject("admit", obj{"event": obj{"type": "wakeup"}})
+	call := obj{"type": "tool_call", "name": "lookup", "args": obj{}}
+	reject("decide", obj{"step": 0, "decision": call, "tools": []string{"other"}})
+	first := request()
+	first["step"], first["decision"], first["tools"] = 0, call, []string{"lookup"}
+	host("brain", "decide", first)
+	reject("decide", first)
+	reject("decide", obj{"step": 1, "decision": obj{"type": "reply", "message": "too early"}})
+	for _, text := range []string{"first", "replayed"} {
+		r := request()
+		r["step"], r["result"] = 0, text
+		if host("brain", "observe", r) != "first" {
+			t.Fatal("observation replay overwrote committed result")
+		}
+	}
+	last := request()
+	last["step"], last["decision"] = 1, obj{"type": "delegate", "assignment": "test", "acknowledgment": "starting"}
+	app("brain", "decide", last)
+	reject("ack", nil)
+	host("brain", "enqueued", request())
+	app("brain", "ack", request())
+	if len(host("brain", "pending", obj{}).([]obj)) != 0 {
+		t.Fatal("delivered turn remained pending")
+	}
+}
+
+func TestWorkerAnswersUseOnlyTheWaitingRoomAndPrompt(t *testing.T) {
+	dir := t.TempDir()
+	host, app := openTestStore(t, dir), openTestStore(t, dir)
+	host("jobs", "enqueue", obj{"room": "a", "id": "job", "input": obj{"brain": obj{"requestKey": 8}, "images": []string{"private"}}})
+	if app("jobs", "claim", obj{"id": "job"}) != true || host("jobs", "claim", obj{"id": "job"}) != false {
+		t.Fatal("job must be claimed once")
+	}
+	q := obj{"id": "source", "question": "Choose", "options": []obj{{"label": "x"}, {"label": "y"}}}
+	host("jobs", "ask", obj{"id": "job", "request": "provider", "prompt": obj{"kind": "question", "id": "public", "questions": []obj{q}}})
+	target := func(room string, selected ...string) obj {
+		return data(app("jobs", "target", obj{"id": "public", "room": room, "action": "answer", "answers": []obj{{"selected": selected, "questionId": "forged"}}}))
+	}
+	if target("b", "x") != nil || target("a", "unknown") != nil || target("a", "x", "y") != nil {
+		t.Fatal("invalid room or selection reached the provider")
+	}
+	r := target("a", "x")
+	if r["id"] != "job" || r["requestKey"] != int64(8) || data(r["match"])["request"] != "provider" || r["input"] != nil ||
+		data(items(r["answers"])[0])["questionId"] != "source" {
+		t.Fatalf("wrong worker decision: %v", r)
+	}
+	host("jobs", "resolve", obj{"id": "job", "request": "provider"})
+	if target("a", "x") != nil {
+		t.Fatal("resolved decision reopened")
+	}
+}
+
+func TestMemoryReceiptAndDisableBarrier(t *testing.T) {
+	dir := t.TempDir()
+	host, app := openTestStore(t, dir), openTestStore(t, dir)
+	enable := func() { app("memory", "configure", obj{"now": 1, "change": obj{"type": "enable", "brain": "chat"}}) }
+	enable()
+	change := obj{"at": 10, "source": "user", "receipt": "a", "note": obj{"kind": "general", "topic": "local", "text": "saved"}}
+	write := func() any { return host("memory", "apply", obj{"change": change}) }
+	if write() != "Saved." {
+		t.Fatal("initial save")
+	}
+	app("memory", "configure", obj{"now": 20, "change": obj{"type": "disable"}})
+	enable()
+	if write() != "Saved." {
+		t.Fatal("lost receipt after a configuration change")
+	}
+	change["receipt"] = "b"
+	if write() != "Memory disabled or changed since this request." {
+		t.Fatal("stale memory request passed barrier")
+	}
+	change["source"], change["at"] = "worker", 30
+	if write() != "Keep the user’s note." {
+		t.Fatal("worker replaced the user's note")
+	}
+}

@@ -1,0 +1,70 @@
+# 0025. Put installed product policy in Go
+
+- Date: 2026-12-30
+- Status: Proposed
+- Implementation: Planned
+- Review question: Should new installed product decisions live with their Go transaction owner while providers and host supervision retain their current adapters?
+
+## Question and constraints
+
+Provider output can outlive the web process. A routine can start while a Task
+is being recovered. A Pinky worker can ask a question in the middle of either.
+Each decision needs one authoritative owner, an ordering rule and a way to
+recover after replacement. Rebuilding the system supervisor for a change to
+message handling also slows down local iteration.
+
+The constraints on account selection, [Pinky isolation](0005-separate-assistant-conversations.md),
+[worker decisions](0012-pinky-worker-decisions.md) and
+[execution files](0015-execution-file-inputs.md) still apply.
+
+## Decision
+
+Default to Go for frequently changing installed backend policy. Locate each
+decision beside the state and commit that make it durable.
+
+- The leased Task owner handles admission, queue transitions, turn identity,
+  approvals, recovery, rendering, authenticated snapshot reads and stream delivery.
+- Execution hosts and the API use the Go journal for reservations, ordered
+  provider output, delivery claims and receipts. Each invocation retains its
+  own process lifetime and release identity.
+- Give Pinky a separate thread owner. Keep its Brain journal, worker outbox,
+  memory and reminders separate from project history. Preserve the source of
+  earlier conversations and the identity of accepted work.
+- The retained Go scheduler owns routine definitions, deadlines, admissions
+  and run history. It issues work through the application that holds its lease.
+
+Keep the web client, shared contracts, provider SDKs and protocol adapters,
+authentication ceremonies, schema bootstrap and host-facing integrations
+in TypeScript. Keep process supervision, watchdogs, retained script execution,
+activation and recovery of releases in Rust. Use the existing local adapters
+for source development and older launch modes. Select one owner at startup.
+
+## Options and rationale
+
+Keeping product policy split across all three runtimes forces a caller to
+reconstruct decisions from separate snapshots. A full rewrite would move
+working provider libraries, terminal transport and low-level host code at the
+same time as their recovery contracts. A feature can move independently when
+the selected owner can validate the relevant state and commit it together.
+
+## Consequences
+
+Go adds processes, toolchain maintenance, IPC and resident memory. A shorter
+edit cycle and a smaller combined package are separate hypotheses. Measure
+both, including idle and burst behavior. Retained adapters require parity tests.
+Revisit the split if a transition needs cross-process locking, the number of
+long-lived peers dominates resource use, or a supported host loses required
+kernel capabilities.
+
+## Follow-up
+
+Apply the [migration gates](../RUST-MIGRATION.md#gates-for-every-slice)
+before transferring another feature. Recheck the [runtime contracts](0026-runtime-boundaries.md)
+when changing ownership. Evaluate new functionality by its lifecycle and
+state, without inferring responsibility from the language of the entrypoint.
+
+## References
+
+- Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170), [#1189](https://github.com/incipienstation/palmagent/pull/1189)
+- Tests: [Retained turns and journal](../../apps/server/tests/integration/native-task-owner.test.ts), [Pinky isolation and HTTP contracts](../../apps/server/tests/integration/http.test.ts), [Routine recovery](../../apps/server/tests/integration/native-script-runtime.test.ts)
+- Discussion and other evidence: [Ownership inventory](../RUST-MIGRATION.md), [Backend architecture](../ARCHITECTURE.md), [Stream and build measurements](../performance/backend-stream.md)

@@ -1,4 +1,4 @@
-import { deferActivityEventDetails, type SseTaskChangesFrame, type TaskState } from "@palmagent/shared";
+import { isPinkyThreadId, deferActivityEventDetails, type SseTaskChangesFrame, type TaskState } from "@palmagent/shared";
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { StreamQuerySchema } from "@palmagent/shared/requests";
@@ -18,7 +18,7 @@ const legacyFrames = new WeakMap<SseTaskChangesFrame, string>();
 export async function sessionStream(c: Context, { goGateway, hub, service, config, shutdown, build, measurements }: HttpDependencies, query: z.output<typeof StreamQuerySchema>) {
   const taskId = query.task || undefined;
   const snapshotsOnly = query.snapshots === "1";
-  const owned = goGateway && taskId && !taskId.startsWith("p_") && query.format === "transcript" && !snapshotsOnly;
+  const owned = goGateway && taskId && !isPinkyThreadId(taskId) && query.format === "transcript" && !snapshotsOnly;
   const historyChange = (through: number) => `data: ${JSON.stringify({ type: "history-change", taskId, through })}\n\n`;
   const idOf = (row: EventRow) => taskId ? row.seq : row.id;
   const frame = (row: EventRow) => {

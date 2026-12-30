@@ -27,7 +27,7 @@ function fixture(t: test.TestContext, independent = false, capacity = 2) {
   }, {
     assertWritable() {}, canStart: () => false, settings: () => ({}), changed() {}, start() {}, steer: async () => "delivered",
   }, { save: () => undefined, load: () => undefined, read: () => { throw new Error("unused"); } },
-  { next: () => "unused", uuid: () => `run-${++ids}`, digest: value => value }, { now: () => 100, every: () => () => {} });
+  { next: () => "unused", uuid: () => `run-${++ids}`, digest: value => value }, { now: () => 100, after: () => () => {} });
   const supervisor = new ProcessSupervisor(capacity);
   const starts: { args: StartArgs; emit: (event: RawEvent, seq?: number) => void; done: ReturnType<typeof deferred<void>>; handle: RunHandle; cancelled: number }[] = [];
   const released: string[] = [], events: RawEvent[] = [], errors: string[] = [], mismatches: string[] = [];

@@ -1,6 +1,10 @@
 # Task admission across a web restart
 
-Retaining the TypeScript Task owner lets accepted follow-up messages advance while the view
+This historical experiment measured the original TypeScript implementation.
+See [Task runtime](../../TASK_RUNTIME.md) for the installed Go owner and its
+TypeScript coordinator.
+
+Retaining the Task owner lets accepted follow-up messages advance while the view
 is absent. Accepting new messages also requires an API route that stays available. Keeping
 only provider execution hosts alive already preserves active work and reserved executions,
 but does not preserve the Task message pump or HTTP admission.
@@ -136,35 +140,17 @@ not benchmarked.
 
 ## Decision and follow-up boundary
 
-Use **TypeScript for the first retained Task-owner implementation**, if uninterrupted follow-up
-processing during view restarts is adopted as a product requirement. The measured benefit comes
-from ownership and routing. This experiment supplies no evidence that Go or Rust is necessary.
-The earlier [language experiment PR](https://github.com/incipienstation/palmagent/pull/595) used a
-small model-catalog projection with different build profiles and JSON compatibility gaps; its
-results do not establish an application-runtime migration benefit.
+This experiment established the value of a stable, authenticated route to
+a single Task owner. It originally recommended retaining the TypeScript
+implementation to isolate the lifecycle change. It measured neither a
+Go migration nor the cost of a second language boundary. The earlier
+[language experiment](https://github.com/incipienstation/palmagent/pull/595)
+used a small model catalog, different build profiles and incomplete JSON parity.
 
-The next production slice should retain one owner for Task state, message receipts, queue
-advancement, and execution recovery. A replaceable view should use a stable authenticated API
-route to that owner. Reuse current TypeScript policy and adapters first. Do not create a second
-TaskService cache/writer in the view, or let the view and runtime mutate the same Task state
-independently. Existing execution hosts remain separately owned.
-
-Before production implementation, specify and validate:
-
-- Daemon ownership, singleton startup, readiness, failure recovery, and local endpoint access.
-- Which API operations remain in the owner, including dependencies on repositories, attachments,
-  input requests, events, and execution control. A minimal Task-only service is not measured here.
-- Stable routing for HTTP, event streams and WebSockets; browser reconnect and deployment behavior.
-- Compatibility between independently running view/owner versions and retained execution hosts;
-  activation, rollback, schema changes, and old-owner retirement.
-- The maintenance boundary: this probe kills only a view, without activating an update. Existing
-  update maintenance may still reject admission even with a stable endpoint. Full application
-  updates and owner restarts require their own continuity/recovery contract.
-- Preservation of FIFO, edit locks, durable request-ID deduplication, and `unknown` provider
-  delivery. HTTP submission retry must never become an automatic uncertain-provider resend.
-
-Keep the current single-server topology until that bounded production design is agreed. There
-is no measured operational frequency or user impact here that establishes urgency. Already
-running work survives today; the incremental benefit is advancing follow-ups and admitting
-new messages during a view outage. The extra ownership, compatibility, and deployment work
-must be justified by that requirement rather than by a language preference.
+The [current implementation](../../RUST-MIGRATION.md#tasks-ownership) keeps
+the view replaceable, preserves a single leased Task writer and retains
+independent execution hosts. View loss and full application replacement
+exercise different recovery paths. For the latter, check
+[update admission and rollback](../../TASK_RUNTIME.md#full-application-updates),
+including FIFO order, edit holds, submission receipts and uncertain provider
+delivery. A repeated HTTP request cannot authorize another provider send.

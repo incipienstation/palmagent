@@ -181,12 +181,17 @@ impl Telemetry {
         let Some(measurement) = measurement else {
             return;
         };
+        self.finish_child(&measurement, measurement.start.elapsed(), outcome);
+    }
+    /// Attribute a child operation to the consent epoch and concurrency of
+    /// the parent request. Child replies supply duration and outcome only.
+    pub fn finish_child(&mut self, measurement: &Measurement, elapsed: Duration, outcome: Outcome) {
         if self.revision.is_none() || measurement.epoch != self.epoch {
             return;
         }
         self.observe(
             "palmagent.operation.duration",
-            measurement.start.elapsed().as_secs_f64(),
+            elapsed.as_secs_f64(),
             BTreeMap::from([
                 ("concurrency", bucket(measurement.concurrency)),
                 ("operation", measurement.operation),

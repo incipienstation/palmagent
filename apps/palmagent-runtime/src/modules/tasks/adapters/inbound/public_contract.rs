@@ -1,4 +1,4 @@
-//! Match the Node adapter's shared response schemas without decoding provider-owned JSON.
+//! Check the shared response envelope while keeping provider-owned JSON opaque.
 use crate::modules::tasks::api::MAX_CURSOR;
 use serde_json::value::RawValue;
 use std::collections::BTreeMap;

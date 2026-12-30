@@ -10,9 +10,10 @@ import type { MessageTiming } from "../ports/outbound/message-timing.js";
 export { MessageConflict } from "../../domain/message-policy.js";
 
 interface Host {
-  assertWritable(id: string, state?: MessageState): void;
+  assertWritable(id: string, state?: MessageState, input?: SubmitMessage): void;
   validateSubmission?(id: string, req: SubmitMessage): PendingMessage["replyTo"] | void;
   canStart(id: string): boolean;
+  maintenance?(): boolean;
   settings(id: string): MessageSettings;
   start(id: string, message: StoredMessage): void;
   steer(id: string, message: StoredMessage): Promise<"delivered" | "rejected" | "unknown">;
@@ -41,18 +42,26 @@ function submissionFingerprint(ids: IdentifierGenerator, req: SubmitMessage): st
 // before calling the host; asynchronous receipts always load the current state.
 export class MessageController {
   private closed = false;
-  private readonly cancelPolling: () => void;
+  private readonly deadlines = new Map<string, () => void>();
   constructor(private db: MessageStateRepository, private host: Host, private attachments: AttachmentContentStorage,
     private readonly ids: IdentifierGenerator, private readonly timing: MessageTiming, private readonly native?: RetainedTurns) {
-    this.cancelPolling = timing.every(1000, () => {
-      if (this.closed) return;
+  }
+  restore() {
+    for (const id of this.db.readyMessageTaskIds()) this.defer(id, 0);
+  }
+  private defer(id: string, delay: number) {
+    const cancel = this.timing.after(delay, () => {
+      if (this.closed || this.deadlines.get(id) !== cancel) return;
       if (!this.db.isOpen) { this.close(); return; }
-      for (const id of this.db.readyMessageTaskIds()) this.pump(id);
+      this.deadlines.delete(id);
+      this.pump(id);
     });
+    this.deadlines.set(id, cancel);
   }
   close() {
-    if (this.closed) return;
-    this.closed = true; this.cancelPolling();
+    this.closed = true;
+    for (const cancel of this.deadlines.values()) cancel();
+    this.deadlines.clear();
   }
   state(id: string): MessageState {
     return this.normalize(this.db.readMessageState(id));
@@ -116,19 +125,28 @@ export class MessageController {
       policy => policy.deliveryFailed(messageId, status));
   }
   submit(id: string, req: SubmitMessage) {
-    const policy = this.policy(id), fingerprint = submissionFingerprint(this.ids, req);
+    const fingerprint = submissionFingerprint(this.ids, req);
     // A lost HTTP receipt reads the accepted submission, even during maintenance
     // or after ownership changes. It never sends the provider command again.
-    if (policy.hasSubmission(req.clientMessageId, fingerprint)) return policy.snapshot();
-    this.host.assertWritable(id, policy.state);
+    if (this.native) {
+      const { receipt } = this.native.queue(id, { kind: "receipt", id: req.clientMessageId, fingerprint });
+      if (receipt) return receipt;
+    }
+    const state = this.state(id);
+    const policy = this.native ? undefined : new MessagePolicy(state);
+    if (policy?.hasSubmission(req.clientMessageId, fingerprint)) return policy.snapshot();
+    this.host.assertWritable(id, state, req);
     const replyTo = this.host.validateSubmission?.(id, req);
-    const canStart = req.mode !== "send" || !!policy.state.runId || this.host.canStart(id);
-    policy.assertSubmission(req, canStart);
+    const canStart = req.mode !== "send" || !!state.runId || this.host.canStart(id);
+    const hasSettings = !!req.settings && Object.keys(req.settings).length > 0;
+    if (this.native) this.native.queue(id, { kind: "submit", canStart, expectedRunId: req.expectedRunId, hasSettings,
+      message: { id: req.clientMessageId, mode: req.mode, version: 1, status: "queued", text: "", fingerprint } }, true);
+    else policy!.assertSubmission(req, canStart);
     const message: StoredMessage = { id: req.clientMessageId, ...(replyTo && { replyTo }), version: 1, mode: req.mode, text: req.text, authoredText: req.authoredText, imageOnly: req.imageOnly,
       ...(req.pinkyDevice && { pinkyDevice: req.pinkyDevice }),
       attachments: this.attachments.save(id, req.images), skills: req.skills,
       settings: { ...this.host.settings(id), ...req.settings }, status: "queued", fingerprint };
-    const receipt = this.apply(id, { kind: "submit", message, canStart, expectedRunId: req.expectedRunId, hasSettings: !!req.settings && Object.keys(req.settings).length > 0 },
+    const receipt = this.apply(id, { kind: "submit", message, canStart, expectedRunId: req.expectedRunId, hasSettings },
       current => { current.enqueue(message); }, policy);
     if (!receipt.changed) return this.snapshot(id);
     if (req.mode === "send") this.sendNow(id, req.clientMessageId);
@@ -138,7 +156,8 @@ export class MessageController {
   action(id: string, messageId: string, action: MessageAction) {
     this.host.assertWritable(id);
     const policy = this.policy(id);
-    const entry = policy.checkAction(messageId, action, this.timing.now());
+    const entry = this.native ? policy.state.messages.find(row => row.id === messageId)
+      : policy.checkAction(messageId, action, this.timing.now());
     if (action.action === "send") {
       const canStart = !!policy.state.runId || this.host.canStart(id);
       const claim = this.apply(id, { kind: "act", id: messageId, action, now: this.timing.now(), canStart },
@@ -146,6 +165,9 @@ export class MessageController {
       this.dispatch(id, claim);
       return this.snapshot(id);
     }
+    if (this.native) this.native.queue(id, { kind: "act", id: messageId,
+      action: action.action === "save" ? { ...action, images: undefined } : action, now: this.timing.now(), canStart: false }, true);
+    if (!entry) throw new Error("Committed queue entry disappeared");
     const editImages = action.action === "edit" ? this.attachments.load(id, entry.attachments) ?? entry.images : undefined;
     const attachments = action.action === "save" ? this.attachments.save(id, action.images) : undefined;
     const now = this.timing.now();
@@ -181,10 +203,24 @@ export class MessageController {
         policy => policy.rejectStart(message.id, reason)).changed) throw error;
     }
   }
+  private localReadyAt(state: MessageState, now: number) {
+    if (state.paused || state.runId || state.messages.some(m => ["sending", "unknown", "rejected"].includes(m.status))) return null;
+    const first = state.messages.find(m => m.status === "queued");
+    return first ? first.editingUntil ?? now : null;
+  }
   pump(id: string) {
-    const policy = this.policy(id);
-    if (policy.state.paused || policy.state.runId || !policy.state.messages.some(message => message.status === "queued") || !this.host.canStart(id)) return;
+    if (this.closed) return;
+    this.deadlines.get(id)?.();
+    this.deadlines.delete(id);
     const now = this.timing.now();
+    const policy = this.native ? undefined : this.policy(id);
+    const ready = this.native ? this.native.readyAt(id, now) : this.localReadyAt(policy!.state, now);
+    if (ready === null) return;
+    if (ready > now) { this.defer(id, Math.min(ready - now, 2_147_483_647)); return; }
+    if (!this.host.canStart(id)) {
+      if (this.host.maintenance?.()) this.defer(id, 1000);
+      return;
+    }
     const next = this.apply(id, { kind: "claimNext", canStart: true, now }, current => current.claimNext(true, now) ?? false, policy);
     if (next.claimed) this.start(id, next.claimed);
   }

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+	"strconv"
 
+	"palmagent/task-watch/internal/execution"
 	"palmagent/task-watch/internal/owner"
 	"palmagent/task-watch/internal/schedule"
 )
@@ -14,8 +16,20 @@ import (
 var version, sourceCommit string
 
 func main() {
-	if len(os.Args) == 5 && os.Args[1] == "routine-scheduler" {
-		if err := schedule.Run(os.Args[2], os.Args[3], os.Args[4]); err != nil {
+	if len(os.Args) == 4 && os.Args[1] == "execution-journal" {
+		if err := execution.Run(os.Args[2], os.Args[3]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if len(os.Args) == 6 && os.Args[1] == "routine-scheduler" {
+		fd, err := strconv.Atoi(os.Args[5])
+		if err != nil || fd < 3 {
+			log.Fatal("expected application lease")
+		}
+		lease := os.NewFile(uintptr(fd), "owner.lock")
+		defer lease.Close()
+		if err := schedule.Run(os.Args[2], os.Args[3], os.Args[4], lease); err != nil {
 			log.Fatal(err)
 		}
 		return

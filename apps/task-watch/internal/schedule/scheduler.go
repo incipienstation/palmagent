@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -20,14 +21,10 @@ import (
 // RPCs are serialized by the retained application owner. A wake requests a
 // fresh due selection on that same queue, never a launch from stale timer data.
 type request struct {
-	Op, Schedule, Kind, Instance string
-	From, Revision, Active       int64
-	Startup                      bool
-}
-type response struct {
-	Error string   `json:"error,omitempty"`
-	Next  *int64   `json:"next"`
-	IDs   []string `json:"ids,omitempty"`
+	Op, Kind, Instance    string
+	Now, Revision, Active int64
+	Updating              bool
+	Command               command
 }
 type status struct {
 	Instance string `json:"instance"`
@@ -83,22 +80,6 @@ func (f *feed) send(client net.Conn) {
 
 const enabled = " FROM routines WHERE enabled=1 AND preset!='manual' AND schedule!='' "
 
-func due(db *sql.DB, q request) (response, error) {
-	rows, err := db.Query("SELECT id"+enabled+"AND kind=? AND (next_run_at<=? OR (? AND next_run_at IS NULL)) ORDER BY created_at,rowid", q.Kind, q.From, q.Startup)
-	if err != nil {
-		return response{}, err
-	}
-	defer rows.Close()
-	var r response
-	for rows.Next() {
-		var id string
-		if err = rows.Scan(&id); err != nil {
-			return response{}, err
-		}
-		r.IDs = append(r.IDs, id)
-	}
-	return r, rows.Err()
-}
 func deadline(ms sql.NullInt64, delayed bool) <-chan time.Time {
 	if !ms.Valid {
 		return nil
@@ -110,9 +91,54 @@ func deadline(ms sql.NullInt64, delayed bool) <-chan time.Time {
 	return time.After(delay)
 }
 
-// Run lives with the independent application, including when the web process
-// is unavailable. No database writes or execution capabilities cross this pipe.
-func Run(file, data, socket string) error {
+// The inherited file description fences the writer even if the parent exits
+// just after sending an admission. A replacement must acquire the same lease.
+func checkLease(data string, lease *os.File) error {
+	if lease == nil || !filepath.IsAbs(data) {
+		return errors.New("missing application lease")
+	}
+	held, err := lease.Stat()
+	if err != nil {
+		return err
+	}
+	path, err := os.Lstat(filepath.Join(data, "application", "owner.lock"))
+	if err != nil {
+		return err
+	}
+	if !path.Mode().IsRegular() || path.Mode().Perm()&0077 != 0 || !os.SameFile(path, held) || held.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return errors.New("invalid application lease")
+	}
+	return syscall.Flock(int(lease.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+}
+
+func openService(file string) (*service, error) {
+	uri := url.URL{Scheme: "file", Path: file, RawQuery: url.Values{"mode": {"rw"}, "_txlock": {"immediate"}, "_pragma": {"foreign_keys(1)", "busy_timeout(100)"}}.Encode()}
+	db, err := sql.Open("sqlite", uri.String())
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	// The web composition remains responsible for product schema changes.
+	for _, q := range []string{"SELECT " + columns + " FROM routines LIMIT 0", "SELECT result_json,dispatch_json FROM routine_runs LIMIT 0"} {
+		if _, err = db.Exec(q); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	return &service{db: db}, nil
+}
+
+// Run shares the retained application lifetime. Only commands on its private
+// pipe can mutate state. Socket subscribers receive coalesced status only.
+func Run(file, data, socket string, lease *os.File) error {
+	if err := checkLease(data, lease); err != nil {
+		return err
+	}
+	policy, err := openService(file)
+	if err != nil {
+		return err
+	}
+	defer policy.db.Close()
 	uri := url.URL{Scheme: "file", Path: file, RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}
 	db, err := sql.Open("sqlite", uri.String())
 	if err != nil {
@@ -203,22 +229,15 @@ func Run(file, data, socket string) error {
 			if !ok {
 				return nil
 			}
-			var result response
+			var result any
 			switch q.Op {
-			case "next":
-				ms, err := next(q.Schedule, q.From, time.Local)
-				if err != nil {
-					result.Error = err.Error()
-				} else {
-					result.Next = ms
-				}
-			case "due":
-				r, err := due(db, q)
-				if err != nil {
-					return err
-				}
-				result = r
+			case "policy":
+				result = policy.apply(q.Command, q.Now, q.Updating)
 			case "arm":
+				if q.Active != int64(len(policy.pending)) || q.Revision != int64(policy.revision) {
+					return errors.New("routine state receipt mismatch")
+				}
+				result = struct{}{}
 				var scripts, agents sql.NullInt64
 				if err = db.QueryRow("SELECT min(CASE WHEN kind='script' THEN next_run_at END),min(CASE WHEN kind='agent' THEN next_run_at END)"+enabled).Scan(&scripts, &agents); err != nil {
 					return err

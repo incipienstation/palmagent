@@ -1,3 +1,4 @@
+import { goApiBinary } from "../platform/process/go-api.js";
 import { startBrain } from "../composition/pinky-brain.js";
 import { createTelemetry } from "../composition/telemetry.js";
 import { createHostReadiness } from "../platform/process/host-readiness.js";
@@ -27,6 +28,12 @@ const telemetry = createTelemetry("palmagent.execution", () => 1);
 telemetry.producer.start();
 process.once("exit", () => telemetry.producer.close());
 const persistence = new ExecutionPersistence(undefined, undefined, telemetry.producer);
+let wake = () => {};
+let disconnected: () => void = () => process.exit(1);
+const journalBinary = process.env.PALMAGENT_DAEMON_DATA ? goApiBinary(record.release) : undefined;
+if (journalBinary) {
+  store.attachJournal(journalBinary, () => wake(), () => disconnected(), id);
+}
 if (!await persistence.run("claim", () => store.claim(id, record.args))) { persistence.close(); store.close(); process.exit(0); }
 const backend = new InProcessBackend();
 let handle: RunHandle | undefined;
@@ -66,8 +73,27 @@ function fatal(error: unknown) {
   // invent successful delivery or silently drop an event after storage failure.
   void backend.close().finally(() => process.exit(1));
 }
+disconnected = () => fatal(new Error("Execution journal disconnected"));
+// Send the first callback immediately. Only coalesce contiguous text
+// waiting behind a write. Seal on commands and session boundaries.
+let batch: RawEvent[] | undefined;
 const emit: (event: RawEvent) => void = (event) => {
   if (stopping || identityMismatch) return;
+  if (store.native) {
+    if (batch && batch.length < 64 && batch[0].sessionId === event.sessionId && event.kind === "assistant_text") {
+      batch.push(event);
+      return;
+    }
+    const rows = [event];
+    batch = event.kind === "assistant_text" ? rows : undefined;
+    void persistence.run("event", async () => {
+      if (batch === rows) batch = undefined;
+      if (identityMismatch) return;
+      if (await store.provider(record, sessionId, rows)) { identityMismatch = true; handle?.cancel(); }
+      else sessionId ??= event.sessionId;
+    }).catch(fatal);
+    return;
+  }
   void persistence.run("event", () => {
     const mismatch = store.db.transaction(() => persistEvent(event)).immediate();
     if (mismatch) { identityMismatch = true; handle?.cancel(); }
@@ -75,11 +101,16 @@ const emit: (event: RawEvent) => void = (event) => {
   }).catch(fatal);
 };
 
+let pending = false;
 async function drain() {
-  if (busy || stopping || !handle) return;
+  if (stopping || !handle) return;
+  if (busy) { pending = true; return; }
   busy = true;
   try {
-    await drainExecutionCommands(store, persistence, id, handle, () => stopping);
+    do {
+      pending = false;
+      await drainExecutionCommands(store, persistence, id, handle, () => stopping, () => { batch = undefined; });
+    } while (pending && !stopping);
   } finally { busy = false; }
 }
 async function finish(lost = false) {
@@ -101,11 +132,12 @@ try {
   emit({ taskId: record.taskId, kind: "status", payload: { subtype: "execution_started" } });
   const launchFinished = telemetry.producer.beginOperation("execution.start", 1);
   const args = { ...record.args,
-    ...(record.args.pinkyTool && { pinkyTool: { ...record.args.pinkyTool, journalDirectory: store.directory } }),
+    ...(record.args.pinkyTool && { pinkyTool: { ...record.args.pinkyTool, journalDirectory: store.directory, journalBinary } }),
     skills: record.skills, ephemeral: record.ephemeral };
-  handle = args.pinkyTool?.brain ? startBrain(record.args.agent, args, emit)
+  handle = args.pinkyTool?.brain ? startBrain(record.args.agent, args, emit, undefined, store.native ? request => store.assistant(request) : undefined)
     : backend.agentRunner(record.args.agent).start(args, emit);
-  dispose = watchExecutions(store.directory, () => { void drain().catch(fatal); }, id);
+  wake = () => { void drain().catch(fatal); };
+  if (!store.native) dispose = watchExecutions(store.directory, wake, id);
   launchFinished("success");
   telemetry.producer.flush();
   void telemetry.producer.send();

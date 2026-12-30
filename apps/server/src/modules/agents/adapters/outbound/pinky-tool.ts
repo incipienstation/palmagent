@@ -8,7 +8,9 @@ export function pinkyToolProcess(args: StartArgs) {
   const packaged = fileURLToPath(new URL("./pinky-agent.js", import.meta.url));
   const entry = existsSync(packaged) ? [packaged] : ["--import", createRequire(import.meta.url).resolve("tsx"),
     fileURLToPath(new URL("../../../../bootstrap/pinky-agent.ts", import.meta.url))];
-  return { command: process.execPath, args: [...entry, args.pinkyTool.directory, args.taskId, args.pinkyTool.runId, ...(args.pinkyTool.journalDirectory ? [args.pinkyTool.journalDirectory] : [])] };
+  const { directory, runId, journalDirectory, journalBinary } = args.pinkyTool;
+  const journal = journalDirectory ? [journalDirectory, ...(journalBinary ? [journalBinary] : [])] : [];
+  return { command: process.execPath, args: [...entry, directory, args.taskId, runId, ...journal] };
 }
 
 export function pinkyAcpServers(args: StartArgs) {

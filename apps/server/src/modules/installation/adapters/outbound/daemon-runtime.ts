@@ -1,3 +1,5 @@
+import { goApiBinary } from "../../../../platform/process/go-api.js";
+export { goApiBinary };
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, lstatSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -119,13 +121,4 @@ export async function activateDaemon(cfg: InstallConfig, replace = true): Promis
     if (!ready) throw new Error("Replacement daemon identity could not be verified");
   }
   await daemonRequest(cfg.dataDir, { action: "restart-web" });
-}
-
-export function goApiBinary(release: string, name = `${process.platform}-${process.arch}`): string {
-  const manifest = JSON.parse(readFileSync(join(release, "daemon", "manifest.json"), "utf8"));
-  const path = join(release, "daemon", name, "palmagent-api");
-  if (createHash("sha256").update(readFileSync(path)).digest("hex") !== manifest.apiArtifacts?.[name]) {
-    throw new Error("API artifact integrity mismatch");
-  }
-  return path;
 }

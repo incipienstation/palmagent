@@ -1,4 +1,5 @@
-import { isPinkyHome, pinkyOperation, pinkyOperations } from "@palmagent/shared";
+import type { NativePinky } from "../modules/pinky/adapters/outbound/native-pinky.js";
+import { isPinkyThreadId, isPinkyHome, pinkyOperation, pinkyOperations } from "@palmagent/shared";
 import { pinkyDecisions } from "./pinky-decisions.js";
 import { join } from "node:path";
 import type { RunHandle, RunnerBackend, RawEvent } from "../modules/agents/api.js";
@@ -49,21 +50,22 @@ function workerOutput() {
 }
 
 export function createPinkyWorkers(directory: string, service: TaskService, backend: RunnerBackend,
-  resources: ResourceScope, select = cliBrain, legacy = service) {
-  const jobs = new PinkyJobs(join(directory, "pinky", "jobs.sqlite"));
+  resources: ResourceScope, select = cliBrain, legacy = service, state?: NativePinky) {
+  const jobs = state?.jobs ?? new PinkyJobs(join(directory, "pinky", "jobs.sqlite"));
   resources.defer(() => jobs.close());
   service.hasPinkyWork = legacy.hasPinkyWork = room => jobs.hasWork(room);
-  const journal = new SqliteJournal(join(directory, "pinky", "brain.sqlite"));
+  const journal = state?.journal ?? new SqliteJournal(join(directory, "pinky", "brain.sqlite"));
   resources.defer(() => journal.close());
   const active = new Map<string, RunHandle>();
   const outputs = new Map<string, ReturnType<typeof workerOutput>>();
-  const decisions = pinkyDecisions(jobs, active, room => room.startsWith("p_") ? service : legacy);
+  const decisions = pinkyDecisions(jobs, active, room => isPinkyThreadId(room) ? service : legacy);
+  let workChanged: (() => void) | undefined;
   const reporting = new Map<string, Promise<void>>();
   const shutdown = new AbortController();
   const signal = shutdown.signal;
 
   function captureImages(job: Job, text: string, sessionId?: string) {
-    const owner = job.room.startsWith("p_") ? service : legacy;
+    const owner = isPinkyThreadId(job.room) ? service : legacy;
     owner.capturePinkyWorkerImages(job.room, job.id, replyImagePaths(text), {
       cwd: job.input.cwd, directories: job.input.directories,
       session: sessionId && job.input.providerHome
@@ -76,7 +78,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
     if (job.outcome === "completed" && job.summary) captureImages(job, job.summary);
     const deliver = (text?: string) => {
       signal.throwIfAborted();
-      const owner = job.room.startsWith("p_") ? service : legacy;
+      const owner = isPinkyThreadId(job.room) ? service : legacy;
       owner.deliverPinkyWorker(job.room, job.id, brain.requestKey, text);
     };
     try {
@@ -95,6 +97,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       deliver(job.outcome === "completed" ? job.summary : undefined);
     }
     jobs.delivered(job.id);
+    workChanged?.();
   }
 
   function launch(job: Job) {
@@ -124,6 +127,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
         if (signal.aborted) return;
         decisions.observe(job, event, seq ?? ++sequence);
         output.observe(event);
+        if (output.progress()) wake(100);
       });
     } catch {
       // A retained execution identity is unique. Never resubmit an uncertain launch.
@@ -145,12 +149,13 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       backend.release?.(taskId);
     };
     void handle.done.then(() => finish(false), () => finish(true)).catch(() => {
-      if (!signal.aborted) console.error("Pinky worker completion pending");
+      if (!signal.aborted) { console.error("Pinky worker completion pending"); wake(2000); }
     });
   }
 
   function drain() {
-    if (signal.aborted || service.updating) return;
+    if (signal.aborted) return;
+    if (service.updating) { wake(2000); return; }
     for (const job of jobs.pending()) {
       if (job.state === "review" || active.has(job.id)) {
         const progress = outputs.get(job.id)?.progress();
@@ -161,7 +166,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       if (reporting.has(job.id)) continue;
       if (job.state === "report") {
         const pending = report(job).catch(() => {
-          if (!signal.aborted) console.error("Pinky worker delivery pending");
+          if (!signal.aborted) { console.error("Pinky worker delivery pending"); wake(2000); }
         }).finally(() => reporting.delete(job.id));
         reporting.set(job.id, pending);
       } else launch(job);
@@ -176,7 +181,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
   function activity(room: string) {
     const snapshot = decisions.activity(room);
     if (isPinkyHome(room)) snapshot.earlierDecisionRoom = jobs.earlierDecisionRoom(room);
-    const owner = room.startsWith("p_") ? service : legacy;
+    const owner = isPinkyThreadId(room) ? service : legacy;
     const task = owner.getTask(room);
     const runId = task.messageQueue?.runId;
     if (runId) {
@@ -188,13 +193,28 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
     }
     return snapshot;
   }
-  return { drain, activity, act: decisions.act, start() {
-    const check = () => {
-      try { drain(); } catch { console.error("Could not reconcile Pinky workers"); }
-    };
+  let timer: NodeJS.Timeout | undefined;
+  let started = false;
+  let deadline = Infinity;
+  function wake(delay = 0) {
+    if (!started || signal.aborted || Date.now() + delay >= deadline) return;
+    clearTimeout(timer);
+    deadline = Date.now() + delay;
+    timer = setTimeout(check, delay).unref();
+  }
+  function check() {
+    deadline = Infinity;
+    try { drain(); }
+    catch { console.error("Could not reconcile Pinky workers"); wake(2000); }
+  }
+  return { drain, activity, act: decisions.act, wake, onChange(notify?: () => void) { workChanged = notify; }, start() {
+    if (started) return;
+    started = true;
+    // Subscribe before reading pending work. Only recovery and observed
+    // progress need a deadline, idle workers have no scheduled scan.
+    if (jobs instanceof PinkyJobs) resources.onStop(jobs.watch(wake));
+    else state!.watch();
+    resources.onStop(() => clearTimeout(timer));
     check();
-    const timer = setInterval(check, 2000);
-    timer.unref();
-    resources.onStop(() => clearInterval(timer));
   } };
 }

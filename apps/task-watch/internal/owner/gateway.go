@@ -33,6 +33,7 @@ type gateway struct {
 }
 type ingress struct {
 	Host, Database, Handoff, CookieName string
+	Version, ContentPolicy              string
 	Port                                int
 	AuthEnabled, ReusePort              bool
 	SessionTTLms                        int64
@@ -111,7 +112,7 @@ func (g *gateway) start(cfg ingress) (int, error) {
 		}
 		return g.stream(res, cfg, sessions, history)
 	}}
-	server := &http.Server{Handler: proxy, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
+	server := &http.Server{Handler: directReads(cfg, g, proxy), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	var handoff net.Listener
 	if cfg.Handoff != "" {
 		handoff, err = openHandoff(cfg.Handoff)

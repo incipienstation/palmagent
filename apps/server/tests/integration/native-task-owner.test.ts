@@ -1,3 +1,9 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+import { processIdentity } from "../../src/platform/process/identity.js";
+import { ExecutionBackend } from "../../src/modules/agents/adapters/outbound/execution-client.js";
+import { ExecutionStore } from "../../src/modules/agents/adapters/outbound/execution-store.js";
 import { goAuth } from "../../src/modules/auth/adapters/outbound/go-auth.js";
 import { taskApiBinary } from "../support/task-api.js";
 import assert from "node:assert/strict";
@@ -135,11 +141,12 @@ test("native queue commits before dispatch, rolls back with completion and prese
       native.start(id, runId, 5);
     },
     steer: async () => "delivered",
-  }, attachments, ids, { now: () => 1, every: () => () => {} }, native);
+  }, attachments, ids, { now: () => 1, after: () => () => {} }, native);
   t.after(() => controller.close());
   const req = { clientMessageId: ids.uuid(), mode: "send" as const, text: 'Unicode 🌱, \ud800, \ue000 and "quotes"', expectedRunId: null };
   const first = controller.submit("task", req);
   assert.deepEqual(controller.submit("task", req), first);
+  assert.throws(() => controller.submit("task", { ...req, text: "changed" }), /different content/);
   assert.equal(db.readMessageState("task")?.messages[0].text, req.text);
   assert.equal(starts, 1);
   native.metadata.setTaskTitle("task", "Current", 6);
@@ -233,4 +240,68 @@ test("Go transcript matches replay across late phases, approvals, tools, failure
   assert(activity?.type === "activity" && activity.previewContent);
   const { key, member, version } = activity.previewContent;
   assert(db.conversationContent("t", key, version, 0, member).chunk.includes("progress"));
+});
+
+test("retained journal replays complete pages, fences receipts and detects exit without another write", { timeout: 20_000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), "palmagent-retained-"));
+  const directory = join(root, "executions"), binary = taskApiBinary(root);
+  const host = new ExecutionStore(directory);
+  const failed = () => assert.fail("Go journal closed unexpectedly");
+  const peer = spawn(process.execPath, ["-e", "process.stdin.resume()"], { stdio: "pipe" });
+  const exited = once(peer, "exit");
+  const db = new Db(join(root, "palmagent.db"));
+  const lease = acquireRuntimeLock(root);
+  const owner = new NativeRetainedTurns(binary, db.path, lease.fd, failed);
+  const api = new ExecutionBackend(directory, root, process.execPath, 1, () => {}, owner.openJournal);
+  t.after(async () => {
+    peer.kill(); await exited;
+    api.close(); host.close(); await owner.close(); lease(); db.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const id = randomUUID();
+  const args = { taskId: "retained", executionId: id, prompt: "test", cwd: root, interactive: true };
+  const received: number[] = [];
+  let caught!: () => void;
+  const caughtUp = new Promise<void>(resolve => { caught = resolve; });
+  const handle = api.agentRunner("codex").start(args, (_event, seq) => {
+    received.push(seq!);
+    if (seq === 259) caught();
+  });
+  host.attachJournal(binary, () => {}, failed, id);
+  assert(host.claim(id));
+  const record = host.get(id);
+  assert.throws(() => host.finish(randomUUID()), /Unexpected execution identity/);
+  const text = { taskId: args.taskId, kind: "assistant_text" as const, payload: { text: "x" } };
+  await assert.rejects(() => host.provider(record, undefined, [text, { ...text, sessionId: "another" }]), /Mixed provider/);
+  assert.equal(host.progress(id).lastSeq, 1);
+  for (let batch = 0; batch < 4; batch++) {
+    assert.equal(await host.provider(record, undefined, Array.from({ length: 64 }, () => text)), false);
+  }
+  // A synchronous control write must stay behind in-flight output and
+  // leave the right receipt for each caller.
+  const tail = host.provider(record, undefined, [text]);
+  assert.equal(host.append(id, { taskId: args.taskId, kind: "question", payload: { requestId: "q", questions: [] } }), 259);
+  assert.equal(await tail, false);
+  await caughtUp;
+  assert.deepEqual(received, Array.from({ length: 259 }, (_, i) => i + 1));
+  const delivery = handle.answer({ requestId: "q", answers: [] });
+  const [command] = host.pending(id);
+  assert.equal(host.pending(id).length, 0);
+  host.settle(id, command.id, "delivered");
+  assert.equal(await delivery, true);
+  assert.equal(received.at(-1), 260, "the answer is visible before its receipt");
+  // Simulate an older, independently retained provider. A pidfd must wake
+  // the coordinator even if the process exits before recording completion.
+  host.db.prepare("UPDATE executions SET pid=?,identity=? WHERE id=?").run(peer.pid, processIdentity(peer.pid!), id);
+  assert.equal(api.store.page(id, 260, []).state, "running");
+  peer.kill();
+  await handle.done;
+  assert.equal(host.progress(id).state, "lost");
+  assert.throws(() => host.append(id, text), /Stale execution/);
+  host.finish(id);
+  assert.equal(host.progress(id).state, "lost", "a late host cannot rewrite a terminal state");
+  assert.equal(received.at(-1), 261);
+  assert.equal(host.events(id, 260)[0].event.kind, "status");
+  host.db.prepare("DELETE FROM events WHERE execution=? AND seq=2").run(id);
+  assert.throws(() => api.store.page(id, 1, []), { code: "JOURNAL_READ_FAILED" });
 });

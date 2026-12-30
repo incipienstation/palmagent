@@ -1,3 +1,4 @@
+import { nativePinky, type Jobs, type NativePinky } from "../modules/pinky/adapters/outbound/native-pinky.js";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
@@ -32,7 +33,7 @@ export function brainContext(input: PinkyBrainInput) {
   ] };
 }
 
-function toolsFor(args: StartArgs, input: PinkyBrainInput, jobs: PinkyJobs): PinkyTool[] {
+function toolsFor(args: StartArgs, input: PinkyBrainInput, jobs: Jobs): PinkyTool[] {
   const { directory, runId, journalDirectory } = args.pinkyTool!;
   const { requestKey } = input;
   async function requestOwner(path: string, data: object, signal: AbortSignal) {
@@ -85,18 +86,20 @@ function toolsFor(args: StartArgs, input: PinkyBrainInput, jobs: PinkyJobs): Pin
   ];
 }
 
-export function startBrain(agent: AgentKind, args: StartArgs, emit: (event: RawEvent) => void, select = cliBrain): RunHandle {
+export function startBrain(agent: AgentKind, args: StartArgs, emit: (event: RawEvent) => void, select = cliBrain,
+  command?: (request: object) => unknown): RunHandle {
   const { directory, runId, brain } = args.pinkyTool!;
   if (!brain) throw new Error("Missing Pinky Brain input");
   const taskId = args.taskId;
   const abort = new AbortController();
   const done = Promise.resolve().then(async () => {
-    const journal = new SqliteJournal(join(directory, "pinky", "brain.sqlite"));
-    let jobs: PinkyJobs | undefined;
-    let memory: SqliteMemory | undefined;
+    const state = command && nativePinky(command);
+    const journal = state?.journal ?? new SqliteJournal(join(directory, "pinky", "brain.sqlite"));
+    let jobs: Jobs | undefined;
+    let memory: NativePinky["memory"] | undefined;
     try {
-      jobs = new PinkyJobs(join(directory, "pinky", "jobs.sqlite"));
-      const book = memory = new SqliteMemory(join(directory, "pinky", "memory.sqlite"));
+      jobs = state?.jobs ?? new PinkyJobs(join(directory, "pinky", "jobs.sqlite"));
+      const book = memory = state?.memory ?? new SqliteMemory(join(directory, "pinky", "memory.sqlite"));
       const tools = toolsFor(args, brain, jobs);
       const context = brainContext(brain);
       if (jobs.review(taskId)) context.memory.push("Delegated work requires the user to approve the assignment first. Acknowledge it as awaiting review.");

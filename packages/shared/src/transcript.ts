@@ -6,7 +6,7 @@ import type { TaskHistoryResponse, TaskHistoryChangesResponse } from "./protocol
 const cursor = z.number().int().nonnegative();
 const activity = z.enum(["idle", "working", "output", "blocked", "ended"]);
 // Validate the native read envelope without transforming the versioned projection's
-// provider-owned nested fields. The TypeScript projection writer owns their semantics.
+// provider-owned nested fields. The selected projection writer owns their semantics.
 const item = z.custom<ConversationItem>(value => {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;

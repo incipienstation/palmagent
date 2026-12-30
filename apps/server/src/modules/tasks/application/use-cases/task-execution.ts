@@ -1,5 +1,5 @@
 import { usesTemporaryCodexThread, type PinkyReplyTarget, agentMessageText, isClosedTaskStatus, type InputAttachment, type SkillSelection, type TaskState, type TaskStatus } from "@palmagent/shared";
-import type { RawEvent, RunHandle, RunnerBackend } from "../../../agents/api.js";
+import type { Emit, RawEvent, RunHandle, RunnerBackend } from "../../../agents/api.js";
 import { pinkyTurn, type PinkyContext } from "../../domain/pinky-harness.js";
 import { observeTurn, type TurnEvidence } from "../../domain/turn-policy.js";
 import type { TaskRepository } from "../ports/outbound/persistence.js";
@@ -31,6 +31,7 @@ interface TaskExecutionEffects {
   resolveSkills(taskId: string, skills: SkillSelection[]): Promise<SkillSelection[] | undefined>;
   error(task: TaskState, message: string): void;
   sessionMismatch(taskId: string): void;
+  text?(task: TaskState, events: Extract<RawEvent, { kind: "assistant_text" }>[], first: number, ticket: TurnTicket): void;
   event(task: TaskState, event: RawEvent, rawSeq: number | undefined, replayed: boolean): void;
   finished(task: TaskState, evidence: TurnEvidence): void;
 }
@@ -112,7 +113,7 @@ export class TaskExecution {
         operation: this.messages.state(task.taskId).compaction?.status === "running" ? "compact" : undefined,
         cwd: task.worktreePath!, skills, images, ...launch,
         providerHome: task.sessionControl?.home, permission: task.permission, model: task.model, effort: task.effort,
-      }, (event, rawSeq) => this.onEvent(turn, event, rawSeq));
+      }, this.consumer(turn));
     } catch (error) {
       this.abandon(turn);
       this.effects.error(task, `failed to start turn: ${String(error)}`);
@@ -140,7 +141,7 @@ export class TaskExecution {
         providerHome: task.sessionControl?.home, permission: task.permission, model: task.model, effort: task.effort,
         reattach: true, resumeFromSeq: turn.baseline,
         pendingInput: task.pendingInput, pendingApproval: task.pendingApproval,
-      }, (event, rawSeq) => this.onEvent(turn, event, rawSeq));
+      }, this.consumer(turn));
     } catch (error) { this.abandon(turn); throw error; }
     turn.handle = handle;
     this.supervisor.reclaim(task.taskId, handle);
@@ -164,6 +165,22 @@ export class TaskExecution {
     if (turn.reserved) { turn.reserved = false; this.supervisor.releaseSlot(); }
     if (!this.closed && turn.ticket) this.native!.end(turn.ticket);
     if (this.turns.get(turn.task.taskId) === turn) this.turns.delete(turn.task.taskId);
+  }
+  private consumer(turn: ActiveTurn): Emit {
+    const emit: Emit = (event, rawSeq) => this.onEvent(turn, event, rawSeq);
+    const { ticket, task } = turn, text = this.effects.text;
+    if (ticket && text && task.origin !== "pinky") emit.text = (events, first) => {
+      if (!this.current(turn) || turn.sessionMismatch) return;
+      const session = events[0].sessionId;
+      if (first <= turn.baseline || session && session !== task.sessionId) {
+        events.forEach((event, i) => emit(event, first + i));
+        return;
+      }
+      // Text has no terminal evidence. The Go owner checks the generation
+      // and replay fence in the same command that advances the raw cursor.
+      text(task, events, first, ticket);
+    };
+    return emit;
   }
   private onEvent(turn: ActiveTurn, event: RawEvent, rawSeq?: number): void {
     if (!this.current(turn) || turn.sessionMismatch) return;

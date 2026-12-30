@@ -3,7 +3,6 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { pinkyToolProcess } from "../../src/modules/agents/adapters/outbound/pinky-tool.js";
 import { PinkyJobs } from "../../src/modules/pinky/adapters/outbound/sqlite-jobs.js";
 import { startBrain } from "../../src/composition/pinky-brain.js";
-import { createPinkyWorkers } from "../../src/composition/pinky-workers.js";
 import { createPinkyConversations } from "../../src/composition/pinky.js";
 import { ResourceScope } from "../../src/kernel/resource-scope.js";
 import { TURN_CONTROL_HEADER, TURN_CONTROL_VERSION } from "@palmagent/shared/http";
@@ -66,7 +65,9 @@ import type { HttpDependencies } from "../../src/composition/http-dependencies.j
 import type { AgentKind, TaskState, UpdateSettingsState, UpdateSettingsStatus } from "@palmagent/shared";
 import { MESSAGE_PROTOCOL_HEADER, MESSAGE_PROTOCOL_VERSION } from "@palmagent/shared/http";
 
-function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<HttpDependencies, "updates" | "build" | "modelCatalog" | "agentInstallations" | "telemetry">> & { withPinky?: boolean; withHistory?: boolean } = {}, backend: RunnerBackend = new InProcessBackend(), usageReader?: TaskUsageReader, activityReader?: TaskActivityReader, transcriptReader?: TaskTranscriptReader) {
+const goPinky = process.env.PALMAGENT_TEST_TASK_API ? { binary: process.env.PALMAGENT_TEST_TASK_API, failed: () => assert.fail("Pinky owner disconnected") } : undefined;
+
+function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<HttpDependencies, "updates" | "build" | "modelCatalog" | "agentInstallations" | "telemetry">> & { withPinky?: boolean; withHistory?: boolean; withJournal?: boolean } = {}, backend: RunnerBackend = new InProcessBackend(), usageReader?: TaskUsageReader, activityReader?: TaskActivityReader, transcriptReader?: TaskTranscriptReader) {
   const dir = mkdtempSync(join(tmpdir(), "palmagent-http-"));
   const db = new Db(join(dir, "state/palmagent.db"));
   const lease = extra.withHistory ? acquireRuntimeLock(join(dir, "state")) : undefined;
@@ -75,6 +76,7 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
   if (native) {
     transcriptReader = new NativeTaskTranscript({ taskApiDir: dir });
   }
+  if (extra.withJournal) backend = new ExecutionBackend(join(dir, "runs"), dir, process.execPath, 1, () => {}, native!.openJournal);
   const hub = new Hub();
   const push = new PushService(db, join(dir, "vapid.json"), undefined);
   const service = createTaskService(db, hub, new ProcessSupervisor(1), backend, new WorktreeManager(), createAttachmentStorage(db),
@@ -87,7 +89,8 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
   const modelCatalog = extra.modelCatalog ?? { get: async (agent: AgentKind) => defaultModelCatalog(agent) };
   const resources = new ResourceScope();
   const pinky = extra.withPinky ? createPinkyConversations(dir, service, resources,
-    new ProcessSupervisor(1), backend, new WorktreeManager(), push) : undefined;
+    new ProcessSupervisor(1), backend, new WorktreeManager(), push, undefined, undefined, undefined, undefined,
+    goPinky) : undefined;
   const app = createApp({ goGateway: extra.withHistory,
     hub, service, pinky, spaceCatalog: db, auth, config: settings, settings: repoSettings, shutdown: shutdown.signal,
     push, routines: new RoutineService(db, service, new NodeIdentifierGenerator(), new LocalRoutineScriptRunner(new WorktreeManager()), hub), ...extra, modelCatalog });
@@ -100,11 +103,19 @@ function fixture(t: test.TestContext, authEnabled = true, extra: Partial<Pick<Ht
     return request(input, { ...init, headers }, env);
   };
   const cleanup: Array<() => Promise<void>> = [];
-  if (native) cleanup.push(async () => { await native.close(); lease!(); });
   t.after(async () => {
     shutdown.abort();
-    try { for (const dispose of cleanup.reverse()) await dispose(); }
-    finally { service.beginShutdown(); await resources.close(); await backend.close?.(); db.close(); rmSync(dir, { recursive: true, force: true }); }
+    service.beginShutdown();
+    try {
+      for (const dispose of cleanup.reverse()) await dispose();
+      await resources.close();
+      await backend.close?.();
+    } finally {
+      await native?.close();
+      lease?.();
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   const closeListener = (server: ReturnType<typeof createServer>) => cleanup.push(async () => {
     server.closeAllConnections();
@@ -843,9 +854,71 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
     through = frame.through;
   }
   assert.equal(through, 64);
-  const patch = await fetch(base + "/api/tasks/t/history/changes?format=transcript&after=0&through=64", { headers });
+  const pathChanges = "/api/tasks/t/history/changes?format=transcript&after=0&through=64";
+  const mediated = await f.app.request(pathChanges, { headers });
+  const fallback = t.mock.method(f.service, "conversationChanges");
+  const patch = await fetch(base + pathChanges, { headers });
   assert.equal(patch.status, 200);
-  assert.match(await patch.text(), /private token/);
+  const body = await patch.json();
+  assert.deepEqual(body, await mediated.json());
+  assert.match(JSON.stringify(body), /private token/);
+  assert.doesNotMatch(JSON.stringify(body), /rolled back/);
+  assert.equal(fallback.mock.callCount(), 0, "the gateway reads an active session in its own snapshot");
+  assert.equal(patch.headers.get("content-security-policy"), mediated.headers.get("content-security-policy"));
+  assert.equal(patch.headers.get("cache-control"), "no-store");
+  assert.equal((await fetch(base + pathChanges.replace("after=0", "after=65"), { headers })).status, 400);
+  assert.equal((await fetch(base + pathChanges)).status, 401);
+  const expired = Date.now() - f.settings.sessionTtlMs - 1;
+  f.db.createSession("absolute", expired, Date.now() + 60_000);
+  f.authStore.recordActivity("absolute", Date.now(), "device");
+  assert.equal((await fetch(base + pathChanges, { headers: { cookie: f.settings.cookieName + "=absolute" } })).status, 401);
+  fallback.mock.resetCalls();
+  f.authStore.recordActivity("owner", Date.now() - 61_000, "device");
+  assert.equal((await fetch(base + pathChanges, { headers })).status, 200);
+  assert.equal(fallback.mock.callCount(), 1, "session activity refresh goes through the coordinator");
+  assert.ok(f.authStore.getSession("owner")!.lastActiveAt! > Date.now() - 60_000);
+  const scoped = await fetch(base + pathChanges + "&taskId=another", { headers });
+  assert.deepEqual(await scoped.json(), body, "internal parameters cannot replace public route identity");
+  assert.equal(fallback.mock.callCount(), 1);
+  const writer = new Database(f.db.path);
+  t.after(() => writer.close());
+  writer.prepare("INSERT INTO task_message_state(task_id,state) VALUES (?,?)").run("t", JSON.stringify({
+    revision: 4, paused: true, runId: null, executionId: "private-owner",
+    messages: ["queued", "delivered", "cancelled"].map((status, index) => ({
+      id: String(index), status, mode: "queue", version: 1, text: "Hello\ud800", editingUntil: 7,
+      fingerprint: "private-receipt", editToken: "private-token", pinkyDevice: "private-device",
+    })),
+  }));
+  // The append loop intentionally bypasses the Hub. The gateway must
+  // observe the committed activity time even before the TS cache catches up.
+  const current = f.db.getTask("t")!;
+  assert.equal((await (await fetch(base + "/api/tasks/t", { headers })).json()).task.lastActivityAt, current.lastActivityAt);
+  for (const [method, route] of [["getTask", "/api/tasks/t"], ["listTasks", "/api/tasks"],
+    ["listTasks", "/api/tasks?status=idle"], ["listTasks", "/api/tasks?status=failed"]] as const) {
+    const expected = await (await f.app.request(route, { headers })).json();
+    for (const task of expected.tasks ?? [expected.task]) task.lastActivityAt = current.lastActivityAt;
+    const proxy = t.mock.method(f.service, method);
+    const direct = await fetch(base + route, { headers });
+    const value = await direct.json();
+    assert.deepEqual(value, expected, route);
+    assert.doesNotMatch(JSON.stringify(value), /private-/);
+    assert.equal(proxy.mock.callCount(), 0, route);
+    proxy.mock.restore();
+  }
+  assert.equal((await fetch(base + "/api/tasks?status=invalid", { headers })).status, 400);
+  assert.equal((await fetch(base + "/api/tasks/t")).status, 401);
+  const routinePath = "/api/routines";
+  f.db.insertRoutine({ id: "daily", kind: "agent", agent: "codex", prompt: "Plan", repoId: "r",
+    preset: "manual", schedule: "", permission: "read-only", enabled: true, createdAt: 1, updatedAt: 1 });
+  f.db.insertRoutineRun({ routineId: "daily", firedAt: 2, status: "manual", taskId: "t" });
+  for (const route of [routinePath, routinePath + "/daily", routinePath + "/daily/runs",
+    "/api/usage", "/api/tasks/t/history?format=transcript", "/api/tasks/t/history/details?from=1&through=64"]) {
+    assert.equal((await fetch(base + route)).status, 401);
+    const original = await f.app.request(route, { headers });
+    const direct = await fetch(base + route, { headers });
+    assert.equal(direct.status, 200, route);
+    assert.deepEqual(await direct.json(), await original.json(), route);
+  }
   await reader.return(undefined);
 
   const resumedResponse = await open();
@@ -854,6 +927,7 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   assert.equal((await resumed.next()).value.historyThrough, 64);
   await resumed.next(); // Initial limits revalidation.
   await fetch(base + "/api/auth/logout", { method: "POST", headers: { ...headers, origin: f.settings.authOrigin } });
+  assert.equal((await fetch(base + pathChanges, { headers })).status, 401);
   append("revoked", 65);
   assert.equal((await resumed.next()).done, true);
   f.db.createSession("owner", Date.now(), Date.now() + 60_000);
@@ -867,8 +941,78 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   const live = frames(liveResponse);
   await live.next();
   await live.next();
+  writer.prepare("UPDATE conversation_rows SET wire_json='{}' WHERE task_id=?").run("t");
+  const damaged = await fetch(base + "/api/tasks/t/history?format=transcript", { headers });
+  assert.equal(damaged.status, 503, "an invalid projection envelope cannot escape as a 200");
   await gateway.close();
   assert.equal(await live.next().then(r => r.done, () => true), true, "Go shutdown closes the browser stream for recovery");
+});
+
+if (process.env.PALMAGENT_TEST_TASK_API) test("retained Task decisions commit only after provider delivery and preserve newer prompts", async t => {
+  const f = fixture(t, false, { withHistory: true, withJournal: true });
+  f.db.insertRepo({ id: "r", name: "fixture", path: f.dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
+  f.db.selectTaskOwner(f.native!);
+  await f.service.init();
+  const post = (path: string, body: object) => f.app.request("/api/tasks" + path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const input = { repoId: "r", agent: "codex", prompt: "Test", clientRequestId: "dfcb6da9-20b0-4079-867a-23f5eb25f612" };
+  assert.equal((await post("", { ...input, accountId: "unavailable" })).status, 400);
+  const created = await post("", input);
+  assert.equal(created.status, 201);
+  const { taskId } = (await created.json()).task;
+  const path = "/" + taskId;
+  const host = new ExecutionStore(join(f.dir, "runs"));
+  const observer = new Database(f.db.path, { readonly: true });
+  t.after(() => { host.close(); observer.close(); });
+  const runs = () => host.list();
+  await t.waitFor(() => assert.equal(runs()[0]?.state, "starting"));
+  const [run] = runs();
+  host.attachJournal(process.env.PALMAGENT_TEST_TASK_API!, () => {}, () => assert.fail("host disconnected"), run.id);
+  assert(host.claim(run.id));
+  host.append(run.id, { taskId, kind: "status", payload: { subtype: "execution_started" } });
+  const events = Array.from({ length: 64 }, (_, i) => ({ kind: "assistant_text" as const, taskId,
+    payload: { text: String(i) + " ", messageId: "m", phase: "final" as const } }));
+  assert.equal(await host.provider(run, undefined, events), false);
+  const prompt = (requestId: string) => host.append(run.id, { taskId, kind: "approval_request", payload: { requestId, tool: "read" } });
+  const approve = (requestId: string) => post(path + "/approve", { requestId, decision: "approve", scope: "turn" });
+  const task = () => f.service.getTask(taskId);
+  const approvals = () => observer.prepare("SELECT decision, request_json FROM approvals WHERE task_id=?").all(taskId) as { decision: string; request_json: string }[];
+  const nextCommand = () => t.waitFor(() => {
+    const [command] = host.pending(run.id);
+    assert(command);
+    return command;
+  });
+  prompt("p1");
+  await t.waitFor(() => assert.equal(task().pendingApproval?.requestId, "p1"));
+  assert.equal((await post("", input)).status, 201);
+  assert.equal(runs().length, 1);
+  const text = observer.prepare("SELECT json_extract(payload_json,'$.text') FROM events WHERE task_id=? AND kind='assistant_text' ORDER BY seq");
+  assert.deepEqual(text.pluck().all(taskId), events.map(e => e.payload.text));
+  assert.equal((await approve("stale")).status, 409);
+  const rejected = approve("p1");
+  const first = await nextCommand();
+  assert.equal((await approve("p1")).status, 409);
+  assert.deepEqual(approvals(), []);
+  host.settle(run.id, first.id, "rejected");
+  assert.equal((await rejected).status, 409);
+  assert.equal(task().pendingApproval?.requestId, "p1");
+  const accepted = approve("p1");
+  const second = await nextCommand();
+  // A provider can request a second permission before recording delivery of the first.
+  host.append(run.id, { taskId, kind: "status", payload: { subtype: "approval_resolved", requestId: "p1" } });
+  prompt("p2");
+  host.settle(run.id, second.id, "delivered");
+  assert.equal((await accepted).status, 200);
+  assert.equal(task().pendingApproval?.requestId, "p2");
+  assert.equal(approvals().length, 1);
+  assert.deepEqual(JSON.parse(approvals()[0].request_json), { request: { requestId: "p1", tool: "read" }, scope: "turn" });
+  const uncertain = approve("p2");
+  host.settle(run.id, (await nextCommand()).id, "unknown");
+  assert.equal((await uncertain).status, 409);
+  assert.equal((await approve("p2")).status, 409);
+  assert.equal(task().pendingApproval?.requestId, "p2");
+  assert.equal(approvals().length, 1);
 });
 
 test("display-record history is bounded and its scoped stream invalidates durable records", async t => {
@@ -2081,6 +2225,7 @@ test("Pinky uses the first supported browser language and shares later changes w
   finally { reopened.close(); }
 
   const other = fixture(t, false, { withPinky: true });
+  await other.pinky!.service.init();
   for (const header of ["fr-CA, ko;q=0", "ko-KR"]) {
     const response = await other.app.request(path, { headers: { "accept-language": header } });
     assert.deepEqual(await response.json(), { language: "en" }, "the first browser's English fallback persists");
@@ -2563,9 +2708,8 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   const open = async (release: string) => {
     const resources = new ResourceScope();
     const backend = new ExecutionBackend(directory, release, process.execPath, 2, () => {});
-    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(2), backend, new WorktreeManager(), f.push, undefined, taskPreviews);
-    await service.init();
-    const workers = createPinkyWorkers(f.dir, service, backend, resources, input => ({
+    const { service, workers } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(2),
+      backend, new WorktreeManager(), f.push, undefined, taskPreviews, undefined, undefined, goPinky, input => ({
       async think({ event }) {
         if (input.provider !== "codex" || event.type !== "worker_result") throw new Error("Unexpected event");
         // Cleanup can occur while Brain rewrites the result. The worker's image
@@ -2574,6 +2718,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
         return { type: "reply", message: event.outcome + " · " + event.summary };
       },
     }));
+    await service.init();
     return { service, workers, backend, close: async () => { await resources.close(); backend.close(); } };
   };
   const initial = await open("release-one");
@@ -2584,15 +2729,18 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   const run = store.latest(room.taskId)!;
   assert.ok(store.claim(run.id));
   assert.equal(run.args.pinkyTool?.brain?.provider, "codex");
+  if (goPinky) initial.workers.start();
   await initial.workers.act(room.taskId, { type: "policy", review: true });
   let foreground: string | undefined;
+  const host = goPinky && new ExecutionStore(directory);
+  host?.attachJournal(goPinky!.binary, () => {}, goPinky!.failed, run.id);
   await startBrain(run.args.agent, { ...run.args, additionalDirectories: [workspace] }, event => store.append(run.id, event), () => ({
     async think({ observations }) {
       if (!observations.length) return { type: "tool_call", name: "work_status", args: {} };
       foreground = initial.workers.activity(room.taskId).foreground?.operation;
       return { type: "delegate", assignment: "Compare", acknowledgment: "I’ll check both drafts." };
     },
-  })).done;
+  }), host && (request => host.assistant(request))).done.finally(() => host?.close());
   assert.equal(foreground, "status");
   store.finish(run.id);
   for (let i = 0; i < 100 && room.status !== "idle"; i++) await new Promise(resolve => setTimeout(resolve, 20));
@@ -2603,7 +2751,10 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   assert.equal(review.kind, "review");
   assert.equal(store.list().length, 1);
   await initial.workers.act(room.taskId, { type: "permission", id: review.id, allow: true });
-  initial.workers.drain();
+  if (goPinky) {
+    // No explicit drain after approval. The committed job must wake the owner.
+    await t.waitFor(() => assert.equal(store.list().length, 2), { timeout: 5000 });
+  } else initial.workers.drain();
   assert.equal(initial.workers.activity(home.taskId).earlierDecisionRoom, undefined);
   const job = store.list().find(r => r.taskId.startsWith("pinky-worker-"))!;
   assert.equal(job.args.agent, "claude");
@@ -2716,7 +2867,8 @@ test("Pinky journals its model decision and final answer while the application i
   const open = async (release: string) => {
     const resources = new ResourceScope();
     const backend = new ExecutionBackend(directory, release, process.execPath, 1, () => {});
-    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(1), backend, new WorktreeManager(), f.push);
+    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(1), backend, new WorktreeManager(), f.push,
+      undefined, undefined, undefined, undefined, goPinky);
     await service.init();
     return { service, backend, close: async () => { await resources.close(); backend.close(); } };
   };
@@ -2727,7 +2879,7 @@ test("Pinky journals its model decision and final answer while the application i
   await initial.close();
 
   const tool = new Client({ name: "test-provider", version: "1" });
-  await tool.connect(new StdioClientTransport(pinkyToolProcess({ ...run.args, pinkyTool: { ...run.args.pinkyTool!, journalDirectory: directory } })!));
+  await tool.connect(new StdioClientTransport(pinkyToolProcess({ ...run.args, pinkyTool: { ...run.args.pinkyTool!, journalDirectory: directory, journalBinary: goPinky?.binary } })!));
   const message = "I’ll compare both drafts and send you the recommended edits.";
   const decide = () => tool.callTool({ name: "begin_background_work", arguments: { message } });
   const journal = new ExecutionStore(directory);
@@ -2767,7 +2919,8 @@ test("Pinky recovers an acknowledged run without repeating its promise or report
   } }) };
   const open = async () => {
     const resources = new ResourceScope();
-    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(1), backend, new WorktreeManager(), f.push);
+    const { service } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(1), backend, new WorktreeManager(), f.push,
+      undefined, undefined, undefined, undefined, goPinky);
     await service.init();
     return { service, resources };
   };

@@ -75,7 +75,8 @@ export class IndependentRoutines implements RoutineUseCases {
   }
   private async send(dispatch: AgentDispatch, includeNext: boolean) {
     if (this.closed || this.tasks.updating) throw new ApplicationError("service_unavailable", "Task admission is paused");
-    const request = { ...dispatch.task, accountId: "local-" + dispatch.task.agent };
+    // A pending v1 admission may predate the explicit local account.
+    const request = dispatch.task.accountId ? dispatch.task : { ...dispatch.task, accountId: "local-" + dispatch.task.agent };
     let receipt: { taskId?: string; note?: string };
     try {
       receipt = { taskId: this.tasks.createTask(request).taskId };

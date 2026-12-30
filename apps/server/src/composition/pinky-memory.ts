@@ -1,3 +1,4 @@
+import type { NativePinky } from "../modules/pinky/adapters/outbound/native-pinky.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
@@ -25,8 +26,8 @@ function hash(data: unknown) {
 }
 
 export function createPinkyMemory(directory: string, service: TaskService, source: TaskService,
-  resources: ResourceScope, activity: (room: string) => PinkyActivity) {
-  const book = new SqliteMemory(join(directory, "pinky", "memory.sqlite"));
+  resources: ResourceScope, activity: (room: string) => PinkyActivity, state?: NativePinky) {
+  const book = state?.memory ?? new SqliteMemory(join(directory, "pinky", "memory.sqlite"));
   resources.defer(() => book.close());
   service.savePinkyMemory = source.savePinkyMemory = ({ note, replace }, receipt, at) =>
     book.apply({ note, replace, receipt, at, source: "chat" });
@@ -97,14 +98,26 @@ export function createPinkyMemory(directory: string, service: TaskService, sourc
   }
 
   let pending: Promise<void> | undefined;
+  let wake: (() => void) | undefined;
   resources.onStop(async () => { active?.abort(); await pending; });
   return {
     preference,
+    onChange(notify?: () => void) { wake = notify; },
+    nextReview(now: number) {
+      const assistant = book.assistant();
+      if (!assistant?.enabled) return;
+      const eligible = service.pinkyReviewAt();
+      if (eligible === undefined) return;
+      const next = Math.max(eligible, book.settings().next);
+      if (next > now) return next;
+      if (service.updating) return now + 30_000;
+      return assistant.wake_at && assistant.wake_at > now ? assistant.wake_at : undefined;
+    },
     configure(change: PinkyPreferenceChange) {
       if (change.type === "enable" && !(change.migrate && book.assistant())) service.openPinkyHome(change.home);
       const previous = book.settings().revision;
       book.configure(change);
-      if (book.settings().revision !== previous) active?.abort();
+      if (book.settings().revision !== previous) { active?.abort(); wake?.(); }
       return preference();
     },
     read: () => book.read(),

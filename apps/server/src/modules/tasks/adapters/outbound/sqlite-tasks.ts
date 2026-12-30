@@ -1,3 +1,4 @@
+import type { PinkyThreadStore } from "../../application/ports/outbound/persistence.js";
 import type { TaskRecordSource } from "../../application/ports/outbound/record-source.js";
 import type { TaskEventBatches, BatchProjection, ImportChange, ImportMarker, SessionImport, ProviderLine } from "../../application/ports/outbound/event-batches.js";
 import { createHash } from "node:crypto";
@@ -10,7 +11,7 @@ import { initializeCompactHistory } from "./compact-history.js";
 import { initializeUsageRevision } from "./usage-revision.js";
 import { PrEvidence, type PrEvidenceState } from "./pr-evidence.js";
 import type { AgentEvent, AgentKind, AgentUsage, Permission, PermissionRequest, PinkyLanguage, PinkyReminder, PinkyReplyTarget, PrRef, PushSubscriptionJson, QuestionRequest, TaskState, TaskStatus } from "@palmagent/shared";
-import { legacyPinkyCaption, type PinkyMessageMatch, type TranscriptRow, deferActivityEventDetails, HISTORY_PAGE_EVENTS, makePrRef, readPinkyReply } from "@palmagent/shared";
+import { isPinkyThreadId, legacyPinkyCaption, type PinkyMessageMatch, type TranscriptRow, deferActivityEventDetails, HISTORY_PAGE_EVENTS, makePrRef, readPinkyReply } from "@palmagent/shared";
 import type { AttachmentRecord, EventRow, MessageState } from "../../domain/models.js";
 
 type TaskRow = {
@@ -125,7 +126,9 @@ function rowToEvent(r: EventJoinRow): EventRow {
 export class SqliteTasks {
 private readonly conversation: ConversationHistory;
 private eventWriter?: TaskEventBatches;
-selectEventWriter(writer: TaskEventBatches & { records: TaskRecordSource }) {
+private pinky?: PinkyThreadStore;
+selectEventWriter(writer: TaskEventBatches & { records: TaskRecordSource; pinky: PinkyThreadStore }) {
+    this.pinky = writer.pinky;
     this.eventWriter = writer;
     this.conversation.recordSource = writer.records;
   }
@@ -317,11 +320,13 @@ setAttachmentLifecycle(id: string, unusedSince: number | null, expiredAt: number
 deleteAttachment(id: string): void { this.db.prepare("DELETE FROM attachments WHERE id = ?").run(id); }
 
 rememberedReplyLanguage(): string | undefined {
+    if (this.pinky) return this.pinky.rememberedReplyLanguage();
     const value = this.db.prepare("SELECT language FROM pinky_reply_language WHERE id=1").pluck().get() as string | null | undefined;
     return value ?? undefined;
   }
 
 rememberReplyLanguage(language: string | null, ts: number, room: string, key: number): boolean {
+    if (this.pinky) return this.pinky.rememberReplyLanguage(language, ts, room, key);
     // A slow turn or replay cannot undo a later correction, including a request to forget.
     return this.db.prepare(`INSERT INTO pinky_reply_language VALUES (1, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET language=excluded.language,source_ts=excluded.source_ts,
@@ -332,16 +337,19 @@ rememberReplyLanguage(language: string | null, ts: number, room: string, key: nu
   }
 
 getPinkyLanguage(): PinkyLanguage | undefined {
+    if (this.pinky) return this.pinky.getPinkyLanguage();
     const row = this.db.prepare("SELECT language FROM pinky_preferences WHERE id=1").get() as { language: PinkyLanguage } | undefined;
     return row?.language;
   }
 
 setPinkyLanguage(language: PinkyLanguage, onlyIfUnset: boolean): void {
+    if (this.pinky) return this.pinky.setPinkyLanguage(language, onlyIfUnset);
     const onConflict = onlyIfUnset ? "DO NOTHING" : "DO UPDATE SET language=excluded.language";
     this.db.prepare(`INSERT INTO pinky_preferences (id, language) VALUES (1, ?) ON CONFLICT(id) ${onConflict}`).run(language);
   }
 
-savePinkyBinding(task: TaskState): void {
+savePinkyBinding(task: TaskState, expectedAccount: string): void {
+    if (this.pinky) return this.pinky.savePinkyBinding(task, expectedAccount);
     this.db.transaction(() => {
       this.db.prepare(`UPDATE tasks SET agent=?, session_control=?, session_id=NULL, last_raw_seq=0,
         model=?, effort=?, permission=?, updated_at=? WHERE id=? AND origin='pinky'`)
@@ -352,6 +360,7 @@ savePinkyBinding(task: TaskState): void {
   }
 
 pinkyReminderState(id: string): Pick<TaskState, "pinkyReminderAt" | "pinkyReminders"> {
+    if (this.pinky) return this.pinky.pinkyReminderState(id);
     const rows = this.db.prepare(`SELECT due_at AS at, reply_json, reminder_text FROM pinky_active_reminders
       WHERE task_id=? ORDER BY due_at, source_key`).all(id) as { at: number; reply_json: string | null; reminder_text: string | null }[];
     const reminders: PinkyReminder[] = rows.map(({ at, reply_json, reminder_text }) => ({ at,
@@ -360,6 +369,7 @@ pinkyReminderState(id: string): Pick<TaskState, "pinkyReminderAt" | "pinkyRemind
   }
 
 setPinkyReminder(id: string, at: number | null, endpoint?: string, replyTo?: PinkyReplyTarget, text?: string) {
+    if (this.pinky) return this.pinky.setPinkyReminder(id, at, endpoint, replyTo, text);
     if (replyTo) {
       if (at === null) this.db.prepare("DELETE FROM pinky_message_reminders WHERE task_id=? AND source_key=?").run(id, replyTo.key);
       else this.db.prepare(`INSERT INTO pinky_message_reminders(task_id, source_key, reply_json, due_at, endpoint, reminder_text) VALUES (?,?,?,?,?,?)
@@ -371,7 +381,13 @@ setPinkyReminder(id: string, at: number | null, endpoint?: string, replyTo?: Pin
       ON CONFLICT(task_id) DO UPDATE SET due_at=excluded.due_at, endpoint=excluded.endpoint, announced=0`).run(id, at, endpoint ?? null);
   }
 
+nextPinkyReminder(): number | null {
+    return this.pinky ? this.pinky.nextPinkyReminder() :
+      this.db.prepare("SELECT min(due_at) FROM pinky_active_reminders").pluck().get() as number | null;
+  }
+
 duePinkyReminders(now: number) {
+    if (this.pinky) return this.pinky.duePinkyReminders(now);
     const rows = this.db.prepare(`SELECT task_id AS id, endpoint, due_at AS at, reply_json, reminder_text
       FROM pinky_active_reminders WHERE due_at<=? ORDER BY due_at, task_id, source_key`).all(now) as
       { id: string; endpoint: string | null; at: number; reply_json: string | null; reminder_text: string | null }[];
@@ -379,6 +395,7 @@ duePinkyReminders(now: number) {
   }
 
 acknowledgePinkyReminder(id: string, at: number, replyToKey?: number) {
+    if (this.pinky) return this.pinky.acknowledgePinkyReminder(id, at, replyToKey);
     if (replyToKey !== undefined) return this.db.prepare("DELETE FROM pinky_message_reminders WHERE task_id=? AND source_key=? AND due_at=?")
       .run(id, replyToKey, at).changes > 0;
     return this.db.prepare("UPDATE pinky_reminders SET announced=1 WHERE task_id=? AND due_at=? AND announced=0").run(id, at).changes > 0;
@@ -416,17 +433,20 @@ pinkyBackgroundReply(id: string, runId: string) {
   }
 
 registerPinkyToolRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice) {
+    if (this.pinky) return this.pinky.registerPinkyToolRequest(id, runId, key, device);
     this.db.prepare("DELETE FROM pinky_reminder_requests WHERE task_id=? AND run_id<>?").run(id, runId);
     this.db.prepare("INSERT OR IGNORE INTO pinky_reminder_requests(task_id,run_id,source_key,time_zone,endpoint) VALUES (?,?,?,?,?)")
       .run(id, runId, key, device?.timeZone ?? null, device?.endpoint ?? null);
   }
 
 pinkyRunSourceKey(id: string, runId: string) {
+    if (this.pinky) return this.pinky.pinkyRunSourceKey(id, runId);
     return this.db.prepare("SELECT source_key FROM pinky_reminder_requests WHERE task_id=? AND run_id=? ORDER BY source_key LIMIT 1")
       .pluck().get(id, runId) as number | undefined;
   }
 
 pinkyToolRequest(id: string, runId: string, key: number) {
+    if (this.pinky) return this.pinky.pinkyToolRequest(id, runId, key);
     return this.db.prepare(`SELECT r.time_zone AS timeZone, r.endpoint, r.scheduled_at AS at, r.topic,
       e.ts AS sourceTs, json_extract(e.payload_json, '$.text') AS sourceText
       FROM pinky_reminder_requests r JOIN events e ON e.task_id=r.task_id AND e.seq=r.source_key
@@ -436,10 +456,12 @@ pinkyToolRequest(id: string, runId: string, key: number) {
   }
 
 recordPinkySchedule(id: string, runId: string, key: number, at: number, topic: string) {
+    if (this.pinky) return this.pinky.recordPinkySchedule(id, runId, key, at, topic);
     this.db.prepare("UPDATE pinky_reminder_requests SET scheduled_at=?,topic=? WHERE task_id=? AND run_id=? AND source_key=?").run(at, topic, id, runId, key);
   }
 
 pinkyUserMessageKey(id: string, messageId?: string): number | undefined {
+    if (this.pinky) return this.pinky.pinkyUserMessageKey(id, messageId);
     const row = this.db.prepare(`SELECT seq FROM events WHERE task_id=? AND kind='status'
       AND json_extract(payload_json,'$.subtype') IN ('dispatch','followup','steer')
       AND (? IS NULL OR json_extract(payload_json,'$.messageId')=?) ORDER BY seq DESC LIMIT 1`)
@@ -558,6 +580,9 @@ appendAgentEvents(taskId: string, events: AgentEvent[], rawSeq?: number, provide
   }
 
 private nativeBatch(writer: TaskEventBatches, taskId: string, events: AgentEvent[], rawSeq?: number, session?: SessionImport, boundary?: number, provider?: ProviderLine): EventRow[] {
+      // Contiguous text cannot change a session, PR evidence or context
+      // usage. The native writer still verifies projection and turn state.
+      if (provider?.text) return writer.append(taskId, events, rawSeq, {}, undefined, provider);
       this.conversation.update(taskId);
       const task = this.getTask(taskId);
       if (!task) throw new Error("Task disappeared before event batch");
@@ -762,7 +787,7 @@ searchPinkyMessages(room: string, query: string, before = Number.MAX_SAFE_INTEGE
       } else if (item.kind === "status") {
         const p = item.event.payload as { subtype?: string; text?: string; replyTo?: unknown };
         if (!["dispatch", "followup", "steer"].includes(p?.subtype ?? "") || typeof p.text !== "string") continue;
-        text = p.subtype === "dispatch" && !room.startsWith("p_") ? legacyPinkyCaption(p.text) : p.text;
+        text = p.subtype === "dispatch" && !isPinkyThreadId(room) ? legacyPinkyCaption(p.text) : p.text;
         ts = item.event.ts;
         quote = readPinkyReply(p.replyTo)?.text;
       } else continue;

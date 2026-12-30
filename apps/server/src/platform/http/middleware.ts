@@ -36,15 +36,20 @@ export function authenticate({ auth, config, goGateway }: HttpRuntime & { auth: 
   };
 }
 
-export function securityHeaders(origin: string): MiddlewareHandler {
+export function contentPolicy(origin: string) {
   // Some browsers do not match HTTPS 'self' against a secure WebSocket URL.
   const websocketOrigin = origin ? new URL(origin) : undefined;
   if (websocketOrigin) websocketOrigin.protocol = "wss:";
+  return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ${websocketOrigin?.origin ?? ""} https://api.openai.com; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+}
+
+export function securityHeaders(origin: string): MiddlewareHandler {
+  const policy = contentPolicy(origin);
   return async (c, next) => {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("X-Frame-Options", "DENY");
     c.header("Referrer-Policy", "no-referrer");
-    c.header("Content-Security-Policy", `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ${websocketOrigin?.origin ?? ""} https://api.openai.com; media-src 'self' data: blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`);
+    c.header("Content-Security-Policy", policy);
     await next();
   };
 }

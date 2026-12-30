@@ -5,7 +5,8 @@ import type { ExecutionPersistence } from "./execution-persistence.js";
 
 /** Claim and settle may retry; the intervening provider write must run at most once. */
 export async function drainExecutionCommands(store: ExecutionStore, persistence: ExecutionPersistence,
-  id: string, handle: RunHandle, stopping: () => boolean): Promise<void> {
+  id: string, handle: RunHandle, stopping: () => boolean, sealOutput?: () => void): Promise<void> {
+  sealOutput?.();
   for (const command of await persistence.run("pending", () => store.pending(id))) {
     if (stopping()) return;
     let result: ExecutionCommandResult = "unknown";
@@ -23,6 +24,7 @@ export async function drainExecutionCommands(store: ExecutionStore, persistence:
       if (body.kind !== "send") result = accepted ? "delivered" : "rejected";
     } catch { /* Sending to a provider and persisting its receipt cannot be atomic. */ }
     if (stopping()) return;
+    sealOutput?.();
     await persistence.run("settle", () => store.settle(id, command.id, result));
   }
 }

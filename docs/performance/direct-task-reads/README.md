@@ -2,8 +2,9 @@
 
 The native loopback listener serves five GET routes and routine definition writes.
 The same-origin ingress selects which of these routes send traffic directly to Rust.
-The ingress sends other requests to Node. There is no Node authentication callback or response parsing
-on the selected path, and no Rust proxy in front of the remaining Node APIs.
+All other requests go to the [normal Go gateway](../../RUST-MIGRATION.md#read-routing).
+The experiment is optional. Both listeners use the same committed data and
+the same retained routine scheduler.
 
 | Route | Selection |
 | --- | --- |
@@ -16,23 +17,20 @@ on the selected path, and no Rust proxy in front of the remaining Node APIs.
 | `/api/tasks/:id/history/changes` | GET with `format=transcript` |
 
 Rust verifies the existing session cookie against committed SQLite sessions on every request,
-including absolute login lifetime and revocation. Node remains the sole login, logout, event,
-projection and schema writer. The normal event append/import paths already update the projection
-in the same transaction. Startup repairs retained dirty projections before enabling direct reads.
-A direct read that encounters a dirty or incompatible projection fails closed instead of serving
-stale data or calling Node to repair it. Invalid-session cleanup remains with Node.
+including absolute login lifetime and revocation. The TypeScript coordinator handles login
+ceremonies, schema bootstrap and repair. The Go Task owner persists session changes, events
+and projections. It commits each projection with its events. The optional Rust reader rejects
+dirty or incompatible projections and never calls back into the coordinator.
 
-The initial routing experiment kept reader algorithms, page budgets and two-request admission
-limits unchanged. The concurrency follow-up replaces immediate rejection with a bounded async
-queue: each read pool permits up to 16 waiting requests for at most 250 ms. Transcript and
+Each Rust read pool permits up to 16 waiting requests for at most 250 ms. Transcript and
 activity reads each use four independent read-only SQLite connections. Usage keeps one worker
 and its shared aggregation cache to avoid duplicate full scans. Database reads, response validation
-and JSON encoding run inside worker leases; cancelling an HTTP request does not release a worker
+and JSON encoding run inside worker leases. Cancelling an HTTP request does not release a worker
 still executing. Queue overflow or expiry returns 503. Page budgets and writer ownership are unchanged.
 The public boundary preserves request and response validation, task existence checks, JSON value semantics,
 error codes and security/cache headers. Transport serialization can change key order or number
-spelling; response JSON values remain equivalent. Operation details, content chunks, raw history,
-SSE, WebSockets, login, health and static files retain their Node routes.
+spelling. Response JSON values remain equivalent. Operation details, content chunks, raw history,
+SSE, WebSockets, login, health and static files use their normal gateway routes.
 
 ## Enable in a native installation
 
@@ -42,23 +40,23 @@ SSE, WebSockets, login, health and static files retain their Node routes.
    from `PORT`. Run `palmagent setup --dry-run`, inspect the plan, then apply with `palmagent setup`.
    Setup and updates preserve this setting for the native supervisor. Legacy installations reject it.
    Rust binds only the IPv4 loopback address. Startup sends the validated auth settings through the
-   existing owner-only application socket; the public listener exposes no private control APIs.
+   existing owner-only application socket. The public listener exposes no private control APIs.
 3. Apply the [routing map](nginx-routing.conf) to the existing same-origin ingress, adapting only
-   the two example upstream addresses. Its normal default continues directly to Node. Preserve
+   the two example upstream addresses. Its default upstream is the Go gateway. Preserve
    the existing TLS, cookie forwarding, WebSocket and streaming settings. Do not add cross-origin
-   browser requests or fall back to Node when the Rust route fails.
-4. Check authenticated, unauthenticated, expired and revoked sessions; verify the selected routes
-   hit Rust and an unchanged route such as `/api/health` still hits Node. The loopback listener is
+   browser requests or fall back to the gateway when the Rust route fails.
+4. Check authenticated, unauthenticated, expired and revoked sessions. Verify the selected routes
+   hit Rust and an unchanged route such as `/api/health` still reaches the coordinator. The loopback listener is
    independently authenticated even when bypassing the ingress. Run `palmagent connection diagnose`
-   after cutover: with the listener configured, it requires the Rust response marker and matching
-   version on all five routes using a temporary authenticated session, then checks Node SSE.
+   after cutover. With the listener configured, it requires the Rust response marker and matching
+   version on all five routes using a temporary authenticated session, then checks the ordinary Task stream.
    The probe uses nonexistent task IDs, so it does not retrieve conversation contents.
 
-The port setting starts the listener; it does not rewrite host ingress configuration. Normal installations
+The port setting starts the listener. The operator controls ingress routing. Normal installations
 remain unchanged until both steps are applied. Browser-facing HTTP/SSE/WebSocket contracts and
-operator CLI/plugin compatibility are unchanged. The listener closes with the Node owner during
-an orderly shutdown. After a crash it can continue serving committed reads until owner recovery;
-the next startup reapplies configuration. Native process exit closes it as well.
+operator CLI/plugin compatibility are unchanged. The API coordinator disables the listener during
+an orderly shutdown. After a crash it can continue serving committed reads until owner recovery.
+The next startup reapplies configuration. Native process exit closes it as well.
 
 ### Route routine definition writes
 
@@ -70,43 +68,30 @@ same-origin POST with malformed JSON to the loopback listener and check for HTTP
 `X-Palmagent-Read-Runtime: rust` response header.
 The listener applies the configured session and origin checks, client version guard and 1 MiB
 body limit. Successful responses contain the committed routine from the same serialized writer
-that serves the private application socket. Avoid automatic retries on writes after a lost response.
+that serves the private application socket. Rust submits the command to the retained Go
+scheduler. Avoid automatic retries on writes after a lost response.
 
-Manual run and stop still reach the Node Tasks coordinator. Node delivers routine SSE invalidations
-on its next successful revision poll (normally within one second). After an API crash the retained
+Manual run and stop reach the coordinator. The scheduler pushes revision changes over the
+private status socket and the coordinator publishes routine invalidations. After an API crash the retained
 Rust process can still accept definition requests until the next owner reconfigures the listener.
 To roll back just the writes, remove the two routine rules and reload ingress. Both paths use the same committed definitions.
 
-To roll back routing, point all ingress requests back to Node. Then unset `NATIVE_READ_HTTP_PORT`
-in `install.env` and apply `palmagent setup`; startup disables any retained direct listener. No schema migration or data
+To roll back routing, point all ingress requests back to the Go gateway. Then unset `NATIVE_READ_HTTP_PORT`
+in `install.env` and apply `palmagent setup`. Startup disables any retained direct listener. No schema migration or data
 conversion is required. Never expose the private application control socket through the ingress.
 
 ## Compare one change at a time
 
-Keep the same Node process, optimized Rust binary, database, session, machine and ingress settings.
-Change only the selected upstream map between the mediated Node-to-Rust path and the direct Rust
-path. Alternate A/B/B/A/A/B after warmup. Keep fixture writes outside the timed warm-read workload;
-measure an invalidated usage cache separately. Use one and four concurrent requests and record
-503s as failures instead of dropping them from the report.
+Keep the release, database, session, machine and browser fixed. Alternate the default
+gateway and optional Rust upstream after warmup. Use one and four concurrent reads.
+Check response parity, HTTP p50 and p95, successful throughput, 503 counts and the
+combined resources of all participating processes. Keep health on the ordinary
+route as a control. Test usage cache invalidation and reads immediately after a write
+separately from warm reads.
 
-Compare HTTP p50/p95, successful requests per second, and combined Node plus Rust CPU. Keep health
-on Node as a control. Response values and fixture revision must remain stable. Page reads after a
-write should also be checked without first visiting the Node history endpoint, so the experiment
-cannot accidentally depend on Node repairing a projection just before the measurement.
-
-The direct listener emits fixed `http.read.*` handler timings/outcomes and `read.queue.*`
-admission-wait timings/outcomes through the existing consent-gated native collector. The retained
-Node path uses the same five HTTP labels and response-ready boundary; only the direct Rust path
-has the new queue observations. See [measurement definitions](../../TELEMETRY.md#direct-task-read-measurements)
-for outcome meanings, cancellation, load buckets, receiver rollout and sampling limits.
-
-Earlier direct-listener releases have resource observations but no matching HTTP timing samples;
-Node metrics exclude requests routed around it. Do not compare those incomplete historical cohorts
-with the new labels. Production trends remain observational; use the isolated end-to-end benchmark
-for controlled comparisons and do not treat handler time as browser-perceived latency.
-
-For the concurrency follow-up, keep the direct ingress, Node process and database fixed while
-alternating baseline, queue-only and parallel-reader optimized binaries, then reverse that order.
-Warm every variant outside timing and include 1, 4 and 16 concurrent requests. Record binary
-identities, response parity, all 503s, successful throughput and combined CPU separately. Queue-only
-uses one reader per pool; the parallel variant also moves validation and encoding into its workers.
+The direct Rust listener emits fixed `http.read.*` and `read.queue.*` observations.
+A direct Go response bypasses the coordinator timing middleware. Use a client-side
+clock to compare the complete request in either arm. See
+[measurement definitions](../../TELEMETRY.md#direct-task-read-measurements).
+Historical comparisons between Node-mediated and direct Rust responses describe
+their original releases. They do not measure the installed Go gateway.

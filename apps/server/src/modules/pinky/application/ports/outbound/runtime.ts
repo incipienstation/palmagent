@@ -19,6 +19,9 @@ export interface Journal {
   markEnqueued(turn: Turn): void;
   acknowledge(turn: Turn): void;
   /** First decision wins. Terminal decisions are the durable delivery outbox. */
+  // The native journal checks provider output against the admitted event
+  // before writing the decision in the same transaction.
+  commitDecision?(turn: Turn, step: number, decision: Decision, tools: string[], now: number): Decision;
   decide(turn: Turn, step: number, decision: Decision): Decision;
   observe(turn: Turn, step: number, result: string): string;
 }

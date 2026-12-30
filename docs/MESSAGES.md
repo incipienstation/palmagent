@@ -8,8 +8,14 @@ The contract is defined in `packages/shared/src/messages.ts`.
 ## Ownership
 
 On daemon installations the [Go Tasks worker](RUST-MIGRATION.md#tasks-ownership) commits
-queue transitions and Task lifecycle changes under the API coordinator's lease. In the local
-TypeScript implementation, `MessageController` owns the persisted queue, message IDs, settings snapshots,
+queue transitions and Task lifecycle changes under the API coordinator's lease.
+It looks up submission receipts before checking current admission. A matching
+retry reads the current public queue. Reusing the ID with different content
+fails even when the original entry has left the visible queue. The
+[execution journal](SESSION-LIFECYCLE.md) orders provider events and confirms
+command delivery separately.
+
+In the local TypeScript implementation, `MessageController` owns the persisted queue, message IDs, settings snapshots,
 edit holds and logical run IDs. `TaskService` owns admission, native-session
 ownership, execution slots and task lifecycle. The adapters own CLI protocols.
 `RunnerBackend` abstracts execution: package installations use independent execution

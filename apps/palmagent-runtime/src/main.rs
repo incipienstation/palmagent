@@ -13,49 +13,14 @@ use palmagent_runtime::modules::tasks::{
 };
 use palmagent_runtime::{
     composition,
-    modules::routines::{
-        adapters::{
-            inbound::http::{self, Client, Message},
-            outbound::{hosts::Hosts, sqlite::SqliteRepository},
-        },
-        application::{Environment, Service},
+    modules::routines::adapters::{
+        inbound::http::{self, Client, Message},
+        outbound::hosts::Hosts,
     },
     platform,
 };
 use serde_json::json;
 use std::{os::unix::fs::FileTypeExt, path::PathBuf, time::Duration};
-
-struct RuntimeEnvironment {
-    scheduler: std::sync::Arc<platform::scheduler::Scheduler>,
-    db: PathBuf,
-}
-impl Environment for RuntimeEnvironment {
-    fn now(&self) -> i64 {
-        platform::now()
-    }
-    fn id(&self) -> Result<String> {
-        platform::unique_id()
-    }
-    fn next_run(&self, schedule: &str, from: i64) -> std::result::Result<Option<i64>, String> {
-        let reply = self
-            .scheduler
-            .request(json!({"op":"next","schedule":schedule,"from":from}))
-            .map_err(|error| error.to_string())?;
-        if let Some(error) = reply.error {
-            return Err(error);
-        }
-        Ok(reply.next)
-    }
-    fn due(&self, kind: &str, now: i64, startup: bool) -> Result<Vec<String>> {
-        Ok(self
-            .scheduler
-            .request(json!({"op":"due","kind":kind,"from":now,"startup":startup}))?
-            .ids)
-    }
-    fn updating(&self) -> bool {
-        platform::maintenance(&self.db)
-    }
-}
 
 async fn serve(args: &[String]) -> Result<()> {
     let flag = |name: &str| {
@@ -97,6 +62,7 @@ async fn serve(args: &[String]) -> Result<()> {
         &hosts.release,
         &data,
         &db,
+        &_lock,
         move || pending.notify_one(),
     )?);
     tokio::spawn(async move {
@@ -132,15 +98,7 @@ async fn serve(args: &[String]) -> Result<()> {
     let handle = tokio::runtime::Handle::current();
     let owner_sender = sender.clone();
     let owner = std::thread::spawn(move || {
-        let service = (|| -> Result<Service> {
-            Service::new(
-                Box::new(SqliteRepository::open(&db)?.measured(measurements.clone())),
-                Box::new(RuntimeEnvironment {
-                    db,
-                    scheduler: scheduler.clone(),
-                }),
-            )
-        })();
+        let service = composition::RoutineOwner::start(db, scheduler.clone(), measurements.clone());
         match service {
             Ok(service) => {
                 let instance = match platform::unique_id() {
@@ -165,7 +123,6 @@ async fn serve(args: &[String]) -> Result<()> {
                     handle,
                     composition::ObservationContext {
                         instance,
-                        scheduler,
                         completions,
                         measurements,
                     },

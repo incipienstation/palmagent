@@ -1,7 +1,8 @@
-import type { MessageAction, TaskState } from "@palmagent/shared";
+import type { MessageAction, MessageQueue, TaskState } from "@palmagent/shared";
 import type { StoredMessage } from "../../../domain/models.js";
 
 export type QueueOperation =
+  | { kind: "receipt"; id: string; fingerprint: string }
   | { kind: "submit"; message: StoredMessage; expectedRunId?: string | null; canStart: boolean; hasSettings: boolean }
   | { kind: "act"; id: string; action: MessageAction & { attachments?: StoredMessage["attachments"] }; now: number; canStart: boolean }
   | { kind: "claimSend"; id: string; canStart: boolean }
@@ -19,10 +20,11 @@ export type QueueOperation =
 export interface QueueReceipt {
   changed: boolean;
   claimed?: StoredMessage;
+  receipt?: MessageQueue;
   runId: string | null;
 }
 
-export interface TurnTicket { taskId: string; generation: number }
+export type TurnTicket = import("./event-batches.js").TurnTicket;
 export type TurnObservation = { kind: "error"; message?: string } | { kind: "result"; failed: boolean }
   | { kind: "processExit"; success: boolean } | { kind: "reattachFailed" | "output" };
 export type TurnDisposition = "ignore" | "replay" | "publish" | "stopForSessionMismatch";
@@ -30,6 +32,7 @@ export type TurnDisposition = "ignore" | "replay" | "publish" | "stopForSessionM
 export interface RecoveryResult {
   reattached: string[];
   recovered: string[];
+  interruptedRuns?: Record<string, string>;
 }
 
 /** The coordinator holds admission and callbacks until recovery commits. */
@@ -44,10 +47,19 @@ export interface SharedObservation {
   question?: string; approval?: string; runId: string; now: number;
 }
 
-export type TaskAction = "stop" | "cancel" | "archive" | "handoff" | "followup";
-export interface ActionRequest { action: TaskAction; expected?: { id: string | null }; handle: boolean; connected: boolean; now: number }
-export type ActionEffect = "shared" | "resumeCommand" | "checkpoint" | "followup" | "noop" | "pause" | "interrupt" | "dequeue" | "cancel" | "archive";
+export type TaskAction = "write" | "answer" | "approve" | "steer" | "stop" | "cancel" | "archive" | "handoff" | "followup";
+export interface ActionRequest { action: TaskAction; account?: string; permission?: boolean; expected?: { id: string | null }; handle: boolean; connected: boolean; now: number }
+export type ActionEffect = "owned" | "inject" | "shared" | "resumeCommand" | "checkpoint" | "followup" | "noop" | "pause" | "interrupt" | "dequeue" | "cancel" | "archive";
+type Account = import("@palmagent/shared").TaskAccount;
+export interface CreationFacts {
+  accounts: Account[]; defaultAccount?: string; agent: TaskState["agent"]; selected?: string; isolate?: boolean; vcs: string;
+}
+export type InputReceipt = { action: "answer"; requestId: string; now: number }
+  | { action: "approve"; requestId?: string; decision: string; body: string | null; now: number };
 export interface RetainedTurns {
+  planCreation(facts: CreationFacts): { account: Account; isolate: boolean } | null;
+  settleInput(taskId: string, receipt: InputReceipt): TaskState["status"] | null;
+  finishTurn(taskId: string, failed: boolean, now: number, error?: string): TaskState["status"];
   creation(id: string, repo: string, agent: string, prompt: string): boolean | null;
   taskAction(id: string, request: ActionRequest): ActionEffect;
   sharedSnapshot(taskId: string, observation: SharedObservation): Pick<TaskState, "status" | "interrupted"> & { wasActive: boolean } | null;
@@ -55,10 +67,11 @@ export interface RetainedTurns {
   readonly attachments: import("./attachments.js").AttachmentIndex;
   transaction<T>(work: () => T): T;
   create<T>(task: TaskState, prepareFiles?: () => T): T | undefined;
-  recover(live: string[], reattach: (taskId: string) => void, now: number): RecoveryResult;
+  recover(live: string[], reattach: (taskId: string) => void, now: number, legacy?: boolean): RecoveryResult;
   track(taskId: string, runId: string | null, baseline: number): TurnTicket;
   observe(ticket: TurnTicket, event: TurnObservation, expectedSession?: string, observedSession?: string, rawSeq?: number): TurnDisposition;
   end(ticket: TurnTicket, compacting?: boolean, steerRestart?: boolean): import("../../../domain/turn-policy.js").TurnEvidence | null;
-  queue(taskId: string, operation: QueueOperation): QueueReceipt;
+  readyAt(taskId: string, now: number): number | null;
+  queue(taskId: string, operation: QueueOperation, preview?: boolean): QueueReceipt;
   start(taskId: string, runId: string, now: number): void;
 }

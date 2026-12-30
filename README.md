@@ -108,7 +108,8 @@ Codex and Claude Code manage their own installations, versions and scopes.
 | [Persistent shells](docs/terminals.md) | Task and Space shell access |
 | [Skills](docs/SKILLS.md) | Selecting skills for messages |
 | [Host ingress](docs/HOST-INGRESS.md) | HTTPS access, setup, and migration |
-| [Performance measurements](docs/TELEMETRY.md) | Performance sharing and Rust migration comparisons |
+| [Backend ownership](docs/RUST-MIGRATION.md) | Go, TypeScript and Rust responsibilities, recovery and compatibility |
+| [Performance measurements](docs/TELEMETRY.md) | Performance sharing and runtime comparisons |
 | [Web app development](apps/web/README.md) | Frontend development and UI checks |
 
 ## Development

@@ -5,7 +5,7 @@ import { admitExecutions, type ExecutionLauncher } from "./execution-launch.js";
 import { watchExecutions } from "./execution-wake.js";
 import { processIdentity } from "../../../../platform/process/identity.js";
 import type { AgentKind } from "@palmagent/shared";
-import type { ExecutionControlState, Emit, StartArgs } from "../../domain/execution.js";
+import type { ExecutionControlState, Emit, RawEvent, StartArgs } from "../../domain/execution.js";
 import type { ExecutionRunner, RunnerBackend } from "../../application/ports/inbound/execution.js";
 import type { RunHandle } from "../../domain/run-handle.js";
 
@@ -13,18 +13,47 @@ import type { RunHandle } from "../../domain/run-handle.js";
 export class ExecutionBackend implements RunnerBackend {
   readonly independent = true;
   readonly store: ExecutionStore;
-  private dispose: () => void;
+  private dispose = () => { clearTimeout(this.retry); if (this.wake) clearImmediate(this.wake); };
   private handles = new Map<string, ExecutionHandle>();
   private closed = false;
-  constructor(directory: string, private readonly releaseDirectory: string, private readonly node: string,
-    private readonly concurrency: number, private readonly launch?: ExecutionLauncher) {
-    this.store = new ExecutionStore(directory);
-    try { this.store.setCapacity(concurrency); this.store.sweepFiles(); }
-    catch (error) { this.store.close(); throw error; }
-    this.dispose = watchExecutions(directory, () => this.reconcile());
+  private retry?: NodeJS.Timeout;
+  private retryAt = 0;
+  private wake?: NodeJS.Immediate;
+  private schedule() {
+    if (!this.closed) this.wake ??= setImmediate(() => { this.wake = undefined; this.reconcile(); });
   }
-  saveControl(taskId: string, state: ExecutionControlState) { this.store.saveControl(taskId, state); }
-  loadControl(taskId: string) { return this.store.loadControl(taskId) as ExecutionControlState | undefined; }
+  // Retry only while work is outstanding. A pending launch may have
+  // succeeded without an acknowledgement, so never reset its identity.
+  private retryPending(delay = 1000) {
+    const at = performance.now() + delay;
+    if (!this.store.native || this.closed || this.retry && this.retryAt <= at) return;
+    clearTimeout(this.retry);
+    this.retryAt = at;
+    this.retry = setTimeout(() => { this.retry = undefined; this.reconcile(); }, delay);
+    this.retry.unref();
+  }
+  constructor(directory: string, private readonly releaseDirectory: string, private readonly node: string,
+    private readonly concurrency: number, private readonly launch?: ExecutionLauncher,
+    openJournal?: (directory: string, wake: () => void) => { request(body: object): unknown },
+    private readonly onJournalFailure?: () => void) {
+    this.store = new ExecutionStore(directory);
+    try {
+      if (openJournal) this.store.connect(() => openJournal(directory, () => this.schedule()));
+      this.store.setCapacity(concurrency);
+      this.store.sweepFiles();
+      if (!openJournal) this.dispose = watchExecutions(directory, () => this.reconcile());
+    }
+    catch (error) { this.store.close(); throw error; }
+  }
+  saveControl(taskId: string, state: ExecutionControlState) {
+    this.store.saveControl(taskId, state);
+    if (this.store.controlsPending) this.retryPending();
+  }
+  loadControl(taskId: string) {
+    const state = this.store.loadControl(taskId) as ExecutionControlState | undefined;
+    if (this.store.controlsPending) this.retryPending();
+    return state;
+  }
   agentRunner(agent: AgentKind): ExecutionRunner {
     return { agent, start: (args, emit) => this.open(agent, args, emit) };
   }
@@ -39,7 +68,7 @@ export class ExecutionBackend implements RunnerBackend {
     if (record.taskId !== args.taskId || record.args.agent !== agent || (args.executionId && record.id !== args.executionId)) {
       throw new Error("The retained execution does not match this turn; refusing to attach");
     }
-    const handle = new ExecutionHandle(this.store, record, emit);
+    const handle = new ExecutionHandle(this.store, record, emit, () => this.schedule());
     this.handles.set(args.taskId, handle);
     // Once reserved, only reconciliation may retry admission. A transient
     // lock must not report a failed start for work that will still launch.
@@ -50,17 +79,42 @@ export class ExecutionBackend implements RunnerBackend {
   }
   private reconcile() {
     if (this.closed) return;
+    let needsRetry = false;
     try { this.store.flushControls(); }
-    catch { console.error(JSON.stringify({ event: "execution_control_flush_failed" })); }
+    catch {
+      console.error(JSON.stringify({ event: "execution_control_flush_failed" }));
+      needsRetry = true;
+    }
     for (const handle of this.handles.values()) {
       try { handle.reconcile(); }
-      catch { /* Store/identity uncertainty is connectivity loss, never proof of exit. */ }
+      catch (error) {
+        // Never consume across a gap or mistake an unreadable journal for
+        // an exit. Leave durable work for the replacement coordinator.
+        const code = (error as NodeJS.ErrnoException)?.code;
+        if (code === "JOURNAL_READ_FAILED" || error instanceof SyntaxError) {
+          console.error(JSON.stringify({ event: "execution_journal_read_failed" }));
+          if (!this.onJournalFailure) throw error;
+          this.onJournalFailure();
+          return;
+        }
+        if (code !== "SQLITE_BUSY") console.error(JSON.stringify({ event: "execution_delivery_failed" }));
+        needsRetry = true;
+      }
     }
-    this.admit();
+    const launchDelay = this.admit();
+    if (needsRetry || this.store.controlsPending) this.retryPending();
+    else if (launchDelay) this.retryPending(launchDelay);
+    else {
+      clearTimeout(this.retry);
+      this.retry = undefined;
+    }
   }
   private admit() {
-    try { admitExecutions(this.store, this.concurrency, this.launch); }
-    catch { /* A temporarily unavailable store must not crash the view. */ }
+    try { return admitExecutions(this.store, this.concurrency, this.launch) ? 5000 : undefined; }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== "SQLITE_BUSY") console.error(JSON.stringify({ event: "execution_admission_failed" }));
+      return 1000;
+    }
   }
   async listLive(): Promise<string[]> {
     return this.store.taskIds();
@@ -84,13 +138,41 @@ class ExecutionHandle implements RunHandle {
   private readonly id: string;
   private readonly agent: AgentKind;
   private readonly supportsSkills: boolean;
-  constructor(private readonly store: ExecutionStore, record: ExecutionRecord, private readonly emit: Emit) {
+  constructor(private readonly store: ExecutionStore, record: ExecutionRecord, private readonly emit: Emit, private readonly wake: () => void) {
     this.id = record.id;
     this.agent = record.args.agent;
     this.supportsSkills = record.skills !== undefined;
   }
   reconcile() {
     if (this.ended) return;
+    if (this.store.native) {
+      const page = this.store.page(this.id, this.cursor, [...this.waiters.keys()]);
+      const events: RawEvent[] = page.rows.map(row => JSON.parse(row.body));
+      for (let i = 0; i < events.length;) {
+        const event = events[i], seq = page.rows[i].seq;
+        if (this.emit.text && event.kind === "assistant_text") {
+          const run = [event];
+          for (i++; i < events.length; i++) {
+            const next = events[i];
+            if (next.kind !== "assistant_text" || next.sessionId !== event.sessionId) break;
+            run.push(next);
+          }
+          this.emit.text(run, seq);
+        } else {
+          this.emit(event, seq);
+          i++;
+        }
+        this.cursor = page.rows[i - 1].seq;
+      }
+      if (this.cursor < page.lastSeq) { this.wake(); return; }
+      for (const [id, result] of Object.entries(page.receipts)) {
+        const waiter = this.waiters.get(id);
+        if (!waiter || result === "accepted") continue;
+        clearTimeout(waiter.timer); this.waiters.delete(id); waiter.resolve(result);
+      }
+      if (page.state === "finished" || page.state === "lost") { this.ended = true; this.complete(); }
+      return;
+    }
     let current = this.store.progress(this.id);
     if (current.state === "running" && current.pid && current.identity && processIdentity(current.pid) !== current.identity) {
       this.store.append(current.id, { taskId: current.taskId, kind: "status", payload: { subtype: "process_exit", code: -1 } });
@@ -133,8 +215,9 @@ class ExecutionHandle implements RunHandle {
   steer = (text: string, images?: StartArgs["images"]) => this.agent === "claude" && this.command({ kind: "steer", text, images }) !== "rejected";
   interrupt = () => this.agent !== "codex" && this.command({ kind: "interrupt" }) !== "rejected";
   approve = (decision: string, scope?: string, requestId?: string) => this.command({ kind: "approve", decision, scope, requestId }) !== "rejected";
-  confirmApproval = async (decision: "approve" | "deny", requestId: string) =>
-    await this.deliveredCommand({ kind: "approve", decision, requestId }, randomUUID()) === "delivered";
+  confirmApproval = async (decision: "approve" | "deny", requestId: string, scope?: string) =>
+    await this.deliveredCommand({ kind: "approve", decision, requestId, scope,
+      recordReceipt: this.store.native ? true : undefined }, randomUUID()) === "delivered";
   answer: RunHandle["answer"] = async (answer) =>
     await this.deliveredCommand({ kind: "answer", answer }, `answer:${answer.requestId}:${randomUUID()}`) === "delivered";
   cancel = () => {

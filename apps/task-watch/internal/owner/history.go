@@ -9,13 +9,45 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+
+	"palmagent/task-watch/internal/schedule"
 )
 
 // Read a single committed projection. The renderer controls the exact wire
-// representation (including JS string escapes), so never reparse display items.
+// representation. Check envelope fields but forward original display JSON.
 const maxCursor int64 = 9007199254740991
 const pageBytes = 256 * 1024
 const pageItems = 30
+
+func safeCursor(n int64) bool { return n >= 0 && n <= maxCursor }
+
+// Mirror the public transcript schema before bypassing the feature listener.
+// Leave provider-owned nested values opaque, including escaped JS code units.
+func checkItem(s string, seq, revision int64) {
+	var item struct {
+		Type                  string
+		Key, EndSeq, Revision *int64
+	}
+	check(json.Unmarshal([]byte(s), &item))
+	require(oneOf(item.Type, "message", "activity", "failure") &&
+		item.Key != nil && *item.Key == seq && item.Revision != nil && *item.Revision == revision &&
+		item.EndSeq != nil && safeCursor(*item.EndSeq), "Invalid projection item")
+}
+
+func stepKey(fields map[string]json.RawMessage) int64 {
+	var step struct {
+		Key         *int64
+		Title       *string
+		State, Kind string
+		Description *string
+	}
+	check(json.Unmarshal([]byte(encode(fields)), &step))
+	require(step.Key != nil && safeCursor(*step.Key) && step.Title != nil &&
+		oneOf(step.Kind, "tool", "reasoning", "progress", "event") &&
+		oneOf(step.State, "running", "completed", "error", "interrupted", "unknown") &&
+		(fields["description"] == nil || step.Description != nil), "Invalid activity step")
+	return *step.Key
+}
 
 func param(q url.Values, key string, fallback int64) int64 {
 	if !q.Has(key) {
@@ -34,7 +66,7 @@ func readTasks(db *sql.DB, mux *http.ServeMux) {
 				http.Error(w, "missing task", 400)
 				return
 			}
-			result, err := snapshot(r.Context(), db, path, q)
+			result, err := readSnapshot(r.Context(), db, path, q, nil)
 			if err != nil {
 				http.Error(w, "{}", 503)
 				return
@@ -49,7 +81,7 @@ func readTasks(db *sql.DB, mux *http.ServeMux) {
 		})
 	}
 }
-func snapshot(ctx context.Context, db *sql.DB, path string, q url.Values) (body []byte, err error) {
+func readSnapshot(ctx context.Context, db *sql.DB, path string, q url.Values, admit func(*Owner) bool) (body []byte, err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
 			if e, ok := failure.(commandError); ok {
@@ -67,9 +99,21 @@ func snapshot(ctx context.Context, db *sql.DB, path string, q url.Values) (body 
 	o := Owner{conn: conn, ctx: ctx}
 	o.begin(true)
 	defer func() { conn.ExecContext(context.Background(), "ROLLBACK") }()
+	if admit != nil && !admit(&o) {
+		return nil, nil
+	}
 	id := q.Get("taskId")
 	var result object
 	switch path {
+	case "tasks":
+		result = object{"tasks": o.projectTasks("", q.Get("status"))}
+	case "task":
+		if tasks := o.projectTasks(id, ""); len(tasks) == 1 {
+			result = object{"task": tasks[0]}
+		}
+	case "routines", "routine", "runs":
+		result, err = schedule.Read(ctx, conn, path, q.Get("routineId"))
+		check(err)
 	case "usage":
 		result = object{"usage": o.usage()}
 	case "activity-details":
@@ -78,6 +122,8 @@ func snapshot(ctx context.Context, db *sql.DB, path string, q url.Values) (body 
 		entries := []object{}
 		for _, v := range o.rows(`SELECT e.seq,e.kind,e.payload_json,e.ts,t.agent,t.session_id
    FROM events e JOIN tasks t ON t.id=e.task_id WHERE e.task_id=? AND e.seq BETWEEN ? AND ? AND e.kind IN ('tool_call','tool_result') ORDER BY e.seq`, id, from, end) {
+			checkAgent(v["agent"])
+			require(safeCursor(num(v["seq"])), "Invalid activity cursor")
 			event := object{"kind": v["kind"], "taskId": id, "agent": v["agent"], "ts": v["ts"], "payload": json.RawMessage(str(v["payload_json"]))}
 			optional(event, "sessionId", v["session_id"])
 			entries = append(entries, object{"seq": v["seq"], "event": event})
@@ -107,6 +153,7 @@ func (o *Owner) steps(id string, q url.Values) object {
 	if row == nil {
 		return nil
 	}
+	require(safeCursor(num(row["revision"])), "Invalid steps cursor")
 	var body struct {
 		Type       string
 		Operations []map[string]json.RawMessage
@@ -120,8 +167,7 @@ func (o *Owner) steps(id string, q url.Values) object {
 	after := param(q, "after", 0)
 	if body.Type == "activity" {
 		for _, v := range body.Operations {
-			var key int64
-			check(json.Unmarshal(v["key"], &key))
+			key := stepKey(v)
 			if key > after {
 				delete(v, "members")
 				entries = append(entries, step{key, v})
@@ -145,6 +191,7 @@ func (o *Owner) transcript(id string, q url.Values, changes bool) object {
 		head = object{"cursor": 0, "activity": "working"}
 	}
 	cursor := num(head["cursor"])
+	require(safeCursor(cursor) && oneOf(head["activity"], "idle", "working", "output", "blocked", "ended"), "Invalid projection head")
 	after := param(q, "after", 0)
 	end := max(after, min(cursor, param(q, "through", cursor)))
 	var rows []object
@@ -152,7 +199,7 @@ func (o *Owner) transcript(id string, q url.Values, changes bool) object {
 		rows = o.rows(`SELECT seq,revision,wire_json FROM conversation_rows WHERE task_id=? AND revision>=? AND revision<=?
    AND (revision>? OR seq>?) ORDER BY revision,seq LIMIT ?`, id, after, end, after, param(q, "afterKey", maxCursor), pageItems+1)
 	} else {
-		rows = o.rows("SELECT seq,wire_json FROM conversation_rows WHERE task_id=? AND seq<? AND wire_json IS NOT NULL ORDER BY seq DESC LIMIT ?", id, param(q, "before", maxCursor), pageItems+1)
+		rows = o.rows("SELECT seq,revision,wire_json FROM conversation_rows WHERE task_id=? AND seq<? AND wire_json IS NOT NULL ORDER BY seq DESC LIMIT ?", id, param(q, "before", maxCursor), pageItems+1)
 	}
 	items := []json.RawMessage{}
 	budget := pageBytes - 1024
@@ -166,6 +213,11 @@ func (o *Owner) transcript(id string, q url.Values, changes bool) object {
 		}
 		if len(items) == pageItems || len(item) > budget {
 			break
+		}
+		seq, revision := num(row["seq"]), num(row["revision"])
+		require(safeCursor(seq) && safeCursor(revision), "Invalid projection cursor")
+		if row["wire_json"] != nil {
+			checkItem(str(row["wire_json"]), seq, revision)
 		}
 		items = append(items, json.RawMessage(item))
 		budget -= len(item)

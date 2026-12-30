@@ -1,4 +1,4 @@
-//! Public read admission uses the same committed sessions as the Node login owner.
+//! Public read admission checks the same committed sessions as the gateway.
 use crate::modules::auth::api::SessionReader;
 use crate::platform::{
     now,

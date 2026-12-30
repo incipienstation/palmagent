@@ -5,6 +5,10 @@ import { toUSVString } from "node:util";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+function encodeCommand(body: object) {
+  return JSON.stringify(body, (_key, value) => typeof value === "string" ? toUSVString(value) : value) + "\n";
+}
+
 /** Blocking owner calls preserve transaction ordering in the API.
  * Both pipes are unlinked before startup completes. EOF releases the child lease on API exit. */
 export class NativeCommandChannel {
@@ -17,8 +21,9 @@ export class NativeCommandChannel {
   private readonly signal = new Int32Array(new SharedArrayBuffer(4));
   private readonly worker: Worker;
   private readonly port: MessagePort;
+  private pending?: { timer: NodeJS.Timeout; resolve: (value: unknown) => void; reject: (error: Error) => void };
 
-  constructor(binary: string, args: string[], lease: number, private readonly onFailure?: () => void) {
+  constructor(binary: string, args: string[], inherited: number | (() => void) | undefined, private readonly onFailure?: () => void, notify?: () => void) {
     const directory = mkdtempSync(join(tmpdir(), "palmagent-ipc-"));
     const opened = new Set<number>();
     let spawned: ChildProcess | undefined;
@@ -38,7 +43,21 @@ export class NativeCommandChannel {
       const childOutput = open(reply, constants.O_WRONLY);
       this.input = open(request, constants.O_WRONLY);
       this.output = open(reply, constants.O_RDONLY);
-      this.child = spawned = spawn(binary, args, { stdio: [childInput, childOutput, "inherit", lease], env: {} });
+      this.child = spawned = spawn(binary, args, {
+        stdio: [childInput, childOutput, "inherit", typeof inherited === "function" ? "pipe" : inherited ?? "ignore", notify ? "pipe" : "ignore"], env: {},
+      });
+      if (notify) {
+        const wake = this.child.stdio[4]!;
+        wake.on("data", () => { if (!this.closed) notify(); });
+        wake.on("end", () => this.fail());
+        wake.on("error", () => this.fail());
+      }
+      if (typeof inherited === "function") {
+        const wake = this.child.stdio[3]!;
+        wake.on("data", () => { if (!this.closed) inherited(); });
+        wake.on("end", () => this.fail());
+        wake.on("error", () => this.fail());
+      }
       this.exited = new Promise(resolve => this.child.once("close", () => resolve()));
       this.child.once("close", () => this.fail());
       this.child.on("error", () => this.fail());
@@ -48,6 +67,15 @@ export class NativeCommandChannel {
       this.port = port1;
       this.worker = new Worker(fifoWorker, { eval: true, execArgv: [], transferList: [port2],
         workerData: { port: port2, signal: this.signal, input: this.input, output: this.output } });
+      this.worker.on("message", reply => {
+        const pending = this.pending;
+        if (!pending || typeof reply !== "string") return this.fail();
+        try {
+          pending.resolve(JSON.parse(reply));
+          clearTimeout(pending.timer);
+          this.pending = undefined;
+        } catch { this.fail(); }
+      });
       this.worker.on("error", () => this.fail());
       this.worker.on("exit", () => this.fail());
       opened.delete(this.input);
@@ -61,20 +89,40 @@ export class NativeCommandChannel {
     }
   }
 
+  // An execution host can keep consuming provider callbacks while its
+  // previous batch commits. All requests enter the same FIFO. A separate
+  // reply port lets a synchronous control call wait without stealing the
+  // async result or blocking the worker that delivers it.
+  async requestAsync(body: object): Promise<unknown> {
+    if (this.closed) throw new Error("Native owner channel is closed");
+    if (this.pending) throw new Error("Unsettled native command");
+    const line = encodeCommand(body);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => this.fail(), 30_000);
+      this.pending = { resolve, reject, timer };
+      try { this.port.postMessage({ line }); }
+      catch { this.fail(); }
+    });
+  }
+
   request(body: object): unknown {
-    if (this.closed) throw new Error("Native Task owner channel is closed");
-    if (this.busy) throw new Error("Unexpected nested Task command");
+    if (this.closed) throw new Error("Native owner channel is closed");
+    if (this.busy) throw new Error("Unexpected nested native command");
     this.busy = true;
     try {
       const deadline = performance.now() + 30_000;
-      const line = JSON.stringify(body, (_key, value) => typeof value === "string" ? toUSVString(value) : value) + "\n";
+      const line = encodeCommand(body);
       Atomics.store(this.signal, 0, 0);
       this.port.postMessage(line);
-      if (Atomics.wait(this.signal, 0, 0, deadline - performance.now()) === "timed-out") {
-        throw new Error("Native Task owner timed out before its receipt");
+      // A previous notify can race the next request after the worker's
+      // store. Only the current receipt flag makes the message readable.
+      while (Atomics.load(this.signal, 0) === 0) {
+        if (Atomics.wait(this.signal, 0, 0, deadline - performance.now()) === "timed-out") {
+          throw new Error("Native owner timed out before its receipt");
+        }
       }
       const reply = receiveMessageOnPort(this.port)?.message;
-      if (typeof reply !== "string") throw new Error("Native Task owner closed before its receipt");
+      if (typeof reply !== "string") throw new Error("Native owner closed before its receipt");
       return JSON.parse(reply);
     } catch (error) {
       this.fail();
@@ -92,6 +140,11 @@ export class NativeCommandChannel {
   close(): Promise<void> {
     if (this.closed) return this.exited;
     this.closed = true;
+    if (this.pending) {
+      clearTimeout(this.pending.timer);
+      this.pending.reject(new Error("Native owner closed before its receipt"));
+      this.pending = undefined;
+    }
     this.port.close();
     void this.worker.terminate();
     closeSync(this.input);
@@ -103,9 +156,9 @@ export class NativeCommandChannel {
 }
 
 // Embedded with the server bundle so package consumers need no separate script.
-// The peer has exactly one request outstanding.
+// The worker exchanges one complete frame at a time.
 const fifoWorker = `
-const { workerData: { port, signal, input, output } } = require("node:worker_threads");
+const { parentPort, workerData: { port, signal, input, output } } = require("node:worker_threads");
 const { readSync, writeSync } = require("node:fs");
 function transfer(bytes, writing) {
   for (let offset = 0; offset < bytes.length;) {
@@ -115,19 +168,23 @@ function transfer(bytes, writing) {
     offset += n;
   }
 }
-port.on("message", line => {
+port.on("message", request => {
+  const sync = typeof request === "string";
+  const replies = sync ? port : parentPort;
   try {
-    transfer(Buffer.from(line), true);
+    transfer(Buffer.from(sync ? request : request.line), true);
     const header = Buffer.allocUnsafe(4);
     transfer(header, false);
     const body = Buffer.allocUnsafe(header.readUInt32BE());
     transfer(body, false);
-    port.postMessage(body.toString("utf8"));
+    replies.postMessage(body.toString("utf8"));
   } catch {
-    port.postMessage(null);
+    replies.postMessage(null);
   } finally {
-    Atomics.store(signal, 0, 1);
-    Atomics.notify(signal, 0);
+    if (sync) {
+      Atomics.store(signal, 0, 1);
+      Atomics.notify(signal, 0);
+    }
   }
 });
 `;

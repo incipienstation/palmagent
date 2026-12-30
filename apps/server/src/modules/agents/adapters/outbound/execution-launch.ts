@@ -27,7 +27,7 @@ export function prepareLaunch(store: ExecutionStore, record: ExecutionRecord): v
 }
 const attempted = new Map<string, { directory: string; at: number }>();
 const launching = new Set<string>();
-export function admitExecutions(store: ExecutionStore, limit: number, launch: ExecutionLauncher = launchExecution): void {
+export function admitExecutions(store: ExecutionStore, limit: number, launch: ExecutionLauncher = launchExecution): boolean {
   store.admitQueued(limit);
   const pendingLaunches = store.pendingLaunches();
   const pendingIds = new Set(pendingLaunches.map(record => record.id));
@@ -50,4 +50,5 @@ export function admitExecutions(store: ExecutionStore, limit: number, launch: Ex
     }
     catch { /* Keep the reservation for operator reconciliation, not a duplicate launch. */ }
   }
+  return pendingLaunches.length > 0;
 }

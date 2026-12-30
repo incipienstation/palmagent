@@ -9,7 +9,7 @@ export interface StartArgs {
   ephemeral?: boolean; // One Codex turn, with conversation context supplied by the caller.
   operation?: "compact";
   cwd: string; // the task's worktree path — stable for the task's whole life
-  pinkyTool?: { directory: string; runId: string; journalDirectory?: string; brain?: import("@palmagent/shared/executions").PinkyBrainInput };
+  pinkyTool?: { directory: string; runId: string; journalDirectory?: string; journalBinary?: string; brain?: import("@palmagent/shared/executions").PinkyBrainInput };
   additionalDirectories?: string[];
   prompt: string;
   skills?: import("@palmagent/shared").SkillSelection[];
@@ -43,6 +43,11 @@ export interface StartArgs {
 // reattach (drop events whose rawSeq <= the task's persisted high-water-mark).
 export type RawEvent = { [K in AgentEvent["kind"]]: Omit<AgentEvent<K>, "agent" | "ts"> }[AgentEvent["kind"]];
 
-export type Emit = (e: RawEvent, rawSeq?: number) => void;
+export interface Emit {
+  (event: RawEvent, rawSeq?: number): void;
+  // A retained consumer may commit a contiguous run as one unit. No
+  // callback or receipt can interleave the entries of that run.
+  text?(events: Extract<RawEvent, { kind: "assistant_text" }>[], first: number): void;
+}
 
 export interface ExecutionControlState { stopping: boolean; steerRestart: boolean; pendingSteer: Array<{ text: string; images: InputAttachment[] }> }

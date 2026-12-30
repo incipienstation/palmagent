@@ -37,9 +37,11 @@ Startup skips missed deadlines and preserves pending dispatch identities.
 
 Check local calendar behavior and pending receipts when changing scheduling
 policy. Restore the matching application and scheduler together on rollback.
+The proposed [0028](0028-go-routine-policy.md) would also move admission
+and receipt writes into the retained scheduler.
 
 ## References
 
 - Implementation PRs: [#1170](https://github.com/incipienstation/palmagent/pull/1170)
-- Tests: [Calendar parity](../../apps/task-watch/internal/schedule/calendar_test.go), [Suspended web and restart](../../apps/server/tests/integration/native-script-runtime.test.ts), [Admission rollback](../../apps/palmagent-runtime/tests/routines.rs)
+- Tests: [Calendar parity](../../apps/task-watch/internal/schedule/calendar_test.go), [Suspended web and restart](../../apps/server/tests/integration/native-script-runtime.test.ts), [Original admission rollback](https://github.com/incipienstation/palmagent/blob/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b/apps/palmagent-runtime/tests/routines.rs), [Current admissions](../../apps/task-watch/internal/schedule/service_test.go)
 - Discussion and other evidence: [Agent routines](../RUST-MIGRATION.md#agent-routines)
