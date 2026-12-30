@@ -1,9 +1,10 @@
 # 0029. Retain linked file exports with the reply
 
 - Date: 2026-12-30
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should a recorded assistant link authorize retaining that specific file from the export directory?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1194](https://github.com/incipienstation/palmagent/pull/1194) on [2026-12-30](https://github.com/incipienstation/palmagent/commit/6818026bba82107896736c9c6f1dd6d276b50612)
+- Implementation review: [The Task service matches the stored reply link before inspecting or downloading a copy keyed by message or worker run and path](https://github.com/incipienstation/palmagent/blob/6818026bba82107896736c9c6f1dd6d276b50612/apps/server/src/modules/tasks/application/use-cases/task-service.ts#L122-L150)
 
 ## Question and constraints
 
