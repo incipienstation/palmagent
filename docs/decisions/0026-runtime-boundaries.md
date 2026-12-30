@@ -1,9 +1,10 @@
 # 0026. Match runtime transports to ownership and recovery
 
 - Date: 2026-12-30
-- Status: Proposed
-- Implementation: Planned
-- Review question: Can every owner recover in order from durable state if its last reply or notification is lost?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1189](https://github.com/incipienstation/palmagent/pull/1189) on [2026-12-30](https://github.com/incipienstation/palmagent/commit/8e4505f5ad1b1d950d29739c83ddc1f2b794b8af)
+- Implementation review: [Journal replay rejects gaps and exposes settled command receipts only with the page reaching the same snapshot head](https://github.com/incipienstation/palmagent/blob/8e4505f5ad1b1d950d29739c83ddc1f2b794b8af/apps/task-watch/internal/execution/follow.go#L156-L203)
 
 ## Question and constraints
 

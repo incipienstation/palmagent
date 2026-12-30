@@ -1,15 +1,17 @@
 # 0028. Commit routine policy in the retained Go scheduler
 
 - Date: 2026-12-30
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should the scheduler hold the application lease across routine mutations and return only admitted work to the host?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1189](https://github.com/incipienstation/palmagent/pull/1189) on [2026-12-30](https://github.com/incipienstation/palmagent/commit/8e4505f5ad1b1d950d29739c83ddc1f2b794b8af)
+- Implementation review: [The scheduler saves cadence and run history with the immutable Task dispatch in a single transaction before returning its ID](https://github.com/incipienstation/palmagent/blob/8e4505f5ad1b1d950d29739c83ddc1f2b794b8af/apps/task-watch/internal/schedule/storage.go#L211-L241)
+- Supersedes: [0023](0023-go-routine-scheduler.md)
 
 ## Question and constraints
 
-[0023](0023-go-routine-scheduler.md) splits calendar and deadline decisions
+[0023](0023-go-routine-scheduler.md) separated calendar and deadline decisions
 from the owner of definitions, capacity and history. A change to admission
-can require rebuilding both sides. Scripts must still run with a suspended
+could require rebuilding both sides. Scripts must still run with a suspended
 web process. A restart or lost reply cannot justify a second launch.
 
 ## Decision
@@ -50,7 +52,7 @@ failure can retain a busy slot even after completion until the next retry.
 
 ## Follow-up
 
-This proposal would replace [0023](0023-go-routine-scheduler.md) while
+This decision replaces [0023](0023-go-routine-scheduler.md) while
 retaining its independent lifetime and calendar behavior. Restore the
 application and scheduler as a pair. Verify pending identities and older
 retained hosts when changing either protocol.

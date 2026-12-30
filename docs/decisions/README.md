@@ -28,14 +28,14 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0018. Stream committed project Task events over a private socket](0018-task-event-stream.md) | Superseded | 2026-12-24 |
 | [0019. Serve project Task history cursors through an optional Go API](0019-go-history-stream.md) | Superseded | 2026-12-24 |
 | [0020. Publish project Task history from the Go writer](0020-go-task-owner.md) | Superseded | 2026-12-24 |
-| [0021. Serve live Task history from the Go gateway](0021-go-task-gateway.md) | Accepted | 2026-12-24 |
+| [0021. Serve live Task history from the Go gateway](0021-go-task-gateway.md) | Superseded | 2026-12-24 |
 | [0022. Wake the Go diagnostic reader on file changes](0022-go-diagnostic-reader.md) | Accepted | 2026-12-24 |
-| [0023. Schedule routines in a retained Go process](0023-go-routine-scheduler.md) | Accepted | 2026-12-24 |
+| [0023. Schedule routines in a retained Go process](0023-go-routine-scheduler.md) | Superseded | 2026-12-24 |
 | [0024. Open recorded sandbox HTML links in the isolated viewer](0024-sandbox-html-links.md) | Proposed | 2026-12-30 |
-| [0025. Put installed product policy in Go](0025-backend-ownership.md) | Proposed | 2026-12-30 |
-| [0026. Match runtime transports to ownership and recovery](0026-runtime-boundaries.md) | Proposed | 2026-12-30 |
-| [0027. Authorize committed reads in the Go gateway](0027-go-snapshot-reads.md) | Proposed | 2026-12-30 |
-| [0028. Commit routine policy in the retained Go scheduler](0028-go-routine-policy.md) | Proposed | 2026-12-30 |
+| [0025. Put installed product policy in Go](0025-backend-ownership.md) | Accepted | 2026-12-30 |
+| [0026. Match runtime transports to ownership and recovery](0026-runtime-boundaries.md) | Accepted | 2026-12-30 |
+| [0027. Authorize committed reads in the Go gateway](0027-go-snapshot-reads.md) | Accepted | 2026-12-30 |
+| [0028. Commit routine policy in the retained Go scheduler](0028-go-routine-policy.md) | Accepted | 2026-12-30 |
 
 ## Recording a choice
 

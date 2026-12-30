@@ -1,10 +1,11 @@
 # 0023. Schedule routines in a retained Go process
 
 - Date: 2026-12-24
-- Status: Accepted
+- Status: Superseded
 - Implementation: Implemented
 - Adopted via: [#1170](https://github.com/incipienstation/palmagent/pull/1170) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b)
 - Implementation review: [The scheduler arms script and agent deadlines from enabled schedules and publishes agent readiness when due.](https://github.com/incipienstation/palmagent/blob/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b/apps/task-watch/internal/schedule/scheduler.go#L191-L244)
+- Superseded by: [0028](0028-go-routine-policy.md)
 
 ## Question and constraints
 
@@ -37,7 +38,7 @@ Startup skips missed deadlines and preserves pending dispatch identities.
 
 Check local calendar behavior and pending receipts when changing scheduling
 policy. Restore the matching application and scheduler together on rollback.
-The proposed [0028](0028-go-routine-policy.md) would also move admission
+[0028](0028-go-routine-policy.md) also moves admission
 and receipt writes into the retained scheduler.
 
 ## References

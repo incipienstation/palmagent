@@ -1,11 +1,12 @@
 # 0021. Serve live Task history from the Go gateway
 
 - Date: 2026-12-24
-- Status: Accepted
+- Status: Superseded
 - Implementation: Implemented
 - Adopted via: [#1170](https://github.com/incipienstation/palmagent/pull/1170) on [2026-12-24](https://github.com/incipienstation/palmagent/commit/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b)
 - Implementation review: [The gateway subscribes before reading the committed head and sends updates only after the initial snapshot.](https://github.com/incipienstation/palmagent/blob/1afb6fa6a8721e3d2e07ee8a540b7aa85d2aa41b/apps/task-watch/internal/owner/gateway.go#L257-L301)
 - Supersedes: [0020](0020-go-task-owner.md)
+- Superseded by: [0027](0027-go-snapshot-reads.md)
 
 ## Question and constraints
 
@@ -50,8 +51,8 @@ the fixed delay before sending an available cursor. Only a blocked writer
 needs to merge pending heads. [#1175](https://github.com/incipienstation/palmagent/pull/1175)
 bounds live reads in the browser. It accepts the latest committed head
 on the first page and pins subsequent pages to that boundary. The client
-resumes at the last applied sequence. The proposed [0027](0027-go-snapshot-reads.md)
-reconsiders initial authentication for a narrow set of GET routes.
+resumes at the last applied sequence. [0027](0027-go-snapshot-reads.md)
+retains these guarantees and moves selected authenticated reads to the gateway.
 
 ## References
 

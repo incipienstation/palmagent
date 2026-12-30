@@ -1,9 +1,10 @@
 # 0025. Put installed product policy in Go
 
 - Date: 2026-12-30
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should new installed product decisions live with their Go transaction owner while providers and host supervision retain their current adapters?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1189](https://github.com/incipienstation/palmagent/pull/1189) on [2026-12-30](https://github.com/incipienstation/palmagent/commit/8e4505f5ad1b1d950d29739c83ddc1f2b794b8af)
+- Implementation review: [The Go Task owner checks the current request identity before clearing an answer or approval and recording the resulting status](https://github.com/incipienstation/palmagent/blob/8e4505f5ad1b1d950d29739c83ddc1f2b794b8af/apps/task-watch/internal/owner/admission.go#L61-L91)
 
 ## Question and constraints
 
@@ -49,9 +50,12 @@ the selected owner can validate the relevant state and commit it together.
 
 ## Consequences
 
-Go adds processes, toolchain maintenance, IPC and resident memory. A shorter
-edit cycle and a smaller combined package are separate hypotheses. Measure
-both, including idle and burst behavior. Retained adapters require parity tests.
+Go adds processes, toolchain maintenance, IPC and resident memory. The
+[matched build and stream trials](../performance/backend-stream.md) found
+a shorter Routine edit cycle and faster burst delivery. The two native
+executables grew in aggregate. Idle memory increased, and the earlier Node
+and Rust path used less CPU at 50 events per second. Measure each workload
+separately when moving another feature. Retained adapters require parity tests.
 Revisit the split if a transition needs cross-process locking, the number of
 long-lived peers dominates resource use, or a supported host loses required
 kernel capabilities.
