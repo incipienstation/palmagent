@@ -545,7 +545,7 @@ Codex uses `generated_images/<thread-id>/` under its provider home. Claude Code 
 `<session-id>/tool-results/` beside its project transcript. Self-contained HTML previews
 read the original file when opened. Both kinds of preview require sign-in.
 
-Select a Markdown link such as `[Compare](sandbox:/mnt/data/report.html)` to open
+Select a Markdown link to `sandbox:/mnt/data/report.html` to open
 a self-contained HTML export in the isolated viewer. On Linux, a file under
 `/mnt/data/` must match the exact sandbox link in the saved assistant reply.
 It must be a regular `.html` or `.htm` file owned by the application user, up to
