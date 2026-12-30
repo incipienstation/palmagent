@@ -40,6 +40,6 @@ Ordinary source links, downloads and inline marker permissions keep their curren
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1188](https://github.com/incipienstation/palmagent/pull/1188).
 - Tests: [Recorded link and file checks](../../apps/server/tests/integration/shared-session.test.ts), [Viewer activation and interaction](../../apps/web/tests/e2e/image-rendering.spec.ts).
 - Discussion and other evidence: [Conversation previews](../USER-GUIDE.md#conversation-previews).
