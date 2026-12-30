@@ -45,5 +45,6 @@ Revisit export isolation before supporting mutually untrusted producers on one h
 
 ## References
 
+- Implementation PRs: [#1194](https://github.com/incipienstation/palmagent/pull/1194).
 - Tests: [Reply retention and access](../../apps/server/tests/integration/shared-session.test.ts), [Worker cleanup](../../apps/server/tests/integration/http.test.ts), [File viewer](../../apps/web/tests/e2e/image-rendering.spec.ts).
 - Discussion and other evidence: [Conversation previews](../USER-GUIDE.md#conversation-previews).
