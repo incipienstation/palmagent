@@ -1,14 +1,16 @@
 # 0027. Authorize committed reads in the Go gateway
 
 - Date: 2026-12-30
-- Status: Proposed
-- Implementation: Planned
-- Review question: May the gateway answer canonical reads directly when the same snapshot establishes session validity, scope and committed data?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1189](https://github.com/incipienstation/palmagent/pull/1189) on [2026-12-30](https://github.com/incipienstation/palmagent/commit/8e4505f5ad1b1d950d29739c83ddc1f2b794b8af)
+- Implementation review: [The gateway reads session and project scope in the data snapshot and delegates a request that needs an activity write or repair](https://github.com/incipienstation/palmagent/blob/8e4505f5ad1b1d950d29739c83ddc1f2b794b8af/apps/task-watch/internal/owner/public_reads.go#L100-L148)
+- Supersedes: [0021](0021-go-task-gateway.md)
 
 ## Question and constraints
 
-[0021](0021-go-task-gateway.md) sends requests through a private feature
-listener for initial authentication. A synchronous provider callback can
+Under [0021](0021-go-task-gateway.md), requests went through a private
+feature listener for initial authentication. A synchronous provider callback could
 delay a browser trying to read a projection that has already committed.
 Session revocation, expiry, activity refresh, response headers, private
 route isolation and [separate Pinky history](0005-separate-assistant-conversations.md)
@@ -56,8 +58,8 @@ back the gateway and coordinator together.
 
 ## Follow-up
 
-This proposal would replace [0021](0021-go-task-gateway.md) for routing
-and retain its writer and delivery guarantees. Expand the direct route
+This decision replaces [0021](0021-go-task-gateway.md) for routing
+and retains its writer and delivery guarantees. Expand the direct route
 list only with parity evidence. Revisit the split if authorization starts
 depending on state outside the snapshot.
 
