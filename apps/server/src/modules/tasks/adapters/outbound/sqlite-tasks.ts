@@ -401,6 +401,14 @@ acknowledgePinkyReminder(id: string, at: number, replyToKey?: number) {
     return this.db.prepare("UPDATE pinky_reminders SET announced=1 WHERE task_id=? AND due_at=? AND announced=0").run(id, at).changes > 0;
   }
 
+lastMessageImported(id: string, sessionId: string): boolean {
+    return !!this.db.prepare(`SELECT s.source_id GLOB ? FROM events e
+      LEFT JOIN session_event_sources s ON s.event_id=e.id
+      WHERE e.task_id=? AND (e.kind IN ('assistant_text','result','question','approval_request') OR
+      (e.kind='status' AND json_extract(e.payload_json,'$.subtype') IN ('dispatch','followup','steer','turn_started')))
+      ORDER BY e.seq DESC LIMIT 1`).pluck().get("transcript/" + sessionId + "/*", id);
+  }
+
 lastAssistantMessageId(id: string): string | undefined {
     // Never fall back to an older reply across a later prompt or an unidentified reply.
     const row = this.db.prepare(`SELECT CASE WHEN kind='assistant_text' THEN json_extract(payload_json,'$.messageId') END AS id
@@ -624,9 +632,8 @@ private planImports(taskId: string, events: AgentEvent[], sourceIds?: string[]) 
 importSessionEvents(task: TaskState, events: AgentEvent[], sourceIds?: string[], supplement?: { events: AgentEvent[]; ids: string[] }): EventRow[] {
     if (this.eventWriter && this.db.inTransaction) throw new Error("Session imports require the native Task transaction");
     if (supplement) {
-      // A transcript has its own durable cursor. Only the supplemental provider
-      // results carry source IDs. Preserve both projection revisions in one commit.
-      if (sourceIds) throw new Error("Transcript imports use the session cursor");
+      // A provider result and the transcript prefix must commit together.
+      if (sourceIds) return this.importSessionEvents(task, [...events, ...supplement.events], [...sourceIds, ...supplement.ids]);
       if (this.eventWriter) {
         const { fresh, changes } = this.planImports(task.taskId, supplement.events, supplement.ids);
         return this.nativeBatch(this.eventWriter, task.taskId, [...events, ...fresh], undefined,
@@ -645,6 +652,8 @@ importSessionEvents(task: TaskState, events: AgentEvent[], sourceIds?: string[],
         ON CONFLICT(task_id,source_id) DO UPDATE SET text_length=excluded.text_length,text_hash=excluded.text_hash`);
       for (const change of changes) save.run(task.taskId, change.source, change.next.length, change.next.hash);
       const rows = fresh.map((event) => ({ ...this.insertEvent(task.taskId, event.kind, event.payload, event.ts), event }));
+      const link = this.db.prepare("INSERT INTO session_event_sources VALUES (?,?,?)");
+      for (const [i, change] of changes.entries()) link.run(rows[i].id, task.taskId, change.source);
       this.conversation.update(task.taskId);
       this.projectMetadata(task.taskId, fresh);
       this.setSessionControl(task.taskId, task.sessionControl);

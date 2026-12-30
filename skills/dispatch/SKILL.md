@@ -39,6 +39,9 @@ the identified session. Do not end or kill the current CLI automatically.
    only when the exact active native CLI PID is known. For a non-default instance,
    pass `--data-dir "<instance-state-directory>"` using its known installation binding.
    Local and service provider homes must match; do not copy credentials to fix a mismatch.
+   Normal dispatch rechecks recent history. For older gaps, when the installed
+   `session --help` lists `--full-sync`, use `palmagent session dispatch --full-sync`
+   to verify and repair all recorded import ranges. Preserve the same identity flags.
 3. Check the exit status first. On failure, say **dispatch failed**, include the
    error, and explain that the latest local turns may be missing in Palmagent.
    An existing Task, link, idle status, or Palmagent ownership cannot confirm

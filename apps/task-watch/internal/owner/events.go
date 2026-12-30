@@ -54,6 +54,13 @@ func (o *Owner) appendEvents(id string, batch object) any {
 			assigned = append(assigned, object{"id": row, "seq": cursor, "compact": compact})
 		}
 	}
+	if changes := list(session["changes"]); len(changes) != 0 {
+		start := len(assigned) - len(changes)
+		require(start >= 0, "Missing imported events")
+		for i, change := range changes {
+			o.exec("INSERT INTO session_event_sources VALUES (?,?,?)", assigned[start+i]["id"], id, obj(change)["source"])
+		}
+	}
 	o.render(id, cursor, batch, assigned)
 	o.metadata(id, obj(batch["metadata"]))
 	o.update("UPDATE tasks SET last_raw_seq=coalesce(?,last_raw_seq),last_activity_at=? WHERE id=?", raw, now, id)

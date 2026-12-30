@@ -322,6 +322,12 @@ When Pinky promises a follow-up, you can leave the chat. Its result appears in t
 chat, and devices with notifications enabled receive an alert. On installations with independent
 executions, a compatible application update keeps the running agent and its pending follow-up.
 Results from delegated work quote the request so you can keep talking about other topics.
+Activity shows the last five worker command deliveries separately from the work result.
+A host receipt means the command was queued. Adapter confirmation covers the provider
+operation supported by that adapter, which can be a local write. It does not guarantee
+that the agent read or acted on your input. Definite rejections can retry up to twice.
+If delivery is uncertain, check the session before sending another instruction.
+
 For session details or tool activity, open **Pinky → Activity → Diagnostics**.
 While the chat is idle, Pinky can flag a decision or suggest a next step when
 there’s a reason to act. A quiet week alone doesn’t warrant a message. Pinky
@@ -515,6 +521,12 @@ to bring later turns into the same Task. Palmagent matches its last reply to a
 completed Codex turn before importing the continuation. If dispatch fails, keep
 the terminal open and check the error. The existing Task may still show an older
 conversation.
+
+Dispatch checks recent history for gaps. Run `palmagent session dispatch --full-sync`
+to recheck all available import ranges, including older messages. Recovered events
+are appended to the Task log. The importer verifies the saved file prefix and skips
+intervals owned by Palmagent. A changed prefix or a missing ownership boundary
+requires investigation. Historical questions are records and grant no new permission.
 
 For connected sessions, **Show terminal command** opens another client on that same
 server without releasing Palmagent control. Model and permission settings remain managed

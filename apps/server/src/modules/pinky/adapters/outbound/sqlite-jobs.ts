@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import { basename, dirname } from "node:path";
 import { ensurePrivateFile, ensurePrivateParent } from "../../../../platform/filesystem/private-files.js";
-import type { AgentKind, InputAttachment, SkillSelection, PinkyAction, QuestionAnswer, PinkyActivity, PinkyPrompt, PinkyWork } from "@palmagent/shared";
+import type { PinkyDelivery, PinkyChoice, AgentKind, InputAttachment, SkillSelection, PinkyAction, QuestionAnswer, PinkyActivity, PinkyPrompt, PinkyWork } from "@palmagent/shared";
 import type { PinkyBrainInput } from "@palmagent/shared/executions";
 
 export interface Assignment {
@@ -32,6 +32,15 @@ export interface Job {
 }
 
 export type WorkerAction = Exclude<PinkyAction, { type: "policy" }>;
+export interface DeliveryBody {
+  action: WorkerAction;
+  request?: string;
+  response?: { key: string; text: string; replyKey?: number; choice?: PinkyChoice };
+}
+export interface Delivery extends PinkyDelivery {
+  job: string; room: string; execution: string; key: string; command: string; due: number;
+  body: DeliveryBody;
+}
 export type WorkerTarget = {
   id: string;
   requestKey: number;
@@ -59,6 +68,17 @@ export class PinkyJobs {
         id TEXT PRIMARY KEY, job TEXT NOT NULL, request TEXT NOT NULL, prompt TEXT, posted INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS job_decisions ON decisions(job,request);
+      CREATE TABLE IF NOT EXISTS worker_outbox (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL REFERENCES jobs(id),
+        key TEXT NOT NULL, command TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, body TEXT,
+        state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0,
+        reason TEXT, UNIQUE(job,key)
+      );
+      CREATE INDEX IF NOT EXISTS pending_delivery ON worker_outbox(job,seq) WHERE body IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS worker_inbox (
+        job TEXT NOT NULL REFERENCES jobs(id), request TEXT NOT NULL, PRIMARY KEY(job,request)
+      );
+      INSERT OR IGNORE INTO worker_inbox SELECT job,request FROM decisions WHERE request LIKE 'async:%';
       CREATE INDEX IF NOT EXISTS pending_jobs ON jobs(state) WHERE state<>'done';`);
     } catch (error) { db.close(); throw error; }
   }
@@ -126,8 +146,11 @@ export class PinkyJobs {
   // Keep resolved keys until the execution is final. Replaying an old prompt
   // after a server replacement must never open it a second time.
   ask(job: string, request: string, prompt: PinkyPrompt) {
-    this.db.prepare("INSERT OR IGNORE INTO decisions(id,job,request,prompt) VALUES (?,?,?,?)")
-      .run(prompt.id, job, request, JSON.stringify(prompt));
+    this.db.transaction(() => {
+      if (request.startsWith("async:") && !this.db.prepare("INSERT OR IGNORE INTO worker_inbox VALUES (?,?)").run(job, request).changes) return;
+      this.db.prepare("INSERT OR IGNORE INTO decisions(id,job,request,prompt) VALUES (?,?,?,?)")
+        .run(prompt.id, job, request, JSON.stringify(prompt));
+    }).immediate();
   }
 
   resolve(job: string, request: string) {
@@ -169,6 +192,26 @@ export class PinkyJobs {
     return { ...target, match, answers };
   }
 
+  queueDelivery(job: string, key: string, command: string, body: DeliveryBody) {
+    return !!this.db.prepare(`INSERT INTO worker_outbox(job,key,command,kind,body,state)
+      SELECT id,?,?,?,?,'queued' FROM jobs WHERE id=? AND state='running'
+      ON CONFLICT(job,key) DO UPDATE SET seq=excluded.seq,command=excluded.command,body=excluded.body,state='queued',
+        attempts=0,due=0,reason=NULL WHERE worker_outbox.state='failed' AND excluded.kind!='guide'`)
+      .run(key, command, body.action.type, JSON.stringify(body), job).changes;
+  }
+
+  deliveries() {
+    const rows = this.db.prepare(`SELECT d.*,j.room,j.execution FROM worker_outbox d JOIN jobs j ON j.id=d.job
+      WHERE d.body IS NOT NULL ORDER BY d.seq`).all() as (Omit<Delivery, "body"> & {body: string})[];
+    return rows.map(row => ({ ...row, body: JSON.parse(row.body) as DeliveryBody }));
+  }
+
+  deliveryState(command: string, state: PinkyDelivery["state"], reason?: PinkyDelivery["reason"], due = 0) {
+    return !!this.db.prepare(`UPDATE worker_outbox SET state=?,reason=?,due=?,attempts=attempts+(?='sending'),
+      body=CASE WHEN ? IN ('confirmed','unconfirmed','failed') THEN NULL ELSE body END
+      WHERE command=? AND body IS NOT NULL AND (?!='sending' OR state IN ('queued','retry'))`).run(state, reason ?? null, due, state, state, command, state).changes;
+  }
+
   decideStart(id: string, allow: boolean) {
     return this.db.transaction(() => {
       const changed = this.db.prepare("UPDATE jobs SET state=?,outcome=?,summary=? WHERE id=? AND state='review'")
@@ -190,7 +233,9 @@ export class PinkyJobs {
       substr(summary,1,1000) AS summary FROM jobs WHERE room=? AND (state!='done' OR rowid IN
       (SELECT rowid FROM jobs WHERE room=? AND state='done' ORDER BY rowid DESC LIMIT 20))
       ORDER BY state='done',rowid DESC`).all(room, room) as PinkyWork[];
+    const recent = this.db.prepare(`SELECT kind,state,attempts,reason FROM worker_outbox WHERE job=? ORDER BY seq DESC LIMIT 5`);
     return { review: this.review(room), jobs: rows.map(row => ({ ...row,
+      deliveries: recent.all(row.id) as PinkyDelivery[],
       prompts: row.state === "done" || row.state === "report" ? [] : this.prompts(row.id).map(d => d.prompt) })) };
   }
 

@@ -95,6 +95,16 @@ export function migrateSchema(db: Database.Database) {
         text_hash TEXT,
         PRIMARY KEY(task_id, source_id)
       );
+      CREATE TABLE IF NOT EXISTS session_event_sources (
+        event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+        task_id TEXT NOT NULL, source_id TEXT NOT NULL,
+        FOREIGN KEY(task_id, source_id) REFERENCES session_imports(task_id, source_id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS session_source_events ON session_event_sources(task_id, source_id);
+      CREATE TRIGGER IF NOT EXISTS invalidate_session_event BEFORE DELETE ON events BEGIN
+        DELETE FROM session_imports WHERE (task_id,source_id) IN
+          (SELECT task_id,source_id FROM session_event_sources WHERE event_id=OLD.id);
+      END;
       CREATE TABLE IF NOT EXISTS approvals (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         task_id TEXT NOT NULL,

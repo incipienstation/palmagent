@@ -5,7 +5,7 @@ export { sessionSocket } from "../../../../platform/ipc/session-socket.js";
 import type { TerminalSession } from "@palmagent/shared/terminals";
 import type { DispatchSessionRequest } from "@palmagent/shared";
 
-type DispatchResult = { task: { taskId: string; sessionControl?: { owner: string; connection?: string; error?: string } } };
+type DispatchResult = { task: { taskId: string; sessionControl?: { owner: string; connection?: string; error?: string; recheck?: string } } };
 type TerminalDestination = Pick<TerminalSession, "id" | "title" | "taskId" | "repoId">;
 
 export function localSessionRequest(directory: string, body: DispatchSessionRequest) {
@@ -20,7 +20,7 @@ export function controlRequest<T>(dataDir: string, path: string, body?: object, 
   return new Promise((resolve, reject) => {
     const stat = lstatSync(sessionSocket(dataDir));
     if (!stat.isSocket() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0) throw new Error("Session control socket must be private and owned by this account");
-    const req = request({ socketPath: sessionSocket(dataDir), path, method: body ? "POST" : "GET", headers: { "content-type": "application/json" }, timeout: 10_000 }, (res) => {
+    const req = request({ socketPath: sessionSocket(dataDir), path, method: body ? "POST" : "GET", headers: { "content-type": "application/json" }, timeout: path === "/dispatch" ? 300_000 : 10_000 }, (res) => {
       let text = "";
       res.on("data", (chunk) => { text += chunk; if (text.length > 1_000_000) req.destroy(new Error("Control response too large")); });
       res.on("error", reject);

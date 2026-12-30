@@ -306,7 +306,7 @@ export class TaskService implements PrStatusSink {
   private readonly titleReads = new AbortController();
   private readonly pendingTitleReads = new Map<string, symbol>();
   private sharedConnections = new Map<string, SharedSessionConnection>();
-  private sharedRefreshing = new Set<string>();
+  private sharedRefreshing = new Map<string, Promise<void>>();
   private sharedSending = new Set<string>();
   private sharedRetryAt = new Map<string, number>();
   private sharedTurns = new Map<string, string>();
@@ -1138,13 +1138,18 @@ export class TaskService implements PrStatusSink {
     if (task) {
       if (this.nativeSession.realpath(task.worktreePath!) !== cwd) throw conflict("The working directory differs from the existing Task. History was not synchronized.");
       if (!task.sessionControl || task.sessionControl.owner === "palmagent") {
-        if (task.agent !== "codex") throw conflict("This session is already controlled by Palmagent. History was not synchronized.");
-        // The TUI can resume an idle Task directly, without a prior shell handoff.
-        // Validate the history boundary before pausing the queue or changing ownership.
         if (!this.needsHandoff(task)) throw conflict("The session owner changed. Retry dispatch.");
-        const messageId = this.db.lastAssistantMessageId(task.taskId);
-        if (!messageId) throw conflict("Cannot identify the last Palmagent reply. Codex history was not synchronized.");
-        checkpoint = this.handoffCheckpoint(task, messageId);
+        // A standalone transcript reply need not contain a provider message ID.
+        // Reuse its verified byte boundary only until a managed turn intervenes.
+        if (task.sessionControl?.transcript === transcript && task.sessionControl.importedRanges?.length &&
+            this.db.lastMessageImported(task.taskId, req.sessionId)) {
+          checkpoint = { ...task.sessionControl, sharedHistory: "transcript" };
+        } else {
+          if (task.agent !== "codex") throw conflict("This session is already controlled by Palmagent. History was not synchronized.");
+          const messageId = this.db.lastAssistantMessageId(task.taskId);
+          if (!messageId) throw conflict("Cannot identify the last Palmagent reply. Codex history was not synchronized.");
+          checkpoint = this.handoffCheckpoint(task, messageId);
+        }
       }
       if (task.sessionControl?.owner === "returning" && (task.sessionControl.waitPid !== req.waitPid || task.sessionControl.waitIdentity !== identity)) throw conflict("A different local writer is already returning this session");
     } else {
@@ -1160,17 +1165,37 @@ export class TaskService implements PrStatusSink {
       this.cache.set(task.taskId, task);
       this.hub.emitReadChange({ type: "read-change", usage: true });
     }
+    const recheck: "full" | "recent" = req.fullSync ? "full" : "recent";
+    const refreshing = this.sharedRefreshing.get(task.taskId);
+    if (refreshing) {
+      await refreshing;
+      // Revalidate ownership and writer identity after the background poll.
+      return this.dispatchSession(req);
+    }
+    this.sharedRetryAt.delete(task.taskId);
     if (task.sessionControl?.owner === "shared") {
+      if (!this.sharedSessions || isClosedTaskStatus(task.status)) throw conflict("Shared session is unavailable. History was not synchronized.");
+      task.sessionControl = { ...task.sessionControl, recheck };
       await this.refreshShared(task);
+      if (task.sessionControl.recheck && task.sessionControl.connection === "connected") throw conflict("Shared history was not synchronized.");
       return task;
     }
-    const control = { ...(checkpoint ?? task.sessionControl!), owner: "returning" as const, waitPid: req.waitPid, waitIdentity: identity, error: undefined };
+    const control = { ...(checkpoint ?? task.sessionControl!), recheck, owner: "returning" as const, waitPid: req.waitPid, waitIdentity: identity, error: undefined };
     if (checkpoint) this.pauseForShell(task, control);
     else {
       this.metadata.setSessionControl(task.taskId, control);
       task.sessionControl = control;
     }
     if (this.sharedSessions && req.agent === "codex") await this.refreshShared(task);
+    if (task.sessionControl?.owner === "returning") {
+      const connectionError = task.sessionControl.error;
+      this.syncReturning(task);
+      if (!task.sessionControl?.error && connectionError && task.sessionControl?.owner === "returning") {
+        task.sessionControl = { ...task.sessionControl, error: connectionError };
+        this.metadata.setSessionControl(task.taskId, task.sessionControl);
+      }
+      if (task.sessionControl?.recheck && task.sessionControl.error) throw conflict(task.sessionControl.error);
+    }
     if (!this.sharedConnected(task)) void this.refreshProviderTitles([task]);
     this.broadcastTask(task.taskId);
     return task;
@@ -1218,7 +1243,8 @@ export class TaskService implements PrStatusSink {
     const id = task.taskId;
     if (this.shuttingDown || !this.sharedSessions || this.sharedRefreshing.has(id) || isClosedTaskStatus(task.status)
       || (this.sharedRetryAt.get(id) ?? 0) > Date.now()) return;
-    this.sharedRefreshing.add(id);
+    let release!: () => void;
+    this.sharedRefreshing.set(id, new Promise<void>(resolve => { release = resolve; }));
     let connection = this.sharedConnections.get(id);
     try {
       const socket = task.sessionControl!.sharedSocket ?? this.nativeSession.sharedSocket(task);
@@ -1236,7 +1262,8 @@ export class TaskService implements PrStatusSink {
       // Existing legacy previews keep their transcript cursor. New shared
       // imports use stable provider event identities across reconnects.
       const source = task.sessionControl!.sharedHistory ?? (task.sessionControl!.cursor > 0 ? "transcript" : "provider");
-      const history = await connection.history();
+      const { recheck, throughTurnId } = task.sessionControl!;
+      const history = await connection.history(recheck, throughTurnId);
       if (this.shuttingDown || isClosedTaskStatus(task.status)) { connection.close(); return; }
       const control = { ...task.sessionControl!, owner: "shared" as const, connection: "connected" as const, sharedHistory: source, sharedSocket: socket, error: undefined };
       for (const { event } of history) {
@@ -1246,9 +1273,12 @@ export class TaskService implements PrStatusSink {
         }
       }
       delete control.waitPid; delete control.waitIdentity;
-      const update = { ...task, sessionControl: control };
+      const latest = history.filter(row => row.event.kind === "result").at(-1)?.event.payload as { turnId?: string } | undefined;
+      if (latest?.turnId) control.throughTurnId = latest.turnId;
+      const update: TaskState = { ...task, sessionControl: control };
       const imported = source === "transcript" ? this.nativeSession.synchronize(update, { preview: true }) : undefined;
-      if (imported) update.sessionControl = { ...imported.control, ...control, cursor: imported.control.cursor, prefixHash: imported.control.prefixHash };
+      if (imported) update.sessionControl = { ...control, ...imported.control };
+      delete update.sessionControl!.recheck;
       const providerEvents = history.flatMap(({ key, event }) => {
         const output = event.kind === "tool_result" || event.kind === "tool_call" || event.kind === "status"
           ? extractOutputImages(event.payload) : { payload: event.payload, images: [] };
@@ -1274,14 +1304,16 @@ export class TaskService implements PrStatusSink {
         this.observeProviderTitle(task, snapshot.title, snapshot.firstPrompt);
       }
       const nextStatus = snapshot.question ? "awaiting_input" : snapshot.approval ? "awaiting_approval" : snapshot.status;
-      if (!events.length && !history.length && task.sessionControl?.owner === "shared" && task.sessionControl.connection === "connected" && !task.sessionControl.error
+      if (!recheck && !events.length && !history.length && (!imported || imported.control.cursor === task.sessionControl?.cursor) && task.sessionControl?.owner === "shared" && task.sessionControl.connection === "connected" && !task.sessionControl.error
         && task.status === nextStatus && task.model === snapshot.model && task.effort === snapshot.effort && task.permission === "managed"
         && JSON.stringify(task.pendingInput) === JSON.stringify(snapshot.question) && JSON.stringify(task.pendingApproval) === JSON.stringify(snapshot.approval)) return;
       const results = imported ? providerEvents.filter(({ event }) => event.kind === "result" ||
         event.kind === "error" && (event.payload as { code?: string } | null)?.code === AGENT_HOOK_STOPPED) : [];
       this.acceptDeliveredImages(task, events);
-      const rows = this.db.importSessionEvents(update, events, imported ? undefined : providerEvents.map(event => event.key),
+      const rows = this.db.importSessionEvents(update, events, imported ? imported.ids : providerEvents.map(event => event.key),
         results.length ? { events: results.map(({ event }) => event), ids: results.map(({ key }) => key) } : undefined);
+      if (recheck || rows.length) console.info(JSON.stringify({ event: "session_sync", taskId: id, source,
+        mode: recheck ?? "stream", scanned: events.length + results.length, inserted: rows.length, overlap: imported?.overlap }));
       task.sessionControl = update.sessionControl;
       this.sharedConnections.set(id, connection);
       this.sharedRetryAt.delete(id);
@@ -1298,6 +1330,8 @@ export class TaskService implements PrStatusSink {
       this.applySharedSnapshot(task, snapshot, this.sharedTerminal.get(id));
       this.broadcastTask(task.taskId);
     } catch (error) {
+      console.error(JSON.stringify({ event: "shared_sync_failed", taskId: id, mode: task.sessionControl?.recheck ?? "stream",
+        reason: error instanceof Error && /cursor|boundary|history/.test(error.message) ? "history" : "connection_or_import" }));
       connection?.close(); this.sharedConnections.delete(id);
       this.sharedRetryAt.set(id, Date.now() + 5000);
       if (!this.shuttingDown && !isClosedTaskStatus(task.status) && task.sessionControl) {
@@ -1306,7 +1340,7 @@ export class TaskService implements PrStatusSink {
         this.metadata.setSessionControl(id, task.sessionControl);
         this.broadcastTask(task.taskId);
       }
-    } finally { this.sharedRefreshing.delete(id); }
+    } finally { this.sharedRefreshing.delete(id); release(); }
   }
 
   private applySharedSnapshot(task: TaskState, snapshot: SharedSessionSnapshot, completed: boolean | undefined) {
@@ -1359,35 +1393,48 @@ export class TaskService implements PrStatusSink {
       // reachable. Dispatching an unrelated session never adds it to this cache.
       if (task.agent === "codex" && this.sharedSessions && !isClosedTaskStatus(task.status)) void this.refreshShared(task);
       if (this.sharedRefreshing.has(task.taskId)) continue;
-      try {
-        if (!control.waitPid || !control.waitIdentity) throw new Error("Missing local writer identity");
-        const preview = this.nativeSession.processIdentity(control.waitPid) === control.waitIdentity;
-        const synced = this.nativeSession.synchronize(task, { preview });
-        if (preview && synced.control.cursor === control.cursor && !control.error) continue;
-        const updated = { ...task, sessionControl: synced.control };
-        this.acceptDeliveredImages(task, synced.events);
-        const rows = this.db.importSessionEvents(updated, synced.events);
-        if (rows.some(row => row.event.kind === "result")) this.hub.emitReadChange({ type: "read-change", usage: true });
-        this.refreshPrs(task);
-        this.refreshContextUsage(task);
-        task.sessionControl = synced.control;
-        if (!task.prompt) {
-          const first = synced.events.find(event => event.kind === "status" && (event.payload as { subtype?: string })?.subtype === "followup");
-          const prompt = (first?.payload as { text?: string } | undefined)?.text;
-          if (prompt) this.observeProviderTitle(task, task.providerTitle ?? null, prompt);
-        }
-        if (task.agent === "claude" && synced.control.cursor !== control.cursor) void this.refreshProviderTitles([task]);
-        if (rows.length) task.lastActivityAt = Date.now();
-        this.publishReplyEvents(task, rows);
-        this.broadcastTask(task.taskId);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Session synchronization failed";
-        if (control.error === message) continue;
-        const failed = { ...control, error: message };
-        this.metadata.setSessionControl(task.taskId, failed);
-        task.sessionControl = failed;
-        this.broadcastTask(task.taskId);
+      this.syncReturning(task);
+    }
+  }
+
+  private syncReturning(task: TaskState) {
+    const control = task.sessionControl!;
+    try {
+      if (!control.waitPid || !control.waitIdentity) throw new Error("Missing local writer identity");
+      const preview = this.nativeSession.processIdentity(control.waitPid) === control.waitIdentity;
+      const synced = this.nativeSession.synchronize(task, { preview });
+      if (preview && synced.control.cursor === control.cursor && !control.error && !control.recheck) return;
+      const updated = { ...task, sessionControl: synced.control };
+      this.acceptDeliveredImages(task, synced.events);
+      const recovered = synced.ids.slice(0, synced.overlap).filter(id => !this.db.hasSessionImport(task.taskId, id)).length;
+      const rows = this.db.importSessionEvents(updated, synced.events, synced.ids);
+      task.sessionControl = synced.control;
+      console.info(JSON.stringify({ event: "session_sync", taskId: task.taskId, source: "transcript",
+        mode: control.recheck ?? "incremental", from: control.cursor, to: synced.control.cursor,
+        scanned: synced.ids.length, overlap: synced.overlap, inserted: rows.length,
+        recovered }));
+      if (rows.some(row => row.event.kind === "result")) this.hub.emitReadChange({ type: "read-change", usage: true });
+      this.refreshPrs(task);
+      this.refreshContextUsage(task);
+      if (!task.prompt) {
+        const first = synced.events.find(event => event.kind === "status" && (event.payload as { subtype?: string })?.subtype === "followup");
+        const prompt = (first?.payload as { text?: string } | undefined)?.text;
+        if (prompt) this.observeProviderTitle(task, task.providerTitle ?? null, prompt);
       }
+      if (task.agent === "claude" && synced.control.cursor !== control.cursor) void this.refreshProviderTitles([task]);
+      if (rows.length) task.lastActivityAt = Date.now();
+      this.publishReplyEvents(task, rows);
+      this.broadcastTask(task.taskId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Session synchronization failed";
+      if (control.error === message && !control.recheck) return;
+      console.error(JSON.stringify({ event: "session_sync_failed", taskId: task.taskId, cursor: control.cursor,
+        reason: message.includes("cursor") ? "prefix" : message.includes("identity") ? "identity" :
+          error instanceof SyntaxError ? "invalid_record" : "import" }));
+      const failed = { ...task.sessionControl!, error: message };
+      this.metadata.setSessionControl(task.taskId, failed);
+      task.sessionControl = failed;
+      this.broadcastTask(task.taskId);
     }
   }
 

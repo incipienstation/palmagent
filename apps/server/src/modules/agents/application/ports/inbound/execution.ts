@@ -9,6 +9,7 @@ export interface ExecutionRunner {
 
 export interface RunnerBackend {
   readonly independent?: boolean;
+  workerReceipt?(execution: string, id: string): import("@palmagent/shared/executions").ExecutionCommandResult | undefined;
   saveControl?(taskId: string, state: ExecutionControlState): void;
   loadControl?(taskId: string): ExecutionControlState | undefined;
   agentRunner(agent: AgentKind): ExecutionRunner;

@@ -58,11 +58,11 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
   resources.defer(() => journal.close());
   const active = new Map<string, RunHandle>();
   const outputs = new Map<string, ReturnType<typeof workerOutput>>();
-  const decisions = pinkyDecisions(jobs, active, room => isPinkyThreadId(room) ? service : legacy);
   let workChanged: (() => void) | undefined;
   const reporting = new Map<string, Promise<void>>();
   const shutdown = new AbortController();
   const signal = shutdown.signal;
+  const decisions = pinkyDecisions(jobs, active, room => isPinkyThreadId(room) ? service : legacy, backend, wake, signal);
 
   function captureImages(job: Job, text: string, sessionId?: string) {
     const owner = isPinkyThreadId(job.room) ? service : legacy;
@@ -171,6 +171,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
         reporting.set(job.id, pending);
       } else launch(job);
     }
+    decisions.flush();
   }
 
   resources.onStop(async () => {

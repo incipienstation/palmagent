@@ -53,6 +53,25 @@ test("a second client rejoins the loaded session and routes input, approvals, qu
   assert.deepEqual(f.requests.find(r => r.method === "turn/interrupt")?.params, { threadId: "session-1", turnId: "turn-1" });
 });
 
+test("only live async questions steer the current shared turn and completed history cannot reopen them", async t => {
+  const f = await fixture(t);
+  const connection = await f.connector.connect(f.target, () => {});
+  assert.ok(connection); t.after(() => connection.close());
+  await connection.history();
+  const item = { id: "ask", type: "agentMessage", delivery: "async", questions: [{ title: "Choose", options: ["A"] }] };
+  f.notify("item/completed", { turnId: "turn-1", item });
+  const current = await connection.snapshot();
+  assert.equal(current.question?.requestId, "async:ask");
+  const request = { requestId: "async:ask", answers: [{ question: "Choose", questionId: "0", selected: ["A"] }] };
+  assert.equal(await connection.answer(request), true);
+  f.notify("item/completed", { turnId: "turn-1", item });
+  f.thread.turns[0].items.push(item);
+  assert.ok((await connection.history("full")).some(row => row.event.kind === "question"));
+  assert.equal((await connection.snapshot()).question, undefined);
+  assert.equal(await connection.answer(request), false);
+  assert.equal(f.requests.filter(r => r.method === "turn/steer").length, 1);
+});
+
 test("unloaded sessions are never resumed into a second writer", async t => {
   const f = await fixture(t, { loaded: false });
   await assert.rejects(f.connector.connect(f.target, () => {}), /not running on the Codex shared server/);

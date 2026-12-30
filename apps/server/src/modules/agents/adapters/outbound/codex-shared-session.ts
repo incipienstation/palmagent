@@ -1,3 +1,4 @@
+import { codexAnswer, codexQuestion, messagePhase } from "../../../../platform/process/codex-message.js";
 import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
@@ -11,10 +12,6 @@ import { codexHookStop } from "./codex-hooks.js";
 
 type Json = Record<string, any>;
 class RpcFailure extends Error {}
-
-function messagePhase(phase: unknown): AssistantPhase | undefined {
-  return phase === "commentary" ? "progress" : phase === "partial_answer" ? "partial" : phase === "final_answer" ? "final" : undefined;
-}
 
 function openTransport(home: string, cwd: string, socket?: string) {
   const proxy = spawn("codex", ["app-server", "proxy", ...(socket ? ["--sock", socket] : [])],
@@ -53,6 +50,8 @@ class CodexConnection implements SharedSessionConnection {
   private requests = new Map<string, { id: string | number; method: string; params: Json }>();
   private responding = new Map<string, { resolve: (value: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
   private initialHistory = true;
+  private asyncQuestions = new Map<string, { turnId: string; question: QuestionRequest }>();
+  private seenQuestions = new Set<string>();
   private events: SharedSessionEvent[] = [];
   private streamingText = new Map<string, { text: string; phase?: AssistantPhase }>();
   private thread: Json = {};
@@ -99,13 +98,13 @@ class CodexConnection implements SharedSessionConnection {
       }
       if (row.method === "turn/completed") {
         if (!p.turn?.id) { this.close(); return; }
-        this.turnId = undefined; this.requests.clear();
+        this.turnId = undefined; this.requests.clear(); this.asyncQuestions.clear(); this.seenQuestions.clear();
         for (const item of p.turn.items ?? []) this.events.push(...this.itemEvents(p.turn.id, item));
         this.events.push(this.resultEvent(p.turn));
         this.streamingText.clear();
       }
       if (row.method === "item/started") {
-        if (p.item?.type === "agentMessage" && !this.initialHistory) this.streamingText.set(p.item.id,
+        if (p.item?.type === "agentMessage" && !codexQuestion(p.item) && !this.initialHistory) this.streamingText.set(p.item.id,
           { text: p.item.text ?? "", phase: messagePhase(p.item.phase) });
         if (p.item?.type === "commandExecution") this.events.push(this.event(`item/${p.turnId}/${p.item.id}/call`, "tool_call", { id: p.item.id, name: "bash", command: p.item.command }));
       }
@@ -116,6 +115,11 @@ class CodexConnection implements SharedSessionConnection {
           { text: message.text, messageId: p.itemId, ...(message.phase ? { phase: message.phase } : {}) }));
       }
       if (row.method === "item/completed") {
+        const question = p.item?.type === "agentMessage" && codexQuestion(p.item);
+        if (question && this.turnId && p.turnId === this.turnId && !this.seenQuestions.has(question.requestId)) {
+          this.seenQuestions.add(question.requestId);
+          this.asyncQuestions.set(question.requestId, { turnId: this.turnId, question });
+        }
         this.events.push(...this.itemEvents(p.turnId, p.item));
         this.streamingText.delete(p.item?.id);
       }
@@ -170,7 +174,7 @@ class CodexConnection implements SharedSessionConnection {
     if (thread.status?.type === "notLoaded" || thread.canAcceptDirectInput !== true) throw new Error("The shared session is no longer available. Reconnect it from the local CLI.");
     if (thread.status?.type === "systemError") throw new Error("The Codex shared session reported an error.");
     const active = thread.status?.type === "active";
-    if (!active) { this.turnId = undefined; this.requests.clear(); }
+    if (!active) { this.turnId = undefined; this.requests.clear(); this.asyncQuestions.clear(); }
     let question: QuestionRequest | undefined, approval: PermissionRequest | undefined;
     for (const [requestId, request] of this.requests) {
       const p = request.params;
@@ -179,30 +183,42 @@ class CodexConnection implements SharedSessionConnection {
         approval = { requestId, tool: request.method === "item/fileChange/requestApproval" ? "file_change" : "bash", input: p, reason: p.reason };
       }
     }
+    // Replayed history can contain answered questions. Only a new live
+    // notification on this connection can open an actionable request.
+    question ??= [...this.asyncQuestions.values()].find(q => q.turnId === this.turnId)?.question;
     return { title: typeof thread.name === "string" ? thread.name : null, firstPrompt: typeof thread.preview === "string" ? thread.preview : undefined, historyMode: thread.historyMode === "paginated" ? "paginated" : "legacy", status: active ? "running" : "idle", turnId: this.turnId, model: thread.model ?? undefined, effort: thread.reasoningEffort ?? undefined, question, approval };
   }
-  async history(): Promise<SharedSessionEvent[]> {
+  async history(recheck?: "recent" | "full", through?: string): Promise<SharedSessionEvent[]> {
     let history: SharedSessionEvent[] = [];
-    if (this.initialHistory) {
+    if (this.initialHistory || recheck) {
       let turns: Json[] = [];
+      const resume = recheck !== "full" && through;
+      let reached = false;
       if (this.thread.historyMode === "paginated") {
         let cursor: string | undefined;
         for (let page = 0; ; page++) {
           if (page >= 1000) throw new Error("Shared session history is too large.");
-          const result = await this.rpc("thread/turns/list", { threadId: this.target.sessionId, sortDirection: "asc", limit: 100, itemsView: "full", ...(cursor ? { cursor } : {}) });
+          const result = await this.rpc("thread/turns/list", { threadId: this.target.sessionId, sortDirection: resume ? "desc" : "asc", limit: 100, itemsView: "full", ...(cursor ? { cursor } : {}) });
           turns.push(...result.data);
+          if (resume && turns.some(turn => turn.id === resume)) { reached = true; break; }
           if (!result.nextCursor) break;
           if (cursor === result.nextCursor) throw new Error("Shared session history cursor did not advance.");
           cursor = result.nextCursor;
         }
+        if (resume) turns.reverse();
       } else {
         const result = await this.rpc("thread/read", { threadId: this.target.sessionId, includeTurns: true });
         turns = result.thread.turns;
       }
-      if (this.target.afterTurnId) {
+      if (this.target.afterTurnId && (!reached || turns.some(turn => turn.id === this.target.afterTurnId))) {
         const boundary = turns.findIndex(turn => turn.id === this.target.afterTurnId && turn.status === "completed");
         if (boundary < 0) throw new Error("The last Palmagent turn is missing from Codex history. Shared synchronization failed.");
         turns = turns.slice(boundary + 1);
+      }
+      if (resume) {
+        const last = turns.findIndex(turn => turn.id === resume);
+        if (last < 0) throw new Error("Shared session cursor missing. Retry with --full-sync.");
+        turns = turns.slice(Math.max(0, last - 15));
       }
       for (const turn of turns) {
         if (turn.status === "inProgress") this.turnId = turn.id;
@@ -227,6 +243,8 @@ class CodexConnection implements SharedSessionConnection {
     switch (item.type) {
       case "userMessage": return [this.event(key, "status", { subtype: "followup", source: "local", text: (item.content ?? []).filter((v: Json) => v.type === "text").map((v: Json) => v.text).join("\n"), ...(item.clientId ? { messageId: item.clientId } : {}) })];
       case "agentMessage": {
+        const question = codexQuestion(item);
+        if (question) return [this.event(key + "/question", "question", question)];
         const phase = messagePhase(item.phase);
         // Keep the initial classification while completing a streamed message.
         // The authoritative completion marker remains available separately.
@@ -319,7 +337,22 @@ class CodexConnection implements SharedSessionConnection {
     if (!["approve", "deny", "accept", "decline"].includes(decision)) return Promise.resolve(false);
     return this.respond(requestId, { decision: decision === "approve" || decision === "accept" ? "accept" : "decline" });
   }
-  answer(request: AnswerRequest) {
+  async answer(request: AnswerRequest) {
+    const live = this.asyncQuestions.get(request.requestId);
+    if (live) {
+      if (live.turnId !== this.turnId) return false;
+      const reply = codexAnswer(live.question, request);
+      if (!reply?.text) return false;
+      this.asyncQuestions.delete(request.requestId);
+      try {
+        const response = await this.rpc("turn/steer", { threadId: this.target.sessionId,
+          expectedTurnId: live.turnId, input: codexInput(reply.text) });
+        return (response.turnId ?? response.turn?.id) === live.turnId;
+      } catch (error) {
+        if (error instanceof RpcFailure && live.turnId === this.turnId) this.asyncQuestions.set(request.requestId, live);
+        return false;
+      } finally { this.changed(); }
+    }
     const pending = this.requests.get(request.requestId);
     if (pending?.method !== "item/tool/requestUserInput") return Promise.resolve(false);
     const answers: Record<string, { answers: string[] }> = {};

@@ -36,7 +36,7 @@ export async function sharedCodexServer(t: test.TestContext, options: { loaded?:
         case "thread/resume":
           if (thread.status.type === "notLoaded") { thread.status = { type: "idle" }; thread.canAcceptDirectInput = true; }
           result = { thread }; break;
-        case "thread/turns/list": result = { data: thread.turns, nextCursor: null }; break;
+        case "thread/turns/list": result = { data: row.params.sortDirection === "desc" ? [...thread.turns].reverse() : thread.turns, nextCursor: null }; break;
         case "turn/start": case "turn/steer":
           options.onInput?.(row.params);
           if (loseSend) { ws.close(); return; }
