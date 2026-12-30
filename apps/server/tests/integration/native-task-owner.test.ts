@@ -111,6 +111,14 @@ test("native queue commits before dispatch, rolls back with completion and prese
   assert.equal(db.importSessionEvents(mirror, [], []).length, 0);
   assert.equal(db.importSessionEvents(mirror, [terminal], ["turn/result"]).length, 0);
   assert.equal(db.conversationPage(mirror.taskId).cursor, 2);
+  const replay = { ...task, taskId: "replay", sessionControl: { owner: "returning" as const, home: root,
+    transcript: "fixture", cursor: 64, prefixHash: "fixture" } };
+  native.create({ ...replay, sessionControl: undefined }, () => {});
+  const sync = () => db.importSessionEvents(replay, events, ["transcript/session/0/0"],
+    {events: [terminal], ids: ["turn/result"]});
+  assert.equal(sync().length, 2);
+  assert.equal(sync().length, 0);
+  assert.equal(db.getTask(replay.taskId)?.sessionControl?.cursor, 64);
   const question = { requestId: "ask", questions: [] };
   const questionEvent = { ...terminal, kind: "question" as const, payload: question };
   native.metadata.setTaskStatus(mirror.taskId, "running", false, 4);

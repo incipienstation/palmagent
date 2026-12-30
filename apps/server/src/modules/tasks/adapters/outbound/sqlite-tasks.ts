@@ -632,14 +632,15 @@ private planImports(taskId: string, events: AgentEvent[], sourceIds?: string[]) 
 importSessionEvents(task: TaskState, events: AgentEvent[], sourceIds?: string[], supplement?: { events: AgentEvent[]; ids: string[] }): EventRow[] {
     if (this.eventWriter && this.db.inTransaction) throw new Error("Session imports require the native Task transaction");
     if (supplement) {
-      // A provider result and the transcript prefix must commit together.
-      if (sourceIds) return this.importSessionEvents(task, [...events, ...supplement.events], [...sourceIds, ...supplement.ids]);
+      // Provider results use a disjoint namespace from transcript records.
+      // Keep both projection revisions inside the same cursor transaction.
       if (this.eventWriter) {
-        const { fresh, changes } = this.planImports(task.taskId, supplement.events, supplement.ids);
-        return this.nativeBatch(this.eventWriter, task.taskId, [...events, ...fresh], undefined,
-          { control: JSON.stringify(task.sessionControl), changes }, events.length);
+        const transcript = this.planImports(task.taskId, events, sourceIds);
+        const results = this.planImports(task.taskId, supplement.events, supplement.ids);
+        return this.nativeBatch(this.eventWriter, task.taskId, [...transcript.fresh, ...results.fresh], undefined,
+          { control: JSON.stringify(task.sessionControl), changes: [...transcript.changes, ...results.changes] }, transcript.fresh.length);
       }
-      return this.db.transaction(() => [...this.importSessionEvents(task, events),
+      return this.db.transaction(() => [...this.importSessionEvents(task, events, sourceIds),
         ...this.importSessionEvents(task, supplement.events, supplement.ids)])();
     }
     if (this.eventWriter) {
