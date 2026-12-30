@@ -15,7 +15,7 @@ export function ContentViewer({ variant = "page", children }: {
     className={cn("gap-0 p-0 sm:p-0",
       variant === "page" && "pt-(--safe-top) pr-[env(safe-area-inset-right)] pb-(--safe-bottom) pl-[env(safe-area-inset-left)]",
       variant === "media" && "max-w-5xl md:h-[min(80dvh,48rem)]",
-      variant === "file" && "has-data-[code-block]:h-app has-data-[code-block]:max-w-6xl",
+      variant === "file" && "has-data-[code-block]:h-app has-data-[code-block]:max-w-6xl has-data-[pdf-preview]:h-app has-data-[pdf-preview]:max-w-4xl",
       variant !== "page" && "max-md:h-app max-md:w-full max-md:max-h-none max-md:rounded-none max-md:pt-(--safe-top) max-md:pr-[env(safe-area-inset-right)] max-md:pb-(--safe-bottom) max-md:pl-[env(safe-area-inset-left)]")}>
     {children}
   </DialogContent>;

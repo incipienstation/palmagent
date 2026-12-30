@@ -80,6 +80,34 @@ test("a sandbox HTML link opens its message's interactive preview on demand", as
   await expect(trigger).toBeFocused();
 });
 
+test("a saved PDF opens in the viewer and only saves to disk on request", async ({ page }) => {
+  await page.setContent('<p>First</p><p style="break-before:page">Second</p>');
+  const bytes = await page.pdf();
+  const path = "/mnt/data/brief 1.pdf", revision = "b".repeat(64);
+  const downloads: string[] = [];
+  page.on("download", item => downloads.push(item.suggestedFilename()));
+  await page.route("**/api/tasks/t-idle-rich/file-*?*", route => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get("path")).toBe(path);
+    expect(url.searchParams.get("message")).toBe("1");
+    if (url.pathname.endsWith("/file-info")) {
+      return route.fulfill({ json: { name: "brief 1.pdf", size: bytes.length, pdf: true, revision } });
+    }
+    expect(url.searchParams.get("revision")).toBe(revision);
+    return route.fulfill({ contentType: "application/octet-stream", body: bytes });
+  });
+  await reply(page, "[Brief](sandbox:/mnt/data/brief%201.pdf)");
+  await page.getByRole("button", { name: "Brief" }).click();
+  const dialog = page.getByRole("dialog", { name: "brief 1.pdf" });
+  await expect(dialog.getByRole("img", { name: "PDF page 1" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Next page" }).click();
+  await expect(dialog.getByRole("img", { name: "PDF page 2" })).toBeVisible();
+  expect(downloads).toEqual([]);
+  const saving = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download file" }).click();
+  expect(readFileSync((await (await saving).path())!)).toEqual(bytes);
+});
+
 test("a report link shows file details before an explicit download", async ({ page }) => {
   const pdfName = "보고서.pdf";
   const pdf = Buffer.from([0x25, 0x50, 0x44, 0x46, 0, 255]);

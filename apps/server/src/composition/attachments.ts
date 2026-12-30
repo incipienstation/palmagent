@@ -12,6 +12,8 @@ export function createAttachmentStorage(index: AttachmentIndex, policy: Attachme
   const maintenance = new AttachmentMaintenanceDriver({ prune() { retention.prune(); pruneImageDeliveries(now()); } }, () => index.isOpen);
   return {
     save: (taskId, input) => files.save(taskId, input), read: (taskId, id) => files.read(taskId, id),
+    saveReplyFile: (taskId, key, bytes) => files.saveReplyFile(taskId, key, bytes),
+    replyFile: (taskId, key) => files.replyFile(taskId, key),
     savePreview: (taskId, key, bytes) => files.savePreview(taskId, key, bytes),
     acceptDelivery: (taskId, session, receipt) => claimImageDelivery(session, receipt, (delivery, link) => {
       files.save(taskId, [delivery.image], [delivery.path, link]);

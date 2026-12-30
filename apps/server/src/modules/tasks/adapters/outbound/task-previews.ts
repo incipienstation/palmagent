@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, openSync, readSync, realpathSync, type Stats } from "node:fs";
 import { open, type FileHandle } from "node:fs/promises";
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
-import type { TaskFileDetails } from "@palmagent/shared";
+import { INPUT_FILE_POLICY, type TaskFileDetails } from "@palmagent/shared";
 import { ApplicationError } from "../../../../kernel/errors.js";
 import { MAX_IMAGE_BYTES, rasterMediaType } from "../../application/attachments/output-images.js";
 import { sessionOutputPath } from "./session-output-directory.js";
-import type { PreviewSession } from "../../application/ports/outbound/attachments.js";
+import type { PreviewSession, StoredReplyFile } from "../../application/ports/outbound/attachments.js";
 
 const inside = (root: string, path: string) => {
   const part = relative(root, path);
@@ -38,12 +38,36 @@ function replyTarget(path: string, root: string, label: string) {
 type PreviewTarget = { file: string; root: string; label: string; exported?: boolean };
 
 function readImageTarget(target: PreviewTarget) {
+  const image = readTargetBytes(target, MAX_IMAGE_BYTES);
+  const mediaType = rasterMediaType(image);
+  if (!mediaType) throw new ApplicationError("unsupported_media_type", "Preview supports PNG, JPEG, GIF, and WebP images");
+  return { bytes: image, mediaType };
+}
+
+// Capture before event publication or worker cleanup. A workspace source link
+// stays live. An exported file or a worker result can have any file extension.
+export function readReplyFile(cwd: string | undefined, path: string, session?: PreviewSession, worker = false, root = "/mnt/data") {
+  let target: PreviewTarget;
+  if (isAbsolute(path) && inside(root, path)) target = replyTarget(path, root, "File");
+  else {
+    if (!cwd) throw unavailable("File");
+    if (!worker && inside(resolve(cwd), resolve(cwd, path))
+      && !/\.(?:pdf|docx?|xlsx?|pptx?|od[stp]|rtf|csv|tsv|zip|tar|gz|tgz|bz2|xz|7z|rar)$/i.test(path)) return;
+    target = taskFileTarget(cwd, path, "File", session);
+    if (target.file !== resolve(cwd, path)) throw unavailable("File");
+    target.exported = process.platform === "linux";
+  }
+  return readTargetBytes(target, INPUT_FILE_POLICY.maxBytes);
+}
+
+function readTargetBytes(target: PreviewTarget, limit: number) {
+  const { label } = target;
   let fd: number;
-  try { fd = openSync(target.file, flags); } catch { throw unavailable("Image"); }
+  try { fd = openSync(target.file, flags); } catch { throw unavailable(label); }
   try {
     const stat = fstatSync(fd);
     checkOpenedFile(target, fd, stat);
-    if (stat.size > MAX_IMAGE_BYTES) throw new ApplicationError("payload_too_large", `Image exceeds the ${MAX_IMAGE_BYTES / (1024 * 1024)} MB preview limit`);
+    if (stat.size > limit) throw new ApplicationError("payload_too_large", `${label} exceeds the ${limit / (1024 * 1024)} MB preview limit`);
     const bytes = Buffer.alloc(stat.size + 1);
     let length = 0;
     while (length < bytes.length) {
@@ -51,11 +75,9 @@ function readImageTarget(target: PreviewTarget) {
       if (!count) break;
       length += count;
     }
-    if (length !== stat.size) throw new ApplicationError("conflict", "Image changed while loading");
-    const image = bytes.subarray(0, length);
-    const mediaType = rasterMediaType(image);
-    if (!mediaType) throw new ApplicationError("unsupported_media_type", "Preview supports PNG, JPEG, GIF, and WebP images");
-    return { bytes: image, mediaType };
+    if (length !== stat.size || fileRevision(stat) !== fileRevision(fstatSync(fd)))
+      throw new ApplicationError("conflict", label + " changed while loading");
+    return bytes.subarray(0, length);
   } finally { closeSync(fd); }
 }
 
@@ -66,7 +88,7 @@ export async function readTaskFile(cwd: string | undefined, path: string) {
   return text;
 }
 
-function previewText(bytes: Buffer) {
+function previewText(bytes: Uint8Array) {
   if (bytes.includes(0)) return undefined;
   try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
   catch { return undefined; }
@@ -76,7 +98,15 @@ function fileRevision(stat: Stats) {
   return createHash("sha256").update([stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(":")).digest("hex");
 }
 
-export async function inspectTaskFile(cwd: string | undefined, path: string): Promise<TaskFileDetails> {
+export async function inspectTaskFile(cwd: string | undefined, path: string, stored?: StoredReplyFile): Promise<TaskFileDetails> {
+  if (stored) {
+    const { size, revision } = stored;
+    const name = basename(path);
+    const details = { name, size, revision };
+    if (/\.pdf$/i.test(name)) return { ...details, pdf: true };
+    if (size > MAX_TEXT_BYTES || /\.(?:docx?|xlsx?|pptx?|zip)$/i.test(name)) return details;
+    return { ...details, text: previewText(stored.read()) };
+  }
   const { handle, stat } = await openPreview(taskFileTarget(cwd, path, "File"));
   try {
     const details = { name: basename(path), size: stat.size, revision: fileRevision(stat) };
@@ -85,7 +115,14 @@ export async function inspectTaskFile(cwd: string | undefined, path: string): Pr
   } finally { await handle.close(); }
 }
 
-export async function downloadTaskFile(cwd: string | undefined, path: string, revision: string) {
+export async function downloadTaskFile(cwd: string | undefined, path: string, revision: string, stored?: StoredReplyFile) {
+  if (stored) {
+    if (stored.revision !== revision) throw new ApplicationError("conflict", "This file changed. Reopen the link to review it again.");
+    const bytes = stored.read();
+    return { name: basename(path), size: stored.size, body: new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(bytes); controller.close(); },
+    }) };
+  }
   const { handle, stat } = await openPreview(taskFileTarget(cwd, path, "File"));
   try {
     if (fileRevision(stat) !== revision) throw new ApplicationError("conflict", "This file changed. Reopen the link to review it again.");
@@ -191,6 +228,6 @@ async function openPreview(target: PreviewTarget) {
 
 export const taskPreviews = {
   inspectFile: inspectTaskFile, downloadFile: downloadTaskFile, readFile: readTaskFile,
-  readReplyImage, readReplyVisualization,
+  readReplyImage, readReplyVisualization, readReplyFile,
   readImage: readTaskImage, readVisualization: readTaskVisualization,
 };

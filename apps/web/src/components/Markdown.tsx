@@ -4,7 +4,7 @@ import { ReplyMarkdown, replyComponents } from "@/design-system/product/ReplyMar
 import { imagePathSource, imageSource, localImagePath, isLocalImageLink, previewSource } from "../image-source";
 import { ImageLinkContext, ImagePreview, ImageTaskContext, ImageMessageContext, ImageWorkspaceContext } from "./ImagePreview";
 import { navigate, taskLinkHash } from "../router";
-import { taskFileLink } from "../task-file-link";
+import { taskFileLink } from "@palmagent/shared";
 import { Dialog, DialogTrigger } from "./ui/dialog";
 import { TaskFileViewer } from "./TaskFileViewer";
 import { MermaidBlock } from "./MermaidBlock";
@@ -38,7 +38,7 @@ function MarkdownLink({ href, children, node }: { href?: string; children?: Reac
       <DialogTrigger type="button" className={className + " cursor-pointer text-left"}>{children}</DialogTrigger>
       {node?.properties.previewHtml === true
         ? <VisualizationViewer taskId={taskId} path={file.path} message={message} />
-        : <TaskFileViewer taskId={taskId} path={file.path} line={file.line} />}
+        : <TaskFileViewer taskId={taskId} message={message} path={file.path} line={file.line} />}
     </Dialog></ImageLinkContext.Provider>;
   }
   const target = image ? previewSource(generated ? imagePathSource(generated.path) : href, taskId, generated?.key ?? message) : href;

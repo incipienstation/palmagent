@@ -43,6 +43,7 @@ import { ApplicationError } from "../../../../kernel/errors.js";
 const badRequest = (m: string) => new ApplicationError("bad_request", m);
 const notFound = (m: string) => new ApplicationError("not_found", m);
 const conflict = (m: string) => new ApplicationError("conflict", m);
+const replyFileKey = (key: number | string, path: string) => JSON.stringify(["file", key, path]);
 const workerImageKey = (runId: string, path: string) => JSON.stringify(["pinky-worker", runId, path]);
 
 function brainProvider(agent: AgentKind, device?: import("@palmagent/shared").PinkyDevice) {
@@ -118,16 +119,36 @@ export class TaskService implements PrStatusSink {
     return this.taskPreviews.readFile(task.worktreePath, requestedPath);
   }
 
-  inspectTaskFile(taskId: string, path: string) {
-    const task = this.getTask(taskId);
-    if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "File information unavailable");
-    return this.taskPreviews.inspectFile(task.worktreePath, path);
+  private captureFile(task: TaskState, key: number, path: string, messageId?: string) {
+    const worker = messageId?.startsWith("pinky-note:worker:") ? messageId.slice("pinky-note:worker:".length) : undefined;
+    const snapshot = replyFileKey(worker ?? key, path);
+    const stored = this.attachments.replyFile(task.taskId, snapshot);
+    if (stored) return stored;
+    // A missing worker result must never resolve relative to the chat's cwd.
+    const bytes = this.taskPreviews!.readReplyFile(worker ? undefined : task.worktreePath, path,
+      worker ? undefined : this.previewSession(task));
+    if (!bytes) return;
+    this.attachments.saveReplyFile(task.taskId, snapshot, bytes);
+    return this.attachments.replyFile(task.taskId, snapshot);
   }
 
-  downloadTaskFile(taskId: string, path: string, revision: string) {
+  private linkedFile(task: TaskState, path: string, message?: number) {
+    if (message === undefined) return;
+    const reply = this.db.replyPreviewMessage(task.taskId, message, path, "file");
+    if (!reply) return;
+    return this.captureFile(task, message, path, reply.id);
+  }
+
+  async inspectTaskFile(taskId: string, path: string, message?: number) {
+    const task = this.getTask(taskId);
+    if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "File information unavailable");
+    return this.taskPreviews.inspectFile(task.worktreePath, path, this.linkedFile(task, path, message));
+  }
+
+  async downloadTaskFile(taskId: string, path: string, revision: string, message?: number) {
     const task = this.getTask(taskId);
     if (!this.taskPreviews) throw new ApplicationError("service_unavailable", "File download unavailable");
-    return this.taskPreviews.downloadFile(task.worktreePath, path, revision);
+    return this.taskPreviews.downloadFile(task.worktreePath, path, revision, this.linkedFile(task, path, message));
   }
 
   private previewSession(task: TaskState) {
@@ -1096,7 +1117,13 @@ export class TaskService implements PrStatusSink {
       const changedReply = rows.some(({ event }) => event.kind === "assistant_text" || event.kind === "result"
         || event.kind === "status" && (event.payload as { subtype?: string } | null)?.subtype === "assistant_message");
       if (changedReply) {
-        for (const { key, path } of this.db.revisedReplyImages(task.taskId, rows[0].seq, rows.at(-1)!.seq)) capture(key, path);
+        for (const { key, id, images, files } of this.db.revisedReplyOutputs(task.taskId, rows[0].seq, rows.at(-1)!.seq)) {
+          for (const path of images) capture(key, path);
+          for (const path of files) {
+            try { this.captureFile(task, key, path, id); }
+            catch { /* Keep the message available. Opening the link retries capture. */ }
+          }
+        }
       }
     }
     for (const row of rows) this.hub.emitEvent(row);
@@ -2154,11 +2181,25 @@ export class TaskService implements PrStatusSink {
       this.notifyPinkyOutcome(id, runId, body);
   }
 
-  capturePinkyWorkerImages(id: string, runId: string, paths: Iterable<string>,
+  capturePinkyWorkerOutputs(id: string, runId: string, outputs: { image: Set<string>; file: Set<string> },
     source: { cwd: string; directories?: string[]; session?: PreviewSession }) {
     const task = this.cache.get(id), previews = this.taskPreviews;
     if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status) || !previews) return;
-    for (const path of paths) {
+    for (const path of outputs.file) {
+      const key = replyFileKey(runId, path);
+      const roots = [source.cwd, ...(path.startsWith("/") ? source.directories ?? [] : [])];
+      for (const root of roots) {
+        try {
+          if (this.attachments.replyFile(id, key)) break;
+          const bytes = previews.readReplyFile(root, path, source.session, true);
+          if (bytes) this.attachments.saveReplyFile(id, key, bytes);
+          break;
+        } catch (error) {
+          if (!(error instanceof ApplicationError) || error.code !== "not_found") break;
+        }
+      }
+    }
+    for (const path of outputs.image) {
       const key = workerImageKey(runId, path);
       if (this.attachments.deliveredImageId(id, key)) continue;
       try {
