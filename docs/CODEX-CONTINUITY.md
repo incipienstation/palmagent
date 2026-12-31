@@ -13,6 +13,11 @@ change Palmagent's session ownership or automatically submit another turn.
 
 ## Behavior
 
+Temporary Codex threads, including Pinky workers, report a null transcript path.
+Both hooks leave these threads to Codex during automatic compaction and at Stop.
+They cannot restore missing context without a transcript. A supplied transcript
+that cannot be read or verified still stops the turn.
+
 - A `SessionStart` hook with source `compact` recognizes an empty replacement
   containing only setup instructions. It restores recent user and visible
   assistant messages before the next model request.
@@ -43,7 +48,7 @@ when retiring the session; do not delete receipts while recovery is active.
 
 ## Setup
 
-This safeguard was tested with Codex 0.169.0. The transcript format is not a stable
+This safeguard was tested with Codex 0.180.0. The transcript format is not a stable
 public interface: rerun the native compatibility check when changing Codex versions.
 Node.js 22 or later is required. Copy the script to a durable private location before
 removing a development checkout. Prefer an immutable filename containing its SHA-256

@@ -15,7 +15,9 @@ const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
 
 // Explicit opt-in: exercises the installed native runtime with an isolated home
 // and a loopback model fixture. No credentials, API calls or live sessions.
-for (const mode of ['before', 'automatic', 'fallback', 'repeated-loss', 'failure']) {
+for (const mode of ['before', 'automatic', 'ephemeral', 'fallback', 'repeated-loss', 'failure']) {
+  const ephemeral = mode === 'ephemeral';
+  const automatic = mode === 'automatic' || ephemeral;
   const restoreBeforeModel = !['fallback', 'repeated-loss'].includes(mode);
   test(`native Codex context recovery: ${mode}`, {
     skip: !binary && 'Set PALMAGENT_CODEX_BINARY to test an installed Codex runtime.', timeout: 45_000,
@@ -44,16 +46,16 @@ for (const mode of ['before', 'automatic', 'fallback', 'repeated-loss', 'failure
       const reset = number === 1 || mode === 'repeated-loss' && number === 3;
       const item = reset
         ? { type: 'function_call', id: `fc-reset-${number}`, call_id: `call-reset-${number}`,
-          name: mode === 'automatic' ? 'exec_command' : 'new_context',
-          arguments: mode === 'automatic' ? JSON.stringify({ cmd: 'pwd' }) : '{}' }
+          name: automatic ? 'exec_command' : 'new_context',
+          arguments: automatic ? JSON.stringify({ cmd: 'pwd' }) : '{}' }
         : { type: 'message', id: `answer-${number}`, role: 'assistant', phase: 'final_answer', content: [{ type: 'output_text', text: 'Fixture response.' }] };
       const events = [
         { type: 'response.created', response: { id: `response-${number}`, status: 'in_progress' } },
         { type: 'response.output_item.added', output_index: 0, item: { ...item, ...(reset ? { arguments: '' } : {}) } },
         { type: 'response.output_item.done', output_index: 0, item },
         { type: 'response.completed', response: { id: `response-${number}`, status: 'completed', output: [item],
-          usage: { input_tokens: mode === 'automatic' && number === 1 ? 25_000 : 100,
-            output_tokens: 20, total_tokens: mode === 'automatic' && number === 1 ? 25_020 : 120,
+          usage: { input_tokens: automatic && number === 1 ? 25_000 : 100,
+            output_tokens: 20, total_tokens: automatic && number === 1 ? 25_020 : 120,
             input_tokens_details: { cached_tokens: 0 } } } },
       ];
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -128,7 +130,7 @@ requires_openai_auth = false
     await rpc('config/batchWrite', { reloadUserConfig: true, edits: hooks.map(hook => ({
       keyPath: `hooks.state.${JSON.stringify(hook.key)}.trusted_hash`, value: hook.currentHash, mergeStrategy: 'replace',
     })) });
-    const started = await rpc('thread/start', { cwd: home, model: 'fixture-model', modelProvider: 'fixture',
+    const started = await rpc('thread/start', { cwd: home, ephemeral, model: 'fixture-model', modelProvider: 'fixture',
       approvalPolicy: 'never', sandbox: 'read-only', baseInstructions: 'Follow the user request.' });
     await rpc('turn/start', { threadId: started.thread.id, input: [{ type: 'text', text: 'ORIGINAL_REQUEST_42: finish the requested check.' }] });
     assert.equal((await completion).status, 'completed');
@@ -140,6 +142,13 @@ requires_openai_auth = false
     }
     assert.equal(requests.length, restoreBeforeModel ? 2 : 3, 'recovery must not create a loop');
     const recovered = JSON.stringify(requests.at(-1));
+    if (ephemeral) {
+      assert.equal(started.thread.ephemeral, true);
+      assert.ok(notifications.some(row => row.method === 'hook/completed' &&
+        row.params.run.eventName === 'sessionStart' && row.params.run.status === 'completed'));
+      assert.doesNotMatch(recovered, /Palmagent context continuity/);
+      return;
+    }
     assert.match(recovered, /ORIGINAL_REQUEST_42/);
     assert.match(recovered, /Palmagent context continuity/);
     if (!restoreBeforeModel) assert.doesNotMatch(JSON.stringify(requests[1]), /ORIGINAL_REQUEST_42/);

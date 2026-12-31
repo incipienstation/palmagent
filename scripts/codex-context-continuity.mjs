@@ -163,9 +163,10 @@ export async function runHook(input, home = process.env.CODEX_HOME || join(homed
   const compact = input.hook_event_name === 'SessionStart' && input.source === 'compact';
   const stop = input.hook_event_name === 'Stop';
   if (!compact && !stop) return {};
-  // Ephemeral sessions have no persisted history to inspect. An ordinary Stop
-  // without a transcript is not evidence of a lost request.
-  if (stop && input.transcript_path == null) return {};
+  // Ephemeral threads report an explicit null even at SessionStart after
+  // compaction. Only Codex has their history. A missing field on compact or
+  // a supplied but unreadable transcript must still fail verification.
+  if (input.transcript_path === null || (stop && input.transcript_path === undefined)) return {};
   const loss = await inspectContinuity(input);
   if (!loss || stop && loss.restored) return {};
   // A continuation may itself lose context. Never loop or silently accept that
