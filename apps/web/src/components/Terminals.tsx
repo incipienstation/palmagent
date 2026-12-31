@@ -33,6 +33,16 @@ import { useUpdateState } from "../update-state";
 
 const terminalStateLabels = { starting: "Starting", running: "Running", closing: "Closing", exited: "Exited", lost: "Stopped" };
 
+function shellStatus(terminal: TerminalSession) {
+  switch (terminal.state) {
+    case "starting": return terminal.startError ? "Shell could not start" : "Starting shell…";
+    case "closing": return "Closing shell…";
+    case "lost": return "Shell stopped unexpectedly";
+    case "exited": return "Shell exited" + (terminal.exitCode !== undefined ? " · " + terminal.exitCode : "");
+    case "running": return "Leaving this screen keeps the shell and its commands running.";
+  }
+}
+
 export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; repoId?: string; onClose?: () => void }) {
   const navigation = useAppNavigation();
   const docked = !onClose && navigation?.desktopSidebar;
@@ -207,7 +217,7 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
         <EmptyState icon={TerminalIcon}
           pending={(!loaded && !error) || active?.state === "closing" || (active?.state === "starting" && !active.startError)}
           action={!loaded && error ? { label: "Retry terminals", onClick: () => retryList.current() } : undefined}
-          title={active ? active.state === "starting" ? active.startError ? "Shell could not start" : "Starting shell…" : active.state === "closing" ? "Closing shell…" : active.state === "lost" ? "Shell stopped unexpectedly" : "Shell exited" + (active.exitCode !== undefined ? " · " + active.exitCode : "") : !loaded ? error ? "Could not load terminals." : "Loading terminals…" : "Open a terminal"}
+          title={active ? shellStatus(active) : !loaded ? error ? "Could not load terminals." : "Loading terminals…" : "Open a terminal"}
           subtitle={stopped ? active?.startError ?? "Open a new terminal to continue." : !active && loaded ? target ? "Terminals keep running when you leave this screen." : "Choose a Space to get started." : undefined}
         >
           {showCreate && <>
@@ -232,16 +242,16 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
       returnFocus={actionsButton} />}
     <Dialog open={details} onOpenChange={setDetails}>
       <DialogContent returnFocus={actionsButton}><DialogHeader><DialogTitle>Terminal details</DialogTitle>
-        <DialogDescription>Leaving this screen keeps the shell and its commands running.</DialogDescription></DialogHeader>
+        <DialogDescription>{active ? shellStatus(active) : "No terminal selected."}</DialogDescription></DialogHeader>
         <DialogBody contentClassName="flex flex-col gap-3">
           {spacePicker}
           {active && <>
             <DetailSection title="Started in">
               <CopyableValue value={active.initialCwd} label="Copy working directory" />
             </DetailSection>
-            <DetailSection title="Attach from host">
+            {active.state === "running" && <DetailSection title="Attach from host">
               <CopyableValue value={"palmagent terminal attach " + active.id} label="Copy attach command" />
-            </DetailSection>
+            </DetailSection>}
           </>}
         </DialogBody>
       </DialogContent>
