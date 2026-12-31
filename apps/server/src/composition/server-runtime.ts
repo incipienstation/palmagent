@@ -1,3 +1,4 @@
+import type { NativeRetainedTurns } from "../modules/tasks/adapters/outbound/native-retained-turns.js";
 import { schedulePinky } from "./pinky-schedule.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +8,7 @@ import { LocalAccountProfiles } from "../modules/tasks/adapters/outbound/account
 import { NativeReadHttp } from "../modules/installation/adapters/outbound/native-read-http.js";
 import { NativeTaskTranscript } from "../modules/tasks/adapters/outbound/native-task-transcript.js";
 import { NativeTaskActivity } from "../modules/tasks/adapters/outbound/native-task-activity.js";
-import { NativeRetainedTurns } from "../modules/tasks/adapters/outbound/native-retained-turns.js";
+
 import { NativeTaskUsage } from "../modules/tasks/adapters/outbound/native-task-usage.js";
 import { startBrain } from "./pinky-brain.js";
 import { createPinkyConversations } from "./pinky.js";
@@ -31,7 +32,7 @@ import { VoiceSessions } from "../modules/agents/adapters/outbound/voice.js";
 import { CodexSideChats } from "../modules/agents/adapters/outbound/side-chat.js";
 import { taskPreviews } from "../modules/tasks/adapters/outbound/task-previews.js";
 import { config, validateConfig } from "./config.js";
-import { Db } from "./database.js";
+import { openTaskDatabase } from "./task-database.js";
 import { ExecutionBackend } from "../modules/agents/adapters/outbound/execution-client.js";
 import { DaemonBackend } from "../modules/agents/adapters/outbound/daemon-client.js";
 import { GithubService } from "../modules/tasks/adapters/outbound/github.js";
@@ -87,8 +88,6 @@ async function selectBackend(owner?: NativeRetainedTurns): Promise<RunnerBackend
 export async function createRuntime(runtimeLease: number) {
   validateConfig();
   const resources = new ResourceScope();
-  const db = new Db(config.dbPath);
-  resources.defer(() => db.close());
   const hub = new Hub();
   const supervisor = new ProcessSupervisor(config.concurrency);
   const worktrees = new WorktreeManager();
@@ -106,14 +105,10 @@ export async function createRuntime(runtimeLease: number) {
     const binary = nativeRoutines ? goApiBinary(config.executionRelease!) : config.goApi;
     const taskApi = binary ? { taskApiDir: mkdtempSync(join(tmpdir(), "palmagent-api-")) } : undefined;
     if (taskApi) resources.defer(() => rmSync(taskApi.taskApiDir, { recursive: true, force: true }));
-    const retainedTurns = binary ? new NativeRetainedTurns(
-      binary, config.dbPath, runtimeLease,
-      () => { console.error("Task owner disconnected. Restarting the API to recover retained turns."); process.kill(process.pid, "SIGTERM"); }, taskApi?.taskApiDir,
-    ) : undefined;
-    if (retainedTurns) {
-      resources.defer(() => retainedTurns.close());
-      db.selectTaskOwner(retainedTurns);
-    }
+    const { db, owner: retainedTurns } = openTaskDatabase(config.dbPath, resources, binary && taskApi ? {
+      binary, lease: runtimeLease, directory: taskApi.taskApiDir,
+      failed: () => { console.error("Task owner disconnected. Restarting the API to recover retained turns."); process.kill(process.pid, "SIGTERM"); },
+    } : undefined);
     backend = await selectBackend(retainedTurns);
     const selectedBackend = backend;
     resources.defer(() => selectedBackend.close?.());

@@ -1,3 +1,4 @@
+import { schemaSQL } from "../../../../platform/sqlite/migrations/schema.js";
 import { SelectedSkillsSchema, type SkillSelection } from "@palmagent/shared";
 import Database from "better-sqlite3";
 import { randomUUID, createHash } from "node:crypto";
@@ -6,7 +7,7 @@ import { join } from "node:path";
 import { ensurePrivateDirectory, ensurePrivateFile, writePrivateFileAtomic } from "../../../../platform/filesystem/private-files.js";
 import { processIdentity } from "../../../../platform/process/identity.js";
 import { ExecutionStartSchema, ExecutionIdSchema, ExecutionCommandSchema, EXECUTION_PROTOCOL, type ExecutionStart, type ExecutionCommand, type ExecutionCommandResult } from "@palmagent/shared/executions";
-import type { RawEvent } from "../../domain/execution.js";
+import type { Emit, RawEvent, JournalCommit } from "../../domain/execution.js";
 import { prepareFiles, releaseFiles, restoreFiles, sweepFiles } from "./execution-files.js";
 import { NativeCommandChannel } from "../../../../platform/ipc/native-command-channel.js";
 import { notifyExecutionCommands } from "./execution-wake.js";
@@ -26,7 +27,7 @@ export interface CommandRecord { id: string; execution: string; body: ExecutionC
 /** Stable execution authority. Web/product database migrations never touch it. */
 export class ExecutionStore {
   readonly db: Database.Database;
-  constructor(readonly directory: string) {
+  constructor(readonly directory: string, nativeBootstrap = false) {
     ensurePrivateDirectory(directory);
     const path = join(directory, "executions.sqlite");
     this.db = new Database(path);
@@ -34,30 +35,16 @@ export class ExecutionStore {
     this.db.pragma("busy_timeout = 5000");
     this.db.pragma("journal_mode = WAL");
     this.db.pragma("synchronous = FULL");
+    if (nativeBootstrap) return;
     const version = this.db.pragma("user_version", { simple: true });
     if (version !== 0 && version !== EXECUTION_PROTOCOL) { this.db.close(); throw new Error("Unsupported execution store version"); }
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS executions (
-        id TEXT PRIMARY KEY, taskId TEXT NOT NULL, protocol INTEGER NOT NULL,
-        release TEXT NOT NULL, node TEXT NOT NULL, args TEXT NOT NULL,
-        state TEXT NOT NULL, ownerKey TEXT NOT NULL, pid INTEGER, identity TEXT,
-        question TEXT, lastSeq INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL);
-      CREATE UNIQUE INDEX IF NOT EXISTS live_task ON executions(taskId) WHERE state IN ('queued','starting','running');
-      CREATE UNIQUE INDEX IF NOT EXISTS live_owner ON executions(ownerKey) WHERE state IN ('queued','starting','running');
-      CREATE INDEX IF NOT EXISTS execution_state ON executions(state);
-      CREATE TABLE IF NOT EXISTS events (execution TEXT NOT NULL, seq INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(execution,seq));
-      CREATE TABLE IF NOT EXISTS commands (execution TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, result TEXT NOT NULL, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(execution,id));
-      CREATE TABLE IF NOT EXISTS admission_settings (id INTEGER PRIMARY KEY CHECK(id=1), capacity INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS control_state (taskId TEXT PRIMARY KEY, body TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS ephemeral_executions (execution TEXT PRIMARY KEY);
-      CREATE TABLE IF NOT EXISTS skill_inputs (execution TEXT PRIMARY KEY, body TEXT NOT NULL);
-    `);
+    this.db.exec(schemaSQL("journal"));
     if (version === 0) this.db.pragma(`user_version = ${EXECUTION_PROTOCOL}`);
   }
   private channel?: { request(body: object): unknown; requestAsync?(body: object): Promise<unknown>; close?(): Promise<void> };
   get native() { return !!this.channel; }
-  // Bootstrap and restore file-backed inputs in the adapter. The Go peer
-  // owns journal transitions once attached, including command receipts.
+  // The adapter restores file-backed inputs. The Go peer owns journal
+  // transitions once attached, including command receipts.
   attachJournal(binary: string, wake: () => void, failed: () => void, host: string) {
     this.connect(() => new NativeCommandChannel(binary, ["execution-journal", this.directory, host], wake, failed));
   }
@@ -75,9 +62,10 @@ export class ExecutionStore {
     return reply.value;
   }
   assistant(pinky: object) { return this.request({ op: "assistant", pinky }); }
-  page(id: string, after: number, receipts: string[]) {
+  page(id: string, after: number, receipts: string[], project?: ReturnType<NonNullable<Emit["projection"]>>) {
     const page = this.request<{ state: ExecutionRecord["state"]; lastSeq: number;
-      rows: { seq: number; body: string }[]; receipts: Record<string, ExecutionCommandResult> }>({ op: "page", id, after, receipts });
+      commit?: JournalCommit; replayedThrough?: number; rows: { seq: number; body: string }[];
+      receipts: Record<string, ExecutionCommandResult> }>({ op: "page", id, after, receipts, project });
     if (page.state === "lost") releaseFiles(this.directory, id);
     return page;
   }
@@ -187,6 +175,9 @@ export class ExecutionStore {
   }
   list(): ExecutionRecord[] {
     return (this.db.prepare("SELECT id FROM executions ORDER BY rowid").all() as { id: string }[]).map(({ id }) => this.get(id));
+  }
+  prepareLaunches(limit: number) {
+    return this.request<{ ready: string[]; pending: boolean }>({ op: "launches", limit });
   }
   pendingLaunches(): ExecutionRecord[] {
     return (this.db.prepare("SELECT id FROM executions WHERE state='starting' AND pid IS NULL ORDER BY rowid").all() as { id: string }[])

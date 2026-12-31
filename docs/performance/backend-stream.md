@@ -148,3 +148,63 @@ after changing the error text. Check that each edit changes the binary hash.
 cargo build --release --locked -p palmagent-runtime
 (cd apps/task-watch && CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o palmagent-api ./cmd/palmagent-api)
 ```
+
+## Direct journal projection
+
+A second experiment on Linux ARM64 compared the installed Go API from
+[alpha.240](https://github.com/incipienstation/palmagent/commit/abb52770)
+and its matching source adapters with the implementation of
+[direct journal projection](../decisions/0030-project-retained-executions.md).
+Both versions already used Go. The comparison includes the writer progress
+signal, projection and stream changes together.
+
+The same browser hook consumed events from a synthetic provider in a
+retained execution host. A callback supplied 32 characters and changed
+message identity every 64 events. Each of six interleaved runs per version
+checked exact text, ordering, raw and visible cursors and a single in-flight
+history request. All 49,932 measured events matched. Exclude warm-up.
+Times below are medians across runs. Parentheses give the range of trial
+p95 values in milliseconds from callback to browser cache. CPU is summed
+milliseconds for the coordinator, Task owner, host and host journal over
+one workload, excluding Chromium.
+
+| Offered events/s | Events | alpha.240 p95 | Direct p95 | alpha.240 CPU | Direct CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 5 | 10 | 40 (23–62) | 35 (25–83) | 120 | 105 |
+| 50 | 150 | 103 (70–169) | 87 (65–219) | 1,220 | 1,060 |
+| 1,000 individual | 1,000 | 385 (239–911) | 102 (82–274) | 600 | 730 |
+| 1,000 in groups of ten | 3,000 | 145 (94–495) | 107 (86–186) | 2,260 | 2,465 |
+
+At one callback per millisecond a busy SQLite writer could delay the final
+barrier for most of the run. The progress signal let the browser read a
+median of 21 pages instead of 12. This used more CPU. Neither the small
+sample at 5 events/s nor the overlapping ranges at 50 establish a general
+latency improvement. This was a shared machine with variable load.
+
+The stripped API grew by 64 KiB. With a warm compiler cache, five isolated
+queue-message edits per version took a median of 5.32 s and 5.52 s from
+the build command through a fresh server responding to health and Task
+requests. Both used the same Go build flags. The old source launch required
+an explicit build. Development now includes that build. These measurements
+do not establish a faster edit cycle or a smaller installation.
+
+### Reconnects
+
+A separate paired run kept both versions active. Chromium alternated the
+order of authenticated connections, consumed the first data frame, checked
+the scope and closed the stream. Each cell covers 160 connections after
+eight warm-ups. Values are p50 / p95 milliseconds. The larger inbox added
+64 idle Tasks to the active Task.
+
+| Tasks | Subscription | alpha.240 | Direct |
+| ---: | --- | ---: | ---: |
+| 1 | Inbox | 11.8 / 30.6 | 12.5 / 41.6 |
+| 1 | Detail | 13.6 / 35.4 | 13.3 / 49.1 |
+| 65 | Inbox | 6.5 / 19.3 | 7.7 / 21.7 |
+| 65 | Detail | 7.2 / 21.8 | 7.4 / 21.6 |
+
+All 1,280 measured frames matched their expected scope. The two sizes ran
+at different times. Both versions had multi-second outliers. The direct
+path selects committed data after metadata registration and still incurs
+the private route handshake. This experiment showed no consistent
+reconnect improvement.

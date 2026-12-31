@@ -45,9 +45,17 @@ export type RawEvent = { [K in AgentEvent["kind"]]: Omit<AgentEvent<K>, "agent" 
 
 export interface Emit {
   (event: RawEvent, rawSeq?: number): void;
-  // A retained consumer may commit a contiguous run as one unit. No
-  // callback or receipt can interleave the entries of that run.
-  text?(events: Extract<RawEvent, { kind: "assistant_text" }>[], first: number): void;
+  // The native Task owner can consume a leading text run before the
+  // next control callback. Details are needed only for local observers.
+  projection?(): { taskId: string; generation: number; sessionId?: string; details: boolean } | undefined;
+  committed?(commit: JournalCommit): void;
+}
+
+export interface JournalCommit {
+  capture?: number;
+  through: number;
+  ts: number;
+  rows?: { id: number; seq: number; body: string }[];
 }
 
 export interface ExecutionControlState { stopping: boolean; steerRestart: boolean; pendingSteer: Array<{ text: string; images: InputAttachment[] }> }

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 
 	_ "modernc.org/sqlite"
@@ -23,6 +24,7 @@ import (
 type object = map[string]any
 type pending map[string]int64
 type Owner struct {
+	writer     sync.Mutex
 	ctx        context.Context
 	db         *sql.DB
 	conn       *sql.Conn
@@ -251,6 +253,8 @@ func (o *Owner) atomic(fn func() any) any {
 }
 
 func (o *Owner) reply(line string) (reply object) {
+	o.writer.Lock()
+	defer o.writer.Unlock()
 	var command object
 	defer func() {
 		if failure := recover(); failure != nil {
@@ -278,6 +282,8 @@ func (o *Owner) Run() error {
 func (o *Owner) handle(c object) any {
 	k, id := str(c["kind"]), str(c["taskId"])
 	switch k {
+	case "bootstrap":
+		return o.bootstrap()
 	case "openJournal":
 		require(o.journal == nil && o.assistant == nil, "Expected the project coordinator")
 		var err error
@@ -288,7 +294,12 @@ func (o *Owner) handle(c object) any {
 		// Reattachment consults the journal before Task recovery is complete.
 		// Journal commits are independent of the product transaction.
 		require(o.journal != nil, "Missing execution journal")
-		return o.journal.Reply([]byte(encode(c["request"])))
+		request := obj(c["request"])
+		reply := o.journal.Reply([]byte(encode(request)))
+		if page, ok := reply.Value.(execution.Page); ok && request["project"] != nil {
+			reply.Value = o.projectPage(page, request)
+		}
+		return reply
 	case "pinky":
 		// Hydration and reattachment may read reminder and source identities.
 		// Keep all mutations behind the recovery commit.
@@ -318,6 +329,11 @@ func (o *Owner) handle(c object) any {
 		default:
 			check(errors.New("Invalid transaction action"))
 		}
+		return nil
+	case "replyCaptures":
+		return o.rows("SELECT task_id AS taskId,revision,session_id AS sessionId FROM reply_capture_queue ORDER BY task_id,revision")
+	case "captured":
+		o.exec("DELETE FROM reply_capture_queue WHERE task_id=? AND revision=?", id, c["revision"])
 		return nil
 	case "auth":
 		return o.auth(c)
@@ -363,13 +379,22 @@ func (o *Owner) handle(c object) any {
 		case "finishTurn":
 			return o.finishTurn(id, c)
 		case "create":
-			o.create(decode(str(c["row"])))
+			row := decode(str(c["row"]))
+			o.create(row)
+			if payload := str(c["dispatch"]); payload != "" {
+				require(row["status"] == "queued" && decode(payload)["subtype"] == "dispatch", "Invalid first Task event")
+				now := row["created_at"]
+				return o.appendEvents(str(row["id"]), object{
+					"metadata": object{}, "now": now,
+					"events": []any{object{"kind": "status", "payload": payload, "ts": now}},
+				}, false)[0]
+			}
 		case "lifecycle":
 			return o.lifecycle(list(c["changes"]))
 		case "spaceCatalog":
 			return o.catalog(obj(c["mutation"]))
 		case "append":
-			return o.appendEvents(id, c)
+			return o.appendEvents(id, c, false)
 		case "start":
 			o.queue(id, object{"kind": "startingRuntime", "runId": c["runId"], "now": c["now"]})
 		case "taskAction":

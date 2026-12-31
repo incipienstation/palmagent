@@ -268,15 +268,25 @@ func (s *service) settle(c command) error {
 		// A late duplicate never overwrites the first receipt. A wrong Task ID
 		// leaves the original request pending for recovery.
 		var expected string
-		err := tx.QueryRow("SELECT 't_' || json_extract(dispatch_json,'$.clientRequestId') FROM routine_runs WHERE id=? AND dispatch_json IS NOT NULL", c.Run).Scan(&expected)
+		var committed bool
+		err := tx.QueryRow(`SELECT 't_' || json_extract(r.dispatch_json,'$.clientRequestId'),
+ EXISTS(SELECT 1 FROM tasks t WHERE t.id='t_' || json_extract(r.dispatch_json,'$.clientRequestId')
+ AND t.repo_id=json_extract(r.dispatch_json,'$.repoId') AND t.agent=json_extract(r.dispatch_json,'$.agent')
+ AND t.prompt=json_extract(r.dispatch_json,'$.prompt') AND t.origin IS NULL)
+ FROM routine_runs r WHERE r.id=? AND r.dispatch_json IS NOT NULL`, c.Run).Scan(&expected, &committed)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if c.TaskID != nil && *c.TaskID != expected {
+		if c.TaskID != nil && (*c.TaskID != expected || !committed) {
 			return unavailable
+		}
+		// Creation may have committed before its adapter lost the reply.
+		// Resolve the original admission against the Task in this transaction.
+		if committed {
+			c.TaskID, c.Note = &expected, nil
 		}
 		return changed(tx.Exec("UPDATE routine_runs SET task_id=?,note=?,dispatch_json=NULL WHERE id=? AND dispatch_json IS NOT NULL", c.TaskID, c.Note, c.Run))
 	})

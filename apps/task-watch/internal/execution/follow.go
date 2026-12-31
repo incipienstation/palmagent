@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/sys/unix"
 	"palmagent/task-watch/internal/change"
@@ -40,6 +41,9 @@ func watch(ctx context.Context, db *sql.DB, path, host string, fd uintptr) (*sig
 		return nil, err
 	}
 	s := &signals{file: file, out: os.NewFile(fd, "journal-changes"), pending: make(chan struct{}, 1), pids: map[int]string{}}
+	if host == "" {
+		events = s.withProgress(ctx, events)
+	}
 	go func() {
 		for {
 			select {
@@ -71,6 +75,39 @@ func watch(ctx context.Context, db *sql.DB, path, host string, fd uintptr) (*sig
 	}()
 	return s, nil
 }
+
+// An unbroken sequence of FULL-sync writes can starve BEGIN IMMEDIATE.
+// Keep a trailing commit barrier for the last WAL write, but let the
+// coordinator read the committed prefix while that barrier is blocked.
+// This is driven only by real file changes. No timer reads an idle journal.
+func (s *signals) withProgress(ctx context.Context, events <-chan struct{}) <-chan struct{} {
+	pending := make(chan struct{}, 1)
+	go func() {
+		defer close(pending)
+		var queued time.Time
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case _, ok := <-events:
+				if !ok {
+					return
+				}
+				select {
+				case pending <- struct{}{}:
+					queued = time.Now()
+				default:
+					if time.Since(queued) >= 32*time.Millisecond {
+						s.notify()
+						queued = time.Now()
+					}
+				}
+			}
+		}
+	}()
+	return pending
+}
+
 func (s *signals) close() { s.file.Close(); s.out.Close() }
 func (s *signals) notify() {
 	select {
@@ -131,18 +168,21 @@ func (s *signals) alive(pid int, identity string) bool {
 	return true
 }
 
-type entry struct {
+type Entry struct {
 	Seq  int64  `json:"seq"`
 	Body string `json:"body"`
 }
-type page struct {
+
+// Page is a bounded, contiguous journal snapshot. TaskID stays internal to the coordinator.
+type Page struct {
+	TaskID   string            `json:"-"`
 	State    string            `json:"state"`
 	LastSeq  int64             `json:"lastSeq"`
-	Rows     []entry           `json:"rows"`
+	Rows     []Entry           `json:"rows"`
 	Receipts map[string]string `json:"receipts"`
 }
 
-func (j *Journal) page(r request) page {
+func (j *Journal) page(r request) Page {
 	for {
 		p, pid, identity := j.read(r)
 		if p.State != "running" || pid == 0 || identity == "" || j.signals.alive(pid, identity) {
@@ -153,7 +193,7 @@ func (j *Journal) page(r request) page {
 		j.run(request{Op: "lost", ID: r.ID, PID: int64(pid), Identity: identity})
 	}
 }
-func (j *Journal) read(r request) (page, int, string) {
+func (j *Journal) read(r request) (Page, int, string) {
 	// A deferred snapshot gives commands and their associated events the
 	// same high-water mark. No write lock is held while waiting for a client.
 	ctx := context.Background()
@@ -163,10 +203,10 @@ func (j *Journal) read(r request) (page, int, string) {
 	_, err = conn.ExecContext(ctx, "BEGIN")
 	check(err)
 	defer conn.ExecContext(ctx, "ROLLBACK")
-	p := page{Rows: []entry{}, Receipts: map[string]string{}}
+	p := Page{Rows: []Entry{}, Receipts: map[string]string{}}
 	var pid int
 	var identity string
-	check(conn.QueryRowContext(ctx, "SELECT state,coalesce(pid,0),coalesce(identity,''),lastSeq FROM executions WHERE id=?", r.ID).Scan(&p.State, &pid, &identity, &p.LastSeq))
+	check(conn.QueryRowContext(ctx, "SELECT taskId,state,coalesce(pid,0),coalesce(identity,''),lastSeq FROM executions WHERE id=?", r.ID).Scan(&p.TaskID, &p.State, &pid, &identity, &p.LastSeq))
 	require(p.LastSeq >= r.After, "journal cursor beyond head")
 	if p.LastSeq > r.After {
 		rows, err := conn.QueryContext(ctx, "SELECT seq,body FROM events WHERE execution=? AND seq>? ORDER BY seq LIMIT 256", r.ID, r.After)
@@ -174,7 +214,7 @@ func (j *Journal) read(r request) (page, int, string) {
 		defer rows.Close()
 		size := 0
 		for rows.Next() {
-			var row entry
+			var row Entry
 			check(rows.Scan(&row.Seq, &row.Body))
 			require(row.Seq == r.After+int64(len(p.Rows))+1, "missing journal sequence "+strconv.FormatInt(row.Seq, 10))
 			p.Rows = append(p.Rows, row)

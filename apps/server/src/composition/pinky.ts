@@ -2,7 +2,7 @@ import { nativePinky } from "../modules/pinky/adapters/outbound/native-pinky.js"
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { acquireRuntimeLock } from "../platform/filesystem/update-lock.js";
-import { NativeRetainedTurns } from "../modules/tasks/adapters/outbound/native-retained-turns.js";
+
 import { NativeTaskTranscript } from "../modules/tasks/adapters/outbound/native-task-transcript.js";
 import { NativeTaskActivity } from "../modules/tasks/adapters/outbound/native-task-activity.js";
 import { NativeTaskUsage } from "../modules/tasks/adapters/outbound/native-task-usage.js";
@@ -18,7 +18,7 @@ import { LocalNativeSessionAdapter } from "../modules/tasks/adapters/outbound/na
 import type { TaskService } from "../modules/tasks/application/use-cases/task-service.js";
 import { createAttachmentStorage } from "./attachments.js";
 import { createTaskService } from "./task-service.js";
-import { Db } from "./database.js";
+import { openTaskDatabase } from "./task-database.js";
 
 type Dependencies = Parameters<typeof createTaskService>;
 
@@ -33,17 +33,13 @@ export function createPinkyConversations(directory: string, source: TaskService,
   const api = native && { taskApiDir: mkdtempSync(join(tmpdir(), "palmagent-pinky-")) };
   if (api) resources.defer(() => rmSync(api.taskApiDir, { recursive: true, force: true }));
   const path = join(directory, "pinky", "threads.sqlite");
-  const db = new Db(path);
-  resources.defer(() => db.close());
+  let workers: ReturnType<typeof createPinkyWorkers> | undefined;
+  const { db, owner } = openTaskDatabase(path, resources, native && lease && api ? {
+    binary: native.binary, lease: lease.fd, directory: api.taskApiDir, failed: native.failed, jobsChanged: () => workers?.wake(),
+  } : undefined);
   if (!db.getRepo(PINKY_WORKSPACE_ID)) db.insertRepo({
     id: PINKY_WORKSPACE_ID, name: "Pinky", path: "", defaultBaseRef: "", vcs: "none", createdAt: 0,
   });
-  let workers: ReturnType<typeof createPinkyWorkers> | undefined;
-  const owner = native && lease && new NativeRetainedTurns(native.binary, path, lease.fd, native.failed, api?.taskApiDir, () => workers?.wake());
-  if (owner) {
-    resources.defer(() => owner.close());
-    db.selectTaskOwner(owner);
-  }
   const hub = new Hub();
   const attachments = createAttachmentStorage(owner?.attachments ?? db, policy);
   resources.defer(() => attachments.close());

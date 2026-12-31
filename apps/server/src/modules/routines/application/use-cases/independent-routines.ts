@@ -1,4 +1,4 @@
-import type { CreateTaskRequest, TaskState, CreateRoutineRequest, UpdateRoutineRequest } from "@palmagent/shared";
+import type { CreateRoutineRequest, UpdateRoutineRequest } from "@palmagent/shared";
 import type { RoutineUseCases } from "../ports/inbound/routine-use-cases.js";
 import { ApplicationError } from "../../../../kernel/errors.js";
 import type { RoutineTaskUseCases } from "../ports/outbound/routines.js";
@@ -16,7 +16,7 @@ export class IndependentRoutines implements RoutineUseCases {
   private observed?: RoutineStatus;
   private scripts = 0;
   constructor(private readonly local: RoutineService, private readonly native: RoutineRuntime,
-    private readonly events: Pick<TaskEventPublisher, "emitReadChange">, private readonly tasks: RoutineTaskUseCases & { createdTask(req: CreateTaskRequest): TaskState | undefined }) {}
+    private readonly events: Pick<TaskEventPublisher, "emitReadChange">, private readonly tasks: RoutineTaskUseCases) {}
   get activeScriptCount() { return this.scripts; }
   get updateBlockingScriptCount() { return 0; }
   async initialize() {
@@ -75,17 +75,13 @@ export class IndependentRoutines implements RoutineUseCases {
   }
   private async send(dispatch: AgentDispatch, includeNext: boolean) {
     if (this.closed || this.tasks.updating) throw new ApplicationError("service_unavailable", "Task admission is paused");
-    // A pending v1 admission may predate the explicit local account.
-    const request = dispatch.task.accountId ? dispatch.task : { ...dispatch.task, accountId: "local-" + dispatch.task.agent };
     let receipt: { taskId?: string; note?: string };
     try {
-      receipt = { taskId: this.tasks.createTask(request).taskId };
+      receipt = { taskId: this.tasks.createTask(dispatch.task).taskId };
     } catch (error) {
       if (error instanceof ApplicationError && ["service_unavailable", "update_in_progress"].includes(error.code)) throw error;
-      // A post-commit failure may leave a real Task. A disconnected Tasks owner
-      // cannot confirm absence and its pending receipt is retried on the next notification.
-      const committed = this.tasks.createdTask(request);
-      receipt = committed ? { taskId: committed.taskId } : { note: error instanceof Error ? error.message : String(error) };
+      // The scheduler checks the durable Task before recording an error.
+      receipt = { note: error instanceof Error ? error.message : String(error) };
     }
     const settled = await this.native.settleDispatch(dispatch.id, receipt, includeNext);
     if (settled.status && settled.status.instance === this.observed?.instance) this.observe(settled.status);

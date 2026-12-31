@@ -129,7 +129,9 @@ pnpm install
 pnpm dev
 ```
 
-To run the web app, start `pnpm web:dev` in another terminal.
+On Linux, `pnpm dev` builds and starts the [Go Task owner](docs/performance/task-stream.md#go-api-in-development).
+Install the Go toolchain before starting the backend. To run the web app,
+start `pnpm web:dev` in another terminal.
 Before opening an ordinary PR into `develop`, merge the latest `origin/develop` into your
 clean, committed branch. Run `node scripts/verify-local.mjs` before each push to scan
 outgoing Git history for possible leaks. Review assets and private context that pattern matching cannot identify.

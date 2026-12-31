@@ -133,8 +133,8 @@ export class Db {
   readonly upsertPushSub: SqliteTasks["upsertPushSub"];
   readonly deletePushSub: SqliteTasks["deletePushSub"];
   readonly listPushSubs: SqliteTasks["listPushSubs"];
-  constructor(readonly path: string) {
-    this.connection = openDatabase(path);
+  constructor(readonly path: string, bootstrap?: () => void) {
+    this.connection = openDatabase(path, bootstrap);
     try {
     const spaces = new SqliteSpaces(this.connection);
     this.spaceWriter = spaces;

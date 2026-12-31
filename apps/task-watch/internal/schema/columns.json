@@ -1,0 +1,41 @@
+{
+  "auth_sessions": [
+    "device_label TEXT",
+    "last_active_at INTEGER",
+    "login_method TEXT NOT NULL DEFAULT 'passkey'"
+  ],
+  "enroll_tokens": [
+    "session_token TEXT"
+  ],
+  "tasks": [
+    "pinky_check_ins_paused INTEGER NOT NULL DEFAULT 0",
+    "origin TEXT",
+    "provider_title TEXT",
+    "pinned_at INTEGER",
+    "skills_json TEXT",
+    "session_control TEXT",
+    "pr_url TEXT",
+    "effort TEXT",
+    "last_raw_seq INTEGER NOT NULL DEFAULT 0",
+    "pending_input TEXT",
+    "pending_approval TEXT",
+    "pr_urls TEXT"
+  ],
+  "routine_runs": [
+    "result_json TEXT",
+    "dispatch_json TEXT"
+  ],
+  "routines": [
+    "kind TEXT NOT NULL DEFAULT 'agent'",
+    "script_json TEXT",
+    "effort TEXT",
+    "preset TEXT NOT NULL DEFAULT 'custom'"
+  ],
+  "repos": [
+    "vcs TEXT NOT NULL DEFAULT 'git'"
+  ],
+  "attachments": [
+    "unused_since INTEGER",
+    "expired_at INTEGER"
+  ]
+}

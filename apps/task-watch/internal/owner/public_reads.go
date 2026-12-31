@@ -1,6 +1,7 @@
 package owner
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -16,12 +17,31 @@ func publicRead(r *http.Request) (string, url.Values) {
 	if r.Method != "GET" || r.ContentLength != 0 || len(r.TransferEncoding) != 0 || r.URL.RawPath != "" || r.Header.Get("Upgrade") != "" {
 		return "", nil
 	}
-	if r.URL.Path == "/api/routines" {
+	if r.URL.Path == pathStream {
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil {
+			return "", nil
+		}
+		for field, values := range q {
+			if len(values) != 1 || !oneOf(field, "task", "format", "details", "snapshots", "taskChanges") {
+				return "", nil
+			}
+		}
+		if len(q) == 2 && q.Get("snapshots") == "1" && q.Get("taskChanges") == "1" {
+			return "inbox", nil
+		}
+		if projectTaskKey(q.Get("task")) && q.Get("format") == "transcript" && !q.Has("snapshots") && !q.Has("taskChanges") &&
+			(!q.Has("details") || oneOf(q.Get("details"), "summary", "full")) {
+			return "detail", url.Values{"taskId": {q.Get("task")}}
+		}
+		return "", nil
+	}
+	if r.URL.Path == pathRoutines {
 		return "routines", nil
 	}
-	if raw, ok := strings.CutPrefix(r.URL.Path, "/api/routines/"); ok {
+	if raw, ok := strings.CutPrefix(r.URL.Path, pathRoutines+"/"); ok {
 		id, tail, runs := strings.Cut(raw, "/")
-		if !taskKey.MatchString(id) || id == "context" || runs && tail != "runs" {
+		if !taskKey.MatchString(id) || id == "context" || runs && pathRoutine+"/"+tail != pathRuns {
 			return "", nil
 		}
 		q := url.Values{"routineId": {id}}
@@ -30,10 +50,10 @@ func publicRead(r *http.Request) (string, url.Values) {
 		}
 		return "routine", q
 	}
-	if r.URL.Path == "/api/usage" {
+	if r.URL.Path == pathUsage {
 		return "usage", nil
 	}
-	if r.URL.Path != "/api/tasks" && !strings.HasPrefix(r.URL.Path, "/api/tasks/") {
+	if r.URL.Path != pathTasks && !strings.HasPrefix(r.URL.Path, pathTasks+"/") {
 		return "", nil
 	}
 	src, err := url.ParseQuery(r.URL.RawQuery)
@@ -45,18 +65,18 @@ func publicRead(r *http.Request) (string, url.Values) {
 			return "", nil
 		}
 	}
-	if r.URL.Path == "/api/tasks" {
+	if r.URL.Path == pathTasks {
 		if src.Has("status") && !taskStatus(src.Get("status")) {
 			return "", nil
 		}
 		return "tasks", url.Values{"status": {src.Get("status")}}
 	}
-	id, tail, history := strings.Cut(strings.TrimPrefix(r.URL.Path, "/api/tasks/"), "/history")
-	if !taskKey.MatchString(id) || strings.HasPrefix(id, "p_") || shortPinkyID.MatchString(id) {
+	id, tail, nested := strings.Cut(strings.TrimPrefix(r.URL.Path, pathTasks+"/"), "/")
+	if !projectTaskKey(id) {
 		return "", nil
 	}
 	q := url.Values{"taskId": {id}}
-	if !history {
+	if !nested {
 		return "task", q
 	}
 	field := func(key string, lo int64, required bool) bool {
@@ -71,23 +91,24 @@ func publicRead(r *http.Request) (string, url.Values) {
 		q.Set(key, strconv.FormatInt(n, 10))
 		return true
 	}
-	switch tail {
-	case "", "/changes":
+	route := pathTask + "/" + tail
+	switch route {
+	case pathHistory, pathChanges:
 		details := src.Get("details")
 		if src.Get("format") != "transcript" || src.Has("details") && details != "full" && details != "summary" {
 			return "", nil
 		}
-		if tail == "" && field("before", 1, false) {
+		if route == pathHistory && field("before", 1, false) {
 			return "transcript/page", q
 		}
-		if tail == "/changes" && field("after", 0, true) && field("afterKey", 0, false) && field("through", 0, false) && param(q, "after", 0) <= param(q, "through", maxCursor) {
+		if route == pathChanges && field("after", 0, true) && field("afterKey", 0, false) && field("through", 0, false) && param(q, "after", 0) <= param(q, "through", maxCursor) {
 			return "transcript/changes", q
 		}
-	case "/steps":
+	case pathSteps:
 		if field("key", 1, true) && field("after", 0, false) {
 			return "transcript/steps", q
 		}
-	case "/details":
+	case pathDetails:
 		if field("from", 1, true) && field("through", 1, true) && param(q, "from", 0) <= param(q, "through", 0) {
 			return "activity-details", q
 		}
@@ -98,8 +119,18 @@ func publicRead(r *http.Request) (string, url.Values) {
 var taskKey = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 var shortPinkyID = regexp.MustCompile(`^p[0-9a-f]{8}$`)
 
-// Resolve only unambiguous, recently active sessions. The coordinator handles
-// activity writes, expired-cookie cleanup and noncanonical cookie syntax.
+type observerKey struct{}
+
+func projectTaskKey(id string) bool {
+	return taskKey.MatchString(id) && !strings.HasPrefix(id, "p_") && !shortPinkyID.MatchString(id)
+}
+
+func (o *snapshot) authorized(token string, ttl int64) bool {
+	now := time.Now().UnixMilli()
+	return o.scalar(activeSessionSQL, token, now, now-ttl, now-60000) != nil
+}
+
+// Delegate ambiguous cookies, expired sessions and repair work to the application.
 // Read authorization, task scope and content in one SQLite snapshot.
 func directReads(cfg ingress, g *gateway, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -117,13 +148,17 @@ func directReads(cfg ingress, g *gateway, next http.Handler) http.Handler {
 			}
 			token = cookies[0].Value
 		}
-		missing := false
-		body, err := g.readSnapshot(r.Context(), path, q, func(o *snapshot) bool {
-			if cfg.AuthEnabled {
-				now := time.Now().UnixMilli()
-				if o.scalar(activeSessionSQL, token, now, now-cfg.SessionTTLms, now-60000) == nil {
-					return false
-				}
+		if path == "inbox" || path == "detail" {
+			// Register the private metadata feed first. Only the gateway can
+			// request it and all client-supplied observer headers are stripped.
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), observerKey{}, path)))
+			return
+		}
+		missing, inactive := false, false
+		admit := func(o *snapshot) bool {
+			inactive = cfg.AuthEnabled && !o.authorized(token, cfg.SessionTTLms)
+			if inactive {
+				return false
 			}
 			if path == "tasks" || path == "usage" || path == "routine" || path == "routines" || path == "runs" {
 				return true
@@ -133,7 +168,13 @@ func directReads(cfg ingress, g *gateway, next http.Handler) http.Handler {
 			project := o.scalar(projectScopeSQL, q.Get("taskId"))
 			missing = project == nil
 			return project == int64(1)
-		})
+		}
+		body, err := g.readSnapshot(r.Context(), path, q, admit)
+		if err == nil && inactive && g.owner.refreshSession(token, cfg.SessionTTLms, r.UserAgent()) {
+			// A revocation may race the activity write. Reauthorize inside
+			// the new read snapshot even after a successful refresh.
+			body, err = g.readSnapshot(r.Context(), path, q, admit)
+		}
 		// An older dirty projection needs the coordinator's repair adapter. It
 		// reauthorizes the request before attempting any repair or returning data.
 		if err != nil || body == nil && !missing {

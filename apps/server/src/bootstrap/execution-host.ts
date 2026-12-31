@@ -18,7 +18,8 @@ const ready = createHostReadiness();
 const directory = process.argv[2];
 const id = ExecutionIdSchema.parse(process.argv[3]);
 if (!directory) throw new Error("Execution state directory is required");
-const store = new ExecutionStore(resolve(directory));
+// The installed coordinator has already bootstrapped this v1 reservation.
+const store = new ExecutionStore(resolve(directory), !!process.env.PALMAGENT_DAEMON_DATA);
 const record = store.get(id);
 const descriptor = JSON.parse(readFileSync(join(directory, `${id}.json`), "utf8"));
 if (record.protocol !== EXECUTION_PROTOCOL || descriptor.release !== record.release || descriptor.node !== record.node) throw new Error("Execution launch identity mismatch");

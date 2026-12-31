@@ -569,12 +569,12 @@ replyPreviewMessage(taskId: string, key: number, path: string, kind: "image" | "
 revisedReplyOutputs(taskId: string, from: number, through: number) {
     const replies = this.db.prepare(`SELECT seq AS key, json_extract(body_json, '$.item.messageId') AS id,
       json_extract(body_json, '$.item.text') AS text FROM conversation_rows
-      WHERE task_id = ? AND revision BETWEEN ? AND ? AND instr(body_json, '[') > 0
+      WHERE task_id = ? AND revision BETWEEN ? AND ? AND (instr(body_json, '[') > 0 OR instr(body_json, '/.palmagent/delivered-images/') > 0)
         AND json_extract(body_json, '$.type') = 'message' AND json_extract(body_json, '$.item.kind') = 'assistant_text'`)
       .all(taskId, from, through) as { key: number; id: string | null; text: string }[];
     return replies.map(({ key, id, text }) => {
       const { image: images, file: files } = replyOutputs(text);
-      return { key, id: id ?? undefined, images, files };
+      return { key, id: id ?? undefined, text, images, files };
     });
   }
 
@@ -594,9 +594,6 @@ appendAgentEvents(taskId: string, events: AgentEvent[], rawSeq?: number, provide
   }
 
 private nativeBatch(writer: TaskEventBatches, taskId: string, events: AgentEvent[], rawSeq?: number, session?: SessionImport, boundary?: number, provider?: ProviderLine): EventRow[] {
-      // Contiguous text cannot change a session, PR evidence or context
-      // usage. The native writer still verifies projection and turn state.
-      if (provider?.text) return writer.append(taskId, events, rawSeq, {}, undefined, provider);
       this.conversation.update(taskId);
       const task = this.getTask(taskId);
       if (!task) throw new Error("Task disappeared before event batch");

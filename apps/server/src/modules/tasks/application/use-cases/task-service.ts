@@ -571,15 +571,18 @@ export class TaskService implements PrStatusSink {
       resolveSkills: (taskId, skills) => this.resolveSkills({ taskId }, skills),
       error: (task, message) => this.emitSynthetic(task, { subtype: "error", message }),
       sessionMismatch: id => { this.pendingSteer.delete(id); this.persistControl(id); },
-      text: (task, run, first, ticket) => {
+      textDetails: task => this.hub.hasEventListeners !== false || this.deliveryReceipts.hasTail(task.taskId),
+      committed: (task, { ts, rows, capture }) => {
+        task.lastActivityAt = ts;
         if (this.shuttingDown) return;
-        const ts = Date.now();
-        const events = run.map(event => ({ ...event, agent: task.agent, ts }));
-        this.acceptDeliveredImages(task, events);
-        const rows = this.db.appendAgentEvents(task.taskId, events, first + run.length - 1, {
-          independent: true, text: { first, ticket },
-        });
-        if (rows.length) { task.lastActivityAt = ts; this.publishReplyEvents(task, rows); }
+        const events = rows?.map(({ body }) => ({ ...JSON.parse(body) as RawEvent, agent: task.agent, ts }));
+        if (events) this.acceptDeliveredImages(task, events);
+        if (capture !== undefined) this.captureCommittedReply(task, capture);
+        if (!rows || !events) return;
+        const assigned = rows.map(({ id, seq }, i) => ({ id, seq, event: events[i] }));
+        if (events[0].kind === "assistant_text") {
+          for (const row of assigned) this.hub.emitEvent(row);
+        } else this.afterCommit(task, assigned);
       },
       event: (task, event, rawSeq, replayed) => this.onRaw(task, event, rawSeq, replayed),
       finished: (task, evidence) => this.finishTurn(task, evidence),
@@ -646,6 +649,11 @@ export class TaskService implements PrStatusSink {
     const shared = [...this.cache.values()].filter(task => task.sessionControl?.owner === "shared");
     const { reattached, recovered } = await this.recoverExecutions();
     this.attachments.start();
+    for (const { taskId, revision, sessionId } of this.retainedTurns?.replyCaptures() ?? []) {
+      const task = this.cache.get(taskId);
+      if (task && (task.sessionId ?? null) === sessionId) this.captureCommittedReply(task, revision, true);
+      else this.retainedTurns!.captured(taskId, revision);
+    }
     for (const task of shared) {
       task.sessionControl = { ...task.sessionControl!, connection: "reconnecting" };
       this.metadata.setSessionControl(task.taskId, task.sessionControl);
@@ -1101,30 +1109,60 @@ export class TaskService implements PrStatusSink {
       cwd: task.worktreePath, home: task.sessionControl?.home ?? this.providerHome(task.agent) }, receipt);
   }
 
+  private captureCommittedReply(task: TaskState, revision: number, recovering = false) {
+    const pending = this.captureOutputs(task, revision, revision, recovering);
+    // File snapshots and delivered images are already keyed by reply identity.
+    // If the owner closes before acknowledgement, the next owner can retry.
+    const finish = () => {
+      if (!this.shuttingDown) this.retainedTurns!.captured(task.taskId, revision);
+    };
+    if (!pending.length) finish();
+    else void Promise.allSettled(pending).then(finish).catch(() => {});
+  }
+
+  private captureLinkedImage(task: TaskState, key: number, path: string) {
+    const snapshot = JSON.stringify([key, path]);
+    if (receiptFromImagePath(path) || this.attachments.deliveredImageId(task.taskId, snapshot)) return;
+    return this.captureReplyImage(task, key, path, snapshot);
+  }
+
+  private captureOutputs(task: TaskState, from: number, through: number, recovering = false) {
+    const pending: Promise<unknown>[] = [];
+    for (const { key, id, text, images, files } of this.db.revisedReplyOutputs(task.taskId, from, through)) {
+      if (recovering && task.sessionId) {
+        const receipts = new ImageDeliveryReceipts().from({ agent: task.agent, taskId: task.taskId, kind: "assistant_text", ts: task.lastActivityAt,
+          payload: { text, messageId: id } });
+        for (const receipt of receipts) {
+          try { this.claimImage(task, task.sessionId, receipt); } catch { /* Opening the link can retry. */ }
+        }
+      }
+      if (!this.taskPreviews) continue;
+      for (const path of images) {
+        try {
+          const image = this.captureLinkedImage(task, key, path);
+          if (image) pending.push(image);
+        } catch { /* The original reply remains available. */ }
+      }
+      for (const path of files) {
+        try { this.captureFile(task, key, path, id); }
+        catch { /* Opening the link retries capture. */ }
+      }
+    }
+    return pending;
+  }
+
   private publishReplyEvents(task: TaskState, rows: EventRow[]): void {
     if (!rows.length) return;
     if (this.taskPreviews) {
-      const capture = (key: number, path: string) => {
-        const snapshot = JSON.stringify([key, path]);
-        try {
-          if (receiptFromImagePath(path) || this.attachments.deliveredImageId(task.taskId, snapshot)) return;
-          void this.captureReplyImage(task, key, path, snapshot).catch(() => {});
-        } catch { /* The reply remains readable. A later preview can retry the same path. */ }
-      };
       for (const { seq, event } of rows) {
-        if (event.kind === "output_image" && event.payload.source === "message" && "path" in event.payload) capture(seq, event.payload.path);
+        if (event.kind === "output_image" && event.payload.source === "message" && "path" in event.payload) {
+          try { void this.captureLinkedImage(task, seq, event.payload.path)?.catch(() => {}); }
+          catch { /* The original reply remains available. */ }
+        }
       }
       const changedReply = rows.some(({ event }) => event.kind === "assistant_text" || event.kind === "result"
         || event.kind === "status" && (event.payload as { subtype?: string } | null)?.subtype === "assistant_message");
-      if (changedReply) {
-        for (const { key, id, images, files } of this.db.revisedReplyOutputs(task.taskId, rows[0].seq, rows.at(-1)!.seq)) {
-          for (const path of images) capture(key, path);
-          for (const path of files) {
-            try { this.captureFile(task, key, path, id); }
-            catch { /* Keep the message available. Opening the link retries capture. */ }
-          }
-        }
-      }
+      if (changedReply) void Promise.allSettled(this.captureOutputs(task, rows[0].seq, rows.at(-1)!.seq));
     }
     for (const row of rows) this.hub.emitEvent(row);
   }
@@ -1612,16 +1650,27 @@ export class TaskService implements PrStatusSink {
       updatedAt: now,
       lastActivityAt: now,
     };
-    const attachments = this.insertTask(task, images?.length ? () => this.attachments.save(taskId, images) : undefined);
+    // A retry (including a retained Routine delivery) must never observe a
+    // creation receipt without the initial prompt. File references require
+    // the Task row first, so retain the outer transaction for that path.
+    const prompt = (attachments?: ReturnType<AttachmentStorage["save"]>) => ({
+      subtype: "dispatch", text: req.prompt, authoredText: req.authoredText, imageOnly: req.imageOnly,
+      skills, attachments, images: images?.length || undefined, messageId: req.clientRequestId,
+    });
+    const save = images?.length ? () => this.attachments.save(taskId, images) : undefined;
+    const native = this.retainedTurns;
+    let initial: EventRow[] = [];
+    if (homeId) this.insertTask(task, save);
+    else if (native) initial = [native.dispatch(task, prompt, save)];
+    else initial = this.db.transaction(() => {
+      this.db.insertTask(task);
+      return this.syntheticRows(task, prompt(save?.()));
+    });
     this.cache.set(taskId, task);
     this.hub.emitReadChange({ type: "read-change", usage: true });
     this.broadcastTask(task.taskId);
     if (homeId) return task;
-    // Emit the dispatch prompt into the event log (like followup/steer) so the
-    // task view renders it from the live stream, not just the inbox snapshot —
-    // otherwise opening a fresh task before its snapshot lands shows no prompt.
-    const nImages = images?.length ?? 0;
-    this.emitSynthetic(task, { subtype: "dispatch", text: req.prompt, authoredText: req.authoredText, imageOnly: req.imageOnly, skills, attachments, images: nImages || undefined, ...(req.clientRequestId ? { messageId: req.clientRequestId } : {}) });
+    for (const row of initial) this.hub.emitEvent(row);
     void this.execution.run(task, req.prompt, undefined, images, undefined, skills, undefined, req.pinkyDevice); // new session
     return task;
   }
@@ -1910,7 +1959,25 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
-  // The execution coordinator rebuilds terminal evidence from all replayed lines.
+  private afterCommit(task: TaskState, rows: EventRow[]) {
+    const event = rows[0].event;
+    if (event.kind === "status" || event.kind === "approval_request" || event.kind === "question" || event.sessionId && event.sessionId !== task.sessionId) {
+      const previous = task.status, saved = this.db.getTask(task.taskId)!;
+      const changed = previous !== saved.status || saved.updatedAt !== task.updatedAt || task.sessionId !== saved.sessionId
+        || JSON.stringify(saved.contextUsage) !== JSON.stringify(task.contextUsage) || event.kind === "status" && (event.payload as { subtype?: string } | null)?.subtype === "message_delivered"
+        || event.kind === "question" || event.kind === "approval_request";
+      Object.assign(task, saved);
+      if (changed) this.broadcastTask(task.taskId);
+      if (previous === "running" && event.kind === "question") this.notifyPush(task, { kind: "input", question: event.payload });
+      if (previous === "running" && event.kind === "approval_request") this.notifyPush(task, { kind: "approval" });
+    }
+    if (event.kind === "result") this.hub.emitReadChange({ type: "read-change", usage: true });
+    if (event.kind === "tool_result") this.refreshPrs(task);
+    task.lastActivityAt = event.ts;
+    this.publishReplyEvents(task, rows);
+  }
+
+  // Recovery preserves evidence callbacks even when Go skips projected text.
   // Persist task effects only for lines beyond the recovery baseline.
   private onRaw(task: TaskState, raw: RawEvent, rawSeq: number | undefined, replayed: boolean): void {
     if (this.shuttingDown) return;
@@ -1923,7 +1990,11 @@ export class TaskService implements PrStatusSink {
       this.pendingTitleReads.delete(task.taskId);
       this.observeProviderTitle(task, status.providerTitle);
     }
-    if (status?.subtype === "provider_title") return;
+    if (status?.subtype === "provider_title") {
+      // The title has no transcript row, but still consumes a source sequence.
+      if (this.retainedTurns && !replayed && rawSeq !== undefined) this.db.appendAgentEvents(task.taskId, [], rawSeq);
+      return;
+    }
     const now = Date.now();
     const output = raw.kind === "tool_result" || raw.kind === "tool_call" || raw.kind === "status" ? extractOutputImages(raw.payload) : { payload: raw.payload, images: [] };
     if (raw.kind === "tool_result" || raw.kind === "tool_call" || raw.kind === "status") raw = { ...raw, payload: output.payload };
@@ -1939,20 +2010,7 @@ export class TaskService implements PrStatusSink {
         requestId: typeof payload?.requestId === "string" ? payload.requestId : undefined,
       });
       if (!rows.length) return;
-      if (event.kind === "status" || event.kind === "approval_request" || event.kind === "question" || event.sessionId && event.sessionId !== task.sessionId) {
-        const previous = task.status, saved = this.db.getTask(task.taskId)!;
-        const changed = previous !== saved.status || saved.updatedAt !== task.updatedAt || task.sessionId !== saved.sessionId
-          || JSON.stringify(saved.contextUsage) !== JSON.stringify(task.contextUsage) || payload?.subtype === "message_delivered"
-          || event.kind === "question" || event.kind === "approval_request";
-        Object.assign(task, saved);
-        if (changed) this.broadcastTask(task.taskId);
-        if (previous === "running" && event.kind === "question") this.notifyPush(task, { kind: "input", question: event.payload });
-        if (previous === "running" && event.kind === "approval_request") this.notifyPush(task, { kind: "approval" });
-      }
-      if (event.kind === "result") this.hub.emitReadChange({ type: "read-change", usage: true });
-      if (event.kind === "tool_result") this.refreshPrs(task);
-      task.lastActivityAt = now;
-      this.publishReplyEvents(task, rows);
+      this.afterCommit(task, rows);
       return;
     }
 

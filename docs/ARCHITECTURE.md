@@ -135,8 +135,10 @@ process-lifetime lock before opening the database, owns local control, and launc
 The Go owner binds the public HTTP listener and update handoff socket.
 [Selected reads](decisions/0027-go-snapshot-reads.md) authorize and read the same
 snapshot. Other feature requests and WebSocket upgrades go over `routes.sock`.
-The private `api.sock` listener remains separate. The Go gateway joins the initial
-route snapshot to committed transcript notifications. Static requests reach
+The private `api.sock` listener remains separate. After the feature adapter
+registers live metadata observers, Go reads the canonical inbox or selected
+Task snapshot. It subscribes to committed history and rereads the head before
+sending the first frame. Static requests reach
 the private view socket. A view restart cannot instantiate another TaskService
 or stop admission. The child exits when its IPC lease ends.
 
@@ -192,7 +194,16 @@ their Node host. The Node entrypoint remains packaged for older daemon compatibi
 qualified paths, unknown source placement and cycles. Real-process server contracts check
 native wire projections against the TypeScript contracts. The
 [calendar vectors](../apps/task-watch/internal/schedule/calendar_test.go) exercise the Go
-scheduler. The TypeScript API bootstrap owns product database migrations.
+scheduler. The Go owner bootstraps the product schema under the lease. Feature
+repositories repair historical projections before the API opens. The local
+compatibility path reads the same [schema files](../apps/task-watch/internal/schema).
+
+The [shared HTTP contract](../packages/shared/src/http-routes.ts) supplies
+browser request and response types. The server typecheck compares its mounted
+routes with the serialized contract in both directions. Run
+`node scripts/gateway-contract.mjs` after changing a direct read path or the
+initial Task frame. The architecture check rejects stale Go bindings.
+Keep validation and provider-specific values inside adapters.
 
 ### Rust feature boundaries
 
@@ -228,7 +239,9 @@ and either form of Pinky thread ID still go to the feature listener.
 A Task view includes only public queue fields. Event rows, projection
 updates and the raw cursor commit together on the Task writer.
 
-The feature listener handles session refresh, projection repair, expanded
+For eligible direct reads, the Go writer refreshes session activity at most
+once per minute. Recheck the session in the serving snapshot. The feature
+listener handles ambiguous cookies, contended refreshes, projection repair, expanded
 operation details, file content and requests outside the direct contract.
 Its adapters use the private Go reader and the shared display serializer.
 Source and legacy installations can select the local TypeScript readers.
