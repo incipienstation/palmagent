@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { tasks } from "../fixtures.mjs";
 
 test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false, serviceWorkers: "block" });
 
@@ -109,7 +110,32 @@ test("Enter protects composition, empty drafts, modified newlines and held keys"
   await expect.poll(() => prompts).toEqual(["완성"]);
 });
 
+test("desktop send keeps focus from the first message through a follow-up and list navigation", async ({ page }) => {
+  const task = tasks.find(task => task.taskId === "t-run")!;
+  await page.route("**/api/tasks", route => route.request().method() === "POST"
+    ? route.fulfill({ status: 201, json: { task } }) : route.continue());
+  await page.route("**/api/tasks/t-run/messages", route => route.fulfill({
+    json: { revision: 2, paused: false, messages: [] },
+  }));
+  await page.goto("/#/new/space/repo-app");
+  await page.getByRole("textbox", { name: "Prompt", exact: true }).fill("First message");
+  await page.getByRole("button", { name: "Send now", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(input).toBeFocused();
+  await expect(input).toBeEditable();
+  await page.keyboard.type("Follow up");
+  await expect(input).toHaveValue("Follow up");
+  await page.keyboard.press("Control+Enter");
+  await expect(input).toHaveValue("");
+  await expect(input).toBeEditable();
+  await expect(input).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  const dock = page.getByRole("complementary", { name: "Space navigation" });
+  await expect(dock.getByRole("button", { name: task.title!, exact: true })).toBeFocused();
+});
+
 test("shortcut sends image-only messages once while a request is pending", async ({ page }) => {
+  const input = page.getByRole("textbox", { name: "Message", exact: true });
   let sends = 0;
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
@@ -126,13 +152,14 @@ test("shortcut sends image-only messages once while a request is pending", async
     await page.getByRole("menuitem", { name: "Photos" }).click();
     await (await chooser).setFiles({ name: "image.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64") });
     await expect(page.getByAltText("attachment 1")).toBeVisible();
-    const input = page.getByRole("textbox", { name: "Message", exact: true });
     await input.press("Control+Enter");
-    await expect(input).toBeDisabled();
+    await expect(input).toBeFocused();
+    await expect(input).not.toBeEditable();
     await expect.poll(() => sends).toBe(1);
     await page.keyboard.press("Control+Enter");
     expect(sends).toBe(1);
   } finally { release(); }
-  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeEnabled();
+  await expect(input).toBeEditable();
+  await expect(input).toBeFocused();
   await expect(page.getByAltText("attachment 1")).toBeVisible();
 });

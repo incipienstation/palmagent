@@ -22,9 +22,10 @@ import { InputGroupAddon } from "./ui/input-group";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
 import type { AgentSettingsProps } from "./AgentSettings";
 
-export function Composer({ id, onNavigateLeft, compact, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
+export function Composer({ id, keepFocus, onNavigateLeft, compact, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
   attachments, settings, description, defaultModelLabel, controls, header, usage, settingsReadOnly, target, skills, onSkillsChange, commandActive, voiceScope = id }: {
   id: string;
+  keepFocus?: boolean;
   onNavigateLeft?: () => boolean;
   compact?: boolean;
   value: string;
@@ -75,16 +76,25 @@ export function Composer({ id, onNavigateLeft, compact, value, onChange, placeho
   const cannotSend = voice.active || disabled || busy || sendDisabled || attachments.preparing || !hasDraft;
   const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || settingsMenu.open || menuOpen || attachments.preparing;
   const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: needsToolbar });
+  // Disabling the native editor drops focus during a send or a queued first turn.
+  // Keep the draft locked without reclaiming focus if the user moves elsewhere.
+  const locked = disabled || busy;
+  const readOnly = keepFocus && layout.focused && locked;
   const voiceLabel = voice.active
     ? (ko ? "음성 입력 중지" : "Stop voice input")
     : (ko ? "음성 입력 시작" : "Start voice input");
 
   return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerField
     aria-label={ko ? "메시지 입력창" : "Message composer"} layout={layout} usage={usage} pending={busy || stopping}
+    onMouseDownCapture={event => {
+      if (keepFocus && event.button === 0 && textarea.current === document.activeElement
+        && event.target instanceof Element && event.target.closest("[data-composer-send]")) event.preventDefault();
+    }}
     input={{
-      textarea, composing, hidden: compactVoice, id, "aria-label": label, value, placeholder, disabled: disabled || busy,
+      textarea, composing, hidden: compactVoice, id, "aria-label": label, value, placeholder,
+      disabled: locked && !readOnly, readOnly, "aria-disabled": readOnly || undefined,
       cannotSend, onSend, submitOnEnter: !controls,
-      onChange: e => { onChange(e.target.value); picker.cursor(e.target, true); }, onPaste: attachments.onPaste,
+      onChange: e => { onChange(e.target.value); picker.cursor(e.target, true); }, onPaste: locked ? undefined : attachments.onPaste,
       onSelect: e => picker.cursor(e.currentTarget),
       "aria-autocomplete": skillContext ? "list" : undefined, "aria-controls": picker.open && picker.matches.length && !picker.loading ? picker.id : undefined,
       "aria-haspopup": skillContext ? "listbox" : undefined,
