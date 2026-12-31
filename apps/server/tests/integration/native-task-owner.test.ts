@@ -13,6 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { Db } from "../../src/composition/database.js";
+import { openTaskDatabase } from "../../src/composition/task-database.js";
+import { ResourceScope } from "../../src/kernel/resource-scope.js";
 import { createAttachmentStorage } from "../../src/composition/attachments.js";
 import { MessageController } from "../../src/modules/tasks/application/use-cases/message-controller.js";
 import { NativeRetainedTurns } from "../../src/modules/tasks/adapters/outbound/native-retained-turns.js";
@@ -187,8 +189,14 @@ test("native queue commits before dispatch, rolls back with completion and prese
   assert.equal(db.readMessageState("task")?.runId, runId!);
   assert.equal(db.getTask("task")?.status, "running");
   assert.equal(db.eventCursor("task"), 1);
-  native.create({ ...task, taskId: "reserved", status: "queued" }, () => {});
-  native.create({ ...task, taskId: "queued-again", status: "queued" }, () => {});
+  const reserved = { ...task, taskId: "reserved", status: "queued" as const };
+  const prompt = () => ({ subtype: "dispatch", text: reserved.prompt });
+  assert.throws(() => native.dispatch(reserved, () => ({ subtype: "invalid" })), /Invalid first Task event/);
+  assert.equal(retainedReader.getTask("reserved"), undefined, "the failed prompt rolled back the reservation");
+  assert.equal(native.dispatch(reserved, prompt).seq, 1);
+  native.dispatch({ ...reserved, taskId: "queued-again" }, prompt, () => {
+    assert.equal(retainedReader.getTask("queued-again"), undefined, "file preparation is inside the creation transaction");
+  });
   native.queue("queued-again", {kind: "beginRun", id: ids.uuid(), retained: true});
   await native.close();
   native = new NativeRetainedTurns(binary, path, lease.fd);
@@ -200,6 +208,7 @@ test("native queue commits before dispatch, rolls back with completion and prese
   assert.equal(db.readMessageState("task")?.messages[0].status, "unknown");
   assert.equal(db.readMessageState("task")?.paused, true);
   db.selectTaskOwner(native);
+  for (const id of ["reserved", "queued-again"]) assert.equal(db.eventCursor(id), 1, "recovery preserves the initial prompt");
   assert.deepEqual(db.registerRepo(retry), { ...space, defaultBaseRef: "develop" });
   assert.throws(() => db.deleteRepo(space.id), /active work/);
   for (const task of db.listTasks()) native.metadata.setTaskStatus(task.taskId, "archived", false, 10);
@@ -261,28 +270,55 @@ test("Go transcript matches replay across late phases, approvals, tools, failure
 test("retained journal replays complete pages, fences receipts and detects exit without another write", { timeout: 20_000 }, async t => {
   const root = mkdtempSync(join(tmpdir(), "palmagent-retained-"));
   const directory = join(root, "executions"), binary = taskApiBinary(root);
-  const host = new ExecutionStore(directory);
+
   const failed = () => assert.fail("Go journal closed unexpectedly");
   const peer = spawn(process.execPath, ["-e", "process.stdin.resume()"], { stdio: "pipe" });
   const exited = once(peer, "exit");
-  const db = new Db(join(root, "palmagent.db"));
   const lease = acquireRuntimeLock(root);
-  const owner = new NativeRetainedTurns(binary, db.path, lease.fd, failed);
+  const resources = new ResourceScope();
+  const { db, owner } = openTaskDatabase(join(root, "palmagent.db"), resources, {
+    binary, lease: lease.fd, directory: root, failed,
+  });
+  assert(owner);
   const api = new ExecutionBackend(directory, root, process.execPath, 1, () => {}, owner.openJournal);
+  const host = new ExecutionStore(directory);
   t.after(async () => {
     peer.kill(); await exited;
-    api.close(); host.close(); await owner.close(); lease(); db.close();
+    api.close(); host.close(); await resources.close(); lease();
     rmSync(root, { recursive: true, force: true });
   });
   const id = randomUUID();
   const args = { taskId: "retained", executionId: id, prompt: "test", cwd: root, interactive: true };
+  owner.recover([], () => assert.fail(), 1);
+  db.insertRepo({ id: "space", name: "Space", path: root, vcs: "none", defaultBaseRef: "", createdAt: 1 });
+  owner.create({ taskId: args.taskId, repoId: "space", agent: "codex", prompt: "test", status: "queued",
+    permission: "read-only", interrupted: false, createdAt: 1, updatedAt: 1, lastActivityAt: 1 });
+  owner.queue(args.taskId, { kind: "beginRun", id, retained: true });
+  owner.start(args.taskId, id, 2);
+  const old = owner.track(args.taskId, id, 0);
+  const ticket = owner.track(args.taskId, id, 0);
   const received: number[] = [];
+  const callbacks: number[] = [];
   let caught!: () => void;
   const caughtUp = new Promise<void>(resolve => { caught = resolve; });
-  const handle = api.agentRunner("codex").start(args, (_event, seq) => {
+  const emit: import("../../src/modules/agents/api.js").Emit = (event, seq) => {
+    callbacks.push(seq!);
+    db.appendAgentEvents(args.taskId, [{ ...event, agent: "codex", ts: Date.now() }], seq);
     received.push(seq!);
     if (seq === 259) caught();
-  });
+  };
+  emit.projection = () => ({ ...ticket, details: false });
+  emit.committed = ({ through, rows }) => {
+    if (rows) {
+      assert.equal(rows.length, 1);
+      assert.notEqual(JSON.parse(rows[0].body).kind, "assistant_text");
+    }
+    assert.equal(db.getTaskRawSeq(args.taskId), through);
+    assert.equal(db.eventCursor(args.taskId), through);
+    while (received.length < through) received.push(received.length + 1);
+    if (through === 259) caught();
+  };
+  const handle = api.agentRunner("codex").start(args, emit);
   host.attachJournal(binary, () => {}, failed, id);
   assert(host.claim(id));
   const record = host.get(id);
@@ -300,6 +336,11 @@ test("retained journal replays complete pages, fences receipts and detects exit 
   assert.equal(await tail, false);
   await caughtUp;
   assert.deepEqual(received, Array.from({ length: 259 }, (_, i) => i + 1));
+  assert.deepEqual(callbacks, [], "neither ordinary text nor the question re-enters the writer through TypeScript");
+  assert.equal(db.getTask(args.taskId)?.pendingInput?.requestId, "q");
+  assert.equal(api.store.page(id, 1, [], { ...old, details: false }).commit, undefined);
+  assert.equal(db.eventCursor(args.taskId), 259);
+  assert.equal(db.conversationPage(args.taskId).cursor, 259);
   const delivery = handle.answer({ requestId: "q", answers: [] });
   const [command] = host.pending(id);
   assert.equal(host.pending(id).length, 0);
@@ -318,6 +359,14 @@ test("retained journal replays complete pages, fences receipts and detects exit 
   assert.equal(host.progress(id).state, "lost", "a late host cannot rewrite a terminal state");
   assert.equal(received.at(-1), 261);
   assert.equal(host.events(id, 260)[0].event.kind, "status");
+  const resume = { ...owner.track(args.taskId, id, 261), details: false };
+  const prefix = api.store.page(id, 0, [], resume);
+  assert.equal(prefix.replayedThrough, 256);
+  assert.deepEqual(prefix.rows, [], "committed text remains in Go on recovery");
+  const evidence = api.store.page(id, 256, [], resume);
+  assert.equal(evidence.replayedThrough, 261);
+  assert.equal(JSON.parse(evidence.rows.at(-1)!.body).payload.subtype, "process_exit");
+  assert.equal(db.eventCursor(args.taskId), 261);
   host.db.prepare("DELETE FROM events WHERE execution=? AND seq=2").run(id);
-  assert.throws(() => api.store.page(id, 1, []), { code: "JOURNAL_READ_FAILED" });
+  assert.throws(() => api.store.page(id, 1, [], resume), { code: "JOURNAL_READ_FAILED" });
 });

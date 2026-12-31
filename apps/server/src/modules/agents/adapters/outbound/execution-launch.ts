@@ -7,7 +7,7 @@ import type { ExecutionRecord, ExecutionStore } from "./execution-store.js";
 import { daemonRequest } from "../../../../platform/process/daemon-client.js";
 
 export type ExecutionLauncher = (record: ExecutionRecord) => void | Promise<void>;
-export function launchExecution(record: ExecutionRecord): void | Promise<void> {
+export function launchExecution(record: Pick<ExecutionRecord, "id">): void | Promise<void> {
   if (process.env.PALMAGENT_DAEMON_DATA) {
     return daemonRequest(process.env.PALMAGENT_DAEMON_DATA, { action: "launch", kind: "execution", id: record.id }).then(() => {});
   }
@@ -28,6 +28,20 @@ export function prepareLaunch(store: ExecutionStore, record: ExecutionRecord): v
 const attempted = new Map<string, { directory: string; at: number }>();
 const launching = new Set<string>();
 export function admitExecutions(store: ExecutionStore, limit: number, launch: ExecutionLauncher = launchExecution): boolean {
+  if (store.native) {
+    const { ready, pending } = store.prepareLaunches(limit);
+    for (const id of ready) {
+      if (launching.has(id)) continue;
+      try {
+        const result = launch === launchExecution ? launchExecution({ id }) : launch(store.get(id, false));
+        if (result) {
+          launching.add(id);
+          void result.catch(() => {}).finally(() => launching.delete(id));
+        }
+      } catch { /* The journal retains the reservation for reconciliation. */ }
+    }
+    return pending;
+  }
   store.admitQueued(limit);
   const pendingLaunches = store.pendingLaunches();
   const pendingIds = new Set(pendingLaunches.map(record => record.id));

@@ -57,6 +57,8 @@ export interface CreationFacts {
 export type InputReceipt = { action: "answer"; requestId: string; now: number }
   | { action: "approve"; requestId?: string; decision: string; body: string | null; now: number };
 export interface RetainedTurns {
+  replyCaptures(): { taskId: string; revision: number; sessionId: string | null }[];
+  captured(taskId: string, revision: number): void;
   planCreation(facts: CreationFacts): { account: Account; isolate: boolean } | null;
   settleInput(taskId: string, receipt: InputReceipt): TaskState["status"] | null;
   finishTurn(taskId: string, failed: boolean, now: number, error?: string): TaskState["status"];
@@ -67,6 +69,7 @@ export interface RetainedTurns {
   readonly attachments: import("./attachments.js").AttachmentIndex;
   transaction<T>(work: () => T): T;
   create<T>(task: TaskState, prepareFiles?: () => T): T | undefined;
+  dispatch<T>(task: TaskState, prompt: (attachments?: T) => unknown, save?: () => T | undefined): import("../../../domain/models.js").EventRow;
   recover(live: string[], reattach: (taskId: string) => void, now: number, legacy?: boolean): RecoveryResult;
   track(taskId: string, runId: string | null, baseline: number): TurnTicket;
   observe(ticket: TurnTicket, event: TurnObservation, expectedSession?: string, observedSession?: string, rawSeq?: number): TurnDisposition;

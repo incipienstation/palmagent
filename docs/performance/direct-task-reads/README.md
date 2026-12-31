@@ -18,7 +18,7 @@ the same retained routine scheduler.
 
 Rust verifies the existing session cookie against committed SQLite sessions on every request,
 including absolute login lifetime and revocation. The TypeScript coordinator handles login
-ceremonies, schema bootstrap and repair. The Go Task owner persists session changes, events
+ceremonies and projection repair. The Go Task owner bootstraps the schema and persists session changes, events
 and projections. It commits each projection with its events. The optional Rust reader rejects
 dirty or incompatible projections and never calls back into the coordinator.
 

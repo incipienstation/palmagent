@@ -41,7 +41,7 @@ func (o *Owner) Listen(file, directory string) (func(), error) {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	gateway := &gateway{hub: o.hub, db: reader, file: file, dir: directory, identity: identity,
+	gateway := &gateway{owner: o, hub: o.hub, db: reader, file: file, dir: directory, identity: identity,
 		prepared: prepareReads(reader), usage: usageCache{gate: make(chan struct{}, 1)}}
 	gateway.readTasks(mux)
 	mux.HandleFunc("/v1/gateway", gateway.control)

@@ -48,11 +48,12 @@ wait "$reader"
 rmdir "$socket_dir"
 ```
 
-## Optional Go API
+## Go API in development
 
 Daemon-backed releases bundle the Go owner for both supported Linux architectures.
-A source checkout can enable the same command and history paths on a disposable
-project database. Use an absolute path and stop any prior coordinator first.
+On Linux, `pnpm dev` builds the local API incrementally and selects the Go
+Task and Pinky owners. Stop any prior coordinator before starting another.
+To supply a prebuilt API on a disposable database, use absolute paths.
 
 ```sh
 mkdir -p target/debug
@@ -62,7 +63,7 @@ PALMAGENT_GO_API="$PWD/target/debug/palmagent-api" DISPATCHER_DB="$DATABASE" pnp
 
 The coordinator creates a private directory, passes the runtime lease, and
 starts the worker. No extra reader process or gRPC socket is needed. On a
-project transcript stream, the gateway forwards the initial snapshot and sends
+canonical project transcript stream, the gateway reads the initial snapshot and sends
 newer committed cursors as soon as the connection can accept them. While a
 write is blocked, only the latest pending cursor is kept. A client can fetch
 all changes through that cursor. The stream is idle between commits.
@@ -72,11 +73,15 @@ through the newest committed head. Continuations stay within that snapshot.
 The Go listener checks the session at delivery and expiry.
 It watches database changes to catch revocation by a separate administrator.
 The gateway registers for commits before rereading the head to cover the interval
-between the route snapshot and the subscription. Reconnect through the same authenticated routes.
+between the snapshot and the subscription. The feature adapter supplies
+live metadata, account limits, updates and keepalives. A legacy reference
+that requires its parser reopens through the full route before any frame
+reaches the browser. Reconnect through the same authenticated routes.
 
 A broken stream closes the connection. Reconnect using the same Task ID and
 resume from the last applied sequence. To revert a source checkout, stop the
-server and restart without `PALMAGENT_GO_API`. For a packaged installation,
+server, unset `PALMAGENT_GO_API` and use `pnpm --filter @palmagent/server start`.
+For a packaged installation,
 use the previous compatible release. Never start two writers against one database.
 
 ```sh

@@ -6,6 +6,7 @@ import ts from "typescript";
 import { serverLocation, serverDependency, dependencyCycles, moduleReferences } from "./lib/architecture.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+execFileSync(process.execPath, ["scripts/gateway-contract.mjs", "--check"], { cwd: root, stdio: "inherit" });
 const failures = [];
 async function files(directory) {
   const found = [];
@@ -36,6 +37,9 @@ for (const packageDir of ["apps/server", "apps/web", "packages/shared"]) {
       const module = specifier.text;
       const resolved = ts.resolveModuleName(module, path, parsed.options, ts.sys).resolvedModule?.resolvedFileName;
       const target = resolved ? relative(root, resolved) : undefined;
+      if (name.startsWith("apps/web/") && (target?.startsWith("apps/server/") || /^@palmagent\/server(?:\/|$)/.test(module))) {
+        report(specifier, "web HTTP types belong in the shared contract");
+      }
       const shared = isShared(target);
       const violation = serverDependency(name, target, module, typeOnly);
       if (violation) report(node, violation + `: ${module}`);

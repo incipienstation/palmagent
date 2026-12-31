@@ -63,6 +63,10 @@ const common = {
   target: "node22",
   external: EXTERNAL,
   plugins: [tsResolve],
+  define: {
+    __PALMAGENT_SQL__: JSON.stringify(Object.fromEntries(["product", "queues", "journal"].map(name =>
+      [name, readFileSync(join(ROOT, "apps/task-watch/internal/schema", name + ".sql"), "utf8")]))),
+  },
   logLevel: "info" as const,
   sourcemap: false,
   // Minification keeps the self-hosted bundle compact. The source remains public
@@ -120,7 +124,7 @@ async function main(): Promise<void> {
   await build({
     ...common,
     entryPoints: [join(SERVER, "src/bootstrap/server.ts")],
-    define: { __PALMAGENT_BUILD__: JSON.stringify(buildInfo) },
+    define: { ...common.define, __PALMAGENT_BUILD__: JSON.stringify(buildInfo) },
     outfile: join(OUT, "server.js"),
   });
   await build({

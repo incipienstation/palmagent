@@ -80,6 +80,7 @@ func (o *Owner) recover(c object) any {
 }
 
 type turn struct {
+	runID                       string
 	generation, baseline        int64
 	mismatch, errored, abnormal bool
 	result, message             any
@@ -90,7 +91,7 @@ func (o *Owner) turn(c object) any {
 		id := str(c["taskId"])
 		require(o.ready || o.recovery != nil && slices.Contains(o.recovery.attach, id), "Unplanned execution attachment")
 		o.generation++
-		o.turns[id] = &turn{generation: int64(o.generation), baseline: num(c["baseline"])}
+		o.turns[id] = &turn{runID: str(c["runId"]), generation: int64(o.generation), baseline: num(c["baseline"])}
 		return object{"taskId": id, "generation": o.generation}
 	}
 	ticket := obj(c["ticket"])

@@ -116,6 +116,17 @@ func (g *gateway) readSnapshot(ctx context.Context, path string, q url.Values, a
 	id := q.Get("taskId")
 	var result object
 	switch path {
+	case "stream":
+		tasks := o.projectTasks(id, "")
+		frame := tasksFrame{Type: "tasks", Tasks: tasks, Version: q.Get("version")}
+		if id != "" {
+			if len(tasks) != 1 {
+				return nil, nil
+			}
+			through := num(o.scalar(eventHeadSQL, id))
+			frame.HistoryThrough = &through
+		}
+		return encodeSnapshot(frame), nil
 	case "tasks":
 		result = object{"tasks": o.projectTasks("", q.Get("status"))}
 	case "task":
@@ -144,7 +155,7 @@ func (g *gateway) readSnapshot(ctx context.Context, path string, q url.Values, a
 	return encodeSnapshot(result), nil
 }
 
-func encodeSnapshot(result object) []byte {
+func encodeSnapshot(result any) []byte {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)

@@ -21,7 +21,6 @@ export interface SessionImport { control?: string; changes: ImportChange[] }
 export interface TurnTicket { taskId: string; generation: number }
 
 export interface ProviderLine {
-  text?: { ticket: TurnTicket; first: number };
   independent: boolean; sessionId?: string; subtype?: string; requestId?: string; messageId?: string;
 }
 

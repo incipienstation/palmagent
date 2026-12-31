@@ -23,6 +23,7 @@ export class Hub implements LiveEventStream {
   private tasksSubs = new Set<TasksListener>();
   private readSubs = new Set<(change: SseReadChangeFrame) => void>();
 
+  get hasEventListeners() { return this.eventSubs.size > 0; }
   onEvent(l: EventListener): () => void {
     this.eventSubs.add(l);
     return () => this.eventSubs.delete(l);

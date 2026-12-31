@@ -74,7 +74,8 @@ func TestStreamConflatesOnlyWhileBlocked(t *testing.T) {
 		src, route := io.Pipe()
 		defer route.Close()
 		res := &http.Response{Request: (&http.Request{}).WithContext(ctx), Body: src}
-		if err := g.stream(res, ingress{}, nil, "0/task"); err != nil {
+		const snapshot = ": connected\n\ndata: {\"type\":\"tasks\",\"historyThrough\":0}\n\n"
+		if err := g.stream(res, ingress{}, nil, "0/task", []byte(snapshot)); err != nil {
 			t.Fatal(err)
 		}
 		defer res.Body.Close()
@@ -87,10 +88,6 @@ func TestStreamConflatesOnlyWhileBlocked(t *testing.T) {
 		}
 		change := func(n int) string {
 			return fmt.Sprintf("data: {\"type\":\"history-change\",\"taskId\":\"task\",\"through\":%d}\n\n", n)
-		}
-		const snapshot = ": connected\n\ndata: {\"type\":\"tasks\",\"historyThrough\":0}\n\n"
-		if _, err := io.WriteString(route, snapshot); err != nil {
-			t.Fatal(err)
 		}
 		expect(snapshot)
 		expect(change(1)) // Commit between route snapshot and subscription.

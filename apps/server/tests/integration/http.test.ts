@@ -832,10 +832,22 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
       }
     }
   }
+  const cursor = t.mock.method(f.service, "eventCursor");
+  const list = t.mock.method(f.service, "listTasks");
+  const inbox = await fetch(base + "/api/stream?snapshots=1&taskChanges=1", { headers });
+  const changes = frames(inbox);
+  assert.deepEqual((await changes.next()).value.tasks.map((task: TaskState) => task.taskId), ["t"]);
+  assert.equal(list.mock.callCount(), 0, "the private observer never constructs the initial inbox");
+  f.hub.emitTaskChanges([{ ...f.db.getTask("t")!, title: "Changed" }], []);
+  assert.equal((await changes.next()).value.tasks[0].title, "Changed");
+  await changes.return(undefined);
+  list.mock.restore();
   const response = await open();
   assert.equal(response.status, 200);
   const reader = frames(response);
   assert.equal((await reader.next()).value.historyThrough, 0);
+  assert.equal(cursor.mock.callCount(), 0, "the gateway selects task and cursor together");
+  cursor.mock.restore();
   // No TS Hub publication. Only outer commits may advance the private stream.
   const append = (text: string, ts: number) => f.db.appendAgentEvents("t", [{ taskId: "t", agent: "codex",
     kind: "assistant_text", payload: { text, messageId: "answer", phase: "final" }, ts }]);
@@ -900,11 +912,11 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   fallback.mock.resetCalls();
   f.authStore.recordActivity("owner", Date.now() - 61_000, "device");
   assert.equal((await fetch(base + pathChanges, { headers })).status, 200);
-  assert.equal(fallback.mock.callCount(), 1, "session activity refresh goes through the coordinator");
+  assert.equal(fallback.mock.callCount(), 0, "activity is refreshed by the serialized Go writer");
   assert.ok(f.authStore.getSession("owner")!.lastActiveAt! > Date.now() - 60_000);
   const scoped = await fetch(base + pathChanges + "&taskId=another", { headers });
   assert.deepEqual(await scoped.json(), body, "internal parameters cannot replace public route identity");
-  assert.equal(fallback.mock.callCount(), 1);
+  assert.equal(fallback.mock.callCount(), 0);
   const writer = new Database(f.db.path);
   t.after(() => writer.close());
   writer.prepare("INSERT INTO task_message_state(task_id,state) VALUES (?,?)").run("t", JSON.stringify({
@@ -945,6 +957,15 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
     assert.deepEqual(await direct.json(), await original.json(), route);
   }
   await reader.return(undefined);
+
+  writer.exec("UPDATE tasks SET pr_urls=NULL, pr_url='https://github.com/example/project/pull/1' WHERE id='t'");
+  const legacy = frames(await open());
+  assert.equal((await legacy.next()).value.historyThrough, 64, "legacy records reopen through the full adapter");
+  await legacy.return(undefined);
+  writer.exec("UPDATE tasks SET pr_url=NULL WHERE id='t'");
+  const spoofed = frames(await fetch(base + "/api/stream", { headers: { ...headers, "X-Palmagent-Observe": "inbox" } }));
+  assert.deepEqual((await spoofed.next()).value.tasks.map((task: TaskState) => task.taskId), ["t"]);
+  await spoofed.return(undefined);
 
   const resumedResponse = await open();
   assert.equal(resumedResponse.status, 200);
@@ -1015,6 +1036,18 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("retained Task decisions commit on
   assert.equal(runs().length, 1);
   const text = observer.prepare("SELECT json_extract(payload_json,'$.text') FROM events WHERE task_id=? AND kind='assistant_text' ORDER BY seq");
   assert.deepEqual(text.pluck().all(taskId), events.map(e => e.payload.text));
+  const ack = t.mock.method(f.native!, "captured", () => {});
+  for (const text of ["[report](", "/tmp/report.html)"]) {
+    await host.provider(run, undefined, [{ taskId, kind: "assistant_text", payload: { messageId: "file", text, phase: "final" } }]);
+    await t.waitFor(() => assert.equal(ack.mock.callCount(), text.startsWith("[") ? 1 : 2));
+  }
+  const captures = f.native!.replyCaptures();
+  assert.equal(captures.length, 2);
+  const { revision } = captures[1];
+  assert.equal(f.db.revisedReplyOutputs(taskId, revision, revision)[0].text, "[report](/tmp/report.html)");
+  ack.mock.restore();
+  for (const item of captures) f.native!.captured(taskId, item.revision);
+  assert.deepEqual(f.native!.replyCaptures(), []);
   assert.equal((await approve("stale")).status, 409);
   const rejected = approve("p1");
   const first = await nextCommand();

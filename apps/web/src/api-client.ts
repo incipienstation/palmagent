@@ -3,8 +3,10 @@ import { attachmentFetch, snapshotRequest, type UploadProgress } from "./attachm
 import type { CreateTerminalRequest } from "@palmagent/shared/terminals";
 import { cacheSession, invalidateClientReads, type ClientReadScope } from "./query-lifecycle";
 import { hc } from "hono/client";
-import type { AppType } from "@palmagent/server/http-api";
-import type { ApiErrorResponse } from "@palmagent/shared/http";
+import type { Hono } from "hono";
+import type { ApplyGlobalResponse } from "hono/client";
+import type { ContentfulStatusCode, StatusCode } from "hono/utils/http-status";
+import type { ApiErrorResponse, GlobalErrors, HttpRoutes } from "@palmagent/shared/http";
 import { MESSAGE_PROTOCOL_HEADER, MESSAGE_PROTOCOL_VERSION, TURN_CONTROL_HEADER, TURN_CONTROL_VERSION } from "@palmagent/shared/http";
 import { recoverUpdateRead } from "./update-recovery";
 import { retryMessage } from "./message-retry";
@@ -15,6 +17,8 @@ import type {
   UpdateAction, UpdateRepoRequest, UpdateRoutineRequest, UpdateSettingsChange,
 } from "@palmagent/shared";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/browser";
+
+type AppType = ApplyGlobalResponse<Hono<{}, HttpRoutes<StatusCode, ContentfulStatusCode>>, GlobalErrors>;
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: ApiErrorResponse["code"]) {

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func fixture(t *testing.T) *Owner {
+func emptyOwner(t *testing.T) *Owner {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "tasks.db")
@@ -23,10 +23,41 @@ func fixture(t *testing.T) *Owner {
 		t.Fatal(err)
 	}
 	t.Cleanup(o.Close)
+	return o
+}
+
+func fixture(t *testing.T) *Owner {
+	t.Helper()
+	o := emptyOwner(t)
 	o.exec(`CREATE TABLE tasks(id TEXT PRIMARY KEY, status TEXT, origin TEXT, interrupted INTEGER DEFAULT 0, last_raw_seq INTEGER DEFAULT 9, session_control TEXT, pending_input TEXT, pending_approval TEXT, updated_at INTEGER);
  CREATE TABLE task_message_state(task_id TEXT PRIMARY KEY,state TEXT);
  INSERT INTO tasks(id,status) VALUES('task','queued')`)
 	return o
+}
+
+func TestLegacyUpgradeRollsBackAndCanBeRetried(t *testing.T) {
+	o := emptyOwner(t)
+	o.exec(`CREATE TABLE enroll_tokens(token TEXT PRIMARY KEY,expires_at INTEGER,used_at INTEGER);
+INSERT INTO enroll_tokens VALUES('old',42,NULL);
+CREATE TABLE task_message_state(task_id TEXT PRIMARY KEY,state TEXT);
+INSERT INTO task_message_state VALUES('task','invalid')`)
+	upgrade := func() bool { return o.reply(`{"kind":"bootstrap"}`)["ok"] == true }
+	if upgrade() || o.scalar("SELECT count(*) FROM enroll_tokens") != int64(1) ||
+		o.scalar("SELECT 1 FROM pragma_table_info('enroll_tokens') WHERE name='session_token'") != nil ||
+		o.scalar("SELECT 1 FROM sqlite_schema WHERE name='ready_message_queues'") != nil {
+		t.Fatal("partial migration after a failed queue backfill")
+	}
+	o.exec(`UPDATE task_message_state SET state='{"messages":[{"status":"queued"}]}'`)
+	if !upgrade() || o.scalar("SELECT 1 FROM enroll_tokens") != nil ||
+		o.scalar("SELECT task_id FROM ready_message_queues") != "task" {
+		t.Fatal("legacy grants or queue index were not migrated")
+	}
+	o.exec("INSERT INTO enroll_tokens VALUES('current',42,NULL,'issuer')")
+	o.exec(`UPDATE task_message_state SET state='{"paused":true,"messages":[{"status":"queued"}]}'`)
+	if !upgrade() || o.scalar("SELECT session_token FROM enroll_tokens") != "issuer" ||
+		o.scalar("SELECT 1 FROM ready_message_queues") != nil {
+		t.Fatal("retry lost an issued grant or a queue trigger update")
+	}
 }
 
 func TestOwnerRequiresTheCoordinatorLease(t *testing.T) {

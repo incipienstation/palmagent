@@ -3,7 +3,7 @@ package owner
 import "strings"
 
 // Render before commit on the same connection as raw events and provider state.
-func (o *Owner) appendEvents(id string, batch object) any {
+func (o *Owner) appendEvents(id string, batch object, text bool) []object {
 	require(o.scalar("SELECT version FROM conversation_projection_version") == int64(7), "Incompatible conversation projection")
 	previous := o.scalar("SELECT last_raw_seq FROM tasks WHERE id=?", id)
 	require(previous != nil, "Missing Task")
@@ -25,20 +25,12 @@ func (o *Owner) appendEvents(id string, batch object) any {
 		}
 		return assigned
 	}
-	if line := obj(batch["provider"]); line != nil {
-		if batch := obj(line["text"]); batch != nil {
-			ticket := obj(batch["ticket"])
-			t := o.turns[id]
-			if t == nil || ticket["taskId"] != id || num(ticket["generation"]) != t.generation || t.mismatch {
-				return assigned
-			}
-			first := num(batch["first"])
-			require(first > t.baseline && first > num(previous) && first+int64(len(events))-1 == num(raw), "Overlapping journal page")
-			assigned = o.insertText(id, cursor, events)
-			cursor += int64(len(events))
-		} else {
-			o.provider(id, line, obj(events[0]), now)
-		}
+	if text {
+		require(raw != nil && num(raw) == num(previous)+int64(len(events)), "Noncontiguous journal projection")
+		assigned = o.insertText(id, cursor, events)
+		cursor += int64(len(events))
+	} else if line := obj(batch["provider"]); line != nil {
+		o.provider(id, line, obj(events[0]), now)
 	}
 	if len(assigned) == 0 {
 		for _, event := range events {
@@ -66,7 +58,7 @@ func (o *Owner) appendEvents(id string, batch object) any {
 				assigned[start+i]["id"], id, item["source"], fragment["start"], fragment["end"])
 		}
 	}
-	o.render(id, cursor, batch, assigned)
+	o.render(id, cursor, batch, assigned, text)
 	o.metadata(id, obj(batch["metadata"]))
 	o.update("UPDATE tasks SET last_raw_seq=coalesce(?,last_raw_seq),last_activity_at=? WHERE id=?", raw, now, id)
 	o.pending[len(o.pending)-1][id] = cursor

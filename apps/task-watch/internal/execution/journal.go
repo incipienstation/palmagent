@@ -13,13 +13,17 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"modernc.org/sqlite"
 	"palmagent/task-watch/internal/pinky"
+	"palmagent/task-watch/internal/schema"
 	"palmagent/task-watch/internal/wire"
 )
 
 type Journal struct {
+	directory string
+	attempts  map[string]time.Time
 	cancel    context.CancelFunc
 	db        *sql.DB
 	signals   *signals
@@ -124,7 +128,35 @@ func Open(directory, host string, fd uintptr) (_ *Journal, err error) {
 	if err = db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return nil, err
 	}
-	if version != 1 {
+	// A current journal can be reopened during a provider write. Only
+	// an initial or pre-extension v1 database needs the write lock.
+	var current bool
+	if version == 1 && host == "" {
+		err = db.QueryRow(`SELECT count(*)=10 FROM sqlite_schema WHERE
+			(type='table' AND name IN ('executions','events','commands','admission_settings','control_state','ephemeral_executions','skill_inputs'))
+			OR (type='index' AND name IN ('live_task','live_owner','execution_state'))`).Scan(&current)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if host == "" && (version == 0 || version == 1 && !current) {
+		tx, e := db.Begin()
+		if e != nil {
+			return nil, e
+		}
+		defer tx.Rollback()
+		if _, e = tx.Exec(schema.Journal); e != nil {
+			return nil, e
+		}
+		if version == 0 {
+			if _, e = tx.Exec("PRAGMA user_version=1"); e != nil {
+				return nil, e
+			}
+		}
+		if e = tx.Commit(); e != nil {
+			return nil, e
+		}
+	} else if version != 1 {
 		return nil, fmt.Errorf("unsupported execution protocol %d", version)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -135,7 +167,7 @@ func Open(directory, host string, fd uintptr) (_ *Journal, err error) {
 		return nil, err
 	}
 
-	return &Journal{db: db, signals: signals, host: host, cancel: cancel}, nil
+	return &Journal{directory: directory, db: db, signals: signals, host: host, cancel: cancel}, nil
 }
 func (j *Journal) Close() {
 	if j == nil {
@@ -190,7 +222,7 @@ func (j *Journal) run(r request) any {
 	// invocation. A stale host must never mutate another invocation.
 	if j.host != "" {
 		switch r.Op {
-		case "hello", "assistant", "admit":
+		case "hello", "assistant", "admit", "launches":
 		case "claim", "provider", "events", "pending", "settle", "finish", "background":
 			require(r.ID == j.host, "Unexpected execution identity")
 		default:
@@ -210,8 +242,13 @@ func (j *Journal) run(r request) any {
 		value, err := j.assistant.Handle(r.Pinky, false)
 		check(err)
 		return value
+	case "launches":
+		return j.launches(r.Limit)
 	case "capacity":
 		require(j.host == "" && r.Limit > 0, "invalid capacity")
+		if exists(j.db, "SELECT 1 FROM admission_settings WHERE id=1 AND capacity=?", r.Limit) {
+			return nil
+		}
 		exec(j.db, "INSERT INTO admission_settings VALUES (1,?) ON CONFLICT(id) DO UPDATE SET capacity=excluded.capacity WHERE capacity<>excluded.capacity", r.Limit)
 		return nil
 	case "saveControl":
