@@ -3,7 +3,6 @@ package owner
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -58,7 +57,7 @@ func param(q url.Values, key string, fallback int64) int64 {
 	return value
 }
 
-func readTasks(db *sql.DB, mux *http.ServeMux) {
+func (g *gateway) readTasks(mux *http.ServeMux) {
 	for _, path := range []string{"transcript/page", "transcript/changes", "transcript/steps", "activity-details", "usage"} {
 		mux.HandleFunc("GET /v1/tasks/"+path, func(w http.ResponseWriter, r *http.Request) {
 			q := r.URL.Query()
@@ -66,7 +65,7 @@ func readTasks(db *sql.DB, mux *http.ServeMux) {
 				http.Error(w, "missing task", 400)
 				return
 			}
-			result, err := readSnapshot(r.Context(), db, path, q, nil)
+			result, err := g.readSnapshot(r.Context(), path, q, nil)
 			if err != nil {
 				http.Error(w, "{}", 503)
 				return
@@ -81,7 +80,7 @@ func readTasks(db *sql.DB, mux *http.ServeMux) {
 		})
 	}
 }
-func readSnapshot(ctx context.Context, db *sql.DB, path string, q url.Values, admit func(*Owner) bool) (body []byte, err error) {
+func (g *gateway) readSnapshot(ctx context.Context, path string, q url.Values, admit func(*Owner) bool) (body []byte, err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
 			if e, ok := failure.(commandError); ok {
@@ -91,7 +90,17 @@ func readSnapshot(ctx context.Context, db *sql.DB, path string, q url.Values, ad
 			panic(failure)
 		}
 	}()
-	conn, err := db.Conn(ctx)
+	// Queue usage requests before taking a connection. A cold aggregation
+	// should occupy only one reader and never pin a waiting WAL snapshot.
+	if path == "usage" {
+		select {
+		case g.usage.gate <- struct{}{}:
+			defer func() { <-g.usage.gate }()
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	conn, err := g.db.Conn(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +124,7 @@ func readSnapshot(ctx context.Context, db *sql.DB, path string, q url.Values, ad
 		result, err = schedule.Read(ctx, conn, path, q.Get("routineId"))
 		check(err)
 	case "usage":
-		result = object{"usage": o.usage()}
+		return g.usage.read(&o), nil
 	case "activity-details":
 		cursor := o.head(id)
 		from, end := param(q, "from", 1), min(cursor, param(q, "through", maxCursor))
@@ -141,11 +150,15 @@ func readSnapshot(ctx context.Context, db *sql.DB, path string, q url.Values, ad
 	if result == nil {
 		return nil, nil
 	}
+	return encodeSnapshot(result), nil
+}
+
+func encodeSnapshot(result object) []byte {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	check(enc.Encode(result))
-	return buf.Bytes(), nil
+	return buf.Bytes()
 }
 
 func (o *Owner) steps(id string, q url.Values) object {

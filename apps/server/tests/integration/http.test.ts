@@ -928,6 +928,7 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   await resumed.next(); // Initial limits revalidation.
   await fetch(base + "/api/auth/logout", { method: "POST", headers: { ...headers, origin: f.settings.authOrigin } });
   assert.equal((await fetch(base + pathChanges, { headers })).status, 401);
+  assert.equal((await fetch(base + "/api/usage", { headers })).status, 401, "logout blocks cached usage");
   append("revoked", 65);
   assert.equal((await resumed.next()).done, true);
   f.db.createSession("owner", Date.now(), Date.now() + 60_000);

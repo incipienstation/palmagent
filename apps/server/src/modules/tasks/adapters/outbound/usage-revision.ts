@@ -5,6 +5,7 @@ import type Database from "better-sqlite3";
 // Usage totals, and rolled-back writes also roll back the revision.
 export function initializeUsageRevision(db: Database.Database): void {
   db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_events_usage_result ON events(id) WHERE kind='result';
     CREATE TABLE IF NOT EXISTS task_usage_revision (
       id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL
     );

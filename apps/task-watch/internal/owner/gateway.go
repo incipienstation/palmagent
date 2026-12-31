@@ -27,6 +27,7 @@ import (
 type gateway struct {
 	db                  *sql.DB
 	hub                 *Hub
+	usage               usageCache
 	file, dir, identity string
 	mu                  sync.Mutex
 	stop                func()
