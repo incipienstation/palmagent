@@ -6,6 +6,11 @@ An entry does not mean a version has been published.
 
 ## Unreleased
 
+### Changed
+
+- Task history opens with less processing on the server. When a Task is missing,
+  the gateway can report it immediately after checking the session and Task scope.
+
 ## 0.2.0-alpha.239
 
 ### Changed

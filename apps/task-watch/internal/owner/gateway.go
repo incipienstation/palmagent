@@ -25,6 +25,7 @@ import (
 )
 
 type gateway struct {
+	prepared            readStatements
 	db                  *sql.DB
 	hub                 *Hub
 	usage               usageCache

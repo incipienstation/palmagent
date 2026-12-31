@@ -32,8 +32,10 @@ scheduling depend on their installation capabilities.
 The [Go gateway](decisions/0027-go-snapshot-reads.md) can return canonical
 project Task lists and details, transcript pages, changes, steps, activity
 details, usage and Routine reads directly. The same committed snapshot checks session lifetime and
-revocation, Task scope and data. A session needing an activity update, an
-ambiguous cookie, a dirty projection or a request outside these routes goes
+revocation, Task scope and data. For canonical project Task and history
+lookups, the gateway can return 404 when that snapshot proves the Task is absent.
+A session needing an activity update, an ambiguous cookie, a Task with a
+different origin, a dirty projection or a request outside these routes goes
 through the private feature listener with its ordinary checks. Pinky keeps a
 separate database and private reader. The public route never chooses a database
 or accepts a private reader command. Project lists exclude Pinky rooms.
