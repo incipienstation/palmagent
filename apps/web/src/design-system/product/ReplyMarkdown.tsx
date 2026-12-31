@@ -74,7 +74,8 @@ const defaults = replyComponents();
 // literal text and all URLs still pass through Palmagent's protocol policy.
 const STREAMDOWN_PLUGINS: PluginConfig = { cjk };
 const REMARK_PLUGINS = [remarkGfm];
-const REHYPE_PLUGINS = [visualizeMarkers, linkedImagePreviews];
+const REHYPE_PLUGINS = [visualizeMarkers];
+const TASK_REHYPE_PLUGINS = [...REHYPE_PLUGINS, linkedImagePreviews];
 // Static messages render as one document; streaming block segmentation is unused.
 const staticDocument = (markdown: string) => [markdown];
 
@@ -121,7 +122,7 @@ export function ReplyMarkdown({ children, streaming = false, caret = false, comp
     caret={caret && streaming ? "block" : undefined}
     plugins={plugins}
     remarkPlugins={REMARK_PLUGINS}
-    rehypePlugins={REHYPE_PLUGINS}
+    rehypePlugins={components === defaults ? REHYPE_PLUGINS : TASK_REHYPE_PLUGINS}
     urlTransform={markdownUrlTransform}
     components={components}
     controls={false}
