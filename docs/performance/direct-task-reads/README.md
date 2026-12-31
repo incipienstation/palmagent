@@ -89,6 +89,16 @@ combined resources of all participating processes. Keep health on the ordinary
 route as a control. Test usage cache invalidation and reads immediately after a write
 separately from warm reads.
 
+For a reader change, run the previous and proposed gateways against separate
+temporary databases with identical synthetic events. Use the same Rust reader as a
+control. Check parsed JSON equality before timing, reject unexpected coordinator
+requests, and rotate all six orders of the three readers in short blocks per route.
+Report the mix and per-route results separately. A representative warm workload uses
+equal numbers of usage reads, the latest 30 of 120 messages, changes after message
+100, the first 50 of 55 operations and tool events 1 through 32. Time through the
+last response byte. Keep authenticated missing-Task probes separate from successful
+reads because they exercise authorization and routing without fetching a transcript.
+
 The direct Rust listener emits fixed `http.read.*` and `read.queue.*` observations.
 A direct Go response bypasses the coordinator timing middleware. Use a client-side
 clock to compare the complete request in either arm. See

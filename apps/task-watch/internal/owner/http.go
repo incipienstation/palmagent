@@ -42,7 +42,7 @@ func (o *Owner) Listen(file, directory string) (func(), error) {
 	}
 	mux := http.NewServeMux()
 	gateway := &gateway{hub: o.hub, db: reader, file: file, dir: directory, identity: identity,
-		usage: usageCache{gate: make(chan struct{}, 1)}}
+		prepared: prepareReads(reader), usage: usageCache{gate: make(chan struct{}, 1)}}
 	gateway.readTasks(mux)
 	mux.HandleFunc("/v1/gateway", gateway.control)
 	ctx, stop := context.WithCancel(context.Background())
@@ -53,5 +53,11 @@ func (o *Owner) Listen(file, directory string) (func(), error) {
 			os.Stdin.Close()
 		}
 	}()
-	return func() { stop(); server.Close(); gateway.close(); reader.Close() }, nil
+	return func() {
+		stop()
+		server.Close()
+		gateway.close()
+		gateway.prepared.close()
+		reader.Close()
+	}, nil
 }

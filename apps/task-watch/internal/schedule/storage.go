@@ -78,7 +78,7 @@ type projection struct {
 	db  querySource
 }
 
-func Read(ctx context.Context, conn *sql.Conn, op, id string) (object, error) {
+func Read(ctx context.Context, conn querySource, op, id string) (object, error) {
 	p := projection{ctx, conn}
 	if op == "routines" {
 		rows, err := p.list()

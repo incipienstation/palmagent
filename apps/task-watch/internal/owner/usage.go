@@ -20,8 +20,8 @@ type usageCache struct {
 	body     []byte
 }
 
-func (c *usageCache) read(o *Owner) []byte {
-	revision := num(o.scalar("SELECT revision FROM task_usage_revision WHERE id=1"))
+func (c *usageCache) read(o *snapshot) []byte {
+	revision := num(o.scalar(usageRevisionSQL))
 	if c.body == nil || c.revision != revision {
 		body := encodeSnapshot(object{"usage": o.usage()})
 		c.body, c.revision = body, revision
@@ -29,7 +29,7 @@ func (c *usageCache) read(o *Owner) []byte {
 	return c.body
 }
 
-func (o *Owner) usage() []object {
+func (o *snapshot) usage() []object {
 	agents := o.rows("SELECT agent,count(*) taskCount FROM tasks GROUP BY agent ORDER BY agent")
 	byAgent := make(map[string]object, len(agents))
 	for _, a := range agents {
@@ -42,7 +42,7 @@ func (o *Owner) usage() []object {
 		}
 	}
 	// Preserve each agent's accumulation order in a single pass over results.
-	rows, err := o.conn.QueryContext(o.ctx, "SELECT t.agent,e.payload_json FROM events e JOIN tasks t ON t.id=e.task_id WHERE e.kind='result' ORDER BY e.id")
+	rows, err := o.query("SELECT t.agent,e.payload_json FROM events e JOIN tasks t ON t.id=e.task_id WHERE e.kind='result' ORDER BY e.id")
 	check(err)
 	defer rows.Close()
 	for rows.Next() {

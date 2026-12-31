@@ -334,12 +334,16 @@ test("native private and public Task reads preserve auth, accounting, pagination
     "a dirty projection must never be silently served by the direct reader");
   const initialPage = await page(transcriptTask);
   const originalRow = writer.prepare("SELECT seq, wire_json FROM conversation_rows WHERE task_id = ? ORDER BY seq DESC LIMIT 1").get(transcriptTask) as { seq: number; wire_json: string };
-  writer.prepare("UPDATE conversation_rows SET wire_json = '{}' WHERE task_id = ? AND seq = ?").run(transcriptTask, originalRow.seq);
-  await assert.rejects(transcript.conversationPage(transcriptTask), unavailable);
-  await assert.rejects(transcript.conversationChanges(transcriptTask, initialPage.cursor, undefined, 30), unavailable);
+  const setWire = writer.prepare("UPDATE conversation_rows SET wire_json = ? WHERE task_id = ? AND seq = ?");
+  // Only SQL NULL denotes a tombstone. Each other row must be exactly one complete item.
+  for (const invalid of ["", originalRow.wire_json + "," + originalRow.wire_json, "{}"]) {
+    setWire.run(invalid, transcriptTask, originalRow.seq);
+    await assert.rejects(transcript.conversationPage(transcriptTask), unavailable);
+    await assert.rejects(transcript.conversationChanges(transcriptTask, initialPage.cursor, undefined, 30), unavailable);
+  }
   assert.equal((await publicRead(`/api/tasks/${encodeURIComponent(transcriptTask)}/history?format=transcript`)).status, 503);
   assert.equal((await publicRead(`/api/tasks/${encodeURIComponent(transcriptTask)}/history/changes?format=transcript&after=${initialPage.cursor}&afterKey=30`)).status, 503);
-  writer.prepare("UPDATE conversation_rows SET wire_json = ? WHERE task_id = ? AND seq = ?").run(originalRow.wire_json, transcriptTask, originalRow.seq);
+  setWire.run(originalRow.wire_json, transcriptTask, originalRow.seq);
   writer.prepare("UPDATE conversation_state SET activity = 'invalid' WHERE task_id = ?").run(transcriptTask);
   await assert.rejects(transcript.conversationPage(transcriptTask), unavailable);
   assert.equal((await publicRead(`/api/tasks/${encodeURIComponent(transcriptTask)}/history?format=transcript`)).status, 503);
