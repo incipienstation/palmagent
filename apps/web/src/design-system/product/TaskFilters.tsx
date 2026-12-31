@@ -47,13 +47,13 @@ export function useTaskSearch(tasks: TaskState[], repos: Map<string, Repo>, quer
   return { result, panel: { ...controls, trigger, filters, directories, statuses } };
 }
 
-export function TaskFilters({ trigger, filters, worktree, directories, statuses, status, onStatusChange }: ReturnType<typeof useTaskSearch>["panel"]) {
+export function TaskFilters({ unarchived, trigger, filters, worktree, directories, statuses, status, onStatusChange }: ReturnType<typeof useTaskSearch>["panel"] & { unarchived?: boolean }) {
   return <FilterPanel trigger={trigger} filters={filters} title="Task filters"
     description={worktree ? `Tasks in ${worktree.repo.name}. Worktree filters only change this list.` : "Tasks across all your Spaces."}>
     <Field><FieldLabel htmlFor="space-status-filter">Status</FieldLabel>
       <Select value={status} onValueChange={value => onStatusChange(value as TaskFilter)}>
         <SelectTrigger id="space-status-filter"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>
-          <SelectItem value="all">All statuses</SelectItem>
+          <SelectItem value="all">{unarchived ? "Unarchived" : "All statuses"}</SelectItem>
           {statuses.map(value => <SelectItem key={value} value={value}>{statusLabels[value]}</SelectItem>)}
         </SelectGroup></SelectContent>
       </Select>

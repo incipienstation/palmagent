@@ -4,9 +4,9 @@ import { NavigationList } from "@/design-system/patterns/Navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 // Keep filters and actions in the keyboard scope but outside the scrolling rows.
-export function DetailList({ header, footer, scrollKey, activeId, grouped, children, ...props }: {
-  header?: ReactNode; footer?: ReactNode; scrollKey?: string; activeId?: string; grouped?: boolean;
-} & Pick<ComponentProps<typeof NavigationList>, "ref" | "children" | "onCancel" | "openOnRight">) {
+export function DetailList({ header, footer, scrollKey, activeId, grouped, stickyGroups, children, ...props }: {
+  header?: ReactNode; footer?: ReactNode; scrollKey?: string; activeId?: string; grouped?: boolean; stickyGroups?: boolean;
+} & Pick<ComponentProps<typeof NavigationList>, "ref" | "children" | "onCancel" | "openOnRight" | "wrapDown">) {
   const viewport = useRef<HTMLDivElement>(null);
   useListPosition(viewport, scrollKey);
   useLayoutEffect(() => {
@@ -17,13 +17,15 @@ export function DetailList({ header, footer, scrollKey, activeId, grouped, child
     const row = pane.querySelector('[aria-current="page"]')?.getBoundingClientRect();
     if (!row) return;
     const bounds = pane.getBoundingClientRect();
-    if (row.top < bounds.top) pane.scrollTop += row.top - bounds.top;
+    const top = bounds.top + (parseFloat(getComputedStyle(pane).scrollPaddingTop) || 0);
+    if (row.top < top) pane.scrollTop += row.top - top;
     else if (row.bottom > bounds.bottom) pane.scrollTop += row.bottom - bounds.bottom;
   }, [activeId, scrollKey]);
 
   return <NavigationList {...props} className="flex min-h-0 flex-1 flex-col">
     {header}
-    <ScrollArea className="flex-1" contentClassName={grouped ? "pb-3" : "p-2 pt-1"} viewportProps={{ ref: viewport }}>
+    <ScrollArea className="flex-1" contentClassName={grouped ? "pb-3" : "p-2 pt-1"} viewportProps={{ ref: viewport,
+      className: stickyGroups ? "scroll-pt-(--pds-control-compact)" : undefined }}>
       {children}
     </ScrollArea>
     {footer}

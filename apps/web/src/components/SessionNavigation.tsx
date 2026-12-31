@@ -1,8 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { navigationEntries } from "@/design-system/patterns/Navigation";
 import { SessionList, type Sessions, type PinnedGroupProps } from "@/design-system/product/SessionList";
-import { useActionState } from "../action-state";
-import { openSessionSearch, sessionQueryKey } from "../session-search";
 import { navigate } from "../router";
 import { PinnedNavigation } from "./PinnedNavigation";
 import { moveTaskPin, useTaskMutations } from "../task-mutations";
@@ -91,12 +89,4 @@ export function DrawerSessions(props: Sessions & { destinations: ReactNode; onNa
   return <SessionList {...props} drawer input={input} query={query} PinnedGroup={PinnedSessions}
     onChange={value => { setQuery(value); setLimit(20); }}
     limit={limit} onMore={() => setLimit(limit + pageSize)} />;
-}
-
-export function SessionNavigation({ switching, ...sessions }: Sessions & { switching: ReturnType<typeof useSessionSwitching> }) {
-  const [query, setQuery] = useActionState(sessionQueryKey, "");
-  const [limit, setLimit] = useActionState("navigation:session-limit", pageSize);
-  return <SessionList {...sessions} PinnedGroup={PinnedSessions} listRef={switching.list} input={switching.input} onNavigate={switching.openSession} onCancel={switching.cancel}
-    query={query} onChange={value => { setQuery(value); setLimit(pageSize); }}
-    limit={limit} onMore={() => setLimit(limit + pageSize)} onSearchAll={openSessionSearch} shortcut />;
 }

@@ -16,7 +16,8 @@ import { NavigationTarget } from "@/design-system/patterns/NavigationPanel";
 import { DesktopNavigation, type Destination } from "./DesktopNavigation";
 import { NavigationActions } from "./SessionActionsMenu";
 import { openSessionSearch } from "../session-search";
-import { DrawerSessions, SessionNavigation, useSessionSwitching } from "./SessionNavigation";
+import { TaskBrowser } from "./TaskBrowser";
+import { DrawerSessions, useSessionSwitching } from "./SessionNavigation";
 import { useRepos } from "../hooks/useRepos";
 import { newTaskPath, selectedSpaceKey, spacePath } from "../space-context";
 import { ScrollArea } from "./ui/scroll-area";
@@ -51,8 +52,8 @@ export const useAppNavigation = () => useContext(NavigationContext);
 
 // Keep navigation outside route views so closing a drawer never loses its
 // animation, focus restoration, or the app's single shared inbox stream.
-export function AppNavigation({ route, active, inbox, children }: {
-  route: Route; active?: TaskState;
+export function AppNavigation({ route, browse, active, inbox, children }: {
+  route: Route; browse?: "all" | "search"; active?: TaskState;
   inbox: Inbox; children: ReactNode;
 }) {
   const { tasks, conn, loading } = inbox;
@@ -66,6 +67,9 @@ export function AppNavigation({ route, active, inbox, children }: {
     setOpen(false);
   });
   const [sidebar, setSidebar] = useStoredPreference(sidebarPreference, readSidebarPreference);
+  useLayoutEffect(() => {
+    if (browse) setSidebar("open");
+  }, [browse, setSidebar]);
   const [pinky] = usePinkyPreference();
   const inPinky = pinky && (route.name === "pinky" || (route.name === "task" && !!route.pinky));
   const activeId = route.name === "task" ? route.id : undefined;
@@ -121,7 +125,7 @@ export function AppNavigation({ route, active, inbox, children }: {
   const groups = useMemo(() =>
     groupTasks(tasks.filter(task => task.status !== "archived").sort(compareTasks), true), [tasks]);
   const sessions = { ...groups, activeId, repos, loading, error: inbox.error,
-    actions: (task: TaskState, subject: string, ordering?: ReactNode) => <NavigationActions task={task} subject={subject}
+    actions: (task: TaskState, subject: string, ordering?: ReactNode) => <NavigationActions showPullRequests={desktop} task={task} subject={subject}
       onArchiveCurrent={task.taskId === activeId ? () => go("/") : undefined}>{ordering}</NavigationActions>,
     retry: { busy: inbox.refreshing, onRetry: () => void inbox.refresh() } };
   const openNavigation = useCallback((element: HTMLButtonElement) => {
@@ -157,9 +161,22 @@ export function AppNavigation({ route, active, inbox, children }: {
       : inPinky || active?.origin === "pinky" ? undefined : active?.repoId;
     go(newTaskPath(space));
   };
+  const lastConversation = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!desktop || inPinky) return;
+    if (route.name === "task") lastConversation.current = route.id;
+    if (route.name === "new") lastConversation.current = undefined;
+  }, [desktop, route, inPinky]);
+  const openTasks = () => {
+    setSidebar("open");
+    if (inTasks) return;
+    const id = lastConversation.current;
+    if (id && tasks.some(task => task.taskId === id && task.status !== "archived")) go("/task/" + encodeURIComponent(id));
+    else newTask();
+  };
   const newAction = inTasks ? { label: "New task", onClick: newTask } : undefined;
   const destinations: Destination[] = [
-    { label: "Tasks", icon: ListTodo, active: inTasks, onClick: desktop ? newTask : () => go("/tasks"), attention: !!groups.attention.length },
+    { label: "Tasks", icon: ListTodo, active: inTasks, onClick: desktop ? openTasks : () => go("/tasks"), attention: !!groups.attention.length },
     ...(pinky ? [{ label: "Pinky", icon: Sparkles, active: inPinky, onClick: () => go("/pinky") }] : []),
     { label: "Spaces", icon: Folder, active: route.name === "spaces" || (desktop && inSpaces), onClick: () => go(spacesPath) },
     { label: "Routines", icon: Clock3, active: route.name === "routines", onClick: () => go("/routines") },
@@ -181,7 +198,7 @@ export function AppNavigation({ route, active, inbox, children }: {
           }}><Gamepad2 data-icon="inline-start" />Arcade</Button>}
         </nav>
   );
-  const listOnly = route.name === "inbox" || route.name === "spaces" && (route.all || loading || !repos.size);
+  const listOnly = route.name === "spaces" && (route.all || loading || !repos.size);
   const portal = inSpaces || route.name === "routines" || route.name === "terminals" || route.name === "usage";
   const drawerBody = <>
     <ScrollArea className="min-h-0 flex-1" contentClassName="pb-4">
@@ -207,7 +224,7 @@ export function AppNavigation({ route, active, inbox, children }: {
         newAction={newAction} onArcade={arcadeMode ? event => openGame(event.currentTarget) : undefined}>
         {listOnly || inPinky ? null : portal ?
           <div key={inSpaces ? "spaces" : route.name} className="flex min-h-0 flex-1 flex-col" ref={setTarget} />
-        : <SessionNavigation {...sessions} switching={switching} />}
+        : <TaskBrowser {...sessions} tasks={tasks} switching={switching} sessionSearch={browse === "search"} />}
       </DesktopNavigation> :
       <MobileNavigation route={route} pinky={pinky} attention={!!groups.attention.length} open={open} onOpen={openNavigation} />}>
       <NavigationTarget.Provider value={desktopSidebar ? target : null}>{children}</NavigationTarget.Provider>

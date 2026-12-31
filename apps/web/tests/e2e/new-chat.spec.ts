@@ -401,7 +401,7 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   const sentAt = new Date().setHours(9, 0, 0, 0);
   const home = await mockPinkyHome(page);
   await page.goto("/#/pinky");
-  await expect(page.getByRole("heading", { name: "All tasks", exact: true })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search sessions" })).toBeVisible();
   await page.goto("/#/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const pinky = page.getByRole("switch", { name: "Pinky", exact: true });

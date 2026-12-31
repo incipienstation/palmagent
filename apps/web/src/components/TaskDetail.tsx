@@ -28,8 +28,7 @@ import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isPinkyThreadId, AGENT_NAMES, usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, isPinkyHome, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
-import { Archive, Folder, Minimize2, Gamepad2, ListTodo, ListTree, Info, SquarePen, Trash2, Terminal, MessageCircle } from "lucide-react";
-import { openAllTasks } from "../session-search";
+import { Archive, Folder, Minimize2, Gamepad2, ListTree, Info, SquarePen, Trash2, Terminal, MessageCircle } from "lucide-react";
 import { useAppNavigation } from "./AppNavigation";
 
 import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
@@ -239,8 +238,6 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             <span className="shrink-0">{AGENT_NAMES[task.agent]}</span>
           </>}>
           {navigation?.openGame && !navigation.desktop && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
-          {navigation?.desktop && <Button variant="ghost" shape="pill" className="@max-[30rem]/appbar:px-3" aria-label="All tasks" title="All tasks, including archived"
-            onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo /><span className="@max-[30rem]/appbar:sr-only">All tasks</span></Button>}
           <div ref={setIndexSlot} className="empty:hidden" />
           {!navigation?.desktopSidebar && !creating && <IconButton className="pointer-events-auto touch-pan-y max-[22rem]:hidden" aria-label="New task" title="New task"
             onClick={startTask}>
