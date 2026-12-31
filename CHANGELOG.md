@@ -6,6 +6,8 @@ An entry does not mean a version has been published.
 
 ## Unreleased
 
+## 0.2.0-alpha.240
+
 ### Changed
 
 - Task history opens with less processing on the server. When a Task is missing,
