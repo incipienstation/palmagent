@@ -253,8 +253,8 @@ test.describe("desktop navigation", () => {
     const dock = page.getByRole("complementary", { name: "Space navigation" });
     const prompt = page.getByRole("textbox", { name: "Prompt", exact: true });
     const message = page.getByRole("textbox", { name: "Message", exact: true });
-    const first = dock.getByRole("button", { name: "Refactor the SSE hub fan-out", exact: true });
-    const second = dock.getByRole("button", { name: "Wire the web QA harness", exact: true });
+    const first = dock.getByRole("button", { name: "Wire the web QA harness", exact: true });
+    const second = dock.getByRole("button", { name: "Refactor the SSE hub fan-out", exact: true });
     await expect(second).toBeVisible();
     await send(page, { type: "tasks", tasks: tasks.filter(task => ["t-run", "t-idle-rich"].includes(task.taskId)) });
     await expect(dock.getByRole("region", { name: "Needs you" })).toHaveCount(0);
@@ -296,7 +296,7 @@ test.describe("desktop navigation", () => {
     await message.press("ArrowLeft");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowRight");
-    await expect(page).toHaveURL(/#\/task\/t-run$/);
+    await expect(page).toHaveURL(/#\/task\/t-idle-rich$/);
     await expect(message).toBeFocused();
     await expect(first).toHaveCount(0);
   });
