@@ -3,11 +3,13 @@ package owner
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
+	"unicode/utf8"
 
 	"palmagent/task-watch/internal/schedule"
 )
@@ -22,30 +24,32 @@ func safeCursor(n int64) bool { return n >= 0 && n <= maxCursor }
 
 // Mirror the public transcript schema before bypassing the feature listener.
 // Leave provider-owned nested values opaque, including escaped JS code units.
-func checkItem(s string, seq, revision int64) {
+func checkItem(wire []byte, seq, revision int64) {
 	var item struct {
 		Type                  string
 		Key, EndSeq, Revision *int64
 	}
-	check(json.Unmarshal([]byte(s), &item))
+	require(utf8.Valid(wire), "Invalid projection encoding")
+	check(json.Unmarshal(wire, &item))
 	require(oneOf(item.Type, "message", "activity", "failure") &&
 		item.Key != nil && *item.Key == seq && item.Revision != nil && *item.Revision == revision &&
 		item.EndSeq != nil && safeCursor(*item.EndSeq), "Invalid projection item")
 }
 
 func stepKey(fields map[string]json.RawMessage) int64 {
-	var step struct {
-		Key         *int64
-		Title       *string
-		State, Kind string
-		Description *string
-	}
-	check(json.Unmarshal([]byte(encode(fields)), &step))
-	require(step.Key != nil && safeCursor(*step.Key) && step.Title != nil &&
-		oneOf(step.Kind, "tool", "reasoning", "progress", "event") &&
-		oneOf(step.State, "running", "completed", "error", "interrupted", "unknown") &&
-		(fields["description"] == nil || step.Description != nil), "Invalid activity step")
-	return *step.Key
+	// The parent decode already checked JSON syntax. Keep display strings and
+	// extension fields in their original encoding, including escaped code units.
+	isString := func(raw json.RawMessage) bool { return len(raw) > 0 && raw[0] == '"' }
+	key, err := strconv.ParseInt(string(fields["key"]), 10, 64)
+	check(err)
+	var state, kind string
+	check(json.Unmarshal(fields["kind"], &kind))
+	check(json.Unmarshal(fields["state"], &state))
+	require(safeCursor(key) && isString(fields["title"]) &&
+		oneOf(kind, "tool", "reasoning", "progress", "event") &&
+		oneOf(state, "running", "completed", "error", "interrupted", "unknown") &&
+		(fields["description"] == nil || isString(fields["description"])), "Invalid activity step")
+	return key
 }
 
 func param(q url.Values, key string, fallback int64) int64 {
@@ -80,7 +84,7 @@ func (g *gateway) readTasks(mux *http.ServeMux) {
 		})
 	}
 }
-func (g *gateway) readSnapshot(ctx context.Context, path string, q url.Values, admit func(*Owner) bool) (body []byte, err error) {
+func (g *gateway) readSnapshot(ctx context.Context, path string, q url.Values, admit func(*snapshot) bool) (body []byte, err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
 			if e, ok := failure.(commandError); ok {
@@ -100,14 +104,12 @@ func (g *gateway) readSnapshot(ctx context.Context, path string, q url.Values, a
 			return nil, ctx.Err()
 		}
 	}
-	conn, err := g.db.Conn(ctx)
+	tx, err := g.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
-	o := Owner{conn: conn, ctx: ctx}
-	o.begin(true)
-	defer func() { conn.ExecContext(context.Background(), "ROLLBACK") }()
+	defer tx.Rollback()
+	o := snapshot{ctx, tx, g.prepared}
 	if admit != nil && !admit(&o) {
 		return nil, nil
 	}
@@ -121,30 +123,19 @@ func (g *gateway) readSnapshot(ctx context.Context, path string, q url.Values, a
 			result = object{"task": tasks[0]}
 		}
 	case "routines", "routine", "runs":
-		result, err = schedule.Read(ctx, conn, path, q.Get("routineId"))
+		result, err = schedule.Read(ctx, tx, path, q.Get("routineId"))
 		check(err)
 	case "usage":
 		return g.usage.read(&o), nil
 	case "activity-details":
-		cursor := o.head(id)
-		from, end := param(q, "from", 1), min(cursor, param(q, "through", maxCursor))
-		entries := []object{}
-		for _, v := range o.rows(`SELECT e.seq,e.kind,e.payload_json,e.ts,t.agent,t.session_id
-   FROM events e JOIN tasks t ON t.id=e.task_id WHERE e.task_id=? AND e.seq BETWEEN ? AND ? AND e.kind IN ('tool_call','tool_result') ORDER BY e.seq`, id, from, end) {
-			checkAgent(v["agent"])
-			require(safeCursor(num(v["seq"])), "Invalid activity cursor")
-			event := object{"kind": v["kind"], "taskId": id, "agent": v["agent"], "ts": v["ts"], "payload": json.RawMessage(str(v["payload_json"]))}
-			optional(event, "sessionId", v["session_id"])
-			entries = append(entries, object{"seq": v["seq"], "event": event})
-		}
-		result = object{"events": entries, "from": from, "through": end, "cursor": cursor}
+		result = o.activityDetails(id, q)
 	default:
-		require(o.scalar("SELECT 1 FROM conversation_dirty WHERE task_id=?", id) == nil, "Dirty projection")
-		require(o.scalar("SELECT version FROM conversation_projection_version") == int64(7), "Incompatible conversation projection")
+		require(o.scalar(dirtySQL, id) == nil, "Dirty projection")
+		require(o.scalar(versionSQL) == int64(7), "Incompatible conversation projection")
 		if path == "transcript/steps" {
 			result = o.steps(id, q)
 		} else {
-			result = o.transcript(id, q, path == "transcript/changes")
+			return o.transcript(id, q, path == "transcript/changes"), nil
 		}
 	}
 	if result == nil {
@@ -161,17 +152,52 @@ func encodeSnapshot(result object) []byte {
 	return buf.Bytes()
 }
 
-func (o *Owner) steps(id string, q url.Values) object {
-	row := o.one("SELECT revision,body_json FROM conversation_rows WHERE task_id=? AND seq=? AND body_json IS NOT NULL", id, param(q, "key", 0))
-	if row == nil {
+func (o *snapshot) activityDetails(id string, q url.Values) object {
+	type entry struct {
+		Seq   int64 `json:"seq"`
+		Event struct {
+			Kind      string          `json:"kind"`
+			TaskID    string          `json:"taskId"`
+			Agent     string          `json:"agent"`
+			SessionID *string         `json:"sessionId,omitempty"`
+			Ts        int64           `json:"ts"`
+			Payload   json.RawMessage `json:"payload"`
+		} `json:"event"`
+	}
+	cursor := num(o.scalar(eventHeadSQL, id))
+	from, end := param(q, "from", 1), min(cursor, param(q, "through", maxCursor))
+	rows, err := o.query(detailsSQL, id, from, end)
+	check(err)
+	defer rows.Close()
+	entries := []entry{}
+	for rows.Next() {
+		var e entry
+		var raw []byte
+		check(rows.Scan(&e.Seq, &e.Event.Kind, &raw, &e.Event.Ts, &e.Event.Agent, &e.Event.SessionID))
+		checkAgent(e.Event.Agent)
+		require(safeCursor(e.Seq), "Invalid activity cursor")
+		require(len(raw) > 0, "Missing activity payload")
+		e.Event.TaskID, e.Event.Payload = id, raw
+		entries = append(entries, e)
+	}
+	check(rows.Err())
+	return object{"events": entries, "from": from, "through": end, "cursor": cursor}
+}
+
+func (o *snapshot) steps(id string, q url.Values) object {
+	var version int64
+	var raw []byte
+	err := o.row(stepsSQL, id, param(q, "key", 0)).Scan(&version, &raw)
+	if err == sql.ErrNoRows {
 		return nil
 	}
-	require(safeCursor(num(row["revision"])), "Invalid steps cursor")
+	check(err)
+	require(safeCursor(version), "Invalid steps cursor")
 	var body struct {
 		Type       string
 		Operations []map[string]json.RawMessage
 	}
-	check(json.Unmarshal([]byte(str(row["body_json"])), &body))
+	check(json.Unmarshal(raw, &body))
 	type step struct {
 		key  int64
 		body map[string]json.RawMessage
@@ -196,68 +222,109 @@ func (o *Owner) steps(id string, q url.Values) object {
 	if len(entries) > 50 {
 		next = entries[49].key
 	}
-	return object{"steps": steps, "nextAfter": next, "cursor": row["revision"]}
+	return object{"steps": steps, "nextAfter": next, "cursor": version}
 }
-func (o *Owner) transcript(id string, q url.Values, changes bool) object {
-	head := o.one("SELECT cursor,activity FROM conversation_state WHERE task_id=?", id)
-	if head == nil {
-		head = object{"cursor": 0, "activity": "working"}
+
+// Keep only a page of validated display data. The change wrapper counts
+// against the same byte budget as its item, including for tombstones.
+type transcriptRow struct {
+	seq, revision int64
+	prefix        string
+	wire          []byte
+}
+
+func (o *snapshot) transcript(id string, q url.Values, changes bool) []byte {
+	var cursor int64
+	var activity string
+	err := o.row(projectionHeadSQL, id).Scan(&cursor, &activity)
+	if err == sql.ErrNoRows {
+		activity = "working"
+	} else {
+		check(err)
 	}
-	cursor := num(head["cursor"])
-	require(safeCursor(cursor) && oneOf(head["activity"], "idle", "working", "output", "blocked", "ended"), "Invalid projection head")
+	require(safeCursor(cursor) && oneOf(activity, "idle", "working", "output", "blocked", "ended"), "Invalid projection head")
 	after := param(q, "after", 0)
 	end := max(after, min(cursor, param(q, "through", cursor)))
-	var rows []object
+	var rows *sql.Rows
 	if changes {
-		rows = o.rows(`SELECT seq,revision,wire_json FROM conversation_rows WHERE task_id=? AND revision>=? AND revision<=?
-   AND (revision>? OR seq>?) ORDER BY revision,seq LIMIT ?`, id, after, end, after, param(q, "afterKey", maxCursor), pageItems+1)
+		rows, err = o.query(changesSQL, id, after, end, after, param(q, "afterKey", maxCursor), pageItems+1)
 	} else {
-		rows = o.rows("SELECT seq,revision,wire_json FROM conversation_rows WHERE task_id=? AND seq<? AND wire_json IS NOT NULL ORDER BY seq DESC LIMIT ?", id, param(q, "before", maxCursor), pageItems+1)
+		rows, err = o.query(pageSQL, id, param(q, "before", maxCursor), pageItems+1)
 	}
-	items := []json.RawMessage{}
-	budget := pageBytes - 1024
-	for _, row := range rows {
-		item := str(row["wire_json"])
-		if changes {
-			if row["wire_json"] == nil {
-				item = "null"
-			}
-			item = `{"key":` + encode(row["seq"]) + `,"revision":` + encode(row["revision"]) + `,"item":` + item + "}"
-		}
-		if len(items) == pageItems || len(item) > budget {
+	check(err)
+	defer rows.Close()
+	items := make([]transcriptRow, 0, pageItems)
+	size, more := 0, false
+	for rows.Next() {
+		if len(items) == pageItems {
+			more = true
 			break
 		}
-		seq, revision := num(row["seq"]), num(row["revision"])
-		require(safeCursor(seq) && safeCursor(revision), "Invalid projection cursor")
-		if row["wire_json"] != nil {
-			checkItem(str(row["wire_json"]), seq, revision)
+		var row transcriptRow
+		var tombstone bool
+		check(rows.Scan(&row.seq, &row.revision, &row.wire, &tombstone))
+		if changes {
+			if tombstone {
+				row.wire = []byte("null")
+			}
+			row.prefix = `{"key":` + strconv.FormatInt(row.seq, 10) + `,"revision":` + strconv.FormatInt(row.revision, 10) + `,"item":`
 		}
-		items = append(items, json.RawMessage(item))
-		budget -= len(item)
+		n := len(row.wire)
+		if changes {
+			n += len(row.prefix) + 1
+		}
+		if size+n > pageBytes-1024 {
+			more = true
+			break
+		}
+		require(safeCursor(row.seq) && safeCursor(row.revision), "Invalid projection cursor")
+		if !tombstone {
+			checkItem(row.wire, row.seq, row.revision)
+		}
+		items = append(items, row)
+		size += n
 	}
-	more := len(rows) > len(items)
+	check(rows.Err())
+	check(rows.Close())
 	require(!more || len(items) > 0, "Projection item exceeds the page budget")
-	response := object{"events": []any{}, "transcript": items}
+	response := object{"events": []any{}}
 	if changes {
 		response["after"] = after
 		response["through"] = end
 		response["nextAfter"] = nil
 		if more {
-			last := rows[len(items)-1]
-			response["nextAfter"] = last["revision"]
-			response["nextKey"] = last["seq"]
+			last := items[len(items)-1]
+			response["nextAfter"] = last.revision
+			response["nextKey"] = last.seq
 		}
 		if end == cursor {
-			response["activity"] = head["activity"]
+			response["activity"] = activity
 		}
 	} else {
-		slices.Reverse(items)
 		response["cursor"] = cursor
 		response["before"] = nil
-		response["activity"] = head["activity"]
+		response["activity"] = activity
 		if more {
-			response["before"] = rows[len(items)-1]["seq"]
+			response["before"] = items[len(items)-1].seq
+		}
+		slices.Reverse(items)
+	}
+	// Encode metadata normally. Each non-null item has already been parsed by
+	// checkItem. Copy it once without reformatting opaque provider JSON.
+	meta, err := json.Marshal(response)
+	check(err)
+	out := make([]byte, 0, len(meta)+size+len(items)+20)
+	out = append(out, meta[:len(meta)-1]...)
+	out = append(out, `,"transcript":[`...)
+	for i, item := range items {
+		if i > 0 {
+			out = append(out, ',')
+		}
+		out = append(out, item.prefix...)
+		out = append(out, item.wire...)
+		if changes {
+			out = append(out, '}')
 		}
 	}
-	return response
+	return append(out, ']', '}', '\n')
 }

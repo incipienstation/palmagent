@@ -125,7 +125,12 @@ func database(path string, readOnly bool) (*sql.DB, error) {
 	dsn.RawQuery = q.Encode()
 	db, err := sql.Open("sqlite", dsn.String())
 	if err == nil {
-		db.SetMaxOpenConns(4)
+		const poolSize = 4
+		db.SetMaxOpenConns(poolSize)
+		if readOnly {
+			// Keep the whole reader pool warm between concurrent page requests.
+			db.SetMaxIdleConns(poolSize)
+		}
 	}
 	return db, err
 }
@@ -149,7 +154,9 @@ func (o *Owner) update(query string, args ...any) {
 	require(count == 1, "Task disappeared during lifecycle change")
 }
 func (o *Owner) rows(query string, args ...any) []object {
-	rows, err := o.conn.QueryContext(o.ctx, query, args...)
+	return scanRows(o.conn.QueryContext(o.ctx, query, args...))
+}
+func scanRows(rows *sql.Rows, err error) []object {
 	check(err)
 	defer rows.Close()
 	names, err := rows.Columns()
@@ -179,8 +186,11 @@ func (o *Owner) one(query string, args ...any) object {
 	return rows[0]
 }
 func (o *Owner) scalar(query string, args ...any) any {
+	return scanScalar(o.conn.QueryRowContext(o.ctx, query, args...))
+}
+func scanScalar(row *sql.Row) any {
 	var value any
-	err := o.conn.QueryRowContext(o.ctx, query, args...).Scan(&value)
+	err := row.Scan(&value)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

@@ -52,7 +52,7 @@ func publicRead(r *http.Request) (string, url.Values) {
 		return "tasks", url.Values{"status": {src.Get("status")}}
 	}
 	id, tail, history := strings.Cut(strings.TrimPrefix(r.URL.Path, "/api/tasks/"), "/history")
-	if !taskKey.MatchString(id) || strings.HasPrefix(id, "p_") {
+	if !taskKey.MatchString(id) || strings.HasPrefix(id, "p_") || shortPinkyID.MatchString(id) {
 		return "", nil
 	}
 	q := url.Values{"taskId": {id}}
@@ -96,6 +96,7 @@ func publicRead(r *http.Request) (string, url.Values) {
 }
 
 var taskKey = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+var shortPinkyID = regexp.MustCompile(`^p[0-9a-f]{8}$`)
 
 // Resolve only unambiguous, recently active sessions. The coordinator handles
 // activity writes, expired-cookie cleanup and noncanonical cookie syntax.
@@ -116,21 +117,26 @@ func directReads(cfg ingress, g *gateway, next http.Handler) http.Handler {
 			}
 			token = cookies[0].Value
 		}
-		body, err := g.readSnapshot(r.Context(), path, q, func(o *Owner) bool {
+		missing := false
+		body, err := g.readSnapshot(r.Context(), path, q, func(o *snapshot) bool {
 			if cfg.AuthEnabled {
 				now := time.Now().UnixMilli()
-				if o.scalar("SELECT 1 FROM auth_sessions WHERE token=? AND expires_at>? AND created_at>? AND last_active_at>?", token, now, now-cfg.SessionTTLms, now-60000) == nil {
+				if o.scalar(activeSessionSQL, token, now, now-cfg.SessionTTLms, now-60000) == nil {
 					return false
 				}
 			}
 			if path == "tasks" || path == "usage" || path == "routine" || path == "routines" || path == "runs" {
 				return true
 			}
-			return o.scalar("SELECT 1 FROM tasks WHERE id=? AND origin IS NULL", q.Get("taskId")) != nil
+			// Only an absent row proves a miss. A different origin still needs
+			// the coordinator's scope rules.
+			project := o.scalar(projectScopeSQL, q.Get("taskId"))
+			missing = project == nil
+			return project == int64(1)
 		})
 		// An older dirty projection needs the coordinator's repair adapter. It
 		// reauthorizes the request before attempting any repair or returning data.
-		if err != nil || body == nil {
+		if err != nil || body == nil && !missing {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -143,6 +149,10 @@ func directReads(cfg ingress, g *gateway, next http.Handler) http.Handler {
 		h.Set("Content-Type", "application/json")
 		if cfg.Version != "" {
 			h.Set("X-Palmagent-Version", cfg.Version)
+		}
+		if missing {
+			body = encodeSnapshot(object{"error": "no such task: " + q.Get("taskId"), "code": "not_found"})
+			w.WriteHeader(http.StatusNotFound)
 		}
 		w.Write(body)
 	})

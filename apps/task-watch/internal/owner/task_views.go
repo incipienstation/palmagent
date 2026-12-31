@@ -37,7 +37,7 @@ func (q queue) snapshot() json.RawMessage {
 
 // Read metadata and the queue at the same commit. Older rows with only a
 // pr_url need the legacy reference parser on the feature listener.
-func (o *Owner) projectTasks(id, status string) []object {
+func (o *snapshot) projectTasks(id, status string) []object {
 	query := `SELECT t.id AS taskId,t.repo_id AS repoId,t.agent,t.title,t.provider_title AS providerTitle,t.prompt,
 		t.pinned_at AS pinnedAt,t.status,t.interrupted,t.session_id AS sessionId,t.session_control AS sessionControl,
 		t.skills_json AS skills,t.branch,t.worktree_path AS worktreePath,t.permission,t.model,t.effort,

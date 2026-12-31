@@ -222,6 +222,9 @@ The [Go gateway](RUST-MIGRATION.md#read-routing) serves authenticated
 project Task lists and details, projected transcript pages and changes,
 operation summaries, activity details, usage and Routine reads. It checks
 session validity and scope in the snapshot that supplies the response.
+A canonical Task or history lookup can return a missing-Task response
+when that snapshot has no matching row. A row owned by another origin
+and either form of Pinky thread ID still go to the feature listener.
 A Task view includes only public queue fields. Event rows, projection
 updates and the raw cursor commit together on the Task writer.
 
@@ -233,6 +236,10 @@ Source and legacy installations can select the local TypeScript readers.
 Both Go and Rust readers enforce page limits, continuation keys, revision
 order, and the distinction between missing and unavailable data. Activity
 reads preserve the full inclusive range and opaque provider payloads.
+The gateway binds reusable SQLite statements to each read transaction.
+It validates each projected item before copying the stored JSON into a
+page. Only a SQL null produces a deletion in a change page. No transcript
+or session data is reused across requests.
 The Go gateway and its private reader share one encoded usage response
 per database. Every public request checks the session in the same snapshot
 as the committed usage revision. A changed revision causes one ordered scan

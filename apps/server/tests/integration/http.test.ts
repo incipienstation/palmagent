@@ -866,6 +866,31 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   assert.equal(fallback.mock.callCount(), 0, "the gateway reads an active session in its own snapshot");
   assert.equal(patch.headers.get("content-security-policy"), mediated.headers.get("content-security-policy"));
   assert.equal(patch.headers.get("cache-control"), "no-store");
+  const missing = "/api/tasks/missing";
+  const delegated: string[] = [];
+  server.on("request", req => { if (req.url?.startsWith("/api/tasks/")) delegated.push(req.url); });
+  for (const suffix of ["", "/history?format=transcript", "/history/changes?format=transcript&after=0",
+    "/history/steps?key=1", "/history/details?from=1&through=1"]) {
+    const route = missing + suffix;
+    const expected = await f.app.request(route, { headers });
+    const actual = await fetch(base + route, { headers });
+    assert.equal(actual.status, 404, route);
+    assert.deepEqual(await actual.json(), await expected.json(), route);
+    assert.equal(actual.headers.get("cache-control"), "no-store");
+    assert.equal(actual.headers.get("content-security-policy"), mediated.headers.get("content-security-policy"));
+  }
+  assert.deepEqual(delegated, [], "an authenticated miss is conclusive in the gateway snapshot");
+  assert.equal((await fetch(base + missing)).status, 401);
+  const invalid = missing + "/history?format=transcript&before=0";
+  assert.equal((await fetch(base + invalid, { headers })).status, 400);
+  assert.deepEqual(delegated, [missing, invalid], "authentication and validation take precedence over absence");
+  f.db.insertTask({ ...f.db.getTask("t")!, taskId: "legacy", origin: "pinky" });
+  for (const id of ["p_thread", "pdeadbeef", "legacy"]) {
+    const route = "/api/tasks/" + id + "/history?format=transcript";
+    assert.equal((await fetch(base + route, { headers })).status, 404);
+    assert.equal(delegated.at(-1), route, "Pinky IDs and other origins stay on the coordinator");
+  }
+  fallback.mock.resetCalls();
   assert.equal((await fetch(base + pathChanges.replace("after=0", "after=65"), { headers })).status, 400);
   assert.equal((await fetch(base + pathChanges)).status, 401);
   const expired = Date.now() - f.settings.sessionTtlMs - 1;
