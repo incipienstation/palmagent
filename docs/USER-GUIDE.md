@@ -45,7 +45,8 @@ moves there temporarily and returns to its saved position once answered.
 
 In a desktop task or new task, press **←** at the start of the message box with
 no text selected to focus the current chat or the first available row. Use **↑**
-and **↓** to browse without switching chats. Press **→** or **Enter** to open
+and **↓** to browse without switching chats. Press **↓** on the last row to
+return to the first, or **↑** on the first row to focus search. Press **→** or **Enter** to open
 the focused chat and start typing, or **Escape** to return to your draft. If
 the list was collapsed, it closes again when you select a chat or cancel.
 

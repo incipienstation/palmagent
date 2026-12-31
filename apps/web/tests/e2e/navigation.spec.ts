@@ -359,6 +359,14 @@ test.describe("desktop navigation", () => {
     await page.keyboard.press("End");
     await expect(results.last()).toBeFocused();
     await expect(results.last()).toBeInViewport();
+    await page.keyboard.press("ArrowDown");
+    await expect(results.first()).toBeFocused();
+    await expect(results.first()).toBeInViewport();
+    await expect(page).toHaveURL(/#\/task\/t-idle-rich$/);
+    await page.keyboard.press("ArrowUp");
+    await expect(search).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(results.last()).toBeFocused();
     await page.keyboard.press("Home");
     await expect(results.first()).toBeFocused();
     await expect(message).toHaveValue("Keep this draft");
