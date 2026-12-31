@@ -1,9 +1,10 @@
 # 0030. Project committed execution output in the Go Task owner
 
 - Date: 2026-12-31
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should the Go Task owner consume compatible journal prefixes and supply initial snapshots while the coordinator retains provider and host adapters?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1221](https://github.com/incipienstation/palmagent/pull/1221) on [2026-12-31](https://github.com/incipienstation/palmagent/commit/ec42fdc1a853607e4ef302bafe26f6b1bec2613e)
+- Implementation review: [The Go Task owner verifies the session and raw cursor, appends the journal prefix and records pending reply captures in one transaction](https://github.com/incipienstation/palmagent/blob/ec42fdc1a853607e4ef302bafe26f6b1bec2613e/apps/task-watch/internal/owner/project.go#L130-L147)
 
 ## Question and constraints
 

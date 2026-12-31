@@ -62,6 +62,9 @@ kernel capabilities.
 
 ## Follow-up
 
+[0030](0030-project-retained-executions.md) moves SQLite bootstrap to the
+Go owner and makes the Go gateway the default for Linux source development.
+
 Apply the [migration gates](../RUST-MIGRATION.md#gates-for-every-slice)
 before transferring another feature. Recheck the [runtime contracts](0026-runtime-boundaries.md)
 when changing ownership. Evaluate new functionality by its lifecycle and
