@@ -58,6 +58,10 @@ back the gateway and coordinator together.
 
 ## Follow-up
 
+[0030](0030-project-retained-executions.md) moves canonical session activity
+refresh and initial Task stream snapshots to Go. The coordinator still handles
+login, legacy requests and live metadata subscriptions.
+
 This decision replaces [0021](0021-go-task-gateway.md) for routing
 and retains its writer and delivery guarantees. Expand the direct route
 list only with parity evidence. Revisit the split if authorization starts
