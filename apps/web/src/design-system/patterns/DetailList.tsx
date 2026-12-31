@@ -6,7 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 // Keep filters and actions in the keyboard scope but outside the scrolling rows.
 export function DetailList({ header, footer, scrollKey, activeId, grouped, stickyGroups, children, ...props }: {
   header?: ReactNode; footer?: ReactNode; scrollKey?: string; activeId?: string; grouped?: boolean; stickyGroups?: boolean;
-} & Pick<ComponentProps<typeof NavigationList>, "ref" | "children" | "onCancel" | "openOnRight">) {
+} & Pick<ComponentProps<typeof NavigationList>, "ref" | "children" | "onCancel" | "openOnRight" | "wrapDown">) {
   const viewport = useRef<HTMLDivElement>(null);
   useListPosition(viewport, scrollKey);
   useLayoutEffect(() => {

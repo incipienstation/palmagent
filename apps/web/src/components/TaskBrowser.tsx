@@ -101,7 +101,7 @@ export function TaskBrowser({ switching, tasks, activeId, actions, loading, erro
       <ToggleGroupItem value="space">Space</ToggleGroupItem>
     </ToggleGroup>
   </div>;
-  return <DetailList ref={switching.list} grouped stickyGroups openOnRight header={header}
+  return <DetailList ref={switching.list} grouped stickyGroups openOnRight wrapDown header={header}
     scrollKey={loading ? undefined : JSON.stringify(["tasks", grouping, status, includeArchived, needle])}
     activeId={loading || needle ? undefined : activeId} onCancel={() => { changeQuery(""); switching.cancel(); }}>
     {reposError && <LoadError busy={refreshing} className="mx-2 w-auto" onRetry={() => void refresh().catch(() => {})}>{reposError}</LoadError>}
