@@ -84,6 +84,12 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
     resize();
     let width = el.clientWidth;
     let previousMax = 0;
+    // A font swap can shorten the draft without resizing the field. Remember
+    // the new end when the browser clamps the scroll position.
+    const rememberEnd = () => {
+      const max = el.scrollHeight - el.clientHeight;
+      if (el.scrollTop >= max - 1) previousMax = max;
+    };
     const observer = new ResizeObserver(() => {
       // Width changes can wrap text without a value change (rotation/split view).
       if (width !== el.clientWidth) { width = el.clientWidth; resize(); }
@@ -96,8 +102,12 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
       }
       previousMax = max;
     });
+    el.addEventListener("scroll", rememberEnd);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      el.removeEventListener("scroll", rememberEnd);
+      observer.disconnect();
+    };
   }, [value, expanded, compactVoice]);
 
   return <div className="composer-entry relative order-1 min-w-0 basis-full" hidden={compactVoice}>
