@@ -342,7 +342,7 @@ test("remote, file URL, and embedded tool images render, while unsafe sources st
   await expectImageDownload(page, page.getByRole("dialog", { name: "Session output" }), "image.png");
 });
 
-test("a generated result stays visible once and a linked screenshot opens from the answer", async ({ page }) => {
+test("a generated result stays visible once and linked previews follow the complete paragraph", async ({ page }) => {
   const taskId = "t-idle-rich", path = "/projects/sample-app/.palmagent/worktrees/t-idle-rich/result.png";
   await installScopedStream(page);
   await page.route("**/api/tasks/*/image?*", route => route.fulfill({ contentType: "image/png", body: png }));
@@ -353,11 +353,20 @@ test("a generated result stays visible once and a linked screenshot opens from t
   const result = page.getByRole("img", { name: "Generated image" });
   await expect(result).toBeVisible();
   await send(page, taskId, { type: "event", event: { taskId, agent: "codex", ts: 2, kind: "assistant_text",
-    payload: { text: `[Original](./result.png) and [Screenshot](screenshots/capture.png)`, phase: "final" } } }, 2);
+    payload: { text: `[Original](./result.png) · **[Screenshot](screenshots/capture.png)** · [Detail](screenshots/detail.png)`, phase: "final" } } }, 2);
   await expect(result).toBeVisible();
   await expect(page.getByRole("link", { name: "Original" })).toHaveAttribute("href", await result.getAttribute("src") as string);
   await expect(page.getByRole("img", { name: "Original" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Enlarge image: Screenshot" }).click();
+  const detail = page.getByRole("link", { name: "Detail" });
+  const screenshot = page.getByRole("button", { name: "Enlarge image: Screenshot" });
+  const second = page.getByRole("button", { name: "Enlarge image: Detail" });
+  await expect(second).toBeVisible();
+  await expect.poll(async () => {
+    const [link, firstPreview, secondPreview] = await Promise.all([detail, screenshot, second].map(item => item.boundingBox()));
+    return link && firstPreview && secondPreview && link.y + link.height <= firstPreview.y
+      && firstPreview.y + firstPreview.height <= secondPreview.y;
+  }).toBe(true);
+  await screenshot.click();
   await expect(page.getByRole("dialog", { name: "Screenshot" })).toBeVisible();
 });
 
