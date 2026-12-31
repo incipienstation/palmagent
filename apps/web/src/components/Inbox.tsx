@@ -8,16 +8,16 @@ import { Pending } from "@/components/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
 import type { Repo, TaskState } from "@palmagent/shared";
-import { Archive, Inbox as InboxIcon, Folder, FolderOpen, GitPullRequest, Plus } from "lucide-react";
-import { createContext, memo, useContext, useEffect, useRef, useState, type Ref } from "react";
+import { Archive, Inbox as InboxIcon, FolderOpen, GitPullRequest, Plus } from "lucide-react";
+import { createContext, memo, useContext, useRef, useState, type Ref } from "react";
 
 import { Button, IconButton } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
-import { useStoredPreference } from "../hooks/useStoredPreference";
-import { canArchiveTask, taskSections, taskSpaceOrder, type TaskSection } from "@/lib/task-order";
+import { useTaskGrouping, useTaskGroupOpen } from "../hooks/useTaskGrouping";
+import { canArchiveTask, taskSections, type TaskSection } from "@/lib/task-order";
 import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
 import type { Inbox } from "../hooks/useInbox";
-import { useRepos } from "../hooks/useRepos";
+import { useTaskSpaces } from "../hooks/useTaskSpaces";
 
 import { goBackTo, navigate } from "../router";
 import { useAppNavigation } from "./AppNavigation";
@@ -37,13 +37,6 @@ import { newTaskPath, spaceLabel, spacePath, spaceQualifier } from "../space-con
 
 // Resolve Space group headings from the shared repository snapshot.
 const ReposContext = createContext<Map<string, Repo>>(new Map());
-
-type Grouping = "status" | "space";
-const groupingPreference = "pref:mobile-task-grouping";
-function readGrouping(): Grouping {
-  try { return localStorage.getItem(groupingPreference) === "space" ? "space" : "status"; }
-  catch { return "status"; }
-}
 
 const InboxRow = memo(function InboxRow({ task, showSpace, compact, hideStatus, detail }: {
   task: TaskState; showSpace: boolean; compact: boolean; hideStatus: boolean; detail?: string[];
@@ -84,26 +77,15 @@ function TaskGroup({ section, details, preferenceKey, compact }: {
   section: TaskSection; details: Map<string, string[]>; preferenceKey?: string; compact: boolean;
 }) {
   const { tasks, showSpace, label, repoId, kind, hideStatus } = section;
-  const [open, setOpen] = useState(() => {
-    try { return !preferenceKey || localStorage.getItem(preferenceKey) !== "collapsed"; }
-    catch { return true; }
-  });
+  const [open, setOpen] = useTaskGroupOpen(preferenceKey);
   const { rows, ref } = useTaskRowMotion(tasks, open || kind === "flat");
   const repos = useContext(ReposContext);
-  function toggle(next: boolean) {
-    setOpen(next);
-    if (!preferenceKey) return;
-    try {
-      if (next) localStorage.removeItem(preferenceKey);
-      else localStorage.setItem(preferenceKey, "collapsed");
-    } catch { /* Keep the header usable when storage is unavailable. */ }
-  }
   const repo = repoId ? repos.get(repoId) : undefined;
   const description = repo && spaceQualifier(repo, repos);
   const name = description ? label + " · " + description : label;
   const accessibleName = repoId || kind === "pinned" ? name + " tasks" : name;
   return <CollectionGroup label={label} accessibleName={accessibleName} description={description}
-    open={open} onOpenChange={toggle} count={tasks.length} contentRef={ref} kind={kind}
+    open={open} onOpenChange={setOpen} count={tasks.length} contentRef={ref} kind={kind}
     actions={repo && <>
       <IconButton aria-label={`Open Space ${name}`} title={`Open Space ${name}`}
         onClick={() => navigate(spacePath(repo.id))}><FolderOpen /></IconButton>
@@ -129,25 +111,12 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
   const navigation = useAppNavigation();
   const desktop = navigation?.desktop;
   const openSpaces = () => navigate(navigation?.spacesPath ?? "/spaces");
-  // Project (repo) lookup for the cards. The task snapshot carries only repoId;
-  // we join the human-friendly name client-side. If a task references a repo we
-  // don't have yet (registered since the last fetch), refetch once — `tried`
-  // bounds it to a single attempt per id so a deleted repo can't loop.
-  const { repos, refresh, refreshing, loading: reposLoading, error: reposError, loaded: reposLoaded } = useRepos();
-  const tried = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (reposLoading) return;
-    const missing = tasks.filter((t) => !repos.has(t.repoId) && !tried.current.has(t.repoId));
-    if (missing.length === 0) return;
-    for (const t of missing) tried.current.add(t.repoId);
-    void refresh().catch(() => {});
-  }, [tasks, repos, refresh, reposLoading]);
-
+  const { repos, refresh, refreshing, reposLoading, reposError, reposLoaded, spaceOrder } = useTaskSpaces(tasks, loading, repoId);
   const space = repoId ? repos.get(repoId) : undefined;
   const scopeKey = sessionSearch ? sessionSearchScope : repoId ?? "all";
-  const [grouping, setGrouping] = useStoredPreference(groupingPreference, readGrouping);
+  const [grouping, setGrouping] = useTaskGrouping("mobile");
   const mobileHome = !repoId && !desktop;
-  const mode = repoId ? "status" : desktop ? "desktop" : grouping;
+  const mode = repoId ? "status" : grouping;
   const [query, setQuery] = useActionState(`inbox:${scopeKey}:query`, "");
   const [directory, setDirectory] = useActionState(`inbox:${scopeKey}:directory`, "all");
   const [statusFilter, setStatusFilter] = useActionState<TaskFilter>(`inbox:${scopeKey}:status`, "all");
@@ -159,14 +128,6 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
     worktree: space && { repo: space, directory, onDirectoryChange: setDirectory },
   });
   const { rows: filtered, needle: search } = result;
-  // Establish the order from the full snapshot, not search/filter results. Keep
-  // live updates from moving a Space under a pointer; new Spaces append.
-  const [spaceOrder, setSpaceOrder] = useActionState<string[]>("inbox:space-order", []);
-  useEffect(() => {
-    if (repoId || loading) return;
-    const added = taskSpaceOrder(tasks).filter(id => !spaceOrder.includes(id));
-    if (added.length) setSpaceOrder([...spaceOrder, ...added]);
-  }, [tasks, repoId, loading, spaceOrder, setSpaceOrder]);
   // A confirmation loses the group heading. Resolve names across the entire result.
   const details = sessionQualifiers(filtered, repos, !repoId);
   const sections = taskSections(filtered, repos, mode, spaceOrder, { filtered: statusFilter !== "all", scoped: !!repoId });
@@ -179,7 +140,7 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
   return (
     <ReposContext.Provider value={repos}>
       <CollectionScreen grouped header={
-        <AppBar backRef={backRef} title={repoId ? selectedName : desktop || sessionSearch ? "All tasks" : "Tasks"} back={!!repoId || desktop || sessionSearch}
+        <AppBar backRef={backRef} title={repoId ? selectedName : sessionSearch ? "All tasks" : "Tasks"} back={!!repoId || sessionSearch}
           subtitle={space && spaceQualifier(space, repos)}
           onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
           conn={conn} notice={archiving && <p role="status"><Pending>Archiving task…</Pending></p>}>
@@ -189,7 +150,7 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
             <ToggleGroupItem value="space">Space</ToggleGroupItem>
           </ToggleGroup>}
           {!loading && <TaskFilters {...panel} />}
-          {space ? <SpaceDetails key={space.id} repo={space} /> : desktop && <IconButton aria-label="Open Spaces" onClick={openSpaces}><Folder /></IconButton>}
+          {space ? <SpaceDetails key={space.id} repo={space} /> : null}
         </AppBar>}
         desktop={!!desktop} {...field} label="Search tasks" clearLabel="Clear task search"
           placeholder="Search tasks" action={

@@ -14,6 +14,7 @@ import { taskTitle } from "./lib/task-title";
 import { AuthGate } from "./auth/AuthGate";
 import { useDocumentTitle } from "./hooks/useDocumentTitle";
 import { useInbox } from "./hooks/useInbox";
+import { useDesktop } from "./hooks/useDesktop";
 import { useRoute } from "./router";
 import { SpacesView } from "./components/Spaces";
 import { useRepos } from "./hooks/useRepos";
@@ -28,7 +29,12 @@ import { TaskDetailView } from "./components/TaskDetail";
 function AppInner() {
   const requestedRoute = useRoute();
   const [pinkyEnabled] = usePinkyPreference();
-  const route = (requestedRoute.name === "pinky" || requestedRoute.name === "task" && requestedRoute.pinky) && !pinkyEnabled ? { name: "inbox" as const } : requestedRoute;
+  const desktop = useDesktop();
+  const destination = (requestedRoute.name === "pinky" || requestedRoute.name === "task" && requestedRoute.pinky) && !pinkyEnabled ? { name: "inbox" as const } : requestedRoute;
+  // A list link still opens the mobile inbox on narrow screens. On desktop
+  // it reveals the browser beside the same composer used on the landing page.
+  const browse = desktop && destination.name === "inbox" ? (destination.sessionSearch ? "search" : "all") : undefined;
+  const route = browse ? { name: "new" as const } : destination;
   const [created, setCreated] = useState<TaskState>();
   const routeKey = route.name === "task" ? route.id : route.name;
   const [conversation, setConversation] = useState<{ key: number; route: string; taskId?: string }>({ key: 0, route: routeKey });
@@ -80,7 +86,7 @@ function AppInner() {
     : <InboxView sessionSearch={route.name === "inbox" && route.sessionSearch} inbox={inbox} />;
   const inPinky = route.name === "pinky" || (route.name === "task" && (route.pinky || active?.origin === "pinky"));
   return <PinkyLanguageProvider active={!!inPinky}>
-    <AppNavigation route={route} active={active} inbox={inbox}>{view}<TelemetryDisclosure /></AppNavigation>
+    <AppNavigation route={route} browse={browse} active={active} inbox={inbox}>{view}<TelemetryDisclosure /></AppNavigation>
   </PinkyLanguageProvider>;
 }
 

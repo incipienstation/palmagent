@@ -157,7 +157,7 @@ export function CollectionExample() {
   const { result, panel } = useTaskSearch(items, exampleRepos, query, { status, onStatusChange: setStatus });
   const filtered = result.rows;
   const details = sessionQualifiers(filtered, exampleRepos);
-  const groups = taskSections(filtered, exampleRepos, desktop ? "desktop" : group, taskSpaceOrder(items), { filtered: status !== "all" });
+  const groups = taskSections(filtered, exampleRepos, group, taskSpaceOrder(items), { filtered: status !== "all" });
   const spaceResult = searchCollection(spaces, query, spaceMatcher(exampleRepos));
   const label = grouped ? "Search tasks" : "Search Spaces";
   const [refreshing, setRefreshing] = useState(false);
@@ -177,7 +177,7 @@ export function CollectionExample() {
     properties={{ header: "Reserve the measured height of the floating controls.", desktop: "Move the same search input above the list.", scrollKey: "Restore the reading position for each filter.", grouped: "Reserve space for the sticky heading when moving focus." }}>
     <div className="h-full" hidden={!!current}>
       <CollectionScreen grouped={grouped} header={<AppBar title={list}>
-        {grouped && !desktop && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={group}
+        {grouped && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={group}
           onValueChange={value => { if (value === "status" || value === "space") groupBy(value); }}>
           <ToggleGroupItem value="status">Status</ToggleGroupItem>
           <ToggleGroupItem value="space">Space</ToggleGroupItem>
