@@ -248,7 +248,7 @@ test.describe("desktop navigation", () => {
     await sidebar.getByRole("button", { name: "Filters", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "Task filters" });
     await sheet.getByRole("combobox", { name: "Status" }).click();
-    await page.getByRole("option", { name: "Archived" }).click();
+    await page.getByRole("option", { name: "Archived", exact: true }).click();
     await sheet.getByRole("button", { name: "Done", exact: true }).click();
     await expect(sidebar.getByText("Old finished task", { exact: true })).toBeVisible();
     await sidebar.getByRole("button", { name: "Clear status filter" }).click();
@@ -258,6 +258,9 @@ test.describe("desktop navigation", () => {
     await expect(group.getByRole("button", { name: /^sample-app/ })).toHaveAttribute("aria-expanded", "false");
     await expect(prompt).toHaveValue("Keep the app draft");
     expect(await prompt.evaluate((el, old) => el === old, original)).toBe(true);
+    await sidebar.getByRole("button", { name: "New task in infra-tools" }).click();
+    await expect(space).toContainText("infra-tools");
+    await expect(prompt).toHaveValue("Keep the infrastructure draft");
     await group.getByRole("button", { name: "New task in sample-app" }).click();
     await expect(space).toContainText("sample-app");
     await expect(prompt).toHaveValue("Keep the app draft");
