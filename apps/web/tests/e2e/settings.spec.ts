@@ -84,6 +84,8 @@ test("mobile settings scroll, preserve preferences, and keep sign-out cancellabl
   await directory.fill("/projects/design");
   await page.goBack();
   await expect(page.getByRole("alertdialog", { name: "Discard changes?" })).toBeVisible();
+  // The prompt renders before the browser restores the history entry for the next Back.
+  await expect.poll(() => page.evaluate(() => history.state?.__palmagentNavigation?.kind)).toBe("layer");
   await page.goBack();
   await expect(directory).toBeFocused();
   await expect(directory).toHaveValue("/projects/design");
