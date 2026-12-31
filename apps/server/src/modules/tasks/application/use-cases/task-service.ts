@@ -911,11 +911,11 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
-  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget): number | false {
+  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget, pinkyReport?: string): number | false {
     const messageId = "pinky-note:" + key;
     if (this.db.hasSessionImport(task.taskId, messageId)) return false;
     const rows = this.db.importSessionEvents(task, [{ kind: "assistant_text", agent: task.agent, taskId: task.taskId,
-      ts: now, payload: { text, phase: "final", messageId, ...(replyTo && { replyTo }) } }], [messageId]);
+      ts: now, payload: { text, phase: "final", messageId, ...(replyTo && { replyTo }), ...(pinkyReport && { pinkyReport }) } }], [messageId]);
     if (!rows.length) return false;
     task.lastActivityAt = now;
     this.publishReplyEvents(task, rows);
@@ -2279,11 +2279,18 @@ export class TaskService implements PrStatusSink {
     this.broadcastTask(id);
   }
 
-  deliverPinkyWorker(id: string, runId: string, sourceKey: number, text?: string) {
+  pinkyWorkerAnswers(id: string, runId: string) {
+    const task = this.cache.get(id);
+    if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return [];
+    return this.db.pinkyWorkerAnswers(id, runId);
+  }
+
+  deliverPinkyWorker(id: string, runId: string, sourceKey: number, text?: string, original?: string) {
     const task = this.cache.get(id);
     if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return;
     const body = text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
-    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey)))
+    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey),
+      original !== body ? original : undefined))
       this.notifyPinkyOutcome(id, runId, body);
   }
 

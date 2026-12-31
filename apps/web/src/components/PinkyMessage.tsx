@@ -12,7 +12,7 @@ import { useSwipeToReply } from "../hooks/useSwipeToReply";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyChatActions } from "./PinkyChatActions";
 import { Button, IconButton } from "./ui/button";
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { toast } from "./ui/toaster";
 import { controlSize } from "@/design-system/tokens/foundations";
@@ -346,6 +346,21 @@ function PinkyBubble({ target, messageId, text, self, children }: {
       </DialogContent>
     </Dialog>}
   </Popover>;
+}
+
+export function PinkyReport({ text }: { text: string }) {
+  const ko = usePinkyLanguage() === "ko";
+  return <Dialog>
+    <DialogTrigger asChild>
+      <Button variant="ghost" size="sm" className="mt-1 self-start text-muted-foreground">
+        {ko ? "원본 보고 보기" : "View original report"}
+      </Button>
+    </DialogTrigger>
+    <DialogContent aria-describedby={undefined}>
+      <DialogHeader><DialogTitle>{ko ? "원본 보고" : "Original report"}</DialogTitle></DialogHeader>
+      <DialogBody><p className="whitespace-pre-wrap [overflow-wrap:anywhere] select-text">{text}</p></DialogBody>
+    </DialogContent>
+  </Dialog>;
 }
 
 export function PinkyMessage({ self, pending, target, messageId, text, parent, children }: {

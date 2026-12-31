@@ -6,6 +6,8 @@ import test from "node:test";
 import type { PinkyAction } from "@palmagent/shared";
 import type { ExecutionCommandResult } from "@palmagent/shared/executions";
 import { pinkyDecisions } from "../../../src/composition/pinky-decisions.js";
+import { createPinkyWorkers } from "../../../src/composition/pinky-workers.js";
+import { ResourceScope } from "../../../src/kernel/resource-scope.js";
 import type { RunHandle, RunnerBackend } from "../../../src/modules/agents/api.js";
 import { PinkyJobs, type Assignment } from "../../../src/modules/pinky/adapters/outbound/sqlite-jobs.js";
 import type { TaskService } from "../../../src/modules/tasks/application/use-cases/task-service.js";
@@ -133,4 +135,68 @@ test("three definite rejections fail visibly and leave the next command delivera
   f.set("delivered");
   await controller.act("room", f.guide("next"));
   assert.deepEqual(f.responses, ["next"]);
+});
+
+test("worker delivery falls back to the report for lost decisions, warnings, steps and destinations", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "worker-report-"));
+  const resources = new ResourceScope();
+  t.after(async () => { await resources.close(); rmSync(dir, { recursive: true, force: true }); });
+  const jobs = new PinkyJobs(join(dir, "pinky", "jobs.sqlite"));
+  resources.defer(() => jobs.close());
+  const replies = new Map<string, string | undefined>();
+  const answer = "파랑 C123";
+  let recorded = false;
+  const service = {
+    getTask: () => ({ origin: "pinky", status: "idle" }),
+    capturePinkyWorkerOutputs() {},
+    recordPinkyResponse() { recorded = true; },
+    pinkyWorkerAnswers: (_room: string, job: string) => job === "0" && !recorded ? []
+      : [{ question: "확인 코드를 선택하세요.", answer }],
+    deliverPinkyWorker(_room: string, job: string, _key: number, text?: string) {
+      replies.set(job, text);
+    },
+  } as unknown as TaskService;
+  const report = "결과를 확인했어요. 선택한 코드는 **" + answer + "**입니다.";
+  const url = "https://example.org/results/42";
+  const good = answer + " 확인 완료. [결과](" + url + ")";
+  const cases: { original: string; candidate: string; outcome?: "failed" | "unconfirmed"; expected?: string }[] = [
+    { original: report, candidate: "결과를 확인했어요." },
+    { original: report, candidate: "확인 완료 <!-- " + answer + " -->" },
+    { original: "배포 실패. 이전 버전을 유지하세요.", candidate: "배포 완료." },
+    { original: "운영 검증 미완료", candidate: "검증 완료" },
+    { original: "⚠️ 배포 전 백업이 필요합니다.", candidate: "배포 준비 완료" },
+    { original: "Rollback instructions\n\n    restore previous", candidate: "Rollback instructions" },
+    { original: "[Report](" + url + ")", candidate: "[Report](" + url + "0)" },
+    { original: "Results " + url, candidate: "Done" },
+    { original: "[Download](<./result file.pdf>)", candidate: "Done" },
+    { original: "Worker reported an error.", outcome: "failed", candidate: "Everything succeeded" },
+    { original: "", outcome: "unconfirmed", candidate: "Everything succeeded" },
+    { original: report + " [링크](" + url + ")", candidate: good, expected: good },
+  ];
+  const backend = { workerReceipt: () => "delivered" } as unknown as RunnerBackend;
+  const workers = createPinkyWorkers(dir, service, backend, resources, () => ({
+    async think({ event }) {
+      if (event.type !== "worker_result") throw new Error("Unexpected event");
+      return { type: "reply", message: cases[Number(event.jobId)].candidate };
+    },
+  }));
+  for (const [index, entry] of cases.entries()) {
+    const id = String(index);
+    jobs.enqueue("room", id, { brain: { requestKey: 1, history: [] }, request: "Check" } as Assignment);
+    jobs.claim(id);
+    if (!index) {
+      // The worker finished while its delivered answer was still awaiting reconciliation.
+      jobs.queueDelivery(id, "0:1", "command", { action: { type: "answer", id: "0:1", answers: [] },
+        request: "async:call", response: { key: "0:1", text: answer } });
+      jobs.deliveryState("command", "sending");
+      jobs.deliveryState("command", "accepted");
+    }
+    jobs.finish(id, entry.outcome ?? "completed", entry.original);
+  }
+  workers.drain();
+  assert.equal(recorded, true);
+  workers.drain();
+  await t.waitFor(() => assert.equal(replies.size, cases.length));
+  for (const [index, entry] of cases.entries())
+    assert.equal(replies.get(String(index)), entry.expected ?? entry.original);
 });

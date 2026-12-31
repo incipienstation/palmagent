@@ -6,7 +6,7 @@ import { PinkyClarification, PinkyDecision } from "./PinkyDecision";
 import { PinkyTime, pinkyTimeBreak } from "./PinkyTime";
 import { usePinkyLanguage } from "../pinky-language";
 import { PinkyWorking } from "./PinkyWorking";
-import { PinkyMessage } from "./PinkyMessage";
+import { PinkyMessage, PinkyReport } from "./PinkyMessage";
 import { pinkyOperations, type PinkyOperation, pinkyReplyTarget, readPinkyReply, legacyPinkyCaption } from "@palmagent/shared";
 import { ConversationContent } from "./ConversationDetails";
 import type { ConversationContentRef, ConversationItem, TranscriptRow as ConversationRow } from "@palmagent/shared";
@@ -268,6 +268,7 @@ const EventRow = memo(function EventRow({ item, live, expanded, toggle, onImageL
   if (item.kind === "assistant_text") {
     const decisionId = item.messageId?.startsWith("pinky-note:decision:") ? item.messageId.slice("pinky-note:decision:".length) : undefined;
     return <PinkyMessage target={target} messageId={item.messageId} text={item.text} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
+      {target && item.messageId?.startsWith("pinky-note:worker:") && item.pinkyReport && <PinkyReport text={item.pinkyReport} />}
       {target && item.pinkyOptions && <PinkyClarification target={target} />}
       {decisionId && pinky?.decisions && <PinkyDecision key={decisionId} controls={pinky.decisions} prompt={pinky.decisions.find(decisionId)}
         choice={pinky.conversation?.choices.get(decisionId)} reply={target && pinky.reply ? () => pinky.reply?.(target) : undefined} />}

@@ -49,6 +49,7 @@ func logItem(seq int64, event object) object {
 			item["phase"] = p["phase"]
 		}
 		optional(item, "replyTo", p["replyTo"])
+		optional(item, "pinkyReport", p["pinkyReport"])
 		optional(item, "pinkyOptions", p["pinkyOptions"])
 	} else {
 		if oneOf(kind, "tool_call", "tool_result") {
