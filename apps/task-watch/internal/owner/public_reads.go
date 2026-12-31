@@ -116,7 +116,7 @@ func directReads(cfg ingress, g *gateway, next http.Handler) http.Handler {
 			}
 			token = cookies[0].Value
 		}
-		body, err := readSnapshot(r.Context(), g.db, path, q, func(o *Owner) bool {
+		body, err := g.readSnapshot(r.Context(), path, q, func(o *Owner) bool {
 			if cfg.AuthEnabled {
 				now := time.Now().UnixMilli()
 				if o.scalar("SELECT 1 FROM auth_sessions WHERE token=? AND expires_at>? AND created_at>? AND last_active_at>?", token, now, now-cfg.SessionTTLms, now-60000) == nil {

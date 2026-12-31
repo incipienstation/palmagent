@@ -233,6 +233,11 @@ Source and legacy installations can select the local TypeScript readers.
 Both Go and Rust readers enforce page limits, continuation keys, revision
 order, and the distinction between missing and unavailable data. Activity
 reads preserve the full inclusive range and opaque provider payloads.
+The Go gateway and its private reader share one encoded usage response
+per database. Every public request checks the session in the same snapshot
+as the committed usage revision. A changed revision causes one ordered scan
+of result events through a partial index. Concurrent usage requests wait
+before taking a reader connection. Other routes can still read during a refresh.
 Operation summaries omit internal members. The optional Rust Tasks module
 uses bounded blocking workers, a read-only snapshot and a revision cache
 for usage. The default gateway has no dependency on that listener.

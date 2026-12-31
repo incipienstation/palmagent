@@ -41,8 +41,9 @@ func (o *Owner) Listen(file, directory string) (func(), error) {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	readTasks(reader, mux)
-	gateway := &gateway{hub: o.hub, db: reader, file: file, dir: directory, identity: identity}
+	gateway := &gateway{hub: o.hub, db: reader, file: file, dir: directory, identity: identity,
+		usage: usageCache{gate: make(chan struct{}, 1)}}
+	gateway.readTasks(mux)
 	mux.HandleFunc("/v1/gateway", gateway.control)
 	ctx, stop := context.WithCancel(context.Background())
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192, BaseContext: func(net.Listener) context.Context { return ctx }}
