@@ -8,7 +8,7 @@ function reportContent(markdown: string) {
   const links = new Set<string>();
   const parts: string[] = [];
   const tree = toHast(fromMarkdown(markdown));
-  function visit(node: typeof tree | (typeof tree.children)[number]) {
+  function visit(node: typeof tree) {
     if (node.type === "text") {
       parts.push(node.value);
       for (const url of node.value.match(/https?:\/\/[^\s<>"'\x60]+/gi) ?? [])

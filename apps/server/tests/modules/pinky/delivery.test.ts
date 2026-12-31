@@ -182,7 +182,10 @@ test("worker delivery falls back to the report for lost decisions, warnings, ste
   }));
   for (const [index, entry] of cases.entries()) {
     const id = String(index);
-    jobs.enqueue("room", id, { brain: { requestKey: 1, history: [] }, request: "Check" } as Assignment);
+    jobs.enqueue("room", id, {
+      brain: { provider: "codex", home: dir, index: join(dir, "index.json"), requestKey: 1, history: [] },
+      agent: "codex", cwd: dir, request: "Check", assignment: "Check",
+    });
     jobs.claim(id);
     if (!index) {
       // The worker finished while its delivered answer was still awaiting reconciliation.
