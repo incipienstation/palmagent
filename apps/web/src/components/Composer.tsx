@@ -23,7 +23,7 @@ import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTit
 import type { AgentSettingsProps } from "./AgentSettings";
 
 export function Composer({ id, compact, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
-  attachments, settings, description, defaultModelLabel, controls, header, settingsReadOnly, target, skills, onSkillsChange, commandActive, voiceScope = id }: {
+  attachments, settings, description, defaultModelLabel, controls, header, usage, settingsReadOnly, target, skills, onSkillsChange, commandActive, voiceScope = id }: {
   id: string;
   compact?: boolean;
   value: string;
@@ -44,6 +44,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
   description: string;
   controls?: ReactNode;
   header?: ReactNode;
+  usage?: ReactNode;
   settingsReadOnly?: string;
   voiceScope?: string;
   target?: { repoId: string; taskId?: string; accountId?: string };
@@ -78,7 +79,7 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
     : (ko ? "음성 입력 시작" : "Start voice input");
 
   return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerField
-    aria-label={ko ? "메시지 입력창" : "Message composer"} layout={layout} pending={busy || stopping}
+    aria-label={ko ? "메시지 입력창" : "Message composer"} layout={layout} usage={usage} pending={busy || stopping}
     input={{
       textarea, composing, hidden: compactVoice, id, "aria-label": label, value, placeholder, disabled: disabled || busy,
       cannotSend, onSend, submitOnEnter: !controls,

@@ -1,35 +1,29 @@
-import { Pending } from "@/components/ui/spinner";
-import { createPortal } from "react-dom";
-import { UsageTarget } from "./ConversationDock";
-import { useContext, useId, useRef, useState, type ComponentProps, type RefObject } from "react";
-import { Gauge, Minimize2, ChevronDown } from "lucide-react";
-import { AGENT_NAMES, contextRemaining, type AccountLimits, type LimitWindow, type TaskState } from "@palmagent/shared";
+import { useContext, useId, useRef, useState, type RefObject } from "react";
+import { ChevronRight, Gauge, Minimize2 } from "lucide-react";
+import { AGENT_NAMES, contextRemaining, type AccountLimits, type TaskState } from "@palmagent/shared";
 import { AccountLimitDetails, accountLimitGroups, duration, windowState } from "@/components/AccountLimits";
 import { cn } from "@/lib/utils";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Pending } from "@/components/ui/spinner";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { UsageLayout } from "./ComposerField";
 
-function ContextTrigger({ children, ...props }: ComponentProps<typeof Button>) {
-  return <Button type="button" variant="ghost" className="h-auto min-h-9 max-w-full justify-start relative rounded-[calc(var(--pds-touch)/2)] border-border bg-background px-3 py-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1 pointer-coarse:after:inset-x-0 shadow-xs hover:bg-muted" {...props}>
-    {children}
-    <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
-  </Button>;
-}
-
-function AllowanceGauge({ remaining }: { remaining: number }) {
-  return <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+function ContextGauge({ remaining, className }: { remaining: number; className: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="2">
     <circle cx="8" cy="8" r="6" opacity="0.2" />
     <circle cx="8" cy="8" r="6" pathLength="100" strokeDasharray={`${remaining} 100`} transform="rotate(-90 8 8)" />
   </svg>;
 }
 
-function WindowSummary({ name, limit, now, stale }: { name: string; limit: LimitWindow; now: number; stale: boolean }) {
-  const { expired, remaining, low } = windowState(limit, now, stale);
+function WindowSummary({ name, expired, remaining, low, stale }: ReturnType<typeof windowState> & { name: string; stale: boolean }) {
   const value = expired ? "Awaiting refresh" : remaining === null ? "Unknown" : `${Number(remaining.toFixed(1))}%`;
   return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", low && "text-destructive")}>
-    <span>{name}</span>
-    {!expired && remaining !== null && <AllowanceGauge remaining={remaining} />}
+    {name === "Weekly" ? <>
+      <span className="@max-[19rem]/usage:sr-only">Weekly</span>
+      <span aria-hidden className="hidden @max-[19rem]/usage:inline">7d</span>
+    </> : <span>{name}</span>}
     <span className={cn("tabular-nums", !stale && !expired && remaining !== null && !low && "text-foreground")}>{value}</span>
   </span>;
 }
@@ -45,53 +39,61 @@ export function ContextIndicator({ task, report: received, failed, now, compacti
   const compactAfterClose = useRef(false);
   const stale = !!report && now - report.checkedAt > 360_000;
   const [primary] = accountLimitGroups(report);
-  const available = primary?.windows ?? [];
-  const lowWindows = available.filter(({ limit }) => windowState(limit, now, stale).low && limit.resetsAt !== null);
+  const windows = (primary?.windows ?? []).map(({ name, limit }) => ({
+    name, resetsAt: limit.resetsAt, ...windowState(limit, now, stale),
+  }));
   const usage = task.contextUsage;
   const remaining = compactionLabel ? null : contextRemaining(usage);
-  const target = useContext(UsageTarget);
-  const attention = !!compactionLabel || stale || failed || report?.state === "error" || usage?.stale ||
-    (remaining !== null && remaining <= 10) || available.some(({ limit }) => {
-      const state = windowState(limit, now, stale);
-      return state.low || state.expired || state.remaining === null;
-    });
-  const inline = !attention && target;
-  const showRemaining = remaining === null && !compactionLabel && available.length === 1 && !lowWindows.length;
-  const showLimits = attention || remaining === null;
+  const contextLow = remaining !== null && remaining <= 10;
+  const unavailable = failed || report?.state === "error";
+  const attention = !!compactionLabel || stale || unavailable || usage?.stale || contextLow ||
+    windows.some(window => window.low || window.expired || window.remaining === null);
+  const layout = useContext(UsageLayout);
+  const inline = layout === "toolbar" && !attention;
+  const row = layout !== null && !inline;
+  const showContext = remaining !== null || !!usage?.stale;
+  const limitsOnly = !showContext && !compactionLabel;
+  const showLimits = windows.length > 0 && (row || attention || limitsOnly);
   const contextValue = remaining === null ? "—" : `${Number(remaining.toFixed(1))}%`;
   const contextLabel = remaining === null ? contextValue : `${contextValue} left`;
   const accountTitle = `${AGENT_NAMES[task.agent]} account limits`;
-  const accountLabel = !report ? failed ? "Limits unavailable" : <Pending>Checking limits…</Pending>
-    : report.state !== "ready" ? report.state === "error" ? "Limits unavailable" : "Limits not reported"
-    : accountTitle;
-  const trigger = <section aria-label="Session usage" className="w-fit max-w-full min-w-0">
-    <SheetTrigger asChild>
-      {inline ? <IconButton ref={triggerRef} aria-label="Usage details" aria-describedby={remaining === null ? undefined : summaryId}
-        title={remaining === null ? "Session usage" : `Context ${contextLabel}`}>
-        <Gauge />
-        {remaining !== null && <span id={summaryId} className="sr-only">Context {contextLabel}</span>}
-      </IconButton> : <ContextTrigger ref={triggerRef} aria-label="Usage details" aria-describedby={summaryId}>
-        <span id={summaryId} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-xs/4 font-normal text-muted-foreground">
-          <span className="flex flex-wrap items-center gap-x-2">
-            {compactionLabel ? <span role="status" className="flex"><Pending>{compactionLabel}</Pending></span> : <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", remaining === null && available.length > 0 && "sr-only")} aria-label={`Context ${contextLabel}`}>
-              <span>Context</span>
-              {remaining !== null && <AllowanceGauge remaining={remaining} />}
-              <span className={cn("tabular-nums", remaining !== null && "text-foreground")}>{contextValue}{remaining !== null && <span className="sr-only"> left</span>}</span>
-            </span>}
-            {showLimits && (available.length ? <span className="inline-flex flex-wrap items-center gap-x-2">
-              <span className={stale || showRemaining ? undefined : "sr-only"}>{stale ? "Outdated" : "Remaining"}</span>
-              {available.map(({ name, limit }, index) => <WindowSummary key={index} name={name} limit={limit} now={now} stale={stale} />)}
-            </span> : <span>{accountLabel}</span>)}
-          </span>
-          {lowWindows.map(({ name, limit }, index) => <span key={index} className="whitespace-normal leading-tight text-destructive">
-            {name} low · Resets in {duration(limit.resetsAt! - now)}
-          </span>)}
-        </span>
-      </ContextTrigger>}
-    </SheetTrigger>
-  </section>;
+  const accountLabel = unavailable ? "Limits unavailable" : !report ? <Pending>Checking limits…</Pending>
+    : report.state === "ready" ? accountTitle : "Limits not reported";
+
   return <Sheet open={open} onOpenChange={setOpen}>
-    {inline ? createPortal(trigger, inline) : trigger}
+    <section data-usage aria-label="Session usage" className={cn("min-w-0 max-w-full",
+      row ? "@container/usage order-first w-full pb-1" : inline ? "composer-toolbar order-3 shrink-0" : "w-fit")}>
+      <SheetTrigger asChild>
+        <Button type="button" ref={triggerRef} variant="ghost" shape="pill" aria-label="Usage details" aria-describedby={summaryId}
+          title={remaining === null ? "Session usage" : `Context ${contextLabel}`}
+          className={cn("relative gap-1.5 focus-visible:inset-focus", inline ? "size-(--pds-touch) p-0" :
+            "h-auto min-h-9 max-w-full justify-start px-3 py-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1 pointer-coarse:after:inset-x-0",
+            row && "w-full @max-[19rem]/usage:gap-1 @max-[19rem]/usage:px-2.5", layout === null && "border-border bg-background shadow-xs")}>
+          {inline && (remaining === null ? <Gauge className="size-5" /> : <ContextGauge remaining={remaining} className="size-5 text-primary" />)}
+          <span id={summaryId} className={inline ? "sr-only" : "flex min-w-0 flex-1 flex-col gap-0.5 text-left text-xs/4 font-normal text-muted-foreground"}>
+            <span className={cn("flex flex-wrap items-center gap-x-2", row && "justify-between")}>
+              {compactionLabel ? <span role="status" className="flex"><Pending>{compactionLabel}</Pending></span> :
+                showContext && <span className={cn("inline-flex items-center gap-1", contextLow && "text-destructive")} aria-label={`Context ${contextLabel}`}>
+                  {remaining !== null && !inline && <ContextGauge remaining={remaining} className={cn("size-4", !contextLow && "text-primary")} />}
+                  <span>Context</span>
+                  <span className={cn("font-medium tabular-nums", remaining !== null && !contextLow && "text-foreground")}>{contextLabel}</span>
+                </span>}
+              {limitsOnly && showLimits && !stale && <span className="inline-flex items-center gap-1"><Gauge className="size-4" />Remaining</span>}
+              {showLimits ? <span className="inline-flex flex-wrap items-center gap-x-2.5 @max-[19rem]/usage:gap-x-2">
+                {stale ? <span>Outdated</span> : !limitsOnly && <span className="sr-only">Remaining</span>}
+                {windows.map((window, index) => <WindowSummary key={index} {...window} stale={stale} />)}
+              </span> : (limitsOnly || unavailable) && <span>{accountLabel}</span>}
+            </span>
+            {windows.map(({ name, low, resetsAt }, index) => low && resetsAt !== null &&
+              <span key={index} className={cn("whitespace-normal leading-tight text-destructive", row && "text-right")}>
+                {name} low · Resets in {duration(resetsAt - now)}
+              </span>)}
+          </span>
+          {!inline && <ChevronRight className="size-4 text-muted-foreground" />}
+        </Button>
+      </SheetTrigger>
+      {row && <div className="mx-3 border-b" />}
+    </section>
     <SheetContent aria-describedby={undefined} onCloseAutoFocus={event => {
       if (compactAfterClose.current) { event.preventDefault(); compactAfterClose.current = false; triggerRef.current?.focus({ preventScroll: true }); onCompact(); }
     }}>
@@ -100,21 +102,27 @@ export function ContextIndicator({ task, report: received, failed, now, compacti
       </SheetHeader>
       <SheetBody className="flex flex-col gap-4">
         <section aria-label="Session context" className="flex flex-col gap-3 text-sm">
-          <h3 className="font-semibold">Session context</h3>
-          <p>{compactionLabel ? <Pending>{compactionLabel}</Pending> : remaining !== null ? `${contextValue} context remaining` : usage?.stale ? "Waiting for an updated context reading." : usage ? "Context capacity unknown." : "Context not reported yet."}</p>
-          {usage && <>
-            <p className="tabular-nums">{usage.stale || compactionLabel ? "Last reading: " : ""}{usage.usedTokens.toLocaleString()} / {usage.windowTokens?.toLocaleString() ?? "unknown"} tokens used</p>
-            <p className="text-muted-foreground">Updated {new Date(usage.updatedAt).toLocaleTimeString()}</p>
-          </>}
+          <div className="flex flex-col gap-2">
+            <h3 className={cn("font-semibold tabular-nums", contextLow && "text-destructive")}>
+              {remaining === null ? "Session context" : `${contextValue} context remaining`}
+            </h3>
+            {remaining !== null ? <Progress aria-hidden value={remaining} className={cn("h-1.5 dark:bg-foreground/15", contextLow && "[--pds-feedback-progress:var(--destructive)]")} />
+              : <p>{compactionLabel ? <Pending>{compactionLabel}</Pending> : usage?.stale ? "Waiting for an updated context reading." : usage ? "Context capacity unknown." : "Context not reported yet."}</p>}
+            {usage && <>
+              <p className="tabular-nums">{usage.stale || compactionLabel ? "Last reading: " : ""}{usage.usedTokens.toLocaleString()} / {usage.windowTokens?.toLocaleString() ?? "unknown"} tokens used</p>
+              <p className="text-xs text-muted-foreground">Updated {new Date(usage.updatedAt).toLocaleTimeString()}</p>
+            </>}
+          </div>
           <Button variant="outline" disabled={!!compactReason} onClick={() => { compactAfterClose.current = true; setOpen(false); }}><Minimize2 data-icon="inline-start" />Compact context</Button>
           {compactReason && <p className="text-muted-foreground">{compactReason}</p>}
         </section>
         <Separator />
         <section aria-label="Account limits" className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold">{accountTitle}</h3>
-          {task.sessionControl?.accountName && <p className="wrap-anywhere text-sm">{AGENT_NAMES[task.agent]} · {task.sessionControl.accountName}</p>}
+          <h3 className="wrap-anywhere text-sm font-semibold">{accountTitle}
+            {task.sessionControl?.accountName && <span className="font-normal text-muted-foreground"> · {task.sessionControl.accountName}</span>}
+          </h3>
           {report?.state === "ready" ? <>
-            <p className="text-sm text-muted-foreground">Shared across sessions · Checked {new Date(report.checkedAt).toLocaleTimeString()}</p>
+            <p className="text-xs text-muted-foreground">Shared across sessions · Checked {new Date(report.checkedAt).toLocaleTimeString()}</p>
             <AccountLimitDetails report={report} now={now} />
           </> : <p className="text-sm text-muted-foreground">{accountLabel}</p>}
         </section>

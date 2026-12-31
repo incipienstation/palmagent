@@ -55,8 +55,15 @@ test("Compact from usage details reuses confirmation, restores focus, and waits 
   const f = await setup(page);
   const draft = page.getByRole("textbox", { name: "Message", exact: true });
   await draft.fill("Preserve my draft");
-  const trigger = f.line.getByRole("button", { name: "Usage details" });
-  await trigger.click();
+  const composer = page.getByRole("group", { name: "Message composer", exact: true });
+  const trigger = composer.getByRole("button", { name: "Usage details" });
+  // Opening the sheet from the toolbar dismisses the keyboard. The same
+  // usage control must still own focus when the confirmation closes.
+  await page.setViewportSize({ width: 360, height: 430 });
+  await expect(trigger).toHaveAccessibleDescription("Context 58% left");
+  await trigger.tap();
+  await expect(page.getByRole("dialog", { name: "Session usage" })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 780 });
   await page.getByRole("dialog").getByRole("button", { name: "Compact context", exact: true }).click();
   const intro = page.getByRole("alertdialog", { name: "Compact context?" });
   await expect(intro).toBeVisible();

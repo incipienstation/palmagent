@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ComponentProps, type ReactNode, type RefCallback } from "react";
+import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { useFloatingDock } from "@/hooks/useFloatingDock";
@@ -13,11 +13,7 @@ export function ConversationWelcome({ title, children }: { title: string; childr
   </div>;
 }
 
-// Coordinate the shelf and the toolbar without remounting the sheet,
-// the account query, the queue or the editor.
 export const ShortConversation = createContext(false);
-export const UsageSlot = createContext<RefCallback<HTMLDivElement> | null>(null);
-export const UsageTarget = createContext<HTMLDivElement | null>(null);
 export const CompactQueue = createContext(false);
 
 type DockProps = Pick<ComponentProps<"div">, "role" | "aria-label" | "onKeyDown" | "children"> & {
@@ -35,12 +31,10 @@ function TransferStatus({ label, percent, stopLabel, stop }: MessageTransfer) {
   </div>;
 }
 
-// Questions take priority. The usage summary and folded queue can share a
-// row. A reply temporarily replaces the queue without replacing the editor.
+// Questions take priority. A reply temporarily replaces the queue without replacing the editor.
 export function ConversationDock({ floating, side, onResize, feedback, interaction, transfer, queue, context, reply, children, ...props }: DockProps) {
   const dock = useFloatingDock(floating ? "bottom" : null, onResize);
   const short = useContext(ShortConversation);
-  const [target, setTarget] = useState<HTMLDivElement | null>(null);
   return <div ref={dock} {...props} className={cn("floating-dock pds-conversation-dock flex-col", spacing.inset,
     side ? "pt-3 pb-[calc(0.75rem+var(--safe-bottom))]" : "pt-2.5 pb-1 md:pb-[calc(0.625rem+var(--safe-bottom))]")}>
     <div className={cn("flex shrink-0 flex-col", spacing.compact)} onMouseDownCapture={event => {
@@ -54,12 +48,12 @@ export function ConversationDock({ floating, side, onResize, feedback, interacti
       {feedback}
       {interaction}
       <div className="pds-dock-tools flex min-w-0 flex-wrap items-center justify-between gap-1 empty:hidden">
-        <UsageTarget value={target}>{context}</UsageTarget>
+        {context}
         {transfer && <TransferStatus {...transfer} />}
         <CompactQueue value={short || !!interaction || !!transfer}>{!reply && queue}</CompactQueue>
       </div>
       {reply}
-      <UsageSlot value={short && !side && context ? setTarget : null}>{children}</UsageSlot>
+      {children}
     </div>
   </div>;
 }
