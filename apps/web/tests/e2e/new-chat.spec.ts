@@ -546,6 +546,7 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
   await page.route("**/api/pinky/activity/p_home_example", async route => {
     if (route.request().method() === "POST") actions.push(route.request().postDataJSON());
     await route.fulfill({ json: { review: false, jobs: [{ id: "draft", state: "running", request: "Review drafts",
+      deliveries: [{ kind: "guide", state: "failed", reason: "rejected", attempts: 3 }],
       prompts: prompts.slice(actions.length, actions.length + 1) }] } });
   });
   await page.goto("/#/pinky");
@@ -603,6 +604,7 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", {name: /Pinky · Activity/}).click();
   await expect(panel).toContainText("Working");
+  await expect(panel).toContainText("Guidance · Delivery failed · Runner rejected the command · 3 attempts");
   await expect(panel.getByRole("switch")).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Stop work" })).toBeVisible();
   await captureForReview(page, "pinky-activity.png");

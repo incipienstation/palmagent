@@ -86,7 +86,7 @@ async function setup(t: test.TestContext, preview = false) {
   const task = await service.dispatchSession({ agent: "codex", sessionId, cwd, home, waitPid: writer.pid! });
   const enableConnection = () => { service.sharedSessions = connector; };
   const refresh = async (target = service) => { target.reconcileLocalSessions(); await new Promise(resolve => setTimeout(resolve, 20)); };
-  return { service, task, writer, db, snapshot, sent, sentSettings, decisions, event, make, refresh, enableConnection, setUnavailable: (value: boolean) => { unavailable = value; }, setAck: (value: typeof ack) => { ack = value; }, clearEvents: () => { events.length = 0; }, get opens() { return opens; }, get interruptCount() { return interruptCount; } };
+  return { service, task, writer, db, dispatch: () => service.dispatchSession({ agent: "codex", sessionId, cwd, home, waitPid: writer.pid! }), snapshot, sent, sentSettings, decisions, event, make, refresh, enableConnection, setUnavailable: (value: boolean) => { unavailable = value; }, setAck: (value: typeof ack) => { ack = value; }, clearEvents: () => { events.length = 0; }, get opens() { return opens; }, get interruptCount() { return interruptCount; } };
 }
 
 test("shared tool input_image output is visible and deduplicated across reconnects", { skip: process.platform !== "linux" }, async t => {
@@ -337,6 +337,8 @@ test("connection loss fails closed and queued input waits for the existing turn"
   f.setUnavailable(true); await f.refresh();
   assert.equal(f.task.sessionControl?.owner, "shared");
   assert.equal(f.task.sessionControl?.connection, "reconnecting");
+  await assert.rejects(f.dispatch(), /connection lost/);
+  assert.equal(f.task.sessionControl?.recheck, "recent");
   assert.throws(() => f.service.followup(id, "Must not start another process"), /reconnecting/);
   assert.equal(f.writer.exitCode, null);
 });

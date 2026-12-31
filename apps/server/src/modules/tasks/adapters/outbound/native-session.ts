@@ -1,3 +1,4 @@
+import { codexQuestion, messagePhase } from "../../../../platform/process/codex-message.js";
 import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { expandHome } from "../../../../platform/filesystem/paths.js";
 import { processIdentity } from "../../../../platform/process/identity.js";
@@ -61,7 +62,9 @@ export function checkpointSession(task: TaskState, afterMessageId?: string): Ses
   // A direct resume has no shell handoff cursor. Stop at the end of the
   // matched turn, leaving all later records for the normal preview importer.
   let turnId: string | undefined, afterTurnId: string | undefined;
-  const checkpoint = scanTranscript(transcript, task, undefined, false, row => {
+  const previous = task.sessionControl?.transcript === transcript && task.sessionControl.importedRanges?.length
+    ? task.sessionControl : undefined;
+  const checkpoint = scanTranscript(transcript, task, previous, false, row => {
     if (!afterMessageId || row.type !== "event_msg") return;
     const event = row.payload;
     if (event?.type === "item_completed" && event.item?.type === "AgentMessage" && event.item.id === afterMessageId) {
@@ -74,29 +77,65 @@ export function checkpointSession(task: TaskState, afterMessageId?: string): Ses
   });
   if (afterMessageId && !afterTurnId) throw new Error("Cannot match the last Palmagent reply to a completed Codex turn. History was not synchronized.");
   return { owner: "local", home, transcript, ...checkpoint,
+    importedRanges: previous?.importedRanges ?? [], recentOffsets: previous?.recentOffsets ?? [],
     ...(afterTurnId ? { afterTurnId, sharedHistory: "provider" as const } : {}),
     authoredPrompt: task.sessionControl?.authoredPrompt,
     accountId: task.sessionControl?.accountId, accountName: task.sessionControl?.accountName };
 }
 
-export function synchronizeSession(task: TaskState, { preview = false } = {}): { control: SessionControl; events: AgentEvent[] } {
+export function synchronizeSession(task: TaskState, { preview = false } = {}): { control: SessionControl; events: AgentEvent[]; ids: string[]; overlap: number } {
   const control = task.sessionControl!;
   const expected = locateSession(task.agent, task.sessionId!, task.worktreePath!, control.home);
   if (expected !== control.transcript) throw new Error("Native transcript location changed");
   const events: AgentEvent[] = [];
-  const checkpoint = scanTranscript(expected, task, control, preview, (row) => {
+  const ids: string[] = [];
+  const questions = new Set<string>();
+  const ranges = (control.importedRanges ?? []).map(range => ({ ...range }));
+  const offsets = [...(control.recentOffsets ?? [])];
+  // Never import a Palmagent-authored interval between two shell visits.
+  const start = control.recheck === "full" ? ranges[0]?.start : control.recheck ? offsets[0] : undefined;
+  let overlap = 0, range = 0;
+  const checkpoint = scanTranscript(expected, task, control, preview, (row, offset) => {
+    while (range < ranges.length && offset >= ranges[range].end) range++;
+    const replay = offset < control.cursor;
+    if (replay && (!ranges[range] || offset < ranges[range].start)) return;
+    const direct = replay ? ranges[range].direct : !!control.afterTurnId;
+    let index = 0;
     const ts = Number.isFinite(Date.parse(row.timestamp)) ? Date.parse(row.timestamp) : Date.now();
-    const emit = <K extends AgentEventKind>(kind: K, payload: AgentEventPayloads[K]) => events.push({ taskId: task.taskId, agent: task.agent, sessionId: task.sessionId, kind, payload, ts } as AgentEvent);
+    const emit = <K extends AgentEventKind>(kind: K, payload: AgentEventPayloads[K]) => {
+      if (kind === "question") {
+        const { requestId } = payload as AgentEventPayloads["question"];
+        if (questions.has(requestId)) return;
+        questions.add(requestId);
+      }
+      if (!index && !replay) {
+        offsets.push(offset);
+        if (offsets.length > 64) offsets.shift();
+      }
+      if (replay) overlap++;
+      const key = kind === "question" ? (payload as AgentEventPayloads["question"]).requestId : offset + "/" + index;
+      ids.push("transcript/" + task.sessionId + "/" + key);
+      index++;
+      events.push({ taskId: task.taskId, agent: task.agent, sessionId: task.sessionId, kind, payload, ts } as AgentEvent);
+    };
     if (task.agent === "codex" && row.type === "event_msg" && row.payload?.type === "token_count" && row.payload.info) {
       const info = row.payload.info;
       emit("status", { subtype: "usage", usage: { last: { totalTokens: info.last_token_usage?.total_tokens }, modelContextWindow: info.model_context_window } });
     }
+    let message = task.agent !== "codex" && (row.type === "user" || row.type === "assistant") ? row.message : undefined;
     if (task.agent === "codex" && row.type === "event_msg") {
       // Legacy rollouts emit image_generation_end. Paginated rollouts keep the completed turn item.
       const item = row.payload?.type === "item_completed" ? row.payload.item : undefined;
+      // Async questions have a completed message but no assistant response_item.
+      // Keep the ordinary response_item path authoritative for all other replies.
+      if (item?.type === "AgentMessage" && item.delivery === "async") {
+        const question = codexQuestion(item);
+        if (question) { emit("question", question); return; }
+        message = { role: "assistant", id: item.id, phase: item.phase, content: item.content };
+      }
       // Direct resumes have completed turn items. Raw user response records
       // also include injected context that was never typed in the terminal.
-      if (control.afterTurnId && item?.type === "UserMessage") {
+      if (direct && item?.type === "UserMessage") {
         const text = item.content?.filter((part: { type: string }) => part.type === "text")
           .map((part: { text: string }) => part.text).join("\n");
         if (text) emit("status", { subtype: "followup", text, source: "local" });
@@ -120,10 +159,18 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
         }
       }
     }
-    // Codex response_item is canonical; event_msg repeats the same prose.
     if (task.agent === "codex" && row.type === "response_item") {
       const item = row.payload;
+      if (item?.type === "message") message = item;
       if (["function_call", "custom_tool_call"].includes(item?.type)) {
+        if (item.name === "request_user_input_async") {
+          let args = item.arguments ?? item.input;
+          if (typeof args === "string") {
+            try { args = JSON.parse(args); } catch { /* Preserve malformed calls as tool activity. */ }
+          }
+          const question = codexQuestion({ id: item.call_id, delivery: "async", questions: args?.questions });
+          if (question) { emit("question", question); return; }
+        }
         emit("tool_call", { name: item.name, input: item.arguments ?? item.input, id: item.call_id });
         return;
       }
@@ -134,15 +181,13 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
         return;
       }
     }
-    const message = task.agent === "codex" ? row.type === "response_item" && row.payload?.type === "message" ? row.payload : undefined
-      : row.type === "user" || row.type === "assistant" ? row.message : undefined;
     if (!message || !["user", "assistant"].includes(message.role)) return;
     const content = Array.isArray(message.content) ? message.content : [{ type: "text", text: message.content }];
-    const text = content.filter((b: Record<string, any>) => ["text", "input_text", "output_text"].includes(b.type) && typeof b.text === "string").map((b: Record<string, any>) => b.text).join("\n");
-    if (text && message.role === "user" && !control.afterTurnId) emit("status", { subtype: "followup", text, source: "local" });
+    const text = content.filter((b: Record<string, any>) => ["text", "input_text", "output_text", "Text"].includes(b.type) && typeof b.text === "string").map((b: Record<string, any>) => b.text).join("\n");
+    if (text && message.role === "user" && !direct) emit("status", { subtype: "followup", text, source: "local" });
     if (text && message.role === "assistant") {
       const phase = task.agent === "codex"
-        ? message.phase === "commentary" ? "progress" : message.phase === "partial_answer" ? "partial" : message.phase === "final_answer" ? "final" : undefined
+        ? messagePhase(message.phase)
         : message.stop_reason === "tool_use" ? "progress" : message.stop_reason === "end_turn" ? "final" : undefined;
       emit("assistant_text", { text, ...(typeof message.id === "string" ? { messageId: message.id } : {}), ...(phase ? { phase } : {}) });
     }
@@ -159,12 +204,17 @@ export function synchronizeSession(task: TaskState, { preview = false } = {}): {
             : { source: "message" as const }) });
       }
     }
-  });
-  if (preview && checkpoint.cursor === 0) return { control, events };
-  const next: SessionControl = { ...control, ...checkpoint, error: undefined };
+  }, start);
+  if (checkpoint.cursor > control.cursor) {
+    const last = ranges.at(-1);
+    if (last?.end === control.cursor && last.direct === !!control.afterTurnId) last.end = checkpoint.cursor;
+    else ranges.push({ start: control.cursor, end: checkpoint.cursor, direct: !!control.afterTurnId });
+  }
+  const next: SessionControl = { ...control, ...checkpoint, importedRanges: ranges, recentOffsets: offsets,
+    recheck: undefined, error: undefined };
   // Once a preview advances, keep its cursor even if the shared server comes online.
   if (next.afterTurnId && next.cursor > control.cursor) next.sharedHistory = "transcript";
   if (!preview) { next.owner = "palmagent"; delete next.waitPid; delete next.waitIdentity; }
-  return { control: next, events };
+  return { control: next, events, ids, overlap };
 }
 export const emptyTranscriptHash = createHash("sha256").digest("hex");

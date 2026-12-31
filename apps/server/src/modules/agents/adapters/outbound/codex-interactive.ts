@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { z } from "zod";
+import { codexAnswer, codexQuestion, codexRpcQuestion, messagePhase } from "../../../../platform/process/codex-message.js";
 import { pinkyToolProcess } from "./pinky-tool.js";
 import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { CLI_DEFAULT_PERMISSION, TURN_RESULT_MISSING, codexSandbox, sampledAgentInput } from "@palmagent/shared";
@@ -9,13 +9,6 @@ import type { Emit, RawEvent, StartArgs } from "../../domain/execution.js";
 import type { RunHandle } from "../../domain/run-handle.js";
 import type { ProcessBackend } from "../../application/ports/outbound/provider-process.js";
 import { codexHookStop } from "./codex-hooks.js";
-
-const asyncQuestions = z.array(z.object({
-  title: z.string().trim().min(1), options: z.array(z.string()).nullish(),
-})).min(1);
-
-const messagePhase = (phase: unknown) => phase === "commentary" ? "progress"
-  : phase === "partial_answer" ? "partial" : phase === "final_answer" ? "final" : undefined;
 
 export const codexInput = (text: string, images?: InputAttachment[], skills?: StartArgs["skills"]) => {
   const input = sampledAgentInput(text, images);
@@ -156,19 +149,15 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
     // the structured message at both boundaries, sometimes without text deltas.
     if ((ev.method === "item/started" || ev.method === "item/completed") &&
         p.item?.type === "agentMessage" && p.item.delivery === "async" && typeof p.item.id === "string") {
-      const parsed = asyncQuestions.safeParse(p.item.questions);
-      if (parsed.success) {
+      const question = codexQuestion(p.item);
+      if (question) {
         if (!turnId || p.turnId !== turnId || completed) return;
         const id = p.item.id;
         if (!id || asyncItems.get(id) === "completed") return;
         if (ev.method === "item/started") { asyncItems.set(id, "started"); return; }
         asyncItems.set(id, "completed");
         if (reattach && seq <= (args.resumeFromSeq ?? 0)) return;
-        const requestId = `async:${id}`; // Disjoint from JSON-encoded server request IDs.
-        const question = { requestId, questions: parsed.data.map((q, index) => ({
-          id: String(index), question: q.title, options: (q.options ?? []).map(label => ({ label })),
-        })) };
-        questions.set(requestId, question);
+        questions.set(question.requestId, question);
         event("question", question, seq);
         return;
       }
@@ -260,9 +249,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
           write({ jsonrpc: "2.0", id: ev.id, result: { answers: {} } }); break;
         }
         if (!Array.isArray(p.questions)) break;
-        const question: QuestionRequest = { requestId, questions: p.questions.map((q: any) => ({
-          id: q.id, question: q.question, header: q.header, options: q.options ?? [],
-        })) };
+        const question = codexRpcQuestion(requestId, p.questions);
         questions.set(requestId, question);
         event("question", question, seq);
         break;
@@ -305,33 +292,18 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
     answer: (req) => {
       const question = questions.get(req.requestId);
       if (!question || completed || !proc.stdinWritable()) return false;
-      const answers: Record<string, { answers: string[] }> = {};
-      let matched = 0;
-      for (const q of question.questions) {
-        if (!q.id) return false;
-        const matching = req.answers.filter(a => a.questionId ? a.questionId === q.id : a.question === q.question);
-        // Legacy clients can identify unique question text, but must not guess
-        // when two provider questions have the same wording.
-        const a = matching[0];
-        if (matching.length > 1 || (a && !a.questionId && question.questions.filter(other => other.question === q.question).length > 1)) return false;
-        if (a) matched++;
-        const values = [...(a?.selected ?? []), ...[a?.notes?.trim(), req.response?.trim()].filter((s): s is string => !!s)];
-        if (values.length) answers[q.id] = { answers: values };
-      }
-      if (req.requestId.startsWith("async:")) {
-        const replies = question.questions.map(q => ({ question: q.question, answers: answers[q.id!]?.answers ?? [] }));
-        const skipped = !Object.keys(answers).length;
-        if (matched !== req.answers.length || (skipped && matched)) return false;
-        const text = skipped ? "User skipped these questions: " : "User answers: ";
+      const reply = codexAnswer(question, req);
+      if (!reply) return false;
+      if (reply.text) {
         // Reserve while in flight. Only a definite rejection permits another attempt.
         questions.delete(req.requestId);
-        return steer(codexInput(text + JSON.stringify(replies))).then(result => {
+        return steer(codexInput(reply.text)).then(result => {
           if (result === "rejected" && !completed) questions.set(req.requestId, question);
           if (result === "unknown") throw new Error("Codex did not confirm answer delivery.");
           return result === "delivered";
         });
       }
-      if (!write({ jsonrpc: "2.0", id: JSON.parse(req.requestId), result: { answers } })) return false;
+      if (!write({ jsonrpc: "2.0", id: JSON.parse(req.requestId), result: { answers: reply.answers } })) return false;
       questions.delete(req.requestId);
       return true;
     },

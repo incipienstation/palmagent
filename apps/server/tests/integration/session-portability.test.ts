@@ -142,6 +142,41 @@ for (const agent of ["claude", "codex"] as const) test(`${agent} native import p
   assert.equal(synchronizeSession(f.task).events.length, 0);
 });
 
+test("Codex preview includes async messages and imports ordinary replies only once", t => {
+  const f = setup(t);
+  const completed = (id: string, text: string, delivery?: "async") => line({ type: "event_msg",
+    payload: { type: "item_completed", item: { type: "AgentMessage", id, delivery,
+      phase: "final_answer", content: [{ type: "Text", text }] } } });
+  appendFileSync(f.transcript, completed("call_question", "Which option?", "async"));
+  const preview = synchronizeSession(f.task, { preview: true });
+  assert.deepEqual(preview.events.map(e => [e.kind, e.payload]), [
+    ["assistant_text", { text: "Which option?", messageId: "call_question", phase: "final" }],
+  ]);
+  f.task.sessionControl = preview.control;
+  appendFileSync(f.transcript, completed("reply", "Finished") + line(message("codex", "assistant", "Finished")));
+  const synced = synchronizeSession(f.task);
+  assert.deepEqual(synced.events.map(e => e.payload), [{ text: "Finished" }]);
+  f.task.sessionControl = synced.control;
+  assert.deepEqual(synchronizeSession(f.task).events, []);
+});
+
+test("async tool and completed message share a question identity across incremental and full replay", t => {
+  const f = setup(t);
+  const questions = [{ title: "Continue?", options: ["Yes"] }];
+  appendFileSync(f.transcript, line({ type: "response_item", payload: { type: "function_call",
+    name: "request_user_input_async", arguments: JSON.stringify({ questions }), call_id: "ask" } }));
+  const first = synchronizeSession(f.task, { preview: true });
+  assert.deepEqual(first.events.map(e => e.payload), [{ requestId: "async:ask",
+    questions: [{ id: "0", question: "Continue?", options: [{ label: "Yes" }] }] }]);
+  appendFileSync(f.transcript, line({ type: "event_msg", payload: { type: "item_completed",
+    item: { type: "AgentMessage", id: "ask", delivery: "async", questions } } }));
+  f.task.sessionControl = first.control;
+  const next = synchronizeSession(f.task, { preview: true });
+  assert.deepEqual(next.ids, first.ids);
+  f.task.sessionControl = { ...next.control, recheck: "full" };
+  assert.deepEqual(synchronizeSession(f.task).ids, first.ids);
+});
+
 test("structured image extraction bounds raster payloads and strips unsupported image bodies", () => {
   const out = extractOutputImages({ content: [{ type: "image", mimeType: "image/png", data: png }, { type: "tool_result", content: [{ type: "image", source: { type: "base64", media_type: "image/png", data: png } }] }] });
   assert.equal(out.images.length, 2);
@@ -286,6 +321,19 @@ test("direct Codex resume rejects an unverified boundary, then imports only late
   assert.equal(service.listTasks().length, 1);
   assert.deepEqual(db.eventsAfterSeq(taskId, 0).map(row => (row.event.payload as { text?: string }).text).filter(Boolean),
     ["Already saved", "Later prompt", "Later reply"]);
+  // No notification arrived on this still-open socket.
+  thread.turns[1].status = "completed";
+  thread.turns[1].items.push({ type: "agentMessage", id: "missed", delivery: "async",
+    questions: [{ title: "Completed question?" }] });
+  await dispatch();
+  await dispatch();
+  const recovered = db.eventsAfterSeq(taskId, 0);
+  assert.equal(recovered.filter(row => row.event.kind === "question").length, 1);
+  assert.equal(service.getTask(taskId).pendingInput, undefined);
+  assert.equal(recovered.filter(row => row.event.kind === "assistant_text").length, 2);
+  await sessionCommand(["dispatch", "--full-sync", "--agent", "codex", "--session-id", id, "--data-dir", state,
+    "--cwd", f.cwd, "--wait-pid", String(writer.pid)]);
+  assert.equal(db.eventsAfterSeq(taskId, 0).length, recovered.length);
 });
 
 test("handoff persists ownership; socket dispatch previews a live writer and transfers exactly once across restart", { skip: process.platform !== "linux" }, async (t) => {
@@ -343,6 +391,28 @@ test("handoff persists ownership; socket dispatch previews a live writer and tra
 });
 
 
+test("dispatch repairs a recent gap and full sync reaches older gaps without replaying other rows", async t => {
+  const f = setup(t);
+  const db = new Db(join(f.dir, "state/palmagent.db"));
+  f.defer(() => db.close());
+  db.insertRepo({ id: f.task.repoId, name: "fixture", path: f.cwd, vcs: "none", defaultBaseRef: "", createdAt: 1 });
+  db.insertTask(f.task);
+  for (let i = 0; i < 70; i++) appendFileSync(f.transcript, line(message("codex", "assistant", "Text " + i)));
+  const batch = synchronizeSession(f.task, { preview: true });
+  const task = { ...f.task, sessionControl: batch.control };
+  const keep = <V,>(list: V[]) => list.slice(1, -1);
+  db.importSessionEvents(task, keep(batch.events), keep(batch.ids));
+  const repair = (recheck: "recent" | "full") => {
+    const synced = synchronizeSession({ ...task, sessionControl: { ...task.sessionControl, recheck } }, { preview: true });
+    return db.importSessionEvents({ ...task, sessionControl: synced.control }, synced.events, synced.ids).map(row => row.event.payload);
+  };
+  assert.deepEqual(repair("recent"), [{ text: "Text 69" }]);
+  assert.deepEqual(repair("recent"), []);
+  assert.deepEqual(repair("full"), [{ text: "Text 0" }]);
+  assert.deepEqual(repair("full"), []);
+  assert.equal(db.eventsAfterSeq(task.taskId, 0).length, 70);
+});
+
 test("a first local import preserves cwd, waits for exit, and fails closed on transcript rewrites", { skip: process.platform !== "linux" }, async (t) => {
   const f = setup(t);
   const originalHome = process.env.CODEX_HOME;
@@ -390,7 +460,7 @@ test("a first local import preserves cwd, waits for exit, and fails closed on tr
 });
 
 
-test("the dispatch CLI detects its native parent and queues a transfer through the private socket", { skip: process.platform !== "linux", timeout: 10_000 }, async (t) => {
+for (const command of [["session", "dispatch"], ["dispatch"]]) test(`the ${command.join(" ")} CLI detects its native parent and queues a transfer through the private socket`, { skip: process.platform !== "linux", timeout: 10_000 }, async (t) => {
   const f = setup(t);
   const originalHome = process.env.CODEX_HOME;
   process.env.CODEX_HOME = f.home;
@@ -402,7 +472,7 @@ test("the dispatch CLI detects its native parent and queues a transfer through t
   await service.init();
   const socket = await startSessionControl(stateDir, service);
   f.defer(() => closeControl(socket));
-  const args = ["--import", "tsx", fileURLToPath(new URL("../../src/bootstrap/cli.ts", import.meta.url)), "session", "dispatch", "--cwd", f.cwd, "--data-dir", stateDir];
+  const args = ["--import", "tsx", fileURLToPath(new URL("../../src/bootstrap/cli.ts", import.meta.url)), ...command, "--cwd", f.cwd, "--data-dir", stateDir];
   // argv0 identifies a synthetic native writer. Its child uses the public CLI,
   // with session identity inherited exactly as in a Codex tool shell.
   const program = `const { spawn } = require('node:child_process'); const child = spawn(process.execPath, ${JSON.stringify(args)}, { stdio: 'inherit' }); child.on('exit', code => { if (code) process.exit(code); }); setInterval(() => {}, 1000);`;

@@ -1,6 +1,9 @@
 package pinky
 
-import "github.com/google/uuid"
+import (
+	"github.com/google/uuid"
+	"strings"
+)
 
 func (d stmt) prompts(id string) []obj {
 	rows := d.rows("SELECT request,prompt,posted FROM decisions WHERE job=? AND prompt IS NOT NULL ORDER BY rowid", id)
@@ -44,6 +47,9 @@ func (d stmt) jobs(op string, c obj) any {
 		}
 	case "ask":
 		// Keep resolved keys through completion so reattachment cannot re-open a decision.
+		if strings.HasPrefix(text(c["request"]), "async:") && !d.exec("INSERT OR IGNORE INTO worker_inbox VALUES (?,?)", id, c["request"]) {
+			return nil
+		}
 		prompt := data(c["prompt"])
 		d.exec("INSERT OR IGNORE INTO decisions(id,job,request,prompt) VALUES(?,?,?,?)", prompt["id"], id, c["request"], jsonText(prompt))
 	case "resolve":
@@ -52,6 +58,26 @@ func (d stmt) jobs(op string, c obj) any {
 		d.exec("UPDATE decisions SET posted=? WHERE id=?", c["key"], id)
 	case "prompts":
 		return d.prompts(id)
+	case "queueDelivery":
+		body := data(c["body"])
+		action := data(body["action"])
+		return d.exec(`INSERT INTO worker_outbox(job,key,command,kind,body,state)
+      SELECT id,?,?,?,?,'queued' FROM jobs WHERE id=? AND state='running'
+      ON CONFLICT(job,key) DO UPDATE SET seq=excluded.seq,command=excluded.command,body=excluded.body,state='queued',
+        attempts=0,due=0,reason=NULL WHERE worker_outbox.state='failed' AND excluded.kind!='guide'`,
+			c["key"], c["command"], action["type"], jsonText(body), id)
+	case "deliveries":
+		rows := d.rows(`SELECT d.*,j.room,j.execution FROM worker_outbox d JOIN jobs j ON j.id=d.job
+      WHERE d.body IS NOT NULL ORDER BY d.seq`)
+		for _, row := range rows {
+			row["body"] = parse(row["body"])
+		}
+		return rows
+	case "deliveryState":
+		state := text(c["state"])
+		return d.exec(`UPDATE worker_outbox SET state=?,reason=?,due=?,attempts=attempts+(?='sending'),
+      body=CASE WHEN ? IN ('confirmed','unconfirmed','failed') THEN NULL ELSE body END
+      WHERE command=? AND body IS NOT NULL AND (?!='sending' OR state IN ('queued','retry'))`, state, c["reason"], c["due"], state, state, c["command"], state)
 	case "decideStart":
 		state := "queued"
 		var outcome, summary any
@@ -80,6 +106,7 @@ func (d stmt) jobs(op string, c obj) any {
 				}
 			}
 			j["prompts"] = prompts
+			j["deliveries"] = d.rows("SELECT kind,state,attempts,reason FROM worker_outbox WHERE job=? ORDER BY seq DESC LIMIT 5", j["id"])
 		}
 		return obj{"review": d.review(room), "jobs": jobs}
 	case "pending":

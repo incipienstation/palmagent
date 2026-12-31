@@ -19,7 +19,7 @@ export interface SharedSessionEvent {
 }
 export interface SharedSessionConnection {
   snapshot(): Promise<SharedSessionSnapshot>;
-  history(): Promise<SharedSessionEvent[]>;
+  history(recheck?: "recent" | "full", through?: string): Promise<SharedSessionEvent[]>;
   send(text: string, images: InputAttachment[] | undefined, messageId: string, skills?: SkillSelection[], settings?: Pick<MessageSettings, "model" | "effort">): Promise<"delivered" | "rejected" | "unknown">;
   interrupt(): Promise<boolean>;
   approve(requestId: string, decision: string): Promise<boolean>;

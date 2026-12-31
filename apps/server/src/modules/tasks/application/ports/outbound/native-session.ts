@@ -23,5 +23,5 @@ export interface NativeSessionOperations {
   checkpoint(task: TaskState, afterMessageId?: string): NonNullable<TaskState["sessionControl"]>;
   resumeCommand(task: TaskState): string;
   resolveDispatch(request: DispatchSessionRequest, expectedHome: string): NativeSessionDispatch;
-  synchronize(task: TaskState, options?: { preview?: boolean }): { control: NonNullable<TaskState["sessionControl"]>; events: AgentEvent[] };
+  synchronize(task: TaskState, options?: { preview?: boolean }): { control: NonNullable<TaskState["sessionControl"]>; events: AgentEvent[]; ids: string[]; overlap: number };
 }

@@ -401,6 +401,14 @@ acknowledgePinkyReminder(id: string, at: number, replyToKey?: number) {
     return this.db.prepare("UPDATE pinky_reminders SET announced=1 WHERE task_id=? AND due_at=? AND announced=0").run(id, at).changes > 0;
   }
 
+lastMessageImported(id: string, sessionId: string): boolean {
+    return !!this.db.prepare(`SELECT s.source_id GLOB ? FROM events e
+      LEFT JOIN session_event_sources s ON s.event_id=e.id
+      WHERE e.task_id=? AND (e.kind IN ('assistant_text','result','question','approval_request') OR
+      (e.kind='status' AND json_extract(e.payload_json,'$.subtype') IN ('dispatch','followup','steer','turn_started')))
+      ORDER BY e.seq DESC LIMIT 1`).pluck().get("transcript/" + sessionId + "/*", id);
+  }
+
 lastAssistantMessageId(id: string): string | undefined {
     // Never fall back to an older reply across a later prompt or an unidentified reply.
     const row = this.db.prepare(`SELECT CASE WHEN kind='assistant_text' THEN json_extract(payload_json,'$.messageId') END AS id
@@ -411,7 +419,9 @@ lastAssistantMessageId(id: string): string | undefined {
   }
 
 hasSessionImport(id: string, source: string) {
-    return !!this.db.prepare("SELECT 1 FROM session_imports WHERE task_id=? AND source_id=?").get(id, source);
+    return !!this.db.prepare(`SELECT 1 FROM session_imports i WHERE task_id=? AND source_id=?
+      AND NOT EXISTS (SELECT 1 FROM session_event_sources s WHERE s.task_id=i.task_id
+        AND s.source_id=i.source_id AND s.event_id IS NULL)`).get(id, source);
   }
 
 // Use the visible transcript so result-only answers and streamed replies count the same way.
@@ -600,6 +610,8 @@ private planImports(taskId: string, events: AgentEvent[], sourceIds?: string[]) 
     if (sourceIds && sourceIds.length !== events.length) throw new Error("Session event identities must match the event batch");
     const fresh: AgentEvent[] = [], changes: ImportChange[] = [];
     const pending = new Map<string, ImportMarker>();
+    const gaps = this.db.prepare(`SELECT text_start AS start,text_end AS end FROM session_event_sources
+      WHERE task_id=? AND source_id=? AND event_id IS NULL ORDER BY text_start`);
     const lookup = this.db.prepare("SELECT text_length AS length, text_hash AS hash FROM session_imports WHERE task_id=? AND source_id=?");
     const hash = (value: string) => createHash("sha256").update(value).digest("hex");
     for (const [index, event] of events.entries()) {
@@ -615,11 +627,21 @@ private planImports(taskId: string, events: AgentEvent[], sourceIds?: string[]) 
         const text = event.payload.text, length = previous?.length ?? 0;
         if (previous && text.length < length) continue;
         if (previous && hash(text.slice(0, length)) !== previous.hash) throw new Error("Shared session text changed before its imported prefix");
+        // A streamed item can own many rows. Verify the cumulative prefix
+        // before filling deleted ranges, retaining every surviving fragment.
+        if (previous && !pending.has(source)) {
+          for (const fragment of gaps.all(taskId, source) as { start: number; end: number }[]) {
+            changes.push({ source, previous, next: previous, fragment });
+            fresh.push({ ...event, payload: { ...event.payload, text: text.slice(fragment.start, fragment.end) } });
+          }
+          pending.set(source, previous);
+        }
         if (text.length === length) continue;
         next = { length: text.length, hash: hash(text) };
         fresh.push({ ...event, payload: { ...event.payload, text: text.slice(length) } });
       }
-      changes.push({ source, previous, next });
+      changes.push({ source, previous, next, fragment: next.length === null ? undefined :
+        { start: previous?.length ?? 0, end: next.length } });
       pending.set(source, next);
     }
     return { fresh, changes };
@@ -628,15 +650,15 @@ private planImports(taskId: string, events: AgentEvent[], sourceIds?: string[]) 
 importSessionEvents(task: TaskState, events: AgentEvent[], sourceIds?: string[], supplement?: { events: AgentEvent[]; ids: string[] }): EventRow[] {
     if (this.eventWriter && this.db.inTransaction) throw new Error("Session imports require the native Task transaction");
     if (supplement) {
-      // A transcript has its own durable cursor. Only the supplemental provider
-      // results carry source IDs. Preserve both projection revisions in one commit.
-      if (sourceIds) throw new Error("Transcript imports use the session cursor");
+      // Provider results use a disjoint namespace from transcript records.
+      // Keep both projection revisions inside the same cursor transaction.
       if (this.eventWriter) {
-        const { fresh, changes } = this.planImports(task.taskId, supplement.events, supplement.ids);
-        return this.nativeBatch(this.eventWriter, task.taskId, [...events, ...fresh], undefined,
-          { control: JSON.stringify(task.sessionControl), changes }, events.length);
+        const transcript = this.planImports(task.taskId, events, sourceIds);
+        const results = this.planImports(task.taskId, supplement.events, supplement.ids);
+        return this.nativeBatch(this.eventWriter, task.taskId, [...transcript.fresh, ...results.fresh], undefined,
+          { control: JSON.stringify(task.sessionControl), changes: [...transcript.changes, ...results.changes] }, transcript.fresh.length);
       }
-      return this.db.transaction(() => [...this.importSessionEvents(task, events),
+      return this.db.transaction(() => [...this.importSessionEvents(task, events, sourceIds),
         ...this.importSessionEvents(task, supplement.events, supplement.ids)])();
     }
     if (this.eventWriter) {
@@ -649,6 +671,13 @@ importSessionEvents(task: TaskState, events: AgentEvent[], sourceIds?: string[],
         ON CONFLICT(task_id,source_id) DO UPDATE SET text_length=excluded.text_length,text_hash=excluded.text_hash`);
       for (const change of changes) save.run(task.taskId, change.source, change.next.length, change.next.hash);
       const rows = fresh.map((event) => ({ ...this.insertEvent(task.taskId, event.kind, event.payload, event.ts), event }));
+      const link = this.db.prepare(`INSERT INTO session_event_sources(event_id,task_id,source_id,text_start,text_end)
+        VALUES (?,?,?,?,?) ON CONFLICT(task_id,source_id,text_end) DO UPDATE SET event_id=excluded.event_id
+        WHERE event_id IS NULL AND text_start=excluded.text_start`);
+      for (const [i, change] of changes.entries()) {
+        if (!link.run(rows[i].id, task.taskId, change.source, change.fragment?.start, change.fragment?.end).changes)
+          throw new Error("Session fragment changed before commit");
+      }
       this.conversation.update(task.taskId);
       this.projectMetadata(task.taskId, fresh);
       this.setSessionControl(task.taskId, task.sessionControl);

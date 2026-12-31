@@ -26,6 +26,38 @@ const message = (text: string, id = text) => event("assistant_text", { text, mes
 const user = (text: string) => event("status", { subtype: "followup", text });
 const bounded = (value: unknown) => assert.ok(Buffer.byteLength(JSON.stringify(value)) <= CONVERSATION_PAGE_BYTES);
 
+test("session import rolls back cursor, source receipts and rows together and invalidates deleted events", t => {
+  const f = fixture(t);
+  const task = { ...f.task, sessionControl: { owner: "returning" as const, home: ".", transcript: "session", cursor: 44, prefixHash: "prefix" } };
+  const sync = () => f.tasks.importSessionEvents(task, [user("a"), user("b")], ["one", "two"]);
+  f.connection.exec("CREATE TRIGGER reject_second BEFORE INSERT ON events WHEN NEW.seq=2 BEGIN SELECT RAISE(ABORT,'test failure'); END");
+  assert.throws(sync, /test failure/);
+  assert.equal(f.tasks.getTask("task")?.sessionControl, undefined);
+  assert.equal(f.tasks.hasSessionImport("task", "one"), false);
+  assert.equal(f.tasks.eventsAfterSeq("task", 0).length, 0);
+  f.connection.exec("DROP TRIGGER reject_second");
+  assert.equal(sync().length, 2);
+  assert.deepEqual(sync(), []);
+  f.connection.exec("DELETE FROM events WHERE task_id='task' AND seq=2");
+  assert.equal(f.tasks.hasSessionImport("task", "two"), false);
+  assert.equal(sync().length, 1);
+  assert.equal(f.tasks.getTask("task")?.sessionControl?.cursor, 44);
+});
+
+test("a missing streamed fragment is recovered without duplicating the retained prefix", t => {
+  const f = fixture(t);
+  const sync = (...snapshots: string[]) => f.tasks.importSessionEvents(f.task,
+    snapshots.map(text => message(text, "response")), snapshots.map(() => "item/turn/response"))
+    .map(row => (row.event.payload as { text: string }).text);
+  assert.deepEqual(sync("Start", "Start 🌱"), ["Start", " 🌱"]);
+  f.connection.exec("DELETE FROM events WHERE task_id='task' AND seq=2");
+  assert.equal(f.tasks.hasSessionImport("task", "item/turn/response"), false);
+  assert.throws(() => sync("Wrong 🌱"), /prefix/);
+  assert.deepEqual(sync("Start 🌱", "Start 🌱 done"), [" 🌱", " done"]);
+  assert.deepEqual(sync("Start 🌱 done"), []);
+  assert.equal(f.tasks.hasSessionImport("task", "item/turn/response"), true);
+});
+
 test("phase migration rebuilds completed and active history once without changing source or import cursors", t => {
   const f = fixture(t);
   const control = { owner: "shared" as const, connection: "connected" as const,

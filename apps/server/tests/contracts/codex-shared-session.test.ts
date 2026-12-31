@@ -46,11 +46,52 @@ test("a second client rejoins the loaded session and routes input, approvals, qu
   await tick(); assert.equal((await connection.snapshot()).approval?.requestId, "7");
   assert.equal(await connection.approve("7", "deny"), true);
   assert.equal((await connection.snapshot()).approval, undefined);
-  f.notify("item/tool/requestUserInput", { questions: [{ id: "q1", question: "Choice", options: [] }] }, "question");
+  f.notify("item/tool/requestUserInput", { questions: [{ id: "q1", question: "Choice", options: null }, { id: "q2", question: "Choice", options: [] }] }, "question");
   await tick(); assert.equal((await connection.snapshot()).question?.requestId, '"question"');
+  assert.deepEqual((await connection.snapshot()).question?.questions[0].options, []);
+  assert.equal(await connection.answer({ requestId: '"question"', answers: [{ question: "Choice", selected: ["yes"] }] }), false);
   assert.equal(await connection.answer({ requestId: '"question"', answers: [{ questionId: "q1", question: "Choice", selected: ["yes"] }] }), true);
   assert.equal(await connection.interrupt(), true);
   assert.deepEqual(f.requests.find(r => r.method === "turn/interrupt")?.params, { threadId: "session-1", turnId: "turn-1" });
+});
+
+test("only live async questions steer the current shared turn and completed history cannot reopen them", async t => {
+  const f = await fixture(t);
+  const connection = await f.connector.connect(f.target, () => {});
+  assert.ok(connection); t.after(() => connection.close());
+  await connection.history();
+  const item = { id: "ask", type: "agentMessage", delivery: "async", questions: [{ title: "Choose", options: ["A"] }] };
+  f.notify("item/completed", { turnId: "turn-1", item });
+  const current = await connection.snapshot();
+  assert.equal(current.question?.requestId, "async:ask");
+  const request = { requestId: "async:ask", answers: [{ question: "Choose", questionId: "0", selected: ["A"] }] };
+  assert.equal(await connection.answer(request), true);
+  f.notify("item/completed", { turnId: "turn-1", item });
+  f.thread.turns[0].items.push(item);
+  assert.ok((await connection.history("full")).some(row => row.event.kind === "question"));
+  assert.equal((await connection.snapshot()).question, undefined);
+  assert.equal(await connection.answer(request), false);
+  assert.equal(f.requests.filter(r => r.method === "turn/steer").length, 1);
+  connection.close();
+  const resumed = await f.connector.connect(f.target, () => {});
+  assert.ok(resumed); t.after(() => resumed.close());
+  await resumed.history();
+  f.notify("item/completed", { turnId: "turn-1", item });
+  assert.equal((await resumed.snapshot()).question, undefined);
+  assert.equal(await resumed.answer(request), false);
+});
+
+test("recent recovery crosses the page containing the cursor without crossing the handoff", async t => {
+  const f = await fixture(t, { paginated: true });
+  f.thread.turns = Array.from({ length: 120 }, (_, index) => ({ id: "t" + index, status: "completed", items: [] }));
+  const connection = await f.connector.connect({ ...f.target, afterTurnId: "t10" }, () => {});
+  assert.ok(connection); t.after(() => connection.close());
+  const recent = await connection.history("recent", "t20");
+  assert.equal(recent[0].key, "turn/t11/result");
+  assert.equal(recent.at(-1)?.key, "turn/t119/result");
+  assert.equal(recent.length, 109);
+  await assert.rejects(connection.history("recent", "missing"), /cursor missing/);
+  assert.deepEqual(await connection.history("full"), recent);
 });
 
 test("unloaded sessions are never resumed into a second writer", async t => {

@@ -122,3 +122,41 @@ func TestMemoryReceiptAndDisableBarrier(t *testing.T) {
 		t.Fatal("worker replaced the user's note")
 	}
 }
+
+func TestWorkerOutboxSurvivesReplacementAndAsyncInboxSuppressesReplay(t *testing.T) {
+	dir := t.TempDir()
+	app := openTestStore(t, dir)
+	app("jobs", "enqueue", obj{"id": "job", "room": "a", "input": obj{"request": "test"}})
+	app("jobs", "claim", obj{"id": "job"})
+	ask := func(id string) obj {
+		return obj{"id": "job", "request": "async:ask", "prompt": obj{"id": id, "kind": "question"}}
+	}
+	app("jobs", "ask", ask("job:1"))
+	app("jobs", "resolve", obj{"id": "job", "request": "async:ask"})
+	command := func() obj {
+		return obj{"id": "job", "key": "guide:one", "command": "command", "body": obj{"action": obj{"type": "guide", "text": "private"}}}
+	}
+	if app("jobs", "queueDelivery", command()) != true || app("jobs", "queueDelivery", command()) != false {
+		t.Fatal("duplicate command accepted")
+	}
+	next := openTestStore(t, dir)
+	next("jobs", "ask", ask("job:2"))
+	if len(next("jobs", "prompts", obj{"id": "job"}).([]obj)) != 0 {
+		t.Fatal("answer reopened")
+	}
+	rows := next("jobs", "deliveries", obj{}).([]obj)
+	if len(rows) != 1 || rows[0]["command"] != "command" || rows[0]["room"] != "a" {
+		t.Fatal("lost delivery")
+	}
+	change := func(state string) any {
+		return next("jobs", "deliveryState", obj{"command": "command", "state": state, "due": 0})
+	}
+	if change("sending") != true || change("sending") != false || change("confirmed") != true || len(next("jobs", "deliveries", obj{}).([]obj)) != 0 {
+		t.Fatal("claim or settlement lost")
+	}
+	activity := next("jobs", "activity", obj{"room": "a"}).(obj)
+	status := activity["jobs"].([]obj)[0]["deliveries"].([]obj)[0]
+	if status["state"] != "confirmed" || status["body"] != nil || status["attempts"] != int64(1) {
+		t.Fatal("incorrect delivery status")
+	}
+}

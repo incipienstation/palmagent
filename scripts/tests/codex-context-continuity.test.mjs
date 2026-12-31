@@ -117,6 +117,10 @@ test('no request is fabricated for setup-only, startup, another turn or an unkno
   assert.deepEqual(await runHook({ ...f.input, hook_event_name: 'SessionStart', source: 'resume' }, f.home), {});
   assert.deepEqual(await runHook({ ...f.input, hook_event_name: 'Interrupt' }, f.home), {});
   assert.deepEqual(await runHook({ ...f.input, transcript_path: null }, f.home), {});
+  const compact = { ...f.input, hook_event_name: 'SessionStart', source: 'compact' };
+  assert.deepEqual(await runHook({ ...compact, transcript_path: null }, f.home), {});
+  await assert.rejects(runHook({ ...compact, transcript_path: undefined }, f.home), /unavailable/);
+  await assert.rejects(runHook({ ...compact, transcript_path: join(f.home, 'missing') }, f.home), { code: 'ENOENT' });
   f.rows.splice(1, f.rows.length, started('active-turn'), { type: 'response_item', payload: setup }, compacted());
   await f.save();
   assert.equal(await inspectContinuity(f.input), undefined);

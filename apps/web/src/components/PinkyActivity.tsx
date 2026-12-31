@@ -6,7 +6,7 @@ import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-syste
 import { preserveNewFocus } from "@/design-system/patterns/FocusReturn";
 import { SettingsAction } from "./SettingsLayout";
 import { ChevronDown, Info, ListTree, Send } from "lucide-react";
-import type { PinkyAction, QuestionAnswer, PinkyWork } from "@palmagent/shared";
+import type { PinkyDelivery, PinkyAction, QuestionAnswer, PinkyWork } from "@palmagent/shared";
 import { usePinkyActivity } from "../hooks/remote-operations";
 import { navigate } from "../router";
 import { usePinkyLanguage } from "../pinky-language";
@@ -50,6 +50,24 @@ export function useActivityControls(room: string, enabled: boolean, running: boo
 }
 export type ActivityControls = ReturnType<typeof useActivityControls>;
 
+function deliveryText({ kind, state, reason, attempts }: PinkyDelivery, ko: boolean) {
+  const action = ko ? { guide: "추가 지시", answer: "답변", permission: "권한 결정", stop: "중지 요청" }
+    : { guide: "Guidance", answer: "Answer", permission: "Permission decision", stop: "Stop request" };
+  const label = ko ? {
+    queued: "전달 대기", sending: "전달 중", accepted: "실행 호스트 접수", retry: "재시도 대기",
+    confirmed: "어댑터 전달 확인", failed: "전달 실패", unconfirmed: "전달 미확인",
+  } : {
+    queued: "Queued", sending: "Sending", accepted: "Queued by execution host", retry: "Retry pending",
+    confirmed: "Adapter confirmed delivery", failed: "Delivery failed", unconfirmed: "Unconfirmed",
+  };
+  const detail = ko ? {
+    rejected: "실행기가 거절함", inactive: "요청이 만료됨", uncertain: "응답이 없어 자동 재전송 중단", unavailable: "실행기 연결 불가",
+  } : {
+    rejected: "Runner rejected the command", inactive: "Request expired", uncertain: "No receipt, automatic resend stopped", unavailable: "Runner unavailable",
+  };
+  return [action[kind], label[state], reason && detail[reason], attempts > 1 && (ko ? attempts + "회 시도" : attempts + " attempts")].filter(Boolean).join(" · ");
+}
+
 function Work({ job, controls }: { job: PinkyWork; controls: ActivityControls }) {
   const ko = usePinkyLanguage() === "ko";
   const [text, setText] = useUpdateState("pinky-guide:" + job.id, "");
@@ -66,6 +84,10 @@ function Work({ job, controls }: { job: PinkyWork; controls: ActivityControls })
   return <section className="grid min-w-0 gap-2 py-4 text-sm wrap-anywhere">
     <div className={job.prompts.length ? "font-medium text-primary" : "text-xs text-muted-foreground"}>{status}</div>
     <h3 className="font-medium">{job.request}</h3>
+    {job.deliveries?.map((delivery, index) => <p key={index}
+      className={delivery.state === "failed" || delivery.state === "unconfirmed" ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+      {deliveryText(delivery, ko)}
+    </p>)}
     {job.state === "running" && !job.prompts.length && job.summary &&
       <p className="whitespace-pre-wrap text-muted-foreground">{job.summary}</p>}
     {job.prompts.map(prompt => <div key={prompt.id} className="grid gap-2 rounded-2xl bg-muted p-3">

@@ -83,6 +83,7 @@ Commands:
   settings     Manage Space search paths (run settings --help)
   terminal     Manage persistent shells (run terminal --help)
   daemon       Inspect or replace the native supervisor (status|hosts|restart)
+  dispatch       Alias for session dispatch
   session        Dispatch a session, find its preview directory, or deliver an image
   compatibility  Check the installed CLI against an operator plugin version
   uninstall    Remove application units (proxy/TLS preserved; --purge removes data)
@@ -147,6 +148,7 @@ async function main(): Promise<void> {
     console.log(JSON.stringify(await daemonRequest(cfg.dataDir, action === "hosts" ? { action: "list", after: values.after } : { action: action === "restart" ? "replace" : "status" })));
     return;
   }
+  if (cmd === "dispatch") return sessionCommand([cmd, ...rest]);
   if (cmd === "session") return sessionCommand(rest);
   if (cmd === "routine") return routineCommand(rest);
   if (cmd === "settings") return settingsCommand(rest);

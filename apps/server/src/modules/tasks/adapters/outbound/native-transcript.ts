@@ -11,13 +11,14 @@ const changed = () => new Error("Native transcript changed before the synchroniz
  * only appended records need further line splitting. An unfinished preview never advances.
  */
 export function scanTranscript(path: string, task: TaskState, previous: Checkpoint | undefined,
-  preview: boolean, consume: (row: RecordValue) => void | "stop"): Checkpoint {
+  preview: boolean, consume: (row: RecordValue, start: number) => void | "stop", replayFrom = previous?.cursor ?? 0): Checkpoint {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile()) throw new Error("Native transcript is not a regular file");
     const from = previous?.cursor ?? 0;
     if (!Number.isSafeInteger(from) || from < 0 || stat.size < from) throw changed();
+    if (!Number.isSafeInteger(replayFrom) || replayFrom < 0 || replayFrom > from) throw changed();
     const hash = createHash("sha256");
     let verified = !previous || from === 0 && previous.prefixHash === hash.copy().digest("hex");
     let identity: RecordValue | undefined;
@@ -32,16 +33,16 @@ export function scanTranscript(path: string, task: TaskState, previous: Checkpoi
         if (cursor !== from || hash.copy().digest("hex") !== previous.prefixHash) throw changed();
         verified = true;
       }
-      if (!identity || cursor > from) {
+      if (!identity || cursor > replayFrom) {
         const text = Buffer.concat(parts, length).toString("utf8").trim();
         if (text) {
           try {
             const row = JSON.parse(text) as RecordValue;
             identity ??= task.agent === "codex" ? row.type === "session_meta" ? row.payload : undefined
               : row.sessionId === task.sessionId && row.cwd ? row : undefined;
-            if (cursor > from) stopped = consume(row) === "stop";
+            if (cursor > replayFrom) stopped = consume(row, cursor - length) === "stop";
           } catch (error) {
-            if (cursor > from) throw error;
+            if (cursor > replayFrom) throw error;
             identityError ??= error;
           }
         }
@@ -55,11 +56,12 @@ export function scanTranscript(path: string, task: TaskState, previous: Checkpoi
       position += count;
       let start = 0;
       while (!stopped && start < count) {
-        if (identity && cursor < from && length === 0) {
-          const end = Math.min(count, start + from - cursor);
+        if (identity && cursor < replayFrom && length === 0) {
+          const end = Math.min(count, start + replayFrom - cursor);
           hash.update(chunk.subarray(start, end));
           cursor += end - start;
           start = end;
+          if (cursor === replayFrom && chunk[end - 1] !== 10) throw changed();
           if (cursor === from) {
             // A matching hash alone must not admit a cursor inside a JSONL record.
             if (chunk[end - 1] !== 10 || hash.copy().digest("hex") !== previous!.prefixHash) throw changed();

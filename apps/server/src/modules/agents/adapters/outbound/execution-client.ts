@@ -45,6 +45,7 @@ export class ExecutionBackend implements RunnerBackend {
     }
     catch (error) { this.store.close(); throw error; }
   }
+  workerReceipt(execution: string, id: string) { return this.store.command(execution, id)?.result; }
   saveControl(taskId: string, state: ExecutionControlState) {
     this.store.saveControl(taskId, state);
     if (this.store.controlsPending) this.retryPending();
@@ -198,14 +199,19 @@ class ExecutionHandle implements RunHandle {
     if (this.ended) return "rejected";
     return this.store.enqueue(this.id, id, body);
   }
-  private async deliveredCommand(body: ExecutionCommand, id: string): Promise<"delivered" | "rejected" | "unknown"> {
+  private async deliveredCommand(body: ExecutionCommand, id: string, accepted?: () => void): Promise<"delivered" | "rejected" | "unknown"> {
     const result = this.command(body, id);
     if (result !== "accepted") return result;
+    accepted?.();
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.waiters.delete(id); resolve("unknown"); }, 15_000);
       this.waiters.set(id, { resolve, timer });
     });
   }
+  workerCommand: RunHandle["workerCommand"] = async (id, body, accepted) => {
+    if (body.kind === "cancel" && this.store.cancelBeforeStart(this.id)) return "delivered";
+    return this.deliveredCommand(body, id, accepted);
+  };
   send = (text: string, images: StartArgs["images"], messageId: string, skills?: StartArgs["skills"]) => {
     // Runs retained from older packages do not carry this capability marker.
     // Their command parser would silently discard a newly added skills field.

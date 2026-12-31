@@ -18,11 +18,13 @@ export function findAgentParent(agent: AgentKind, initial = process.ppid): numbe
 }
 
 const sessionHelp = `Usage:
-  palmagent session dispatch [--wait-pid PID] [--data-dir PATH]
+  palmagent session dispatch [--full-sync] [--wait-pid PID] [--data-dir PATH]
+  palmagent dispatch [--full-sync] [--wait-pid PID] [--data-dir PATH]
   palmagent session attach-image --file PATH
   palmagent session output-dir [--ensure]
 
 Each command accepts [--agent claude|codex] [--session-id ID] [--cwd PATH].
+Use --full-sync to recheck all recorded import ranges for missing events.
 Dispatch recognizes PALMAGENT_TERMINAL_ID in a managed Claude terminal.
 The current agent is inferred when exactly one provider exposes its session ID.
 
@@ -61,10 +63,10 @@ export async function sessionCommand(argv: string[], environment: {
   if (command !== "dispatch" && command !== "attach-image" && command !== "output-dir") throw new Error(sessionHelp);
   const { values } = parseArgs({ args, strict: true, options: {
     agent: { type: "string" }, "session-id": { type: "string" }, cwd: { type: "string" },
-    "wait-pid": { type: "string" }, "data-dir": { type: "string" },
+    "full-sync": { type: "boolean" }, "wait-pid": { type: "string" }, "data-dir": { type: "string" },
     file: { type: "string" }, ensure: { type: "boolean" },
   } });
-  if (command !== "dispatch" && (values["wait-pid"] !== undefined || values["data-dir"] !== undefined)) throw new Error(sessionHelp);
+  if (command !== "dispatch" && (values["full-sync"] || values["wait-pid"] !== undefined || values["data-dir"] !== undefined)) throw new Error(sessionHelp);
   if (command !== "attach-image" && values.file !== undefined) throw new Error(sessionHelp);
   if (command !== "output-dir" && values.ensure !== undefined) throw new Error(sessionHelp);
   if (command !== "dispatch") {
@@ -87,6 +89,7 @@ export async function sessionCommand(argv: string[], environment: {
       (values["session-id"] === undefined || values["session-id"] === process.env.CLAUDE_SESSION_ID)) {
     const { terminal } = await localTerminalDestination(socketDir, terminalId.data);
     if (terminal) {
+      if (values["full-sync"]) throw new Error("Full synchronization requires a native session. This terminal is managed directly.");
       const target = terminal.taskId ? `Task ${terminal.taskId}` : `Space ${terminal.repoId}`;
       console.log(`Open Terminals in ${target} and select ${JSON.stringify(terminal.title)} (${terminal.id}). Choose Type here to continue the same Claude session.`);
       return;
@@ -94,10 +97,11 @@ export async function sessionCommand(argv: string[], environment: {
   }
   const session = resolveSession(values.agent, values["session-id"], values.cwd, false);
   const waitPid = values["wait-pid"] ? Number(values["wait-pid"]) : findAgentParent(session.agent);
-  const { task } = await localSessionRequest(socketDir, { ...session, waitPid }).catch(error => {
+  const { task } = await localSessionRequest(socketDir, { ...session, waitPid, fullSync: values["full-sync"] }).catch(error => {
     throw new Error(`Session dispatch failed. Connection and synchronization are unconfirmed. ${error instanceof Error ? error.message : String(error)}`);
   });
   const control = task.sessionControl;
+  if (values["full-sync"] && (control?.error || control?.recheck)) throw new Error("Full synchronization failed. " + (control.error ?? "Verification still pending."));
   if (control?.owner === "shared" && control.connection === "connected" && !control.error) {
     console.log(`Session connected as ${task.taskId}. Continue in Palmagent or this terminal; both use the same Codex session. You can leave the CLI open.`);
   } else if (control?.owner === "shared") {

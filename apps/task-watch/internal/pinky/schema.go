@@ -11,6 +11,17 @@ var schemas = map[string]string{
         id TEXT PRIMARY KEY, job TEXT NOT NULL, request TEXT NOT NULL, prompt TEXT, posted INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS job_decisions ON decisions(job,request);
+      CREATE TABLE IF NOT EXISTS worker_outbox (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL REFERENCES jobs(id),
+        key TEXT NOT NULL, command TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, body TEXT,
+        state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0,
+        reason TEXT, UNIQUE(job,key)
+      );
+      CREATE INDEX IF NOT EXISTS pending_delivery ON worker_outbox(job,seq) WHERE body IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS worker_inbox (
+        job TEXT NOT NULL REFERENCES jobs(id), request TEXT NOT NULL, PRIMARY KEY(job,request)
+      );
+      INSERT OR IGNORE INTO worker_inbox SELECT job,request FROM decisions WHERE request LIKE 'async:%';
       CREATE INDEX IF NOT EXISTS pending_jobs ON jobs(state) WHERE state<>'done';`,
 	"brain": `CREATE TABLE IF NOT EXISTS turns (
           room TEXT NOT NULL, id TEXT NOT NULL, event TEXT NOT NULL, outcome TEXT,

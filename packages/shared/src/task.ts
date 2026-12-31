@@ -204,6 +204,11 @@ export interface SessionControl {
   sharedSocket?: string;
   /** Last complete turn already recorded by Palmagent before a direct Codex resume. */
   afterTurnId?: string;
+  /** Completed provider turn and transcript ranges owned by the importer. */
+  throughTurnId?: string;
+  importedRanges?: { start: number; end: number; direct: boolean }[];
+  recentOffsets?: number[];
+  recheck?: "recent" | "full";
   /** Retain an observed hook stop when native history only replays normal completion. */
   stoppedHook?: { turnId: string; message: string };
 }

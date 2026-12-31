@@ -151,7 +151,7 @@ export const UpdateRoutineSchema = z.object({ script: RoutineScriptSchema.option
 export const PushSubscriptionSchema = z.object({ endpoint: required, expirationTime: z.number().nullable().optional(), keys: z.record(z.string(), text).optional() });
 export const PushSubscribeSchema = z.object({ subscription: PushSubscriptionSchema });
 export const PushUnsubscribeSchema = z.object({ endpoint: required });
-export const DispatchSessionSchema = z.object({ agent, sessionId: required, cwd: required, home: required, waitPid: z.number().int().positive() });
+export const DispatchSessionSchema = z.object({ agent, sessionId: required, cwd: required, home: required, waitPid: z.number().int().positive(), fullSync: z.boolean().optional() });
 export const TaskStatusSchema = z.enum(TASK_STATUSES);
 export const TaskQuerySchema = z.object({ status: TaskStatusSchema.optional() });
 // Omitting `before` requests the latest page. Supplying it walks backwards
@@ -273,7 +273,14 @@ export type PinkyPrompt = { id: string } & (
   | { kind: "permission"; tool: string; reason?: string; details?: string }
   | { kind: "review"; assignment: string; agent: string; permission?: string }
 );
+export interface PinkyDelivery {
+  kind: "guide" | "answer" | "permission" | "stop";
+  state: "queued" | "sending" | "accepted" | "retry" | "confirmed" | "failed" | "unconfirmed";
+  attempts: number;
+  reason?: "rejected" | "inactive" | "uncertain" | "unavailable";
+}
 export interface PinkyWork {
+  deliveries?: PinkyDelivery[];
   operation?: import("./pinky-operation.js").PinkyOperation;
   id: string;
   request: string;

@@ -6,7 +6,9 @@ description: Connect a local Codex shared session to Palmagent, preview a standa
 # Continue this session in Palmagent
 
 Use the installed `palmagent session dispatch` command on the Palmagent host under
-its service account. For a session owned by a Codex app-server with a local control socket,
+its service account. `palmagent dispatch` is a shortcut on versions that list it in
+`palmagent --help`. Use the full command for compatibility with older installations.
+For a session owned by a Codex app-server with a local control socket,
 Palmagent connects to the same execution: the terminal can stay open and both clients
 can send input. Standalone Codex and Claude Code sessions use saved-message preview
 until their native writer exits. The user's dispatch request authorizes connecting
@@ -37,6 +39,9 @@ the identified session. Do not end or kill the current CLI automatically.
    only when the exact active native CLI PID is known. For a non-default instance,
    pass `--data-dir "<instance-state-directory>"` using its known installation binding.
    Local and service provider homes must match; do not copy credentials to fix a mismatch.
+   Normal dispatch rechecks recent history. For older gaps, when the installed
+   `session --help` lists `--full-sync`, use `palmagent session dispatch --full-sync`
+   to verify and repair all recorded import ranges. Preserve the same identity flags.
 3. Check the exit status first. On failure, say **dispatch failed**, include the
    error, and explain that the latest local turns may be missing in Palmagent.
    An existing Task, link, idle status, or Palmagent ownership cannot confirm
