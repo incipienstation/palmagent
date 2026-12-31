@@ -17,7 +17,7 @@ import { verifySignedPayload } from '../apps/server/src/platform/filesystem/rele
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 
 // Called only inside the channel environment, after the Stable approval boundary.
-export function ensureReleaseTag(cwd, identity, api) {
+export function ensureReleaseTag(cwd, identity, api, tagWriteApi = api) {
   const tags = api('git/matching-refs/tags/' + identity.tag);
   const existing = tags.find((ref) => ref.ref === `refs/tags/${identity.tag}`);
   if (existing) {
@@ -26,10 +26,10 @@ export function ensureReleaseTag(cwd, identity, api) {
     assert(object.tag === identity.tag && object.object.type === 'commit' && object.object.sha === identity.commit, 'Existing tag targets different source');
     return existing.object.sha;
   }
-  const object = api('git/tags', { method: 'POST', body: {
+  const object = tagWriteApi('git/tags', { method: 'POST', body: {
     tag: identity.tag, object: identity.commit, type: 'commit', message: `Palmagent ${identity.version}\nSource: ${identity.commit}\n`,
   } });
-  api('git/refs', { method: 'POST', body: { ref: `refs/tags/${identity.tag}`, sha: object.sha } });
+  tagWriteApi('git/refs', { method: 'POST', body: { ref: `refs/tags/${identity.tag}`, sha: object.sha } });
   return object.sha;
 }
 
@@ -97,7 +97,8 @@ export function ensureReleaseAssets(release, files, { download, upload, refresh 
   return current;
 }
 
-export async function finalizeRelease(cwd, directory, env, adapters = {}) {
+export async function finalizeRelease(cwd, directory, environment, adapters = {}) {
+  const { RELEASE_TAG_TOKEN: tagToken, ...env } = environment;
   assert(env.GITHUB_ACTIONS === 'true' && env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, 'Finalization requires the protected Actions job');
   const measure = adapters.measure ?? releaseTiming({ summaryFile: env.GITHUB_STEP_SUMMARY });
   const candidate = await measure('candidate-validation', () => validateCandidate(cwd, directory, { commit: env.RELEASE_COMMIT, runId: env.CANDIDATE_RUN_ID,
@@ -105,7 +106,7 @@ export async function finalizeRelease(cwd, directory, env, adapters = {}) {
   assert(env.EXPECTED_ARTIFACT_SHA256, 'Finalization requires the pre-approval checksum');
   assert(env.RELEASE_ENVIRONMENT === candidate.environment, 'Finalization environment mismatch');
   const api = adapters.api ?? ((path, options) => github(env.GH_REPO, path, options));
-  if (candidate.schemaVersion === 2) return finalizeStandalone(cwd, directory, env, adapters, candidate, api, measure);
+  if (candidate.schemaVersion === 2) return finalizeStandalone(cwd, directory, env, adapters, candidate, api, measure, tagToken);
   assert(candidate.channel !== 'next', 'Preview publication requires a standalone candidate; npm prereleases are disabled');
   validatePublicationEnvironment(candidate, api(`environments/${candidate.environment}`));
   assert(env.NPM_PUBLISH_ENABLED === 'true', 'Publication is not enabled');
@@ -165,7 +166,7 @@ export async function finalizeRelease(cwd, directory, env, adapters = {}) {
   return { ...manifest, publication: result, releaseUrl: release.html_url };
 }
 
-async function finalizeStandalone(cwd, directory, env, adapters, candidate, api, measure) {
+async function finalizeStandalone(cwd, directory, env, adapters, candidate, api, measure, tagToken) {
   assert(env.STANDALONE_PUBLISH_ENABLED === 'true', 'Standalone publication is not enabled');
   const protection = api(`environments/${candidate.environment}`);
   assert(protection.name === candidate.environment, 'Publication environment mismatch');
@@ -197,7 +198,12 @@ async function finalizeStandalone(cwd, directory, env, adapters, candidate, api,
     });
   }
   const identity = await measure('release-tag', () => {
-    const tagObject = ensureReleaseTag(cwd, candidate, api);
+    // Preview may resume an older reviewed commit whose workflow files differ from develop.
+    // Only the two tag mutations use the repository-scoped App credential.
+    const tagWriteApi = candidate.channel === 'next' && tagToken
+      ? adapters.tagWriteApi ?? ((path, options) => github(env.GH_REPO, path, options, { token: tagToken }))
+      : api;
+    const tagObject = ensureReleaseTag(cwd, candidate, api, tagWriteApi);
     if (!adapters.skipFetch) execFileSync('git', ['fetch', 'origin', `refs/tags/${candidate.tag}:refs/tags/${candidate.tag}`], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     return adapters.checkTag ? adapters.checkTag(candidate, tagObject) : checkTag(cwd, candidate.tag, candidate.commit, tagObject);
   });
@@ -252,7 +258,9 @@ async function finalizeStandalone(cwd, directory, env, adapters, candidate, api,
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const [source = '.', directory = 'build/release'] = process.argv.slice(2);
-    const result = await finalizeRelease(resolve(source), resolve(directory), process.env);
+    const environment = { ...process.env };
+    delete process.env.RELEASE_TAG_TOKEN;
+    const result = await finalizeRelease(resolve(source), resolve(directory), environment);
     if (result.pagesCommit && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `pages_commit=${result.pagesCommit}\n`);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
       `${result.pagesCommit ? 'Published release assets and staged the channel for Pages deployment:' : 'Published'} palmagent@${result.version}\n\nCommit: ${result.commit}\n\nSHA-256: ${result.sha256}\n`);

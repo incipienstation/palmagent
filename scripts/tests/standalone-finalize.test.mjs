@@ -29,7 +29,7 @@ test('Preview finalization exposes verified standalone assets before the channel
   }
   const candidate = await prepareCandidate(f.root,directory,commit,42,'example/palmagent');
   const env = {GITHUB_ACTIONS:'true',ACTIONS_ID_TOKEN_REQUEST_URL:'oidc',ACTIONS_ID_TOKEN_REQUEST_TOKEN:'test-only',STANDALONE_PUBLISH_ENABLED:'true',
-    RELEASE_COMMIT:commit,CANDIDATE_RUN_ID:'42',GH_REPO:'example/palmagent',EXPECTED_ARTIFACT_SHA256:candidate.sha256,RELEASE_ENVIRONMENT:'standalone-preview'};
+    RELEASE_COMMIT:commit,CANDIDATE_RUN_ID:'42',GH_REPO:'example/palmagent',EXPECTED_ARTIFACT_SHA256:candidate.sha256,RELEASE_ENVIRONMENT:'standalone-preview',RELEASE_TAG_TOKEN:'test-only-tag-token'};
   let release, tag, failPreflight = true, failChannel = true;
   const calls = [], assets = new Map();
   const adapters = {
@@ -41,13 +41,17 @@ test('Preview finalization exposes verified standalone assets before the channel
     releases: () => release ? [release] : [], refreshRelease: () => release,
     assets: { download: asset => assets.get(asset.name), upload: (name,bytes) => {assets.set(name,bytes);release.assets.push({name,id:name});calls.push('asset');} },
     verifyPublicStandalone: async () => { assert.equal(release.draft,false);calls.push('public-verified'); },
-    stageChannel: async () => { if(failChannel) throw new Error('conditional update failed'); calls.push('channel'); return {commit:'c'.repeat(40)}; },
+    stageChannel: async (_manifest, _signed, publicationEnv) => { assert.equal(publicationEnv.RELEASE_TAG_TOKEN, undefined); if(failChannel) throw new Error('conditional update failed'); calls.push('channel'); return {commit:'c'.repeat(40)}; },
+    tagWriteApi: (path,options) => {
+      assert.equal(options.method, 'POST');
+      if(path==='git/tags') { assert.equal(options.body.object, commit); calls.push('tag'); tag='b'.repeat(40); return {sha:tag}; }
+      assert.equal(path,'git/refs'); assert.deepEqual(options.body,{ref:`refs/tags/v${version}`,sha:tag}); return {};
+    },
     api: (path,options) => {
+      assert(!['git/tags','git/refs'].includes(path), 'Preview tag mutations require the dedicated credential');
       if(path.startsWith('environments/')) return {name:'standalone-preview'};
       if(path.startsWith('git/matching-refs')) return tag ? [{ref:`refs/tags/v${version}`,object:{type:'tag',sha:tag}}] : [];
       if(path.startsWith('git/tags/')) return {tag:`v${version}`,object:{type:'commit',sha:commit}};
-      if(path==='git/tags') {calls.push('tag');tag='b'.repeat(40);return {sha:tag};}
-      if(path==='git/refs') return {};
       if(path==='releases') {calls.push('draft');return release={id:1,tag_name:`v${version}`,prerelease:true,draft:true,assets:[],html_url:'https://example.invalid/release'};}
       assert.equal(path,'releases/1');assert.equal(options.body.draft,false);calls.push('public');release.draft=false;
     },

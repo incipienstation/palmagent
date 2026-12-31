@@ -14,7 +14,7 @@ function transientReadFailure(error) {
 }
 
 export function github(repository, path, { method = 'GET', body, binary = false } = {}, {
-  execute = execFileSync, sleep = pause, warn = console.warn,
+  execute = execFileSync, sleep = pause, warn = console.warn, token,
 } = {}) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error('Invalid GitHub repository');
   const args = ['api', `repos/${repository}/${path}`, '--method', method];
@@ -24,6 +24,7 @@ export function github(repository, path, { method = 'GET', body, binary = false 
   for (let attempt = 0; ; attempt++) {
     try {
       result = execute('gh', args, { input: body === undefined ? undefined : JSON.stringify(body),
+        ...(token ? { env: { ...process.env, GH_TOKEN: token } } : {}),
         encoding: binary ? undefined : 'utf8', maxBuffer: (binary ? 512 : 128) * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'],
         ...(method === 'GET' ? { timeout: 60000, killSignal: 'SIGKILL' } : {}) });
       break;

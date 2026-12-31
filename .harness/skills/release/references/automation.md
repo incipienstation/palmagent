@@ -261,8 +261,14 @@ existing assets and tags must match exactly, and published assets are never over
    Without the Client ID, the workflow retains the supervised built-in token mode; that mode needs
    **Allow GitHub Actions to create and approve pull requests** enabled in Actions settings.
    Keep default workflow permissions read-only. Preview declares Contents, Pull requests, and
-   Actions write for the fallback. The protected publication job retains its built-in token with
-   Contents write, Actions read, and OIDC write; it does not receive the App private key.
+   Actions write for the fallback. The protected publication job retains its built-in token for
+   release assets, Pages and OIDC. For Preview, grant the repository-scoped release App Workflows
+   write as well: the protected job mints a separate short-lived Contents/Workflows write token
+   only for the annotated tag and ref creation. The preparation token does not request Workflows
+   write. GitHub can reject a ref to a retained source whose workflows differ from current develop
+   with HTTP 403 even when the built-in token has Contents write. Never move the verified commit
+   or relax immutable tag protections to recover. If App permissions are pending, have the
+   maintainer approve the installation permission change before resuming the original candidate.
 2. Permit creation of new `v*` tags by repository writers: disable the separate tag-creation
    restriction if present. Keep the tag update/deletion prohibition active with no bypass, and
    preserve branch protections. This permits writers to create new release tags; it does not

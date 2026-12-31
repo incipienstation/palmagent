@@ -98,3 +98,20 @@ test('a recovered JSON read is parsed only after a successful response', () => {
   }), { number: 1 });
   assert.equal(calls, 2);
 });
+
+// A scoped credential is sent to gh's environment, never in process arguments.
+test('tag write credential is scoped to the requested GitHub call', () => {
+  const original = process.env.GH_TOKEN;
+  const token = 'test-only-tag-token';
+  github(repository, 'git/refs', { method: 'POST', body: { ref: 'refs/tags/v0.1.0', sha: 'a'.repeat(40) } }, {
+    token, execute: (_command, args, options) => {
+      assert(!args.includes(token));
+      assert.equal(options.env.GH_TOKEN, token);
+      return '{}';
+    },
+  });
+  assert.equal(process.env.GH_TOKEN, original);
+  github(repository, 'releases', {}, { execute: (_command, _args, options) => {
+    assert.equal(options.env, undefined); return '[]';
+  } });
+});
