@@ -64,8 +64,8 @@ export function InlineResponse({ answered, children }: { answered?: boolean; chi
 
 // A worker can ask while other requests are open. Keep each answer in the
 // caller's request-specific draft, independent of the chat composer.
-export function InlineQuestion({ questions, draft, change, busy, send, reply }: {
-  questions: AskQuestion[]; draft?: QuestionAnswer[]; change(answers: QuestionAnswer[]): void;
+export function InlineQuestion({ questions, showQuestions, draft, change, busy, send, reply }: {
+  questions: AskQuestion[]; showQuestions?: boolean; draft?: QuestionAnswer[]; change(answers: QuestionAnswer[]): void;
   busy: boolean; send(answers: QuestionAnswer[]): void; reply?(): void;
 }) {
   const ko = usePinkyLanguage() === "ko";
@@ -80,6 +80,7 @@ export function InlineQuestion({ questions, draft, change, busy, send, reply }: 
       const { selected, notes } = answers[i];
       return <div key={i} role="group" aria-label={q.question} className="grid min-w-0 gap-1.5">
         {!single && <span className="text-sm font-medium wrap-anywhere">{q.header || (ko ? `질문 ${i + 1}` : `Question ${i + 1}`)}</span>}
+        {showQuestions && <span className="font-medium wrap-anywhere">{q.question}</span>}
         {q.multiSelect && <span className="text-xs text-muted-foreground">{ko ? "여러 개 선택 가능" : "Select all that apply"}</span>}
         {!!q.options.length && <InlineOptions options={q.options} selected={selected} busy={busy} choose={label => {
           if (quick) return send([{question: q.question, selected: [label]}]);

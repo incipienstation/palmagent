@@ -5,16 +5,19 @@ import { ViewState } from "@/design-system/patterns/ViewState";
 import { Pending } from "@/components/ui/spinner";
 import { AGENT_NAMES, routineRunReason } from "@palmagent/shared";
 import type { Routine, RoutinePreset, RoutineRun } from "@palmagent/shared";
-import { CalendarClock, CalendarDays, Clock, Terminal, MoreHorizontal, Play, Square, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarDays, ChevronRight, CircleAlert, CircleCheck, CircleMinus, Clock, Terminal, MoreHorizontal, Play, Square, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FieldDescription, FormField } from "@/components/ui/field";
 import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { IconButton } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
+import { DetailRows, DetailSection } from "../patterns/Detail";
+import { Item } from "../primitives/Item";
+import { Icon, Text } from "../primitives/layout";
 import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
 import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { SettingsAction, SettingsCard, SettingsField, SettingsSelectRow } from "@/components/SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsSelectRow } from "@/components/SettingsLayout";
 import { SelectItem } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
@@ -175,14 +178,13 @@ export function RoutineRow({ r, detail, expanded, onExpand, action, error, savin
             {stale ? "Refresh to check schedule" : <Pending>{saving ? "Saving schedule…" : action === "run" ? "Requesting run…" : "Stopping script…"}</Pending>}
           </p>
         )}
-        <DisclosureContent className="flex min-w-0 flex-col gap-2 border-t border-border py-3">
-          <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-            <span>{r.kind === "script" ? "Script" : AGENT_NAMES[r.agent]}</span>
-            {r.lastRunAt && r.lastRunAt !== runs.history?.[0]?.firedAt && <span>Last run {fmtTime(r.lastRunAt)}</span>}
-          </p>
-          <p className={cn("whitespace-pre-wrap break-words text-sm", r.kind === "script" && "font-mono")}>{content}</p>
-          <h3 className="text-sm font-medium">History</h3>
-          <RoutineHistory {...runs} />
+        <DisclosureContent className="flex min-w-0 flex-col gap-4 border-t py-3">
+          <DetailSection title={r.kind === "script" ? "Script" : AGENT_NAMES[r.agent]}
+            action={!!r.lastRunAt && r.lastRunAt !== runs.history?.[0]?.firedAt &&
+              <Text variant="note" tone="muted">Last run {fmtTime(r.lastRunAt)}</Text>}>
+            <p className={cn("whitespace-pre-wrap text-sm", r.kind === "script" && "font-mono")}>{content}</p>
+          </DetailSection>
+          <DetailSection title="History"><RoutineHistory {...runs} /></DetailSection>
         </DisclosureContent>
       </li>
     </Disclosure>
@@ -200,26 +202,29 @@ function RoutineHistory({ history, historyLoading, historyError, loadHistory, on
       error={historyError && "Couldn't load history. " + historyError}
       retry={{ busy: historyLoading, onRetry: () => void loadHistory(), label: "Retry history", pendingLabel: "Loading history…" }}
       empty={history && <Status>No runs yet.</Status>} />
-    {history?.map(run => {
+    {!!history?.length && <DetailRows>{history.map(run => {
       const missed = run.status === "skipped" && routineRunReason(run) === "missed_while_down";
       const status = missed ? "Skipped (server was down)" : RUN_LABEL[run.status];
       const note = missed && run.note === "missed while the server was down" ? undefined : run.note;
       const time = fmtTime(run.firedAt);
       const taskId = run.taskId;
-      return <div key={run.id} className="min-w-0 border-t border-border py-1">
-        {taskId ? <SettingsAction icon={Clock} detail={time} onClick={() => onOpen(taskId)}>
-          {status}
-        </SettingsAction> : <SettingsField icon={Clock}>
-          <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2">
-            <span className={cn("wrap-anywhere", (run.status === "failed" || run.status === "interrupted") && "text-destructive")}>{status}</span>
-            <time className="text-sm text-muted-foreground" dateTime={new Date(run.firedAt).toISOString()}>{time}</time>
-          </span>
-        </SettingsField>}
-        {note && <p className="wrap-anywhere text-xs text-muted-foreground">{note}</p>}
-        {run.exitCode !== undefined && <p className="text-xs text-muted-foreground">Exit code: {run.exitCode}</p>}
-        {run.worktreePath && <p className="break-all text-xs text-muted-foreground">Files: {run.worktreePath}</p>}
+      const failed = run.status === "failed" || run.status === "interrupted";
+      const outcome = failed ? <Icon icon={CircleAlert} tone="danger" />
+        : run.status === "succeeded" ? <Icon icon={CircleCheck} tone="success" />
+        : <Icon icon={run.status === "skipped" ? CircleMinus : Clock} tone="muted" />;
+      const row = <Item inset={false} start={outcome}
+        label={<Text variant="control" tone={failed ? "danger" : "default"}>{status}</Text>}
+        value={<time dateTime={new Date(run.firedAt).toISOString()}>{time}</time>}
+        description={(note || run.exitCode !== undefined || run.worktreePath) && <span className="flex flex-col">
+          {note && <span>{note}</span>}
+          {run.exitCode !== undefined && <span>Exit code: {run.exitCode}</span>}
+          {run.worktreePath && <span>Files: {run.worktreePath}</span>}
+        </span>}
+        end={taskId && <Icon icon={ChevronRight} tone="muted" size="inline" />} />;
+      return <li key={run.id} className="min-w-0 py-1">
+        {taskId ? <Button variant="ghost" size="item" onClick={() => onOpen(taskId)}>{row}</Button> : row}
         {run.output && <ScrollArea className="max-h-64 rounded-md bg-muted" viewportProps={{ tabIndex: 0, "aria-label": "Run output" }}><pre className="whitespace-pre-wrap break-words p-2 text-xs">{run.output}</pre></ScrollArea>}
-      </div>;
-    })}
+      </li>;
+    })}</DetailRows>}
   </div>;
 }

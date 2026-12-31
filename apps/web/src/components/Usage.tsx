@@ -6,13 +6,12 @@ import { ListDetail } from "@/design-system/patterns/ListDetail";
 import { AGENT_NAMES, AGENT_KINDS } from "@palmagent/shared";
 import { ActionFeedback, Feedback, LoadError } from "@/design-system/patterns/Feedback";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { AccountLimits, AgentInstallation, AgentKind, AgentUsage, AgentUsageMetric } from "@palmagent/shared";
-import { Activity, Gauge, List, RefreshCw, Terminal, type LucideIcon } from "lucide-react";
+import { Activity, Gauge, List, RefreshCw, Terminal } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button, IconButton } from "@/components/ui/button";
-import { SettingsAction, SettingsCard, SettingsGroup, SettingsPanel } from "./SettingsLayout";
-import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
+import { SettingsDisclosure, SettingsCard, SettingsGroup, SettingsPanel } from "./SettingsLayout";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
@@ -84,15 +83,6 @@ function Installation({ status, canUpdate, stale, mutation }: {
   </div>;
 }
 
-function AgentDetail({ icon, label, value, children }: {
-  icon: LucideIcon; label: string; value: ReactNode; children: ReactNode;
-}) {
-  return <Disclosure>
-    <DisclosureTrigger asChild><SettingsAction icon={icon} detail={value}>{label}</SettingsAction></DisclosureTrigger>
-    <DisclosureContent className="flex flex-col gap-3 pt-1 pb-4">{children}</DisclosureContent>
-  </Disclosure>;
-}
-
 function installationSummary(status: AgentInstallation | undefined, loading: boolean, stale: boolean) {
   if (stale) return status ? "Outdated" : "Unavailable";
   if (!status) return loading ? "Loading…" : "Unavailable";
@@ -132,22 +122,22 @@ function AgentGroup({ agent, single, installation, canUpdate, stale, loadingInst
   const activity = usage ? `${usage.taskCount} ${usage.taskCount === 1 ? "task" : "tasks"}`
     : usageUnavailable ? "Unavailable" : usage === null ? "Loading…" : "No activity";
   const card = <SettingsCard>
-    <AgentDetail icon={Terminal} label="Host installation" value={hostStatus}>
+    <SettingsDisclosure icon={Terminal} label="Host installation" value={hostStatus}>
       <Installation mutation={update} status={installation} canUpdate={canUpdate} stale={stale || (!installation && !loadingInstallation)} />
-    </AgentDetail>
+    </SettingsDisclosure>
     <Separator />
-    <AgentDetail icon={Gauge} label="Account limits" value={allowance}>
+    <SettingsDisclosure icon={Gauge} label="Account limits" value={allowance}>
       <p className="text-xs text-muted-foreground">Remaining allowance shared across this account’s sessions.</p>
       {limits.data ? <AccountLimitDetails report={limits.data} now={now} /> : checkingLimits ? <Skeleton className="h-16 w-full" aria-label="Loading account limits" />
         : <p className="text-sm text-muted-foreground">{installation?.installation === "missing" ? "Install the CLI to read account limits." : "Limits unavailable"}</p>}
       {limits.error && limits.data && <p className="text-xs text-muted-foreground">Couldn’t refresh account limits. Showing the last report.</p>}
       {limits.data && <p className="text-xs text-muted-foreground">Checked {new Date(limits.data.checkedAt).toLocaleTimeString()}</p>}
-    </AgentDetail>
+    </SettingsDisclosure>
     <Separator />
-    <AgentDetail icon={Activity} label="Palmagent activity" value={activity}>
-      <p className="text-xs text-muted-foreground">All recorded tasks · — means not reported. Cost is CLI-reported, not your account bill.</p>
+    <SettingsDisclosure icon={Activity} label="Palmagent activity" value={activity}>
       <UsageStats usage={usage} unavailable={usageUnavailable} />
-    </AgentDetail>
+      {usage && <p className="text-xs text-muted-foreground">All recorded tasks. A dash means the CLI did not report a value. CLI costs may differ from your bill.</p>}
+    </SettingsDisclosure>
   </SettingsCard>;
   return single ? <section aria-label={agentName(agent)}>{card}</section> : <SettingsGroup label={agentName(agent)}>{card}</SettingsGroup>;
 }

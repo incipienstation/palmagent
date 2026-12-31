@@ -1,4 +1,8 @@
 import { FormOverlay } from "@/design-system/patterns/FormOverlay";
+import { DetailRows } from "@/design-system/patterns/Detail";
+import { Status } from "@/design-system/patterns/Feedback";
+import { Item } from "@/design-system/primitives/Item";
+import { Icon } from "@/design-system/primitives/layout";
 import { useRef, useState, type RefObject } from "react";
 import { Bell, ChevronRight, Plus } from "lucide-react";
 import { isClosedTaskStatus, type PinkyReplyTarget, type TaskState } from "@palmagent/shared";
@@ -150,19 +154,21 @@ export function PinkyReminder({ task, open, onOpenChange, trigger }: {
   return <Sheet open={open} onOpenChange={next => { if (next) onOpenChange(true); else close(); }}>
     <SheetContent returnFocus={trigger}>
       {subject ? <ReminderEditor task={task} subject={subject} close={close} /> : <>
-        <SheetHeader><SheetTitle>{t.title}</SheetTitle>
+        <SheetHeader><SheetTitle closeLabel={language === "ko" ? "닫기" : "Close"}>{t.title}</SheetTitle>
           {!isClosedTaskStatus(task.status) && <SheetDescription>{language === "ko" ? <>채팅에 <code>/리마인드 30분 후 초안 확인</code>처럼 입력해 예약할 수 있어요.</> : <>In chat, type <code>/remind 30m Review the draft</code> to schedule a reminder.</>}</SheetDescription>}
         </SheetHeader>
         <SheetBody className="flex flex-col gap-2">
-          {reminders.length === 0 && <p className="text-sm text-muted-foreground">{t.empty}</p>}
-          {reminders.map(item => <button key={item.replyTo?.key ?? "chat"} type="button" disabled={isClosedTaskStatus(task.status)} onClick={() => setSubject(item)}
-            className="flex min-h-12 w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-muted focus-visible:outline-ring">
-            <span className="flex min-w-0 flex-1 flex-col"><span className="line-clamp-2">{item.text ?? item.replyTo?.text ?? t.thisChat}</span>
-              <time className="text-xs text-muted-foreground" dateTime={new Date(item.at).toISOString()}>{dueLabel(item.at, language)}</time></span>
-            <ChevronRight className="size-4 text-muted-foreground" />
-          </button>)}
-          {!isClosedTaskStatus(task.status) && !reminders.some(item => !item.replyTo) && <Button variant="outline" className="self-start" onClick={() => setSubject(roomSubject)}>
-            <Plus />{t.add}
+          {!reminders.length ? <Status>{t.empty}</Status> : <DetailRows>{reminders.map(item =>
+            <li key={item.replyTo?.key ?? "chat"}>
+              <Button type="button" variant="ghost" size="item" disabled={isClosedTaskStatus(task.status)} onClick={() => setSubject(item)}>
+                <Item inset={false} start={<Icon icon={Bell} tone="muted" />} labelLines={2}
+                  label={item.text ?? item.replyTo?.text ?? t.thisChat}
+                  description={<time dateTime={new Date(item.at).toISOString()}>{dueLabel(item.at, language)}</time>}
+                  end={!isClosedTaskStatus(task.status) && <Icon icon={ChevronRight} size="inline" tone="muted" />} />
+              </Button>
+            </li>)}</DetailRows>}
+          {!isClosedTaskStatus(task.status) && !reminders.some(item => !item.replyTo) && <Button variant="secondary" shape="pill" onClick={() => setSubject(roomSubject)}>
+            <Plus data-icon="inline-start" />{t.add}
           </Button>}
         </SheetBody>
       </>}

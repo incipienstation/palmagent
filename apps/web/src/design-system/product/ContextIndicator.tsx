@@ -7,6 +7,9 @@ import { AGENT_NAMES, contextRemaining, type AccountLimits, type LimitWindow, ty
 import { AccountLimitDetails, accountLimitGroups, duration, windowState } from "@/components/AccountLimits";
 import { cn } from "@/lib/utils";
 import { Button, IconButton } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { DetailSection } from "../patterns/Detail";
+import { Inline, Stack, Text } from "../primitives/layout";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
@@ -99,25 +102,28 @@ export function ContextIndicator({ task, report: received, failed, now, compacti
         <SheetTitle>Session usage</SheetTitle>
       </SheetHeader>
       <SheetBody className="flex flex-col gap-4">
-        <section aria-label="Session context" className="flex flex-col gap-3 text-sm">
-          <h3 className="font-semibold">Session context</h3>
-          <p>{compactionLabel ? <Pending>{compactionLabel}</Pending> : remaining !== null ? `${contextValue} context remaining` : usage?.stale ? "Waiting for an updated context reading." : usage ? "Context capacity unknown." : "Context not reported yet."}</p>
-          {usage && <>
-            <p className="tabular-nums">{usage.stale || compactionLabel ? "Last reading: " : ""}{usage.usedTokens.toLocaleString()} / {usage.windowTokens?.toLocaleString() ?? "unknown"} tokens used</p>
-            <p className="text-muted-foreground">Updated {new Date(usage.updatedAt).toLocaleTimeString()}</p>
-          </>}
-          <Button variant="outline" disabled={!!compactReason} onClick={() => { compactAfterClose.current = true; setOpen(false); }}><Minimize2 data-icon="inline-start" />Compact context</Button>
-          {compactReason && <p className="text-muted-foreground">{compactReason}</p>}
-        </section>
+        <DetailSection label="Session context" title="Session context">
+          <Stack gap="related">
+            {remaining !== null ? <>
+              <Text variant="reading" weight="medium" tabular tone={remaining <= 10 ? "danger" : "default"}>{contextValue} context remaining</Text>
+              <Progress aria-hidden value={remaining} low={remaining <= 10} className="h-1.5" />
+            </> : <Text tone="muted">{compactionLabel ? <Pending>{compactionLabel}</Pending> : usage?.stale ? "Waiting for an updated context reading." : usage ? "Context capacity unknown." : "Context not reported yet."}</Text>}
+            {usage && <Inline wrap gap="related" justify="between">
+              <Text variant="note" tone="muted" tabular>{usage.stale || compactionLabel ? "Last reading: " : ""}{usage.usedTokens.toLocaleString()} / {usage.windowTokens?.toLocaleString() ?? "unknown"} tokens used</Text>
+              <Text variant="note" tone="muted">Updated {new Date(usage.updatedAt).toLocaleTimeString()}</Text>
+            </Inline>}
+          </Stack>
+          <Button variant="outline" shape="pill" className="mt-1 self-start" disabled={!!compactReason} onClick={() => { compactAfterClose.current = true; setOpen(false); }}><Minimize2 data-icon="inline-start" />Compact context</Button>
+          {compactReason && <Text variant="note" tone="muted">{compactReason}</Text>}
+        </DetailSection>
         <Separator />
-        <section aria-label="Account limits" className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold">{accountTitle}</h3>
-          {task.sessionControl?.accountName && <p className="wrap-anywhere text-sm">{AGENT_NAMES[task.agent]} · {task.sessionControl.accountName}</p>}
+        <DetailSection label="Account limits" title={accountTitle}
+          action={task.sessionControl?.accountName && <Text variant="detail" tone="muted">{task.sessionControl.accountName}</Text>}>
           {report?.state === "ready" ? <>
-            <p className="text-sm text-muted-foreground">Shared across sessions · Checked {new Date(report.checkedAt).toLocaleTimeString()}</p>
             <AccountLimitDetails report={report} now={now} />
+            <Text variant="note" tone="muted">Shared across sessions · Checked {new Date(report.checkedAt).toLocaleTimeString()}</Text>
           </> : <p className="text-sm text-muted-foreground">{accountLabel}</p>}
-        </section>
+        </DetailSection>
       </SheetBody>
     </SheetContent>
   </Sheet>;

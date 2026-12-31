@@ -547,7 +547,8 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
     if (route.request().method() === "POST") actions.push(route.request().postDataJSON());
     await route.fulfill({ json: { review: false, jobs: [{ id: "draft", state: "running", request: "Review drafts",
       deliveries: [{ kind: "guide", state: "failed", reason: "rejected", attempts: 3 }],
-      prompts: prompts.slice(actions.length, actions.length + 1) }] } });
+      prompts: prompts.slice(actions.length, actions.length + 1) },
+      { id: "previous", state: "done", outcome: "completed", prompts: [], request: "Check source", summary: "Source confirmed" }] } });
   });
   await page.goto("/#/pinky");
   await expect.poll(() => page.evaluate(() => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream("p_home_example"))).toBe(true);
@@ -608,6 +609,21 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
   await expect(panel.getByRole("switch")).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Stop work" })).toBeVisible();
   await captureForReview(page, "pinky-activity.png");
+  const guide = panel.getByRole("textbox", { name: "Guide work" });
+  await guide.fill("Keep the short headline");
+  await panel.getByRole("button", { name: /Check source/ }).press("Enter");
+  await expect(panel.getByText("Source confirmed")).toBeVisible();
+  await panel.getByRole("button", { name: "Stop work" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Pinky · Activity/ }).click();
+  await expect(guide).toHaveValue("Keep the short headline");
+  expect(actions).toHaveLength(3);
+  await panel.getByRole("button", { name: "Send guidance" }).click();
+  await expect(guide).toHaveValue("");
+  expect(actions[3]).toMatchObject({ type: "guide", id: "draft", text: "Keep the short headline" });
+  await page.keyboard.press("Escape");
+  await expect(composer).toHaveValue("Separate draft");
 });
 
 test("Pinky can answer a second worker and send a message while the first answer is pending", async ({ page }) => {

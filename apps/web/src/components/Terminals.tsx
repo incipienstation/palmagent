@@ -1,4 +1,4 @@
-import { Description, DescriptionList } from "@/design-system/patterns/DescriptionList";
+import { CopyableValue, DetailSection } from "@/design-system/patterns/Detail";
 import { ActionMenu, OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
 import { Status, Feedback } from "@/design-system/patterns/Feedback";
 import { ViewState } from "@/design-system/patterns/ViewState";
@@ -235,10 +235,14 @@ export function TerminalsView({ taskId, repoId, onClose }: { taskId?: string; re
         <DialogDescription>Leaving this screen keeps the shell and its commands running.</DialogDescription></DialogHeader>
         <DialogBody contentClassName="flex flex-col gap-3">
           {spacePicker}
-          {active && <DescriptionList layout="stacked">
-            <Description label="Started in"><span className="select-text">{active.initialCwd}</span></Description>
-            <Description label="Attach from host"><code className="select-text">palmagent terminal attach {active.id}</code></Description>
-          </DescriptionList>}
+          {active && <>
+            <DetailSection title="Started in">
+              <CopyableValue value={active.initialCwd} label="Copy working directory" />
+            </DetailSection>
+            <DetailSection title="Attach from host">
+              <CopyableValue value={"palmagent terminal attach " + active.id} label="Copy attach command" />
+            </DetailSection>
+          </>}
         </DialogBody>
       </DialogContent>
     </Dialog>

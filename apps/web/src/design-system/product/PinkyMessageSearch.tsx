@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Reply } from "lucide-react";
+import { ArrowUpRight, Reply } from "lucide-react";
 import type { PinkyReplyTarget, PinkyMessageMatch } from "@palmagent/shared";
 import { usePinkyLanguage } from "@/pinky-language";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/button";
+import { DetailRows } from "../patterns/Detail";
+import { Item } from "../primitives/Item";
+import { Text } from "../primitives/layout";
 import { SearchField } from "@/components/ui/search-field";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Status } from "../patterns/Feedback";
@@ -15,6 +18,8 @@ export function PinkyMessageSearch({ room, trigger, onClose, onReply, onOpenRoom
 }) {
   const ko = usePinkyLanguage() === "ko";
   const title = ko ? "메시지 검색" : "Search messages";
+  const reply = ko ? "답장" : "Reply";
+  const original = ko ? "원문 열기" : "Open original";
   const [input, setInput] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const [composing, setComposing] = useState(false);
@@ -42,19 +47,19 @@ export function PinkyMessageSearch({ room, trigger, onClose, onReply, onOpenRoom
           label={ko ? "검색 중…" : "Searching…"} error={error}
           retry={{ busy: false, label: ko ? "다시 시도" : "Retry", onRetry: retry }}
           empty={<Status className="px-3 py-3">{ko ? "일치하는 메시지가 없어요." : "No matching messages."}</Status>} />}
-        {!!rows?.length && <ul className="divide-y">{rows.map(({ room: source, key, text, role, ts, quote }) =>
-          <li key={source + ":" + key} className="space-y-1 py-3">
-            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>{role === "assistant" ? "Pinky" : ko ? "나" : "You"} · {new Date(ts).toLocaleString(ko ? "ko" : "en", { dateStyle: "medium", timeStyle: "short" })}</span>
-              {source === room ? onReply && <Button variant="ghost" size="sm" onClick={() => {
+        {!!rows?.length && <DetailRows>{rows.map(({ room: source, key, text, role, ts, quote }) =>
+          <li key={source + ":" + key} className="py-1.5">
+            <Item as="div" inset={false} align="start" label={<>
+              {quote && <Text variant="note" tone="muted" lines={1} className="mb-1 border-l-2 pl-2">{quote}</Text>}
+              <p className="whitespace-pre-wrap">{text}</p>
+            </>} description={<><Text variant="caption">{role === "assistant" ? "Pinky" : ko ? "나" : "You"}</Text> · <time
+              dateTime={new Date(ts).toISOString()}>{new Date(ts).toLocaleString(ko ? "ko" : "en", { dateStyle: "medium", timeStyle: "short" })}</time></>}
+              end={source === room ? onReply && <IconButton size="sm" aria-label={reply} title={reply} onClick={() => {
                 selected.current = { key, text, role }; onClose();
-              }}><Reply />{ko ? "답장" : "Reply"}</Button>
-                : onOpenRoom && <Button variant="ghost" size="sm" onClick={() => { onClose(); onOpenRoom(source); }}>
-                  {ko ? "원문 열기" : "Open original"}</Button>}
-            </div>
-            {quote && <p className="truncate border-l-2 pl-2 text-xs text-muted-foreground">{quote}</p>}
-            <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{text}</p>
-          </li>)}</ul>}
+              }}><Reply /></IconButton>
+                : onOpenRoom && <IconButton size="sm" aria-label={original} title={original} onClick={() => { onClose(); onOpenRoom(source); }}>
+                  <ArrowUpRight /></IconButton>} />
+          </li>)}</DetailRows>}
       </SheetBody>
     </SheetContent>
   </Sheet>;

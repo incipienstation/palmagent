@@ -1,5 +1,6 @@
 import type { AccountLimits, LimitWindow } from "@palmagent/shared";
-import { cn } from "../lib/utils";
+import { Inline, Stack, Text } from "@/design-system/primitives/layout";
+import { Progress } from "./ui/progress";
 
 export function duration(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
@@ -25,17 +26,19 @@ export function windowState(limit: LimitWindow, now: number, stale: boolean) {
 
 function WindowLine({ name, limit, now, stale }: { name: string; limit: LimitWindow; now: number; stale: boolean }) {
   const { expired, remaining, low } = windowState(limit, now, stale);
-  return <div className="flex min-w-0 flex-col gap-1 text-sm tabular-nums">
-    <div className="flex items-start justify-between gap-4">
-      <span className="min-w-0 break-words">{name}</span>
-      <span className={cn("shrink-0", low ? "text-destructive" : "text-muted-foreground")}>
+  const current = !stale && !expired && remaining !== null;
+  return <Stack gap="related" className="wrap-anywhere">
+    <Inline wrap justify="between" gap="related">
+      <Text variant="control">{name}</Text>
+      <Text variant="control" tabular tone={low ? "danger" : current ? "default" : "muted"}>
         {expired ? "Awaiting refresh" : remaining === null ? "Remaining unknown" : `${Number(remaining.toFixed(1))}% left`}
-      </span>
-    </div>
-    {limit.resetsAt !== null && <span className="text-xs text-muted-foreground" title={new Date(limit.resetsAt).toLocaleString()}>
+      </Text>
+    </Inline>
+    {current && <Progress aria-hidden value={remaining} low={low} className="h-1.5" />}
+    {limit.resetsAt !== null && <Text variant="note" tone="muted" tabular title={new Date(limit.resetsAt).toLocaleString()}>
       {expired ? "Reset time passed" : `Resets in ${duration(limit.resetsAt - now)}`}
-    </span>}
-  </div>;
+    </Text>}
+  </Stack>;
 }
 
 type NamedWindow = { name: string; limit: LimitWindow };
@@ -79,7 +82,7 @@ export function AccountLimitDetails({ report, now }: { report: AccountLimits; no
   </p>;
   return <div className="flex flex-col gap-4">
     {stale && <p className="text-sm text-muted-foreground">These limits are outdated. Reconnect to get a fresh report.</p>}
-    {accountLimitGroups(report).map((group, index) => <div key={index} className="flex min-w-0 flex-col gap-2">
+    {accountLimitGroups(report).map((group, index) => <div key={index} className="flex min-w-0 flex-col gap-3 wrap-anywhere">
       {group.name && <h3 className="text-sm font-medium break-words">{group.name}</h3>}
       {[...group.windows, ...(group.modelWindows ?? [])].map(({ name, limit }, i) =>
         <WindowLine key={i} name={name} limit={limit} now={now} stale={stale} />)}
