@@ -97,6 +97,25 @@ test("reconcile an answer settled offline without resending or reopening the sam
   await assert.rejects(next.act("room", action));
 });
 
+test("replacement checks pending receipts without sending again even if an accepted receipt disappears", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  const f = fixture(t);
+  f.set("accepted");
+  await f.start().act("room", f.guide("one"));
+  const [row] = f.jobs().deliveries();
+  t.mock.timers.tick(1000);
+  const restarted = f.restart();
+  await restarted.flush(row.command);
+  assert.deepEqual(f.calls, ["one"]);
+  assert.equal(f.jobs().deliveries()[0].state, "accepted");
+  f.receipts.clear();
+  t.mock.timers.tick(1000);
+  await assert.rejects(restarted.flush(row.command)!);
+  assert.equal(restarted.activity("room").jobs[0].deliveries?.[0].state, "unconfirmed");
+  assert.deepEqual(f.calls, ["one"]);
+  assert.deepEqual(f.responses, []);
+});
+
 test("three definite rejections fail visibly and leave the next command deliverable", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: 1000 });
   const f = fixture(t);

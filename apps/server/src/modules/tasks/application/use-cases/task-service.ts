@@ -1204,7 +1204,8 @@ export class TaskService implements PrStatusSink {
       if (!this.sharedSessions || isClosedTaskStatus(task.status)) throw conflict("Shared session is unavailable. History was not synchronized.");
       task.sessionControl = { ...task.sessionControl, recheck };
       await this.refreshShared(task);
-      if (task.sessionControl.recheck && task.sessionControl.connection === "connected") throw conflict("Shared history was not synchronized.");
+      if (task.sessionControl.recheck || task.sessionControl.error)
+        throw conflict(task.sessionControl.error ?? "Shared history was not synchronized.");
       return task;
     }
     const control = { ...(checkpoint ?? task.sessionControl!), recheck, owner: "returning" as const, waitPid: req.waitPid, waitIdentity: identity, error: undefined };
@@ -1761,7 +1762,7 @@ export class TaskService implements PrStatusSink {
     const handle = this.supervisor.get(id);
     if (!answer && task.pendingInput?.requestId !== req.requestId) throw conflict("no matching pending question to answer");
     if (answer === "shared" || !answer && task.sessionControl?.owner === "shared") {
-      if (!await this.sharedConnections.get(id)?.answer(req)) throw conflict("Answer delivery could not be confirmed. The question has been kept.");
+      if (!await this.sharedConnections.get(id)?.answer(req)) throw conflict("Answer delivery could not be confirmed. Check the shared session before retrying.");
       await this.refreshShared(task);
       return task;
     }

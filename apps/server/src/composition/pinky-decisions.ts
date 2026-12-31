@@ -73,13 +73,19 @@ export function pinkyDecisions(jobs: Jobs, active: Map<string, RunHandle>, owner
       jobs.deliveryState(command, "confirmed");
     };
     if (prior === "delivered") { confirm(); return; }
-    if (prior === "unknown" || (resumed && !backend.workerReceipt)) {
+    // Once accepted, only inspect the retained receipt. Re-enqueueing here
+    // could repeat a provider write if the execution journal was replaced.
+    if (prior === "accepted" && handle) {
+      jobs.deliveryState(command, "accepted", undefined, Date.now() + 1000);
+      return;
+    }
+    if (prior === "unknown" || prior === "accepted" || (resumed && !prior &&
+        (row.state === "accepted" || !backend.workerReceipt || !handle?.workerCommand))) {
       jobs.deliveryState(command, "unconfirmed", "uncertain");
       throw conflict();
     }
     if (!handle || (!prior && !jobs.target(room, action))) {
-      if (prior === "accepted") jobs.deliveryState(command, "unconfirmed", "uncertain");
-      else jobs.deliveryState(command, "failed", "inactive");
+      jobs.deliveryState(command, "failed", "inactive");
       throw conflict();
     }
     if (!resumed && !jobs.deliveryState(command, "sending")) throw conflict();

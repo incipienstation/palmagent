@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import Database from "better-sqlite3";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { processIdentity } from "../../src/platform/process/identity.js";
@@ -119,6 +120,13 @@ test("native queue commits before dispatch, rolls back with completion and prese
   assert.equal(sync().length, 2);
   assert.equal(sync().length, 0);
   assert.equal(db.getTask(replay.taskId)?.sessionControl?.cursor, 64);
+  const extend = () => db.importSessionEvents(replay, [{ ...events[0], payload: { text: "stream end" } }], ["transcript/session/0/0"]);
+  const [suffix] = extend();
+  const writer = new Database(path);
+  try { writer.prepare("DELETE FROM events WHERE id=?").run(suffix.id); }
+  finally { writer.close(); }
+  assert.deepEqual(extend().map(row => row.event.payload), [{ text: " end" }]);
+  assert.deepEqual(extend(), []);
   const question = { requestId: "ask", questions: [] };
   const questionEvent = { ...terminal, kind: "question" as const, payload: question };
   native.metadata.setTaskStatus(mirror.taskId, "running", false, 4);

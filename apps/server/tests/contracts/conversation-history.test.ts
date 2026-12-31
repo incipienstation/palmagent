@@ -44,6 +44,20 @@ test("session import rolls back cursor, source receipts and rows together and in
   assert.equal(f.tasks.getTask("task")?.sessionControl?.cursor, 44);
 });
 
+test("a missing streamed fragment is recovered without duplicating the retained prefix", t => {
+  const f = fixture(t);
+  const sync = (...snapshots: string[]) => f.tasks.importSessionEvents(f.task,
+    snapshots.map(text => message(text, "response")), snapshots.map(() => "item/turn/response"))
+    .map(row => (row.event.payload as { text: string }).text);
+  assert.deepEqual(sync("Start", "Start 🌱"), ["Start", " 🌱"]);
+  f.connection.exec("DELETE FROM events WHERE task_id='task' AND seq=2");
+  assert.equal(f.tasks.hasSessionImport("task", "item/turn/response"), false);
+  assert.throws(() => sync("Wrong 🌱"), /prefix/);
+  assert.deepEqual(sync("Start 🌱", "Start 🌱 done"), [" 🌱", " done"]);
+  assert.deepEqual(sync("Start 🌱 done"), []);
+  assert.equal(f.tasks.hasSessionImport("task", "item/turn/response"), true);
+});
+
 test("phase migration rebuilds completed and active history once without changing source or import cursors", t => {
   const f = fixture(t);
   const control = { owner: "shared" as const, connection: "connected" as const,

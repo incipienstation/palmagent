@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { codexAnswer, codexQuestion, messagePhase } from "../../../../platform/process/codex-message.js";
+import { codexAnswer, codexQuestion, codexRpcQuestion, messagePhase } from "../../../../platform/process/codex-message.js";
 import { pinkyToolProcess } from "./pinky-tool.js";
 import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { CLI_DEFAULT_PERMISSION, TURN_RESULT_MISSING, codexSandbox, sampledAgentInput } from "@palmagent/shared";
@@ -249,9 +249,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
           write({ jsonrpc: "2.0", id: ev.id, result: { answers: {} } }); break;
         }
         if (!Array.isArray(p.questions)) break;
-        const question: QuestionRequest = { requestId, questions: p.questions.map((q: any) => ({
-          id: q.id, question: q.question, header: q.header, options: q.options ?? [],
-        })) };
+        const question = codexRpcQuestion(requestId, p.questions);
         questions.set(requestId, question);
         event("question", question, seq);
         break;

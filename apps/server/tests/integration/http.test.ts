@@ -2816,6 +2816,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     const sent = submit();
     await assert.rejects(submit());
     const [command] = log.pending(job.id);
+    assert.equal(next.workers.activity(room.taskId).jobs[0].deliveries?.[0].state, "accepted");
     assert.deepEqual(command.body, {kind: "answer", answer: { requestId: "ask",
       answers: [{question: "Which draft?", questionId: "choice", selected: ["B"]}] }});
     log.settle(job.id, command.id, "delivered");
@@ -2832,7 +2833,10 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     assert.deepEqual(decision.body, {kind: "approve", requestId: "write", decision: "deny"});
     log.settle(job.id, decision.id, "delivered");
     await denied;
-    assert.deepEqual(next.workers.activity(room.taskId).jobs[0].prompts, []);
+    const work = next.workers.activity(room.taskId).jobs[0];
+    assert.equal(work.state, "running");
+    assert.deepEqual(work.deliveries?.map(d => [d.kind, d.state]), [["permission", "confirmed"], ["answer", "confirmed"]]);
+    assert.deepEqual(work.prompts, []);
     assert.equal(next.workers.activity(room.taskId).jobs[0].operation, "read");
   } finally { await next.close(); }
 

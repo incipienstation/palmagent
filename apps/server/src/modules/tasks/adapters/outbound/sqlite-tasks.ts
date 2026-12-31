@@ -419,7 +419,9 @@ lastAssistantMessageId(id: string): string | undefined {
   }
 
 hasSessionImport(id: string, source: string) {
-    return !!this.db.prepare("SELECT 1 FROM session_imports WHERE task_id=? AND source_id=?").get(id, source);
+    return !!this.db.prepare(`SELECT 1 FROM session_imports i WHERE task_id=? AND source_id=?
+      AND NOT EXISTS (SELECT 1 FROM session_event_sources s WHERE s.task_id=i.task_id
+        AND s.source_id=i.source_id AND s.event_id IS NULL)`).get(id, source);
   }
 
 // Use the visible transcript so result-only answers and streamed replies count the same way.
@@ -608,6 +610,8 @@ private planImports(taskId: string, events: AgentEvent[], sourceIds?: string[]) 
     if (sourceIds && sourceIds.length !== events.length) throw new Error("Session event identities must match the event batch");
     const fresh: AgentEvent[] = [], changes: ImportChange[] = [];
     const pending = new Map<string, ImportMarker>();
+    const gaps = this.db.prepare(`SELECT text_start AS start,text_end AS end FROM session_event_sources
+      WHERE task_id=? AND source_id=? AND event_id IS NULL ORDER BY text_start`);
     const lookup = this.db.prepare("SELECT text_length AS length, text_hash AS hash FROM session_imports WHERE task_id=? AND source_id=?");
     const hash = (value: string) => createHash("sha256").update(value).digest("hex");
     for (const [index, event] of events.entries()) {
@@ -623,11 +627,21 @@ private planImports(taskId: string, events: AgentEvent[], sourceIds?: string[]) 
         const text = event.payload.text, length = previous?.length ?? 0;
         if (previous && text.length < length) continue;
         if (previous && hash(text.slice(0, length)) !== previous.hash) throw new Error("Shared session text changed before its imported prefix");
+        // A streamed item can own many rows. Verify the cumulative prefix
+        // before filling deleted ranges, retaining every surviving fragment.
+        if (previous && !pending.has(source)) {
+          for (const fragment of gaps.all(taskId, source) as { start: number; end: number }[]) {
+            changes.push({ source, previous, next: previous, fragment });
+            fresh.push({ ...event, payload: { ...event.payload, text: text.slice(fragment.start, fragment.end) } });
+          }
+          pending.set(source, previous);
+        }
         if (text.length === length) continue;
         next = { length: text.length, hash: hash(text) };
         fresh.push({ ...event, payload: { ...event.payload, text: text.slice(length) } });
       }
-      changes.push({ source, previous, next });
+      changes.push({ source, previous, next, fragment: next.length === null ? undefined :
+        { start: previous?.length ?? 0, end: next.length } });
       pending.set(source, next);
     }
     return { fresh, changes };
@@ -657,8 +671,13 @@ importSessionEvents(task: TaskState, events: AgentEvent[], sourceIds?: string[],
         ON CONFLICT(task_id,source_id) DO UPDATE SET text_length=excluded.text_length,text_hash=excluded.text_hash`);
       for (const change of changes) save.run(task.taskId, change.source, change.next.length, change.next.hash);
       const rows = fresh.map((event) => ({ ...this.insertEvent(task.taskId, event.kind, event.payload, event.ts), event }));
-      const link = this.db.prepare("INSERT INTO session_event_sources VALUES (?,?,?)");
-      for (const [i, change] of changes.entries()) link.run(rows[i].id, task.taskId, change.source);
+      const link = this.db.prepare(`INSERT INTO session_event_sources(event_id,task_id,source_id,text_start,text_end)
+        VALUES (?,?,?,?,?) ON CONFLICT(task_id,source_id,text_end) DO UPDATE SET event_id=excluded.event_id
+        WHERE event_id IS NULL AND text_start=excluded.text_start`);
+      for (const [i, change] of changes.entries()) {
+        if (!link.run(rows[i].id, task.taskId, change.source, change.fragment?.start, change.fragment?.end).changes)
+          throw new Error("Session fragment changed before commit");
+      }
       this.conversation.update(task.taskId);
       this.projectMetadata(task.taskId, fresh);
       this.setSessionControl(task.taskId, task.sessionControl);

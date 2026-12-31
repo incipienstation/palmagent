@@ -1,4 +1,4 @@
-import { codexAnswer, codexQuestion, messagePhase } from "../../../../platform/process/codex-message.js";
+import { codexAnswer, codexQuestion, codexRpcQuestion, messagePhase } from "../../../../platform/process/codex-message.js";
 import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
 import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
@@ -178,7 +178,7 @@ class CodexConnection implements SharedSessionConnection {
     let question: QuestionRequest | undefined, approval: PermissionRequest | undefined;
     for (const [requestId, request] of this.requests) {
       const p = request.params;
-      if (request.method === "item/tool/requestUserInput" && Array.isArray(p.questions)) question = { requestId, questions: p.questions };
+      if (request.method === "item/tool/requestUserInput" && Array.isArray(p.questions)) question = codexRpcQuestion(requestId, p.questions);
       if (["item/commandExecution/requestApproval", "item/fileChange/requestApproval"].includes(request.method)) {
         approval = { requestId, tool: request.method === "item/fileChange/requestApproval" ? "file_change" : "bash", input: p, reason: p.reason };
       }
@@ -193,14 +193,23 @@ class CodexConnection implements SharedSessionConnection {
     if (this.initialHistory || recheck) {
       let turns: Json[] = [];
       const resume = recheck !== "full" && through;
-      let reached = false;
+      const overlap = 16;
+      let cursorIndex = -1;
       if (this.thread.historyMode === "paginated") {
         let cursor: string | undefined;
         for (let page = 0; ; page++) {
           if (page >= 1000) throw new Error("Shared session history is too large.");
           const result = await this.rpc("thread/turns/list", { threadId: this.target.sessionId, sortDirection: resume ? "desc" : "asc", limit: 100, itemsView: "full", ...(cursor ? { cursor } : {}) });
           turns.push(...result.data);
-          if (resume && turns.some(turn => turn.id === resume)) { reached = true; break; }
+          if (resume) {
+            if (cursorIndex < 0) {
+              const index = result.data.findIndex((turn: Json) => turn.id === resume);
+              if (index >= 0) cursorIndex = turns.length - result.data.length + index;
+            }
+            // A cursor near the end of a descending page needs older rows
+            // from the next page to cover the entire overlap.
+            if (cursorIndex >= 0 && turns.length - cursorIndex >= overlap) break;
+          }
           if (!result.nextCursor) break;
           if (cursor === result.nextCursor) throw new Error("Shared session history cursor did not advance.");
           cursor = result.nextCursor;
@@ -210,7 +219,7 @@ class CodexConnection implements SharedSessionConnection {
         const result = await this.rpc("thread/read", { threadId: this.target.sessionId, includeTurns: true });
         turns = result.thread.turns;
       }
-      if (this.target.afterTurnId && (!reached || turns.some(turn => turn.id === this.target.afterTurnId))) {
+      if (this.target.afterTurnId && (cursorIndex < 0 || turns.some(turn => turn.id === this.target.afterTurnId))) {
         const boundary = turns.findIndex(turn => turn.id === this.target.afterTurnId && turn.status === "completed");
         if (boundary < 0) throw new Error("The last Palmagent turn is missing from Codex history. Shared synchronization failed.");
         turns = turns.slice(boundary + 1);
@@ -218,11 +227,17 @@ class CodexConnection implements SharedSessionConnection {
       if (resume) {
         const last = turns.findIndex(turn => turn.id === resume);
         if (last < 0) throw new Error("Shared session cursor missing. Retry with --full-sync.");
-        turns = turns.slice(Math.max(0, last - 15));
+        turns = turns.slice(Math.max(0, last + 1 - overlap));
       }
       for (const turn of turns) {
         if (turn.status === "inProgress") this.turnId = turn.id;
         for (const item of turn.items ?? []) {
+          // A duplicate completion can follow history replay on a fresh socket.
+          // It does not prove that the original question is still outstanding.
+          if (turn.status === "inProgress" && item.type === "agentMessage") {
+            const question = codexQuestion(item);
+            if (question) this.seenQuestions.add(question.requestId);
+          }
           // Import current prose immediately. Its completion snapshot fills any
           // suffix missed while reconnecting; persistent prefix checks deduplicate it.
           if (turn.status !== "inProgress" || ["completed", "failed", "declined"].includes(item.status) || item.type === "userMessage" || item.type === "agentMessage") history.push(...this.itemEvents(turn.id, item, turn.status !== "inProgress" || item !== turn.items.at(-1)));
@@ -354,15 +369,8 @@ class CodexConnection implements SharedSessionConnection {
       } finally { this.changed(); }
     }
     const pending = this.requests.get(request.requestId);
-    if (pending?.method !== "item/tool/requestUserInput") return Promise.resolve(false);
-    const answers: Record<string, { answers: string[] }> = {};
-    for (const question of pending.params.questions ?? []) {
-      const matches = request.answers.filter(a => a.questionId ? a.questionId === question.id : a.question === question.question);
-      if (matches.length > 1) return Promise.resolve(false);
-      const answer = matches[0];
-      const values = [...(answer?.selected ?? []), ...[answer?.notes?.trim(), request.response?.trim()].filter((s): s is string => !!s)];
-      if (values.length) answers[question.id] = { answers: values };
-    }
-    return this.respond(request.requestId, { answers });
+    if (pending?.method !== "item/tool/requestUserInput" || !Array.isArray(pending.params.questions)) return false;
+    const reply = codexAnswer(codexRpcQuestion(request.requestId, pending.params.questions), request);
+    return reply?.answers ? this.respond(request.requestId, { answers: reply.answers }) : false;
   }
 }

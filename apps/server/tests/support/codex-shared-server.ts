@@ -36,7 +36,12 @@ export async function sharedCodexServer(t: test.TestContext, options: { loaded?:
         case "thread/resume":
           if (thread.status.type === "notLoaded") { thread.status = { type: "idle" }; thread.canAcceptDirectInput = true; }
           result = { thread }; break;
-        case "thread/turns/list": result = { data: row.params.sortDirection === "desc" ? [...thread.turns].reverse() : thread.turns, nextCursor: null }; break;
+        case "thread/turns/list": {
+          const turns = row.params.sortDirection === "desc" ? [...thread.turns].reverse() : thread.turns;
+          const start = Number(row.params.cursor ?? 0), end = start + row.params.limit;
+          result = { data: turns.slice(start, end), nextCursor: end < turns.length ? String(end) : null };
+          break;
+        }
         case "turn/start": case "turn/steer":
           options.onInput?.(row.params);
           if (loseSend) { ws.close(); return; }

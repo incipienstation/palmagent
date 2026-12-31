@@ -19,6 +19,12 @@ export function codexQuestion(item?: { id?: unknown; delivery?: unknown; questio
   })) };
 }
 
+export function codexRpcQuestion(requestId: string, items: QuestionRequest["questions"]): QuestionRequest {
+  return { requestId, questions: items.map(q => ({
+    id: q.id, question: q.question, header: q.header, options: q.options ?? [],
+  })) };
+}
+
 export function codexAnswer(question: QuestionRequest, req: AnswerRequest) {
   const answers: Record<string, { answers: string[] }> = {};
   let matched = 0;
