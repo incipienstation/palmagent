@@ -147,7 +147,8 @@ export function ComposerAction({ intent = "send", busy, className, ...props }: O
 }) {
   const stop = intent === "stop";
   const Icon = busy ? Loader2 : actionIcons[intent];
-  return <IconButton className={cn("group shrink-0 active:bg-transparent", className)} {...props}>
+  return <IconButton data-composer-send={intent === "send" || intent === "queue" || undefined}
+    className={cn("group shrink-0 active:bg-transparent", className)} {...props}>
     <span data-stop-visual={stop || undefined} data-send-visual={!stop || undefined} aria-hidden="true"
       className="pointer-events-none flex size-10 items-center justify-center rounded-full border border-action-pressed bg-primary text-primary-foreground group-active:bg-action-pressed">
       <Icon className={cn("size-(--pds-icon-row)", busy && "motion-safe:animate-spin")} fill={stop && !busy ? "currentColor" : undefined} />
