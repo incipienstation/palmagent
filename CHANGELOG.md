@@ -6,6 +6,24 @@ An entry does not mean a version has been published.
 
 ## Unreleased
 
+## 0.2.0-alpha.234
+
+### Added
+
+- Open saved HTML files in an isolated viewer and preview linked PDFs before downloading them.
+- Answer live Codex questions through Pinky while the original turn is still running.
+
+### Changed
+
+- Task output reaches connected screens immediately when the connection is ready. During bursts, updates share a notification while the full transcript remains available.
+- Native Linux installations use filesystem notifications and process exit notifications for ongoing executions. Hosts must allow inotify and pidfd access.
+
+### Fixed
+
+- Keep selected transcript text stable during live updates and the active line visible when the keyboard resizes.
+- Restore missing session history and reconcile replies from Pinky workers after interrupted delivery.
+- Keep PDS search results stable and make the archive destination clear.
+
 ## 0.2.0-alpha.233
 
 ### Changed
