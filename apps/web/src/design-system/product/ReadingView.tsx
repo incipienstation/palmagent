@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Maximize2 } from "lucide-react";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Text } from "../primitives/layout";
 import { ContentViewer, ViewerHeader } from "../patterns/ContentViewer";
@@ -15,10 +15,10 @@ export function ReadingView({ kind, children }: {
   const label = kind === "code" ? "Expand code" : "Expand table";
   return <Dialog>
     <DialogTrigger asChild>
-      <Button type="button" variant="ghost" size={kind === "code" ? "icon-sm" : "sm"}
-        className={kind === "table" ? "text-xs text-muted-foreground" : undefined} aria-label={label} title={label}>
-        <Maximize2 />{kind === "table" && label}
-      </Button>
+      {kind === "code" ? <IconButton size="sm" aria-label={label} title={label}><Maximize2 /></IconButton> :
+        <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground" title={label}>
+          <Maximize2 />{label}
+        </Button>}
     </DialogTrigger>
     <ContentViewer>
       <div className="mx-auto flex w-full max-w-6xl min-h-0 flex-1 flex-col">{children}</div>

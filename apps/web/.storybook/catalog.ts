@@ -1,32 +1,21 @@
-// Public navigation is a contract. The same paths sort the sidebar and validate the production index.
-const sections = {
-  "Foundations/Color": ["Palette", "Semantic", "Curves", "Contrast", "Applied colors"],
-  Foundations: ["Overview", "Principles", "Typography", "Spacing", "Radius", "Icon", "Size", "Density", "Motion", "Elevation", "Interaction"],
-  Primitives: ["Text", "Icon", "Stack", "Inline", "Surface", "Divider", "Item", "Layout"],
-  Components: ["Button", "IconButton", "Input", "Textarea", "Select", "Switch", "Badge", "List", "ListItem",
-    "Tabs", "ToggleGroup", "Dialog", "Drawer", "Menu", "Loading", "States"],
-  Patterns: ["PageLayout", "BackButton", "ListDetail", "NavigationPanel", "NavigationEntry", "ViewState", "ActionFeedback", "FloatingControls",
-    "OptionItem", "OptionList", "Picker", "SearchPicker", "SearchResults", "FilterPanel", "Overlay",
-    "OverlayHeader",
-    "ContentViewer", "ViewerHeader", "ViewerControls", "ActionMenu", "CopyButton", "DownloadButton", "DescriptionList", "Disclosure",
-    "ConfirmDialog", "EditForm", "FormActions", "FormOverlay", "DiscardChanges", "FocusReturn", "OverlayMotion", "Settings", "Navigation", "EmptyState", "Form", "Feedback", "ConnectionFeedback"],
-  Product: ["TaskRow", "SessionEntry", "Composer", "Message", "ConversationDock",
-    "Question", "Decision", "Activity", "MessageQueue", "ContextIndicator", "Attachment", "RoutineRow", "SpaceRow",
-    "Task", "Space", "Pinky", "Routine"],
-  Screens: ["Workspace", "Collection", "Detail", "NewTask", "Conversation", "Pinky"],
-};
+import { pages } from "../src/design-system/catalog.ts";
 
-const paths = Object.entries(sections).flatMap(([section, pages]) => pages.map(page => `PDS/${section}/${page}`));
-type Page = { title: string; name: string };
-const pathOf = (page: Page) => page.title + "/" + page.name;
-const rank = new Map(paths.map((path, index) => [path, index]));
+export const catalog = new Map<string, { name: string; section: string; rank: number }>(
+  pages.map(({ id, name, section }, rank) => [id, { name, section, rank }]),
+);
 
-export function sortCatalog(a: Page, b: Page) {
-  return (rank.get(pathOf(a)) ?? paths.length) - (rank.get(pathOf(b)) ?? paths.length);
+export function sortCatalog(a: { id: string }, b: { id: string }) {
+  return (catalog.get(a.id)?.rank ?? catalog.size) - (catalog.get(b.id)?.rank ?? catalog.size);
 }
 
-export function checkCatalog(entries: Record<string, Page & { type: string }>) {
-  const published = new Set(Object.values(entries).filter(entry => entry.type === "story").map(pathOf));
-  const missing = paths.filter(path => !published.has(path));
-  if (missing.length) throw new Error("Missing PDS pages\n" + missing.join("\n"));
+export function checkCatalog(entries: Record<string, { title: string; name: string; type: string }>) {
+  const misplaced = pages.filter(({ id, section, name }) => {
+    const entry = entries[id];
+    return entry?.type !== "story" || entry.title !== "PDS/" + section || entry.name !== name;
+  });
+  const unlisted = Object.entries(entries).filter(([id, entry]) => entry.type === "story" && !catalog.has(id));
+  if (catalog.size !== pages.length || misplaced.length || unlisted.length) {
+    throw new Error("Check the PDS catalog for duplicates, missing links or moved examples\n" +
+      [...misplaced.map(p => p.id), ...unlisted.map(([id]) => id)].join("\n"));
+  }
 }

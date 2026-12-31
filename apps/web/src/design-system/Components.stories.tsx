@@ -4,7 +4,7 @@ import { useState, useRef } from "react";
 import { Folder, ListTodo } from "lucide-react";
 import { NavigationEntry, NavigationList } from "@/design-system/patterns/Navigation";
 import { FormField } from "../components/ui/field";
-import { SearchField } from "@/components/ui/search-field";
+import { SearchField as SearchInput } from "@/components/ui/search-field";
 import { SettingsGroup } from "../components/SettingsLayout";
 import { Button as Action } from "../components/ui/button";
 import { CodeBlock, CodeBlockContent } from "../components/ui/code-block";
@@ -14,14 +14,14 @@ import { Input as TextInput } from "../components/ui/input";
 import { Spinner } from "../components/ui/spinner";
 import { Skeleton } from "../components/ui/skeleton";
 import { Progress } from "../components/ui/progress";
-import { Example } from "./Example";
+import { Example, Flag } from "./Example";
 import { SlidingToggleGroup, ToggleGroup as Group, ToggleGroupItem } from "../components/ui/toggle-group";
 import { Preview } from "./Preview";
 import { typeStyle } from "./tokens/foundations";
 
-const meta = { title: "PDS/Components", parameters: { layout: "fullscreen" } } satisfies Meta;
+const meta = { title: "PDS/Components", id: "pds-components", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj;
 
 const source = 'const task = { title: "Review changes", status: "Running", space: "Workspace" };';
 
@@ -36,7 +36,7 @@ function ControlStates() {
   return <Preview title="Control states">
     <SettingsGroup label="Navigation">
       <NavigationList className="grid gap-1">
-        <SearchField inputRef={search} compact label="Search views" clearLabel="Clear search" value={query} onChange={setQuery} />
+        <SearchInput inputRef={search} compact label="Search views" clearLabel="Clear search" value={query} onChange={setQuery} />
         {[{ label: "Tasks", Icon: ListTodo }, { label: "Spaces", Icon: Folder }]
           .filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase())).map(({ label, Icon }) =>
           <NavigationEntry key={label} current={current === label} start={<Icon aria-hidden />} onClick={() => setCurrent(label)}>
@@ -79,7 +79,7 @@ function LoadingExample() {
   const [count, setCount] = useState(2);
   return <Example title="Loading" usage="Match the indicator to the work. Reserve a row while reading, keep controls stable and use measured progress for known totals."
     code={'<Spinner />\n<Skeleton className="h-3 w-32" />\n<Progress value={completed} max={5} aria-label="Files" />'}
-    properties={{ Spinner: "Pair with an accessible action or status.", Skeleton: "Keep the outline close to the content it replaces.", Progress: "Supply a value and its total in the same units." }}>
+    properties={{ Spinner: "Pair with an accessible action or status.", Skeleton: "Keep the outline close to the content it replaces.", Progress: "Catalog example for measured work. Supply a value and total in the same units." }}>
     <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner />Connecting…</div>
     <div role="status" aria-label="Loading a task" className="flex items-center justify-between gap-4 py-3">
       <Skeleton className="h-3 w-1/2" /><Skeleton className="h-3 w-12" />
@@ -95,17 +95,31 @@ function LoadingExample() {
 export const Loading: Story = { render: () => <LoadingExample /> };
 export const States: Story = { render: () => <ControlStates /> };
 
-export const Button: Story = { name: "Button", render: () => <ActionExample /> };
-export const IconButton: Story = { name: "IconButton", render: () => <ActionExample icon /> };
-export const Input: Story = { name: "Input", render: () => <FieldExample /> };
+export const Button: Story = { args: { variant: "default", size: "default", shape: "control", disabled: false, pending: false }, render: () => <ActionExample /> };
+export const IconButton: Story = { args: { variant: "ghost", size: "lg", shape: "pill", disabled: false, pending: false }, render: () => <ActionExample icon /> };
+export const Input: Story = { render: () => <FieldExample /> };
 export const Textarea: Story = { render: () => <FieldExample multiline /> };
 export const Select: Story = { render: () => <SelectExample /> };
 export const Switch: Story = { render: () => <SwitchExample /> };
 export const Badge: Story = { render: () => <BadgeExample /> };
 export const List: Story = { render: () => <ListExample /> };
-export const ListItem: Story = { name: "ListItem", render: () => <ListExample single /> };
+export const ListItem: Story = { render: () => <ListExample single /> };
 export const Tabs: Story = { render: () => <OptionsExample tabs /> };
-export const ToggleGroup: Story = { name: "ToggleGroup", render: () => <OptionsExample /> };
+export const ToggleGroup: Story = { render: () => <OptionsExample /> };
 export const Dialog: Story = { render: () => <OverlayExample kind="Dialog" /> };
 export const Drawer: Story = { render: () => <OverlayExample kind="Drawer" /> };
 export const Menu: Story = { render: () => <OverlayExample kind="Menu" /> };
+
+function SearchExample() {
+  const input = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("Review");
+  const [compact, setCompact] = useState(false);
+  return <Example title="SearchField" usage="Use a single search field for an in-place filter. Clearing the query keeps focus in the field."
+    code={'<SearchField inputRef={input} label="Search tasks" clearLabel="Clear search"\n  value={query} onChange={setQuery} />'}
+    properties={{ label: "Name the list being searched.", clearLabel: "Name the clear button.", inputRef: "Use a ref to restore focus.", compact: "Use in a navigation panel that handles its own keyboard shortcuts." }}
+    controls={<Flag label="Compact" value={compact} change={setCompact} />}>
+    <SearchInput inputRef={input} label="Search tasks" clearLabel="Clear search" value={query} onChange={setQuery} compact={compact} />
+  </Example>;
+}
+
+export const SearchField: Story = { render: () => <SearchExample /> };

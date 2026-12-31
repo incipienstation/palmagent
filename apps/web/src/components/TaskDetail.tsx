@@ -18,7 +18,7 @@ import { TerminalsView } from "./Terminals";
 import { stopTaskTurn } from "../task-stop";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { ConversationDock, ConversationWelcome } from "@/design-system/product/ConversationDock";
-import { SendControl } from "./SendControl";
+import { hasDeliveryMenu, SendControl } from "./SendControl";
 import { MessageQueue as QueuePanel, queueEditControls } from "@/design-system/product/MessageQueue";
 import { useUpdateState } from "../update-state";
 import type { DeliveryControls } from "@/design-system/product/MessageQueue";
@@ -350,7 +350,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             onSend={submit} sendDisabled={!!reply && !composeMode || editor?.sendDisabled}
             commandActive={!edit && (inPinky && isPinkyReminderCommand(compose) || !reply && (compose.trim() === "/compact" || !inPinky && task?.agent === "codex" && !!sideChatCommand(compose)))}
             header={editor?.header}
-            controls={editor ? editor.controls : primaryAction === "send" && !inPinky ? <SendControl mode={deliveryMode} onMode={setDeliveryMode} onSend={submit} disabled={busy}
+            controls={editor ? editor.controls : hasDeliveryMenu(inPinky ? "pinky" : "task", primaryAction) ? <SendControl mode={deliveryMode} onMode={setDeliveryMode} onSend={submit} disabled={busy}
                   sendDisabled={!composeMode || !draftReady} /> : undefined}
             description={description} settings={settings} />)}
         </ConversationDock>

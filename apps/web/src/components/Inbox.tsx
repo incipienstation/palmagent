@@ -193,9 +193,9 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
         </AppBar>}
         desktop={!!desktop} {...field} label="Search tasks" clearLabel="Clear task search"
           placeholder="Search tasks" action={
-            <Button type="button" size="icon-lg" className="size-12 shrink-0 rounded-full"
+            <IconButton variant="default" className="size-12 shrink-0 rounded-full"
               aria-label="Dispatch new task" title="New task" onClick={newTask}
-              disabled={!!repoId && (!space || reposLoading)}><Plus /></Button>
+              disabled={!!repoId && (!space || reposLoading)}><Plus /></IconButton>
           }
         scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined}
         onRefresh={() => refreshCollection(inbox, refresh)}>

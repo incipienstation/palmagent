@@ -6,7 +6,7 @@ import { useDesktop } from "@/hooks/useDesktop";
 import { ComposerMenu, useComposerMenu } from "@/design-system/product/ComposerMenu";
 import { DEFAULT_OPTION, effortChoices, modelChoices } from "../model-choices";
 import { AgentSettingsSheetContent, ComposerSettingsMenu, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import { Sheet, SheetTrigger } from "./ui/sheet";
 
 export function useSettingsMenu() {
@@ -44,10 +44,10 @@ export function ComposerSettings({ menu, settings, expanded, disabled, configure
       <span className="composer-settings min-w-0 items-center" inert={!expanded && !menu.open}>
         {quick && choices}
         <SheetTrigger asChild>
-          {quick ? <Button type="button" size="icon" variant="ghost" disabled={disabled} shape="pill"
+          {quick ? <IconButton size="default" disabled={disabled}
             aria-label="Configure task settings" title={`Configure task settings · ${permission}`}>
             <SlidersHorizontal />
-          </Button> : choices}
+          </IconButton> : choices}
         </SheetTrigger>
       </span>
       <AgentSettingsSheetContent settings={settings} description={description} onCloseAutoFocus={event => {

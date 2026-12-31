@@ -43,14 +43,14 @@ export function Reference({ code, properties }: { code: string; properties: Reco
   </section>;
 }
 
-export function Example({ title, usage, children, controls, code, properties }: {
-  title: string; usage: string; children: ReactNode; controls?: ReactNode;
+export function Example({ title, usage, children, controls, code, properties, unframed }: {
+  title: string; usage: ReactNode; children: ReactNode; controls?: ReactNode; unframed?: boolean;
   code: string; properties: Record<string, string>;
 }) {
-  return <Preview title={title}>
+  return <Preview title={title} wide={unframed}>
     <p className="text-sm leading-relaxed text-muted-foreground">{usage}</p>
     <NavigationGestureProvider>
-      <section aria-label="Example" className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border p-4">
+      <section aria-label="Example" className={cn("grid min-w-0 grid-cols-1 gap-3", unframed ? "-mx-4" : "rounded-2xl border p-4")}>
         {children}
       </section>
       {controls && <Stack gap="row" asChild><section aria-label="Controls">{controls}</section></Stack>}

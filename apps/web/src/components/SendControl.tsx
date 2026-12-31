@@ -5,6 +5,12 @@ import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { haptic, useLongPress } from "../hooks/useLongPress";
 import { cn } from "../lib/utils";
 
+// Only an existing task exposes a choice. Pinky can queue internally while
+// another worker is busy without offering the user a delivery mode.
+export function hasDeliveryMenu(conversation: "task" | "pinky" | "new" | "side", action: "send" | "save" | "stop") {
+  return conversation === "task" && action === "send";
+}
+
 export function SendControl({ mode, onMode, onSend, disabled, sendDisabled }: {
   mode: "send" | "queue"; onMode: (mode: "send" | "queue") => void;
   onSend: () => void; disabled: boolean; sendDisabled: boolean;

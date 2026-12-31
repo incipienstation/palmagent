@@ -294,7 +294,7 @@ export function useTaskComposer(taskId: string, task: TaskState | undefined, inl
   const sending = isSendingAction(activity.kind) || pendingDeliveries.some(m => m.status === "sending");
   const canStop = active || sending || activity.stopping;
   // Preserve one primary action through submission and delayed Stop snapshots.
-  const primaryAction = edit ? "save" : reply ? "send" : compacting || activity.stopping || sending || canStop && !hasDraft ? "stop" : "send";
+  const primaryAction: "save" | "send" | "stop" = edit ? "save" : reply ? "send" : compacting || activity.stopping || sending || canStop && !hasDraft ? "stop" : "send";
   const canCancel = running || status === "queued";
   const canArchive = !!task && canArchiveTask(task, confirmedQueue);
 

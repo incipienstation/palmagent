@@ -3,7 +3,7 @@ import { conversationApiPath } from "@palmagent/shared";
 import { Spinner } from "@/components/ui/spinner";
 import { useContext, useState } from "react";
 import { Maximize } from "lucide-react";
-import { Button } from "./ui/button";
+import { IconButton } from "./ui/button";
 import { Dialog, DialogTrigger } from "./ui/dialog";
 import { ImageTaskContext } from "./ImagePreview";
 
@@ -41,8 +41,8 @@ export function VisualizationPreview({ path }: { path: string }) {
     <div className="relative my-2 overflow-hidden rounded-md border border-border">
       <VisualizationFrame key={src} src={src} name={name} preview />
       <DialogTrigger asChild>
-        <Button type="button" variant="floating" size="icon-lg" aria-label={`Open visualization: ${name}`}
-          className="absolute top-1 right-1"><Maximize /></Button>
+        <IconButton variant="floating" aria-label={`Open visualization: ${name}`}
+          className="absolute top-1 right-1"><Maximize /></IconButton>
       </DialogTrigger>
     </div>
     <VisualizationViewer taskId={taskId} path={path} />

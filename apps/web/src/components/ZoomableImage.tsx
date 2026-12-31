@@ -1,16 +1,16 @@
 import { ViewerControls } from "@/design-system/patterns/ContentViewer";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { TransformComponent, TransformWrapper, useControls, useTransformComponent } from "react-zoom-pan-pinch";
-import { Button } from "./ui/button";
+import { IconButton } from "./ui/button";
 
 function Controls({ kind }: { kind: "image" | "diagram" }) {
   const { zoomIn, zoomOut, resetTransform } = useControls();
   const scale = useTransformComponent(({ state }) => state.scale);
   return <ViewerControls className="py-1" label={`${kind === "diagram" ? "Diagram" : "Image"} zoom controls`}>
-    <Button type="button" variant="ghost" size="icon-lg" aria-label={`Zoom out ${kind}`} title="Zoom out" disabled={scale <= 1} onClick={() => zoomOut(0.4, 0)}><Minus /></Button>
+    <IconButton aria-label={`Zoom out ${kind}`} title="Zoom out" disabled={scale <= 1} onClick={() => zoomOut(0.4, 0)}><Minus /></IconButton>
     <span className="min-w-12 text-center text-sm tabular-nums text-muted-foreground" aria-label={`${kind === "diagram" ? "Diagram" : "Image"} zoom`}>{Math.round(scale * 100)}%</span>
-    <Button type="button" variant="ghost" size="icon-lg" aria-label={`Zoom in ${kind}`} title="Zoom in" disabled={scale >= 8} onClick={() => zoomIn(0.4, 0)}><Plus /></Button>
-    <Button type="button" variant="ghost" size="icon-lg" aria-label={`Fit ${kind}`} title="Fit to screen" onClick={() => resetTransform(0)}><RotateCcw /></Button>
+    <IconButton aria-label={`Zoom in ${kind}`} title="Zoom in" disabled={scale >= 8} onClick={() => zoomIn(0.4, 0)}><Plus /></IconButton>
+    <IconButton aria-label={`Fit ${kind}`} title="Fit to screen" onClick={() => resetTransform(0)}><RotateCcw /></IconButton>
   </ViewerControls>;
 }
 

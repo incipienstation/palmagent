@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Check, Moon, Sun } from "lucide-react";
+import { Related, usePreview } from "./Preview";
 import brand from "../brand.json";
 import { contrast } from "./contrast";
 import { palettes, tones } from "./tokens/palette";
@@ -12,7 +13,8 @@ const themes = [
 ] as const;
 
 export function PaletteExplorer() {
-  const [mode, setMode] = useState<keyof typeof brand>("light");
+  const { dark, setDark } = usePreview();
+  const mode = dark ? "dark" : "light";
   const [selected, select] = useState(primary.name);
   const palette = palettes[mode];
   const current = palette.flat().find(s => s.name === selected)!;
@@ -32,13 +34,13 @@ export function PaletteExplorer() {
     }
   }
 
-  return <main className={mode + " palette-page"} style={{ "--brand-chrome": brand[mode].chrome } as CSSProperties}>
+  return <main className={mode + " palette-page"}>
     <header>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Color palette</h1>
         <div role="group" aria-label="Palette theme" className="flex rounded-full bg-card p-1">
           {themes.map(({ mode: value, label, Icon }) =>
-            <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
+            <button key={value} type="button" aria-pressed={mode === value} onClick={() => setDark(value === "dark")}
               className="flex h-10 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-sm text-muted-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-sm">
               <Icon aria-hidden size={16} />{label}
             </button>)}
@@ -73,5 +75,6 @@ export function PaletteExplorer() {
         </button>))}
     </div>
     <p className="mt-5 text-sm text-muted-foreground">Switch themes to compare the same step. The inspector shows the measured OKLCH value of each sRGB color.</p>
+    <Related />
   </main>;
 }

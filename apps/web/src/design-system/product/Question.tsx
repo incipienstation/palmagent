@@ -5,7 +5,7 @@ import { useMemo, type ReactNode } from "react";
 import { Check, Ellipsis, Reply, Square } from "lucide-react";
 import type { AskQuestion, AskQuestionOption, QuestionAnswer } from "@palmagent/shared";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
@@ -154,7 +154,7 @@ export function QuestionCard({ questions, checkpointKey, busy, action, onSubmit,
         {stopping ? <Spinner /> : <Square aria-hidden className="size-3 fill-current" />}{ko ? "중지" : "Stop"}
       </Button>}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button type="button" size="icon-sm" variant="ghost" disabled={busy} aria-label={ko ? "질문 옵션" : "Question request options"}><Ellipsis /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><IconButton size="sm" disabled={busy} aria-label={ko ? "질문 옵션" : "Question request options"}><Ellipsis /></IconButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {!last && <DropdownMenuItem disabled={!any} onSelect={submit}>{ko ? "현재까지의 답변 보내기" : "Send answers so far"}</DropdownMenuItem>}
           <DropdownMenuItem onSelect={() => onSubmit([], true)}>{ko ? "모든 질문 건너뛰기" : "Skip entire request"}</DropdownMenuItem>

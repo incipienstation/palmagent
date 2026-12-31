@@ -7,7 +7,7 @@ import type { useSideChat } from "../hooks/useSideChat";
 import { useBlockNavigationGestures } from "../NavigationGestureProvider";
 import { ConversationDock } from "@/design-system/product/ConversationDock";
 import { useBackLayer } from "../hooks/useBackLayer";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import { Feedback } from "@/design-system/patterns/Feedback";
 import { ScrollArea } from "./ui/scroll-area";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -61,7 +61,7 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
       <HeaderActions className="ml-auto pl-3">
         <span className="text-xs text-muted-foreground">Read only</span>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-lg" aria-label="Side chat actions"><MoreVertical /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><IconButton aria-label="Side chat actions"><MoreVertical /></IconButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end"><DropdownMenuGroup>
             <DropdownMenuItem disabled={!side.hasSession || busy} onSelect={() => void side.end()}>End side chat</DropdownMenuItem>
           </DropdownMenuGroup></DropdownMenuContent>

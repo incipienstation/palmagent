@@ -7,6 +7,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import brand from "./src/brand.json";
+import { brandStyles } from "./src/design-system/tokens/brand.ts";
 
 import branding from "../../packages/shared/src/branding.json";
 const APP_NAME = branding.displayName;
@@ -47,10 +48,7 @@ export default defineConfig({
         .replaceAll("__APP_NAME__", APP_NAME)
         .replaceAll("__BRAND_LIGHT_CHROME__", brand.light.chrome)
         .replaceAll("__BRAND_DARK_CHROME__", brand.dark.chrome)
-        .replace("__BRAND_STYLES__", Object.entries(brand).map(([theme, tokens]) =>
-          `${theme === "light" ? ":root" : ".dark"} { ${Object.entries(tokens)
-            .map(([name, value]) => `--brand-${name}: ${value};`).join(" ")} }`,
-        ).join("\n")),
+        .replace("__BRAND_STYLES__", brandStyles),
       },
     },
     VitePWA({

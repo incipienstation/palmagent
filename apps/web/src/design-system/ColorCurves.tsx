@@ -1,4 +1,5 @@
-import { useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
+import { ThemeSwitch, Related, usePreview } from "./Preview";
 import brand from "../brand.json";
 import { contrast } from "./contrast";
 import { palettes, tones } from "./tokens/palette";
@@ -75,9 +76,14 @@ export function ColorCurves() {
   const [family, setFamily] = useState(families.indexOf("teal"));
   const [index, select] = useState(tones.indexOf(500));
   const data = series(family);
+  const { dark } = usePreview();
+  const mode = dark ? "dark" : "light";
 
-  return <main className="light curve-page" style={{ "--brand-chrome": brand.light.chrome } as CSSProperties}>
-    <h1 className="text-2xl font-semibold tracking-tight">Color curves</h1>
+  return <main className={mode + " curve-page"}>
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <h1 className="text-2xl font-semibold tracking-tight">Color curves</h1>
+      <ThemeSwitch />
+    </header>
     <div className="curve-families" role="group" aria-label="Color family">
       {families.map((name, i) => <button key={name} type="button" aria-pressed={i === family} onClick={() => setFamily(i)}>
         <i style={{ background: palettes.light[i][tones.indexOf(500)].hex }} />{name}
@@ -104,5 +110,6 @@ export function ColorCurves() {
       Ratios compare each swatch with its theme’s canvas on a logarithmic scale.
       OKLCH lightness is measured after conversion to sRGB.
     </p>
+    <Related />
   </main>;
 }

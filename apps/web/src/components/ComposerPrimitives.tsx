@@ -4,7 +4,7 @@ import { floatingField } from "@/design-system/controls";
 import { useSendShortcut } from "../SendShortcutProvider";
 import { useFadingPlaceholder } from "../hooks/useFadingPlaceholder";
 import { cn } from "../lib/utils";
-import { Button } from "./ui/button";
+import { IconButton } from "./ui/button";
 import { InputGroup, InputGroupTextarea } from "./ui/input-group";
 import { ComposerScrollbar } from "./ComposerScrollbar";
 
@@ -124,23 +124,23 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
   </div>;
 }
 
-export function SkillTrigger(props: ComponentProps<typeof Button>) {
-  return <Button type="button" variant="ghost" size="icon-lg" className="composer-skill" {...props}>
+export function SkillTrigger(props: ComponentProps<typeof IconButton>) {
+  return <IconButton className="composer-skill" {...props}>
     <Square aria-hidden><line x1="10" y1="17" x2="14" y2="7" /></Square>
-  </Button>;
+  </IconButton>;
 }
 
 const actionIcons = { send: ArrowUp, queue: ListPlus, save: Check, stop: Square };
 
-export function ComposerAction({ intent = "send", busy, className, ...props }: Omit<ComponentProps<typeof Button>, "children"> & {
+export function ComposerAction({ intent = "send", busy, className, ...props }: Omit<ComponentProps<typeof IconButton>, "children"> & {
   intent?: keyof typeof actionIcons; busy?: boolean;
 }) {
   const stop = intent === "stop";
   const Icon = busy ? Loader2 : actionIcons[intent];
-  return <Button type="button" variant="ghost" size="icon-lg" className={cn("group shrink-0 active:bg-transparent", className)} {...props}>
+  return <IconButton className={cn("group shrink-0 active:bg-transparent", className)} {...props}>
     <span data-stop-visual={stop || undefined} data-send-visual={!stop || undefined} aria-hidden="true"
       className="pointer-events-none flex size-10 items-center justify-center rounded-full border border-action-pressed bg-primary text-primary-foreground group-active:bg-action-pressed">
       <Icon className={cn("size-(--pds-icon-row)", busy && "motion-safe:animate-spin")} fill={stop && !busy ? "currentColor" : undefined} />
     </span>
-  </Button>;
+  </IconButton>;
 }

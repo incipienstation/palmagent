@@ -8,6 +8,7 @@ import { Ellipsis, Mic, Pin, Plus } from "lucide-react";
 import { NavigationList } from "@/design-system/patterns/Navigation";
 import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings";
 import type { AgentKind } from "@palmagent/shared";
+import { hasDeliveryMenu, SendControl } from "@/components/SendControl";
 import { ComposerAction, SkillTrigger } from "@/components/ComposerPrimitives";
 import { ReplyMarkdown } from "./product/ReplyMarkdown";
 import { Attachment, DraftAttachment, FileAttachment } from "@/design-system/product/Attachment";
@@ -22,6 +23,8 @@ import { Button, IconButton } from "@/components/ui/button";
 import { InputGroupAddon } from "@/components/ui/input-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SendShortcutProvider } from "@/SendShortcutProvider";
+import { StoryLink, useChoice, usePreview } from "./Preview";
+import { Page } from "./patterns/Page";
 import { Choice, Example, Flag } from "./Example";
 import { LoadError, Status } from "./patterns/Feedback";
 import { SessionRows, type PinnedGroupProps } from "./product/SessionList";
@@ -125,21 +128,30 @@ export function SessionEntryExample() {
   </Example>;
 }
 
-type Mode = "Task" | "New task" | "Pinky" | "Side chat";
-type Action = "Send reply" | "Send" | "Stop" | "Queue" | "Sending";
+const conversations = { Task: "task", "New task": "new", Pinky: "pinky", "Side chat": "side" } as const;
+type Mode = keyof typeof conversations;
+const modes = Object.keys(conversations) as Mode[];
+type Delivery = "Send" | "Queue";
+type Action = Delivery | "Send reply" | "Sending" | "Stop";
+
+function deliveryOptions(mode: Mode) {
+  if (hasDeliveryMenu(conversations[mode], "send")) return ["Send", "Queue", "Stop"] as const;
+  if (mode === "New task") return ["Send", "Sending"] as const;
+  return ["Send", "Sending", "Stop"] as const;
+}
 
 // Keep the file with the text when a question replaces the editor or a reply opens.
-export function usePreviewDraft(key = 0) {
+export function usePreviewDraft(key = 0, sample = false) {
   const [drafts, update] = useState<Record<number, { text: string; file: boolean }>>({});
-  const empty = { text: "", file: false };
+  const empty = { text: sample ? "긴 문장을 작성하면서 이미지를 첨부하고 설정을 바꿔 보세요. 마지막 줄이 잘 보이나요?\n".repeat(5).trim() : "", file: false };
   const draft = drafts[key] ?? empty;
   const patch = (value: Partial<typeof draft>) => update(current => ({ ...current, [key]: { ...(current[key] ?? empty), ...value } }));
   return { draft: draft.text, file: draft.file, change: (text: string) => patch({ text }), setFile: (file: boolean) => patch({ file }) };
 }
 
-export function PreviewComposer({ mode, draft, change, file, setFile, send, action = "Send", stop, agent = mode === "Task" || mode === "New task" ? "codex" : undefined, blocked, cancelEdit, inputRef }: {
+export function PreviewComposer({ mode, draft, change, file, setFile, send, action = "Send", changeDelivery, stop, agent = mode === "Task" || mode === "New task" ? "codex" : undefined, blocked, cancelEdit, inputRef }: {
   file?: boolean; setFile?(value: boolean): void; inputRef?: RefObject<HTMLTextAreaElement | null>;
-  cancelEdit?(): void;
+  cancelEdit?(): void; changeDelivery?(value: Delivery): void;
   mode: Mode; agent?: AgentKind; draft: string; change(value: string): void; send(text: string): void; action?: Action; stop?(): void; blocked?: boolean;
 }) {
   const local = useRef<HTMLTextAreaElement>(null);
@@ -189,8 +201,12 @@ export function PreviewComposer({ mode, draft, change, file, setFile, send, acti
             change([draft, "Check whether a longer message wraps above the voice and send buttons."].filter(Boolean).join(" "));
             textarea.current?.focus();
           }}><Mic /></IconButton>}
-        {editor ? editor.controls : action === "Stop" ? <ComposerAction intent="stop" aria-label="Stop" onClick={stop} /> :
-        <ComposerAction aria-label={action} intent={action === "Queue" ? "queue" : "send"} busy={busy} disabled={disabled} onClick={submit} />}
+        {editor ? editor.controls : action === "Stop" ? <ComposerAction intent="stop" aria-label={mode === "Side chat" ? "Stop side response" : "Stop"} onClick={stop} /> :
+        changeDelivery && hasDeliveryMenu(conversations[mode], "send") ?
+          <SendControl mode={action === "Queue" ? "queue" : "send"} disabled={!!locked} sendDisabled={!!disabled}
+            onMode={value => changeDelivery(value === "queue" ? "Queue" : "Send")} onSend={submit} /> :
+          <ComposerAction aria-label={mode === "Side chat" ? "Send side question" : action}
+            busy={busy} disabled={disabled} onClick={submit} />}
       </>}>
       {editor && <InputGroupAddon align="block-start" className="px-3">{editor.header}</InputGroupAddon>}
       {attached && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
@@ -205,19 +221,31 @@ export function PreviewComposer({ mode, draft, change, file, setFile, send, acti
 }
 
 export function ComposerExample() {
-  const [mode, setMode] = useState<Mode>("Task");
-  const [action, setAction] = useState<Action>("Send");
-  const draft = usePreviewDraft();
+  const { update } = usePreview();
+  const [mode] = useChoice("mode", modes);
+  const options = deliveryOptions(mode);
+  const [action, setAction] = useChoice("action", options);
+  const draft = usePreviewDraft(modes.indexOf(mode));
+  const side = mode === "Side chat";
   const [result, setResult] = useState("");
-  return <Example title="Composer" usage="Type a draft, attach a sample file or try a different action. This editor only updates the preview."
-    controls={<><Choice label="Conversation" options={["Task", "New task", "Pinky", "Side chat"]} value={mode} change={setMode} />
-      <Choice label="Action" options={["Send", "Queue", "Sending", "Stop"]} value={action} change={setAction} /></>}
-    code={'<ComposerField layout={layout} input={editor}\n  leading={attachments} actions={send} />'}
+  const screen = mode === "Pinky" ? "pds-screens--pinky" : mode === "New task" ? "pds-screens--new-task" : "pds-screens--conversation";
+  return <Example title="Composer" unframed
+    usage={<>Each conversation keeps its own draft.{" "}
+      <StoryLink id={screen} args={side ? "side:!true" : undefined} className="min-h-0 underline underline-offset-2">View in context</StoryLink></>}
+    controls={<><Choice label="Conversation" options={modes} value={mode}
+      change={next => { setResult(""); update({ mode: next, action: "Send" }); }} />
+      <Choice label="Action" options={options} value={action} change={value => { setAction(value); setResult(""); }} /></>}
+    code={'<ComposerField\n  layout={layout}\n  input={editor}\n  leading={attachments}\n  actions={send}\n/>'}
     properties={{ layout: "Use useComposerLayout for focus and expansion.", input: "Pass a persistent textarea ref and a controlled draft.", leading: "Optional attachment controls.", actions: "Send, queue, stop or save an edit." }}>
-    {result && <output className="text-sm wrap-anywhere">{result}</output>}
-    <PreviewComposer mode={mode} action={action} {...draft}
-      send={text => setResult((action === "Queue" ? "Queued " : "Sent ") + text)}
-      stop={() => { setAction("Send"); setResult("Stopped"); }} />
+    <div className={side ? "mx-auto w-full max-w-(--pds-page-companion)" : undefined}>
+      <Page width={mode === "Pinky" ? "room" : "standard"}>
+        <Dock floating={false} side={side} feedback={result && <output className="text-sm wrap-anywhere">{result}</output>}>
+          <PreviewComposer key={mode} mode={mode} action={action} changeDelivery={setAction} {...draft}
+            send={text => setResult((action === "Queue" ? "Queued " : "Sent ") + text)}
+            stop={() => { setAction("Send"); setResult("Stopped"); }} />
+        </Dock>
+      </Page>
+    </div>
   </Example>;
 }
 
@@ -317,16 +345,17 @@ const sampleQueue: PendingMessage[] = ["Review mobile search", "Check keyboard n
 // Only the example data lives here. Each preview owns its queue and edits a
 // copy, so cancelling never consumes a message or changes the ordinary draft.
 export function useExampleQueue(send: (text: string) => void, initial = sampleQueue, busy = false) {
-  const [messages, update] = useState(initial);
+  // Follow the selected example until the visitor changes the queue.
+  const [messages = initial, update] = useState<PendingMessage[]>();
   const [paused, pause] = useState(false);
   const [editing, start] = useState<PendingMessage>();
-  const remove = (message: PendingMessage) => update(rows => rows.filter(row => row.id !== message.id));
+  const remove = (message: PendingMessage) => update(messages.filter(row => row.id !== message.id));
   const edit = editing && {
     draft: editing.text,
     change: (text: string) => start({ ...editing, text }),
     cancelEdit: () => start(undefined),
     send(text: string) {
-      update(rows => rows.map(row => row.id === editing.id ? { ...row, version: row.version + 1, text } : row));
+      update(messages.map(row => row.id === editing.id ? { ...row, version: row.version + 1, text } : row));
       start(undefined);
     },
   };
@@ -337,7 +366,10 @@ export function useExampleQueue(send: (text: string) => void, initial = sampleQu
     update(rows);
     start(message);
   }
-  return { messages, paused, pause, edit, queue, reset };
+  function enqueue(text: string) {
+    update([...messages, { id: crypto.randomUUID(), version: 1, mode: "queue", status: "queued", text }]);
+  }
+  return { messages, paused, pause, edit, queue, reset, enqueue };
 }
 
 export function QueueExample() {

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Choice, Example, Flag, Reference } from "./Example";
-import { Preview } from "./Preview";
+import { Preview, useChoice, useFlag } from "./Preview";
 import { NavigationTarget, NavigationPanel } from "./patterns/NavigationPanel";
 import { ListDetail } from "./patterns/ListDetail";
 import { FloatingSearch } from "./patterns/FloatingSearch";
@@ -135,9 +135,9 @@ export function ListDetailExample() {
 
 const states = ["Loading", "Empty", "No results", "Ready", "Refreshing", "Error", "Refresh failed"] as const;
 export function ViewStateExample() {
-  const [state, setState] = useState<typeof states[number]>("Refresh failed");
+  const [state, setState] = useChoice("state", states);
   const [busy, setBusy] = useState(false);
-  const [compact, setCompact] = useState(false);
+  const [compact, setCompact] = useFlag("compact");
   useEffect(() => {
     if (!busy) return;
     const timer = setTimeout(() => { setBusy(false); setState("Ready"); }, 1000);
@@ -196,7 +196,7 @@ export function FloatingExample() {
   const tasks = spaces.flatMap(name => ["Review", "Plan", "Update"].map(action => action + " · " + name));
   const field = { inputRef: input, value: query, onChange: setQuery };
   const result = searchCollection(tasks, query, (name, needle) => name.toLocaleLowerCase().includes(needle));
-  return <Example title="Floating controls" usage="Scroll the list behind search. Only the ends reserve the measured control height. Resize the viewport to move the same input."
+  return <Example title="FloatingSearch" usage="Scroll the list behind search. Only the ends reserve the measured control height. Resize the viewport to move the same input."
     code={'<FloatingSearch {...search} desktop={desktop}>\n  {scrollableList}\n</FloatingSearch>'}
     properties={{ desktop: "Dock at the top on desktop and the bottom on mobile.", inputRef: "Preserve focus and input during resize.", action: "Optional creation button beside search.", children: "A scroll viewport using the measured dock insets." }}>
     <div className="flex h-72 flex-col">

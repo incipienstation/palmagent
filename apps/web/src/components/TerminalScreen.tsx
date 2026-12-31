@@ -8,7 +8,7 @@ import { terminalInputChunks } from "@palmagent/shared/terminals";
 import { useTerminalOperations } from "../hooks/remote-operations";
 import { ButtonGroup } from "./ui/button-group";
 import { cn } from "../lib/utils";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import { Minus, Plus } from "lucide-react";
 import "@xterm/xterm/css/xterm.css";
 
@@ -235,9 +235,9 @@ export function TerminalScreen({ id, initialCwd, readOnly, onEnableInput }: { id
         </ButtonGroup>)}
         {row === 0 && (
       <ButtonGroup aria-label="Terminal zoom" className="shrink-0">
-        <Button variant="outline" size="icon" aria-label="Zoom out" disabled={fontSize <= MIN_FONT_SIZE} onClick={() => changeFontSize(fontSize - 1)}><Minus /></Button>
-        <Button variant="outline" size="icon" aria-label="Reset terminal zoom" title="Reset terminal zoom" onClick={() => changeFontSize(DEFAULT_FONT_SIZE)}><span className="text-xs tabular-nums">{fontSize}px</span></Button>
-        <Button variant="outline" size="icon" aria-label="Zoom in" disabled={fontSize >= MAX_FONT_SIZE} onClick={() => changeFontSize(fontSize + 1)}><Plus /></Button>
+        <IconButton variant="outline" size="default" shape="control" aria-label="Zoom out" disabled={fontSize <= MIN_FONT_SIZE} onClick={() => changeFontSize(fontSize - 1)}><Minus /></IconButton>
+        <IconButton variant="outline" size="default" shape="control" aria-label="Reset terminal zoom" title="Reset terminal zoom" onClick={() => changeFontSize(DEFAULT_FONT_SIZE)}><span className="text-xs tabular-nums">{fontSize}px</span></IconButton>
+        <IconButton variant="outline" size="default" shape="control" aria-label="Zoom in" disabled={fontSize >= MAX_FONT_SIZE} onClick={() => changeFontSize(fontSize + 1)}><Plus /></IconButton>
       </ButtonGroup>
         )}
       </div>)}

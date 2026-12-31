@@ -762,7 +762,7 @@ function VirtualTranscript({ taskId, indexSlot, rows, running, sourceLog, liveKe
     </Button>}
     {positioned && (approvalIndex < 0 || approvalVisible) && <Tooltip>
       <TooltipTrigger asChild>
-        <MessageScrollerButton ref={jumpButton} type="button" variant="floating" size="icon"
+        <MessageScrollerButton ref={jumpButton} type="button" variant="floating" size="default"
           aria-label={ko ? "맨 아래로 이동" : "Scroll to bottom"} hidden={!showJump}
           className={cn("data-[direction=end]:bottom-[calc(0.75rem+var(--dock-bottom,0px))] rounded-full after:absolute after:-inset-1 after:rounded-full [&[hidden]]:hidden transition-opacity duration-150 motion-reduce:transition-none",
             scrolling && "pointer-events-none opacity-0 duration-0 focus:pointer-events-auto focus:opacity-100")}

@@ -5,7 +5,7 @@ import { isClosedTaskStatus, type PinkyReplyTarget, type TaskState } from "@palm
 import { useTaskOperations } from "../hooks/remote-operations";
 import { usePinkyLanguage } from "../pinky-language";
 import { pinkyPushEndpoint } from "../push";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import { Input } from "./ui/input";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
 import { toast } from "./ui/toaster";
@@ -121,10 +121,10 @@ export function PinkyMessageReminder({ task, target, iconOnly = false }: {
   const t = labels[usePinkyLanguage()];
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const action = { ref: trigger, className: "text-muted-foreground", title: t.remindMe, onClick: () => setOpen(true) };
   return <>
-    <Button ref={trigger} variant="ghost" size={iconOnly ? "icon" : "sm"} className="text-muted-foreground" aria-label={t.remindMe} title={t.remindMe} onClick={() => setOpen(true)}>
-      <Bell aria-hidden />{!iconOnly && t.remindMe}
-    </Button>
+    {iconOnly ? <IconButton {...action} size="default" aria-label={t.remindMe}><Bell /></IconButton> :
+      <Button {...action} type="button" variant="ghost" size="sm"><Bell aria-hidden />{t.remindMe}</Button>}
     {open && <PinkyMessageReminderSheet task={task} target={target} trigger={trigger} close={() => setOpen(false)} />}
   </>;
 }

@@ -23,8 +23,8 @@ export function queueEditControls({ busy, expired, canSave, finish }: {
     sendDisabled,
     header: <div className="flex w-full items-center gap-2">
       <span className="text-sm" role="status">{expired ? "Edit expired — draft preserved" : "Editing queued message"}</span>
-      <Button type="button" variant="ghost" size="icon-lg" className="ml-auto shrink-0"
-        aria-label="Cancel editing" disabled={busy} onClick={() => finish(false)}><X /></Button>
+      <IconButton className="ml-auto shrink-0"
+        aria-label="Cancel editing" disabled={busy} onClick={() => finish(false)}><X /></IconButton>
     </div>,
     controls: <ComposerAction intent="save" aria-label="Save queued message"
       disabled={sendDisabled} onClick={() => finish(true)} />,

@@ -6,7 +6,7 @@ import { useId } from "react";
 import type { RepoSettingsChange } from "@palmagent/shared";
 import { RefreshCw, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
@@ -30,9 +30,9 @@ export function RepoSettings() {
       <SettingsCard>
         <SettingsField>
           <h3>{status?.source === "installation" ? "Default folders" : "Search folders"}</h3>
-          <Button variant="ghost" size="icon-lg" disabled={busy} pending={busy && !adding.length && !!status} aria-label="Refresh paths" title="Refresh paths" onClick={() => void request()}>
+          <IconButton disabled={busy} pending={busy && !adding.length && !!status} aria-label="Refresh paths" title="Refresh paths" onClick={() => void request()}>
             <RefreshCw />
-          </Button>
+          </IconButton>
         </SettingsField>
         {status && <>
           {!status.writable && <Alert>Sign-in must be enabled to change search paths in the app. The installation owner can use the settings CLI.</Alert>}
@@ -42,8 +42,8 @@ export function RepoSettings() {
               <Separator />
               <SettingsField>
                 <span className="min-w-0 flex-1 break-all font-mono text-xs">{root}</span>
-                <Button variant="ghost" size="icon-lg" disabled={disabled} aria-label={`Remove ${root}`}
-                  onClick={() => void request({ action: "remove", paths: [root] })}><X /></Button>
+                <IconButton disabled={disabled} aria-label={`Remove ${root}`}
+                  onClick={() => void request({ action: "remove", paths: [root] })}><X /></IconButton>
               </SettingsField>
             </li>)}
           </ul>}
