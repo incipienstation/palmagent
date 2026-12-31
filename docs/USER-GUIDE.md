@@ -42,6 +42,12 @@ when the sidebar is closed. Collapsing the list keeps the navigation icons visib
 Questions and approvals you can answer appear under **Needs you**. A pinned chat
 moves there temporarily and returns to its saved position once answered.
 
+In a desktop task or new task, press **←** at the start of the message box with
+no text selected to focus the current chat or the first available row. Use **↑**
+and **↓** to browse without switching chats. Press **→** or **Enter** to open
+the focused chat and start typing, or **Escape** to return to your draft. If
+the list was collapsed, it closes again when you select a chat or cancel.
+
 In a desktop conversation or the new task composer, press **Ctrl+K** (**⌘K** on
 Mac) to search active tasks, even with the sidebar closed. Search by title, prompt,
 Space, or agent. Chats with the same title show their Space and, when needed,

@@ -23,8 +23,13 @@ export function NavigationEntry({ current, start, description, end, labelLines, 
   </Button>;
 }
 
+export function navigationEntries(list: HTMLElement) {
+  return Array.from(list.querySelectorAll<HTMLButtonElement>("[data-navigation-entry]:not(:disabled)"))
+    .filter(row => row.getClientRects().length > 0);
+}
+
 // Route portals and in-page lists own their keyboard scope. Ignore nested menu portals and IME conversion.
-export function NavigationList({ onCancel, density, ...props }: ComponentProps<"div"> & { density?: Density; onCancel?: () => void }) {
+export function NavigationList({ onCancel, openOnRight, density, ...props }: ComponentProps<"div"> & { density?: Density; onCancel?: () => void; openOnRight?: boolean }) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -37,14 +42,18 @@ export function NavigationList({ onCancel, density, ...props }: ComponentProps<"
       return;
     }
     if (target !== input && !target.matches("[data-navigation-entry]")) return;
+    if (openOnRight && target !== input && event.key === "ArrowRight") {
+      event.preventDefault();
+      if (!event.repeat) target.click();
+      return;
+    }
     const enter = event.key === "Enter" && target === input;
     // Home and End still edit the search field. On an entry they jump to
     // the boundaries of the loaded list without changing the active session.
     const boundary = target !== input && (event.key === "Home" || event.key === "End");
     if (!enter && !boundary && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-navigation-entry]:not(:disabled)"))
-      .filter(row => row.getClientRects().length > 0);
+    const rows = navigationEntries(event.currentTarget);
     if (boundary) {
       rows.at(event.key === "Home" ? 0 : -1)?.focus();
       return;

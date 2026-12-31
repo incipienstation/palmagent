@@ -247,6 +247,60 @@ test.describe("desktop navigation", () => {
     await expect(page.getByRole("searchbox", { name: "Search tasks" })).toHaveValue("codex");
   });
 
+  test("desktop arrows leave editing at the start of a draft and switch only on confirmation", async ({ page }) => {
+    await installInbox(page);
+    await page.goto("/");
+    const dock = page.getByRole("complementary", { name: "Space navigation" });
+    const prompt = page.getByRole("textbox", { name: "Prompt", exact: true });
+    const message = page.getByRole("textbox", { name: "Message", exact: true });
+    const first = dock.getByRole("button", { name: "Wire the web QA harness", exact: true });
+    const second = dock.getByRole("button", { name: "Refactor the SSE hub fan-out", exact: true });
+    await expect(second).toBeVisible();
+    await send(page, { type: "tasks", tasks: tasks.filter(task => ["t-run", "t-idle-rich"].includes(task.taskId)) });
+    await expect(dock.getByRole("region", { name: "Needs you" })).toHaveCount(0);
+    await prompt.press("ArrowLeft");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(second).toBeFocused();
+    await expect(prompt).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await expect(message).toBeFocused();
+    await expect(second).toHaveAttribute("aria-current", "page");
+
+    await message.fill("초안");
+    await message.press("Control+a");
+    await message.press("ArrowLeft");
+    await expect(message).toBeFocused();
+    await message.dispatchEvent("compositionstart");
+    await page.keyboard.press("ArrowLeft");
+    await message.dispatchEvent("compositionend");
+    await expect(message).toBeFocused();
+    await message.press("ArrowRight");
+    await page.keyboard.down("ArrowLeft");
+    await page.keyboard.down("ArrowLeft");
+    await page.keyboard.up("ArrowLeft");
+    await expect(message).toBeFocused();
+
+    await dock.getByRole("button", { name: "Collapse navigation" }).click();
+    await message.press("ArrowLeft");
+    await expect(second).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(first).toBeFocused();
+    await expect(second).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
+    await expect(message).toBeFocused();
+    await expect(second).toHaveCount(0);
+    await page.keyboard.type("1");
+    await expect(message).toHaveValue("1초안");
+    await message.press("Home");
+    await message.press("ArrowLeft");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowRight");
+    await expect(page).toHaveURL(/#\/task\/t-idle-rich$/);
+    await expect(message).toBeFocused();
+    await expect(first).toHaveCount(0);
+  });
+
   test("desktop search reaches older sessions by keyboard without losing the current draft", async ({ page }) => {
     await installInbox(page);
     await page.goto("/");

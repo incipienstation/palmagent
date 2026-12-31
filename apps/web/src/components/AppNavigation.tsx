@@ -43,6 +43,7 @@ const NavigationContext = createContext<{
   openGame?: (trigger: HTMLButtonElement) => void;
   desktop: boolean;
   desktopSidebar: boolean;
+  focusSessions?: () => boolean;
   spacesPath: string;
 } | null>(null);
 
@@ -133,8 +134,8 @@ export function AppNavigation({ route, active, inbox, children }: {
     setDelivery(undefined); setGameOpen(true);
   }, []);
   const context = useMemo(() => ({
-    desktop, desktopSidebar, spacesPath, openGame: arcadeMode ? openGame : undefined,
-  }), [desktop, desktopSidebar, spacesPath, arcadeMode, openGame]);
+    desktop, desktopSidebar, spacesPath, focusSessions: switching.focusSessions, openGame: arcadeMode ? openGame : undefined,
+  }), [desktop, desktopSidebar, spacesPath, switching.focusSessions, arcadeMode, openGame]);
   const restoreFocus = () => {
     const desktopTarget = trigger.current?.getAttribute("aria-label") === "Settings" ? settingsButton.current : toggleButton.current ?? settingsButton.current;
     const target = trigger.current?.getClientRects().length ? trigger.current : desktop ? desktopTarget : visibleNavigationTrigger();
