@@ -9,6 +9,7 @@ import { Choice, Example, Flag } from "./Example";
 import { ActionMenu, OpenOverlayItem } from "./patterns/ActionMenu";
 import { ContentViewer, ViewerControls, ViewerHeader } from "./patterns/ContentViewer";
 import { Description, DescriptionList } from "./patterns/DescriptionList";
+import { CopyableValue, DetailRows, DetailSection } from "./patterns/Detail";
 import { Disclosure, DisclosureContent, DisclosureTrigger } from "./patterns/Disclosure";
 import { CopyButton, DownloadButton } from "./patterns/TransferActions";
 
@@ -127,17 +128,24 @@ export function MetadataExample() {
 }
 
 export function DisclosureExample() {
-  return <Example title="Disclosure" usage="Expand a concise summary to inspect its details. The trigger remains available when the content is collapsed."
-    code={'<Disclosure>\n  <DisclosureTrigger>History</DisclosureTrigger>\n  <DisclosureContent>{history}</DisclosureContent>\n</Disclosure>'}
-    properties={{ open: "Pair with onOpenChange to control expansion.", asChild: "Use an existing row button as the trigger.", animate: "Enable a short height transition for trace content." }}>
-    <Disclosure>
-      <DisclosureTrigger>Run history</DisclosureTrigger>
-      <DisclosureContent animate>
-        <DescriptionList>
-          <Description label="Last run">Completed</Description>
-          <Description label="Duration">12 seconds</Description>
-        </DescriptionList>
-      </DisclosureContent>
-    </Disclosure>
+  return <Example title="Disclosure" usage="Expand a row to inspect its result. Each request keeps its own expansion state."
+    code={'<DetailSection title="Recent work">\n  <DetailRows>{rows}</DetailRows>\n</DetailSection>'}
+    properties={{ row: "Make the whole row a target and align its chevron at the end.", open: "Pair with onOpenChange to control expansion.", asChild: "Use an existing row button as the trigger.", animate: "Enable a short height transition for trace content." }}>
+    <DetailSection title="Recent work">
+      <DetailRows>{notes.map(note => <li key={note}>
+        <Disclosure>
+          <DisclosureTrigger row>{note}</DisclosureTrigger>
+          <DisclosureContent className="pb-3">
+            <DescriptionList>
+              <Description label="Last run">Completed</Description>
+              <Description label="Duration">12 seconds</Description>
+            </DescriptionList>
+          </DisclosureContent>
+        </Disclosure>
+      </li>)}</DetailRows>
+    </DetailSection>
+    <DetailSection title="Connected folder">
+      <CopyableValue value="projects/sample-app/mobile/components/release-notes" label="Copy folder path" />
+    </DetailSection>
   </Example>;
 }

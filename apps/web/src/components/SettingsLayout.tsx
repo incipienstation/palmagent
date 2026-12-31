@@ -1,4 +1,4 @@
-import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
+import { Disclosure, DisclosureContent, DisclosureTrigger, type DisclosureState } from "@/design-system/patterns/Disclosure";
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { CenteredHeader } from "@/design-system/patterns/Page";
 import { Children, useId, type ComponentProps, type ReactNode, type Ref } from "react";
@@ -84,10 +84,23 @@ export function SettingsAction({ icon, children, detail, showChevron = true, cla
   </Button>;
 }
 
+export function SettingsDisclosure({ icon, label, value, children, ...state }: DisclosureState & {
+  icon: LucideIcon; label: string; value: ReactNode; children: ReactNode;
+}) {
+  return <Disclosure {...state}>
+    <DisclosureTrigger asChild>
+      <SettingsAction icon={icon} detail={value}>{label}</SettingsAction>
+    </DisclosureTrigger>
+    <DisclosureContent className="flex flex-col gap-2 pt-1 pb-4 wrap-anywhere">
+      {children}
+    </DisclosureContent>
+  </Disclosure>;
+}
+
 export function SettingsHelp({ title, children }: { title: string; children: ReactNode }) {
-  return <Disclosure className={cn(typeStyle.note, "text-muted-foreground")}>
-    <DisclosureTrigger>{title}</DisclosureTrigger>
-    <DisclosureContent className="flex flex-col gap-2 pb-2">{children}</DisclosureContent>
+  return <Disclosure className={cn(typeStyle.note, "wrap-anywhere text-muted-foreground")}>
+    <DisclosureTrigger row className="text-muted-foreground">{title}</DisclosureTrigger>
+    <DisclosureContent className="flex flex-col gap-2 pb-3 leading-relaxed">{children}</DisclosureContent>
   </Disclosure>;
 }
 

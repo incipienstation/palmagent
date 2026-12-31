@@ -1,4 +1,5 @@
 import { useContext } from "react";
+import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
 import { PinkyChatActions } from "./PinkyChatActions";
 import { Reply } from "lucide-react";
 import type { PinkyChoice, PinkyPrompt, PinkyReplyTarget, QuestionAnswer } from "@palmagent/shared";
@@ -23,14 +24,14 @@ export function PinkyClarification({ target }: { target: PinkyReplyTarget }) {
   </InlineResponse>;
 }
 
-export function PinkyDecision({ controls, prompt, choice, reply }: {
-  controls: ActivityControls; prompt?: PinkyPrompt; choice?: PinkyChoice; reply?: () => void;
+export function PinkyDecision({ controls, prompt, choice, reply, showQuestions }: {
+  controls: ActivityControls; prompt?: PinkyPrompt; choice?: PinkyChoice; reply?: () => void; showQuestions?: boolean;
 }) {
   const ko = usePinkyLanguage() === "ko";
   if (choice?.kind === "question")
     return <InlineResponse answered><InlineOptions options={choice.options.map(label => ({ label }))} selected={choice.selected} /></InlineResponse>;
   if (!choice && prompt?.kind === "question") return <InlineQuestion
-    questions={prompt.questions} draft={controls.drafts[prompt.id]} busy={controls.pending(prompt.id)} reply={reply}
+    questions={prompt.questions} showQuestions={showQuestions} draft={controls.drafts[prompt.id]} busy={controls.pending(prompt.id)} reply={reply}
     change={answers => controls.updateDraft(prompt.id, answers)}
     send={answers => controls.act({ type: "answer", id: prompt.id, answers })} />;
   if (!choice && !prompt) return null;
@@ -44,10 +45,10 @@ export function PinkyDecision({ controls, prompt, choice, reply }: {
     {!choice && prompt?.kind === "permission" && <div className="grid min-w-0 gap-1 text-sm">
       <span className="font-medium">{requestedAction({ tool: prompt.tool, input: prompt.details && JSON.parse(prompt.details) }, true, ko).title}</span>
       {prompt.reason && <p className="whitespace-pre-wrap">{prompt.reason}</p>}
-      {prompt.details && <details>
-        <summary className="cursor-pointer py-1 text-primary">{ko ? "요청 전체 보기" : "View full request"}</summary>
-        <RequestDetails full={prompt.details} />
-      </details>}
+      {prompt.details && <Disclosure>
+        <DisclosureTrigger>{ko ? "요청 전체 보기" : "View full request"}</DisclosureTrigger>
+        <DisclosureContent><RequestDetails full={prompt.details} /></DisclosureContent>
+      </Disclosure>}
     </div>}
     <DecisionActions review={review} turn={turn} selected={choice?.allow}
       busy={!prompt || controls.pending(prompt.id)}

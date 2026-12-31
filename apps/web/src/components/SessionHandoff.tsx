@@ -1,4 +1,4 @@
-import { CopyButton } from "@/design-system/patterns/TransferActions";
+import { CopyableValue, DetailSection } from "@/design-system/patterns/Detail";
 import { Pending } from "@/components/ui/spinner";
 import { beginTaskAction, useTaskActivity } from "../task-activity";
 import { useEffect, useRef, useState } from "react";
@@ -32,27 +32,25 @@ export function SessionHandoff({ task }: { task: TaskState }) {
     catch (error) { toast({ title: error instanceof Error ? error.message : "Handoff failed", variant: "destructive" }); }
     finally { finish(); }
   }
-  const commandPreview = command && <div ref={commandRef} className="flex flex-col gap-3">
-    <pre className="rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all"><code>{command}</code></pre>
-    <CopyButton value={command} label={shared ? "Copy terminal command" : "Copy resume command"}
-      failure="Couldn’t copy. Select the command to copy it manually." />
+  const commandPreview = command && <div ref={commandRef}>
+    <CopyableValue value={command} label={shared ? "Copy terminal command" : "Copy resume command"} />
   </div>;
-  if (shared) return <section aria-label="Shared session" className="flex flex-col gap-3">
-    <h3 className="text-sm font-semibold">Connected Codex session</h3>
+  if (shared) return <DetailSection label="Shared session" title="Connected Codex session">
     <p className="text-sm text-muted-foreground">Continue this conversation here or in your terminal. Both use the same running session.</p>
     <Button disabled={busy} onClick={prepare}>{preparing ? <Pending>Preparing command</Pending> : "Show terminal command"}</Button>
     {commandPreview}
-  </section>;
-  return <section aria-label="Shell handoff" className="flex flex-col gap-3">
-      <h3 className="flex items-center gap-2 text-sm font-semibold"><Terminal aria-hidden className="size-4" />{returning ? "Continue in Palmagent" : "Resume in your shell"}</h3>
-      <p className="text-sm text-muted-foreground">{returning ? "Saved messages are visible here while your local CLI keeps control. Close that CLI normally to enable follow-up after synchronization." : "Use a shell on the Palmagent host under the same account. The command opens this native session in its working directory."}</p>
-      <div className="flex flex-col gap-3">
-        {returning ? <Alert>{task.sessionControl?.error ?? "You can keep the local CLI open for read-only viewing. To continue here, close it and wait for synchronization to finish."}</Alert> : <>
-          <p className="text-sm text-muted-foreground">Release this session before opening it locally. Palmagent follow-up stays paused until you use the dispatch skill in that CLI and close it. Open only one local writer.</p>
-          <Button disabled={busy || !["idle", "failed"].includes(task.status)} onClick={prepare}>{preparing ? <Pending>Preparing resume command…</Pending> : local ? "Show resume command" : "Release to shell"}</Button>
-          {!["idle", "failed"].includes(task.status) && <p className="text-sm">Stop the active turn and wait for it to finish first.</p>}
-          {commandPreview}
-        </>}
-      </div>
-  </section>;
+  </DetailSection>;
+  return <DetailSection label="Shell handoff" title={<span className="flex items-center gap-2">
+      <Terminal aria-hidden className="size-4" />{returning ? "Continue in Palmagent" : "Resume in your shell"}
+    </span>}>
+    <p className="text-sm text-muted-foreground">{returning ? "Saved messages are visible here while your local CLI keeps control. Close that CLI normally to enable follow-up after synchronization." : "Use a shell on the Palmagent host under the same account. The command opens this native session in its working directory."}</p>
+    <div className="flex flex-col gap-3">
+      {returning ? <Alert>{task.sessionControl?.error ?? "You can keep the local CLI open for read-only viewing. To continue here, close it and wait for synchronization to finish."}</Alert> : <>
+        <p className="text-sm text-muted-foreground">Release this session before opening it locally. Palmagent follow-up stays paused until you use the dispatch skill in that CLI and close it. Open only one local writer.</p>
+        <Button disabled={busy || !["idle", "failed"].includes(task.status)} onClick={prepare}>{preparing ? <Pending>Preparing resume command…</Pending> : local ? "Show resume command" : "Release to shell"}</Button>
+        {!["idle", "failed"].includes(task.status) && <p className="text-sm">Stop the active turn and wait for it to finish first.</p>}
+        {commandPreview}
+      </>}
+    </div>
+  </DetailSection>;
 }

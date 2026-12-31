@@ -33,6 +33,13 @@ for (const layout of ["mobile"]) {
     await expect(region.locator("header")).toHaveCount(1);
     await assertViewportLocked(page);
     await captureForReview(page, `terminal-recovery-${layout}.png`);
+    await region.getByRole("button", { name: "Terminal actions" }).click();
+    await page.getByRole("menuitem", { name: "Terminal details" }).click();
+    const details = page.getByRole("dialog", { name: "Terminal details" });
+    await expect(details).toContainText("Shell stopped unexpectedly");
+    await expect(details.getByRole("button", { name: "Copy attach command" })).toHaveCount(0);
+    await details.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(details).toBeHidden();
     await recover.focus();
     await page.keyboard.press("Enter");
     await expect(region.getByRole("alert")).toContainText("Temporarily unavailable");
@@ -326,6 +333,7 @@ test("read-only survives reconnect and remains selectable until explicitly enabl
   await page.getByRole("button", { name: "Terminal actions" }).click();
   await page.getByRole("menuitem", { name: "Terminal details" }).click();
   await expect(page.getByRole("dialog")).toContainText("/projects/sample-app");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Copy attach command" })).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Type here" }).click();
   await expect(page.getByRole("button", { name: "Ctrl+C", exact: true })).toBeEnabled();
