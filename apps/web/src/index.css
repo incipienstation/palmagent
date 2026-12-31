@@ -407,19 +407,15 @@
 }
 .composer-toolbar svg.lucide { stroke-width: 1.85; }
 
-@keyframes pinky-shimmer {
-  from { background-position: 100% 0; }
-  40%, to { background-position: 0 0; }
-}
 @media (prefers-reduced-motion: no-preference) {
-  /* In 480ms the highlight travels three dot widths, twice the distance between centers. */
-  .pinky-working-dot {
-    background-image: linear-gradient(105deg, transparent 27%, rgb(255 255 255 / 70%), transparent 73%);
-    background-size: 400% 100%;
-    animation: pinky-shimmer 1.2s linear infinite;
+  @keyframes pinky-working-wave {
+    0%, 68%, 100% { transform: translateY(0); }
+    20% { transform: translateY(-3px); }
+    50% { transform: translateY(1.5px); }
   }
-  .pinky-working-dot:nth-child(2) { animation-delay: 240ms; }
-  .pinky-working-dot:nth-child(3) { animation-delay: 480ms; }
+  .pinky-working-dot { animation: pinky-working-wave 1.4s ease-in-out infinite; }
+  .pinky-working-dot:nth-child(2) { animation-delay: 160ms; }
+  .pinky-working-dot:nth-child(3) { animation-delay: 320ms; }
 }
 
 /* Keep the editor mounted as the controls move below a draft. */
