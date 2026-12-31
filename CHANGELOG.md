@@ -6,6 +6,8 @@ An entry does not mean a version has been published.
 
 ## Unreleased
 
+## 0.2.0-alpha.235
+
 ### Fixed
 
 - Reopening Usage on a large installation reuses totals until a task or result changes the calculation.
