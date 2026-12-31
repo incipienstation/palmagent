@@ -15,7 +15,7 @@ export function useComposerLayout(textarea: RefObject<HTMLTextAreaElement | null
     // Replacing a focused action (Send becoming Stop) can skip blur.
     if (focused && !textarea.current?.closest(".composer")?.contains(document.activeElement)) setFocused(false);
   });
-  return { expanded: hasDraft || focused || !!forceExpanded, setFocused };
+  return { expanded: hasDraft || focused || !!forceExpanded, focused, setFocused };
 }
 
 type FieldProps = ComponentProps<typeof ComposerSurface> & {
