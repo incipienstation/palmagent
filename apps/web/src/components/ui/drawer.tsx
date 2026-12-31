@@ -83,7 +83,7 @@ function DrawerContent({
         className={cn(
           elevation.panel, "responsive-drawer fixed z-(--pds-layer-portal) flex min-h-0 flex-col bg-popover text-sm text-popover-foreground",
           side === "left" ? "inset-y-0 left-0 h-app w-[min(88vw,340px)] border-r border-border" : side === "right" ? "inset-y-0 right-0 h-app w-full border-l border-border pt-[var(--safe-top,0px)] pb-[var(--safe-bottom,0px)] sm:max-w-2xl" : "inset-x-0 bottom-[var(--keyboard-inset,0px)] mx-auto h-auto max-h-[min(90dvh,calc(var(--app-height,100dvh)-16px))] w-full max-w-(--pds-page-standard) rounded-t-(--pds-radius-panel) border border-b-0 border-border pb-[var(--safe-bottom,0px)]",
-          side === "bottom" && size === "panel" && "h-[680px]",
+          side === "bottom" && (size === "panel" ? "h-[680px]" : "max-w-(--pds-page-detail)"),
           className,
         )}
         {...props}
@@ -99,7 +99,7 @@ function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="drawer-header"
-      className={cn("flex shrink-0 flex-col gap-1 px-4 pt-2 pb-1 md:px-6 md:pt-5", className)}
+      className={cn("flex shrink-0 flex-col gap-1 px-4 pt-1 pb-1 md:px-6 md:pt-4", className)}
       {...props}
     />
   );
@@ -114,7 +114,7 @@ function DrawerHeaderRow({ className, ...props }: React.ComponentProps<"div">) {
 // so short sheets fit their content and long sheets keep their actions reachable.
 function DrawerBody({ className, hidden, ...props }: Omit<React.ComponentProps<typeof ScrollArea>, "contentClassName" | "viewportProps">) {
   return <ScrollArea data-slot="drawer-body" hidden={hidden} className={cn("flex-1", hidden && "hidden")}
-    contentClassName={cn("min-w-0 px-4 pt-3 pb-4 md:px-6 md:pt-4 md:pb-5", className)} {...props} />;
+    contentClassName={cn("min-w-0 px-4 pt-2 pb-4 md:px-6 md:pt-3 md:pb-5", className)} {...props} />;
 }
 
 function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {

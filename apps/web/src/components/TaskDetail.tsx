@@ -1,4 +1,6 @@
 import { Description, DescriptionList } from "@/design-system/patterns/DescriptionList";
+import { DetailSection } from "@/design-system/patterns/Detail";
+import { Inline, Stack, Surface, Text } from "@/design-system/primitives/layout";
 import { OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
 import { ConversationBody, ConversationScreen } from "@/design-system/screens/Workspace";
 import { PinkyChatActions } from "./PinkyChatActions";
@@ -244,19 +246,27 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           {taskActions()}
         </AppBar>}
         <SheetContent returnFocus={headerTrigger}>
-          <SheetHeader><SheetTitle>Session details</SheetTitle><SheetDescription className="break-words">{heading}</SheetDescription></SheetHeader>
-          <SheetBody className="flex flex-col gap-4 text-sm [overflow-wrap:anywhere]">
-            {task && <div className="flex flex-wrap items-center gap-2"><AgentTag agent={task.agent} /><StatusBadge status={task.status} interrupted={task.interrupted} sessionControl={task.sessionControl} /><ConnPill conn={conn} /></div>}
-            <DescriptionList>
-              {task?.sessionControl?.accountName && <Description label="Account">{task.sessionControl.accountName}</Description>}
-              {!inPinky && task?.worktreePath && <Description label="Directory">{task.worktreePath}</Description>}
-              {task?.branch && <Description label="Branch">{task.branch}</Description>}
-              {task?.model && <Description label="Model">{task.model}</Description>}
-              {task?.effort && <Description label="Effort">{task.effort}</Description>}
-              {task && <Description label="Permission">{permissionLabel(task.agent, task.permission)}</Description>}
-              {!inPinky && task?.sessionId && <Description label="Session">{task.sessionId}</Description>}
-            </DescriptionList>
-            {!!task?.prs?.length && <section aria-label="Pull requests"><h3 className="text-sm font-semibold">Pull requests</h3><PrList prs={task.prs} /></section>}
+          <SheetHeader><SheetTitle>Session details</SheetTitle></SheetHeader>
+          <SheetBody className="flex flex-col gap-4 wrap-anywhere">
+            <Stack gap="related">
+              <SheetDescription><Text variant="list" weight="medium" tone="default">{heading}</Text></SheetDescription>
+              {task && <Inline wrap gap="row">
+                <StatusBadge status={task.status} interrupted={task.interrupted} sessionControl={task.sessionControl} />
+                <AgentTag agent={task.agent} /><ConnPill conn={conn} />
+              </Inline>}
+            </Stack>
+            {task && <Surface padding="row">
+              <DescriptionList>
+                {task.sessionControl?.accountName && <Description label="Account">{task.sessionControl.accountName}</Description>}
+                {task.model && <Description label="Model">{task.model}</Description>}
+                {task.effort && <Description label="Effort">{task.effort}</Description>}
+                <Description label="Permission">{permissionLabel(task.agent, task.permission)}</Description>
+                {task.branch && <Description label="Branch">{task.branch}</Description>}
+                {!inPinky && task.worktreePath && <Description label="Directory"><code className="text-xs select-text">{task.worktreePath}</code></Description>}
+                {!inPinky && task.sessionId && <Description label="Session"><code className="text-xs select-text">{task.sessionId}</code></Description>}
+              </DescriptionList>
+            </Surface>}
+            {!!task?.prs?.length && <DetailSection label="Pull requests" title="Pull requests"><PrList prs={task.prs} /></DetailSection>}
             {task?.sessionId && !usesTemporaryCodexThread(task) && task.agent !== "antigravity" && <><Separator /><SessionHandoff task={task} /></>}
           </SheetBody>
         </SheetContent>

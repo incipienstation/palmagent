@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { CopyableValue, DetailSection } from "@/design-system/patterns/Detail";
+import { Text } from "@/design-system/primitives/layout";
 import type { Repo } from "@palmagent/shared";
 import { MoreHorizontal, Settings, Terminal, Trash2 } from "lucide-react";
 import { navigate } from "../router";
@@ -30,9 +32,10 @@ export function SpaceDetails({ repo }: { repo: Repo }) {
         <DrawerDescription className="sr-only">Space information and tools.</DrawerDescription>
       </DrawerHeader>
       <DrawerBody className="flex flex-col gap-4">
-        <div><p className="text-sm font-medium">Connected folder</p><p className="mt-1 break-all text-sm text-muted-foreground">{repo.path}</p>
-          {repo.vcs !== "none" && <p className="mt-1 text-sm text-muted-foreground">Includes tasks in all Worktrees.</p>}
-        </div>
+        <DetailSection title="Connected folder">
+          <CopyableValue value={repo.path} label="Copy folder path" />
+          {repo.vcs !== "none" && <Text variant="note" tone="muted">Includes tasks in all worktrees.</Text>}
+        </DetailSection>
         <SettingsCard>
           <SettingsAction icon={Terminal} onClick={() => { setOpen(false); navigate("/terminals/repo/" + encodeURIComponent(repo.id)); }}>Terminals</SettingsAction>
           <Separator />

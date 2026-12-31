@@ -1,10 +1,11 @@
 import { Feedback } from "@/design-system/patterns/Feedback";
+import { RefreshCw } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { type RefObject } from "react";
 import type { ExecutionRecord } from "@palmagent/shared";
 import { useUpdateState } from "../update-state";
 import { useExecutionRecords, useExecutionRecordContent } from "../hooks/useExecutionRecords";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "./ui/sheet";
 import { Activity as ActivityRow } from "@/design-system/product/Activity";
 import { Trace } from "./ui/trace";
@@ -14,8 +15,7 @@ export function ExecutionRecords({ taskId, open, onOpenChange, trigger }: {
 }) {
   return <Sheet open={open} onOpenChange={onOpenChange} direction="right">
     <SheetContent side="right" returnFocus={trigger}>
-      <SheetHeader><SheetTitle>Execution records</SheetTitle><SheetDescription>Recorded events, newest first.</SheetDescription></SheetHeader>
-      <SheetBody>{open && <Records taskId={taskId} />}</SheetBody>
+      <Records taskId={taskId} />
     </SheetContent>
   </Sheet>;
 }
@@ -24,19 +24,28 @@ function Records({ taskId }: { taskId: string }) {
   const [expanded, setExpanded] = useUpdateState(`execution-records:${taskId}:open`, () => new Set<number>());
   const query = useExecutionRecords(taskId);
   const records = new Map(query.data?.pages.flatMap(page => page.records).map(record => [record.key, record]));
-  return <div className="flex min-w-0 flex-col gap-3">
-    <Button variant="outline" size="sm" className="self-start" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh records</Button>
-    {query.isPending && <Feedback state="pending">Loading execution records…</Feedback>}
-    {query.isError && <Feedback state="error" retry={{ busy: query.isFetching, onRetry: () => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch()) }}>Couldn’t load execution records.</Feedback>}
-    {!query.isPending && !query.isError && !records.size && <p>No execution records yet.</p>}
-    <Trace>{[...records.values()].sort((a, b) => b.key - a.key).map(record => <ActivityRow key={record.key} kind="record"
-      title={`#${record.key} · ${record.kind}`} label={`Record ${record.key}: ${record.kind}`} open={expanded.has(record.key)} onOpenChange={next => {
-      setExpanded(previous => { const keys = new Set(previous); if (next) keys.add(record.key); else keys.delete(record.key); return keys; });
-    }}>
-      <RecordBody taskId={taskId} record={record} />
-    </ActivityRow>)}</Trace>
-    {query.hasNextPage && <Button variant="outline" disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>{query.isFetchingNextPage && <Spinner />}Load earlier records</Button>}
-  </div>;
+  return <>
+    <SheetHeader>
+      <SheetTitle actions={<IconButton aria-label="Refresh records" title="Refresh records"
+        pending={query.isFetching && !query.isFetchingNextPage} disabled={query.isFetching} onClick={() => void query.refetch()}>
+        <RefreshCw />
+      </IconButton>}>Execution records</SheetTitle>
+      <SheetDescription>Recorded events, newest first.</SheetDescription>
+    </SheetHeader>
+    <SheetBody className="flex flex-col gap-3">
+      {query.isPending && <Feedback state="pending">Loading execution records…</Feedback>}
+      {query.isError && <Feedback state="error" retry={{ busy: query.isFetching, onRetry: () => void (query.isFetchNextPageError ? query.fetchNextPage({ cancelRefetch: false }) : query.refetch()) }}>Couldn’t load execution records.</Feedback>}
+      {!query.isPending && !query.isError && !records.size && <Feedback state="notice">No execution records yet.</Feedback>}
+      <Trace className="gap-0 divide-y">{[...records.values()].sort((a, b) => b.key - a.key).map(record => <ActivityRow key={record.key}
+        kind="record" timestamp={record.ts} status={record.kind === "error" ? "error" : undefined}
+        title={`#${record.key} · ${record.kind}`} label={`Record ${record.key}: ${record.kind}`} open={expanded.has(record.key)} onOpenChange={next => {
+        setExpanded(previous => { const keys = new Set(previous); if (next) keys.add(record.key); else keys.delete(record.key); return keys; });
+      }}>
+        <RecordBody taskId={taskId} record={record} />
+      </ActivityRow>)}</Trace>
+      {query.hasNextPage && <Button variant="outline" disabled={query.isFetching} onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>{query.isFetchingNextPage && <Spinner />}Load earlier records</Button>}
+    </SheetBody>
+  </>;
 }
 
 function RecordBody({ taskId, record }: { taskId: string; record: ExecutionRecord }) {

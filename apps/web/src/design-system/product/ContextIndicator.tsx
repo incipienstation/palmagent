@@ -8,6 +8,8 @@ import { Progress } from "@/components/ui/progress";
 import { Pending } from "@/components/ui/spinner";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { DetailSection } from "../patterns/Detail";
+import { Inline, Stack, Text } from "../primitives/layout";
 import { UsageLayout } from "./ComposerField";
 
 function ContextGauge({ remaining, className }: { remaining: number; className: string }) {
@@ -100,32 +102,29 @@ export function ContextIndicator({ task, report: received, failed, now, compacti
       <SheetHeader>
         <SheetTitle>Session usage</SheetTitle>
       </SheetHeader>
-      <SheetBody className="flex flex-col gap-4">
-        <section aria-label="Session context" className="flex flex-col gap-3 text-sm">
-          <div className="flex flex-col gap-2">
-            <h3 className={cn("font-semibold tabular-nums", contextLow && "text-destructive")}>
-              {remaining === null ? "Session context" : `${contextValue} context remaining`}
-            </h3>
-            {remaining !== null ? <Progress aria-hidden value={remaining} className={cn("h-1.5 dark:bg-foreground/15", contextLow && "[--pds-feedback-progress:var(--destructive)]")} />
-              : <p>{compactionLabel ? <Pending>{compactionLabel}</Pending> : usage?.stale ? "Waiting for an updated context reading." : usage ? "Context capacity unknown." : "Context not reported yet."}</p>}
-            {usage && <>
-              <p className="tabular-nums">{usage.stale || compactionLabel ? "Last reading: " : ""}{usage.usedTokens.toLocaleString()} / {usage.windowTokens?.toLocaleString() ?? "unknown"} tokens used</p>
-              <p className="text-xs text-muted-foreground">Updated {new Date(usage.updatedAt).toLocaleTimeString()}</p>
-            </>}
-          </div>
-          <Button variant="outline" disabled={!!compactReason} onClick={() => { compactAfterClose.current = true; setOpen(false); }}><Minimize2 data-icon="inline-start" />Compact context</Button>
-          {compactReason && <p className="text-muted-foreground">{compactReason}</p>}
-        </section>
+      <SheetBody className="flex flex-col gap-4 dark:[--pds-feedback-track:var(--input)]">
+        <DetailSection label="Session context" title="Session context">
+          <Stack gap="related">
+            {remaining !== null ? <>
+              <Text variant="reading" weight="medium" tabular tone={contextLow ? "danger" : "default"}>{contextValue} context remaining</Text>
+              <Progress aria-hidden value={remaining} low={contextLow} className="h-1.5" />
+            </> : <Text tone="muted">{compactionLabel ? <Pending>{compactionLabel}</Pending> : usage?.stale ? "Waiting for an updated context reading." : usage ? "Context capacity unknown." : "Context not reported yet."}</Text>}
+            {usage && <Inline wrap gap="related" justify="between">
+              <Text variant="note" tone="muted" tabular>{usage.stale || compactionLabel ? "Last reading: " : ""}{usage.usedTokens.toLocaleString()} / {usage.windowTokens?.toLocaleString() ?? "unknown"} tokens used</Text>
+              <Text variant="note" tone="muted">Updated {new Date(usage.updatedAt).toLocaleTimeString()}</Text>
+            </Inline>}
+          </Stack>
+          <Button variant="outline" shape="pill" className="mt-1 self-start" disabled={!!compactReason} onClick={() => { compactAfterClose.current = true; setOpen(false); }}><Minimize2 data-icon="inline-start" />Compact context</Button>
+          {compactReason && <Text variant="note" tone="muted">{compactReason}</Text>}
+        </DetailSection>
         <Separator />
-        <section aria-label="Account limits" className="flex flex-col gap-3">
-          <h3 className="wrap-anywhere text-sm font-semibold">{accountTitle}
-            {task.sessionControl?.accountName && <span className="font-normal text-muted-foreground"> · {task.sessionControl.accountName}</span>}
-          </h3>
+        <DetailSection label="Account limits" title={accountTitle}
+          action={task.sessionControl?.accountName && <Text variant="detail" tone="muted">{task.sessionControl.accountName}</Text>}>
           {report?.state === "ready" ? <>
-            <p className="text-xs text-muted-foreground">Shared across sessions · Checked {new Date(report.checkedAt).toLocaleTimeString()}</p>
             <AccountLimitDetails report={report} now={now} />
+            <Text variant="note" tone="muted">Shared across sessions · Checked {new Date(report.checkedAt).toLocaleTimeString()}</Text>
           </> : <p className="text-sm text-muted-foreground">{accountLabel}</p>}
-        </section>
+        </DetailSection>
       </SheetBody>
     </SheetContent>
   </Sheet>;
