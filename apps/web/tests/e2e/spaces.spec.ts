@@ -335,8 +335,7 @@ test("desktop search stays above the list and resizing preserves the same query 
   await sidebar.getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(page).toHaveURL(/#\/new\/space\/main$/);
   await sidebar.getByRole("button", { name: "Collapse navigation" }).click();
-  await page.getByRole("button", { name: "All tasks", exact: true }).click();
-  await page.getByRole("button", { name: "Open Spaces", exact: true }).click();
+  await sidebar.getByRole("button", { name: "Spaces", exact: true }).click();
   await expect(all).toBeVisible();
   await expect(page.getByTestId("inbox-content")).toHaveCount(0);
 });

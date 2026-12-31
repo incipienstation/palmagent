@@ -9,7 +9,11 @@ import type { moveTaskPin } from "../task-mutations";
 import { DropdownMenuItem } from "./ui/dropdown-menu";
 
 type Destination = { id: string; placement: "before" | "after" };
-export function PinnedNavigation({ actions, movePin, busy = false, tasks, allPins, repos, drawer, details, activeId, onNavigate }: PinnedGroupProps & {
+export function PinnedNavigation(props: Parameters<typeof PinnedRows>[0]) {
+  return props.tasks.length ? <NavigationSection title="Pinned"><PinnedRows {...props} /></NavigationSection> : null;
+}
+
+export function PinnedRows({ actions, movePin, busy = false, tasks, allPins, repos, drawer, details, activeId, onNavigate }: PinnedGroupProps & {
   movePin: typeof moveTaskPin; busy?: boolean;
 }) {
   const dragging = useRef<string | null>(null);
@@ -24,8 +28,7 @@ export function PinnedNavigation({ actions, movePin, busy = false, tasks, allPin
     const bounds = event.currentTarget.getBoundingClientRect();
     return { id, placement: event.clientY < bounds.top + bounds.height / 2 ? "before" : "after" };
   };
-  if (!tasks.length) return null;
-  return <NavigationSection title="Pinned">
+  return <>
     <div role="status" className="sr-only">{announcement}</div>
     {tasks.map((task, index) => <div key={task.taskId} data-pinned-task={task.taskId}
       className={cn("relative flex min-w-0 items-center rounded-xl",
@@ -67,5 +70,5 @@ export function PinnedNavigation({ actions, movePin, busy = false, tasks, allPin
         onDragEnd={clearDrag}
         onClick={event => onNavigate(task.taskId, event.detail === 0)} />
     </div>)}
-  </NavigationSection>;
+  </>;
 }
