@@ -194,6 +194,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const description = deliveryMode === "queue"
     ? (ko ? "대기 중인 이 메시지에 적용됩니다." : "Applies to this queued message.")
     : (ko ? "작업이 끝난 뒤 보낼 다음 메시지에 적용됩니다." : "Applies to your next message while idle.");
+  const focusSessions = inPinky ? undefined : navigation?.focusSessions;
   const hasComposer = creating || !localOwner && status !== "archived" && status !== "cancelled";
   // Drafts and attachments live in useTaskComposer. Keep an editable queue or edit session available.
   const questionOwnsDock = answering && !inPinky && !composeMode && !edit && !compaction.running;
@@ -349,7 +350,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           reply={activeReply && <PinkyReplyPreview target={activeReply} busy={busy} onClose={() => selectReply(null)}>
             {task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={activeReply} iconOnly />}
           </PinkyReplyPreview>}>
-          {hasComposer && !questionOwnsDock && (creating ? <Composer {...newChat.composer} compact={!!inPinky} /> : <Composer
+          {hasComposer && !questionOwnsDock && (creating ? <Composer {...newChat.composer} compact={!!inPinky} onNavigateLeft={focusSessions} /> : <Composer onNavigateLeft={focusSessions}
             compact={!!inPinky} usage={statusline} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label={ko ? "메시지" : "Message"} value={edit ? editText : compose}
             onChange={edit ? setEditText : sendError ? value => { dismissSendError(); setCompose(value); } : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}

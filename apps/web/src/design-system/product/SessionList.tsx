@@ -65,9 +65,9 @@ export function SessionRows({ PinnedGroup, actions, attention, pinned, recent, a
 
 // The host owns routing, draft focus and query persistence. Search and keyboard
 // navigation have one scope, with the actual rows in a separate scrollport.
-export function SessionList({ input, onNavigate, onCancel, query, onChange, limit = Infinity,
+export function SessionList({ listRef, input, onNavigate, onCancel, query, onChange, limit = Infinity,
   onMore, onSearchAll, shortcut, drawer, destinations, ...sessions }: Sessions & {
-  input: RefObject<HTMLInputElement | null>; query: string; onChange(value: string): void;
+  listRef?: RefObject<HTMLDivElement | null>; input: RefObject<HTMLInputElement | null>; query: string; onChange(value: string): void;
   onNavigate(id: string, keyboard: boolean): void; onCancel?(): void; drawer?: boolean; destinations?: ReactNode;
   limit?: number; onMore?(): void; onSearchAll?(query: string): void; shortcut?: boolean;
 }) {
@@ -83,7 +83,7 @@ export function SessionList({ input, onNavigate, onCancel, query, onChange, limi
     {!needle && destinations && <>{destinations}<div className="mx-5 border-t border-border" /></>}
     {rows}
   </NavigationList>;
-  return <DetailList grouped scrollKey={loading ? undefined : "sessions:" + needle}
+  return <DetailList ref={listRef} openOnRight={shortcut} grouped scrollKey={loading ? undefined : "sessions:" + needle}
     activeId={loading || needle ? undefined : activeId} header={header} onCancel={() => { onChange(""); onCancel?.(); }}>
     {rows}
   </DetailList>;

@@ -22,9 +22,10 @@ import { InputGroupAddon } from "./ui/input-group";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
 import type { AgentSettingsProps } from "./AgentSettings";
 
-export function Composer({ id, compact, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
+export function Composer({ id, onNavigateLeft, compact, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
   attachments, settings, description, defaultModelLabel, controls, header, usage, settingsReadOnly, target, skills, onSkillsChange, commandActive, voiceScope = id }: {
   id: string;
+  onNavigateLeft?: () => boolean;
   compact?: boolean;
   value: string;
   onChange: (value: string) => void;
@@ -88,7 +89,14 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
       "aria-autocomplete": skillContext ? "list" : undefined, "aria-controls": picker.open && picker.matches.length && !picker.loading ? picker.id : undefined,
       "aria-haspopup": skillContext ? "listbox" : undefined,
       "aria-activedescendant": picker.open && picker.matches.length && !picker.loading ? `${picker.id}-${picker.selected}` : undefined,
-      onKeyDown: event => { if (!event.defaultPrevented) picker.keyDown(event); },
+      onKeyDown: event => {
+        if (event.defaultPrevented) return;
+        if (picker.open) return picker.keyDown(event);
+        if (!onNavigateLeft || event.key !== "ArrowLeft" || event.repeat
+          || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const { selectionStart, selectionEnd } = event.currentTarget;
+        if (selectionStart === 0 && selectionEnd === 0 && onNavigateLeft()) event.preventDefault();
+      },
     }}
     leading={<>
       <AttachmentMenu language={compact ? language : undefined} open={menuOpen} onOpenChange={setMenuOpen} disabled={disabled || busy || attachments.preparing}
