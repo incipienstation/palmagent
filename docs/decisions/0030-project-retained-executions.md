@@ -70,6 +70,6 @@ evidence for the [remaining adapters](../RUST-MIGRATION.md#installed-node-runtim
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1221](https://github.com/incipienstation/palmagent/pull/1221)
 - Tests: [Recovery and rollback](../../apps/task-watch/internal/owner/recovery_test.go), [Busy writer](../../apps/task-watch/internal/execution/follow_test.go), [Retained journal](../../apps/server/tests/integration/native-task-owner.test.ts), [HTTP and streams](../../apps/server/tests/integration/http.test.ts), [Routine settlement](../../apps/task-watch/internal/schedule/service_test.go)
 - Discussion and other evidence: [Execution journal](../RUST-MIGRATION.md#execution-journal), [Browser measurements](../performance/backend-stream.md#direct-journal-projection)
