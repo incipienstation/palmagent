@@ -149,8 +149,8 @@ export function usePreviewDraft(key = 0, sample = false) {
   return { draft: draft.text, file: draft.file, change: (text: string) => patch({ text }), setFile: (file: boolean) => patch({ file }) };
 }
 
-export function PreviewComposer({ mode, draft, change, file, setFile, send, action = "Send", changeDelivery, stop, agent = mode === "Task" || mode === "New task" ? "codex" : undefined, blocked, cancelEdit, inputRef }: {
-  file?: boolean; setFile?(value: boolean): void; inputRef?: RefObject<HTMLTextAreaElement | null>;
+export function PreviewComposer({ mode, usage, draft, change, file, setFile, send, action = "Send", changeDelivery, stop, agent = mode === "Task" || mode === "New task" ? "codex" : undefined, blocked, cancelEdit, inputRef }: {
+  usage?: ReactNode; file?: boolean; setFile?(value: boolean): void; inputRef?: RefObject<HTMLTextAreaElement | null>;
   cancelEdit?(): void; changeDelivery?(value: Delivery): void;
   mode: Mode; agent?: AgentKind; draft: string; change(value: string): void; send(text: string): void; action?: Action; stop?(): void; blocked?: boolean;
 }) {
@@ -179,7 +179,7 @@ export function PreviewComposer({ mode, draft, change, file, setFile, send, acti
   };
   const placeholder = { Task: "Message Palmagent…", "New task": "Work with Palmagent", Pinky: "Message Pinky…", "Side chat": "Ask a side question…" };
   return <SendShortcutProvider>
-    <ComposerField layout={layout} pending={busy} aria-label="Message composer"
+    <ComposerField layout={layout} usage={usage} pending={busy} aria-label="Message composer"
       input={{ textarea, value: draft, "aria-label": "Message", placeholder: action === "Send reply" ? "Write a reply…" : placeholder[mode],
         onChange: e => change(e.target.value), cannotSend: disabled, disabled: locked, onSend: submit, submitOnEnter: !editor }}
       leading={mode !== "Side chat" && <>
@@ -235,12 +235,12 @@ export function ComposerExample() {
     controls={<><Choice label="Conversation" options={modes} value={mode}
       change={next => { setResult(""); update({ mode: next, action: "Send" }); }} />
       <Choice label="Action" options={options} value={action} change={value => { setAction(value); setResult(""); }} /></>}
-    code={'<ComposerField\n  layout={layout}\n  input={editor}\n  leading={attachments}\n  actions={send}\n/>'}
-    properties={{ layout: "Use useComposerLayout for focus and expansion.", input: "Pass a persistent textarea ref and a controlled draft.", leading: "Optional attachment controls.", actions: "Send, queue, stop or save an edit." }}>
+    code={'<ComposerField\n  layout={layout}\n  input={editor}\n  usage={usage}\n  leading={attachments}\n  actions={send}\n/>'}
+    properties={{ layout: "Use useComposerLayout for focus and expansion.", input: "Pass a persistent textarea ref and a controlled draft.", usage: "Show session usage above the draft. On short screens the meter fits in the toolbar unless it needs attention.", leading: "Optional attachment controls.", actions: "Send, queue, stop or save an edit." }}>
     <div className={side ? "mx-auto w-full max-w-(--pds-page-companion)" : undefined}>
       <Page width={mode === "Pinky" ? "room" : "standard"}>
         <Dock floating={false} side={side} feedback={result && <output className="text-sm wrap-anywhere">{result}</output>}>
-          <PreviewComposer key={mode} mode={mode} action={action} changeDelivery={setAction} {...draft}
+          <PreviewComposer key={mode} mode={mode} usage={mode === "Task" && <ContextExample />} action={action} changeDelivery={setAction} {...draft}
             send={text => setResult((action === "Queue" ? "Queued " : "Sent ") + text)}
             stop={() => { setAction("Send"); setResult("Stopped"); }} />
         </Dock>
@@ -419,8 +419,8 @@ export function DockExample() {
         change={on => reset(on ? [...messages, ...sampleQueue.filter(row => row.id !== messages[0].id)] : messages.slice(0, 1))} />}
       <Flag label="Pinky reply" value={replying} change={on => { reply(on); if (on) ask(false); }} />
     </>}
-    code={'<ConversationDock floating={!question} feedback={notice} transfer={transfer}\n  interaction={question} queue={queue} context={!question && usage} reply={reply}>\n  {(!question || editing) && composer}\n</ConversationDock>'}
-    properties={{ floating: "Measure the bottom inset for a live conversation.", feedback: "Surface failures.", transfer: "Show one cancellable upload or retry. Keep its temporary message out of the queue until the transfer settles.", interaction: "Keep a blocking question above the queue.", context: "Show the destination or session usage. On short screens the usage control fits into the editor toolbar.", reply: "Temporarily replace the queue with the reply target." }}>
+    code={'<ConversationDock floating={!question} feedback={notice} transfer={transfer}\n  interaction={question} queue={queue} reply={reply}>\n  {(!question || editing) && <Composer usage={usage} {...props} />}\n</ConversationDock>'}
+    properties={{ floating: "Measure the bottom inset for a live conversation.", feedback: "Surface failures.", transfer: "Show one cancellable upload or retry. Keep its temporary message out of the queue until the transfer settles.", interaction: "Keep a blocking question above the queue.", context: "Show the new task destination or session usage for a read-only task.", reply: "Temporarily replace the queue with the reply target." }}>
     <div className="-mx-3 flex min-w-0 flex-col">
       <div className="px-3 pb-[calc(1rem+var(--dock-bottom,0px))]">
         <Message author="assistant">Which screens should we review?</Message>
@@ -435,10 +435,9 @@ export function DockExample() {
           questions={[{ question: "Choose a screen", options: [{ label: "Tasks" }, { label: "Spaces" }] }]}
           onSubmit={(answers, skip) => { ask(false); setResult(skip ? "Skipped" : [...answers[0].selected, answers[0].notes].filter(Boolean).join(", ")); }} />}
         queue={queue}
-        context={!question && !replying && <ContextExample />}
         reply={replying && <PinkyReplyPreview target={{ key: 1, role: "assistant", text: "Which screens should we review?" }}
           busy={!!transfer} onClose={() => reply(false)} />}>
-        {(!question || edit) && <PreviewComposer mode={replying ? "Pinky" : "Task"} {...draft} blocked={!!transfer}
+        {(!question || edit) && <PreviewComposer mode={replying ? "Pinky" : "Task"} usage={!question && !replying && <ContextExample />} {...draft} blocked={!!transfer}
           change={text => { if (!replying && phase === "Failed") setPhase("None"); draft.change(text); }}
           send={text => { setResult(text); reply(false); }} {...edit} />}
       </Dock>

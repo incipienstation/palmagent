@@ -345,12 +345,12 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             onSend={m => void queueAction(m, "send")}
             onDelete={m => void queueAction(m, "delete")}
             onResume={() => void resume()} />}
-          context={creating ? (!inPinky || !newChat.pinkySettings) && newChat.workspace : !questionOwnsDock && statusline}
+          context={creating ? (!inPinky || !newChat.pinkySettings) && newChat.workspace : !hasComposer && !questionOwnsDock && statusline}
           reply={activeReply && <PinkyReplyPreview target={activeReply} busy={busy} onClose={() => selectReply(null)}>
             {task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={activeReply} iconOnly />}
           </PinkyReplyPreview>}>
           {hasComposer && !questionOwnsDock && (creating ? <Composer {...newChat.composer} compact={!!inPinky} /> : <Composer
-            compact={!!inPinky} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
+            compact={!!inPinky} usage={statusline} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label={ko ? "메시지" : "Message"} value={edit ? editText : compose}
             onChange={edit ? setEditText : sendError ? value => { dismissSendError(); setCompose(value); } : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}
             placeholder={reply && !edit ? (ko ? "답장 쓰기…" : "Write a reply…") : inPinky && !edit ? (ko ? "Pinky에게 메시지 보내기…" : "Message Pinky…") : placeholder}

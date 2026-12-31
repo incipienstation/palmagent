@@ -202,11 +202,23 @@ test("composer controls stay reachable with a keyboard and long drafts", async (
   await page.getByLabel("Attach photos", { exact: true }).setInputFiles({ name: "note.png", mimeType: "image/png", buffer: png });
   await expect(page.getByAltText("attachment 1")).toBeVisible();
   await prompt.focus();
-  await page.evaluate(() => { document.documentElement.style.fontSize = "20px"; });
+  await prompt.evaluate(el => {
+    document.documentElement.style.fontSize = "20px";
+    el.style.letterSpacing = "0.35em";
+  });
   const draft = "긴 메시지를 입력할 때 마지막 줄과 전송 버튼을 확인합니다.\n".repeat(12).trimEnd();
   await prompt.fill(draft);
   await prompt.press("Control+End");
   const bottomGap = () => prompt.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight);
+  await expect.poll(bottomGap).toBeLessThanOrEqual(1);
+  // Reproduce a late font swap that shortens the draft inside the capped field.
+  const initialHeight = await prompt.evaluate(async el => {
+    await document.fonts.ready;
+    const height = el.scrollHeight;
+    el.style.removeProperty("letter-spacing");
+    return height;
+  });
+  await expect.poll(() => prompt.evaluate(el => el.scrollHeight)).toBeLessThan(initialHeight);
   await expect.poll(bottomGap).toBeLessThanOrEqual(1);
   const viewport = (height: number) => page.evaluate(height => {
     Object.defineProperty(window.visualViewport, "height", { configurable: true, value: height });

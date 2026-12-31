@@ -394,9 +394,9 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
           finish();
           submit(skip ? "Skipped" : [...answers[0].selected, answers[0].notes].filter(Boolean).join(" "));
         }} />}
-      queue={showQueue && queue}
-      context={!asking && !side && <ContextExample reading={dock === "Low limit" ? "Low" : "Ready"} />}>
+      queue={showQueue && queue}>
       {(!asking || editing) && <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"}
+        usage={!asking && !side && <ContextExample reading={dock === "Low limit" ? "Low" : "Ready"} />}
         {...draft} action={delivery} changeDelivery={side ? undefined : setDelivery}
         send={text => {
           if (delivery === "Send") return submit(text);

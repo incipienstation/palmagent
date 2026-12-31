@@ -75,7 +75,8 @@ export function ContextExample({ reading = "Ready" }: { reading?: Reading }) {
   const [compact, setCompact] = useState(false);
   const report: AccountLimits | null = reading === "Checking" || reading === "Unavailable" ? null : {
     agent: "codex", state: "ready", checkedAt: now - (reading === "Outdated" ? 420000 : 0),
-    buckets: [{ id: "codex", name: "Codex", primary: { windowMinutes: 10080, usedPercent: reading === "Low" ? 98 : 43, resetsAt: now + 7200000 } }],
+    buckets: [{ id: "codex", name: "Codex", primary: { windowMinutes: 300, usedPercent: 22, resetsAt: now + 3600000 },
+      secondary: { windowMinutes: 10080, usedPercent: reading === "Low" ? 98 : 43, resetsAt: now + 7200000 } }],
   };
   return <ContextIndicator task={{ agent: "codex", contextUsage: { usedTokens: compact ? 9000 : 18000, windowTokens: 100000, updatedAt: now } }}
     report={report} now={now} failed={reading === "Unavailable"} triggerRef={trigger}
