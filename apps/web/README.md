@@ -396,7 +396,9 @@ the scale so every role using that step benefits.
 
 Open [Applied colors](https://pds.palmagent.dev/?path=/story/pds-colors--components)
 to try the controls in both themes or [Contrast](https://pds.palmagent.dev/?path=/story/pds-colors--contrast)
-to inspect the resolved pairs. The public catalog uses the stories in this repository.
+to compare the same role in both themes. Search by role or paste its CSS variable.
+Filter below-target results or expand the full list. The summary counts every check,
+including those outside the current filter.
 Keep examples self-contained and use sample data.
 
 The [Pages workflow](https://github.com/incipienstation/palmagent-pds/actions/workflows/pages.yml)
@@ -413,65 +415,52 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.19 catalog
+## PDS 0.21 catalog
 
-Browse [Storybook](https://pds.palmagent.dev/) by the scope of the design decision.
+[Overview](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
+opens first. Search by component name, or follow a guide to compare neighboring choices.
 
-- **Foundations** covers color roles, scales and interaction states. Search
-  [Semantic](https://pds.palmagent.dev/?path=/story/pds-colors--semantic) for a foreground or fill.
-- **Primitives** documents layout and content building blocks such as
-  [Item](https://pds.palmagent.dev/?path=/story/pds-primitives--item).
-- **Components** shows individual controls. Try variants, review props and
-  inspect the usage example on the [Button](https://pds.palmagent.dev/?path=/story/pds-components--button) page.
-- **Patterns** shows how pages preserve context. Try [page layout](https://pds.palmagent.dev/?path=/story/pds-patterns--page-layout),
-  [back navigation](https://pds.palmagent.dev/?path=/story/pds-patterns--back-button),
-  [list and detail](https://pds.palmagent.dev/?path=/story/pds-patterns--list-detail),
-  [edit forms](https://pds.palmagent.dev/?path=/story/pds-patterns--edit-form),
-  [view states](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state),
-  [search results](https://pds.palmagent.dev/?path=/story/pds-patterns--search-results),
-  [floating controls](https://pds.palmagent.dev/?path=/story/pds-patterns--floating-controls),
-  [overlays](https://pds.palmagent.dev/?path=/story/pds-patterns--overlay),
-  [content viewer](https://pds.palmagent.dev/?path=/story/pds-patterns--content-viewer),
-  [action menu](https://pds.palmagent.dev/?path=/story/pds-patterns--action-menu),
-  [description list](https://pds.palmagent.dev/?path=/story/pds-patterns--description-list),
-  [disclosure](https://pds.palmagent.dev/?path=/story/pds-patterns--disclosure) and
-  [feedback](https://pds.palmagent.dev/?path=/story/pds-patterns--feedback).
-  Keep inline previews in the reading flow. Put interactive zoom, playback and document scrolling
-  in the opened viewer. Use a shared [header](https://pds.palmagent.dev/?path=/story/pds-patterns--viewer-header)
-  and [controls](https://pds.palmagent.dev/?path=/story/pds-patterns--viewer-controls).
-  Keep [copy](https://pds.palmagent.dev/?path=/story/pds-patterns--copy-button)
-  and [download](https://pds.palmagent.dev/?path=/story/pds-patterns--download-button)
-  feedback close to the action. When a menu opens an editor or confirmation, keep the overlay
-  alongside the menu and return focus to the persistent trigger on dismissal.
-- **Product** uses local sample data. Try a [task row](https://pds.palmagent.dev/?path=/story/pds-product--task-row),
-  [session entry](https://pds.palmagent.dev/?path=/story/pds-product--session-entry),
-  [composer](https://pds.palmagent.dev/?path=/story/pds-product--composer),
-  [message](https://pds.palmagent.dev/?path=/story/pds-product--message) or
-  [conversation dock](https://pds.palmagent.dev/?path=/story/pds-product--conversation-dock).
-  Follow [activity](https://pds.palmagent.dev/?path=/story/pds-product--activity),
-  inspect [usage](https://pds.palmagent.dev/?path=/story/pds-product--context-indicator),
-  switch photos in an [attachment](https://pds.palmagent.dev/?path=/story/pds-product--attachment)
-  and edit the [message queue](https://pds.palmagent.dev/?path=/story/pds-product--message-queue).
-  Compare [questions](https://pds.palmagent.dev/?path=/story/pds-product--question)
-  and [decisions](https://pds.palmagent.dev/?path=/story/pds-product--decision)
-  with the inline [Pinky example](https://pds.palmagent.dev/?path=/story/pds-product--pinky).
-  Try a [Space row](https://pds.palmagent.dev/?path=/story/pds-product--space-row)
-  or inspect [routine history](https://pds.palmagent.dev/?path=/story/pds-product--routine-row).
+| Section | What to look for |
+| --- | --- |
+| Foundations | Color roles, typography, layout scales and interaction. Start with [Semantic](https://pds.palmagent.dev/?path=/story/pds-colors--semantic) to find a foreground or fill. |
+| Components | Content, layout and individual controls. [Item](https://pds.palmagent.dev/?path=/story/pds-primitives--item) lays out a row. [IconButton](https://pds.palmagent.dev/?path=/story/pds-components--icon-button) requires an accessible name. |
+| Patterns | [Lists and navigation](https://pds.palmagent.dev/?path=/story/pds-patterns--list-detail), [search and selection](https://pds.palmagent.dev/?path=/story/pds-patterns--search-picker), [loading and recovery](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state), [editing and saving](https://pds.palmagent.dev/?path=/story/pds-patterns--edit-form) and [overlays and viewers](https://pds.palmagent.dev/?path=/story/pds-patterns--content-viewer). |
+| Product | Task, Space and conversation components plus responsive screens. Compare [Composer](https://pds.palmagent.dev/?path=/story/pds-product--composer) with a full [conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation). |
 
-- **Screens** composes these pieces into the same responsive layouts used by the app.
-  Try the [new task editor](https://pds.palmagent.dev/?path=/story/pds-screens--new-task),
-  the [workspace](https://pds.palmagent.dev/?path=/story/pds-screens--workspace),
-  filter a [collection](https://pds.palmagent.dev/?path=/story/pds-screens--collection),
-  edit a [detail form](https://pds.palmagent.dev/?path=/story/pds-screens--detail)
-  or jump to a reply in a [conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation).
-  Attach a sample file and switch the conversation dock to **Question and queue**.
-  Return to **Queue** to check that the original text and file are still there.
-  In [Pinky](https://pds.palmagent.dev/?path=/story/pds-screens--pinky), answer one
-  worker while drafting a separate message. Enable **Search error**, search for
-  “report” from the Pinky menu, retry and cancel a reply to recover the draft.
+Use [Select](https://pds.palmagent.dev/?path=/story/pds-components--select) for short choices,
+[Picker](https://pds.palmagent.dev/?path=/story/pds-patterns--picker) for detailed options
+and [SearchPicker](https://pds.palmagent.dev/?path=/story/pds-patterns--search-picker) for long lists.
+[SearchField](https://pds.palmagent.dev/?path=/story/pds-components--search-field) owns the input.
+[FloatingSearch](https://pds.palmagent.dev/?path=/story/pds-patterns--floating-controls) positions it above scrolling content.
+The [list example](https://pds.palmagent.dev/?path=/story/pds-components--list-item) combines a native list item with Button and Item.
+[Drawer](https://pds.palmagent.dev/?path=/story/pds-components--drawer) also exports the Sheet alias.
+Tabs and Progress are catalog examples. Review the product interaction before adopting them.
 
-Register new pages in [the catalog](.storybook/catalog.ts) in sidebar order.
-The static build fails if a registered page is missing.
+Use [ViewState](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state) for reads and
+[ActionFeedback](https://pds.palmagent.dev/?path=/story/pds-patterns--action-feedback) for a submit or retry.
+[Feedback](https://pds.palmagent.dev/?path=/story/pds-patterns--feedback) covers brief notices.
+Keep a failed refresh beside the saved results and a failed save beside the draft.
+
+### Review an interaction
+
+The theme follows navigation. Share the address of a [pending button](https://pds.palmagent.dev/?path=/story/pds-components--button&args=pending:!true),
+a [failed refresh](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state&args=state:Refresh+failed)
+or a [long draft above the keyboard](https://pds.palmagent.dev/?path=/story/pds-screens--conversation&args=sample:!true;keyboard:!true).
+Only predefined settings belong in story arguments. Keep typed text, attachments and accounts local.
+
+- On phones, open **Preview controls** to change the screen state. The keyboard toggle
+  reduces the available height. Verify input methods on a device before changing focus behavior.
+- Use **View in context** in Composer to check wrapping in a task, a new task,
+  [side chat](https://pds.palmagent.dev/?path=/story/pds-screens--conversation&args=side:!true)
+  or [Pinky](https://pds.palmagent.dev/?path=/story/pds-screens--pinky). Only an existing
+  task offers a delivery menu. Hold the send button or press Arrow Down to choose Queue.
+- Attach a sample file, switch the dock to **Question and queue** and return to **Queue**.
+  Check that the original text and file are still there. In Pinky, answer a request
+  while drafting another message.
+
+Keep public IDs stable when reorganizing examples. Register each entry in the
+[catalog](src/design-system/catalog.ts) in sidebar order. The static build checks
+the index for duplicate, unlisted, missing or misplaced entries.
 
 ### Design principles and ownership
 
@@ -496,7 +485,7 @@ Change a preference, edit a session name and cancel a draft.
 
 Keep dependencies pointing from Product UI to Core. A standalone control can render without
 starting the router, reading a stored preference or opening a data subscription. Storybook
-groups examples by the decision they illustrate, so the Settings pattern exercises the same
+groups examples by the decision they illustrate, so the Settings screen exercises the same
 [product composition](src/design-system/product/SettingsIndex.tsx) as the app.
 
 Keep a single use near its caller. Extract a shared component when the behavior must
@@ -505,8 +494,8 @@ or interaction. Prefer a small local composition when an option would name a sin
 
 ### Using PDS in the app
 
-[Foundations](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
-shows how the same roles work together in the app and Storybook.
+[Overview](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
+links each design decision to working examples.
 
 1. Set the type base, ratio, spacing unit, corner multiplier, timing and
    touch minimum in [the foundation configuration](src/design-system/tokens/scales.ts).

@@ -6,7 +6,7 @@ import { Gauge, Minimize2, ChevronDown } from "lucide-react";
 import { AGENT_NAMES, contextRemaining, type AccountLimits, type LimitWindow, type TaskState } from "@palmagent/shared";
 import { AccountLimitDetails, accountLimitGroups, duration, windowState } from "@/components/AccountLimits";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
@@ -66,11 +66,11 @@ export function ContextIndicator({ task, report: received, failed, now, compacti
     : accountTitle;
   const trigger = <section aria-label="Session usage" className="w-fit max-w-full min-w-0">
     <SheetTrigger asChild>
-      {inline ? <Button ref={triggerRef} type="button" variant="ghost" size="icon-lg" aria-label="Usage details" aria-describedby={remaining === null ? undefined : summaryId}
+      {inline ? <IconButton ref={triggerRef} aria-label="Usage details" aria-describedby={remaining === null ? undefined : summaryId}
         title={remaining === null ? "Session usage" : `Context ${contextLabel}`}>
         <Gauge />
         {remaining !== null && <span id={summaryId} className="sr-only">Context {contextLabel}</span>}
-      </Button> : <ContextTrigger ref={triggerRef} aria-label="Usage details" aria-describedby={summaryId}>
+      </IconButton> : <ContextTrigger ref={triggerRef} aria-label="Usage details" aria-describedby={summaryId}>
         <span id={summaryId} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-xs/4 font-normal text-muted-foreground">
           <span className="flex flex-wrap items-center gap-x-2">
             {compactionLabel ? <span role="status" className="flex"><Pending>{compactionLabel}</Pending></span> : <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", remaining === null && available.length > 0 && "sr-only")} aria-label={`Context ${contextLabel}`}>

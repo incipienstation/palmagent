@@ -26,45 +26,45 @@ import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Choice, Example, Flag, Reference } from "./Example";
-import { Preview } from "./Preview";
+import { Preview, usePreview } from "./Preview";
 import { DensityPicker } from "./DensityPicker";
 import type { Density } from "./tokens/foundations";
 
-const meta = { title: "PDS/Patterns", parameters: { layout: "fullscreen" } } satisfies Meta;
+const meta = { title: "PDS/Patterns", id: "pds-patterns", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj;
 
-export const ContentViewer: Story = { name: "ContentViewer", render: () => <ViewerExample /> };
-export const ViewerHeader: Story = { name: "ViewerHeader", render: () => <ViewerExample header /> };
-export const ViewerControls: Story = { name: "ViewerControls", render: () => <ControlsExample /> };
-export const ActionMenu: Story = { name: "ActionMenu", render: () => <MenuExample /> };
-export const CopyButton: Story = { name: "CopyButton", render: () => <CopyExample /> };
-export const DownloadButton: Story = { name: "DownloadButton", render: () => <DownloadExample /> };
-export const DescriptionList: Story = { name: "DescriptionList", render: () => <MetadataExample /> };
-export const Disclosure: Story = { name: "Disclosure", render: () => <DisclosureExample /> };
-export const BackButton: Story = { name: "BackButton", render: () => <BackExample /> };
-export const PageLayout: Story = { name: "PageLayout", render: () => <PageExample /> };
-export const NavigationPanel: Story = { name: "NavigationPanel", render: () => <PanelExample /> };
-export const NavigationEntry: Story = { name: "NavigationEntry", render: () => <EntryExample /> };
-export const EditForm: Story = { name: "EditForm", render: () => <EditExample /> };
-export const FormActions: Story = { name: "FormActions", render: () => <ActionsExample /> };
-export const DiscardChanges: Story = { name: "DiscardChanges", render: () => <DiscardExample /> };
-export const ListDetail: Story = { name: "ListDetail", render: () => <ListDetailExample /> };
-export const ActionFeedback: Story = { name: "ActionFeedback", render: () => <ActionFeedbackExample /> };
-export const ViewState: Story = { name: "ViewState", render: () => <ViewStateExample /> };
-export const FloatingControls: Story = { name: "FloatingControls", render: () => <FloatingExample /> };
-export const OptionItem: Story = { name: "OptionItem", render: () => <OptionItemExample /> };
-export const OptionList: Story = { name: "OptionList", render: () => <OptionListExample /> };
-export const Picker: Story = { name: "Picker", render: () => <PickerExample /> };
-export const SearchPicker: Story = { name: "SearchPicker", render: () => <SearchPickerExample /> };
-export const SearchResults: Story = { name: "SearchResults", render: () => <SearchResultsExample /> };
-export const FilterPanel: Story = { name: "FilterPanel", render: () => <FilterPanelExample /> };
+export const ContentViewer: Story = { render: () => <ViewerExample /> };
+export const ViewerHeader: Story = { render: () => <ViewerExample header /> };
+export const ViewerControls: Story = { render: () => <ControlsExample /> };
+export const ActionMenu: Story = { render: () => <MenuExample /> };
+export const CopyButton: Story = { render: () => <CopyExample /> };
+export const DownloadButton: Story = { render: () => <DownloadExample /> };
+export const DescriptionList: Story = { render: () => <MetadataExample /> };
+export const Disclosure: Story = { render: () => <DisclosureExample /> };
+export const BackButton: Story = { render: () => <BackExample /> };
+export const PageLayout: Story = { render: () => <PageExample /> };
+export const NavigationPanel: Story = { render: () => <PanelExample /> };
+export const NavigationEntry: Story = { render: () => <EntryExample /> };
+export const EditForm: Story = { render: () => <EditExample /> };
+export const FormActions: Story = { render: () => <ActionsExample /> };
+export const DiscardChanges: Story = { render: () => <DiscardExample /> };
+export const ListDetail: Story = { render: () => <ListDetailExample /> };
+export const ActionFeedback: Story = { render: () => <ActionFeedbackExample /> };
+export const ViewState: Story = { args: { state: "Refresh failed", compact: false }, render: () => <ViewStateExample /> };
+export const FloatingControls: Story = { render: () => <FloatingExample /> };
+export const OptionItem: Story = { render: () => <OptionItemExample /> };
+export const OptionList: Story = { render: () => <OptionListExample /> };
+export const Picker: Story = { render: () => <PickerExample /> };
+export const SearchPicker: Story = { render: () => <SearchPickerExample /> };
+export const SearchResults: Story = { render: () => <SearchResultsExample /> };
+export const FilterPanel: Story = { render: () => <FilterPanelExample /> };
 export const Overlay: Story = { render: () => <OverlayExample /> };
-export const OverlayHeader: Story = { name: "OverlayHeader", render: () => <HeaderExample /> };
-export const OverlayMotion: Story = { name: "OverlayMotion", render: () => <MotionExample /> };
-export const ConfirmDialog: Story = { name: "ConfirmDialog", render: () => <ConfirmExample /> };
-export const FormOverlay: Story = { name: "FormOverlay", render: () => <FormOverlayExample /> };
-export const FocusReturn: Story = { name: "FocusReturn", render: () => <FocusExample /> };
+export const OverlayHeader: Story = { render: () => <HeaderExample /> };
+export const OverlayMotion: Story = { render: () => <MotionExample /> };
+export const ConfirmDialog: Story = { render: () => <ConfirmExample /> };
+export const FormOverlay: Story = { render: () => <FormOverlayExample /> };
+export const FocusReturn: Story = { render: () => <FocusExample /> };
 
 const sessions = [
   { id: 1, title: "Review permissions", group: "Needs you" },
@@ -117,18 +117,18 @@ function SidebarExample() {
 }
 
 function SettingsRows() {
-  const [appearance, setAppearance] = useState("light");
+  const { dark, setDark } = usePreview();
   const [shortcut, setShortcut] = useState("modified");
   const [voice, setVoice] = useState("local");
   const [expanded, setExpanded] = useState(false);
-  return <Preview title="Settings" wide dark={appearance === "dark"}>
+  return <Preview title="Settings" wide settings>
     <SettingsIndex groups={[
       { label: "Account", rows: {
         "Security alerts": <><SettingsAction icon={ShieldCheck} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Security</SettingsAction>
         {expanded && <SettingsSwitchRow id="alerts" label="Sign-in alerts" defaultChecked />}</>,
       } },
       { label: "On this device", rows: {
-        "Appearance theme": <SettingsSelectRow label="Appearance" icon={Moon} value={appearance} onValueChange={setAppearance}>
+        "Appearance theme": <SettingsSelectRow label="Appearance" icon={Moon} value={dark ? "dark" : "light"} onValueChange={value => setDark(value === "dark")}>
           <SelectItem value="light">Light</SelectItem>
           <SelectItem value="dark">Dark</SelectItem>
         </SettingsSelectRow>,
@@ -157,9 +157,8 @@ function SettingsRows() {
   </Preview>;
 }
 
-// Keep the original public links when moving Settings and renaming the sidebar.
 export const Settings: Story = { render: () => <SettingsRows /> };
-export const Sidebar: Story = { name: "Navigation", render: () => <SidebarExample /> };
+export const Sidebar: Story = { render: () => <SidebarExample /> };
 
 function EmptyExample() {
   const [pending, setPending] = useState(false);
@@ -225,7 +224,7 @@ function FeedbackExample() {
     {variant === "Toast" && <><ToastRegion theme="system" /><Button onClick={() => toast({ title: "Changes saved" })}>Save</Button></>}
   </Example>;
 }
-export const EmptyState: Story = { name: "EmptyState", render: () => <EmptyExample /> };
+export const EmptyState: Story = { render: () => <EmptyExample /> };
 export const Form: Story = { render: () => <FormExample /> };
 export const Feedback: Story = { render: () => <FeedbackExample /> };
 
@@ -247,4 +246,4 @@ function ConnectionExample() {
     {state === "Paused" && <UpdateStatus label="Update paused" retry={() => change("Updating")} />}
   </Example>;
 }
-export const ConnectionFeedback: Story = { name: "ConnectionFeedback", render: () => <ConnectionExample /> };
+export const ConnectionFeedback: Story = { render: () => <ConnectionExample /> };

@@ -27,7 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NavigationGestureProvider } from "@/NavigationGestureProvider";
 import { Choice, Flag, Reference } from "./Example";
-import { Preview } from "./Preview";
+import { Preview, useChoice, useFlag } from "./Preview";
 import { usePinkyPreview, PreviewComposer, usePreviewDraft, exampleRepos, sampleTask, spaces, useExampleQueue, useExampleSessions } from "./ProductExamples";
 import { DetailList } from "./patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
@@ -47,19 +47,23 @@ import { useDesktop } from "@/hooks/useDesktop";
 function Screen({ title, summary, children, controls, keyboardPreview, ...reference }: ComponentProps<typeof Reference> & {
   title: string; summary: string; children: ReactNode; controls?: ReactNode; keyboardPreview?: boolean;
 }) {
-  const [keyboard, setKeyboard] = useState(false);
+  const [keyboard, setKeyboard] = useFlag("keyboard");
+  const desktop = useDesktop();
   return <Preview title={title} screen>
     <p className="max-w-2xl text-sm text-muted-foreground">{summary}</p>
     <NavigationGestureProvider>
       <TooltipProvider>
-        {(controls || keyboardPreview) && <section aria-label="Preview controls" className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          {controls}
-          {keyboardPreview && <Flag label="Keyboard open" value={keyboard} change={setKeyboard} />}
-        </section>}
+        {(controls || keyboardPreview) && <details open={desktop}>
+          <summary className="w-fit cursor-pointer rounded-sm py-2 text-sm font-medium">Preview controls</summary>
+          <div className="mt-1 grid gap-3 md:flex md:flex-wrap md:items-center md:gap-x-5">
+            {controls}
+            {keyboardPreview && <Flag label="Keyboard open" value={keyboard} change={setKeyboard} />}
+          </div>
+        </details>}
         {/* Expanding a nested editor must not move the story under a tap. */}
         <div className="relative isolate -mx-4 overflow-hidden [overflow-anchor:none] border-y bg-background sm:mx-0 sm:rounded-2xl sm:border"
           data-keyboard-open={keyboard ? "" : undefined}
-          style={{ height: keyboard ? "min(65dvh, 372px)" : "min(72dvh, 40rem)" }}>
+          style={{ height: keyboard ? "min(65dvh, 372px)" : "clamp(20rem, 100dvh - 14rem, 40rem)" }}>
           {children}
         </div>
       </TooltipProvider>
@@ -250,12 +254,13 @@ export function NewTaskExample() {
   const [space, choose] = useState("Website");
   const [inbox, showInbox] = useState(false);
   const [account, select] = useState<(typeof accounts)[number]>(accounts[0]);
-  const editor = usePreviewDraft();
+  const [sample, setSample] = useFlag("sample");
+  const editor = usePreviewDraft(sample ? 1 : 0, sample);
   const [messages, send] = useState<string[]>([]);
   const starting = !messages.length;
   return <Screen title="New task" summary="Attach an image and type a draft. Tap the model while editing to change effort. Tap outside or press Enter to dismiss it safely."
     keyboardPreview controls={<>
-      <Button variant="outline" disabled={!!editor.draft} onClick={() => editor.change("긴 문장을 작성하면서 이미지를 첨부하고 설정을 바꿔 보세요. 마지막 줄이 잘 보이나요?\n".repeat(5).trim())}>Fill sample draft</Button>
+      <Flag label="Sample draft" value={sample} change={setSample} />
     </>}
     code={'<ConversationBody starting={starting}>\n  {transcript}\n  <ConversationDock floating={!starting} context={starting && destination}>\n    {composer}\n  </ConversationDock>\n</ConversationBody>'}
     properties={{ starting: "Group the prompt and editor on desktop until the first message.", context: "Keep the destination beside the editor." }}>
@@ -339,12 +344,14 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
   side?: boolean; layout?: boolean; reply?: Reply; header?: (index: ReactNode) => ReactNode;
 }) {
   const korean = reply === "한국어";
-  const { queue, edit: editing } = useExampleQueue(submit);
+  const [delivery, setDelivery] = useState<"Send" | "Queue">("Send");
   const asking = dock === "Question" || dock === "Question and queue";
   const showQueue = dock === "Question and queue" || dock === "Queue";
+  const { queue, edit: editing, enqueue } = useExampleQueue(submit, showQueue ? undefined : []);
   const finish = () => changeDock?.(showQueue ? "Queue" : "Normal");
   const [activity, expand] = useState(false);
-  const draft = usePreviewDraft();
+  const [sample] = useFlag("sample");
+  const draft = usePreviewDraft(sample ? 1 : 0, sample);
   const [messages, send] = useState<string[]>([]);
   const viewport = useRef<HTMLDivElement>(null);
   const noHistory = history === "Loading" || history === "Failed" || history === "Offline";
@@ -390,7 +397,12 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
       queue={showQueue && queue}
       context={!asking && !side && <ContextExample reading={dock === "Low limit" ? "Low" : "Ready"} />}>
       {(!asking || editing) && <PreviewComposer agent={side ? undefined : "codex"} mode={side ? "Side chat" : "Task"}
-        {...draft} send={submit} {...editing} />}
+        {...draft} action={delivery} changeDelivery={side ? undefined : setDelivery}
+        send={text => {
+          if (delivery === "Send") return submit(text);
+          enqueue(text);
+          changeDock?.("Queue");
+        }} {...editing} />}
     </ConversationDock>
   </ConversationBody></>;
 }
@@ -398,11 +410,12 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
 const sessions = ["Search", "Layout"] as const;
 
 export function ConversationExample() {
-  const [history, setHistory] = useState<HistoryState>("Ready");
-  const [dock, changeDock] = useState<DockState>("Normal");
+  const [history, setHistory] = useChoice("history", historyStates);
+  const [sample, setSample] = useFlag("sample");
+  const [dock, changeDock] = useChoice("dock", dockStates);
   const [session, switchSession] = useState<typeof sessions[number]>("Search");
   const [reply, setReply] = useState<Reply>("Table and code");
-  const [open, show] = useState(false);
+  const [open, show] = useFlag("side");
   const [inbox, showInbox] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -410,12 +423,13 @@ export function ConversationExample() {
     show(next);
     requestAnimationFrame(() => (next ? close : trigger).current?.focus({ preventScroll: true }));
   };
-  return <Screen title="Conversation" summary="Type a draft, then change History. Retry a failed read and check that your message stays in the editor."
+  return <Screen title="Conversation" summary="Switch sessions or retry a failed read while keeping your draft."
     keyboardPreview controls={<>
       <Choice label="Session" options={sessions} value={session} change={switchSession} />
       <Choice label="History" options={historyStates} value={history} change={setHistory} />
       <Choice label="Reply" options={replies} value={reply} change={setReply} />
       <Choice label="Dock" options={dockStates} value={dock} change={changeDock} />
+      <Flag label="Sample draft" value={sample} change={setSample} />
     </>}
     code={'<ConversationScreen panel={open ? "chat" : undefined}\n  companion={sideChat}>\n  {header}\n  <ConversationBody>{transcript}{dock}</ConversationBody>\n</ConversationScreen>'}
     properties={{ panel: "Show chat or terminal beside the thread, or alone in a narrow pane.", companion: "Keep both drafts mounted while switching panes.", room: "Use the wider reading column for Pinky." }}>

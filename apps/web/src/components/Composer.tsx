@@ -17,7 +17,7 @@ import { ComposerSettings, useSettingsMenu } from "./ComposerSettings";
 import { useUpdateState } from "../update-state";
 import { hasMessageContent } from "../hooks/useDraft";
 import { AttachmentMenu, AttachmentTray, type useImageAttachments } from "./Attachments";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import { InputGroupAddon } from "./ui/input-group";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
 import type { AgentSettingsProps } from "./AgentSettings";
@@ -102,11 +102,11 @@ export function Composer({ id, compact, value, onChange, placeholder, label, act
       {!compact && !voice.active && <ComposerSettings menu={settingsMenu} settings={settings} expanded={layout.expanded} disabled={disabled || busy}
         configure={configure} setConfigure={setConfigure} settingsReadOnly={settingsReadOnly} description={description}
         defaultModelLabel={defaultModelLabel} textarea={textarea} />}
-      <Button type="button" variant={voice.active ? "secondary" : "ghost"} size="icon-lg"
+      <IconButton variant={voice.active ? "secondary" : "ghost"}
         className="shrink-0" aria-label={voiceLabel} title={voiceLabel}
         aria-pressed={voice.active} disabled={disabled || busy || !context || voice.loading || voice.state === "stopping"} onClick={() => { setMenuOpen(false); setConfigure(false); picker.close(); voice.toggle(); }}>
         {voice.state === "stopping" ? <Loader2 className="motion-safe:animate-spin" /> : voice.active ? <Square /> : <Mic />}
-      </Button>
+      </IconButton>
       {voice.prompt && <Sheet open onOpenChange={open => { if (!open) voice.prompt?.close(); }}>
         <SheetContent>
           <SheetHeader>

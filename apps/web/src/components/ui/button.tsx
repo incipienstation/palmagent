@@ -30,10 +30,6 @@ const buttonVariants = cva(
         xs: cn(controlSize.compact, spacing.related, typeStyle.caption, "px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3"),
         sm: cn(controlSize.compact, spacing.related, spacing.inset),
         lg: cn(controlSize.large, "px-4"),
-        icon: controlSize.icon,
-        "icon-lg": cn(controlSize.touch, radius.pill, "p-0 [&_svg:not([class*='size-'])]:size-(--pds-icon-row)"),
-        "icon-xs": cn(controlSize.compactIcon, "[&_svg:not([class*='size-'])]:size-3"),
-        "icon-sm": cn(controlSize.compactIcon, radius.pill, typeStyle.caption),
       },
       shape: { control: radius.control, pill: radius.pill },
     },
@@ -71,14 +67,21 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = "Button";
 
-const iconSizes = { xs: "icon-xs", sm: "icon-sm", default: "icon", lg: "icon-lg" } as const;
+const iconSizes = {
+  xs: cn(controlSize.compactIcon, "[&_svg:not([class*='size-'])]:size-3"),
+  sm: cn(controlSize.compactIcon, typeStyle.caption),
+  default: controlSize.icon,
+  lg: cn(controlSize.touch, "p-0 [&_svg:not([class*='size-'])]:size-(--pds-icon-row)"),
+};
 
-function IconButton({ size = "lg", className, ...props }: Omit<React.ComponentProps<typeof Button>, "size"> & {
+function IconButton({ size = "lg", className, ...props }: Omit<ButtonProps, "size"> & {
   "aria-label": string;
   size?: keyof typeof iconSizes;
 }) {
-  return <Button type="button" variant="ghost" size={iconSizes[size]} shape="pill"
-    className={cn("data-[variant=selected]:[&_svg]:stroke-[2.5]", className)} {...props} />;
+  // Icon controls have their own square hit area, independent of text padding.
+  return <Button type={props.asChild ? undefined : "button"} variant="ghost" shape="pill" size={null}
+    data-size={size === "default" ? "icon" : `icon-${size}`}
+    className={cn(iconSizes[size], "data-[variant=selected]:[&_svg]:stroke-[2.5]", className)} {...props} />;
 }
 
-export { Button, IconButton, buttonVariants };
+export { Button, IconButton };

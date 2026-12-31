@@ -59,7 +59,7 @@ function Playground() {
   </Preview>;
 }
 
-const meta = { title: "PDS/Primitives", parameters: { layout: "fullscreen" } } satisfies Meta;
+const meta = { title: "PDS/Components/Layout", id: "pds-primitives", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
 export const Layout: StoryObj<typeof meta> = { render: () => <Playground /> };
 

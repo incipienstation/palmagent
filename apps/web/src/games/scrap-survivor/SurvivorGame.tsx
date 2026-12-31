@@ -1,6 +1,6 @@
 import { Pending } from "@/components/ui/spinner";
 import { Pause, Play, Wrench, Shield, Crosshair, Clock3, ArrowRight } from "lucide-react";
-import { Button } from "../../components/ui/button";
+import { Button, IconButton } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Alert } from "../../components/ui/alert";
 import { BOSS_TIME, ELITE_TIMES, EVOLUTIONS, EVOLUTION_KEYS, UPGRADE_KEYS, UPGRADES, WEAPON_SLOTS, isWeapon, weaponCount, upgradeGain, evolutionHint, type Upgrade, type EvolvingWeapon, SECTORS, ROBOTS, RELAY_SECONDS } from "./engine";
@@ -66,7 +66,7 @@ export function SurvivorGame({ onExit, ...options }: GameSessionOptions & { onEx
       {saveFailed && <Alert variant="warning" className="mx-3 w-auto shrink-0">Progress could not be saved. Keep this tab open.</Alert>}
       {!hud.hangar && <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2" data-vaul-no-drag>
         <button type="button" className="min-w-0 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring" aria-label="Inspect loadout" onClick={() => setInspecting(true)}><span className="survivor-loadout" aria-label="Equipped upgrades">{UPGRADE_KEYS.filter(k => hud.upgrades[k] > 0).map(k => <span key={k} role="img" aria-label={`${equipmentName(k)} ${isEvolved(k) ? "final evolution" : `level ${hud.upgrades[k]}`}`} title={`${equipmentName(k)} ${isEvolved(k) ? "final evolution" : `level ${hud.upgrades[k]}`}`}><EquipmentArt kind={k} evolved={isEvolved(k)} /><small>{isEvolved(k) ? "FINAL" : hud.upgrades[k]}</small></span>)}</span></button>
-        <div className="flex shrink-0 gap-1"><Button variant="outline" size="icon-lg" aria-label={reason ? "Resume game" : "Pause game"} disabled={!ready || Boolean(blockedReason)} onClick={togglePause} >{reason ? <Play /> : <Pause />}</Button><Button variant="outline" aria-label="Open hangar" onClick={() => hangar(true)}><Wrench data-icon="inline-start" />Hangar</Button></div>
+        <div className="flex shrink-0 gap-1"><IconButton variant="outline" aria-label={reason ? "Resume game" : "Pause game"} disabled={!ready || Boolean(blockedReason)} onClick={togglePause} >{reason ? <Play /> : <Pause />}</IconButton><Button variant="outline" aria-label="Open hangar" onClick={() => hangar(true)}><Wrench data-icon="inline-start" />Hangar</Button></div>
       </div>}
   </>;
 }

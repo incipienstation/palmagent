@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Moon, Sun } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/button";
 import { useTheme } from "../ThemeProvider";
 
 // A ghost Sun/Moon toggle for the auth screens. The Settings sheet (the theme
@@ -13,15 +13,14 @@ function AuthThemeToggle() {
   const { resolved, setTheme } = useTheme();
   const next = resolved === "dark" ? "light" : "dark";
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
+    <IconButton
+      size="sm"
       aria-label={`Switch to ${next} theme`}
       onClick={() => setTheme(next)}
       className="text-faint"
     >
       {resolved === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
-    </Button>
+    </IconButton>
   );
 }
 

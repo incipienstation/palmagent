@@ -1,4 +1,5 @@
-import { checkCatalog, sortCatalog } from "./catalog";
+import { checkCatalog, sortCatalog, catalog } from "./catalog.ts";
+import { brandStyles } from "../src/design-system/tokens/brand.ts";
 import type { StorybookConfig } from "@storybook/react-vite";
 
 // Preserve bookmarked stories in both the manager and the standalone frame.
@@ -22,12 +23,23 @@ const preserveStoryLinks = (head = "") => head + `<script>
 
 export default {
   managerHead: preserveStoryLinks,
-  previewHead: preserveStoryLinks,
+  previewHead: head => preserveStoryLinks(head) + `<style>${brandStyles}</style>`,
   stories: ["../src/design-system/*.stories.tsx"],
   framework: {
     name: "@storybook/react-vite",
     options: { builder: { viteConfigPath: ".storybook/vite.config.ts" } },
   },
+  // Keep existing CSF identifiers while filing examples by the decision they illustrate.
+  experimental_indexers: async (indexers = []) => indexers.map(indexer => ({
+    ...indexer,
+    async createIndex(file, options) {
+      const entries = await indexer.createIndex(file, options);
+      return entries.map(entry => {
+        const page = entry.__id && catalog.get(entry.__id);
+        return page ? { ...entry, title: options.makeTitle("PDS/" + page.section), name: page.name } : entry;
+      });
+    },
+  })),
   storySorts: [sortCatalog],
   async viteFinal(config, { configType, presets }) {
     if (configType === "PRODUCTION") {
@@ -37,6 +49,7 @@ export default {
     }
     return config;
   },
+  staticDirs: [{ from: "../public/licenses", to: "/licenses" }],
   typescript: { reactDocgen: false },
   core: { disableTelemetry: true },
 } satisfies StorybookConfig;

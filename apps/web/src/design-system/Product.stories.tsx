@@ -17,9 +17,9 @@ import { SelectItem } from "../components/ui/select";
 import { Inline, Text } from "./primitives/layout";
 import { Choice, Example, Flag } from "./Example";
 
-const meta = { title: "PDS/Product", parameters: { layout: "fullscreen" } } satisfies Meta;
+const meta = { title: "PDS/Product", id: "pds-product", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj;
 
 function TaskExample() {
   const [status, setStatus] = useState<ExampleStatus>("running");
@@ -145,18 +145,18 @@ function SpaceRowExample() {
 export const Question: Story = { render: () => <QuestionExample /> };
 export const Decision: Story = { render: () => <DecisionExample /> };
 export const Activity: Story = { render: () => <ActivityExample /> };
-export const MessageQueue: Story = { name: "MessageQueue", render: () => <QueueExample /> };
-export const ContextIndicator: Story = { name: "ContextIndicator", render: () => <IndicatorExample /> };
+export const MessageQueue: Story = { render: () => <QueueExample /> };
+export const ContextIndicator: Story = { render: () => <IndicatorExample /> };
 export const Attachment: Story = { render: () => <AttachmentExample /> };
-export const RoutineRow: Story = { name: "RoutineRow", render: () => <RoutineRowExample /> };
-export const SpaceRow: Story = { name: "SpaceRow", render: () => <SpaceRowExample /> };
+export const RoutineRow: Story = { render: () => <RoutineRowExample /> };
+export const SpaceRow: Story = { render: () => <SpaceRowExample /> };
 export const Task: Story = { render: () => <TaskExample /> };
 export const Space: Story = { render: () => <SpaceExample /> };
 export const Pinky: Story = { render: () => <PinkyExample /> };
 export const Routine: Story = { render: () => <RoutineExample /> };
 
-export const TaskRow: Story = { name: "TaskRow", render: () => <TaskRowExample /> };
-export const SessionEntry: Story = { name: "SessionEntry", render: () => <SessionEntryExample /> };
-export const Composer: Story = { render: () => <ComposerExample /> };
+export const TaskRow: Story = { render: () => <TaskRowExample /> };
+export const SessionEntry: Story = { render: () => <SessionEntryExample /> };
+export const Composer: Story = { args: { mode: "Task", action: "Send" }, render: () => <ComposerExample /> };
 export const Message: Story = { render: () => <MessageExample /> };
-export const ConversationDock: Story = { name: "ConversationDock", render: () => <DockExample /> };
+export const ConversationDock: Story = { render: () => <DockExample /> };

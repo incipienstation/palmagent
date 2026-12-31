@@ -3,7 +3,7 @@ import { FileCodeIcon, WrapTextIcon } from "lucide-react";
 import { ActionFeedbackArea, CopyButton, DownloadButton } from "@/design-system/patterns/TransferActions";
 import { ViewerHeader } from "@/design-system/patterns/ContentViewer";
 import { downloadBlob } from "../download-blob";
-import { Button } from "./ui/button";
+import { IconButton } from "./ui/button";
 import { CodeBlockActions, CodeBlockHeader, CodeBlockTitle } from "./ui/code-block";
 
 type ToolbarProps = {
@@ -28,8 +28,8 @@ export function CodeBlockToolbar({ source, viewerTitle, filename, language, wrap
   }
 
   const actions = <>
-    <Button type="button" variant="ghost" size={size} aria-label="Wrap lines" title="Wrap lines"
-      aria-pressed={wrap} className="aria-pressed:bg-accent aria-pressed:text-accent-foreground" onClick={onWrap}><WrapTextIcon /></Button>
+    <IconButton size={viewerTitle ? "lg" : "sm"} aria-label="Wrap lines" title="Wrap lines"
+      aria-pressed={wrap} className="aria-pressed:bg-accent aria-pressed:text-accent-foreground" onClick={onWrap}><WrapTextIcon /></IconButton>
     {downloadAction ?? <DownloadButton label="Download code" size={size} download={download} />}
     <CopyButton label="Copy code" size={size} value={source} copiedLabel="Code copied"
       failure="Couldn’t copy. Select the code to copy it manually." />

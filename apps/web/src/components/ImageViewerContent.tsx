@@ -5,7 +5,7 @@ import { lazy, Suspense, useState } from "react";
 import type { ImageGroup } from "./ImagePreview";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { downloadImage, isRemoteImage } from "../image-download";
-import { Button } from "./ui/button";
+import { IconButton } from "./ui/button";
 
 const ZoomableImage = lazy(() => import("./ZoomableImage"));
 
@@ -28,9 +28,9 @@ function ImageGallery({ gallery, ...initial }: ImageViewerProps & { gallery?: Im
   return <>
     <ImageViewerBody key={current.label} kind="image" src={current.src} label={current.label} />
     <ViewerControls label="Gallery" className="gap-3 py-1">
-      <Button type="button" size="icon-lg" variant="ghost" aria-label="Previous image" onClick={() => go(-1)}><ChevronLeft /></Button>
+      <IconButton aria-label="Previous image" onClick={() => go(-1)}><ChevronLeft /></IconButton>
       <span aria-live="polite" className="text-sm tabular-nums text-muted-foreground">{index + 1} / {gallery.length}</span>
-      <Button type="button" size="icon-lg" variant="ghost" aria-label="Next image" onClick={() => go(1)}><ChevronRight /></Button>
+      <IconButton aria-label="Next image" onClick={() => go(1)}><ChevronRight /></IconButton>
     </ViewerControls>
   </>;
 }
@@ -39,9 +39,9 @@ function ImageViewerBody({ src, label, kind, onError }: ImageViewerProps) {
   const [failed, setFailed] = useState(false);
   return <>
     <ViewerHeader title={label} closeLabel={`Exit ${kind} fullscreen`}
-      actions={kind === "image" && (isRemoteImage(src) ? <Button asChild variant="ghost" size="icon-lg">
-          <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open original image" title="Open original image"><ExternalLink /></a>
-        </Button> : <DownloadButton label="Download image" pendingLabel="Downloading image" size="icon-lg"
+      actions={kind === "image" && (isRemoteImage(src) ? <IconButton asChild aria-label="Open original image">
+          <a href={src} target="_blank" rel="noopener noreferrer" title="Open original image"><ExternalLink /></a>
+        </IconButton> : <DownloadButton label="Download image" pendingLabel="Downloading image" size="icon-lg"
           failure="Could not download image. Please try again." download={signal => downloadImage(src, signal)} />)} />
     {failed ? <Feedback state="error" blocking>Image unavailable</Feedback> : <Suspense fallback={<Feedback state="pending" className="p-3">Loading viewer…</Feedback>}>
       <ZoomableImage src={src} label={label} kind={kind} onError={onError ?? (() => setFailed(true))} />

@@ -10,7 +10,7 @@ import {
 import { motion } from "@/design-system/tokens/foundations"
 import { cn } from "@/lib/utils"
 
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/button"
 import { ArrowDownIcon } from "lucide-react"
 
 function MessageScrollerProvider(
@@ -88,32 +88,26 @@ function MessageScrollerButton({
   children,
   render,
   variant = "secondary",
-  size = "icon-sm",
+  size = "sm",
+  "aria-label": label = direction === "end" ? "Scroll to end" : "Scroll to start",
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Button> &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+  Pick<React.ComponentProps<typeof IconButton>, "variant" | "size">) {
   return (
     <MessageScrollerPrimitive.Button
       data-slot="message-scroller-button"
       data-direction={direction}
       data-variant={variant}
-      data-size={size}
       direction={direction}
       className={cn(
         motion.feedback, "absolute left-1/2 -translate-x-1/2 transition-opacity motion-reduce:transition-none data-[active=false]:pointer-events-none data-[active=false]:opacity-0 data-[direction=end]:bottom-3 data-[direction=start]:top-3 data-[direction=start]:[&_svg]:rotate-180",
         className
       )}
-      render={render ?? <Button variant={variant} size={size} />}
+      aria-label={label}
+      render={render ?? <IconButton variant={variant} size={size} aria-label={label} />}
       {...props}
     >
-      {children ?? (
-        <>
-          <ArrowDownIcon />
-          <span className="sr-only">
-            {direction === "end" ? "Scroll to end" : "Scroll to start"}
-          </span>
-        </>
-      )}
+      {children ?? <ArrowDownIcon />}
     </MessageScrollerPrimitive.Button>
   )
 }

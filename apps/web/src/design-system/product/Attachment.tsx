@@ -2,7 +2,7 @@ import { ImagePreview, type ImageGroup } from "@/components/ImagePreview";
 import { VideoPreview } from "@/components/VideoPreview";
 import type { ReactNode } from "react";
 import { Download, FileText, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 
 export function formatFileSize(size: number) {
   if (size < 1024) return `${size} B`;
@@ -46,9 +46,9 @@ export function DraftAttachment({ children, removeLabel, disabled, onRemove }: {
 }) {
   return <span className="relative inline-flex shrink-0 pr-2 pt-2">
     {children}
-    <Button type="button" variant="secondary" size="icon-sm" aria-label={removeLabel} disabled={disabled} onClick={onRemove}
+    <IconButton variant="secondary" size="sm" aria-label={removeLabel} disabled={disabled} onClick={onRemove}
       className="absolute top-0 right-0 size-6 rounded-full border-border bg-background shadow-xs after:absolute after:-inset-2.5 hover:bg-muted">
       <X />
-    </Button>
+    </IconButton>
   </span>;
 }

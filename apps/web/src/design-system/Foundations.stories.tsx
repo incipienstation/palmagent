@@ -10,7 +10,9 @@ import { foundationConfig, generateScales } from "./tokens/scales";
 import { NavigationGestureProvider } from "../NavigationGestureProvider";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../components/ui/dialog";
 import { Choice, Flag } from "./Example";
-import { Preview } from "./Preview";
+import { Preview, StoryLink } from "./Preview";
+import { SearchField } from "../components/ui/search-field";
+import { guides, pages, reviews } from "./catalog";
 import { Item } from "./primitives/Item";
 import { Inline, Stack, Surface, Text } from "./primitives/layout";
 import { controlSize, densities, elevation, iconSize, indicator, motion, radius, radiusScale, spacing, typeStyle } from "./tokens/foundations";
@@ -145,7 +147,7 @@ function CornerScale() {
 export const Radius: Story = { render: () => <CornerScale /> };
 
 export const Icon: Story = {
-  render: () => <Page title="Icon" intro="Match the glyph to the surrounding text. Give standalone actions a separate hit area and an accessible name.">
+  render: () => <Page title="Icon size" intro="Match the glyph to the surrounding text. Give standalone actions a separate hit area and an accessible name.">
     <Scale name="iconSize" roles={iconSize}
       hints={{ inline: "Alongside text", row: "Leading row icon", action: "Prominent action" }}
       measure={s => s.width}
@@ -250,43 +252,53 @@ function InteractionScale() {
 export const Interaction: Story = { render: () => <InteractionScale /> };
 
 function OverviewPage() {
-  const [enabled, setEnabled] = useState(true);
-  return <Page title="Foundations" intro="Start with a role. Shared components apply the same scales to typography, layout and interaction.">
-    <section className={cn(spacing.group, "grid sm:grid-cols-2")}>
-      <Stack gap="compact">
-        <Text variant="heading">Typography</Text>
-        <Surface className={cn(spacing.related, "grid flex-1 p-4")}>
-          <Text variant="title">Project notes</Text>
-          <Text>Review the new sidebar</Text>
-          <Text variant="detail" tone="muted">Updated today</Text>
-        </Surface>
-      </Stack>
-      <Stack gap="compact">
-        <Text variant="heading">Icon, size and density</Text>
-        <Surface density="comfortable">
-          <Item as="div" start={<Folder />} label="Workspace" description="Shared notes and drafts" />
-          <Item as="div" start={<Inbox />} label="Inbox" value="3 tasks" />
-        </Surface>
-      </Stack>
-      <Stack>
-        <Text variant="heading">Spacing, radius and elevation</Text>
-        <Surface className="nested-surface">
-          <Stack gap="row" className={cn(radius.nested, elevation.overlay, "border bg-popover p-4")}>
-            <Text variant="control">New task</Text>
-            <Text variant="detail" tone="muted">Choose a workspace</Text>
-          </Stack>
-        </Surface>
-      </Stack>
-      <Stack>
-        <Text variant="heading">Motion and interaction</Text>
-        <Surface className="flex flex-1 flex-col justify-center gap-3 p-4">
-          <Flag label="Notifications" value={enabled} change={setEnabled} />
-          <Text variant="detail" tone="muted">{enabled ? "Notify me when a task finishes." : "Notifications are paused."}</Text>
-        </Surface>
-      </Stack>
-    </section>
-  </Page>;
+  const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const term = query.toLowerCase().replace(/[\s-]/g, "");
+  const results = pages.filter(page =>
+    [page.name, page.section, page.id.split("--")[1]].some(value => value.toLowerCase().replace(/[\s-]/g, "").includes(term)));
+  return <Preview wide title={<><span className="sm:hidden">PDS</span><span className="hidden sm:inline">Palmagent Design System</span></>}>
+    <SearchField inputRef={search} label="Search examples" placeholder="Find a component or example"
+      clearLabel="Clear search" value={query} onChange={setQuery} />
+    {term ? <section>
+      <h2 className="text-sm text-muted-foreground" role="status">{results.length ? `${results.length} results` : "No matching examples"}</h2>
+      <ul className="divide-y">
+        {results.map(page => <li key={page.id}>
+          <StoryLink id={page.id} className="flex w-full flex-wrap justify-between gap-x-3 gap-y-1 py-3 text-foreground">
+            {page.name}<span className="text-xs font-normal text-muted-foreground">{page.section.replace("/", " · ")}</span>
+          </StoryLink>
+        </li>)}
+      </ul>
+    </section> : <>
+      <nav aria-label="Foundations" className="flex flex-wrap gap-x-4">
+        <StoryLink id="pds-foundations--principles" />
+        <StoryLink id="pds-colors--palette" />
+        <StoryLink id="pds-foundations--typography" />
+        <StoryLink id="pds-foundations--spacing" />
+      </nav>
+      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+        {guides.map(([label, links]) => <section key={label}>
+          <h2 className={typeStyle.heading}>{label}</h2>
+          <ul className="mt-2 divide-y">
+            {links.map(([id, detail]) => <li key={id}>
+              <StoryLink id={id} className="flex min-h-11 w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-3">
+                <span>{pages.find(page => page.id === id)?.name}</span>
+                <span className="text-sm font-normal text-muted-foreground">{detail}</span>
+              </StoryLink>
+            </li>)}
+          </ul>
+        </section>)}
+      </div>
+      <nav aria-label="Review states" className="border-t pt-5">
+        <h2 className={typeStyle.heading}>Review states</h2>
+        <div className="mt-1 flex flex-wrap gap-x-5">
+          {reviews.map(([id, name, args]) => <StoryLink key={id} id={id} args={args}>{name}</StoryLink>)}
+        </div>
+      </nav>
+    </>}
+  </Preview>;
 }
+
 export const Overview: Story = { render: () => <OverviewPage /> };
 
 function PrinciplesPage() {

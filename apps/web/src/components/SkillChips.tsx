@@ -1,6 +1,6 @@
 import type { SkillSelection } from "@palmagent/shared";
 import { BookOpen, X } from "lucide-react";
-import { Button } from "./ui/button";
+import { IconButton } from "./ui/button";
 import { ButtonGroup, ButtonGroupText } from "./ui/button-group";
 import { Badge } from "./ui/badge";
 import palmIcon from "../assets/palm.svg?inline";
@@ -20,10 +20,10 @@ export function SkillChips({ skills, onRemove, disabled }: { skills?: SkillSelec
       return onRemove ? (
         <ButtonGroup key={skill.id} aria-label={skill.name} className="min-w-0 max-w-full">
           <ButtonGroupText className="min-w-0" title={title}>{label}</ButtonGroupText>
-          <Button type="button" variant="outline" size="icon-sm" disabled={disabled}
+          <IconButton variant="outline" size="sm" disabled={disabled}
             aria-label={`Remove ${skill.name} skill`} onClick={onRemove}>
             <X aria-hidden />
-          </Button>
+          </IconButton>
         </ButtonGroup>
       ) : (
         <Badge key={skill.id} variant="outline" className="max-w-full" title={title}>{label}</Badge>

@@ -12,6 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group";
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription, DialogClose } from "../components/ui/dialog";
 import { Drawer, DrawerTrigger, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter, DrawerClose } from "../components/ui/drawer";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../components/ui/dropdown-menu";
+import { useChoice, useFlag } from "./Preview";
 import { Choice, Example, Flag } from "./Example";
 import { Item } from "./primitives/Item";
 import { Inline, Surface, Text } from "./primitives/layout";
@@ -19,20 +20,22 @@ import { DensityPicker } from "./DensityPicker";
 import type { Density } from "./tokens/foundations";
 
 const buttonVariants = ["default", "secondary", "outline", "ghost", "destructive", "floating", "link"] as const;
+const buttonSizes = ["xs", "sm", "default", "lg"] as const;
+const buttonShapes = ["control", "pill"] as const;
 export function ActionExample({ icon = false }: { icon?: boolean }) {
-  const [variant, setVariant] = useState<typeof buttonVariants[number]>(icon ? "ghost" : "default");
-  const [size, setSize] = useState<"xs" | "sm" | "default" | "lg">(icon ? "lg" : "default");
-  const [disabled, setDisabled] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [shape, setShape] = useState<"control" | "pill">(icon ? "pill" : "control");
+  const [variant, setVariant] = useChoice("variant", buttonVariants);
+  const [size, setSize] = useChoice("size", buttonSizes);
+  const [disabled, setDisabled] = useFlag("disabled");
+  const [pending, setPending] = useFlag("pending");
+  const [shape, setShape] = useChoice("shape", buttonShapes);
   const [count, setCount] = useState(0);
   const [favorite, setFavorite] = useState(false);
   return <Example title={icon ? "IconButton" : "Button"}
     usage={icon ? "Use a familiar glyph for a frequent action. Keep the accessible name stable when toggling." : "Use one filled action per group. Keep secondary actions quieter and label destructive actions explicitly."}
     controls={<>
       <Choice label="Variant" options={buttonVariants} value={variant} change={setVariant} />
-      <Choice label="Size" options={["xs", "sm", "default", "lg"]} value={size} change={setSize} />
-      <Choice label="Shape" options={["control", "pill"]} value={shape} change={setShape} />
+      <Choice label="Size" options={buttonSizes} value={size} change={setSize} />
+      <Choice label="Shape" options={buttonShapes} value={shape} change={setShape} />
       <Flag label="Disabled" value={disabled} change={setDisabled} />
       <Flag label="Pending" value={pending} change={setPending} />
     </>}
@@ -145,7 +148,7 @@ export function ListExample({ single = false }: { single?: boolean }) {
   const [density, setDensity] = useState<Density>("default");
   const [selected, setSelected] = useState("Design");
   const [details, setDetails] = useState(true);
-  return <Example title={single ? "ListItem" : "List"}
+  return <Example title={single ? "List item example" : "List example"}
     usage={single ? "A list item combines a semantic list element with a button and an Item. Keep sibling actions outside the button." : "Use a native list inside a shared surface. The surface sets the density for every row."}
     controls={<><DensityPicker value={density} onChange={setDensity} /><Flag label="Details" value={details} change={setDetails} /></>}
     code={single ? '<li><Button size="item" variant="ghost"><Item label="Design" /></Button></li>' :
@@ -167,11 +170,11 @@ export function OptionsExample({ tabs = false }: { tabs?: boolean }) {
   const [value, setValue] = useState("Open");
   const [variant, setVariant] = useState<"segmented" | "inline" | "floating" | "outline">("segmented");
   return <Example title={tabs ? "Tabs" : "ToggleGroup"}
-    usage={tabs ? "Switch between related panels in the same view. Arrow keys move between tabs." : "Choose a display filter. Keep a selection when the active option is pressed again."}
+    usage={tabs ? "This catalog example switches related panels with the arrow keys. Use ToggleGroup for a filter." : "Choose a display filter. Keep a selection when the active option is pressed again."}
     controls={!tabs && <Choice label="Variant" options={["segmented", "inline", "floating", "outline"]} value={variant} change={setVariant} />}
     code={tabs ? '<Tabs value={value} onValueChange={setValue}>\n  <TabsList>{triggers}</TabsList>\n  {panels}\n</Tabs>' :
-      `<ToggleGroup type="single" variant="${variant}" value={value} onValueChange={setValue}>{items}</ToggleGroup>`}
-    properties={{ value: "Selected option key.", onValueChange: "Receives the next key.", ...(tabs ? { children: "Match each trigger to one content panel." } : { variant: "Inline for a toolbar, floating for overlays, segmented, outline or pills.", type: "Single or multiple selection." }) }}>
+      `<ToggleGroup type="single" variant="${variant}" value={value} onValueChange={next => { if (next) setValue(next); }}>{items}</ToggleGroup>`}
+    properties={{ value: "Selected option key.", onValueChange: tabs ? "Receives the next key." : "Ignore an empty key to keep a selection.", ...(tabs ? { children: "Match each trigger to one content panel." } : { variant: "Inline for a toolbar, floating for overlays, segmented, outline or pills.", type: "Single or multiple selection." }) }}>
     {tabs ? <Tabs value={value} onValueChange={setValue}>
       <TabsList>{["Open", "Closed"].map(key => <TabsTrigger key={key} value={key}>{key}</TabsTrigger>)}</TabsList>
       <TabsContent value="Open">3 active tasks</TabsContent><TabsContent value="Closed">8 finished tasks</TabsContent>
@@ -185,8 +188,8 @@ export function OverlayExample({ kind }: { kind: "Dialog" | "Drawer" | "Menu" })
   const [result, setResult] = useState("");
   const menu = kind === "Menu";
   const component = menu ? "DropdownMenu" : kind;
-  return <Example title={kind} usage={menu ? "Keep secondary actions close to their trigger." : kind === "Dialog" ?
-    "Ask for a focused decision. Closing the panel restores focus to the trigger." : "Show related actions in a bottom sheet on phones and a centered panel on desktop."}
+  return <Example title={component} usage={menu ? "Keep secondary actions close to their trigger." : kind === "Dialog" ?
+    "Ask for a focused decision. Closing the panel restores focus to the trigger." : "Sheet is an alias for Drawer. A bottom sheet on phones becomes a centered panel on desktop."}
     code={`<${component}>\n  <${component}Trigger asChild>{button}</${component}Trigger>\n  <${component}Content>{content}</${component}Content>\n</${component}>`}
     properties={{ open: "Optional controlled visibility.", onOpenChange: "Respond to opening or dismissal.", children: menu ? "Trigger and menu items inside content." : "Include a title, description and a way to close." }}>
     {menu ? <DropdownMenu>

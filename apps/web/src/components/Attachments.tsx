@@ -6,7 +6,7 @@ import { useCallback, useRef, type ClipboardEvent } from "react";
 import type { InputAttachment, PinkyLanguage } from "@palmagent/shared";
 import { Camera, ImagePlus, Loader2, Plus, Video, FilePlus } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import {
@@ -95,7 +95,7 @@ export function AttachmentMenu({ language, open, onOpenChange, disabled, prepari
   return <>
     <DropdownMenu open={open && !voiceActive} onOpenChange={next => onOpenChange(voiceActive ? false : next)}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-lg" className="shrink-0"
+        <IconButton className="shrink-0"
           aria-label={actionLabel} title={actionLabel}
           aria-haspopup={voiceActive ? undefined : "menu"} aria-expanded={voiceActive ? undefined : open}
           disabled={!voiceActive && disabled}
@@ -103,7 +103,7 @@ export function AttachmentMenu({ language, open, onOpenChange, disabled, prepari
           <span className={cn("inline-flex transition-transform duration-200 motion-reduce:transition-none", voiceActive && "rotate-45")}>
             {preparing && !voiceActive ? <Loader2 className="motion-safe:animate-spin" /> : <Plus />}
           </span>
-        </Button>
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" collisionPadding={12} className="w-56 max-w-[calc(100vw-24px)] rounded-3xl p-2"><DropdownMenuGroup>
         <DropdownMenuItem size="lg" onSelect={() => camera.current?.click()}>
