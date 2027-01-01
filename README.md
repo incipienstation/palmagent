@@ -132,11 +132,11 @@ pnpm dev
 On Linux, `pnpm dev` builds and starts the [Go Task owner](docs/performance/task-stream.md#go-api-in-development).
 Install the Go toolchain before starting the backend. To run the web app,
 start `pnpm web:dev` in another terminal.
-Before opening an ordinary PR into `develop`, merge the latest `origin/develop` into your
-clean, committed branch. Run `node scripts/verify-local.mjs` before each push to scan
-outgoing Git history for possible leaks. Review assets and private context that pattern matching cannot identify.
+The [task commands](docs/CI.md#merging-into-develop) prepare a clean, committed worktree
+for a PR and scan outgoing history before each push. For a manual push, run
+`node scripts/verify-local.mjs` first. Review assets and private context that pattern matching cannot identify.
 Verify device, host, or upgrade behavior locally when it depends on conditions CI cannot reproduce.
-PR CI checks the diff, architecture, and applicable regression suites; see
+PR CI checks the diff, architecture, and applicable regression suites. See
 [CI architecture and queue rules](docs/CI.md).
 
 Use `--extended` for local regression testing and `--plan` to preview the selected checks.

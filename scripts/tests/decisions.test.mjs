@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -51,6 +51,29 @@ Keep the choice.`);
     },
   };
 }
+
+test('proposal uses the guide template and refuses a duplicate without rewriting the index', t => {
+  const { dir } = fixture(t);
+  const root = join(dir, '../..');
+  mkdirSync(join(root, 'scripts/lib'), { recursive: true });
+  for (const file of ['decision.mjs', 'lib/decisions.mjs']) {
+    copyFileSync(join(import.meta.dirname, '..', file), join(root, 'scripts', file));
+  }
+  const path = join(dir, 'README.md');
+  const guide = readFileSync(join(import.meta.dirname, '../../docs/decisions/README.md'), 'utf8');
+  const first = '| [0001. Initial](0001-example.md) | Proposed | 2026-01-31 |';
+  writeFileSync(path, guide.replace(/^\| \[0001\.[\s\S]*?\n\n## /m, first + '\n\n## '));
+  writeFileSync(join(dir, '0001-example.md'), '# 0001. Initial\n- Date: 2026-01-31\n- Status: Proposed\n- Implementation: Planned\n');
+  const create = () => spawnSync(process.execPath, ['scripts/decision.mjs', 'propose', 'second', '--title', 'New choice',
+    '--date', '2026-02-01'], { cwd: root, encoding: 'utf8' });
+  const result = create();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(inspectDecisions(dir).errors, []);
+  const created = readFileSync(path, 'utf8');
+  assert.match(created, /\[0002\. New choice\]\(0002-second.md\) \| Proposed \| 2026-02-01/);
+  assert.equal(create().status, 1);
+  assert.equal(readFileSync(path, 'utf8'), created);
+});
 
 test('renumbering, duplicate records and stale index entries fail even when links resolve', t => {
   const { dir, check, row, header } = fixture(t);
@@ -148,6 +171,15 @@ test('CI checks the PR, date and reviewed file against the base, excluding later
   const audit = run(valid.replace('/commit/' + base, '/commit/' + squash), '--audit');
   assert.equal(audit.status, 0);
   assert.match(audit.stdout, /Evidence gaps[\s\S]*cannot verify #12/);
+  // The weekly job runs with stale or unrelated HEAD and cannot modify refs or the checkout.
+  git('update-ref', 'refs/heads/develop', base);
+  git('update-ref', 'refs/remotes/origin/develop', head);
+  rmSync(join(root, 'tests/check.test.mjs'));
+  const pinned = run(valid, '--weekly');
+  assert.equal(pinned.status, 0, pinned.stderr);
+  assert.match(pinned.stdout, new RegExp(`ADR audit ${head} \\| 1 proposed`));
+  assert.equal(git('rev-parse', 'develop'), base);
+  assert.equal(git('rev-parse', 'HEAD'), head);
 });
 
 test('replacements need reciprocal, chronological links through the entire approved chain', t => {

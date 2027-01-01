@@ -85,6 +85,7 @@ test('CLI plans only publication checks by default and selects regressions on de
   write('apps/web/src/Inbox.tsx', 'changed');
   write('apps/server/old.ts', 'backend');
   assert.match(plan(), /^Checks: outgoing-content$/m);
+  assert.equal(plan('--adr'), 'Checks: outgoing-content, decisions\n');
   for (const option of [['--extended'], ['--resume', 'earlier-run']]) {
     assert.match(plan(...option), /^Checks: .*web-build, web-tests$/m);
   }

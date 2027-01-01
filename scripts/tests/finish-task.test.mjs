@@ -7,14 +7,14 @@ import { on, once } from 'node:events';
 import test from 'node:test';
 import { checkoutBusy, finishTask } from '../finish-task.mjs';
 
-function fixture(t, { squash = false } = {}) {
+function fixture(t, { squash = false, queue = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'palmagent-finish-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const primary = join(root, 'primary'), remote = join(root, 'remote');
   mkdirSync(primary);
   const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test.invalid', ...args], { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
   git(primary, 'init', '-b', 'develop');
-  writeFileSync(join(primary, '.gitignore'), '.harness/worktrees/\nbuild/\n');
+  writeFileSync(join(primary, '.gitignore'), '.harness/worktrees/\nbuild/\nnode_modules/\n');
   git(primary, 'add', '.'); git(primary, 'commit', '-m', 'base');
   const base = git(primary, 'rev-parse', 'HEAD');
   git(root, 'init', '--bare', remote); git(primary, 'remote', 'add', 'origin', remote);
@@ -23,6 +23,17 @@ function fixture(t, { squash = false } = {}) {
   git(primary, 'worktree', 'add', worktree, '-b', 'feature/task');
   writeFileSync(join(worktree, 'task.txt'), 'task');
   git(worktree, 'add', '.'); git(worktree, 'commit', '-m', 'task');
+  const local = git(worktree, 'rev-parse', 'HEAD');
+  if (queue) {
+    writeFileSync(join(primary, 'develop.txt'), 'upstream');
+    git(primary, 'add', '.'); git(primary, 'commit', '-m', 'develop advanced');
+    git(worktree, 'merge', '--no-edit', 'develop');
+    if (queue === 'edited') {
+      writeFileSync(join(worktree, 'task.txt'), 'unexpected queue changes');
+      git(worktree, 'commit', '-a', '--amend', '--no-edit');
+    }
+    git(worktree, 'push', 'origin', 'HEAD:refs/pull/7/head');
+  }
   const headRefOid = git(worktree, 'rev-parse', 'HEAD');
   if (squash) {
     git(primary, 'merge', '--squash', 'feature/task');
@@ -32,10 +43,51 @@ function fixture(t, { squash = false } = {}) {
   git(primary, 'push', 'origin', 'develop');
   // Simulate the primary checkout lagging behind the remote merge.
   git(primary, 'reset', '--hard', base);
+  if (queue) git(worktree, 'reset', '--hard', local);
   const pr = { state: 'MERGED', baseRefName: 'develop', isCrossRepository: false, headRefName: 'feature/task', headRefOid, mergeCommit: { oid: merge } };
   const options = { cwd: primary, worktree, pr, busy: () => undefined };
-  return { primary, worktree, git, options, base, merge };
+  return { primary, worktree, git, options, base, merge, local };
 }
+
+test('primary-only mode preserves the task and cleanup accepts only the reproducible queue update', t => {
+  const f = fixture(t, { squash: true, queue: true });
+  f.options.pr.number = 7;
+  finishTask({ ...f.options, primaryOnly: true, worktree: undefined, apply: true });
+  assert.equal(f.git(f.primary, 'rev-parse', 'HEAD'), f.merge);
+  assert.equal(f.git(f.worktree, 'rev-parse', 'HEAD'), f.local);
+  assert(finishTask(f.options).some(line => line.startsWith('READY .harness')));
+  assert.equal(f.git(f.worktree, 'rev-parse', 'HEAD'), f.local);
+  const apply = () => finishTask({ ...f.options, apply: true });
+  assert(apply().includes('REMOVED branch feature/task'));
+  assert(!existsSync(f.worktree));
+  assert(apply().includes('ABSENT branch feature/task'));
+});
+
+test('matching parents and squash do not authorize an edited merge tree', t => {
+  const f = fixture(t, { squash: true, queue: 'edited' });
+  f.options.pr.number = 7;
+  const result = finishTask({ ...f.options, apply: true });
+  assert(result.some(line => line.startsWith('RETAIN .harness')));
+  assert.equal(f.git(f.worktree, 'rev-parse', 'HEAD'), f.local);
+});
+
+test('explicit dependency cleanup refuses unrelated ignored data and never removes a busy checkout', t => {
+  const f = fixture(t, { squash: true });
+  const deps = join(f.worktree, 'node_modules'), other = join(f.worktree, 'build');
+  mkdirSync(deps);
+  writeFileSync(join(deps, 'generated'), 'installed');
+  const apply = options => finishTask({ ...f.options, apply: true, ...options });
+  assert(apply().some(line => line.includes('ignored node_modules')));
+  mkdirSync(other);
+  writeFileSync(join(other, 'unknown'), 'keep');
+  assert(apply({ removeNodeModules: true }).some(line => line.startsWith('RETAIN .harness')));
+  assert(existsSync(deps));
+  rmSync(other, { recursive: true });
+  apply({ removeNodeModules: true, busy: () => 'active' });
+  assert(existsSync(deps));
+  assert(apply({ removeNodeModules: true }).includes('REMOVED branch feature/task'));
+  assert(!existsSync(f.worktree));
+});
 
 test('preview preserves the squash head; apply fast-forwards and removes the worktree, branch and tracking configuration', t => {
   const f = fixture(t, { squash: true });

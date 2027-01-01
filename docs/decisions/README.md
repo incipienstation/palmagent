@@ -43,9 +43,10 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 
 Start with the question. Read related decisions, follow their replacement links and check for
 conflicts with an Accepted constraint. Reuse an existing record when it still fits. Propose one
-new record for each distinct choice. Use the next unused four-digit number and a short filename
-such as `NNNN-short-title.md`. Retain the original date and identify retrospective entries.
-Update the index in the same PR, in number order. Keep current behavior in the owning guide.
+new record for each distinct choice. `node scripts/decision.mjs propose <slug> --title <title>`
+creates the numbered template and index entry. For retrospective entries, specify the original
+`--date YYYY-MM-DD` and explain the provenance. Refresh the table after edits with
+`node scripts/decision.mjs index`. Keep current behavior in the owning guide.
 
 ### Decision status
 
@@ -123,8 +124,9 @@ checks still reject broken local Markdown links.
 
 ### Weekly audit
 
-Run `node scripts/check-decisions.mjs --audit` in a checkout with `develop` history for the
-open questions, implementation commits and linked tests. The audit reports unverifiable
+Run `node scripts/check-decisions.mjs --weekly` for a pinned local `develop` snapshot.
+Use `--recent <snapshot-sha>` for the last eight days of first-parent changes or `--audit`
+to inspect working files against HEAD. The audit reports unverifiable
 adoption evidence as a gap. A missing local commit may indicate incomplete history.
 The report leaves records and review dates unchanged.
 

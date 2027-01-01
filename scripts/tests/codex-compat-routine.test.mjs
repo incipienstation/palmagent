@@ -105,6 +105,11 @@ else if (args[0] === 'api') {
       console.log(JSON.stringify({workflow_run_id:42,html_url:'https://example.invalid/run/42'}));
     });
   }
+  else if (endpoint.endsWith('/actions/runs/42')) {
+    const pr=read(); pr.merged=true; pr.merged_at='2026-01-01T00:00:00Z'; pr.merge_commit_sha=pr.head.sha; write(pr);
+    console.log(JSON.stringify({id:42, event:'workflow_dispatch', head_branch:'develop', path:'.github/workflows/merge-develop.yml',
+      display_title:'Merge PR '+pr.number+' at '+pr.head.sha, status:'completed', conclusion:'success'}));
+  }
   else if (method === 'PATCH') { let data=''; process.stdin.on('data', c => data += c); process.stdin.on('end', () => {
     const pr = {...read(), ...JSON.parse(data)}; write(pr); console.log(JSON.stringify(pr));
   }); }
@@ -118,9 +123,6 @@ else if (args[0] === 'api') {
   else if (endpoint.endsWith('git/ref/heads/develop')) console.log(JSON.stringify({object:{sha:git('rev-parse','origin/develop')}}));
   else process.exit(96);
 } else if (args[0] === 'run') {
-  if (args[1] === 'watch' && args[2] === '42') {
-    const pr=read(); pr.merged=true; pr.merged_at='2026-01-01T00:00:00Z'; pr.merge_commit_sha=pr.head.sha; write(pr); process.exit(0);
-  }
   if (args[1] === 'rerun') { fs.writeFileSync(file+'.retried',read().head.sha); process.exit(0); }
   if (args.includes('--log-failed')) console.log('DOMException [TimeoutError]: The operation was aborted due to timeout');
   else console.log(JSON.stringify({databaseId:12,attempt:fs.existsSync(file+'.retried') && fs.readFileSync(file+'.retried','utf8')===read().head.sha ? 2 : 1,headSha:read().head.sha,headBranch:read().head.ref,event:'pull_request',workflowName:'ci',

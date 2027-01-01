@@ -6,6 +6,7 @@ import {
   readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync,
 } from 'node:fs';
 import { DISTRIBUTION } from './lib/product.mjs';
+import { validateRepositorySkills } from './lib/repository-skills.mjs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -111,8 +112,22 @@ export function syncSkills(root, { check = false } = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
+    const usage = 'Usage: node scripts/sync-skills.mjs [--check | --link]';
+    if (process.argv[2] === '--help') {
+      console.log(`${usage}\nSync operator packages, --check for drift, or --link missing repository skill symlinks.`);
+      process.exit(0);
+    }
+    if (process.argv.length > 3 || (process.argv.length === 3 && !['--check', '--link'].includes(process.argv[2]))) {
+      throw new Error(usage);
+    }
     const check = process.argv.includes('--check');
     const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    if (process.argv.includes('--link')) {
+      const errors = validateRepositorySkills(root, { linkMissing: true });
+      if (errors.length) throw new Error(errors.join('\n'));
+      console.log('Repository skill links ready.');
+      process.exit(0);
+    }
     const result = syncSkills(root, { check });
     result.drift.push(...syncPluginManifests(root, { check }));
     if (result.drift.length) {
