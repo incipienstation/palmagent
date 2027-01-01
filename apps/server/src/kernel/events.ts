@@ -9,6 +9,7 @@ export interface EventRow {
 export interface ReadChangePublisher { emitReadChange(change: SseReadChangeFrame): void }
 
 export interface TaskEventPublisher {
+  readonly hasEventListeners?: boolean;
   emitEvent(row: EventRow): void;
   emitTaskChanges(tasks: TaskState[], removed: string[]): void;
   emitTasks(tasks: TaskState[]): void;

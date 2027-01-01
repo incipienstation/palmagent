@@ -6,7 +6,7 @@ import type { RoutineService } from "../../../src/modules/routines/application/u
 import type { RoutineTaskUseCases } from "../../../src/modules/routines/application/ports/outbound/routines.js";
 import type { RoutineRuntime } from "../../../src/modules/routines/application/ports/outbound/routine-runtime.js";
 
-const tasks: RoutineTaskUseCases & { createdTask(): undefined } = { createdTask() { return undefined; }, updating: false, createTask() { throw Error("unexpected task"); } };
+const tasks: RoutineTaskUseCases = { updating: false, createTask() { throw Error("unexpected task"); } };
 const routine = { id: "routine", kind: "script" } as Routine;
 function fixture() {
   let active = 0, starts = 0, reads = 0, changes = 0, failStatus = false;

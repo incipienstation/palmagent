@@ -22,6 +22,7 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   acknowledgePinkyReminder(id: string, at: number, replyToKey?: number): boolean;
   lastMessageImported(id: string, sessionId: string): boolean;
   lastAssistantMessageId(id: string): string | undefined;
+  pinkyWorkerAnswers(id: string, runId: string): { question: string; answer: string; selected: string[] }[];
   pinkyBackgroundReply(id: string, runId: string): { replyTo?: PinkyReplyTarget; answered: boolean } | undefined;
   hasSessionImport(id: string, source: string): boolean;
   registerPinkyToolRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice): void;
@@ -46,7 +47,7 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
   setTaskRawSeq(id: string, seq: number): void;
   getTaskRawSeq(id: string): number;
   replyPreviewMessage(taskId: string, key: number, path: string, kind: "image" | "html" | "file"): { id?: string } | undefined;
-  revisedReplyOutputs(taskId: string, from: number, through: number): { key: number; id?: string; images: Set<string>; files: Set<string> }[];
+  revisedReplyOutputs(taskId: string, from: number, through: number): { key: number; id?: string; text: string; images: Set<string>; files: Set<string> }[];
   appendAgentEvents(taskId: string, events: AgentEvent[], rawSeq?: number, provider?: import("./event-batches.js").ProviderLine): EventRow[];
   importSessionEvents(task: TaskState, events: AgentEvent[], sourceIds?: string[], supplement?: { events: AgentEvent[]; ids: string[] }): EventRow[];
   inFlightTaskIds(): string[];

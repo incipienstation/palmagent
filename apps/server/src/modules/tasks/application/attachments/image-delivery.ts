@@ -4,6 +4,8 @@ import { DELIVERED_IMAGE_PATTERN, DELIVERED_IMAGE_PREFIX, type AgentEvent } from
 export class ImageDeliveryReceipts {
   private readonly tails = new Map<string, { messageId?: string; text: string }>();
 
+  hasTail(taskId: string) { return this.tails.has(taskId); }
+
   from(event: AgentEvent): Set<string> {
     const found = new Set<string>();
     const scan = (text: string) => {

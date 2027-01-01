@@ -25,6 +25,7 @@ import (
 )
 
 type gateway struct {
+	owner               *Owner
 	prepared            readStatements
 	db                  *sql.DB
 	hub                 *Hub
@@ -102,17 +103,44 @@ func (g *gateway) start(cfg ingress) (int, error) {
 	}}
 	sessions := NewHub()
 	proxy := &httputil.ReverseProxy{Transport: transport, Rewrite: func(p *httputil.ProxyRequest) {
+		p.Out.Header.Del("X-Palmagent-Observe")
+		if observe, ok := p.In.Context().Value(observerKey{}).(string); ok {
+			p.Out.Header.Set("X-Palmagent-Observe", observe)
+		}
 		p.Out.URL.Scheme = "http"
 		p.Out.URL.Host = "localhost"
 		p.Out.Host = p.In.Host
 		p.Out.URL.RawQuery = p.In.URL.RawQuery
 	}, ModifyResponse: func(res *http.Response) error {
-		history := res.Header.Get("X-Palmagent-History")
-		res.Header.Del("X-Palmagent-History")
-		if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
-			return nil
+		for {
+			initial := res.Header.Get("X-Palmagent-Snapshot")
+			res.Header.Del("X-Palmagent-Snapshot")
+			history := res.Header.Get("X-Palmagent-History")
+			res.Header.Del("X-Palmagent-History")
+			if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
+				return nil
+			}
+			if initial == "" {
+				return g.stream(res, cfg, sessions, history, nil)
+			}
+			if initial != res.Request.Header.Get("X-Palmagent-Observe") {
+				return errors.New("unexpected snapshot request")
+			}
+			first, fence := g.initialFrame(res.Request, cfg, initial)
+			if first != nil {
+				return g.stream(res, cfg, sessions, fence, first)
+			}
+			// The metadata feed hasn't been exposed yet. Reopen the same
+			// bodyless GET once with the full adapter for legacy records.
+			res.Body.Close()
+			retry := res.Request.Clone(res.Request.Context())
+			retry.Header.Del("X-Palmagent-Observe")
+			fallback, err := transport.RoundTrip(retry)
+			if err != nil {
+				return err
+			}
+			*res = *fallback
 		}
-		return g.stream(res, cfg, sessions, history)
 	}}
 	server := &http.Server{Handler: directReads(cfg, g, proxy), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	var handoff net.Listener
@@ -196,10 +224,46 @@ func openHandoff(path string) (net.Listener, error) {
 	return ln, nil
 }
 
+// The private feed is already observing metadata. Select the initial Task
+// data, authorization and history fence in a single committed snapshot.
+func (g *gateway) initialFrame(r *http.Request, cfg ingress, initial string) ([]byte, string) {
+	var task, token, fence string
+	if initial == "detail" {
+		task = r.URL.Query().Get("task")
+		if !projectTaskKey(task) {
+			return nil, ""
+		}
+	} else if initial != "inbox" {
+		return nil, ""
+	}
+	if cfg.AuthEnabled {
+		cookie, err := r.Cookie(cfg.CookieName)
+		if err != nil {
+			return nil, ""
+		}
+		token = cookie.Value
+	}
+	q := url.Values{"taskId": {task}, "version": {cfg.Version}}
+	body, err := g.readSnapshot(r.Context(), "stream", q, func(o *snapshot) bool {
+		now := time.Now().UnixMilli()
+		if cfg.AuthEnabled && o.scalar("SELECT 1 FROM auth_sessions WHERE token=? AND expires_at>? AND created_at>?", token, now, now-cfg.SessionTTLms) == nil {
+			return false
+		}
+		if task != "" {
+			fence = fmt.Sprintf("%d/%s", num(o.scalar(eventHeadSQL, task)), url.PathEscape(task))
+		}
+		return true
+	})
+	if err != nil || body == nil {
+		return nil, ""
+	}
+	return append(append([]byte(": connected\n\ndata: "), body...), '\n'), fence
+}
+
 // The route adapter authenticates the initial request and identifies the
 // selected project Task. Subscribe before rereading the committed head to
 // cover commits between the route's snapshot and response header delivery.
-func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history string) error {
+func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history string, first []byte) error {
 	ctx, cancel := context.WithCancel(res.Request.Context())
 	source := res.Body
 	in, out := io.Pipe()
@@ -287,10 +351,25 @@ func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history
 		}
 		frames := make(chan []byte)
 		go readFrames(ctx, source, frames)
-		// The first two frames are the connection comment and the snapshot.
-		for initial := 0; ; {
+		// The subscription and head reread above cover changes since the
+		// snapshot, including the last commit of a quiet turn.
+		sent := 0
+		if first != nil {
+			if !send(first) {
+				return
+			}
+			sent = 2
+		}
+		for {
 			var ready <-chan int64
-			if initial >= 2 {
+			if sent >= 2 {
+				// Also bridge the snapshot gap when no further commit arrives.
+				if current > through {
+					if !send(fmt.Appendf(nil, "data: {\"type\":\"history-change\",\"taskId\":%s,\"through\":%d}\n\n", encode(task), current)) {
+						return
+					}
+					through = current
+				}
 				ready = heads
 			}
 			select {
@@ -310,14 +389,7 @@ func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history
 				if !ok || !send(frame) {
 					return
 				}
-				initial++
-			}
-			// Also bridge the snapshot gap when no further commit arrives.
-			if initial >= 2 && current > through {
-				if !send(fmt.Appendf(nil, "data: {\"type\":\"history-change\",\"taskId\":%s,\"through\":%d}\n\n", encode(task), current)) {
-					return
-				}
-				through = current
+				sent++
 			}
 		}
 	}()

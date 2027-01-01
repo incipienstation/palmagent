@@ -49,6 +49,7 @@ func logItem(seq int64, event object) object {
 			item["phase"] = p["phase"]
 		}
 		optional(item, "replyTo", p["replyTo"])
+		optional(item, "pinkyReport", p["pinkyReport"])
 		optional(item, "pinkyOptions", p["pinkyOptions"])
 	} else {
 		if oneOf(kind, "tool_call", "tool_result") {
@@ -155,7 +156,13 @@ const saveRow = `INSERT INTO conversation_rows(task_id,seq,block_start,end_seq,r
  VALUES (?,?,?,?,?,?,?) ON CONFLICT(task_id,seq) DO UPDATE SET block_start=excluded.block_start,
  end_seq=excluded.end_seq,revision=excluded.revision,body_json=excluded.body_json,wire_json=excluded.wire_json`
 
-func (o *Owner) saveBlock(id string, start int64, log []object, revision int64, previous bool) {
+func replyLinks(item object) bool {
+	text := str(item["text"])
+	return item["kind"] == "assistant_text" && (strings.Contains(text, "[") || strings.Contains(text, "/.palmagent/delivered-images/"))
+}
+
+func (o *Owner) saveBlock(id string, start int64, log []object, revision int64, previous bool) bool {
+	links := false
 	prior := map[int64]string{}
 	identities := map[int64]int64{}
 	for _, old := range o.rows("SELECT seq,body_json FROM conversation_rows WHERE task_id=? AND block_start=? AND body_json IS NOT NULL", id, start) {
@@ -205,15 +212,19 @@ func (o *Owner) saveBlock(id string, start int64, log []object, revision int64, 
 		old := prior[seq]
 		delete(prior, seq)
 		if old != body {
+			if item := obj(row["item"]); replyLinks(item) {
+				links = true
+			}
 			o.exec(saveRow, id, seq, start, end, revision, body, wire(row, body, end, revision))
 		}
 	}
 	for k := range prior {
 		o.exec("UPDATE conversation_rows SET revision=?,body_json=NULL,wire_json=NULL WHERE task_id=? AND seq=?", revision, id, k)
 	}
+	return links
 }
 
-func (o *Owner) render(id string, cursor int64, batch object, assigned []object) {
+func (o *Owner) render(id string, cursor int64, batch object, assigned []object, text bool) {
 	meta := obj(batch["metadata"])
 	require(meta != nil, "Missing projection metadata")
 	start := int64(1)
@@ -231,6 +242,13 @@ func (o *Owner) render(id string, cursor int64, batch object, assigned []object)
 	if meta["boundary"] != nil {
 		split = num(meta["boundary"])
 		require(split >= 0 && split <= int64(len(assigned)), "Invalid projection boundary")
+	}
+	// Extending one visible message cannot change grouping or terminal
+	// evidence. Match the exact previous row before using this shortcut.
+	var previous string
+	size := len(log)
+	if text && size > 0 && log[size-1]["kind"] == "assistant_text" {
+		previous = displayJSON(message(log[size-1]))
 	}
 	events := list(batch["events"])
 	for i, row := range assigned {
@@ -254,7 +272,22 @@ func (o *Owner) render(id string, cursor int64, batch object, assigned []object)
 		}
 		log = appendItem(log, item)
 	}
-	o.saveBlock(id, start, log, cursor, false)
+	extended := false
+	if previous != "" && len(log) == size {
+		last := log[size-1]
+		row := message(last)
+		body := displayJSON(row)
+		n, err := o.exec(`UPDATE conversation_rows SET end_seq=?,revision=?,body_json=?,wire_json=?
+			WHERE task_id=? AND seq=? AND end_seq=? AND body_json=?`, cursor, cursor, body, wire(row, body, cursor, cursor), id, key(last), base, previous).RowsAffected()
+		check(err)
+		extended = n == 1
+		if extended {
+			batch["links"] = replyLinks(last)
+		}
+	}
+	if !extended && o.saveBlock(id, start, log, cursor, false) {
+		batch["links"] = true
+	}
 	o.exec(`INSERT INTO conversation_state(task_id,cursor,block_start,log_json,activity) VALUES(?,?,?,?,?)
  ON CONFLICT(task_id) DO UPDATE SET cursor=excluded.cursor,block_start=excluded.block_start,log_json=excluded.log_json,activity=excluded.activity`,
 		id, cursor, start, displayJSON(log), activity(log))

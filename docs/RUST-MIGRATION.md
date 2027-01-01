@@ -11,21 +11,21 @@ tradeoffs](performance/backend-stream.md).
 
 | Behavior on daemon installations | Authority | Remaining adapters |
 | --- | --- | --- |
-| Public HTTP listener, handoff, committed Task SSE and selected authenticated reads | Go Task gateway | TypeScript feature handlers, initial stream snapshot, session activity updates, WebAuthn and OAuth ceremonies |
-| Task creation, queue, run and command admission, approval and answer receipts, recovery, projections and event cursors | Go Task owner under the API lease | TypeScript provider handles, shared sessions, push delivery, file operations and schema bootstrap |
-| Retained execution reservations, capacity, ordered journal, command claims, receipts and process-exit observation | Go journal in the Task owner and the independent execution host’s Go peer | TypeScript execution adapter, provider SDKs, protocol decoding, file materialization and launch |
+| Public HTTP listener, handoff, canonical Task snapshots and history notifications, direct reads and session refresh | Go Task gateway and writer | TypeScript metadata observers, compatibility routes, WebAuthn and OAuth ceremonies |
+| Base schema, creation with dispatch, queue, run and command admission, approval and answer receipts, recovery, projections and event cursors | Go Task owner under the API lease | TypeScript provider handles, shared sessions, push delivery, file operations and historical projection repair |
+| Retained reservations, capacity, launch descriptors, ordered journal, command claims, receipts and process-exit observation | Go journal in the Task owner and the independent execution host’s Go peer | TypeScript provider SDKs, protocol decoding, file materialization and calls to the daemon launcher |
 | Pinky threads, account transitions, reminder receipts, Brain decisions, worker jobs and memory | Separate Go thread owner and compatible execution journal peers | TypeScript context assembly, provider calls, tool execution, notifications and deadline callbacks |
-| Routine definitions, calendar, capacity, admission, cadence, pending Task requests and history | Go scheduler sharing the application lease | Rust application HTTP and host operations, TypeScript delivery to Tasks |
+| Routine definitions, calendar, capacity, admission, cadence, pending Task requests, delivery receipts and history | Go scheduler sharing the application lease | Rust application HTTP and host operations, TypeScript invocation of Task creation |
 | Retained script execution, stop and result files | Rust routine host | Older retained releases may use their original Node host |
 | Space catalog writes and discovery matches, attachment index, push subscriptions, sessions, credentials and GitHub bindings | Go Task owner | TypeScript filesystem discovery, preferences, external integrations and login ceremonies |
 | Release preparation, activation, supervision and watchdogs | Rust daemon, application and update worker | CLI installation lock, provisioning, shared wire contracts and host operations |
 | PWA, shared models, provider-specific tools, terminal sessions and remaining installation and Space operations | TypeScript | Native process supervision and the selected persistence ports |
 
-The API starts the release-matched binary from the integrity manifest. Source
-and legacy configurations retain their local implementations. Enabling the
-[Go API in a source checkout](performance/task-stream.md#optional-go-api)
-selects the Task and Pinky paths. Independent execution hosts and routine
-scheduling depend on their installation capabilities.
+The API starts the release-matched binary from the integrity manifest.
+[Linux development](performance/task-stream.md#go-api-in-development)
+builds the Task and Pinky owners by default. Independent execution hosts and
+retained routine scheduling still require the daemon. Source-only tools and
+legacy launch modes can use local adapters. Select one writer per database.
 
 ## Read routing
 
@@ -34,7 +34,8 @@ project Task lists and details, transcript pages, changes, steps, activity
 details, usage and Routine reads directly. The same committed snapshot checks session lifetime and
 revocation, Task scope and data. For canonical project Task and history
 lookups, the gateway can return 404 when that snapshot proves the Task is absent.
-A session needing an activity update, an ambiguous cookie, a Task with a
+The writer can refresh activity for a canonical session before the final
+read. A busy writer, an ambiguous cookie, a Task with a
 different origin, a dirty projection or a request outside these routes goes
 through the private feature listener with its ordinary checks. Pinky keeps a
 separate database and private reader. The public route never chooses a database
@@ -42,8 +43,10 @@ or accepts a private reader command. Project lists exclude Pinky rooms.
 Read the queue and metadata together. Expose only pending public entries
 and omit delivery fingerprints, edit tokens and device details.
 
-Mediated reads use the private Go socket. TypeScript bootstraps the schema,
+Mediated reads use the private Go socket. TypeScript opens private files,
 repairs historical dirty projections and validates shared response shapes.
+The Go owner initializes the shared schema, additive columns, grant
+invalidation, queue index, triggers and data marker in one transaction.
 Transcript pages retain the 30-item and 256 KiB budgets, continuation key and
 revision, tombstones and 50-step activity pages. Activity details preserve the
 full inclusive tool range.
@@ -97,7 +100,8 @@ On daemon-backed installations the API coordinator passes its locked file descri
 a release-matched Go worker. The worker validates the lock inode before opening the
 product database. Startup prepares the complete attachment list. The execution adapter
 installs those handles synchronously, then Go commits recovery before callbacks run.
-Source and legacy configurations use their local implementation.
+Linux development uses the Go worker with the configured provider adapter.
+The source compatibility command and legacy launch modes retain local readers and writers.
 
 New retained turns persist the journal UUID in the queue before reserving the execution.
 A journal from another turn fails attachment. Older queues use their existing retained
@@ -124,6 +128,11 @@ manages live handles and delivers push notifications. The Go writer renders
 on the write connection and publishes only after the outer commit. Startup
 finishes schema bootstrap and projection repair before serving requests.
 
+Creation commits the Task, queue reservation and visible prompt together.
+The scheduler confirms Routine delivery against the original project, agent,
+prompt and request ID in its settlement transaction, including after a lost
+creation reply. A mismatched success leaves the admission pending.
+
 The dispatch transition commits running status, the raw replay cursor reset and the
 queue's runtime-started marker together. The execution adapter can then start the
 provider for that run. If the owner dies after the commit, recovery must use retained
@@ -146,7 +155,8 @@ execution identities against a compatible SQLite schema. Agent routines deliver 
 The coordinator opens the private v1 execution database through its existing
 Task owner. Each independently retained host verifies the API artifact in its
 own release and starts a journal peer. A web restart cannot close provider
-stdin. The adapter bootstraps the schema, stages file-backed inputs and writes
+stdin. The Go coordinator initializes v1 and publishes durable launch descriptors.
+The adapter stages file-backed inputs and writes
 a private control file if the journal is busy. Replay restores the newest
 staged control before allowing a newer direct write.
 
@@ -157,12 +167,20 @@ write is pending or the provider emits a synchronous burst. Seal the group
 before claiming a command, settling it, or switching sessions or event kinds.
 Journal pages contain at most 256 events and stop at
 the first event reaching 256 KiB. A single larger event can therefore still
-make progress. The Task owner checks generation and raw sequence before
-committing a text run. A command receipt becomes visible only after the
+make progress. The Task owner checks execution, generation, session and raw
+sequence before [projecting a compatible prefix](decisions/0030-project-retained-executions.md).
+Text runs, questions, approval requests and selected scalar status events
+commit without returning raw payloads for a second write. Provider-specific
+events retain adapter ordering. On reattachment, validate the complete
+journal sequence. Return only the callbacks needed for terminal evidence
+and adapter state up to the saved cursor. A linked reply can leave a capture reference
+for post-commit work and restart recovery. A command receipt becomes visible only after the
 corresponding events. Lost acknowledgement never proves non-delivery.
 
-The Go readers watch the database and WAL and cross the writer lock before
-waking the adapter. The coordinator also registers for retained host exit
+The Go readers watch the database and WAL. A trailing writer barrier covers
+the last commit. While that barrier is blocked, additional file changes
+can signal progress at most once per 32 ms. The coordinator reads only
+committed rows. It also registers for retained host exit
 with a Linux pidfd and checks process identity. A failed watch or unsupported
 process monitor stops the channel. Idle native execution delivery has no
 periodic reconciliation. Launch uncertainty, staged writes and transient
@@ -213,6 +231,27 @@ Restore the matching application and scheduler together.
 Keep adapters required for retained releases and rollback until compatibility
 evidence permits their removal. Keep architecture checks effective by correcting
 dependencies or documenting a narrowly reviewed boundary.
+
+## Installed Node runtime
+
+The installed coordinator, retained provider and terminal hosts and CLI
+still need Node. Keep the runtime in the integrity manifest and retain the
+release that started each live host. Web development tools and provider
+executables installed outside Palmagent have independent requirements.
+
+Before retiring an adapter, check its replacement against the same boundary.
+
+| Adapter | Evidence for replacement |
+| --- | --- |
+| Provider SDKs, ACP bridges and MCP servers | Compare fresh, temporary and resumed sessions, streamed text, tool results, usage, cancellations, answers and approvals across an update. Check each supported agent. |
+| Login and account management | Reuse existing passkeys, counters and account bindings. Check origin enforcement, enrollment, expiry and revocation on open streams. |
+| Terminal and screen serializer | Restore input, output, resize, scrollback and reconnect state with a running process and an older saved screen. |
+| CLI, launcher and installation | Exercise install, staged update, failure recovery and rollback with retained executions. Check command compatibility and verify the actual processes and signed package contents. |
+
+Compare total installed bytes including shared runtimes and retained releases.
+Measure compiler time, edit to readiness, CI wall time and running memory
+separately. Removing an executable from a manifest alone cannot establish
+any of these savings.
 
 ## Standalone updates
 

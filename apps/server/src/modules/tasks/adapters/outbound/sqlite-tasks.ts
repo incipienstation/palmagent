@@ -424,6 +424,26 @@ hasSessionImport(id: string, source: string) {
         AND s.source_id=i.source_id AND s.event_id IS NULL)`).get(id, source);
   }
 
+// Only a confirmed response creates a chat receipt. Match its imported decision
+// by job and prompt identity, even if another question intervened or the host restarted.
+pinkyWorkerAnswers(id: string, runId: string) {
+    const prefix = "pinky-response:" + runId + ":";
+    const rows = this.db.prepare(`SELECT json_extract(q.payload_json,'$.text') AS question,
+      json_extract(a.payload_json,'$.text') AS answer,
+      coalesce(json_extract(a.payload_json,'$.pinkySelections'),
+        json_extract(a.payload_json,'$.pinkyChoice.selected'),'[]') AS selected
+      FROM session_event_sources r JOIN events a ON a.id=r.event_id AND a.task_id=r.task_id
+      JOIN session_event_sources d ON d.task_id=r.task_id
+        AND d.source_id='pinky-note:decision:' || substr(r.source_id,length('pinky-response:')+1)
+      JOIN events q ON q.id=d.event_id AND q.task_id=d.task_id
+      WHERE r.task_id=? AND r.source_id>=? AND r.source_id<?
+        AND a.kind='status' AND q.kind='assistant_text'
+        AND json_extract(a.payload_json,'$.subtype')='followup'
+        AND coalesce(json_extract(a.payload_json,'$.pinkyChoice.kind'),'question')='question'
+      ORDER BY a.seq`).all(id, prefix, prefix + "\uffff") as { question: string; answer: string; selected: string }[];
+    return rows.map(row => ({ ...row, selected: JSON.parse(row.selected) as string[] }));
+  }
+
 // Use the visible transcript so result-only answers and streamed replies count the same way.
 pinkyBackgroundReply(id: string, runId: string) {
     const source = "pinky-note:working:" + runId;
@@ -569,12 +589,12 @@ replyPreviewMessage(taskId: string, key: number, path: string, kind: "image" | "
 revisedReplyOutputs(taskId: string, from: number, through: number) {
     const replies = this.db.prepare(`SELECT seq AS key, json_extract(body_json, '$.item.messageId') AS id,
       json_extract(body_json, '$.item.text') AS text FROM conversation_rows
-      WHERE task_id = ? AND revision BETWEEN ? AND ? AND instr(body_json, '[') > 0
+      WHERE task_id = ? AND revision BETWEEN ? AND ? AND (instr(body_json, '[') > 0 OR instr(body_json, '/.palmagent/delivered-images/') > 0)
         AND json_extract(body_json, '$.type') = 'message' AND json_extract(body_json, '$.item.kind') = 'assistant_text'`)
       .all(taskId, from, through) as { key: number; id: string | null; text: string }[];
     return replies.map(({ key, id, text }) => {
       const { image: images, file: files } = replyOutputs(text);
-      return { key, id: id ?? undefined, images, files };
+      return { key, id: id ?? undefined, text, images, files };
     });
   }
 
@@ -594,9 +614,6 @@ appendAgentEvents(taskId: string, events: AgentEvent[], rawSeq?: number, provide
   }
 
 private nativeBatch(writer: TaskEventBatches, taskId: string, events: AgentEvent[], rawSeq?: number, session?: SessionImport, boundary?: number, provider?: ProviderLine): EventRow[] {
-      // Contiguous text cannot change a session, PR evidence or context
-      // usage. The native writer still verifies projection and turn state.
-      if (provider?.text) return writer.append(taskId, events, rawSeq, {}, undefined, provider);
       this.conversation.update(taskId);
       const task = this.getTask(taskId);
       if (!task) throw new Error("Task disappeared before event batch");

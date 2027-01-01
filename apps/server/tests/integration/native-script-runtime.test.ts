@@ -74,6 +74,9 @@ test("native scripts schedule and persist without web, recover without replay, a
   await assert.rejects(native.settleDispatch(first.id, { taskId: "t_wrong" }, false));
   assert.deepEqual(await native.nextDispatch(), first);
   const taskId = "t_" + first.task.clientRequestId;
+  await assert.rejects(native.settleDispatch(first.id, { taskId }, false), "an ID alone cannot confirm delivery");
+  db.insertTask({ taskId, repoId: "space", agent: "codex", prompt: "Plan", permission: first.task.permission ?? "read-only",
+    status: "idle", interrupted: false, createdAt: 1, updatedAt: 1, lastActivityAt: 1 });
   const settled = await native.settleDispatch(first.id, { taskId }, true);
   assert.equal(settled.next, null);
   assert.equal((await native.runs(agent.id))[0].taskId, taskId);

@@ -28,7 +28,7 @@ tool.registerTool("begin_background_work", {
 }, async input => {
   let receipt;
   if (journalDirectory) {
-    const journal = new ExecutionStore(journalDirectory);
+    const journal = new ExecutionStore(journalDirectory, !!journalBinary);
     try {
       if (journalBinary) journal.attachJournal(journalBinary, () => {}, () => process.exit(1), runId);
       receipt = journal.recordPinkyBackground(taskId, runId, input.message);

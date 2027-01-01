@@ -285,7 +285,7 @@ export interface PinkyWork {
   id: string;
   request: string;
   state: "review" | "queued" | "running" | "report" | "done";
-  outcome: "completed" | "failed" | "unconfirmed" | null;
+  outcome: "completed" | "incomplete" | "failed" | "unconfirmed" | null;
   summary: string | null;
   prompts: PinkyPrompt[];
 }

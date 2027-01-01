@@ -51,9 +51,9 @@ type Section = {
   kind: "attention" | "pinned" | "status" | "flat" | "space";
 };
 
-export function taskSections(tasks: TaskState[], repos: Map<string, Repo>, mode: "desktop" | "space" | "status",
-  spaceOrder: string[], { filtered, scoped = false }: { filtered: boolean; scoped?: boolean }) {
-  const { attention, pinned, recent } = groupTasks(tasks, mode === "desktop");
+export function taskSections(tasks: TaskState[], repos: Map<string, Repo>, mode: "space" | "status",
+  spaceOrder: string[], { filtered, scoped = false, prioritizeResponses = false }: { filtered: boolean; scoped?: boolean; prioritizeResponses?: boolean }) {
+  const { attention, pinned, recent } = groupTasks(tasks, prioritizeResponses);
   const sections: Section[] = [];
   if (attention.length) sections.push({ kind: "attention", key: "attention", label: "Needs you", tasks: attention.sort(compareTasks) });
   if (pinned.length) sections.push({ kind: "pinned", key: "pinned", label: "Pinned", tasks: pinned.sort(compareTasks) });

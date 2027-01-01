@@ -74,6 +74,7 @@ export class Db {
   readonly acknowledgePinkyReminder: SqliteTasks["acknowledgePinkyReminder"];
   readonly lastMessageImported: SqliteTasks["lastMessageImported"];
   readonly lastAssistantMessageId: SqliteTasks["lastAssistantMessageId"];
+  readonly pinkyWorkerAnswers: SqliteTasks["pinkyWorkerAnswers"];
   readonly pinkyBackgroundReply: SqliteTasks["pinkyBackgroundReply"];
   readonly hasSessionImport: SqliteTasks["hasSessionImport"];
   readonly searchPinkyMessages: SqliteTasks["searchPinkyMessages"];
@@ -133,8 +134,8 @@ export class Db {
   readonly upsertPushSub: SqliteTasks["upsertPushSub"];
   readonly deletePushSub: SqliteTasks["deletePushSub"];
   readonly listPushSubs: SqliteTasks["listPushSubs"];
-  constructor(readonly path: string) {
-    this.connection = openDatabase(path);
+  constructor(readonly path: string, bootstrap?: () => void) {
+    this.connection = openDatabase(path, bootstrap);
     try {
     const spaces = new SqliteSpaces(this.connection);
     this.spaceWriter = spaces;
@@ -203,6 +204,7 @@ export class Db {
     this.acknowledgePinkyReminder = tasks.acknowledgePinkyReminder.bind(tasks);
     this.lastMessageImported = tasks.lastMessageImported.bind(tasks);
     this.lastAssistantMessageId = tasks.lastAssistantMessageId.bind(tasks);
+    this.pinkyWorkerAnswers = tasks.pinkyWorkerAnswers.bind(tasks);
     this.pinkyBackgroundReply = tasks.pinkyBackgroundReply.bind(tasks);
     this.hasSessionImport = tasks.hasSessionImport.bind(tasks);
     this.searchPinkyMessages = tasks.searchPinkyMessages.bind(tasks);

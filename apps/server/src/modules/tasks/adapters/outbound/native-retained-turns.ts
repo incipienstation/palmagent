@@ -31,6 +31,11 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
     this.channel = new NativeCommandChannel(binary, ["task-command", database, ...(directory ? [directory] : [])], lease, onFailure,
       jobsChanged ?? (() => this.journalChanged?.()));
   }
+  bootstrap(): void { this.command({ kind: "bootstrap" }); }
+  replyCaptures() {
+    return this.command({ kind: "replyCaptures" }) as ReturnType<RetainedTurns["replyCaptures"]>;
+  }
+  captured(taskId: string, revision: number): void { this.command({ kind: "captured", taskId, revision }); }
   planCreation(facts: CreationFacts) {
     return this.command({ kind: "planCreation", ...facts }) as ReturnType<RetainedTurns["planCreation"]>;
   }
@@ -100,10 +105,25 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
     }
   }
 
+  private insert(task: TaskState, dispatch?: string) {
+    const row = JSON.stringify(taskToRow(task), (_key, value) => typeof value === "string" ? toUSVString(value) : value);
+    return this.command({ kind: "create", row, dispatch });
+  }
+  dispatch<T>(task: TaskState, prompt: (attachments?: T) => unknown, save?: () => T | undefined) {
+    const status = (payload: unknown): AgentEvent => ({
+      taskId: task.taskId, agent: task.agent, kind: "status", payload, ts: task.createdAt,
+    });
+    if (save) return this.transaction(() => {
+      this.insert(task);
+      return this.append(task.taskId, [status(prompt(save()))], undefined, {})[0];
+    });
+    const event = status(prompt());
+    const row = this.insert(task, JSON.stringify(event.payload)) as AssignedEvent;
+    return { ...row, event };
+  }
   create<T>(task: TaskState, prepareFiles?: () => T): T | undefined {
     const insert = () => {
-      const row = taskToRow(task);
-      this.command({ kind: "create", row: JSON.stringify(row, (_key, value) => typeof value === "string" ? toUSVString(value) : value) });
+      this.insert(task);
       return prepareFiles?.();
     };
     return prepareFiles ? this.transaction(insert) : insert();

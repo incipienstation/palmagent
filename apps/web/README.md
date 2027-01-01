@@ -27,6 +27,9 @@ composer refs and draft continuity.
 
 ## Run
 
+The browser uses [shared HTTP types](../../packages/shared/src/http-routes.ts).
+On Linux, install [Go](../task-watch/go.mod) for the development backend.
+
 ```bash
 # 1. backend (separate terminal) — serves /api on :4000
 pnpm dev                                  # = nx run @palmagent/server:dev

@@ -401,7 +401,7 @@ test("Pinky keeps room and reply drafts across task navigation", async ({ page }
   const sentAt = new Date().setHours(9, 0, 0, 0);
   const home = await mockPinkyHome(page);
   await page.goto("/#/pinky");
-  await expect(page.getByRole("heading", { name: "All tasks", exact: true })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search sessions" })).toBeVisible();
   await page.goto("/#/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const pinky = page.getByRole("switch", { name: "Pinky", exact: true });
@@ -626,6 +626,15 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
   await expect(guide).toHaveValue("");
   expect(actions[3]).toMatchObject({ type: "guide", id: "draft", text: "Keep the short headline" });
   await page.keyboard.press("Escape");
+  await send(page, home.taskId, {type: "event", event: {taskId: home.taskId, agent: "codex", ts: Date.now(), kind: "assistant_text",
+    payload: {text: "Headline updated.", phase: "final", messageId: "pinky-note:worker:draft",
+      pinkyReport: "Kept the short headline. Reviewed both drafts."}}}, 7);
+  const original = page.getByRole("button", {name: "View original report"});
+  await expect(page.getByText(/Reviewed both drafts/)).toHaveCount(0);
+  await original.press("Enter");
+  await expect(page.getByRole("dialog", {name: "Original report"})).toContainText("Reviewed both drafts.");
+  await page.keyboard.press("Escape");
+  await expect(original).toBeFocused();
   await expect(composer).toHaveValue("Separate draft");
 });
 

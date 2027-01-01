@@ -39,6 +39,7 @@ func newFixture(t *testing.T) *fixture {
 	f.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE repos (id TEXT PRIMARY KEY,path TEXT NOT NULL,default_base_ref TEXT NOT NULL,vcs TEXT NOT NULL);
  INSERT INTO repos VALUES ('space','/fixture','HEAD','none');
+ CREATE TABLE tasks(id TEXT PRIMARY KEY, repo_id TEXT, agent TEXT, prompt TEXT, origin TEXT);
  CREATE TABLE routines (id TEXT PRIMARY KEY,repo_id TEXT NOT NULL REFERENCES repos(id),kind TEXT NOT NULL,script_json TEXT,
  agent TEXT NOT NULL,title TEXT,prompt TEXT NOT NULL,permission TEXT NOT NULL,model TEXT,effort TEXT,preset TEXT NOT NULL,schedule TEXT NOT NULL,
  enabled INTEGER NOT NULL,last_run_at INTEGER,next_run_at INTEGER,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
@@ -310,7 +311,12 @@ func TestImmutableAgentRequestSurvivesRestartAndEdit(t *testing.T) {
 	settle := command{Op: "settleDispatch", Run: d.ID, TaskID: &task}
 	f.reject(settle, "unavailable")
 	task = "t_" + d.Task.ClientRequestID
-	f.call(settle)
+	f.reject(settle, "unavailable")
+	if _, err := f.db.Exec("INSERT INTO tasks VALUES(?,?,?,?,NULL)", task, d.Task.RepoID, d.Task.Agent, d.Task.Prompt); err != nil {
+		t.Fatal(err)
+	}
+	lost := "lost response after Task commit"
+	f.call(command{Op: "settleDispatch", Run: d.ID, Note: &lost})
 	note := "stale receipt"
 	f.call(command{Op: "settleDispatch", Run: d.ID, Note: &note})
 	runs := f.runs(id)

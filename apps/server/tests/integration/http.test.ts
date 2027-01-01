@@ -832,10 +832,22 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
       }
     }
   }
+  const cursor = t.mock.method(f.service, "eventCursor");
+  const list = t.mock.method(f.service, "listTasks");
+  const inbox = await fetch(base + "/api/stream?snapshots=1&taskChanges=1", { headers });
+  const changes = frames(inbox);
+  assert.deepEqual((await changes.next()).value.tasks.map((task: TaskState) => task.taskId), ["t"]);
+  assert.equal(list.mock.callCount(), 0, "the private observer never constructs the initial inbox");
+  f.hub.emitTaskChanges([{ ...f.db.getTask("t")!, title: "Changed" }], []);
+  assert.equal((await changes.next()).value.tasks[0].title, "Changed");
+  await changes.return(undefined);
+  list.mock.restore();
   const response = await open();
   assert.equal(response.status, 200);
   const reader = frames(response);
   assert.equal((await reader.next()).value.historyThrough, 0);
+  assert.equal(cursor.mock.callCount(), 0, "the gateway selects task and cursor together");
+  cursor.mock.restore();
   // No TS Hub publication. Only outer commits may advance the private stream.
   const append = (text: string, ts: number) => f.db.appendAgentEvents("t", [{ taskId: "t", agent: "codex",
     kind: "assistant_text", payload: { text, messageId: "answer", phase: "final" }, ts }]);
@@ -900,11 +912,11 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   fallback.mock.resetCalls();
   f.authStore.recordActivity("owner", Date.now() - 61_000, "device");
   assert.equal((await fetch(base + pathChanges, { headers })).status, 200);
-  assert.equal(fallback.mock.callCount(), 1, "session activity refresh goes through the coordinator");
+  assert.equal(fallback.mock.callCount(), 0, "activity is refreshed by the serialized Go writer");
   assert.ok(f.authStore.getSession("owner")!.lastActiveAt! > Date.now() - 60_000);
   const scoped = await fetch(base + pathChanges + "&taskId=another", { headers });
   assert.deepEqual(await scoped.json(), body, "internal parameters cannot replace public route identity");
-  assert.equal(fallback.mock.callCount(), 1);
+  assert.equal(fallback.mock.callCount(), 0);
   const writer = new Database(f.db.path);
   t.after(() => writer.close());
   writer.prepare("INSERT INTO task_message_state(task_id,state) VALUES (?,?)").run("t", JSON.stringify({
@@ -945,6 +957,15 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
     assert.deepEqual(await direct.json(), await original.json(), route);
   }
   await reader.return(undefined);
+
+  writer.exec("UPDATE tasks SET pr_urls=NULL, pr_url='https://github.com/example/project/pull/1' WHERE id='t'");
+  const legacy = frames(await open());
+  assert.equal((await legacy.next()).value.historyThrough, 64, "legacy records reopen through the full adapter");
+  await legacy.return(undefined);
+  writer.exec("UPDATE tasks SET pr_url=NULL WHERE id='t'");
+  const spoofed = frames(await fetch(base + "/api/stream", { headers: { ...headers, "X-Palmagent-Observe": "inbox" } }));
+  assert.deepEqual((await spoofed.next()).value.tasks.map((task: TaskState) => task.taskId), ["t"]);
+  await spoofed.return(undefined);
 
   const resumedResponse = await open();
   assert.equal(resumedResponse.status, 200);
@@ -1015,6 +1036,18 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("retained Task decisions commit on
   assert.equal(runs().length, 1);
   const text = observer.prepare("SELECT json_extract(payload_json,'$.text') FROM events WHERE task_id=? AND kind='assistant_text' ORDER BY seq");
   assert.deepEqual(text.pluck().all(taskId), events.map(e => e.payload.text));
+  const ack = t.mock.method(f.native!, "captured", () => {});
+  for (const text of ["[report](", "/tmp/report.html)"]) {
+    await host.provider(run, undefined, [{ taskId, kind: "assistant_text", payload: { messageId: "file", text, phase: "final" } }]);
+    await t.waitFor(() => assert.equal(ack.mock.callCount(), text.startsWith("[") ? 1 : 2));
+  }
+  const captures = f.native!.replyCaptures();
+  assert.equal(captures.length, 2);
+  const { revision } = captures[1];
+  assert.equal(f.db.revisedReplyOutputs(taskId, revision, revision)[0].text, "[report](/tmp/report.html)");
+  ack.mock.restore();
+  for (const item of captures) f.native!.captured(taskId, item.revision);
+  assert.deepEqual(f.native!.replyCaptures(), []);
   assert.equal((await approve("stale")).status, 409);
   const rejected = approve("p1");
   const first = await nextCommand();
@@ -2744,19 +2777,23 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   mkdirSync(workspace);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=", "base64");
   const report = join(workspace, "draft.pdf");
-  const summary = `Draft B fixes the date.\n\n![Preview](<${image}>) [Report](<${report}>)`;
+  const links = `![Preview](<${image}>) [Report](<${report}>)`;
+  const result = JSON.stringify({ pinkyReport: 1, status: "completed", result: "Date fixed.",
+    choices: [], unfinished: [], warnings: [], rollback: [], links: [links], details: ["Two drafts compared."] });
+  let resultHistory: readonly { role: string; text: string }[] = [];
   const pushes = t.mock.method(f.push, "notify", () => {});
   const open = async (release: string) => {
     const resources = new ResourceScope();
     const backend = new ExecutionBackend(directory, release, process.execPath, 2, () => {});
     const { service, workers } = createPinkyConversations(f.dir, f.service, resources, new ProcessSupervisor(2),
       backend, new WorktreeManager(), f.push, undefined, taskPreviews, undefined, undefined, goPinky, input => ({
-      async think({ event }) {
+      async think({ event, history }) {
+        resultHistory = history;
         if (input.provider !== "codex" || event.type !== "worker_result") throw new Error("Unexpected event");
         // Cleanup can occur while Brain rewrites the result. The worker's image
         // must already belong to this room even though its cwd is elsewhere.
         rmSync(workspace, { recursive: true, force: true });
-        return { type: "reply", message: event.outcome + " · " + event.summary };
+        return { type: "reply", message: "[]" };
       },
     }));
     await service.init();
@@ -2799,6 +2836,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   assert.equal(initial.workers.activity(home.taskId).earlierDecisionRoom, undefined);
   const job = store.list().find(r => r.taskId.startsWith("pinky-worker-"))!;
   assert.equal(job.args.agent, "claude");
+  assert.match(job.args.prompt, /"pinkyReport":1/);
   assert.equal(job.args.images?.[0]?.data, "WA==");
   assert.equal(job.args.permission, room.permission);
   assert.ok(store.claim(job.id));
@@ -2817,7 +2855,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   await advance(initial.workers);
   assert.equal(initial.workers.activity(room.taskId).jobs[0].operation, "read");
   store.append(job.id, { taskId: job.taskId, kind: "question",
-    payload: { requestId: "ask", questions: [{ id: "choice", question: "Which draft?", options: [{label: "A"}, {label: "B"}] }] } });
+    payload: { requestId: "async:ask", questions: [{ id: "choice", question: "Which draft?", options: [{label: "A"}, {label: "B"}] }] } });
   await advance(initial.workers);
   const question = initial.workers.activity(room.taskId).jobs[0].prompts[0];
   assert.equal(question.kind, "question");
@@ -2843,7 +2881,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     await assert.rejects(submit());
     const [command] = log.pending(job.id);
     assert.equal(next.workers.activity(room.taskId).jobs[0].deliveries?.[0].state, "accepted");
-    assert.deepEqual(command.body, {kind: "answer", answer: { requestId: "ask",
+    assert.deepEqual(command.body, {kind: "answer", answer: { requestId: "async:ask",
       answers: [{question: "Which draft?", questionId: "choice", selected: ["B"]}] }});
     log.settle(job.id, command.id, "delivered");
     await sent;
@@ -2870,7 +2908,7 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   try {
     writeFileSync(image, png);
     writeFileSync(report, "draft");
-    journal.append(job.id, { taskId: job.taskId, kind: "result", payload: { is_error: false, result: summary } });
+    journal.append(job.id, { taskId: job.taskId, kind: "result", payload: { is_error: false, result } });
     journal.finish(job.id);
   } finally { journal.close(); }
 
@@ -2892,7 +2930,18 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
     assert.equal(messages[0].text, "I’ll check both drafts.");
     assert.equal(messages[2].text, "Which draft?");
     assert.equal(messages[2].replyTo?.text, room.prompt);
-    assert.equal(messages.at(-1)?.text, "completed · " + summary);
+    assert.deepEqual(resultHistory.slice(-3), [
+      { role: "user", text: room.prompt },
+      { role: "assistant", text: "Which draft?" },
+      { role: "user", text: "B" },
+    ]);
+    const delivered = messages.at(-1)!;
+    assert.match(delivered.text, /\nB\n/);
+    assert.ok(delivered.text.includes(links));
+    assert.ok(!delivered.text.includes("Two drafts compared."));
+    assert.ok(delivered.pinkyReport?.includes("Date fixed."));
+    assert.ok(delivered.pinkyReport?.includes(links));
+    assert.ok(delivered.pinkyReport?.endsWith("Two drafts compared."));
     assert.equal(messages.at(-1)?.replyTo?.text, room.prompt);
     assert.equal(existsSync(image), false);
     const reply = [...page.transcript!].reverse().find(row => row.type === "message" && row.item.kind === "assistant_text");

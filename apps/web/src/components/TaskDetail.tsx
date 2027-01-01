@@ -28,8 +28,7 @@ import { useMessageRetry } from "../message-retry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isPinkyThreadId, AGENT_NAMES, usesTemporaryCodexThread, projectConversation, type PinkyReplyTarget, isClosedTaskStatus, isPinkyHome, needsTaskAttention, type TaskState } from "@palmagent/shared";
 import { notifyConversation } from "../conversation-notifications";
-import { Archive, Folder, Minimize2, Gamepad2, ListTodo, ListTree, Info, SquarePen, Trash2, Terminal, MessageCircle } from "lucide-react";
-import { openAllTasks } from "../session-search";
+import { Archive, Folder, Minimize2, Gamepad2, ListTree, Info, SquarePen, Trash2, Terminal, MessageCircle } from "lucide-react";
 import { useAppNavigation } from "./AppNavigation";
 
 import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
@@ -194,7 +193,9 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
   const description = deliveryMode === "queue"
     ? (ko ? "대기 중인 이 메시지에 적용됩니다." : "Applies to this queued message.")
     : (ko ? "작업이 끝난 뒤 보낼 다음 메시지에 적용됩니다." : "Applies to your next message while idle.");
-  const focusSessions = inPinky ? undefined : navigation?.focusSessions;
+  const composerNavigation = inPinky ? {} : {
+    keepFocus: navigation?.desktop, onNavigateLeft: navigation?.focusSessions,
+  };
   const hasComposer = creating || !localOwner && status !== "archived" && status !== "cancelled";
   // Drafts and attachments live in useTaskComposer. Keep an editable queue or edit session available.
   const questionOwnsDock = answering && !inPinky && !composeMode && !edit && !compaction.running;
@@ -237,8 +238,6 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
             <span className="shrink-0">{AGENT_NAMES[task.agent]}</span>
           </>}>
           {navigation?.openGame && !navigation.desktop && <IconButton aria-label="Open arcade" title="Arcade" onClick={event => navigation.openGame?.(event.currentTarget)}><Gamepad2 /></IconButton>}
-          {navigation?.desktop && <Button variant="ghost" shape="pill" className="@max-[30rem]/appbar:px-3" aria-label="All tasks" title="All tasks, including archived"
-            onClick={() => openAllTasks(navigation.desktopSidebar)}><ListTodo /><span className="@max-[30rem]/appbar:sr-only">All tasks</span></Button>}
           <div ref={setIndexSlot} className="empty:hidden" />
           {!navigation?.desktopSidebar && !creating && <IconButton className="pointer-events-auto touch-pan-y max-[22rem]:hidden" aria-label="New task" title="New task"
             onClick={startTask}>
@@ -350,7 +349,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
           reply={activeReply && <PinkyReplyPreview target={activeReply} busy={busy} onClose={() => selectReply(null)}>
             {task && !isClosedTaskStatus(task.status) && <PinkyMessageReminder task={task} target={activeReply} iconOnly />}
           </PinkyReplyPreview>}>
-          {hasComposer && !questionOwnsDock && (creating ? <Composer {...newChat.composer} compact={!!inPinky} onNavigateLeft={focusSessions} /> : <Composer onNavigateLeft={focusSessions}
+          {hasComposer && !questionOwnsDock && (creating ? <Composer {...newChat.composer} compact={!!inPinky} {...composerNavigation} /> : <Composer {...composerNavigation}
             compact={!!inPinky} usage={statusline} target={task && { taskId, repoId: task.repoId }} skills={edit ? editSkills : skills} onSkillsChange={edit ? setEditSkills : setSkills}
             voiceScope={`${taskId}:${edit?.id ?? reply?.key ?? "draft"}`} id={`task-compose-${taskId}`} label={ko ? "메시지" : "Message"} value={edit ? editText : compose}
             onChange={edit ? setEditText : sendError ? value => { dismissSendError(); setCompose(value); } : setCompose} busy={busy} disabled={!composeMode && !edit && !compaction.running} attachments={att}

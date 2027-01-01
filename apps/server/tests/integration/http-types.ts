@@ -1,5 +1,4 @@
-// Compile-time Hono RPC checks. The browser API type is inferred from the server's
-// chained routes; keeping this outside *.test.ts avoids loading it at runtime.
+// Compile-time checks on the shared public client, including failure narrowing.
 import { hc } from "hono/client";
 import type { AppType } from "../../src/composition/http-api.js";
 

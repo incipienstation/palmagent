@@ -36,7 +36,7 @@ export class ExecutionBackend implements RunnerBackend {
     private readonly concurrency: number, private readonly launch?: ExecutionLauncher,
     openJournal?: (directory: string, wake: () => void) => { request(body: object): unknown },
     private readonly onJournalFailure?: () => void) {
-    this.store = new ExecutionStore(directory);
+    this.store = new ExecutionStore(directory, !!openJournal);
     try {
       if (openJournal) this.store.connect(() => openJournal(directory, () => this.schedule()));
       this.store.setCapacity(concurrency);
@@ -147,24 +147,18 @@ class ExecutionHandle implements RunHandle {
   reconcile() {
     if (this.ended) return;
     if (this.store.native) {
-      const page = this.store.page(this.id, this.cursor, [...this.waiters.keys()]);
-      const events: RawEvent[] = page.rows.map(row => JSON.parse(row.body));
-      for (let i = 0; i < events.length;) {
-        const event = events[i], seq = page.rows[i].seq;
-        if (this.emit.text && event.kind === "assistant_text") {
-          const run = [event];
-          for (i++; i < events.length; i++) {
-            const next = events[i];
-            if (next.kind !== "assistant_text" || next.sessionId !== event.sessionId) break;
-            run.push(next);
-          }
-          this.emit.text(run, seq);
-        } else {
-          this.emit(event, seq);
-          i++;
-        }
-        this.cursor = page.rows[i - 1].seq;
+      const page = this.store.page(this.id, this.cursor, [...this.waiters.keys()], this.emit.committed && this.emit.projection?.());
+      if (page.commit) {
+        // A downstream failure may retry delivery, never the committed write.
+        this.cursor = page.commit.through;
+        this.emit.committed!(page.commit);
       }
+      for (const row of page.rows) {
+        this.emit(JSON.parse(row.body) as RawEvent, row.seq);
+        this.cursor = row.seq;
+      }
+      // Advance only after all retained evidence callbacks have succeeded.
+      if (page.replayedThrough !== undefined) this.cursor = page.replayedThrough;
       if (this.cursor < page.lastSeq) { this.wake(); return; }
       for (const [id, result] of Object.entries(page.receipts)) {
         const waiter = this.waiters.get(id);

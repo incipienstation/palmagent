@@ -29,7 +29,9 @@ export function navigationEntries(list: HTMLElement) {
 }
 
 // Route portals and in-page lists own their keyboard scope. Ignore nested menu portals and IME conversion.
-export function NavigationList({ onCancel, openOnRight, density, ...props }: ComponentProps<"div"> & { density?: Density; onCancel?: () => void; openOnRight?: boolean }) {
+export function NavigationList({ onCancel, openOnRight, wrapDown, density, ...props }: ComponentProps<"div"> & {
+  density?: Density; onCancel?: () => void; openOnRight?: boolean; wrapDown?: boolean;
+}) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -60,7 +62,7 @@ export function NavigationList({ onCancel, openOnRight, density, ...props }: Com
     }
     const index = rows.findIndex(row => row === target);
     const next = event.key === "ArrowUp" ? (index < 0 ? rows.length - 1 : index - 1) : index + 1;
-    const row = rows[next];
+    const row = rows[wrapDown && next === rows.length ? 0 : next];
     if (next === -1) input?.focus();
     row?.focus();
     if (enter) row?.click();

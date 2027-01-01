@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -127,4 +129,57 @@ func (o *Owner) auth(c object) any {
 		check(errors.New("Unknown authentication command"))
 	}
 	return nil
+}
+
+// A gateway refresh must never join a coordinator transaction. If the writer
+// is busy, the application will check the session through its ordered pipe.
+func (o *Owner) refreshSession(token string, ttl int64, ua string) (ok bool) {
+	if o == nil || !o.writer.TryLock() {
+		return false
+	}
+	defer o.writer.Unlock()
+	if !o.ready || len(o.pending) != 0 {
+		return false
+	}
+	defer func() {
+		if p := recover(); p != nil {
+			if _, expected := p.(commandError); !expected {
+				panic(p)
+			}
+			ok = false
+		}
+	}()
+	return o.auth(object{"op": "checkSession", "token": token, "ttl": ttl, "label": deviceLabel(ua)}) == true
+}
+
+// Coarse labels only. User agent text is neither persisted nor trusted.
+func deviceLabel(ua string) string {
+	labels := []string{}
+	for _, group := range deviceLabels {
+		for _, rule := range group {
+			if rule.match.MatchString(ua) {
+				labels = append(labels, rule.label)
+				break
+			}
+		}
+	}
+	if len(labels) == 0 {
+		return "Unknown device"
+	}
+	return strings.Join(labels, " · ")
+}
+
+var deviceLabels = [][]struct {
+	match *regexp.Regexp
+	label string
+}{
+	{
+		{regexp.MustCompile("Android"), "Android"}, {regexp.MustCompile("iPhone|iPod"), "iPhone"},
+		{regexp.MustCompile("iPad|Macintosh.*Mobile"), "iPad"}, {regexp.MustCompile("Windows"), "Windows"},
+		{regexp.MustCompile("Macintosh"), "macOS"}, {regexp.MustCompile("CrOS"), "ChromeOS"}, {regexp.MustCompile("Linux"), "Linux"},
+	}, {
+		{regexp.MustCompile("Edg(e|A|iOS)?/"), "Edge"}, {regexp.MustCompile("SamsungBrowser/"), "Samsung Internet"},
+		{regexp.MustCompile("OPR/"), "Opera"}, {regexp.MustCompile("Firefox/|FxiOS/"), "Firefox"},
+		{regexp.MustCompile("Chrome/|CriOS/"), "Chrome"}, {regexp.MustCompile("Safari/"), "Safari"},
+	},
 }

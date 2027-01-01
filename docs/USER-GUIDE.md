@@ -30,9 +30,10 @@ A missing Stable release never falls back to Preview.
 
 ## Switch sessions on desktop
 
-Choose an icon on the left to see its list beside the current view. **Tasks**
-opens a new task composer. Select a chat in the sidebar to resume it, or choose
-**All tasks** to use filters, browse by Space, or find archived tasks.
+Choose **Tasks** on the left to open the sidebar alongside your conversation or
+draft. Group chats by **Status** or **Space**, then select a chat to resume it.
+The sidebar remembers your grouping on this device. Choose **New task** to
+start a conversation.
 
 Use **↑** and **↓** to move through a sidebar list and **Enter** to select a row.
 In **Tasks**, the compose button sits above the list or in the conversation header
@@ -44,7 +45,8 @@ moves there temporarily and returns to its saved position once answered.
 
 In a desktop task or new task, press **←** at the start of the message box with
 no text selected to focus the current chat or the first available row. Use **↑**
-and **↓** to browse without switching chats. Press **→** or **Enter** to open
+and **↓** to browse without switching chats. Press **↓** on the last row to
+return to the first, or **↑** on the first row to focus search. Press **→** or **Enter** to open
 the focused chat and start typing, or **Escape** to return to your draft. If
 the list was collapsed, it closes again when you select a chat or cancel.
 
@@ -55,9 +57,9 @@ the agent or last activity time. Press **Enter** to open a result and focus its
 message box. **Escape** clears the search and returns focus. A sidebar opened by
 the shortcut closes again after a selection or cancellation.
 
-Choose **Search all tasks** to include archived tasks. Returning to the sidebar
-keeps your search and reading position. With the search cleared, **All tasks**
-opens your usual list with its own filters.
+Choose **Search all tasks** to include archived tasks in the same sidebar.
+Clear the search to return to your groups. To browse archived tasks on their
+own, open **Filters** and choose **Archived**.
 
 ## Switch views on a phone
 
@@ -94,13 +96,14 @@ Switching views keeps your search and filters. The app remembers your last view.
 All groups start expanded. Select a heading to collapse or expand its tasks. The app
 remembers your choice on this device. Search temporarily expands matching groups.
 
-In **All tasks** on desktop, **Needs you** and **Pinned** appear above the Space groups. Each Space heading stays in
+In the desktop sidebar, **Needs you** and **Pinned** appear above the other groups.
+Choose **Space** to group the remaining tasks by folder. Each Space heading stays in
 view as you scroll its tasks. Use its folder or plus button to open the Space or start a
 task there. Open **Spaces** to search by name or folder. On desktop, the sidebar
 lists Spaces beside the tasks of the last Space you selected or the most recently
 active Space on your first visit. Choose **All Spaces** for the activity overview
-or **Add Space** to connect another folder. With the sidebar closed, the folder
-button in **All tasks** opens the full Space list.
+or **Add Space** to connect another folder. With the sidebar closed, choose
+**Spaces** on the left to open the full Space list.
 
 In the Spaces sidebar, **Enter** opens the first search result and **Escape**
 clears the search. Spaces with the same name show a short folder qualifier.
@@ -450,9 +453,9 @@ server comes back online.
 ## Pin chats
 
 Choose **Pin** from a chat's **⋮** menu in the task list or conversation.
-**Pinned** appears above **Recent tasks** in navigation and above the
-[task groups](#spaces) in the list. Search and Space filters still apply.
-In navigation and on desktop **All tasks**, a chat awaiting your response
+**Pinned** appears above the [task groups](#spaces) and above **Recent tasks**
+in the phone drawer. Search and Space filters still apply.
+In the sidebar and phone drawer, a chat awaiting your response
 moves to **Needs you** until you answer.
 
 Drag a pinned chat to a new position in navigation, or open its **⋮** menu and

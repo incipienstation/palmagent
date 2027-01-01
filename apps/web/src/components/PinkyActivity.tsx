@@ -142,7 +142,8 @@ function WorkResult({ job }: { job: PinkyWork }) {
   const [expanded, setExpanded] = useState(false);
   const completed = job.outcome === "completed";
   const failed = job.outcome === "failed";
-  const status = completed ? (ko ? "완료" : "Completed") : failed ? (ko ? "실패" : "Failed") : (ko ? "결과 미확인" : "Unconfirmed");
+  const status = completed ? (ko ? "완료" : "Completed") : failed ? (ko ? "실패" : "Failed")
+    : job.outcome === "incomplete" ? (ko ? "미완료" : "Incomplete") : (ko ? "결과 미확인" : "Unconfirmed");
   const tone = completed ? "success" : failed ? "danger" : "warning";
   const content = <Item inset={false} labelLines={job.summary && !expanded ? 2 : undefined}
     start={<Icon icon={completed ? CircleCheck : failed ? CircleAlert : CircleHelp} tone={tone} />}
