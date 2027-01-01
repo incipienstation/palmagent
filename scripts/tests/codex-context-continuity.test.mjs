@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -66,6 +66,26 @@ test('SessionStart compact restores before generation and suppresses the Stop fa
   assert.equal(result.decision, undefined);
   f.rows.push(message('developer', result.hookSpecificOutput.additionalContext)); await f.save();
   assert.deepEqual(await runHook(f.input, f.home), {});
+});
+
+test('a long history still restores the original request when the recent records alone are inconclusive', async t => {
+  const f = await fixture(t);
+  const path = f.input.transcript_path;
+  const padding = { type: 'response_item', payload: { type: 'function_call_output', output: 'x'.repeat(5 * 1024 * 1024) } };
+  // Put the request outside the recent window, then move the reset outside it too.
+  f.rows.splice(-2, 0, padding);
+  await f.save();
+  const restored = await runHook({ ...f.input, hook_event_name: 'SessionStart', source: 'compact' }, f.home);
+  assert.match(restored.hookSpecificOutput.additionalContext, /Connected\./);
+  await appendFile(path, JSON.stringify(padding) + '\n');
+  const fallback = await runHook(f.input, f.home);
+  assert.equal(fallback.decision, 'block');
+  assert.equal(fallback.reason, restored.hookSpecificOutput.additionalContext);
+  await appendFile(path, JSON.stringify(message('user', 'Cancel the deployment.')));
+  assert.deepEqual(await runHook(f.input, f.home), {});
+  await assert.rejects(inspectContinuity({ ...f.input, session_id: 'different-session' }), /identity/);
+  await appendFile(path, '\n{"type":');
+  await assert.rejects(inspectContinuity(f.input), /Cannot read transcript record/);
 });
 
 test('a missing SessionStart delivery remains eligible for bounded Stop recovery', async t => {
