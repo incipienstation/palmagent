@@ -18,7 +18,7 @@ const buttonVariants = cva(
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary active:bg-accent",
         destructive: "bg-danger-subtle text-on-danger-subtle hover:bg-danger-subtle-hover hover:text-on-danger-subtle-hover active:bg-danger-subtle-pressed active:text-on-danger-subtle-pressed",
         outline: "border-border bg-background text-foreground hover:bg-muted aria-expanded:bg-muted active:bg-accent",
-        floating: cn(elevation.raised, "border border-border bg-background/70 text-foreground hover:bg-background/85 active:bg-background/90"),
+        floating: cn(elevation.raised, "pds-floating-action border border-border bg-background text-foreground supports-backdrop-filter:bg-background/80 backdrop-blur-md hover:bg-muted active:bg-accent"),
         ghost: "text-foreground hover:bg-muted aria-expanded:bg-muted active:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",
       },

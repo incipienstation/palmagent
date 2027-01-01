@@ -105,6 +105,7 @@
 :where(.pds-navigation-floating) button.pds-navigation-control:active { background-color: var(--muted); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .pds-navigation-floating::before { backdrop-filter: none; }
+  .pds-floating-action,
   :where(.pds-navigation-floating) .pds-navigation-control {
     background-color: var(--background);
     background-image: none;
