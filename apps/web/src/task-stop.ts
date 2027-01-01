@@ -2,7 +2,7 @@ import { isActiveTaskStatus } from "@palmagent/shared";
 import { api } from "./api";
 import { cacheSession } from "./query-lifecycle";
 import { beginTaskStop, finishWhenStopped, observeTaskActivity } from "./task-activity";
-import { toast } from "./components/ui/toaster";
+import { toast } from "@/shared/ui/toaster";
 
 export async function stopTaskTurn(taskId: string, runId?: string | null) {
   const stop = beginTaskStop(taskId);

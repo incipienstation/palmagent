@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import { ThemeSwitch, Related, usePreview } from "./Preview";
 import brand from "../brand.json";
 import { contrast } from "./contrast";
-import { palettes, tones } from "./tokens/palette";
+import { palettes, tones } from "@/shared/ui/tokens/palette";
 import "./curves.css";
 
 const modes = ["light", "dark"] as const;

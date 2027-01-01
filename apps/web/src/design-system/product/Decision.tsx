@@ -1,14 +1,14 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { usePinkyLanguage } from "@/pinky-language";
 import { Check, ChevronDown, Terminal } from "lucide-react";
 import { useState } from "react";
 import type { PermissionRequest } from "@palmagent/shared";
 import type { TaskActionKind } from "@/task-activity";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Button } from "@/components/ui/button";
-import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
-import { Icon, Inline, Stack, Surface, Text } from "@/design-system/primitives/layout";
-import { Spinner } from "@/components/ui/spinner";
+import { ScrollArea } from "@/shared/ui/scroll-area";
+import { Button } from "@/shared/ui/button";
+import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/shared/ui/disclosure";
+import { Icon, Inline, Stack, Surface, Text } from "@/shared/ui/primitives/layout";
+import { Spinner } from "@/shared/ui/spinner";
 
 export interface ApprovalControls {
   request?: PermissionRequest;

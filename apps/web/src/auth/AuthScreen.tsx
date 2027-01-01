@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Moon, Sun } from "lucide-react";
 
-import { IconButton } from "@/components/ui/button";
+import { IconButton } from "@/shared/ui/button";
 import { useTheme } from "../ThemeProvider";
 
 // A ghost Sun/Moon toggle for the auth screens. The Settings sheet (the theme

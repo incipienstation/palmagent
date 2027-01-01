@@ -1,23 +1,23 @@
-import { Feedback, Status } from "@/design-system/patterns/Feedback";
-import { ViewState } from "@/design-system/patterns/ViewState";
-import { PageBody } from "@/design-system/patterns/Page";
-import { FormField } from "./ui/field";
+import { Feedback, Status } from "@/shared/ui/patterns/Feedback";
+import { ViewState } from "@/shared/ui/patterns/ViewState";
+import { PageBody } from "@/shared/ui/patterns/Page";
+import { FormField } from "@/shared/ui/field";
 import { SpaceAccounts } from "./CodingAccounts";
 import { Fragment, useId, useRef, useState, type ReactElement } from "react";
 import { Folder, GitBranch } from "lucide-react";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { useActionState } from "../action-state";
 import { spaceQualifier } from "../space-context";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import type { Repo } from "@palmagent/shared";
 import { useSpaceOperations } from "../hooks/remote-operations";
 import { useRepos } from "../hooks/useRepos";
 import { cacheSession } from "../query-lifecycle";
 import { queryClient } from "../query-client";
 import { clientReadKeys } from "../client-query-keys";
-import { EditForm, FormActions } from "@/design-system/patterns/EditForm";
-import { Input } from "./ui/input";
-import { Separator } from "./ui/separator";
+import { EditForm, FormActions } from "@/shared/ui/patterns/EditForm";
+import { Input } from "@/shared/ui/input";
+import { Separator } from "@/shared/ui/separator";
 import { SettingsAction, SettingsCard, SettingsHelp, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
 
 function BaseBranchForm({ repo }: { repo: Repo }) {

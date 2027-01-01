@@ -1,12 +1,12 @@
-import { NavigationSection } from "@/design-system/patterns/Navigation";
+import { NavigationSection } from "@/shared/ui/patterns/Navigation";
 import { sessionLabel } from "@/lib/task-title";
 import { SessionEntry } from "@/design-system/product/SessionEntry";
 import { useRef, useState, type DragEvent } from "react";
 import type { PinnedGroupProps } from "@/design-system/product/SessionList";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { cn } from "../lib/utils";
+import { cn } from "@/shared/lib/utils";
 import type { moveTaskPin } from "../task-mutations";
-import { DropdownMenuItem } from "./ui/dropdown-menu";
+import { DropdownMenuItem } from "@/shared/ui/dropdown-menu";
 
 type Destination = { id: string; placement: "before" | "after" };
 export function PinnedNavigation(props: Parameters<typeof PinnedRows>[0]) {

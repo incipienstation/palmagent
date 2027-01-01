@@ -1,21 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Bell, Folder, Inbox, Pencil, Plus } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { RenameDialog } from "../components/RenameDialog";
 import { SettingsAction, SettingsCard, SettingsSwitchRow } from "../components/SettingsLayout";
-import { Input } from "../components/ui/input";
-import { cn } from "../lib/utils";
-import { foundationConfig, generateScales } from "./tokens/scales";
-import { NavigationGestureProvider } from "../NavigationGestureProvider";
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../components/ui/dialog";
+import { Input } from "@/shared/ui/input";
+import { cn } from "@/shared/lib/utils";
+import { foundationConfig, generateScales } from "@/shared/ui/tokens/scales";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { Choice, Flag } from "./Example";
 import { Preview, StoryLink } from "./Preview";
-import { SearchField } from "../components/ui/search-field";
+import { SearchField } from "@/shared/ui/search-field";
 import { guides, pages, reviews } from "./catalog";
-import { Item } from "./primitives/Item";
-import { Inline, Stack, Surface, Text } from "./primitives/layout";
-import { controlSize, densities, elevation, iconSize, indicator, motion, radius, radiusScale, spacing, typeStyle } from "./tokens/foundations";
+import { Item } from "@/shared/ui/primitives/Item";
+import { Inline, Stack, Surface, Text } from "@/shared/ui/primitives/layout";
+import { controlSize, densities, elevation, iconSize, indicator, motion, radius, radiusScale, spacing, typeStyle } from "@/shared/ui/tokens/foundations";
 
 const meta = { title: "PDS/Foundations", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
@@ -211,16 +210,14 @@ export const Motion: Story = { render: () => <MotionScale /> };
 
 function LayerExample() {
   const [sort, setSort] = useState("Recent");
-  return <NavigationGestureProvider>
-    <Dialog>
-      <DialogTrigger asChild><Button className="self-start" variant="outline">Open dialog with picker</Button></DialogTrigger>
-      <DialogContent>
-        <DialogTitle>Task list</DialogTitle>
-        <DialogDescription>The picker opens above this dialog.</DialogDescription>
-        <Choice label="Sort by" options={["Recent", "Name", "Status"]} value={sort} change={setSort} />
-      </DialogContent>
-    </Dialog>
-  </NavigationGestureProvider>;
+  return <Dialog>
+    <DialogTrigger asChild><Button className="self-start" variant="outline">Open dialog with picker</Button></DialogTrigger>
+    <DialogContent>
+      <DialogTitle>Task list</DialogTitle>
+      <DialogDescription>The picker opens above this dialog.</DialogDescription>
+      <Choice label="Sort by" options={["Recent", "Name", "Status"]} value={sort} change={setSort} />
+    </DialogContent>
+  </Dialog>;
 }
 
 export const Elevation: Story = {
@@ -316,17 +313,15 @@ function PrinciplesPage() {
   const trigger = useRef<HTMLButtonElement>(null);
   return <Preview title="Design principles" wide>
     <div className="grid items-start gap-6 md:grid-cols-2 md:gap-10">
-      <NavigationGestureProvider>
-        <SettingsCard divided aria-label="Session preferences">
-          <SettingsAction icon={Pencil} detail={name} ref={trigger} aria-haspopup="dialog"
-            onClick={() => setDraft(name)}>Session name</SettingsAction>
-          <SettingsSwitchRow icon={Bell} id="session-notifications" label="Notifications"
-            description="Notify me when the task finishes." defaultChecked />
-        </SettingsCard>
-        {draft !== undefined && <RenameDialog entity="Session" initialTitle={name} title={draft}
-          onChange={setDraft} valid={!!draft.trim() && draft.trim() !== name} returnFocus={trigger}
-          onCancel={() => setDraft(undefined)} onSave={() => { setName(draft.trim()); setDraft(undefined); }} />}
-      </NavigationGestureProvider>
+      <SettingsCard divided aria-label="Session preferences">
+        <SettingsAction icon={Pencil} detail={name} ref={trigger} aria-haspopup="dialog"
+          onClick={() => setDraft(name)}>Session name</SettingsAction>
+        <SettingsSwitchRow icon={Bell} id="session-notifications" label="Notifications"
+          description="Notify me when the task finishes." defaultChecked />
+      </SettingsCard>
+      {draft !== undefined && <RenameDialog entity="Session" initialTitle={name} title={draft}
+        onChange={setDraft} valid={!!draft.trim() && draft.trim() !== name} returnFocus={trigger}
+        onCancel={() => setDraft(undefined)} onSave={() => { setName(draft.trim()); setDraft(undefined); }} />}
       <dl className="grid gap-5">
         {[
           ["Hierarchy", "Lead with the label. Keep the current value quieter and explain only the consequence."],

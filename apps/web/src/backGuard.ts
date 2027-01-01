@@ -1,4 +1,4 @@
-import { dismissToast, toast } from "./components/ui/toaster";
+import { dismissToast, toast } from "@/shared/ui/toaster";
 
 const EXIT_WINDOW_MS = 2000;
 let hint: number | undefined;

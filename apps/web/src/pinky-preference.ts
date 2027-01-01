@@ -5,7 +5,7 @@ import { api } from "./api";
 import { readDraft, readMap } from "./hooks/useDraft";
 import { DEFAULT_OPTION } from "./model-choices";
 import { cacheSession } from "./query-lifecycle";
-import { toast } from "./components/ui/toaster";
+import { toast } from "@/shared/ui/toaster";
 
 const key = "pref:pinky";
 const queryKey = ["pinky", "preference"] as const;

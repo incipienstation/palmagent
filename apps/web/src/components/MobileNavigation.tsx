@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { Folder, LayoutGrid, ListTodo, Sparkles, type LucideIcon } from "lucide-react";
 import { navigate, type Route } from "../router";
-import { useToastObstacle } from "../hooks/useToastObstacle";
-import { IconButton } from "./ui/button";
+import { useToastObstacle } from "@/shared/ui/interaction/useToastObstacle";
+import { IconButton } from "@/shared/ui/button";
 
 function Destination({ label, icon: Icon, active, attention, expanded, onClick, title = label }: {
   label: string; icon: LucideIcon; active: boolean; attention?: boolean; title?: string; expanded?: boolean;

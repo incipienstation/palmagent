@@ -1,13 +1,13 @@
 import type { RefObject } from "react";
 import { ChevronDown, ShieldAlert, SlidersHorizontal } from "lucide-react";
 import { AGENT_NAMES, PERMISSIONS, permissionAlias } from "@palmagent/shared";
-import { cn } from "@/lib/utils";
-import { useDesktop } from "@/hooks/useDesktop";
+import { cn } from "@/shared/lib/utils";
+import { useDesktop } from "@/shared/ui/interaction/useDesktop";
 import { ComposerMenu, useComposerMenu } from "@/design-system/product/ComposerMenu";
 import { DEFAULT_OPTION, effortChoices, modelChoices } from "../model-choices";
 import { AgentSettingsSheetContent, ComposerSettingsMenu, permissionLabel, type AgentSettingsProps } from "./AgentSettings";
-import { Button, IconButton } from "./ui/button";
-import { Sheet, SheetTrigger } from "./ui/sheet";
+import { Button, IconButton } from "@/shared/ui/button";
+import { Sheet, SheetTrigger } from "@/shared/ui/sheet";
 
 export function useSettingsMenu() {
   return useComposerMenu(useDesktop());

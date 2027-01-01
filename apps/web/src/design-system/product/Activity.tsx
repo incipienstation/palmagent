@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Brain, FileText, Wrench } from "lucide-react";
-import { Spinner } from "@/components/ui/spinner";
-import { TraceDescription, TraceLine, TraceIcon, TraceTitle, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } from "@/components/ui/trace";
+import { Spinner } from "@/shared/ui/spinner";
+import { TraceDescription, TraceLine, TraceIcon, TraceTitle, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } from "@/shared/ui/trace";
 
 // Render details only while open. The caller owns loading, pagination and
 // remembered expansion so closing a step never discards the conversation.

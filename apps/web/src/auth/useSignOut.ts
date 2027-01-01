@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../api";
 import { invalidateClientReads } from "../query-lifecycle";
-import { toast } from "../components/ui/toaster";
+import { toast } from "@/shared/ui/toaster";
 let pending = false;
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };

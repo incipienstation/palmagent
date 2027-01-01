@@ -1,7 +1,7 @@
 import ts from "typescript";
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dependencyCycles, serverDependency, serverLocation, moduleReferences } from '../../../../scripts/lib/architecture.mjs';
+import { dependencyCycles, serverDependency, serverLocation, webDependency, webView, moduleReferences } from '../../../../scripts/lib/architecture.mjs';
 
 const source = file => `apps/server/src/${file}`;
 const check = (from, to, typeOnly = false) => serverDependency(source(from), source(to), './dependency.js', typeOnly);
@@ -54,4 +54,20 @@ test('AST scan covers type imports, re-exports, require and dynamic imports', ()
     ['./type.js', true], ['./named-type.js', true], ['./export-type.js', true], ['./wildcard.js', false],
     ['./inline.js', true], ['./required.js', false], ['./dynamic.js', false], ['./legacy.js', false],
   ]);
+});
+
+test('page internals, product views and catalog examples stay behind their web boundaries', () => {
+  const check = (from, to) => webDependency(`apps/web/src/${from}`, `apps/web/src/${to}`, './module');
+  assert.equal(check('app/App.tsx', 'pages/chat/index.ts'), undefined);
+  assert.equal(check('pages/chat/ui/Chat.tsx', 'pages/chat/model/messages.ts'), undefined);
+  assert.equal(check('pages/chat/ui/Chat.tsx', 'shared/ui/button.tsx'), undefined);
+  assert.match(check('app/App.tsx', 'pages/chat/ui/Chat.tsx'), /public page entry/);
+  assert.match(check('pages/inbox/ui/List.tsx', 'pages/chat/index.ts'), /each other/);
+  assert.match(check('pages/chat/model/draft.ts', 'design-system/product/MessageQueue.tsx'), /product view/);
+  assert.match(check('shared/ui/dialog.tsx', 'hooks/useInbox.ts'), /product module/);
+  assert.match(webDependency('apps/web/src/shared/lib/utils.ts', 'packages/shared/src/index.ts', '@palmagent/shared'), /product contracts/);
+  assert.match(check('shared/ui/dialog.tsx', 'shared/ui/patterns/Picker.tsx'), /composed pattern/);
+  assert.match(check('design-system/product/Message.tsx', 'design-system/ProductExamples.tsx'), /catalog/);
+  assert.ok(webView('apps/web/src/pages/chat/ui/Chat.tsx'));
+  assert.ok(!webView('apps/web/src/pages/chat/model/stream.ts'));
 });

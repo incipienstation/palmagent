@@ -5,10 +5,11 @@ import { fileURLToPath } from "node:url";
 // Execute both production modules in a fresh realm for each case. Only platform
 // and UI boundaries are replaced; subscription cleanup and preference ordering
 // remain real. These tests use no page, browser context, or fixture server.
+const toaster = "@/shared/ui/toaster";
 const source = buildSync({
   entryPoints: [fileURLToPath(new URL("../../src/push-preference.ts", import.meta.url))],
   bundle: true, platform: "node", format: "cjs", write: false,
-  external: ["./api", "./components/ui/toaster", "./update-state"],
+  external: ["./api", toaster, "./update-state"],
 }).outputFiles[0].text;
 const turn = () => new Promise<void>(resolve => setImmediate(resolve));
 
@@ -47,7 +48,7 @@ export function pushModel(permission: NotificationPermission = "granted", subscr
       subscribe: async () => { await request("subscribe"); },
       unsubscribe: async () => { await request("unsubscribe"); },
     } } },
-    "./components/ui/toaster": { toast: (value: { title: string }) => probe.toasts.push(value) },
+    [toaster]: { toast: (value: { title: string }) => probe.toasts.push(value) },
     "./update-state": { beginBrowserWork: () => { work++; return () => { work--; }; } },
   };
   const notification = {

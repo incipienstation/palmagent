@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Maximize } from "lucide-react";
-import { IconButton } from "./ui/button";
-import { Dialog, DialogTrigger } from "./ui/dialog";
+import { IconButton } from "@/shared/ui/button";
+import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
 import { ImageViewerContent } from "./ImageViewerContent";
 
 export default function MermaidViewport({ url }: { url: string }) {

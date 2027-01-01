@@ -1,10 +1,10 @@
-import { ActionFeedback } from "./patterns/Feedback";
+import { ActionFeedback } from "@/shared/ui/patterns/Feedback";
 import { useRef, useState } from "react";
 import { RenameDialog } from "@/components/RenameDialog";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/shared/ui/button";
+import { Sheet, SheetBody, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import { Example, Flag } from "./Example";
-import { ConfirmDialog } from "./patterns/ConfirmDialog";
+import { ConfirmDialog } from "@/shared/ui/patterns/ConfirmDialog";
 
 const sessions = ["Review search", "Check mobile layout", "Plan the next release", "Organize notes", "Test keyboard input",
   "Review permissions", "Update examples", "Triage issues", "Prepare screenshots", "Verify links", "Publish documentation"];

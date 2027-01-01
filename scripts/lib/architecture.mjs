@@ -82,3 +82,42 @@ export function moduleReferences(ts, source) {
   visit(source);
   return references;
 }
+
+const webRoot = 'apps/web/src/';
+const example = path => path.startsWith('design-system/') && !/^design-system\/(product|screens)\//.test(path);
+
+export function webView(path) {
+  if (!path.startsWith(webRoot)) return false;
+  const file = path.slice(webRoot.length);
+  return /^(components|auth|shared\/ui|pages\/[^/]+\/ui|design-system\/(product|screens))\//.test(file)
+    && file !== 'auth/useSignOut.ts';
+}
+
+// Keep the migrated boundaries closed even when an import is type-only.
+// Existing product modules can serve a page, but cannot reach back into it.
+export function webDependency(source, target, specifier) {
+  if (!source.startsWith(webRoot)) return;
+  const from = source.slice(webRoot.length);
+  const shared = from.startsWith('shared/');
+  if (shared && (specifier.startsWith('@palmagent/') || target?.startsWith('packages/shared/'))) {
+    return 'shared web code cannot import product contracts';
+  }
+  if (!target?.startsWith(webRoot)) return;
+  const to = target.slice(webRoot.length);
+  if (shared && !to.startsWith('shared/') && to !== 'brand.json') return 'shared code cannot import a product module';
+  if (from.startsWith('shared/lib/') && to.startsWith('shared/ui/')) return 'shared libraries cannot import UI';
+  if (from.startsWith('shared/ui/') && !from.startsWith('shared/ui/patterns/') && to.startsWith('shared/ui/patterns/')) {
+    return 'a shared control cannot depend on a composed pattern';
+  }
+  if (example(to) && !example(from)) return 'production code cannot depend on catalog examples';
+  const app = from === 'main.tsx' || from.startsWith('app/');
+  if (!app && (to === 'main.tsx' || to.startsWith('app/'))) return 'only the application entry can import application assembly';
+  const [, page, segment] = from.split('/');
+  if (from.startsWith('pages/') && segment === 'model' && /^(pages\/[^/]+\/ui|components|design-system)\//.test(to)) {
+    return 'page state cannot import a product view';
+  }
+  if (!to.startsWith('pages/')) return;
+  if (from.startsWith('pages/') && to.startsWith(`pages/${page}/`)) return;
+  if (!app && !example(from)) return 'pages cannot depend on each other or be imported by lower layers';
+  if (!/^pages\/[^/]+\/index\.ts$/.test(to)) return 'use the public page entry';
+}

@@ -1,4 +1,4 @@
-import { toast } from "./components/ui/toaster";
+import { toast } from "@/shared/ui/toaster";
 import { disablePush, enablePush, getPushStatus, type PushStatus } from "./push";
 import { beginBrowserWork } from "./update-state";
 

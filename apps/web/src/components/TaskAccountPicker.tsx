@@ -1,13 +1,13 @@
 import { usePinkyLanguage } from "../pinky-language";
 import { useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { AGENT_NAMES, taskAccount, type AgentKind, type TaskAccount, type TaskAccounts } from "@palmagent/shared";
 import { ChevronDown } from "lucide-react";
-import { Button } from "./ui/button";
+import { Button } from "@/shared/ui/button";
 import { ComposerMenu, useComposerMenu } from "@/design-system/product/ComposerMenu";
-import { Picker } from "@/design-system/patterns/Picker";
-import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
-import { Feedback } from "@/design-system/patterns/Feedback";
+import { Picker } from "@/shared/ui/patterns/Picker";
+import { OptionItem, OptionList } from "@/shared/ui/patterns/OptionList";
+import { Feedback } from "@/shared/ui/patterns/Feedback";
 import { AgentPicker } from "./AgentPicker";
 
 export function TaskAccountPicker({ settings, agent, account, repoId, selectedId, disabled, onChoose }: {

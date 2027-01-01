@@ -1,10 +1,10 @@
-import { ContentViewer, ViewerHeader } from "@/design-system/patterns/ContentViewer";
-import { Feedback } from "@/design-system/patterns/Feedback";
+import { ContentViewer, ViewerHeader } from "@/shared/ui/patterns/ContentViewer";
+import { Feedback } from "@/shared/ui/patterns/Feedback";
 import { useEffect, useState } from "react";
 import { Play } from "lucide-react";
 import { attachmentExpired } from "../image-source";
-import { Button } from "./ui/button";
-import { Dialog, DialogTrigger } from "./ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
 
 export function VideoPreview({ src, poster, label = "Attached video", compact = false, onLoad }: {
   src: string; poster?: string; label?: string; compact?: boolean; onLoad?: () => void;

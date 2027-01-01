@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { Message as MessageRoot, MessageContent, MessageHeader } from "@/components/ui/message";
-import { cn } from "@/lib/utils";
-import { spacing, typeStyle } from "../tokens/foundations";
+import { Message as MessageRoot, MessageContent, MessageHeader } from "@/shared/ui/message";
+import { cn } from "@/shared/lib/utils";
+import { spacing, typeStyle } from "@/shared/ui/tokens/foundations";
 
 type MessageProps =
   | { author: "assistant"; children: ReactNode; actions?: ReactNode }

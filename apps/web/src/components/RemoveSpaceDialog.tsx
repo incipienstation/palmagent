@@ -1,5 +1,5 @@
 import type { Repo } from "@palmagent/shared";
-import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
+import { ConfirmDialog } from "@/shared/ui/patterns/ConfirmDialog";
 
 export function RemoveSpaceDialog({ repo, onClose, onConfirm, returnFocus }: {
   repo: Repo;

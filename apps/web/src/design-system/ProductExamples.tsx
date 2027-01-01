@@ -5,7 +5,7 @@ import { compareTasks, groupTasks } from "@/lib/task-order";
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { PendingMessage, PinkyReplyTarget, QuestionAnswer, Repo, TaskState, TaskStatus } from "@palmagent/shared";
 import { Ellipsis, Mic, Pin, Plus } from "lucide-react";
-import { NavigationList } from "@/design-system/patterns/Navigation";
+import { NavigationList } from "@/shared/ui/patterns/Navigation";
 import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings";
 import type { AgentKind } from "@palmagent/shared";
 import { SendControl } from "@/components/SendControl";
@@ -17,16 +17,15 @@ import { PinkyMenu } from "./product/PinkyHeader";
 import { PinkyMessageSearch } from "./product/PinkyMessageSearch";
 import { PinkyReplyPreview } from "./product/PinkyReplyPreview";
 import { PinkyMessageRow, pinkyBubbleStyle } from "./product/PinkyMessageRow";
-import { Text } from "./primitives/layout";
+import { Text } from "@/shared/ui/primitives/layout";
 import { InlineOptions, InlineQuestion, InlineResponse, QuestionCard } from "@/design-system/product/Question";
-import { Button, IconButton } from "@/components/ui/button";
-import { InputGroupAddon } from "@/components/ui/input-group";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SendShortcutProvider } from "@/SendShortcutProvider";
+import { Button, IconButton } from "@/shared/ui/button";
+import { InputGroupAddon } from "@/shared/ui/input-group";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { StoryLink, useChoice, usePreview } from "./Preview";
-import { Page } from "./patterns/Page";
+import { Page } from "@/shared/ui/patterns/Page";
 import { Choice, Example, Flag } from "./Example";
-import { LoadError, Status } from "./patterns/Feedback";
+import { LoadError, Status } from "@/shared/ui/patterns/Feedback";
 import { SessionRows, type PinnedGroupProps } from "./product/SessionList";
 import { TaskRow as Row } from "./product/TaskRow";
 import { ComposerField, useComposerLayout } from "./product/ComposerField";
@@ -176,49 +175,47 @@ export function PreviewComposer({ mode, usage, draft, change, file, setFile, sen
     setFile?.(false);
   };
   const placeholder = { Task: "Message Palmagent…", "New task": "Work with Palmagent", Pinky: "Message Pinky…", "Side chat": "Ask a side question…" };
-  return <SendShortcutProvider>
-    <ComposerField layout={layout} usage={usage} pending={busy} aria-label="Message composer"
-      input={{ textarea, value: draft, "aria-label": "Message", placeholder: action === "Send reply" ? "Write a reply…" : placeholder[mode],
-        onChange: e => change(e.target.value), cannotSend: disabled, disabled: locked, onSend: submit }}
-      leading={mode !== "Side chat" && <>
-        {setFile && !cancelEdit && <IconButton aria-label="Attach sample file" disabled={locked} aria-pressed={attached}
-          onClick={() => setFile(!file)}><Plus /></IconButton>}
-        {agent !== "antigravity" && <SkillTrigger aria-label="Insert sample skill" title="Insert sample skill" disabled={locked}
-          onClick={() => { change([draft, "/review "].filter(Boolean).join(" ")); textarea.current?.focus(); }} />}
-      </>}
-      actions={<>
-        {agent && <ComposerSettings menu={settingsMenu} settings={{
-          agent, model, effort, permission, onModelChange: setModel, onEffortChange: setEffort, onPermissionChange: setPermission,
-          worktree: mode === "New task" ? { checked: isolated, onCheckedChange: isolate } : undefined,
-          catalog: { source: "default", models: ["Standard", "Fast"].map(value => ({ value, label: value })),
-            effortsByModel: { default: ["default", "Low", "Medium", "High", "Extra High", "Max", "Ultra"].map(value => ({ value, label: value })) } },
-        }} expanded={layout.expanded} disabled={locked} settingsReadOnly={cancelEdit ? "Settings are retained from the queued message." : undefined}
-          configure={configure} setConfigure={setConfigure} textarea={textarea} />}
-        {(mode === "Pinky" || agent) && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={locked}
-          onClick={() => {
-            change([draft, "Check whether a longer message wraps above the voice and send buttons."].filter(Boolean).join(" "));
-            textarea.current?.focus();
-          }}><Mic /></IconButton>}
-        {cancelEdit ? <ComposerAction intent="save" aria-label="Save queued message" disabled={disabled} onClick={submit} /> :
-        showStop ? <ComposerAction intent="stop" aria-label={mode === "Side chat" ? "Stop side response" : "Stop"} onClick={stop} /> :
-        changeDelivery && mode === "Task" ?
-          <SendControl mode={action === "Queue" ? "queue" : "send"} disabled={!!locked} sendDisabled={!!disabled}
-            onMode={value => changeDelivery(value === "queue" ? "Queue" : "Send")} onSend={submit} /> :
-          <ComposerAction aria-label={mode === "Side chat" ? "Send side question" : action}
-            busy={busy} disabled={disabled} onClick={submit} />}
-      </>}>
-      {cancelEdit && <InputGroupAddon align="block-start" className="px-3">
-        <QueueEditHeader busy={locked} onCancel={cancelEdit} />
-      </InputGroupAddon>}
-      {attached && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
-        <div className="min-w-0 py-1">
-          <DraftAttachment removeLabel="Remove attachment" disabled={locked} onRemove={() => setFile?.(false)}>
-            <Attachment kind="image" draft src={sampleImage} label="icon.png" />
-          </DraftAttachment>
-        </div>
-      </InputGroupAddon>}
-    </ComposerField>
-  </SendShortcutProvider>;
+  return <ComposerField layout={layout} usage={usage} pending={busy} aria-label="Message composer"
+    input={{ textarea, value: draft, "aria-label": "Message", placeholder: action === "Send reply" ? "Write a reply…" : placeholder[mode],
+      onChange: e => change(e.target.value), cannotSend: disabled, disabled: locked, onSend: submit }}
+    leading={mode !== "Side chat" && <>
+      {setFile && !cancelEdit && <IconButton aria-label="Attach sample file" disabled={locked} aria-pressed={attached}
+        onClick={() => setFile(!file)}><Plus /></IconButton>}
+      {agent !== "antigravity" && <SkillTrigger aria-label="Insert sample skill" title="Insert sample skill" disabled={locked}
+        onClick={() => { change([draft, "/review "].filter(Boolean).join(" ")); textarea.current?.focus(); }} />}
+    </>}
+    actions={<>
+      {agent && <ComposerSettings menu={settingsMenu} settings={{
+        agent, model, effort, permission, onModelChange: setModel, onEffortChange: setEffort, onPermissionChange: setPermission,
+        worktree: mode === "New task" ? { checked: isolated, onCheckedChange: isolate } : undefined,
+        catalog: { source: "default", models: ["Standard", "Fast"].map(value => ({ value, label: value })),
+          effortsByModel: { default: ["default", "Low", "Medium", "High", "Extra High", "Max", "Ultra"].map(value => ({ value, label: value })) } },
+      }} expanded={layout.expanded} disabled={locked} settingsReadOnly={cancelEdit ? "Settings are retained from the queued message." : undefined}
+        configure={configure} setConfigure={setConfigure} textarea={textarea} />}
+      {(mode === "Pinky" || agent) && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={locked}
+        onClick={() => {
+          change([draft, "Check whether a longer message wraps above the voice and send buttons."].filter(Boolean).join(" "));
+          textarea.current?.focus();
+        }}><Mic /></IconButton>}
+      {cancelEdit ? <ComposerAction intent="save" aria-label="Save queued message" disabled={disabled} onClick={submit} /> :
+      showStop ? <ComposerAction intent="stop" aria-label={mode === "Side chat" ? "Stop side response" : "Stop"} onClick={stop} /> :
+      changeDelivery && mode === "Task" ?
+        <SendControl mode={action === "Queue" ? "queue" : "send"} disabled={!!locked} sendDisabled={!!disabled}
+          onMode={value => changeDelivery(value === "queue" ? "Queue" : "Send")} onSend={submit} /> :
+        <ComposerAction aria-label={mode === "Side chat" ? "Send side question" : action}
+          busy={busy} disabled={disabled} onClick={submit} />}
+    </>}>
+    {cancelEdit && <InputGroupAddon align="block-start" className="px-3">
+      <QueueEditHeader busy={locked} onCancel={cancelEdit} />
+    </InputGroupAddon>}
+    {attached && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
+      <div className="min-w-0 py-1">
+        <DraftAttachment removeLabel="Remove attachment" disabled={locked} onRemove={() => setFile?.(false)}>
+          <Attachment kind="image" draft src={sampleImage} label="icon.png" />
+        </DraftAttachment>
+      </div>
+    </InputGroupAddon>}
+  </ComposerField>;
 }
 
 export function ComposerExample() {

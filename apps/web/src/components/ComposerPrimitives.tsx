@@ -1,27 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { ArrowUp, Check, ListPlus, Square } from "lucide-react";
-import { iconSize } from "@/design-system/tokens/foundations";
-import { useSendShortcut } from "../SendShortcutProvider";
-import { useFadingPlaceholder } from "../hooks/useFadingPlaceholder";
-import { cn } from "../lib/utils";
-import { IconButton } from "./ui/button";
-import { InputGroupTextarea } from "./ui/input-group";
-import { Spinner } from "./ui/spinner";
+import { iconSize } from "@/shared/ui/tokens/foundations";
+import type { SendShortcut } from "../SendShortcutProvider";
+import { useFadingPlaceholder } from "@/shared/ui/interaction/useFadingPlaceholder";
+import { cn } from "@/shared/lib/utils";
+import { IconButton } from "@/shared/ui/button";
+import { InputGroupTextarea } from "@/shared/ui/input-group";
+import { Spinner } from "@/shared/ui/spinner";
 import { ComposerScrollbar } from "./ComposerScrollbar";
 
 /** Shared native input behavior for task and side-chat composers. */
 export function ComposerInput({ textarea, composing: externalComposing, expanded, hidden: compactVoice = false,
-  value, placeholder = "", cannotSend, onSend, onKeyDown, ...props }: Omit<ComponentProps<"textarea">, "value" | "ref"> & {
+  value, placeholder = "", shortcut = "modifier-enter", cannotSend, onSend, onKeyDown, ...props }: Omit<ComponentProps<"textarea">, "value" | "ref"> & {
   textarea: RefObject<HTMLTextAreaElement | null>;
   composing?: RefObject<boolean>;
   expanded: boolean;
   value: string;
+  shortcut?: SendShortcut;
   cannotSend?: boolean;
   onSend: () => void;
 }) {
   const localComposing = useRef(false);
   const composing = externalComposing ?? localComposing;
-  const { shortcut } = useSendShortcut();
   const hint = useFadingPlaceholder(placeholder, value.length === 0 && !compactVoice);
   // Chromium can copy a textarea's placeholder or draft when a document
   // selection spans the field, even with user-select: none.
@@ -114,7 +114,11 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
       onBlur={() => { composing.current = false; }}
       onKeyDown={event => {
         // IME confirmation can arrive after compositionend with keyCode 229.
-        if (composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        if (composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+          // Escape dismisses the IME candidate before it can close a surrounding panel.
+          if (event.key === "Escape") event.stopPropagation();
+          return;
+        }
         onKeyDown?.(event);
         if (event.defaultPrevented || event.key !== "Enter" || event.shiftKey || event.altKey) return;
         if (shortcut !== "enter" && !event.metaKey && !event.ctrlKey) return;

@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea } from "@/shared/ui/scroll-area";
 import { Maximize2 } from "lucide-react";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { Button, IconButton } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { Text } from "../primitives/layout";
-import { ContentViewer, ViewerHeader } from "../patterns/ContentViewer";
+import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
+import { Button, IconButton } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { Text } from "@/shared/ui/primitives/layout";
+import { ContentViewer, ViewerHeader } from "@/shared/ui/patterns/ContentViewer";
 
 // Only the opened view owns vertical scrolling. The inline preview stays
 // mounted so closing restores focus without shifting the surrounding reply.

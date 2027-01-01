@@ -1,15 +1,15 @@
-import { restoreNewChatSubmission } from "./new-chat-state";
+import { restoreNewChatSubmission } from "./pages/conversation";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import { App } from "./app/App";
 import { ArcadeModeProvider } from "./ArcadeModeProvider";
 import { SendShortcutProvider } from "./SendShortcutProvider";
 import { VoicePreferencesProvider } from "./VoicePreferencesProvider";
 import { ThemeProvider } from "./ThemeProvider";
 import { setupNavigation } from "./navigation";
-import { clearListPositions } from "./hooks/useListPosition";
-import { onCacheSessionReset } from "./query-lifecycle";
-import { TooltipProvider } from "./components/ui/tooltip";
+import { clearListPositions } from "@/shared/ui/interaction/useListPosition";
+import { onCacheSessionReset, startClientSync } from "./query-lifecycle";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 import { initViewportHeight } from "./viewport";
 import { startPwaUpdates } from "./pwa";
 import { restoreScreenPosition, restoreUpdateState } from "./update-state";
@@ -21,6 +21,7 @@ import "./index.css";
 // shells size to the real viewport — dodges the iOS standalone-PWA dvh
 // over-measurement that hides bottom controls on reload (see viewport.ts).
 initViewportHeight();
+startClientSync();
 onCacheSessionReset(clearListPositions);
 
 // ThemeProvider keeps the .dark class + theme-color-meta in sync (the no-flash

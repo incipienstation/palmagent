@@ -1,10 +1,10 @@
 import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { IconButton } from "@/components/ui/button";
-import { useFloatingDock } from "@/hooks/useFloatingDock";
+import { IconButton } from "@/shared/ui/button";
+import { useFloatingDock } from "@/shared/ui/interaction/useFloatingDock";
 import type { MessageTransfer } from "@/message-retry";
-import { cn } from "@/lib/utils";
-import { spacing, typeStyle } from "../tokens/foundations";
+import { cn } from "@/shared/lib/utils";
+import { spacing, typeStyle } from "@/shared/ui/tokens/foundations";
 
 export function ConversationWelcome({ title, children }: { title: string; children?: ReactNode }) {
   return <div className="my-auto flex max-w-full flex-col items-center text-center @min-[30rem]/conversation:[@container_workspace_(height>=32rem)]:mb-3">
@@ -17,7 +17,7 @@ export const ShortConversation = createContext(false);
 export const CompactQueue = createContext(false);
 
 type DockProps = Pick<ComponentProps<"div">, "role" | "aria-label" | "onKeyDown" | "children"> & {
-  floating: boolean; side?: boolean; onResize?(): void;
+  floating: boolean; side?: boolean;
   transfer?: MessageTransfer;
   feedback?: ReactNode; interaction?: ReactNode; queue?: ReactNode; context?: ReactNode; reply?: ReactNode;
 };
@@ -32,8 +32,8 @@ function TransferStatus({ label, percent, stopLabel, stop }: MessageTransfer) {
 }
 
 // Questions take priority. A reply temporarily replaces the queue without replacing the editor.
-export function ConversationDock({ floating, side, onResize, feedback, interaction, transfer, queue, context, reply, children, ...props }: DockProps) {
-  const dock = useFloatingDock(floating ? "bottom" : null, onResize);
+export function ConversationDock({ floating, side, feedback, interaction, transfer, queue, context, reply, children, ...props }: DockProps) {
+  const dock = useFloatingDock(floating ? "bottom" : null);
   const short = useContext(ShortConversation);
   return <div ref={dock} {...props} className={cn("floating-dock pds-conversation-dock flex-col", spacing.inset,
     side ? "pt-3 pb-[calc(0.75rem+var(--safe-bottom))]" : "pt-2.5 pb-1 md:pb-[calc(0.625rem+var(--safe-bottom))]")}>

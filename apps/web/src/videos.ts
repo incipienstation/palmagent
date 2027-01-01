@@ -1,5 +1,5 @@
 import { INPUT_VIDEO_POLICY, isVideoMediaType, type InputAttachment } from "@palmagent/shared";
-import { fileToAttachment, blobToBase64 } from "./images";
+import { encodeImage, blobToBase64 } from "./image-encoding";
 
 function waitFor(video: HTMLVideoElement, event: "loadeddata" | "seeked"): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -56,7 +56,7 @@ export async function videoToAttachment(file: File | Blob): Promise<InputAttachm
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.8));
       if (!blob) throw new Error("Video frame preparation failed.");
-      frames.push({ timestamp, image: await fileToAttachment(blob) });
+      frames.push({ timestamp, image: await encodeImage(blob) });
     }
     return { mediaType: file.type, data: await blobToBase64(file), video: { duration, frames } };
   } finally {

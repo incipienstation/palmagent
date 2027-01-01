@@ -1,8 +1,8 @@
 import type { SkillSelection } from "@palmagent/shared";
 import { BookOpen, X } from "lucide-react";
-import { IconButton } from "./ui/button";
-import { ButtonGroup, ButtonGroupText } from "./ui/button-group";
-import { Badge } from "./ui/badge";
+import { IconButton } from "@/shared/ui/button";
+import { ButtonGroup, ButtonGroupText } from "@/shared/ui/button-group";
+import { Badge } from "@/shared/ui/badge";
 import palmIcon from "../assets/palm.svg?inline";
 
 export function SkillIcon({ skill }: { skill: SkillSelection }) {

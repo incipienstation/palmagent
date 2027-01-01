@@ -1,12 +1,12 @@
 import type { TaskSection } from "@/lib/task-order";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Disclosure, DisclosureContent, type DisclosureState, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
+import { Button } from "@/shared/ui/button";
+import { Disclosure, DisclosureContent, type DisclosureState, DisclosureTrigger } from "@/shared/ui/disclosure";
 import { PullToRefresh } from "@/components/PullToRefresh";
-import { cn } from "@/lib/utils";
-import { FloatingSearch } from "../patterns/FloatingSearch";
-import { Page } from "../patterns/Page";
+import { cn } from "@/shared/lib/utils";
+import { FloatingSearch } from "@/shared/ui/patterns/FloatingSearch";
+import { Page } from "@/shared/ui/patterns/Page";
 
 type Props = Omit<ComponentProps<typeof FloatingSearch>, "children"> &
   Pick<ComponentProps<typeof PullToRefresh>, "scrollKey" | "onRefresh"> & {
