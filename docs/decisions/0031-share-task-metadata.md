@@ -1,9 +1,10 @@
 # 0031. Share Task metadata and schedule notifications in Go
 
 - Date: 2027-01-01
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should browser fan-out and timed delivery live with the leased owner while the coordinator supplies changes from external sources?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1238](https://github.com/incipienstation/palmagent/pull/1238) on [2027-01-01](https://github.com/incipienstation/palmagent/commit/6cefd0ce4b7b3f13343e99e7bf6e03c62ab768e7)
+- Implementation review: [The gateway registers the reader before the authorized snapshot, requests one limits observer for the first viewer and hands off the history fence](https://github.com/incipienstation/palmagent/blob/6cefd0ce4b7b3f13343e99e7bf6e03c62ab768e7/apps/task-watch/internal/owner/metadata.go#L211-L247)
 
 ## Question and constraints
 
@@ -61,4 +62,4 @@ Revisit delivery guarantees if notifications require durable retry receipts.
 
 - Implementation PRs: [#1238](https://github.com/incipienstation/palmagent/pull/1238)
 - Tests: [HTTP and stream recovery](../../apps/server/tests/integration/http.test.ts), [Device revocation](../../apps/server/tests/integration/native-task-owner.test.ts), [Deadline changes](../../apps/task-watch/internal/owner/hub_test.go), [Web Push](../../apps/task-watch/internal/notify/push_test.go)
-- Discussion and other evidence: [Migration inventory](../RUST-MIGRATION.md#live-metadata-and-delivery)
+- Discussion and other evidence: [Migration inventory](../RUST-MIGRATION.md#live-metadata-and-delivery), [Reconnect measurements](../performance/backend-stream.md#shared-project-metadata)

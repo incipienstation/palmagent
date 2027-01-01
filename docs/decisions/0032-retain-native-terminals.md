@@ -1,9 +1,10 @@
 # 0032. Run retained terminal hosts in Rust
 
 - Date: 2027-01-01
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should a retained release select a Rust PTY and screen host while preserving the existing viewer and registry protocols?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1238](https://github.com/incipienstation/palmagent/pull/1238) on [2027-01-01](https://github.com/incipienstation/palmagent/commit/6cefd0ce4b7b3f13343e99e7bf6e03c62ab768e7)
+- Implementation review: [The retained host binds the private socket, starts the PTY and verifies its registry claim before publishing readiness and serving viewers](https://github.com/incipienstation/palmagent/blob/6cefd0ce4b7b3f13343e99e7bf6e03c62ab768e7/apps/palmagent-runtime/src/modules/terminals/adapters/outbound/host.rs#L339-L376)
 
 ## Question and constraints
 
@@ -53,4 +54,4 @@ for new reservations. Never replace a running shell to change implementations.
 
 - Implementation PRs: [#1238](https://github.com/incipienstation/palmagent/pull/1238)
 - Tests: [Live daemon and shell](../../apps/server/tests/integration/native-script-runtime.test.ts), [Screen restoration](../../apps/palmagent-runtime/src/modules/terminals/adapters/outbound/screen.rs)
-- Discussion and other evidence: [Terminal installation](../terminals.md#installation-and-scope)
+- Discussion and other evidence: [Terminal installation](../terminals.md#installation-and-scope), [Host measurements](../performance/backend-stream.md#retained-shell-host)

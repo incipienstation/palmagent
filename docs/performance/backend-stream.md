@@ -205,6 +205,68 @@ eight warm-ups. Values are p50 / p95 milliseconds. The larger inbox added
 
 All 1,280 measured frames matched their expected scope. The two sizes ran
 at different times. Both versions had multi-second outliers. The direct
-path selects committed data after metadata registration and still incurs
-the private route handshake. This experiment showed no consistent
+path in that revision selected committed data after metadata registration
+and still incurred the private route handshake. This experiment showed no consistent
 reconnect improvement.
+
+## Shared project metadata
+
+On 2027-01-01, two Linux ARM64 trials paired the [previous gateway](https://github.com/incipienstation/palmagent/commit/97ae9b9a2463bbef8a527dc52dfa1858b2ca43de)
+with the [shared metadata gateway](https://github.com/incipienstation/palmagent/commit/6cefd0ce4b7b3f13343e99e7bf6e03c62ab768e7). Run 1 used
+the implementation before feed reconnection and release label handling
+were finalized. Run 2 used the final gateway. These are source fixtures
+with the private coordinator and an authenticated Go listener on loopback.
+They use Node fetch, so their absolute times are separate from the
+Chromium results above.
+
+Both servers stayed up. The client alternated request order within pairs,
+opened an inbox using snapshots and Task changes or a Task transcript
+stream, verified the first data frame and cancelled. The fixture contained
+one idle project Task. Each revision had eight warm-up requests followed
+by 160 samples per scope.
+Time from request to the first parsed Task snapshot is in milliseconds,
+shown as p50 / p95.
+
+| Run | Subscription | Previous | Shared |
+| --- | --- | ---: | ---: |
+| 1 | Inbox | 11.56 / 39.91 | 5.85 / 25.67 |
+| 1 | Task | 12.00 / 54.79 | 8.92 / 31.19 |
+| 2 | Inbox | 44.03 / 137.78 | 22.06 / 69.13 |
+| 2 | Task | 46.82 / 140.91 | 30.26 / 101.53 |
+
+Each run then kept 32 inbox and 32 Task connections open together
+and published one title change. All 64 received the title in each build
+in both runs. The previous gateway held 64 coordinator responses for
+these readers. The new gateway used one shared duplex feed and zero
+per-browser coordinator streams.
+Both versions already used Go for the public listener. Using Go 1.26.0,
+CGO disabled and the same stripped build flags, the API grew from
+11,141,282 to 11,403,426 bytes.
+
+Host contention varied substantially. The result demonstrates the removed
+handshakes and lower first-frame times in these small trials. Sustained
+output throughput, browser rendering, large inboxes, total installation
+size and the cost of external providers require their own measurements.
+
+## Retained shell host
+
+The [terminal smoke scenario](../../scripts/lib/pkg-smoke-terminal.mjs)
+ran with a fresh private registry, an 80 by 24 login shell, a writer claim,
+a marker printed by the shell and a second viewer after detach. Six pairs
+alternated which host ran first on the same Linux ARM64 machine. The
+two hosts were the existing minified Node entry point and the optimized
+Rust artifact
+from the [implementation PR](https://github.com/incipienstation/palmagent/pull/1238).
+Each launch verified the host PID and restored marker.
+
+| Host | Spawn to first viewer snapshot, ms | Host PSS, KiB |
+| --- | ---: | ---: |
+| Node | 1,398 (761–2,713) | 38,270 (37,654–39,097) |
+| Rust | 144 (91–252) | 4,076 (3,856–4,272) |
+
+Each cell gives the median and range. All 12 detach and restore checks
+passed. The harness checked readiness and snapshot arrival at 25 ms
+intervals under heavy shared load. It sampled the host’s proportional
+set size 250 ms after reattachment, excluding the child shell, daemon,
+web process and browser. The comparison did not measure typing latency
+or terminal throughput.
