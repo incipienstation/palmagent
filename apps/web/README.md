@@ -966,7 +966,7 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
 
 Start with [control states](https://pds.palmagent.dev/?path=/story/pds-components--states)
 and the [form example](https://pds.palmagent.dev/?path=/story/pds-patterns--form).
-Keep shared focus, validation, disabled and field styles in `src/design-system/controls.ts`.
+Keep shared focus, validation, disabled and field styles in [the shared control styles](src/shared/ui/controls.ts).
 Views choose a role and supply layout constraints such as width.
 
 - Use `Button` for text actions and `IconButton` with an accessible name for
