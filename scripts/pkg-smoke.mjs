@@ -48,6 +48,11 @@ try {
   execFileSync("npm", ["init", "-y"], { ...options, stdio: "ignore" });
   execFileSync("npm", ["install", tarball], options);
   const installed = join(scratch, "node_modules", pkg.name);
+  for (const entry of ["server", "execution-host", "terminal-host"]) {
+    const bundle = readFileSync(join(installed, entry + ".js"), "utf8");
+    assert(bundle.includes(buildInfo.sourceCommit) && !bundle.includes("__PALMAGENT_BUILD__"),
+      entry + " must carry the packaged build identity for telemetry");
+  }
   const daemonManifest = JSON.parse(readFileSync(join(installed, "daemon/manifest.json"), "utf8"));
   assert.equal(daemonManifest.protocol, 1);
   assert.equal(daemonManifest.applicationRuntime, 1);

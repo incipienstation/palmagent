@@ -2290,7 +2290,7 @@ export class TaskService implements PrStatusSink {
     if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return;
     const body = choices + (text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed);
     if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey),
-      original !== body ? original : undefined))
+      original !== text ? original : undefined))
       this.notifyPinkyOutcome(id, runId, body);
   }
 

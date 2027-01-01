@@ -424,11 +424,12 @@ hasSessionImport(id: string, source: string) {
         AND s.source_id=i.source_id AND s.event_id IS NULL)`).get(id, source);
   }
 
-// Only a confirmed response creates a chat receipt. Match its imported decision
-// by job and prompt identity, even if another question intervened or the host restarted.
+// A prompt ID is job:executionSequence. The reply's own event, rather than
+// the prompt's position or the option label, identifies and orders a receipt.
 pinkyWorkerAnswers(id: string, runId: string) {
     const prefix = "pinky-response:" + runId + ":";
-    const rows = this.db.prepare(`SELECT json_extract(q.payload_json,'$.text') AS question,
+    const rows = this.db.prepare(`SELECT a.id AS eventId, substr(d.source_id,length('pinky-note:decision:')+1) AS questionId,
+      json_extract(q.payload_json,'$.text') AS question,
       json_extract(a.payload_json,'$.text') AS answer,
       coalesce(json_extract(a.payload_json,'$.pinkySelections'),
         json_extract(a.payload_json,'$.pinkyChoice.selected'),'[]') AS selected
@@ -438,9 +439,13 @@ pinkyWorkerAnswers(id: string, runId: string) {
       JOIN events q ON q.id=d.event_id AND q.task_id=d.task_id
       WHERE r.task_id=? AND r.source_id>=? AND r.source_id<?
         AND a.kind='status' AND q.kind='assistant_text'
+        AND json_extract(a.payload_json,'$.messageId')=r.source_id
+        AND json_extract(q.payload_json,'$.messageId')=d.source_id
         AND json_extract(a.payload_json,'$.subtype')='followup'
         AND coalesce(json_extract(a.payload_json,'$.pinkyChoice.kind'),'question')='question'
-      ORDER BY a.seq`).all(id, prefix, prefix + "\uffff") as { question: string; answer: string; selected: string }[];
+      ORDER BY a.seq, a.id`).all(id, prefix, prefix + "\uffff") as {
+        eventId: number; questionId: string; question: string; answer: string; selected: string;
+      }[];
     return rows.map(row => ({ ...row, selected: JSON.parse(row.selected) as string[] }));
   }
 

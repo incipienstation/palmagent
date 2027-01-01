@@ -2770,6 +2770,80 @@ test("Pinky only acknowledges a model-selected background run and reports its ou
   assert.deepEqual(f.service.listTasks(), []);
 });
 
+test("Pinky renders confirmed selections only from the answering job's receipts", async t => {
+  const [first, second, foreign] = ["蓝色-42", "oliva-9", "other-job-17"];
+  const expected = [first, second, second];
+  const result = "Export finished.";
+  const cases = {
+    duplicated: { choices: [first, ...expected] },
+    echoed: { choices: expected, result: result + " " + first + " " + second },
+    omitted: { choices: [first] },
+    reordered: { choices: [second, first, second] },
+    mixed: { choices: [...expected, foreign], warnings: ["Keep the backup."] },
+    retained: { choices: [foreign] },
+    staleField: { pinkyReport: 2, choices: [foreign], result: result + " " + first },
+    unstructured: {},
+    current: { pinkyReport: 2 },
+  };
+  const report = (id: keyof typeof cases) => id === "unstructured" ? result + " " + first
+    : JSON.stringify({ pinkyReport: 1, status: "completed", result,
+      unfinished: [], warnings: [], rollback: [], links: [], details: [], ...cases[id] });
+  const backend: RunnerBackend = { listLive: async () => [], agentRunner: agent => ({ agent, start({ taskId }, emit) {
+    const id = taskId.slice("pinky-worker-".length) as keyof typeof cases;
+    emit({ taskId, kind: "result", payload: { is_error: false, result: report(id) } });
+    return { done: Promise.resolve(), cancel() {}, steer: () => false, interrupt: () => false, approve: () => false, answer: () => false };
+  } }) };
+  const f = fixture(t, false, { withPinky: true }, backend);
+  const { service, workers } = f.pinky!;
+  await service.init();
+  const { taskId: room } = service.openPinkyHome({ agent: "codex" });
+  const jobs = new PinkyJobs(join(f.dir, "pinky", "jobs.sqlite"));
+  f.cleanup.push(async () => jobs.close());
+  const ask = (id: string) => service.deliverPinkyDecision(room, id, 1, "Choose a color");
+  const answer = (id: string, value: string) => service.recordPinkyResponse(room, id, value, undefined, undefined, [value]);
+  ask("other:2");
+  answer("other:2", foreign);
+  for (const id of Object.keys(cases)) {
+    jobs.enqueue(room, id, { agent: "codex", assignment: "Export", request: "Export",
+      cwd: f.dir, brain: { provider: "codex", home: f.dir, requestKey: 1, history: [], index: "" } });
+    for (const n of [1, 2, 3]) ask(id + ":" + n);
+    // Identical prompt text, reverse answer order, a replay, and a distinct repeat.
+    answer(id + ":3", first);
+    answer(id + ":2", second);
+    answer(id + ":3", first);
+    service.recordPinkyResponse(room, id + ":1", second, undefined,
+      { kind: "question", options: [first, second], selected: [second] });
+    answer(id + ":4", foreign); // No corresponding question.
+  }
+  // A pre-upgrade job can already have a rendered summary in the delivery queue.
+  assert.ok(jobs.claim("retained"));
+  jobs.finish("retained", "completed", result + "\n\n**Selections**\n\n" + foreign, report("retained"));
+  workers.drain();
+  await t.waitFor(() => assert.ok(jobs.pending().every(job => job.state === "report")));
+  workers.drain();
+  await t.waitFor(() => assert.deepEqual(jobs.pending(), []));
+  const messages = await pinkyAnswers(service, room);
+  for (const id of Object.keys(cases)) {
+    await t.test(id, () => {
+      const replies = messages.filter(m => m.messageId === "pinky-note:worker:" + id);
+      assert.equal(replies.length, 1);
+      const [{ text, pinkyReport }] = replies;
+      assert.deepEqual(text.match(/蓝色-42|oliva-9|other-job-17/g), expected);
+      assert.ok(text.includes(expected.join("\n")));
+      assert.doesNotMatch(text, /pinkyReport/);
+      assert.ok(text.includes(result) || pinkyReport?.includes(result));
+      if (id === "current") assert.equal(pinkyReport, undefined);
+      if (id === "echoed") assert.equal(pinkyReport, cases.echoed.result);
+      if (id === "mixed") assert.ok(text.includes(cases.mixed.warnings[0]));
+      assert.ok(!pinkyReport?.includes(foreign));
+      const job = workers.activity(room).jobs.find(job => job.id === id);
+      assert.ok(job);
+      assert.equal(job.outcome, "completed");
+      assert.ok(!job.summary?.includes(foreign));
+    });
+  }
+});
+
 test("Pinky Brain releases the room and reports a retained worker once after an update", async t => {
   const f = fixture(t, false);
   const directory = join(f.dir, "executions");
@@ -2778,8 +2852,8 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=", "base64");
   const report = join(workspace, "draft.pdf");
   const links = `![Preview](<${image}>) [Report](<${report}>)`;
-  const result = JSON.stringify({ pinkyReport: 1, status: "completed", result: "Date fixed.",
-    choices: [], unfinished: [], warnings: [], rollback: [], links: [links], details: ["Two drafts compared."] });
+  const result = JSON.stringify({ pinkyReport: 2, status: "completed", result: "Date fixed.",
+    unfinished: [], warnings: [], rollback: [], links: [links], details: ["Two drafts compared."] });
   let resultHistory: readonly { role: string; text: string }[] = [];
   const pushes = t.mock.method(f.push, "notify", () => {});
   const open = async (release: string) => {
@@ -2836,7 +2910,8 @@ test("Pinky Brain releases the room and reports a retained worker once after an 
   assert.equal(initial.workers.activity(home.taskId).earlierDecisionRoom, undefined);
   const job = store.list().find(r => r.taskId.startsWith("pinky-worker-"))!;
   assert.equal(job.args.agent, "claude");
-  assert.match(job.args.prompt, /"pinkyReport":1/);
+  assert.match(job.args.prompt, /"pinkyReport":2/);
+  assert.doesNotMatch(job.args.prompt, /"choices":/);
   assert.equal(job.args.images?.[0]?.data, "WA==");
   assert.equal(job.args.permission, room.permission);
   assert.ok(store.claim(job.id));
