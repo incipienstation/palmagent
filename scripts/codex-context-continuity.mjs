@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { mkdir, open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { mkdir, open, readFile, realpath, rename, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 const MARKER = 'Palmagent context continuity';
-const MAX_FILE = 256 * 1024 * 1024;
+const MAX_RECORD = 32 * 1024 * 1024;
+const RECENT_BYTES = 4 * 1024 * 1024;
 const MAX_PREVIEW = 24_000;
 const textOf = item => (Array.isArray(item?.content) ? item.content : [])
   .filter(block => ['text', 'input_text', 'output_text'].includes(block?.type) && typeof block.text === 'string')
@@ -42,25 +42,48 @@ export function emptyReplacement(payload) {
   });
 }
 
-async function* records(path) {
-  const info = await stat(path);
-  if (!info.isFile() || info.size > MAX_FILE) throw new Error('Transcript is not a supported regular file.');
-  // Read a fixed snapshot; a concurrently appended partial row is not evidence.
-  const stream = createReadStream(path, { end: Math.max(0, info.size - 1) });
-  const lines = createInterface({ input: stream, crlfDelay: Infinity });
-  let line = 0;
-  try {
-    for await (const raw of lines) {
+// Pin the snapshot to one descriptor. Bound each JSONL record before decoding
+// it, including a damaged record with no line break.
+async function* records(file, size, offset = 0) {
+  const buffer = Buffer.allocUnsafe(256 * 1024);
+  const parts = [];
+  const recent = offset > 0;
+  let skipPartial = recent, pending = 0, line = 0;
+  while (offset < size) {
+    const { bytesRead } = await file.read(buffer, 0, Math.min(buffer.length, size - offset), offset);
+    if (!bytesRead) throw new Error('Transcript was truncated during verification.');
+    offset += bytesRead;
+    const chunk = buffer.subarray(0, bytesRead);
+    let start = 0;
+    if (skipPartial) {
+      start = chunk.indexOf(10) + 1;
+      if (!start) continue;
+      skipPartial = false;
+    }
+    while (start < bytesRead) {
+      const newline = chunk.indexOf(10, start);
+      const part = chunk.subarray(start, newline < 0 ? bytesRead : newline);
+      if (pending + part.length > MAX_RECORD) throw new Error('Transcript record is too large.');
+      if (newline < 0 && offset < size) {
+        parts.push(Buffer.from(part));
+        pending += part.length;
+        break;
+      }
+      const raw = (pending ? Buffer.concat([...parts, part]) : part).toString('utf8');
+      parts.length = 0;
+      pending = 0;
+      start = newline < 0 ? bytesRead : newline + 1;
       line++;
       if (!raw.trim()) continue;
-      if (raw.length > 32 * 1024 * 1024) throw new Error('Transcript record is too large.');
-      try { yield { line, row: JSON.parse(raw) }; }
+      let row;
+      try { row = JSON.parse(raw); }
       catch (error) {
-        // Never silently accept corruption or an incomplete source as a checkpoint.
-        throw new Error(`Cannot read transcript record ${line}.`, { cause: error });
+        const location = recent ? 'in the recent window' : line;
+        throw new Error(`Cannot read transcript record ${location}.`, { cause: error });
       }
+      yield { line, row };
     }
-  } finally { lines.close(); stream.destroy(); }
+  }
 }
 
 function publicRecord(row, line, actionIds = new Set()) {
@@ -85,18 +108,46 @@ function publicRecord(row, line, actionIds = new Set()) {
   };
 }
 
+function verifyIdentity(row, sessionId) {
+  if (row.type !== 'session_meta') throw new Error('Transcript is missing its session identity.');
+  if (row.payload?.id !== sessionId) throw new Error('Transcript identity does not match the session.');
+}
+
+// The tail can only rule out recovery. A reset, or no decisive event within
+// the window, requires the full history and its original line numbers.
+async function intactTail(file, size, sessionId) {
+  let intact = false;
+  for await (const { row } of records(file, size, size - RECENT_BYTES)) {
+    if (row.type === 'session_meta') verifyIdentity(row, sessionId);
+    if (row.type === 'compacted') intact = !emptyReplacement(row.payload);
+    if (row.type === 'event_msg' && ['task_started', 'turn_aborted'].includes(row.payload?.type)) intact = true;
+    if (row.payload?.role === 'user' && publicRecord(row)?.role === 'user') intact = true;
+  }
+  return intact;
+}
+
+async function* transcript(path, sessionId, inspectOnly = false) {
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error('Transcript is not a regular file.');
+    let first = true;
+    for await (const entry of records(file, info.size)) {
+      if (first || entry.row.type === 'session_meta') verifyIdentity(entry.row, sessionId);
+      if (first && inspectOnly && info.size > RECENT_BYTES && await intactTail(file, info.size, sessionId)) return;
+      first = false;
+      yield entry;
+    }
+    if (first) throw new Error('Transcript is empty.');
+  } finally { await file.close(); }
+}
+
 export async function inspectContinuity(input) {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{7,127}$/.test(input.session_id ?? '')) throw new Error('Invalid session identity.');
   if (typeof input.transcript_path !== 'string' || typeof input.cwd !== 'string') throw new Error('Session transcript is unavailable.');
   const path = await realpath(input.transcript_path);
-  let identity = false, turnId, loss, latestUser, recent = [];
-  for await (const { row, line } of records(path)) {
-    if (row.type === 'session_meta') {
-      // A resumed session may change working directory after a worktree is retired.
-      if (row.payload?.id !== input.session_id) throw new Error('Transcript identity does not match the session.');
-      identity = true;
-    }
-    if (!identity) throw new Error('Transcript is missing its session identity.');
+  let turnId, loss, latestUser, recent = [];
+  for await (const { row, line } of transcript(path, input.session_id, true)) {
     if (row.type === 'event_msg' && row.payload?.type === 'task_started') {
       turnId = row.payload.turn_id;
       loss = undefined;
@@ -117,20 +168,26 @@ export async function inspectContinuity(input) {
       } : undefined;
     }
   }
-  if (!identity) throw new Error('Transcript is empty.');
   if (input.turn_id && loss?.turnId !== input.turn_id) return;
   return loss;
 }
 
-async function writeLedger(loss, destination) {
+async function writeLedger(loss, destination, sessionId) {
   const temporary = `${destination}.${randomUUID()}.tmp`;
   const file = await open(temporary, 'wx', 0o600);
   const actionIds = new Set();
   try {
-    for await (const { row, line } of records(loss.path)) {
+    let batch = '';
+    for await (const { row, line } of transcript(loss.path, sessionId)) {
       const record = publicRecord(row, line, actionIds);
-      if (record) await file.write(`${JSON.stringify(record)}\n`);
+      if (!record) continue;
+      batch += `${JSON.stringify(record)}\n`;
+      if (batch.length >= 256 * 1024) {
+        await file.writeFile(batch);
+        batch = '';
+      }
     }
+    if (batch) await file.writeFile(batch);
     await file.sync();
     await file.close();
     await rename(temporary, destination);
@@ -183,7 +240,7 @@ export async function runHook(input, home = process.env.CODEX_HOME || join(homed
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
   const ledger = join(directory, 'conversation.jsonl');
-  await writeLedger(loss, ledger);
+  await writeLedger(loss, ledger, input.session_id);
   // A newer user message, interruption or turn supersedes the recovery request.
   if ((await inspectContinuity(input))?.key !== loss.key) return {};
   const context = recoveryContext(loss, ledger);

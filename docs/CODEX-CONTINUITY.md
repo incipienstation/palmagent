@@ -18,6 +18,12 @@ Both hooks leave these threads to Codex during automatic compaction and at Stop.
 They cannot restore missing context without a transcript. A supplied transcript
 that cannot be read or verified still stops the turn.
 
+Long sessions can keep their full transcript. The hooks verify the session header
+and check recent records for a new turn, interruption, user request or preserved
+context. If those records cannot rule out a lost request, the hooks read the full
+history before restoring anything. The 32 MiB limit applies to each JSONL record.
+Transcript size alone does not stop a turn.
+
 - A `SessionStart` hook with source `compact` recognizes an empty replacement
   containing only setup instructions. It restores recent user and visible
   assistant messages before the next model request.
