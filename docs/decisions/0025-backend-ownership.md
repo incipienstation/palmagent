@@ -64,6 +64,10 @@ kernel capabilities.
 
 [0030](0030-project-retained-executions.md) moves SQLite bootstrap to the
 Go owner and makes the Go gateway the default for Linux source development.
+[0031](0031-share-task-metadata.md) assigns canonical Task metadata fan-out,
+device projections, Web Push and reminder deadlines to Go.
+[0032](0032-retain-native-terminals.md) assigns the retained PTY and screen
+to Rust for capable releases. The coordinator still authorizes viewers.
 
 Apply the [migration gates](../RUST-MIGRATION.md#gates-for-every-slice)
 before transferring another feature. Recheck the [runtime contracts](0026-runtime-boundaries.md)

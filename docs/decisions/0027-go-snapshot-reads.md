@@ -59,8 +59,10 @@ back the gateway and coordinator together.
 ## Follow-up
 
 [0030](0030-project-retained-executions.md) moves canonical session activity
-refresh and initial Task stream snapshots to Go. The coordinator still handles
-login, legacy requests and live metadata subscriptions.
+refresh and initial Task stream snapshots to Go.
+[0031](0031-share-task-metadata.md) moves canonical browser subscriptions
+to the gateway. The coordinator still handles login, legacy requests and
+the shared feed of metadata and provider changes.
 
 This decision replaces [0021](0021-go-task-gateway.md) for routing
 and retains its writer and delivery guarantees. Expand the direct route

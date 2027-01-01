@@ -1,9 +1,10 @@
 # 0033. Keep web behavior with the page that owns it
 
 - Date: 2027-01-01
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should the web app enforce a public entry for each migrated page and keep generic controls independent of the product?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1239](https://github.com/incipienstation/palmagent/pull/1239) on [2027-01-01](https://github.com/incipienstation/palmagent/commit/b4742226639f30f95037297faf97cc2881068693)
+- Implementation review: [The import checker requires a public page entry, rejects dependencies between pages and prevents shared controls from importing product code](https://github.com/incipienstation/palmagent/blob/b4742226639f30f95037297faf97cc2881068693/scripts/lib/architecture.mjs)
 
 ## Question and constraints
 
@@ -41,7 +42,9 @@ if independent pages repeatedly need the same state transitions or recovery logi
 
 ## Follow-up
 
-Move another page when its ownership is clear. Sharing a conversation UI leaves
+The [Conversation entry](../../apps/web/src/pages/conversation/index.ts) covers Task
+detail, new chats, side chat and Pinky. Other routes can move independently.
+Sharing a conversation UI leaves
 [account selection](0002-select-a-provider-account-at-task-start.md),
 [separate histories](0005-separate-assistant-conversations.md),
 [Pinky turn ownership](0011-pinky-brain.md) and
