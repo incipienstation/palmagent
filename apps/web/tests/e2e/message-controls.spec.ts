@@ -119,11 +119,11 @@ async function touchHold(page: Page, button: Locator) {
   } finally { await session.detach(); }
 }
 
-test("collapsed composer hold survives input focus and keyboard reflow", async ({ page }) => {
+test("empty composer hold survives input focus and keyboard reflow", async ({ page }) => {
   const { calls } = await setup(page, true);
   const input = page.getByRole("textbox");
   const menu = page.getByRole("radiogroup", { name: "Message delivery mode" });
-  await expect(page.getByRole("button", { name: /task settings/ })).toBeHidden();
+  await expect(page.getByRole("button", { name: /task settings/ })).toBeVisible();
   await expect(input).not.toBeFocused();
   const box = (await page.getByRole("button", { name: "Send now", exact: true }).boundingBox())!;
   const session = await page.context().newCDPSession(page);

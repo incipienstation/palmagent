@@ -82,8 +82,8 @@ test("returning to latest preserves the draft and resumes streaming follow", asy
   const last = page.getByText("Continuing at the bottom", { exact: true }).last();
   await expect.poll(async () => {
     const line = (await last.boundingBox())!;
-    const usage = (await page.getByRole("region", { name: "Session usage" }).boundingBox())!;
-    return line.y + line.height <= usage.y;
+    const composer = (await page.getByRole("group", { name: "Message composer", exact: true }).boundingBox())!;
+    return line.y + line.height <= composer.y;
   }).toBe(true);
 });
 

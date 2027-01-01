@@ -43,7 +43,7 @@ test("copying a transcript selection past the composer excludes its placeholder 
   expect(await copy()).toBe("Unsent draft");
 });
 
-test("narrow composers reveal settings on focus and keep them visible for a draft", async ({ page }) => {
+test("narrow tasks keep the toolbar below the input and new chats reveal it on focus", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   for (const route of ["new/space/repo-app", "task/t-run", "task/t-idle-interrupted"]) {
     await page.goto(`/#/${route}`);
@@ -51,7 +51,14 @@ test("narrow composers reveal settings on focus and keep them visible for a draf
     const input = composer.getByRole("textbox");
     const settings = composer.getByRole("button", { name: /task settings/ });
     await onScreen(input);
-    await expect(settings).toBeHidden();
+    const existing = route.startsWith("task/");
+    await expect(settings).toBeVisible({ visible: existing });
+    if (existing) {
+      const usage = composer.getByRole("button", { name: "Usage details" });
+      await onScreen(usage);
+      const box = (await input.boundingBox())!;
+      expect((await usage.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
+    }
     const add = composer.getByRole("button", { name: "Add attachments" });
     await onScreen(add);
     const action = composer.getByRole("button", { name: /^(Send now|Stop)$/ });
@@ -63,7 +70,7 @@ test("narrow composers reveal settings on focus and keep them visible for a draf
     await expect(settings).toBeVisible();
     await expect(input).toHaveValue("Keep this draft");
     await input.fill("   "); await input.blur();
-    await expect(settings).toBeHidden();
+    await expect(settings).toBeVisible({ visible: existing });
     await expect(input).toHaveValue("   ");
     await assertViewportLocked(page);
   }

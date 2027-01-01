@@ -83,7 +83,7 @@ export function Composer({
   const compactVoice = voice.active && !hasDraft;
   const locked = disabled || busy;
   const cannotSend = locked || voice.active || !!onStop || sendDisabled || editor?.expired || attachments.preparing || !hasDraft;
-  const needsToolbar = voice.active || !!voice.error || picker.open || !!editor || configure || settingsMenu.open || menuOpen || attachments.preparing;
+  const needsToolbar = !!usage || voice.active || !!voice.error || picker.open || !!editor || configure || settingsMenu.open || menuOpen || attachments.preparing;
   const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: needsToolbar });
   // Disabling the native editor drops focus during a send or a queued first turn.
   // Keep the draft locked without reclaiming focus if the user moves elsewhere.

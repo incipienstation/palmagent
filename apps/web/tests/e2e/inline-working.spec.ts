@@ -39,7 +39,7 @@ for (const echoFirst of [true, false]) {
     await expect(stop).toBeInViewport();
     await expect(page.getByRole("button", { name: "Send now", exact: true })).toHaveCount(0);
     await expect(page.getByRole("textbox")).not.toBeFocused();
-    await expect(page.getByRole("button", { name: /task settings/ })).toBeHidden();
+    await expect(page.getByRole("button", { name: /task settings/ })).toBeVisible();
     await expect(page.getByText(/Sending/)).toHaveCount(0);
     expect((await working.boundingBox())!.y).toBeGreaterThan((await bubble.boundingBox())!.y);
     await page.emulateMedia({ reducedMotion: "reduce" });

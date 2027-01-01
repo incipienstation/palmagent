@@ -1,12 +1,11 @@
-import { createContext, useContext, useLayoutEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { createContext, useLayoutEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { ComposerInput } from "@/components/ComposerPrimitives";
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
 import { floatingField } from "../controls";
-import { ShortConversation } from "./ConversationDock";
 import { cn } from "@/lib/utils";
 
-// Keep one usage trigger mounted as the keyboard changes the available height.
-export const UsageLayout = createContext<"field" | "toolbar" | null>(null);
+// Only warnings leave the toolbar. Standalone usage controls have no composer.
+export const UsageNoticeTarget = createContext<HTMLDivElement | null | undefined>(undefined);
 
 export function useComposerLayout(textarea: RefObject<HTMLTextAreaElement | null>, {
   hasDraft, forceExpanded,
@@ -31,9 +30,9 @@ type FieldProps = ComponentProps<typeof InputGroup> & {
 // Keep the native editor mounted across focus, toolbar, and voice transitions.
 // Extra content (attachments, notices, edit state) follows it in the DOM.
 export function ComposerField({ layout, input, usage, leading, actions, children, pending, className, ...surface }: FieldProps) {
-  const short = useContext(ShortConversation);
+  const [notice, setNotice] = useState<HTMLDivElement | null>(null);
   const inline = !leading || !layout.expanded;
-  return <InputGroup {...surface} className={cn(floatingField, "composer overflow-clip p-1", pending && "composer-pending", className)}
+  const field = <InputGroup {...surface} className={cn(floatingField, "composer overflow-clip p-1", pending && "composer-pending", className)}
     data-expanded={layout.expanded}
     data-inline={inline || undefined}
     onFocusCapture={event => {
@@ -45,14 +44,18 @@ export function ComposerField({ layout, input, usage, leading, actions, children
       if (!event.currentTarget.contains(event.relatedTarget)) layout.setFocused(false);
     }}>
     <ComposerInput {...input} expanded={layout.expanded} />
-    <UsageLayout value={short && !inline && !input.hidden ? "toolbar" : "field"}>{usage}</UsageLayout>
     {children}
     {leading && <InputGroupAddon align="inline-start" className={cn("composer-toolbar shrink-0", !inline && "order-2")}>
       {leading}
     </InputGroupAddon>}
+    <UsageNoticeTarget value={notice}>{usage}</UsageNoticeTarget>
     <InputGroupAddon align="inline-end" className={cn("composer-toolbar composer-actions min-w-0 justify-end gap-1",
       inline ? "ml-auto shrink-0 self-end" : "flex-1 @container/commands")}>
       {actions}
     </InputGroupAddon>
   </InputGroup>;
+  return <>
+    {usage && <div ref={setNotice} className="empty:hidden" />}
+    {field}
+  </>;
 }
