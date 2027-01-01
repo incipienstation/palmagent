@@ -17,6 +17,7 @@ import { openTaskDatabase } from "../../src/composition/task-database.js";
 import { ResourceScope } from "../../src/kernel/resource-scope.js";
 import { createAttachmentStorage } from "../../src/composition/attachments.js";
 import { MessageController } from "../../src/modules/tasks/application/use-cases/message-controller.js";
+import { PushService } from "../../src/modules/tasks/adapters/outbound/web-push.js";
 import { NativeRetainedTurns } from "../../src/modules/tasks/adapters/outbound/native-retained-turns.js";
 import { acquireRuntimeLock } from "../../src/platform/filesystem/update-lock.js";
 import { NodeIdentifierGenerator } from "../../src/platform/process/id-generator.js";
@@ -32,6 +33,11 @@ test("native queue commits before dispatch, rolls back with completion and prese
   let native = new NativeRetainedTurns(binary, path, lease.fd);
   t.after(async () => { await native.close(); db.close(); lease(); rmSync(root, { recursive: true, force: true }); });
   const space = { id: "space", name: "Fixture 🌱", path: root, vcs: "git" as const, defaultBaseRef: "main", createdAt: 1 };
+  // The upgrade must accept Node's existing credentials before recovery.
+  const keys = join(root, "vapid.json"), subject = "mailto:alerts@example.org";
+  const original = new PushService(native, keys, subject).getPublicKey();
+  assert.ok(original);
+  assert.equal(new PushService(native, keys, subject, native).getPublicKey(), original);
   db.selectTaskOwner(native);
   assert.throws(() => db.registerRepo(space), /recovery has not committed/);
   assert.equal(retainedReader.getRepo(space.id), undefined);
@@ -49,8 +55,18 @@ test("native queue commits before dispatch, rolls back with completion and prese
   assert.deepEqual(auth.getCredential("id"), credential);
   assert.deepEqual(auth.listCredentials(), db.auth.listCredentials());
   assert.deepEqual(auth.read("pending"), db.gitHubBindings.read("pending"));
+  assert.deepEqual(auth.sessionStatus!("fixture", 60_000, "browser"), { authenticated: true, credentialCount: 1 });
+  auth.createSession("expired", now - 61_000, now + 60_000);
+  assert.deepEqual(auth.sessionStatus!("expired", 60_000), { authenticated: false, credentialCount: 1 });
+  assert.equal(auth.getSession("expired"), undefined);
   assert.equal(auth.checkSession!("fixture", 60_000, "browser"), true);
   assert.deepEqual(auth.listSessions(now, now - 60_000), db.auth.listSessions(now, now - 60_000));
+  auth.createSession("other", now, now + 60_000);
+  const devices = auth.devices!("fixture", 60_000)!.devices;
+  assert.deepEqual(devices.map(d => [d.current, "token" in d]), [[true, false], [false, false]]);
+  assert.equal(auth.devices!("absent", 60_000, "revoke-others"), undefined);
+  assert.deepEqual(auth.devices!("fixture", 60_000, `revoke-device:${devices[0].id}`)!.devices, devices);
+  assert.deepEqual(auth.devices!("fixture", 60_000, "revoke-others"), { devices: [devices[0]], revoked: ["other"] });
   const epoch = auth.authEpoch();
   assert.throws(() => auth.transaction(() => { auth.revokeSessions(); throw new Error("cancel"); }), /cancel/);
   assert.equal(auth.authEpoch(), epoch);

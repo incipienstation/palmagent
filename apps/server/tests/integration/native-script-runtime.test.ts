@@ -1,3 +1,7 @@
+import { TerminalStore } from "../../src/modules/terminals/adapters/outbound/sqlite-terminal-store.js";
+import { terminalFiles } from "../../src/modules/terminals/adapters/outbound/terminal-files.js";
+import { unixTransport } from "../../src/modules/terminals/adapters/outbound/linux.js";
+import type { TerminalFrame } from "@palmagent/shared/terminals";
 import { installScheduler } from "../support/task-api.js";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -33,7 +37,7 @@ test("native scripts schedule and persist without web, recover without replay, a
   copyFileSync(binary, join(root, "daemon/launcher"));
   const node = join(root, "runtimes/node"); copyFileSync(process.execPath, node);
   const version = JSON.parse(execFileSync(join(artifact, "palmagent-runtime"), ["version"], { encoding: "utf8" }));
-  writeFileSync(join(release, "daemon/manifest.json"), JSON.stringify({ ...version, apiArtifacts: installScheduler(root, release), applicationRuntime: 1, hostReadiness: 1, routineHost: 1 }));
+  writeFileSync(join(release, "daemon/manifest.json"), JSON.stringify({ ...version, apiArtifacts: installScheduler(root, release), applicationRuntime: 1, hostReadiness: 1, routineHost: 1, terminalHost: 1 }));
   writeFileSync(join(release, "package.json"), '{"type":"module"}');
   buildSync({ stdin: { contents: `
     import { NativeRoutineRuntime } from ${JSON.stringify(join(repository, "apps/server/src/modules/routines/adapters/outbound/native-routine-runtime.ts"))};
@@ -46,7 +50,10 @@ test("native scripts schedule and persist without web, recover without replay, a
   const preference = join(root, "telemetry.json");
   const consent = { schemaVersion: 3, enabled: true, disclosed: true, revision: "00000000-0000-4000-8000-000000000001" };
   writeFileSync(preference, JSON.stringify(consent));
-  const snapshot = async () => (await applicationRequest(root, "/telemetry")).value as { telemetry: null | { points: { name: string; count: number; attributes: { operation?: string; outcome?: string } }[] } };
+  type Sample = { points: { name: string; count: number; attributes: { operation?: string; outcome?: string } }[] };
+  const snapshot = async () => (await applicationRequest(root, "/telemetry")).value as {
+    telemetry: Sample | null; terminals: { version: string; telemetry: Sample }[];
+  };
   const config = { protocol: 1, daemon: binary, release, node,
     environment: { PATH: process.env.PATH, PALMAGENT_HOME: root }, isolation: "process-group",
     limits: { memoryHigh: 1024, memoryMax: 2048, tasks: 64, webTasks: 64, cpuPercent: 100, nofile: 1024 } };
@@ -65,6 +72,45 @@ test("native scripts schedule and persist without web, recover without replay, a
     for (const name of readdirSync(join(root, "daemon/logs"))) console.error(name, readFileSync(join(root, "daemon/logs", name), "utf8"));
     throw error;
   }
+  await t.test("retained native shell preserves its writer, dimensions and output across viewer replacement", async t => {
+    const directory = join(root, "terminals");
+    const registry = new TerminalStore(directory);
+    t.after(() => registry.close());
+    const { record } = registry.reserve({ directory, requestId: crypto.randomUUID(), release, node,
+      repoId: "space", title: "Shell", initialCwd: join(root, "repo"), cols: 80, rows: 24 });
+    const { id } = record;
+    terminalFiles.writeLaunchDescriptor(directory, record);
+    await daemonRequest(root, { action: "launch", kind: "terminal", id });
+    await until(() => registry.get(id)?.state === "running", "shell readiness");
+    async function viewer() {
+      const channel = await unixTransport.connect(directory, id);
+      t.after(() => channel.close());
+      const frames: TerminalFrame[] = [];
+      channel.onMessage(v => frames.push(v as TerminalFrame));
+      await until(() => frames.some(v => v.type === "control"), "initial terminal control");
+      return { channel, frames };
+    }
+    const first = await viewer();
+    await until(async () => (await snapshot()).terminals.some(batch =>
+      batch.version === version.version && batch.telemetry.points.some(point => point.attributes.operation === "terminal.start")),
+      "native shell readiness measurement");
+    assert.deepEqual((await snapshot()).terminals, []);
+    first.channel.send({ type: "claim-control" });
+    await until(() => first.frames.some(v => v.type === "control" && v.writable && v.epoch === 1), "writer claim");
+    first.channel.send({ type: "resize", epoch: 1, cols: 97, rows: 28 });
+    first.channel.send({ type: "input", epoch: 1, data: "printf 'ready-%s\\n' 'shell'; stty size\r" });
+    await until(() => first.frames.map(v => v.type === "output" ? v.data : "").join("").includes("28 97"), "PTY resize");
+    const second = await viewer();
+    const snap = second.frames[0];
+    assert.ok(snap.type === "snapshot" && snap.cols === 97 && snap.rows === 28 && snap.data.includes("ready-shell"));
+    second.channel.send({ type: "claim-control" });
+    await until(() => second.frames.some(v => v.type === "control" && v.writable && v.epoch === 2), "takeover");
+    first.channel.send({ type: "input", epoch: 1, data: "exit 42\r" });
+    second.channel.send({ type: "input", epoch: 2, data: "exit 7\r" });
+    await until(() => registry.get(id)?.state === "closing", "shell exit");
+    assert.equal(registry.get(id)?.exitCode, 7);
+    assert.ok(second.frames.some(v => v.type === "exit" && v.exitCode === 7));
+  });
   const create = (command: string, preset: "manual" | "hourly" = "manual") => native.create({ repoId: "space", kind: "script", script: { command, timeoutSeconds: 20 }, preset });
   const agent = await native.create({ repoId: "space", kind: "agent", agent: "codex", prompt: "Plan", preset: "manual" });
   const first = (await native.run(agent.id)).dispatch!;

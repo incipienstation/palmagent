@@ -38,7 +38,9 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0028. Commit routine policy in the retained Go scheduler](0028-go-routine-policy.md) | Accepted | 2026-12-30 |
 | [0029. Retain linked file exports with the reply](0029-reply-files.md) | Accepted | 2026-12-30 |
 | [0030. Project committed execution output in the Go Task owner](0030-project-retained-executions.md) | Accepted | 2026-12-31 |
-| [0031. Keep web behavior with the page that owns it](0031-web-page-ownership.md) | Proposed | 2027-01-01 |
+| [0031. Share Task metadata and schedule notifications in Go](0031-share-task-metadata.md) | Proposed | 2027-01-01 |
+| [0032. Run retained terminal hosts in Rust](0032-retain-native-terminals.md) | Proposed | 2027-01-01 |
+| [0033. Keep web behavior with the page that owns it](0033-web-page-ownership.md) | Proposed | 2027-01-01 |
 
 ## Recording a choice
 

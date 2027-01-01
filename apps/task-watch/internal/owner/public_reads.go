@@ -1,7 +1,6 @@
 package owner
 
 import (
-	"context"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -119,8 +118,6 @@ func publicRead(r *http.Request) (string, url.Values) {
 var taskKey = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 var shortPinkyID = regexp.MustCompile(`^p[0-9a-f]{8}$`)
 
-type observerKey struct{}
-
 func projectTaskKey(id string) bool {
 	return taskKey.MatchString(id) && !strings.HasPrefix(id, "p_") && !shortPinkyID.MatchString(id)
 }
@@ -132,7 +129,7 @@ func (o *snapshot) authorized(token string, ttl int64) bool {
 
 // Delegate ambiguous cookies, expired sessions and repair work to the application.
 // Read authorization, task scope and content in one SQLite snapshot.
-func directReads(cfg ingress, g *gateway, next http.Handler) http.Handler {
+func directReads(cfg ingress, g *gateway, sessions *Hub, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path, q := publicRead(r)
 		if path == "" || cfg.ContentPolicy == "" {
@@ -149,9 +146,9 @@ func directReads(cfg ingress, g *gateway, next http.Handler) http.Handler {
 			token = cookies[0].Value
 		}
 		if path == "inbox" || path == "detail" {
-			// Register the private metadata feed first. Only the gateway can
-			// request it and all client-supplied observer headers are stripped.
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), observerKey{}, path)))
+			if !g.live(w, r, cfg, sessions, path, token) {
+				next.ServeHTTP(w, r)
+			}
 			return
 		}
 		missing, inactive := false, false
@@ -181,20 +178,24 @@ func directReads(cfg ingress, g *gateway, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Content-Security-Policy", cfg.ContentPolicy)
-		h.Set("Cache-Control", "no-store")
-		h.Set("Content-Type", "application/json")
-		if cfg.Version != "" {
-			h.Set("X-Palmagent-Version", cfg.Version)
-		}
+		headers(w, cfg)
 		if missing {
 			body = encodeSnapshot(object{"error": "no such task: " + q.Get("taskId"), "code": "not_found"})
 			w.WriteHeader(http.StatusNotFound)
 		}
 		w.Write(body)
 	})
+}
+
+func headers(w http.ResponseWriter, cfg ingress) {
+	h := w.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Security-Policy", cfg.ContentPolicy)
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Type", "application/json")
+	if cfg.Version != "" {
+		h.Set("X-Palmagent-Version", cfg.Version)
+	}
 }

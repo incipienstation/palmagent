@@ -373,7 +373,7 @@ use direct imports between files.
   controls from the app. Storybook examples provide their own values and callbacks.
 
 Run `node scripts/check-architecture.mjs` from the repository root to check import
-boundaries and cycles. [ADR 0031](../../docs/decisions/0031-web-page-ownership.md)
+boundaries and cycles. [ADR 0033](../../docs/decisions/0033-web-page-ownership.md)
 explains the scope of the migration.
 
 ## Palmagent Design System colors

@@ -1,6 +1,10 @@
 import type { StoredCredential } from "../../../domain/credential.js";
 
 export interface AuthRepository {
+  sessionStatus?(token: string | undefined, ttl: number, label?: string): { authenticated: boolean; credentialCount: number };
+  devices?(token: string, ttl: number, action?: import("@palmagent/shared").DeviceAction): {
+    devices: import("@palmagent/shared").SignedInDevice[]; revoked: string[];
+  } | undefined;
   checkSession?(token: string, ttl: number, label?: string): boolean;
   observeSessions?(change: () => void): () => void;
   transaction<T>(work: () => T): T;

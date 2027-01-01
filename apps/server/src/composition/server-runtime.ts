@@ -102,7 +102,8 @@ export async function createRuntime(runtimeLease: number) {
     const nativeRoutines = process.env.PALMAGENT_DAEMON_DATA && config.executionRelease && config.executionNode
       ? new NativeRoutineRuntime(config.dataDir) : undefined;
     if (config.nativeReadHttpPort !== undefined && !nativeRoutines) throw new Error("Direct read HTTP requires a native application runtime");
-    const binary = nativeRoutines ? goApiBinary(config.executionRelease!) : config.goApi;
+    const binary = nativeRoutines || (config.executionRelease && config.pushSubject)
+      ? goApiBinary(config.executionRelease!) : config.goApi;
     const taskApi = binary ? { taskApiDir: mkdtempSync(join(tmpdir(), "palmagent-api-")) } : undefined;
     if (taskApi) resources.defer(() => rmSync(taskApi.taskApiDir, { recursive: true, force: true }));
     const { db, owner: retainedTurns } = openTaskDatabase(config.dbPath, resources, binary && taskApi ? {
@@ -112,7 +113,7 @@ export async function createRuntime(runtimeLease: number) {
     backend = await selectBackend(retainedTurns);
     const selectedBackend = backend;
     resources.defer(() => selectedBackend.close?.());
-    const push = new PushService(retainedTurns ?? db, config.vapidKeyPath ?? join(dirname(config.dbPath), "vapid.json"), config.pushSubject);
+    const push = new PushService(retainedTurns ?? db, config.vapidKeyPath ?? join(dirname(config.dbPath), "vapid.json"), config.pushSubject, retainedTurns);
     resources.defer(() => push.close());
     const attachments = createAttachmentStorage(retainedTurns?.attachments ?? db, config.attachmentStorage);
     resources.defer(() => attachments.close());
@@ -193,7 +194,7 @@ export async function createRuntime(runtimeLease: number) {
       spaceCatalog: { getRepoByPath: db.getRepoByPath, discoveredRepoIds: retainedTurns?.spaces.discoveredRepoIds ?? db.discoveredRepoIds },
       start() {
         routines.start(); github?.start(); terminals.start(); pinky.workers.start();
-        schedulePinky(service, hub, pinky, resources);
+        schedulePinky(service, hub, pinky, resources, taskApi);
       },
       close: () => resources.close(),
     };

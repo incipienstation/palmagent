@@ -14,6 +14,7 @@ use std::{
 pub struct Measurements {
     aggregate: Arc<Mutex<Telemetry>>,
     active: Arc<AtomicUsize>,
+    terminals: Arc<Mutex<Vec<Value>>>,
 }
 impl Measurements {
     pub fn new(preference: PathBuf) -> Self {
@@ -22,6 +23,7 @@ impl Measurements {
                 Telemetry::new(preference).with_stream_limit(128),
             )),
             active: Arc::new(AtomicUsize::new(0)),
+            terminals: Arc::default(),
         }
     }
     pub fn tick(&self, active: usize) {
@@ -57,6 +59,30 @@ impl Measurements {
         if let Ok(mut aggregate) = self.aggregate.try_lock() {
             aggregate.finish(measurement, success);
         }
+    }
+    // Dedicated to the private application socket. The web exporter checks
+    // the closed metric schema and consent revision again before upload.
+    pub fn receive_terminal(&self, batch: Value) {
+        let current = self.snapshot();
+        if current.is_null() || batch["telemetry"]["revision"] != current["revision"] {
+            return;
+        }
+        if let Ok(mut queue) = self.terminals.try_lock()
+            && queue.len() < 16
+        {
+            queue.push(batch);
+        }
+    }
+    pub fn export(&self, instance: &str) -> Value {
+        let sample = self.snapshot();
+        let mut terminals = self
+            .terminals
+            .lock()
+            .map(|mut q| std::mem::take(&mut *q))
+            .unwrap_or_default();
+        terminals.retain(|b| !sample.is_null() && b["telemetry"]["revision"] == sample["revision"]);
+        serde_json::json!({"version":env!("PALMAGENT_PRODUCT_VERSION"),
+            "instance":instance, "telemetry":sample, "terminals":terminals})
     }
     pub fn snapshot(&self) -> Value {
         self.aggregate

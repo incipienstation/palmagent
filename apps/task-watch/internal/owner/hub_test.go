@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 	"testing/synctest"
@@ -75,7 +76,7 @@ func TestStreamConflatesOnlyWhileBlocked(t *testing.T) {
 		defer route.Close()
 		res := &http.Response{Request: (&http.Request{}).WithContext(ctx), Body: src}
 		const snapshot = ": connected\n\ndata: {\"type\":\"tasks\",\"historyThrough\":0}\n\n"
-		if err := g.stream(res, ingress{}, nil, "0/task", []byte(snapshot)); err != nil {
+		if err := g.stream(res, ingress{}, nil, "0/task", []byte(snapshot), nil); err != nil {
 			t.Fatal(err)
 		}
 		defer res.Body.Close()
@@ -106,6 +107,47 @@ func TestStreamConflatesOnlyWhileBlocked(t *testing.T) {
 		synctest.Wait()
 		if len(g.hub.tasks) != 0 {
 			t.Fatal("subscriber outlived cancellation")
+		}
+	})
+}
+
+func TestEarlierReminderReplacesSleepingDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db, err := sql.Open("sqlite", ":memory:")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		db.SetMaxOpenConns(1)
+		_, err = db.Exec("CREATE TABLE pinky_active_reminders(due_at); INSERT INTO pinky_active_reminders VALUES(?)", time.Now().Add(time.Hour).UnixMilli())
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := &Owner{reminders: NewHub()}
+		g := gateway{owner: o, db: db}
+		done := make(chan int, 1)
+		go func() {
+			w := httptest.NewRecorder()
+			g.waitForReminder(w, httptest.NewRequestWithContext(t.Context(), "GET", "/v1/reminders/due", nil))
+			done <- w.Code
+		}()
+		synctest.Wait()
+		_, err = db.Exec("UPDATE pinky_active_reminders SET due_at=?", time.Now().Add(time.Minute).UnixMilli())
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.reminders.Publish("deadline", 1)
+		synctest.Wait()
+		if len(done) != 0 {
+			t.Fatal("change delivered early")
+		}
+		select {
+		case status := <-done:
+			if status != 200 {
+				t.Fatal(status)
+			}
+		case <-time.After(2 * time.Minute):
+			t.Fatal("earlier deadline was missed")
 		}
 	})
 }
