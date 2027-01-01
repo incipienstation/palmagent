@@ -1,6 +1,6 @@
-import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
-import { Pending } from "@/components/ui/spinner";
-import { ScrollArea } from "./ui/scroll-area";
+import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/shared/ui/disclosure";
+import { Pending } from "@/shared/ui/spinner";
+import { ScrollArea } from "@/shared/ui/scroll-area";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTheme } from "../ThemeProvider";
 import { mermaidCache } from "../mermaid-cache";

@@ -40,6 +40,7 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0030. Project committed execution output in the Go Task owner](0030-project-retained-executions.md) | Accepted | 2026-12-31 |
 | [0031. Share Task metadata and schedule notifications in Go](0031-share-task-metadata.md) | Proposed | 2027-01-01 |
 | [0032. Run retained terminal hosts in Rust](0032-retain-native-terminals.md) | Proposed | 2027-01-01 |
+| [0033. Keep web behavior with the page that owns it](0033-web-page-ownership.md) | Proposed | 2027-01-01 |
 
 ## Recording a choice
 

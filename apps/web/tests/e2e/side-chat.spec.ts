@@ -6,7 +6,7 @@ import { assertViewportLocked } from "./_helpers";
 
 test.use({ serviceWorkers: "block" });
 test.setTimeout(60_000);
-async function setup(page: Page) {
+async function setup(page: Page, firstReply?: string) {
   await installScopedStream(page);
   const task: TaskState = { ...tasks.find(t => t.taskId === "t-idle-rich")!, agent: "codex", model: undefined,
     messageQueue: { revision: 1, paused: false, runId: null, messages: [] } };
@@ -27,7 +27,8 @@ async function setup(page: Page) {
       await route.fulfill({ status: 503, json: { error: "Codex side chat is unavailable." } }); return;
     }
     if (method === "POST" && path.endsWith("/side-chat")) {
-      if (!side || side.status === "ended") side = { id: `00000000-0000-4000-8000-${String(++counter).padStart(12, "0")}`, status: "idle", messages: [], revision: 1, completed: 0 };
+      if (!side || side.status === "ended") side = { id: `00000000-0000-4000-8000-${String(++counter).padStart(12, "0")}`, status: "idle",
+        messages: firstReply ? [{ id: "initial", role: "assistant", text: firstReply }] : [], revision: 1, completed: 0 };
     } else if (method === "POST" && path.endsWith("/messages") && side) {
       side = { ...side, status: "running", revision: side.revision + 1, messages: [...side.messages, { id: body.messageId, role: "user", text: body.text }] };
     } else if (method === "POST" && path.endsWith("/stop") && side) side = { ...side, status: "idle", revision: side.revision + 1 };
@@ -87,6 +88,8 @@ test("mobile side chat preserves drafts and reading position and routes actions 
   }).toBe(true);
   // Confirming an IME candidate must never submit the side question.
   await question.dispatchEvent("compositionstart");
+  await question.dispatchEvent("keydown", { key: "Escape", isComposing: true, keyCode: 229 });
+  await expect(question).toBeFocused();
   await question.press("Control+Enter");
   await question.dispatchEvent("compositionend");
   await question.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, keyCode: 229 });
@@ -129,13 +132,20 @@ test("mobile side chat preserves drafts and reading position and routes actions 
 
 test("desktop side chat preserves both drafts as navigation changes the space for two editors", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 780 });
-  await setup(page);
+  await setup(page, "A longer side reply.\n\n".repeat(60));
   const main = page.getByRole("textbox", { name: "Message", exact: true });
   const question = page.getByRole("textbox", { name: "Side question" });
   await main.fill("Keep my main draft");
   await show(page);
   await expect(main).toBeVisible();
   await expect(question).toBeFocused();
+  const panel = page.getByRole("complementary", { name: "Side chat" });
+  const viewport = panel.getByLabel("Side conversation", { exact: true });
+  const gap = () => viewport.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop);
+  const latest = panel.getByRole("button", { name: "Scroll to bottom" });
+  await expect.poll(gap).toBeLessThan(2);
+  await viewport.evaluate(el => { el.scrollTop = 0; });
+  await expect(latest).toBeVisible();
   await question.fill("Keep my side draft");
   await page.setViewportSize({ width: 1024, height: 780 });
   await expect(main).toBeHidden();
@@ -149,6 +159,11 @@ test("desktop side chat preserves both drafts as navigation changes the space fo
   await page.setViewportSize({ width: 1280, height: 780 });
   await expect(main).toBeVisible();
   await expect(main).toHaveValue("Keep my main draft");
+  await expect(question).toHaveValue("Keep my side draft");
+  await expect.poll(gap).toBeGreaterThan(300);
+  await latest.click();
+  await expect.poll(gap).toBeLessThan(2);
+  await expect(latest).toBeHidden();
   await expect(question).toHaveValue("Keep my side draft");
   if (process.env.SIDE_CHAT_REVIEW_DIR) await page.screenshot({ path: `${process.env.SIDE_CHAT_REVIEW_DIR}/side-chat-1280.png` });
   await assertViewportLocked(page);

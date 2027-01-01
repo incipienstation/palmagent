@@ -1,5 +1,5 @@
 import { AGENT_KINDS, AGENT_NAMES, type AgentKind } from "@palmagent/shared";
-import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 
 export function AgentPicker({ label, agent, onChange }: { label: string; agent: AgentKind; onChange(agent: AgentKind): void }) {
   return <ToggleGroup type="single" aria-label={label} value={agent} onValueChange={value => {

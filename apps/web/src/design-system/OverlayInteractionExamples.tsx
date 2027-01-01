@@ -1,11 +1,11 @@
-import { BackButton } from "@/design-system/patterns/BackButton";
+import { BackButton } from "@/shared/ui/patterns/BackButton";
 import { useState } from "react";
 import { Folder, RefreshCw } from "lucide-react";
-import { Button, IconButton } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Button, IconButton } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import { Example, Flag } from "./Example";
-import { Feedback } from "./patterns/Feedback";
+import { Feedback } from "@/shared/ui/patterns/Feedback";
 
 export function HeaderExample() {
   const [nested, setNested] = useState(false);

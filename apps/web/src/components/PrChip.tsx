@@ -2,12 +2,12 @@ import type { PrRef } from "@palmagent/shared";
 import { ArrowUpRight } from "lucide-react";
 import { useRef, useState, type RefObject } from "react";
 
-import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { DetailRows } from "@/design-system/patterns/Detail";
-import { Item } from "@/design-system/primitives/Item";
-import { Icon, Text } from "@/design-system/primitives/layout";
-import { Button } from "./ui/button";
-import { cn } from "@/lib/utils";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
+import { DetailRows } from "@/shared/ui/patterns/Detail";
+import { Item } from "@/shared/ui/primitives/Item";
+import { Icon, Text } from "@/shared/ui/primitives/layout";
+import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/utils";
 
 // Per-PR status → dot color + label + an "urgency" rank. Color comes from the
 // dual-theme semantic tokens (no inline hex). Urgency picks which PR colors the

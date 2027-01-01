@@ -1,4 +1,4 @@
-import { Pending } from "@/components/ui/spinner";
+import { Pending } from "@/shared/ui/spinner";
 import { useUpdateBlocker } from "../update-state";
 import { useRef, useState } from "react";
 import { startRegistration } from "@simplewebauthn/browser";
@@ -6,7 +6,7 @@ import { CheckCircle2, KeyRound } from "lucide-react";
 
 import { BRANDING } from "@palmagent/shared";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { useAuthOperations } from "../hooks/remote-operations";
 import { AuthScreen, authErrorMessage } from "./AuthScreen";
 

@@ -1,10 +1,10 @@
 import { useMemo, type ReactNode } from "react";
 import type { TaskState } from "@palmagent/shared";
 import { ChevronRight, FolderOpen, Plus } from "lucide-react";
-import { DetailList } from "@/design-system/patterns/DetailList";
-import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
-import { LoadError, Status } from "@/design-system/patterns/Feedback";
-import { SearchResults } from "@/design-system/patterns/SearchResults";
+import { DetailList } from "@/shared/ui/patterns/DetailList";
+import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/shared/ui/disclosure";
+import { LoadError, Status } from "@/shared/ui/patterns/Feedback";
+import { SearchResults } from "@/shared/ui/patterns/SearchResults";
 import { SessionEntry } from "@/design-system/product/SessionEntry";
 import type { Sessions } from "@/design-system/product/SessionList";
 import { TaskFilters, useTaskSearch, type TaskFilter } from "@/design-system/product/TaskFilters";
@@ -20,9 +20,9 @@ import { moveTaskPin, useTaskMutations } from "../task-mutations";
 import { PinnedRows } from "./PinnedNavigation";
 import type { useSessionSwitching } from "./SessionNavigation";
 import { TaskTitleGroup } from "./TaskTitle";
-import { Button, IconButton } from "./ui/button";
-import { SearchField } from "./ui/search-field";
-import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
+import { Button, IconButton } from "@/shared/ui/button";
+import { SearchField } from "@/shared/ui/search-field";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 
 const pageSize = 40;
 function BrowserGroup({ section, name, connected, activeId, searching, children }: {

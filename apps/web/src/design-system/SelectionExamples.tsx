@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { statusLabels } from "@/lib/status";
 import { Folder, UserRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { Example, Flag, Choice } from "./Example";
-import { OptionItem, OptionList } from "./patterns/OptionList";
-import { Picker, SearchPicker } from "./patterns/Picker";
-import { SearchField } from "@/components/ui/search-field";
-import { FilterPanel } from "./patterns/FilterPanel";
-import { searchCollection, SearchResults, type SearchFilter } from "./patterns/SearchResults";
+import { OptionItem, OptionList } from "@/shared/ui/patterns/OptionList";
+import { Picker, SearchPicker } from "@/shared/ui/patterns/Picker";
+import { SearchField } from "@/shared/ui/search-field";
+import { FilterPanel } from "@/shared/ui/patterns/FilterPanel";
+import { searchCollection, SearchResults, type SearchFilter } from "@/shared/ui/patterns/SearchResults";
 
 const spaces = ["Mobile", "Web", "Documentation", "Design system", "Release tools", "Infrastructure", "Service", "Playground"];
 

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { CodeBlock as CodeBlockRoot, CodeBlockContent, CodeBlockLine } from "./ui/code-block";
-import { ScrollArea } from "./ui/scroll-area";
+import { CodeBlock as CodeBlockRoot, CodeBlockContent, CodeBlockLine } from "@/shared/ui/code-block";
+import { ScrollArea } from "@/shared/ui/scroll-area";
 import { ReadingView } from "@/design-system/product/ReadingView";
 import { CodeBlockToolbar } from "./CodeBlockToolbar";
 

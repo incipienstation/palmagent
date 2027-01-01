@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-import { NavigationGestureProvider } from "../NavigationGestureProvider";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Switch } from "../components/ui/switch";
-import { Inline, Stack, Text } from "./primitives/layout";
-import { cn } from "../lib/utils";
-import { radius, typeStyle } from "./tokens/foundations";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Switch } from "@/shared/ui/switch";
+import { Inline, Stack, Text } from "@/shared/ui/primitives/layout";
+import { cn } from "@/shared/lib/utils";
+import { radius, typeStyle } from "@/shared/ui/tokens/foundations";
 import { Preview } from "./Preview";
-import { CopyButton } from "./patterns/TransferActions";
+import { CopyButton } from "@/shared/ui/patterns/TransferActions";
 
 export function Choice<const T extends string>({ label, options, value, change }: {
   label: string; options: readonly T[]; value: T; change(value: NoInfer<T>): void;
@@ -51,12 +50,10 @@ export function Example({ title, usage, children, controls, code, properties, un
 }) {
   return <Preview title={title} wide={unframed}>
     <p className="text-sm leading-relaxed text-muted-foreground">{usage}</p>
-    <NavigationGestureProvider>
-      <section aria-label="Example" className={cn("grid min-w-0 grid-cols-1 gap-3", unframed ? "-mx-4" : "rounded-2xl border p-4")}>
-        {children}
-      </section>
-      {controls && <Stack gap="row" asChild><section aria-label="Controls">{controls}</section></Stack>}
-    </NavigationGestureProvider>
+    <section aria-label="Example" className={cn("grid min-w-0 grid-cols-1 gap-3", unframed ? "-mx-4" : "rounded-2xl border p-4")}>
+      {children}
+    </section>
+    {controls && <Stack gap="row" asChild><section aria-label="Controls">{controls}</section></Stack>}
     <Reference code={code} properties={properties} />
   </Preview>;
 }

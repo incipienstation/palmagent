@@ -3,13 +3,13 @@ import { cjk } from "@streamdown/cjk";
 import { Streamdown, type Components, type PluginConfig } from "streamdown";
 import remarkGfm from "remark-gfm";
 import { CodeBlock } from "@/components/CodeBlock";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea } from "@/shared/ui/scroll-area";
 import { markdownUrlTransform } from "@/image-source";
 import { linkedImagePreviews } from "@/linked-image-previews";
 import { visualizeMarkers } from "@/visualize-markers";
 import { ReplyTable } from "./ReadingView";
-import { Divider } from "../primitives/Divider";
-import { Text } from "../primitives/layout";
+import { Divider } from "@/shared/ui/primitives/Divider";
+import { Text } from "@/shared/ui/primitives/layout";
 
 // Build the component map once per host so completed streaming blocks stay memoized.
 export function replyComponents({ Diagram, Preview }: {

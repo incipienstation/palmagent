@@ -1,11 +1,11 @@
 import { UpdateFeedbackContext } from "./update-feedback-context";
 import type { ReactNode } from "react";
 import { retryServerReads, useServerRestart } from "../update-recovery";
-import { Pending, usePendingIndicator } from "@/components/ui/spinner";
+import { Pending, usePendingIndicator } from "@/shared/ui/spinner";
 import { UpdateStatus } from "@/design-system/product/ConnectionFeedback";
 import { useRoute } from "../router";
-import { Button } from "@/components/ui/button";
-import { useToastObstacle } from "../hooks/useToastObstacle";
+import { Button } from "@/shared/ui/button";
+import { useToastObstacle } from "@/shared/ui/interaction/useToastObstacle";
 import { retryUpdate, usePwaUpdate, usePwaUpdateStage, type PwaUpdateStage } from "../pwa";
 
 const stages: Record<PwaUpdateStage, string> = {

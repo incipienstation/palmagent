@@ -1,11 +1,11 @@
-import { BackButton } from "@/design-system/patterns/BackButton";
-import { Pending } from "@/components/ui/spinner";
+import { BackButton } from "@/shared/ui/patterns/BackButton";
+import { Pending } from "@/shared/ui/spinner";
 import { X } from "lucide-react";
 import type { TaskState } from "@palmagent/shared";
 import type { ConnState } from "../hooks/useInbox";
 import type { GameDelivery } from "./play-events";
-import { IconButton } from "../components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetHeaderRow, SheetTitle, SheetDescription } from "../components/ui/sheet";
+import { IconButton } from "@/shared/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetHeaderRow, SheetTitle, SheetDescription } from "@/shared/ui/sheet";
 import { RobotArt, SurvivorGame } from "./scrap-survivor/api";
 import { survivorStorage } from "./survivor-storage";
 

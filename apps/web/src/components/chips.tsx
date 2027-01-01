@@ -2,7 +2,7 @@ import { AGENT_NAMES, type AgentKind, type Repo, type SessionControl, type TaskS
 import { Folder, FolderGit2, GitBranch } from "lucide-react";
 
 import { statusLabel, statusTone } from "@/lib/status";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 // Agent identity is secondary context, independent of task status.
 export function AgentTag({ agent }: { agent: AgentKind }) {

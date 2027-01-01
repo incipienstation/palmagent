@@ -1,14 +1,14 @@
 import { usePinkyLanguage } from "@/pinky-language";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { Questionnaire } from "@shadcn/react/questionnaire";
 import { useMemo, type ReactNode } from "react";
 import { Check, Ellipsis, Reply, Square } from "lucide-react";
 import type { AskQuestion, AskQuestionOption, QuestionAnswer } from "@palmagent/shared";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Button, IconButton } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Textarea } from "@/components/ui/textarea";
-import { Spinner } from "@/components/ui/spinner";
+import { ScrollArea } from "@/shared/ui/scroll-area";
+import { Button, IconButton } from "@/shared/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import { Textarea } from "@/shared/ui/textarea";
+import { Spinner } from "@/shared/ui/spinner";
 import type { TaskActionKind } from "@/task-activity";
 import { useUpdateState } from "@/update-state";
 

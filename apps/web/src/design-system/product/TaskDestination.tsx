@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Folder, GitBranch } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Pending } from "@/components/ui/spinner";
-import { OptionItem, OptionList } from "../patterns/OptionList";
+import { Badge } from "@/shared/ui/badge";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Pending } from "@/shared/ui/spinner";
+import { OptionItem, OptionList } from "@/shared/ui/patterns/OptionList";
 import { ComposerMenu, useComposerMenu } from "./ComposerMenu";
 
 type SpaceChoice = {

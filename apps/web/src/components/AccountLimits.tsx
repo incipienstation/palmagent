@@ -1,6 +1,6 @@
 import type { AccountLimits, LimitWindow } from "@palmagent/shared";
-import { Inline, Stack, Text } from "@/design-system/primitives/layout";
-import { Progress } from "./ui/progress";
+import { Inline, Stack, Text } from "@/shared/ui/primitives/layout";
+import { Progress } from "@/shared/ui/progress";
 
 export function duration(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));

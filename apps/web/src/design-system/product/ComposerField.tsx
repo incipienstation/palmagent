@@ -1,8 +1,8 @@
 import { createContext, useLayoutEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { ComposerInput } from "@/components/ComposerPrimitives";
-import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
-import { floatingField } from "../controls";
-import { cn } from "@/lib/utils";
+import { InputGroup, InputGroupAddon } from "@/shared/ui/input-group";
+import { floatingField } from "@/shared/ui/controls";
+import { cn } from "@/shared/lib/utils";
 
 // Only warnings leave the toolbar. Standalone usage controls have no composer.
 export const UsageNoticeTarget = createContext<HTMLDivElement | null | undefined>(undefined);

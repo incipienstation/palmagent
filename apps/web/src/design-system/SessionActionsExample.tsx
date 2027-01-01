@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { MoreHorizontal, Pencil, Pin } from "lucide-react";
 import { RenameDialog } from "@/components/RenameDialog";
-import { IconButton } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ActionMenu, OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
+import { IconButton } from "@/shared/ui/button";
+import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import { ActionMenu, OpenOverlayItem } from "@/shared/ui/patterns/ActionMenu";
 
 export function SessionActionsExample() {
   const trigger = useRef<HTMLButtonElement>(null);

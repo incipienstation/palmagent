@@ -1,14 +1,14 @@
-import { menuEvents } from "../controls";
-import { ActionMenu, OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
-import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
+import { menuEvents } from "@/shared/ui/controls";
+import { ActionMenu, OpenOverlayItem } from "@/shared/ui/patterns/ActionMenu";
+import type { FocusReturn } from "@/shared/ui/focus-return";
 import { useUpdateState } from "@/update-state";
 import type { TaskState } from "@palmagent/shared";
 import { RenameTaskSchema } from "@palmagent/shared/requests";
 import { Archive, MoreVertical, Pencil, Pin, PinOff } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
-import { IconButton } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/shared/ui/button";
+import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { RenameDialog } from "@/components/RenameDialog";
 import { ArchiveTaskDialog } from "@/components/ArchiveTaskDialog";
 import { canArchiveTask } from "@/lib/task-order";

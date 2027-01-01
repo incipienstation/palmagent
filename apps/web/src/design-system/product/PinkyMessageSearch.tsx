@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowUpRight, Reply } from "lucide-react";
 import type { PinkyReplyTarget, PinkyMessageMatch } from "@palmagent/shared";
 import { usePinkyLanguage } from "@/pinky-language";
-import { IconButton } from "@/components/ui/button";
-import { DetailRows } from "../patterns/Detail";
-import { Item } from "../primitives/Item";
-import { Text } from "../primitives/layout";
-import { SearchField } from "@/components/ui/search-field";
-import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Status } from "../patterns/Feedback";
-import { ViewState } from "../patterns/ViewState";
+import { IconButton } from "@/shared/ui/button";
+import { DetailRows } from "@/shared/ui/patterns/Detail";
+import { Item } from "@/shared/ui/primitives/Item";
+import { Text } from "@/shared/ui/primitives/layout";
+import { SearchField } from "@/shared/ui/search-field";
+import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
+import { Status } from "@/shared/ui/patterns/Feedback";
+import { ViewState } from "@/shared/ui/patterns/ViewState";
 
 export function PinkyMessageSearch({ room, trigger, onClose, onReply, onOpenRoom, query, onSearch, matches, failed, retry }: {
   room: string; trigger: RefObject<HTMLButtonElement | null>; onClose(): void;

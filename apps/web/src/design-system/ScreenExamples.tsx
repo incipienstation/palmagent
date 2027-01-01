@@ -1,35 +1,35 @@
-import { EditForm, EditField, FormActions } from "./patterns/EditForm";
+import { EditForm, EditField, FormActions } from "@/shared/ui/patterns/EditForm";
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Bell, Ellipsis, Folder, Pin, ListTodo, MessagesSquare, PanelsTopLeft, Sparkles } from "lucide-react";
-import { ConversationLoading } from "@/components/ConversationLoading";
+import { ConversationLoading } from "@/design-system/product/ConversationLoading";
+import { SideConversation } from "./product/ConversationScroll";
 import { HistoryFeedback } from "./product/ConversationFeedback";
 import { AppBar } from "@/components/AppShell";
 import { DesktopNavigation } from "@/components/DesktopNavigation";
 import { QuickNavigation } from "@/components/MobileNavigation";
 import { SessionList, SessionRows } from "./product/SessionList";
-import { NavigationEntry, NavigationList } from "@/design-system/patterns/Navigation";
+import { NavigationEntry, NavigationList } from "@/shared/ui/patterns/Navigation";
 import { SettingsCard, SettingsSwitchRow } from "@/components/SettingsLayout";
-import { Button, IconButton } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, IconButton } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { TaskTitleGroup } from "@/components/TaskTitle";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { taskSections, taskSpaceOrder } from "@/lib/task-order";
 import { spaceMatcher, spaceDetail, spaceLabel, spaceQualifier } from "@/space-context";
 import { spaceOption } from "@/components/SpaceSelectOptions";
 import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
 import { TaskRow } from "./product/TaskRow";
-import { searchCollection, SearchResults } from "./patterns/SearchResults";
+import { searchCollection, SearchResults } from "@/shared/ui/patterns/SearchResults";
 import { TaskFilters, useTaskSearch, type TaskFilter } from "./product/TaskFilters";
 import { ContextExample } from "./ProductDetails";
 import { QuestionCard } from "./product/Question";
-import { Textarea } from "@/components/ui/textarea";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { NavigationGestureProvider } from "@/NavigationGestureProvider";
+import { Textarea } from "@/shared/ui/textarea";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 import { Choice, Flag, Reference } from "./Example";
 import { Preview, useChoice, useFlag } from "./Preview";
 import { usePinkyPreview, PreviewComposer, usePreviewDraft, exampleRepos, sampleTask, spaces, useExampleQueue, useExampleSessions } from "./ProductExamples";
-import { DetailList } from "./patterns/DetailList";
+import { DetailList } from "@/shared/ui/patterns/DetailList";
 import { ConversationDock, ConversationWelcome } from "./product/ConversationDock";
 import { Activity } from "./product/Activity";
 import { Message } from "./product/Message";
@@ -42,7 +42,7 @@ import { SpaceRow } from "./product/SpaceRow";
 import { CollectionGroup, CollectionScreen } from "./screens/CollectionScreen";
 import { DetailScreen } from "./screens/DetailScreen";
 import { ConversationBody, ConversationScreen, Workspace } from "./screens/Workspace";
-import { useDesktop } from "@/hooks/useDesktop";
+import { useDesktop } from "@/shared/ui/interaction/useDesktop";
 
 function Screen({ title, summary, children, controls, keyboardPreview, ...reference }: ComponentProps<typeof Reference> & {
   title: string; summary: string; children: ReactNode; controls?: ReactNode; keyboardPreview?: boolean;
@@ -51,23 +51,21 @@ function Screen({ title, summary, children, controls, keyboardPreview, ...refere
   const desktop = useDesktop();
   return <Preview title={title} screen>
     <p className="max-w-2xl text-sm text-muted-foreground">{summary}</p>
-    <NavigationGestureProvider>
-      <TooltipProvider>
-        {(controls || keyboardPreview) && <details open={desktop}>
-          <summary className="w-fit cursor-pointer rounded-sm py-2 text-sm font-medium">Preview controls</summary>
-          <div className="mt-1 grid gap-3 md:flex md:flex-wrap md:items-center md:gap-x-5">
-            {controls}
-            {keyboardPreview && <Flag label="Keyboard open" value={keyboard} change={setKeyboard} />}
-          </div>
-        </details>}
-        {/* Expanding a nested editor must not move the story under a tap. */}
-        <div className="relative isolate -mx-4 overflow-hidden [overflow-anchor:none] border-y bg-background sm:mx-0 sm:rounded-2xl sm:border"
-          data-keyboard-open={keyboard ? "" : undefined}
-          style={{ height: keyboard ? "min(65dvh, 372px)" : "clamp(20rem, 100dvh - 14rem, 40rem)" }}>
-          {children}
+    <TooltipProvider>
+      {(controls || keyboardPreview) && <details open={desktop}>
+        <summary className="w-fit cursor-pointer rounded-sm py-2 text-sm font-medium">Preview controls</summary>
+        <div className="mt-1 grid gap-3 md:flex md:flex-wrap md:items-center md:gap-x-5">
+          {controls}
+          {keyboardPreview && <Flag label="Keyboard open" value={keyboard} change={setKeyboard} />}
         </div>
-      </TooltipProvider>
-    </NavigationGestureProvider>
+      </details>}
+      {/* Expanding a nested editor must not move the story under a tap. */}
+      <div className="relative isolate -mx-4 overflow-hidden [overflow-anchor:none] border-y bg-background sm:mx-0 sm:rounded-2xl sm:border"
+        data-keyboard-open={keyboard ? "" : undefined}
+        style={{ height: keyboard ? "min(65dvh, 372px)" : "clamp(20rem, 100dvh - 14rem, 40rem)" }}>
+        {children}
+      </div>
+    </TooltipProvider>
     <div className="w-full max-w-3xl"><Reference {...reference} /></div>
   </Preview>;
 }
@@ -356,7 +354,9 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
   const viewport = useRef<HTMLDivElement>(null);
   const noHistory = history === "Loading" || history === "Failed" || history === "Offline";
   const rows: MessageLink[] = [
-    ...noHistory ? [] : side ? [{ key: "start", text: "What would you like to check?", author: "assistant" as const }] : transcriptExample(reply, layout),
+    ...noHistory ? [] : side && reply === "Short reply"
+      ? [{ key: "start", text: "What would you like to check?", author: "assistant" as const }]
+      : transcriptExample(reply, layout),
     ...messages.map((text, i) => ({ key: "sent-" + i, author: "user" as const, text })),
   ];
   function submit(text: string) {
@@ -368,20 +368,22 @@ function Thread({ side, layout = false, reply = "Short reply", dock = "Normal", 
     const row = el?.querySelector<HTMLElement>(`[data-row-key="${key}"]`);
     if (el && row?.parentElement) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(row.parentElement).paddingTop);
   }
+  const messagesView = <>
+    {history === "Loading" ? <ConversationLoading compact /> : history !== "Ready" &&
+      <HistoryFeedback initial={noHistory} paused={history === "Offline"} retry={retry}
+        error={history === "Failed" || history === "Earlier failed" ? "The server is temporarily unavailable." : undefined} />}
+    {rows.map(({ key, author, text }) => <div key={key} data-row-key={key} className="flow-root">
+      {key === "3" && <Activity kind="tool" title="Activity · 1 tool" open={activity} onOpenChange={expand}>
+        Checked the search layout at phone and desktop widths.
+      </Activity>}
+      {author === "assistant" ? <Message author="assistant"><ReplyMarkdown>{text}</ReplyMarkdown></Message>
+        : <Message author="user">{text}</Message>}
+    </div>)}
+  </>;
   return <>{header?.(<MessageIndex messages={() => rows} onJump={jump} />)}
   <ConversationBody>
-    <PreviewLog ref={viewport} lang={korean ? "ko" : "en"} aria-label={side ? "Side messages" : "Messages"}>
-      {history === "Loading" ? <ConversationLoading compact /> : history !== "Ready" &&
-        <HistoryFeedback initial={noHistory} paused={history === "Offline"} retry={retry}
-          error={history === "Failed" || history === "Earlier failed" ? "The server is temporarily unavailable." : undefined} />}
-      {rows.map(({ key, author, text }) => <div key={key} data-row-key={key} className="flow-root">
-        {key === "3" && <Activity kind="tool" title="Activity · 1 tool" open={activity} onOpenChange={expand}>
-          Checked the search layout at phone and desktop widths.
-        </Activity>}
-        {author === "assistant" ? <Message author="assistant"><ReplyMarkdown>{text}</ReplyMarkdown></Message>
-          : <Message author="user">{text}</Message>}
-      </div>)}
-    </PreviewLog>
+    {side ? <SideConversation viewport={viewport}>{messagesView}</SideConversation>
+      : <PreviewLog ref={viewport} lang={korean ? "ko" : "en"} aria-label="Messages">{messagesView}</PreviewLog>}
     <ConversationDock floating={!asking} side={side}
       interaction={asking && <QuestionCard docked checkpointKey={layout ? "layout-review" : "search-review"} busy={false}
         usage={<ContextExample />} onStop={finish}
@@ -440,7 +442,7 @@ export function ConversationExample() {
       <ConversationScreen panel={open ? "chat" : undefined} companion={
         <aside aria-label="Side chat" className="flex h-full flex-col">
           <AppBar title="Side chat"><Button ref={session === name ? close : undefined} variant="ghost" onClick={() => toggle(false)}>Close</Button></AppBar>
-          <Thread side />
+          <Thread side reply={reply} />
         </aside>}>
         <Thread history={history} retry={() => setHistory("Ready")} reply={reply} dock={dock} changeDock={changeDock} layout={name === "Layout"} header={index => <AppBar title={name === "Search" ? "Review search" : "Review layout"} conversation showDesktopTitle onBack={() => { if (open) toggle(false); else showInbox(true); }}>
           {index}

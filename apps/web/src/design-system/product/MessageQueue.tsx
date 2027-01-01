@@ -1,16 +1,16 @@
-import { Alert } from "@/components/ui/alert";
+import { Alert } from "@/shared/ui/alert";
 import { X, ChevronDown, ChevronUp, CornerDownRight, Ellipsis, List, Paperclip, Pencil, Trash2 } from "lucide-react";
-import { Pending } from "@/components/ui/spinner";
+import { Pending } from "@/shared/ui/spinner";
 import { SkillChips } from "@/components/SkillChips";
 import { CompactQueue } from "./ConversationDock";
 import { DeliveryFeedback } from "./ConversationFeedback";
 import { useContext, useState } from "react";
 import { messageCaption, type MessageQueue as Queue, type PendingMessage } from "@palmagent/shared";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Button, IconButton } from "@/components/ui/button";
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useLongPress } from "@/hooks/useLongPress";
-import { cn } from "@/lib/utils";
+import { ScrollArea } from "@/shared/ui/scroll-area";
+import { Button, IconButton } from "@/shared/ui/button";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { useLongPress } from "@/shared/ui/interaction/useLongPress";
+import { cn } from "@/shared/lib/utils";
 
 export function QueueEditHeader({ busy, expired, onCancel }: {
   busy?: boolean; expired?: boolean; onCancel(): void;
@@ -102,11 +102,6 @@ export function MessageQueue({ queue, disabled, resumeDisabled, pending, onEdit,
         onEdit={() => onEdit(m)} onSend={() => onSend(m)} onDelete={() => onDelete(m)} />)}
     </ScrollArea>}
   </section>;
-}
-
-// A delivery receipt is not a waiting turn, even though both share server storage.
-export function isWaitingMessage(message: PendingMessage) {
-  return message.mode === "queue" && message.status === "queued";
 }
 
 export type DeliveryControls = {

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Lock, Rocket, Wrench } from "lucide-react";
-import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
-import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 import { ROBOTS, ROBOT_KEYS, SECTORS, SECTOR_KEYS, UPGRADES, WORKSHOP, WORKSHOP_CAP, WORKSHOP_KEYS, masteryRank,
   robotUnlocked, starterOptions, workshopCost, type Debrief, type Profile, type Robot, type Sector, type Weapon, type Workshop } from "./engine";
 import { EquipmentArt, RobotArt } from "./art";

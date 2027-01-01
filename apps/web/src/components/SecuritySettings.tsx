@@ -1,7 +1,7 @@
-import { CopyButton } from "@/design-system/patterns/TransferActions";
+import { CopyButton } from "@/shared/ui/patterns/TransferActions";
 import { Fingerprint, Link, LogIn, LogOut, Monitor, Smartphone, Tablet } from "lucide-react";
-import { ViewState } from "@/design-system/patterns/ViewState";
-import { ActionFeedback, Feedback } from "@/design-system/patterns/Feedback";
+import { ViewState } from "@/shared/ui/patterns/ViewState";
+import { ActionFeedback, Feedback } from "@/shared/ui/patterns/Feedback";
 import { useEffect, useRef, useState } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { compactActivityTime } from "../format";
@@ -9,10 +9,10 @@ import type { AuthAction, SignedInDevice } from "@palmagent/shared";
 import { useSecurityOperations } from "../hooks/remote-operations";
 import { authErrorMessage } from "../auth/AuthScreen";
 import { useUpdateBlocker } from "../update-state";
-import { Button } from "@/components/ui/button";
-import { FieldContent } from "@/components/ui/field";
-import { Separator } from "@/components/ui/separator";
-import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
+import { Button } from "@/shared/ui/button";
+import { FieldContent } from "@/shared/ui/field";
+import { Separator } from "@/shared/ui/separator";
+import { ConfirmDialog } from "@/shared/ui/patterns/ConfirmDialog";
 import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel } from "./SettingsLayout";
 
 type Passkey = Awaited<ReturnType<ReturnType<typeof useSecurityOperations>["passkeys"]>>[number];

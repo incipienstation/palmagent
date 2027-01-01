@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Reply, X } from "lucide-react";
 import type { PinkyReplyTarget } from "@palmagent/shared";
-import { IconButton } from "@/components/ui/button";
+import { IconButton } from "@/shared/ui/button";
 import { usePinkyLanguage } from "@/pinky-language";
 
 export function PinkyReplyPreview({ target, busy, onClose, children }: {

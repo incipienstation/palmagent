@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { presentTranscript, projectConversation } from "@palmagent/shared";
 import { activityLabel, runInterrupted, type Activity } from "../../src/transcript";
-import type { LogItem } from "../../src/hooks/useTaskStream";
+import type { LogItem } from "@palmagent/shared";
 
 const event = (key: number, kind: Exclude<LogItem["kind"], "assistant_text">, payload: unknown): LogItem =>
   ({ key, kind, event: { taskId: "task", agent: "claude", kind, payload, ts: key } });
@@ -131,7 +131,7 @@ test("native interruptions are neutral without treating arbitrary failed results
 });
 
 test("old flat and paged update checkpoints migrate once while preserving cursors and keys", async () => {
-  const { restoredHistory } = await import("../../src/history-checkpoint");
+  const { restoredHistory } = await import("../../src/pages/conversation/model/history-checkpoint");
   const old = { ...event(7, "error", { message: "Codex exited before a terminal turn result.", extra: true }) };
   if (old.kind !== "assistant_text") old.event.agent = "codex";
   for (const input of [

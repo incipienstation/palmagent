@@ -1,10 +1,10 @@
-import { iconSize } from "@/design-system/tokens/foundations";
-import { Icon, Stack, Surface, Text } from "@/design-system/primitives/layout";
-import { Spinner } from "@/components/ui/spinner";
+import { iconSize } from "@/shared/ui/tokens/foundations";
+import { Icon, Stack, Surface, Text } from "@/shared/ui/primitives/layout";
+import { Spinner } from "@/shared/ui/spinner";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 
 // Shared empty state — centered icon badge + title + subline + optional CTA.
 // Used by Inbox / Routines / Usage when they have nothing to show.

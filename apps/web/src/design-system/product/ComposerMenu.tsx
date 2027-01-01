@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { cn } from "@/lib/utils";
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { cn } from "@/shared/lib/utils";
+import { Popover, PopoverAnchor, PopoverContent } from "@/shared/ui/popover";
 
 // A touch on a picker during editing must not interrupt the native IME.
 // Desktop quick settings also open directly, including from the keyboard.

@@ -1,5 +1,5 @@
 import type { AssistantPhase } from "@palmagent/shared";
-import type { LogItem } from "./hooks/useTaskStream";
+import type { LogItem } from "@palmagent/shared";
 import { failed, payload } from "./transcript";
 
 // Transient notifications from the displayed conversation. Initial history is

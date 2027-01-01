@@ -3,14 +3,14 @@ import { createPortal } from "react-dom";
 import { ChevronRight, CircleAlert, Gauge, Minimize2 } from "lucide-react";
 import { AGENT_NAMES, contextRemaining, type AccountLimits, type TaskState } from "@palmagent/shared";
 import { AccountLimitDetails, accountLimitGroups, duration, windowState } from "@/components/AccountLimits";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Pending, Spinner } from "@/components/ui/spinner";
-import { Separator } from "@/components/ui/separator";
-import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { DetailSection } from "../patterns/Detail";
-import { Inline, Stack, Text } from "../primitives/layout";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Progress } from "@/shared/ui/progress";
+import { Pending, Spinner } from "@/shared/ui/spinner";
+import { Separator } from "@/shared/ui/separator";
+import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
+import { DetailSection } from "@/shared/ui/patterns/Detail";
+import { Inline, Stack, Text } from "@/shared/ui/primitives/layout";
 import { UsageNoticeTarget } from "./ComposerField";
 
 function percent(value: number) { return `${Number(value.toFixed(1))}%`; }

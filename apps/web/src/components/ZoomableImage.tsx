@@ -1,7 +1,7 @@
-import { ViewerControls } from "@/design-system/patterns/ContentViewer";
+import { ViewerControls } from "@/shared/ui/patterns/ContentViewer";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { TransformComponent, TransformWrapper, useControls, useTransformComponent } from "react-zoom-pan-pinch";
-import { IconButton } from "./ui/button";
+import { IconButton } from "@/shared/ui/button";
 
 function Controls({ kind }: { kind: "image" | "diagram" }) {
   const { zoomIn, zoomOut, resetTransform } = useControls();

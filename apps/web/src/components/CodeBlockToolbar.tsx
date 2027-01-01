@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { FileCodeIcon, WrapTextIcon } from "lucide-react";
-import { ActionFeedbackArea, CopyButton, DownloadButton } from "@/design-system/patterns/TransferActions";
-import { ViewerHeader } from "@/design-system/patterns/ContentViewer";
+import { ActionFeedbackArea, CopyButton, DownloadButton } from "@/shared/ui/patterns/TransferActions";
+import { ViewerHeader } from "@/shared/ui/patterns/ContentViewer";
 import { downloadBlob } from "../download-blob";
-import { IconButton } from "./ui/button";
-import { CodeBlockActions, CodeBlockHeader, CodeBlockTitle } from "./ui/code-block";
+import { IconButton } from "@/shared/ui/button";
+import { CodeBlockActions, CodeBlockHeader, CodeBlockTitle } from "@/shared/ui/code-block";
 
 type ToolbarProps = {
   source: string;

@@ -3,7 +3,7 @@ import { useSettingsRefresh } from "./useSettingsRefresh";
 import type { RepoSettingsChange, RepoSettingsStatus } from "@palmagent/shared";
 import { api } from "../api";
 import { cacheSession, onCacheSessionReset } from "../query-lifecycle";
-import { toast } from "../components/ui/toaster";
+import { toast } from "@/shared/ui/toaster";
 
 let snapshot = { status: null as RepoSettingsStatus | null, busy: false, stale: false, error: "", notice: "", adding: [] as string[] };
 const listeners = new Set<() => void>();

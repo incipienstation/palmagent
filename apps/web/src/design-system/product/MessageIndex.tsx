@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { MessageSquare, Search, UserRound } from "lucide-react";
-import { Button, IconButton } from "@/components/ui/button";
-import { SearchPicker } from "../patterns/Picker";
-import { OptionItem } from "../patterns/OptionList";
+import { Button, IconButton } from "@/shared/ui/button";
+import { SearchPicker } from "@/shared/ui/patterns/Picker";
+import { OptionItem } from "@/shared/ui/patterns/OptionList";
 
 export type MessageLink = { key: string; author: "user" | "assistant"; text: string };
 

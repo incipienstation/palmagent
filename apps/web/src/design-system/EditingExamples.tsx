@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { Example, Flag } from "./Example";
-import { EditSheet } from "./patterns/DiscardChanges";
-import { EditField, EditForm, FormActions } from "./patterns/EditForm";
-import { ActionFeedback } from "./patterns/Feedback";
+import { EditSheet } from "@/shared/ui/patterns/DiscardChanges";
+import { EditField, EditForm, FormActions } from "@/shared/ui/patterns/EditForm";
+import { ActionFeedback } from "@/shared/ui/patterns/Feedback";
 
 export function EditExample() {
   const [name, edit] = useState("");
