@@ -28,6 +28,12 @@ test('both discovery directories require symlinks to the canonical skill', t => 
   const errors = validateRepositorySkills(root).join('\n');
   assert.match(errors, /\.agents\/skills\/plan: expected a directory symlink/);
   assert.match(errors, /\.claude\/skills\/plan: expected a directory symlink/);
+  const sync = () => validateRepositorySkills(root, { linkMissing: true });
+  assert.match(sync().join('\n'), /\.claude\/skills\/plan: expected a directory symlink/);
+  assert.equal(validateRepositorySkills(root).join('\n'), errors);
+  rmSync(copy, { recursive: true });
+  assert.deepEqual(sync(), []);
+  assert.deepEqual(validateRepositorySkills(root), []);
 });
 
 test('rejects stale discovery entries on either platform', t => {

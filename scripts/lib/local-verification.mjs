@@ -43,13 +43,17 @@ export function localScope(cwd, baseRef = 'origin/develop', { extended = true } 
   }
 }
 
-export function verificationSteps({ scope, base, head }, { extended = false } = {}) {
+export function verificationSteps({ scope, base, head }, { extended = false, adr = false } = {}) {
   const steps = [];
   const add = (id, command, args, env) => steps.push({ id, command, args,
     timeoutMs: id === 'web-tests' ? 15 * 60_000 : 10 * 60_000, ...(env ? { env } : {}) });
   const node = (id, ...args) => add(id, process.execPath, args);
   const pnpm = (id, ...args) => add(id, 'pnpm', args);
   node('outgoing-content', 'scripts/check-outgoing.mjs', base, head);
+  if (adr) {
+    node('decisions', 'scripts/check-decisions.mjs', '--base', base);
+    if (Array.isArray(adr)) steps.at(-1).warningFiles = adr;
+  }
   if (!extended) return steps;
   node('repository', 'scripts/validate.mjs');
   add('working-diff', 'git', ['diff', '--check']);
@@ -127,7 +131,7 @@ function runStep(step, { cwd, env, fd, timeoutMs, killGraceMs, signal }) {
 // Sequential execution avoids concurrent installs/builds and reuses this run's PWA output.
 // Child output stays in private temporary files, including on failure; never dump raw logs.
 export async function runVerification(steps, {
-  cwd, env = process.env, report = console.log, signal, timeoutMs, killGraceMs = 2000, context, resume,
+  cwd, env = process.env, report = console.log, signal, timeoutMs, killGraceMs = 2000, context, resume, compact = false,
 } = {}) {
   const validDelay = value => Number.isInteger(value) && value > 0 && value <= 2_147_483_647;
   if (!validDelay(killGraceMs) || (timeoutMs !== undefined && !validDelay(timeoutMs))
@@ -135,7 +139,7 @@ export async function runVerification(steps, {
     throw new Error('Verification time limits must be positive timer-safe integers');
   }
   const logs = mkdtempSync(join(tmpdir(), 'palmagent-verify-'));
-  report(`Logs: ${logs}`);
+  if (!compact || context) report(`Logs: ${logs}`);
   const fingerprint = () => verificationFingerprint(cwd, context, steps, env);
   let initial;
   try { if (context?.base && context?.head) initial = fingerprint(); }
@@ -148,6 +152,7 @@ export async function runVerification(steps, {
     report(`No matching evidence${changed ? ` (${changed} changed)` : ''}; running all selected checks.`);
   }
   const passed = [];
+  let reused = 0;
   if (initial) writeEvidence(logs, initial, passed);
   const inputsUnchanged = () => {
     if (!initial) return true;
@@ -169,16 +174,17 @@ export async function runVerification(steps, {
       report('CANCELLED: verification stopped before the next check.');
       return signal.reason === 'SIGTERM' ? 143 : 130;
     }
-    if (!artifactStep(step.id) && reusable.has(step.id)) {
+    if (step.id !== 'decisions' && !artifactStep(step.id) && reusable.has(step.id)) {
       passed.push(step.id);
       writeEvidence(logs, initial, passed);
-      report(`REUSE ${step.id}`);
+      reused++;
+      if (!compact) report(`REUSE ${step.id}`);
       continue;
     }
     const log = join(logs, `${step.id}.log`);
     const fd = openSync(log, 'wx', 0o600);
     const start = Date.now();
-    report(`RUN ${step.id}`);
+    if (!compact) report(`RUN ${step.id}`);
     let result;
     try {
       result = await runStep(step, {
@@ -196,13 +202,19 @@ export async function runVerification(steps, {
       report(`FAIL ${step.id}: ${log}`);
       return result.status > 0 ? result.status : 1;
     }
+    if (step.id === 'decisions') {
+      for (const line of readFileSync(log, 'utf8').split('\n')) {
+        const file = /^Warning: ([^:]+):/.exec(line)?.[1];
+        if (file && (!step.warningFiles || step.warningFiles.includes(`docs/decisions/${file}`))) report(line);
+      }
+    }
     if (initial) {
       passed.push(step.id);
       writeEvidence(logs, initial, passed);
     }
-    report(`PASS ${step.id} (${((Date.now() - start) / 1000).toFixed(1)}s)`);
+    if (!compact) report(`PASS ${step.id} (${((Date.now() - start) / 1000).toFixed(1)}s)`);
   }
   if (!inputsUnchanged()) return 1;
-  report(`PASS: ${steps.length} checks completed.`);
+  if (!compact || context) report(`PASS: ${steps.length} checks completed.${compact && reused ? ` ${reused} reused.` : ''}`);
   return 0;
 }

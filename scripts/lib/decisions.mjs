@@ -30,8 +30,8 @@ function indexRows(markdown) {
 
 // Metadata belongs to the opening list. Examples and quotations later in the
 // document cannot establish adoption, reset the review date or create a link.
-function parseRecord(dir, file, today, errors) {
-  const text = readFileSync(join(dir, file), 'utf8');
+function parseRecord(source, file, today, errors) {
+  const text = source.read(file);
   const [heading, ...lines] = text.split(/^## /m)[0].trim().split(/\r?\n/);
   const id = file.slice(0, 4);
   const fail = message => errors.push(`${file}: ${message}`);
@@ -113,27 +113,32 @@ function parseRecord(dir, file, today, errors) {
     if (!prs.length) warnings.push('missing implementation PR');
     const paths = [...tests.matchAll(/\[[^\]]+\]\(\.\.\/\.\.\/([\w./-]+)\)/g)].map(m => m[1]);
     if (!paths.some(path => !path.includes('..') && /(?:^|\/)tests?\/|[.](?:spec|test)\./.test(path)
-      && statSync(join(dir, '../..', path), { throwIfNoEntry: false })?.isFile())) warnings.push('missing test evidence');
+      && source.hasTest(path))) warnings.push('missing test evidence');
   }
   return { id, file, title: heading.slice(2), date, status, implementation, reviewed, successor, predecessors,
     question: fields.get('Review question'), adoption, prs, tests, warnings };
 }
 
-export function inspectDecisions(dir, { today = new Date().toISOString().slice(0, 10), baseIndex } = {}) {
+export function inspectDecisions(dir, { today = new Date().toISOString().slice(0, 10), baseIndex, source } = {}) {
+  source ??= {
+    entries: readdirSync(dir, { withFileTypes: true }),
+    read: file => readFileSync(join(dir, file), 'utf8'),
+    hasTest: path => statSync(join(dir, '../..', path), { throwIfNoEntry: false })?.isFile(),
+  };
   const errors = [];
   const records = new Map();
   const expected = ['| Record | Status | Date |', '| --- | --- | --- |'];
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of source.entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const file = entry.name;
     if (!entry.isFile()) { errors.push('expected regular files in docs/decisions'); continue; }
     if (file === 'README.md') continue;
     if (!recordFile.test(file)) { errors.push('expected NNNN-kebab-case.md in docs/decisions'); continue; }
-    const record = parseRecord(dir, file, today, errors);
+    const record = parseRecord(source, file, today, errors);
     if (records.has(record.id)) errors.push(`${file}: duplicate ADR number`);
     records.set(record.id, record);
     expected.push(`| [${record.title}](${file}) | ${record.status} | ${record.date} |`);
   }
-  const index = indexRows(readFileSync(join(dir, 'README.md'), 'utf8'));
+  const index = indexRows(source.read('README.md'));
   if (!records.size) errors.push('README.md: expected at least one ADR');
   const mismatch = expected.findIndex((row, i) => row !== index[i]);
   if (mismatch >= 0 || expected.length !== index.length) {
@@ -182,5 +187,5 @@ export function inspectDecisions(dir, { today = new Date().toISOString().slice(0
       }
     }
   }
-  return { errors, records: [...records.values()] };
+  return { errors, records: [...records.values()], index: expected.join('\n') };
 }

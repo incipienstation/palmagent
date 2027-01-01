@@ -123,9 +123,10 @@ and line. Dedicated license and notice files retain their attributions. Review t
 
 Open ordinary task PRs into `develop` from a `feature/<slug>` branch in the same
 repository. The `feature/preview-*` prefix is reserved for Preview preparation.
-If a managed worktree uses an `agent/*` branch, push the verified commit to a new
-task-specific ref (for example, `git push origin HEAD:refs/heads/feature/docs-audit`)
-and select that feature branch as the PR head. The worktree keeps its registered branch.
+From a clean, committed task worktree, `node scripts/task.mjs pr --title <title> --body-file <path>`
+integrates the current base, scans outgoing commits and opens the PR. For an assigned `agent/*`
+checkout, supply `--branch feature/<slug>` to keep its registered branch. Use
+`node scripts/task.mjs push <pr-number>` for follow-up commits. See `--help` for pinned bases.
 
 When the PR is ready to merge, submit its number and verified head from the repository checkout:
 
@@ -140,6 +141,7 @@ squash merge only after the current head passes the required check against the l
 `develop`. If verification depends on a particular base, pass its full SHA as a third
 argument. A changed source then returns to its owner for verification.
 
-Use the printed run URL to inspect a failure or resume monitoring after disconnecting.
+Use the printed run URL to inspect failures. After disconnecting, repeat the command with
+`--resume <run-id>` to follow the same run without another dispatch.
 A conflicting PR needs a resolution from the task owner and a new request for the
 reviewed head. The queue uses the repository-scoped App configured for Preview.

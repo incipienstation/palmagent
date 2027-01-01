@@ -1,9 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { releaseStatus } from '../release-status.mjs';
 import { github, registryMetadata } from '../lib/release-github.mjs';
 
 const repository = 'example/palmagent';
 const failure = (stderr, code) => Object.assign(new Error('gh failed'), { stderr: Buffer.from(stderr), code });
+
+test('release status separates partial publication, Preview and verified Stable registry bytes', async () => {
+  const commit = 'a'.repeat(40), bytes = Buffer.from('candidate');
+  const npmSha = createHash('sha256').update(bytes).digest('hex');
+  const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64');
+  const release = { isDraft: true, isPrerelease: true, url: 'https://example.com/release' };
+  const adapters = {
+    lookup: () => ({ ref: { target: { target: { oid: commit } } }, release }),
+    channel: name => ({ value: { version: name === 'preview' ? '1.0.0-alpha.1' : '1.0.0' } }),
+    manifest: ({ version }) => ({ version, sourceCommit: commit, runId: '42', npm: release.isPrerelease ? undefined : { sha256: npmSha } }),
+    registry: () => assert.fail('Preview consulted npm'),
+  };
+  const preview = published => releaseStatus('1.0.0-alpha.1', { commit, published }, adapters);
+  assert.match(await preview(false), /draft/);
+  await assert.rejects(preview(true), /publication incomplete/);
+  release.isDraft = false;
+  assert.match(await preview(true), /public .*producer .*runs\/42/);
+  await assert.rejects(releaseStatus('1.0.0-alpha.1', { commit, published: true },
+    { ...adapters, manifest: () => ({ version: '1.0.0-alpha.1', sourceCommit: 'b'.repeat(40) }) }), /manifest differs/);
+  release.isPrerelease = false;
+  adapters.registry = () => ({ versions: { '1.0.0': { dist: { integrity } } }, 'dist-tags': { latest: '1.0.0' } });
+  adapters.tarball = () => bytes;
+  const stable = () => releaseStatus('1.0.0', { commit, published: true, npmSha }, adapters);
+  assert.match(await stable(), /npm bytes verified/);
+  adapters.tarball = () => Buffer.from('replacement');
+  await assert.rejects(stable(), /npm bytes differ/);
+});
 
 test('registry validation bypasses cached metadata without hiding lookup failures', async () => {
   const urls = [];

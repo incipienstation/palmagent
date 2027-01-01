@@ -4,8 +4,9 @@ Guidance for coding agents maintaining the Palmagent repository.
 
 ## Context and scope
 
-- Load only task-relevant skills and references; reuse unchanged instructions across stages and
-  checkouts. Keep full test logs outside the repository and inspect relevant excerpts.
+- Reuse unchanged guidance across stages and checkouts. Load only relevant skills and references.
+  Script deterministic work and return only actionable results. Reserve prose for context and
+  judgment. Keep full logs outside the repository.
 - Link screenshots from the task workspace or session output directory. For self-contained HTML,
   see [conversation previews](docs/USER-GUIDE.md#conversation-previews).
 - Write human-facing guidance in `README.md` or `docs/`; keep agent workflow in `AGENTS.md` and skills.

@@ -294,7 +294,12 @@ held workflows with the bot token or copy a maintainer credential into Actions.
 
 ### Recovery
 
-Inspect Actions runs, tags, drafts, release assets, and npm before retrying. An interrupted upload
+Use `node scripts/release-status.mjs <version>` with workspace dependencies installed to inspect
+the remote annotated tag, GitHub Release, signed channel and applicable npm metadata.
+For publication confirmation against the signed manifest use `--published --commit <source-sha>`.
+Stable also requires
+`--npm-sha256 <reviewed-tarball-hash>` from the candidate for the registry download.
+Review Actions runs and release assets before retrying. An interrupted upload
 or failed post-upload verification can leave the immutable npm version published. After a successful
 upload, verification retries missing version metadata at five-second intervals, up to 60 retries (five minutes). Release metadata reads use a unique validation URL to avoid
 cached pre-upload responses; upstream propagation can still take several minutes.
@@ -302,11 +307,6 @@ A reported integrity mismatch or registry lookup error stops immediately. Retry 
 identical registry bytes skip npm upload, and the job verifies the channel before exposing the
 Release. Automatic Preview searches earlier recovery runs for the original producer artifact.
 Changed or expired evidence requires deliberate recovery; do not silently rebuild reviewed bytes.
-
-```bash
-npm view palmagent dist-tags --json
-npm view palmagent@<version> dist.integrity
-```
 
 Deprecation and dist-tag correction require a separate request. Issue a new version for changed
 source or bad published bytes; never overwrite a version or move a release tag. If a failed Preview
