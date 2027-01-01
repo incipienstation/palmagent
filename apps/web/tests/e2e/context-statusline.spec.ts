@@ -34,6 +34,7 @@ async function setup(page: Page, patch: Partial<TaskState> = {}) {
 }
 
 test("Claude live context updates, reconnect snapshots and reload do not need usage events in the visible history", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
   const f = await setup(page, { agent: "claude" });
   await expect(f.line.getByText("58% left", { exact: true })).toBeVisible();
   f.task.contextUsage = { usedTokens: 160000, windowTokens: 200000, updatedAt: Date.now() };
@@ -42,9 +43,10 @@ test("Claude live context updates, reconnect snapshots and reload do not need us
   await page.reload(); await f.snapshot();
   await expect(f.line.getByText("20% left", { exact: true })).toBeVisible();
   f.task.contextUsage = { ...f.task.contextUsage, stale: true }; await f.snapshot();
-  await expect(f.line.getByLabel("Context —", { exact: true })).toBeVisible();
-  await expect(f.line.getByLabel("Context —", { exact: true }).locator("svg")).toHaveCount(0);
-  await f.line.getByRole("button", { name: "Usage details" }).click();
+  const trigger = f.line.getByRole("button", { name: "Usage details" });
+  await expect(trigger).toHaveAccessibleDescription(/Waiting for an updated context reading/);
+  await expect(trigger.getByText("20% left", { exact: true })).toHaveCount(0);
+  await trigger.click();
   await expect(page.getByRole("dialog").getByText("Waiting for an updated context reading.")).toBeVisible();
   await expect(page.getByRole("dialog").getByText("Last reading: 160,000 / 200,000 tokens used")).toBeVisible();
   f.task.contextUsage = { usedTokens: 10000, windowTokens: 200000, updatedAt: Date.now() }; await f.snapshot();
@@ -61,8 +63,12 @@ test("Compact from usage details reuses confirmation, restores focus, and waits 
   // usage control must still own focus when the confirmation closes.
   await page.setViewportSize({ width: 360, height: 430 });
   await expect(trigger).toHaveAccessibleDescription("Context 58% left");
+  await expect(trigger.getByText("58% left", { exact: true })).toBeHidden();
   await trigger.tap();
-  await expect(page.getByRole("dialog", { name: "Session usage" })).toBeVisible();
+  const sheet = page.getByRole("dialog", { name: "Session usage" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("78% left")).toBeVisible();
+  await expect(sheet.getByText("92% left")).toBeVisible();
   await page.setViewportSize({ width: 360, height: 780 });
   await page.getByRole("dialog").getByRole("button", { name: "Compact context", exact: true }).click();
   const intro = page.getByRole("alertdialog", { name: "Compact context?" });
@@ -83,9 +89,9 @@ test("Compact from usage details reuses confirmation, restores focus, and waits 
   f.task.status = "idle";
   f.task.messageQueue = { ...f.task.messageQueue!, revision: 3, runId: null, compaction: { ...f.task.messageQueue!.compaction!, status: "completed" } };
   await f.snapshot();
-  await expect(f.line.getByLabel("Context —", { exact: true })).toBeVisible();
+  await expect(trigger).toHaveAccessibleDescription(/Waiting for an updated context reading/);
   f.task.contextUsage = { usedTokens: 20000, windowTokens: 200000, updatedAt: Date.now() }; await f.snapshot();
-  await expect(f.line.getByText("90% left", { exact: true })).toBeVisible();
+  await expect(trigger).toHaveAccessibleDescription("Context 90% left");
   await expect(draft).toHaveValue("Preserve my draft");
   await assertViewportLocked(page);
 });

@@ -163,7 +163,7 @@ export function PreviewComposer({ mode, usage, draft, change, file, setFile, sen
   const attached = !cancelEdit && !!file && mode !== "Side chat";
   const busy = action === "Sending";
   const hasDraft = !!draft.trim() || attached;
-  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: !!cancelEdit || attached || configure || settingsMenu.open });
+  const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: !!usage || !!cancelEdit || attached || configure || settingsMenu.open });
   const locked = busy || blocked;
   const showStop = action === "Stop" || (mode === "New task" && busy);
   const disabled = !hasDraft || locked || showStop;
@@ -200,7 +200,7 @@ export function PreviewComposer({ mode, usage, draft, change, file, setFile, sen
       {cancelEdit ? <ComposerAction intent="save" aria-label="Save queued message" disabled={disabled} onClick={submit} /> :
       showStop ? <ComposerAction intent="stop" aria-label={mode === "Side chat" ? "Stop side response" : "Stop"} onClick={stop} /> :
       changeDelivery && mode === "Task" ?
-        <SendControl mode={action === "Queue" ? "queue" : "send"} disabled={!!locked} sendDisabled={!!disabled}
+        <SendControl textarea={textarea} mode={action === "Queue" ? "queue" : "send"} disabled={!!locked} sendDisabled={!!disabled}
           onMode={value => changeDelivery(value === "queue" ? "Queue" : "Send")} onSend={submit} /> :
         <ComposerAction aria-label={mode === "Side chat" ? "Send side question" : action}
           busy={busy} disabled={disabled} onClick={submit} />}
@@ -234,7 +234,7 @@ export function ComposerExample() {
       change={next => { setResult(""); update({ mode: next, action: "Send" }); }} />
       <Choice label="Action" options={options} value={action} change={value => { setAction(value); setResult(""); }} /></>}
     code={'<ComposerField\n  layout={layout}\n  input={editor}\n  usage={usage}\n  leading={attachments}\n  actions={\n    <ComposerAction aria-label="Send"\n      disabled={editor.cannotSend} onClick={editor.onSend} />\n  }\n/>'}
-    properties={{ layout: "Use useComposerLayout for focus and expansion.", input: "Keep the textarea ref stable. Use the same onSend and cannotSend for the shortcut and the button.", usage: "Show session usage above the draft. On short screens the meter fits in the toolbar unless it needs attention.", leading: "Optional attachment controls.", actions: "Send, queue, stop or save an edit." }}>
+    properties={{ layout: "Use useComposerLayout for focus and expansion.", input: "Keep the textarea ref stable. Use the same onSend and cannotSend for the shortcut and the button.", usage: "Keep the context meter in the toolbar below the draft. Low limits appear above the field.", leading: "Optional attachment controls.", actions: "Send, queue, stop or save an edit." }}>
     <div className={side ? "mx-auto w-full max-w-(--pds-page-companion)" : undefined}>
       <Page width={mode === "Pinky" ? "room" : "standard"}>
         <Dock floating={false} side={side} feedback={result && <output className="text-sm wrap-anywhere">{result}</output>}>

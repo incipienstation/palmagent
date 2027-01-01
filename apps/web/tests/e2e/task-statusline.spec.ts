@@ -26,45 +26,46 @@ async function show(page: Page, report: AccountLimits, id = report.agent === "cl
   await page.clock.install({ time: now });
   await page.route(`**/api/tasks/${id}/account-limits`, route => route.fulfill({ json: report }));
   await page.goto(`/#/task/${id}`);
-  return page.getByRole("region", { name: "Session usage" });
+  return page.getByRole("button", { name: "Usage details" });
 }
 
 test("missing percentages stay unknown and expired windows await a fresh report", async ({ page }) => {
-  const line = await show(page, { ...claude, fiveHour: { usedPercent: null, resetsAt: reset }, sevenDay: { usedPercent: 90, resetsAt: now - 1000 } });
-  await expect(line.getByText("Unknown")).toBeVisible();
-  await expect(line.getByText("Awaiting refresh")).toBeVisible();
-  await line.getByRole("button", { name: "Usage details" }).click();
-  await expect(page.getByRole("dialog").getByText("Reset time passed")).toBeVisible();
-  await expect(line.getByText(/%/)).toHaveCount(0);
+  const meter = await show(page, { ...claude, fiveHour: { usedPercent: null, resetsAt: reset }, sevenDay: { usedPercent: 90, resetsAt: now - 1000 } });
+  await expect(meter).toHaveAccessibleDescription("5h Unknown · Weekly Awaiting refresh");
+  await meter.click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Remaining unknown")).toBeVisible();
+  await expect(sheet.getByText("Awaiting refresh")).toBeVisible();
+  await expect(sheet.getByText("Reset time passed")).toBeVisible();
 });
 
 test("the reset countdown advances locally and SSE replaces old quota numbers", async ({ page }) => {
   // Control the invalidation boundary: the real stream's initial quota frame
   // can otherwise arrive after the HTTP fixture switches to the newer report.
   await installScopedStream(page);
-  const line = await show(page, claude);
-  await expect(line.getByText("72%")).toBeVisible();
+  const meter = await show(page, claude);
+  await expect(meter).toHaveAccessibleDescription(/72% left/);
   await page.route("**/api/tasks/t-idle-rich/account-limits", route => route.fulfill({ json: { ...claude, checkedAt: now + 60000, fiveHour: { usedPercent: 40, resetsAt: reset } } }));
   await page.clock.fastForward(60000);
-  await expect(line.getByText("72%")).toBeVisible();
+  await expect(meter).toHaveAccessibleDescription(/72% left/);
   await changeRead(page, "/api/stream?task=t-idle-rich&details=summary");
-  await expect(line.getByText("60%")).toBeVisible();
-  await line.getByRole("button", { name: "Usage details" }).click();
+  await expect(meter).toHaveAccessibleDescription(/60% left/);
+  await meter.click();
   await expect(page.getByRole("dialog").getByText("Resets in 1h 39m")).toBeVisible();
-  await expect(line.getByText("72%")).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByText("60% left")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("72% left")).toHaveCount(0);
 });
 
 test("switching tasks clears the previous account report while the new read is pending", async ({ page }) => {
-  const line = await show(page, claude);
-  await expect(line.getByText("72%")).toBeVisible();
+  const meter = await show(page, claude);
+  await expect(meter).toHaveAccessibleDescription(/72% left/);
   let complete!: () => void;
   const pending = new Promise<void>(resolve => { complete = resolve; });
   await page.route("**/api/tasks/t-run-charts/account-limits", async route => { await pending; await route.fulfill({ json: codex }); });
   await page.evaluate(() => { location.hash = "#/task/t-run-charts"; });
-  await expect(line.getByText("Checking limits…")).toBeVisible();
-  await expect(line.getByText("72%")).toHaveCount(0);
+  await expect(meter).toHaveAccessibleDescription("Checking limits…");
   complete();
-  await expect(line.getByText("79%")).toBeVisible();
+  await expect(meter).toHaveAccessibleDescription(/79% left/);
 });
 
 test.describe("account limits with the real service worker", () => {
@@ -92,16 +93,19 @@ test.describe("account limits with the real service worker", () => {
 test("low allowance shows its reset, but expired or stale readings never show a live warning", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 600 });
   const report = { ...claude, fiveHour: { usedPercent: 95, resetsAt: reset } };
-  const line = await show(page, report);
-  await expect(line.getByText("5h low · Resets in 1h 40m")).toBeVisible();
-  const action = await line.getByRole("button", { name: "Usage details" }).boundingBox();
-  expect(action!.height).toBeGreaterThanOrEqual(32);
-  expect(action!.height).toBeLessThan(40);
+  const meter = await show(page, report);
+  const warning = page.getByRole("status").filter({ hasText: "5h 5% left · Resets in 1h 40m" });
+  await expect(warning).toBeVisible();
+  const box = (await warning.boundingBox())!;
+  const composer = page.getByRole("group", { name: "Message composer", exact: true });
+  expect(box.y + box.height).toBeLessThanOrEqual((await composer.boundingBox())!.y);
+  const action = (await meter.boundingBox())!;
+  expect(Math.min(action.width, action.height)).toBeGreaterThanOrEqual(44);
   await assertViewportLocked(page);
   await page.route("**/api/tasks/t-idle-rich/account-limits", route => route.fulfill({ json: report }));
   await page.clock.fastForward(390000);
-  await expect(line.getByText("Outdated", { exact: true })).toBeVisible();
-  await expect(line.getByText(/low ·/)).toHaveCount(0);
-  await line.getByRole("button").click();
+  await expect(meter).toHaveAccessibleDescription(/Outdated/);
+  await expect(page.getByRole("status").filter({ hasText: /5h .*left/ })).toHaveCount(0);
+  await meter.click();
   await expect(page.getByRole("dialog").getByText(/These limits are outdated/)).toBeVisible();
 });
