@@ -63,12 +63,12 @@ Filter to one category prefix when calculating shares. The independent counts do
 combinations of device characteristics or attach them to server timings. The resource OS and
 architecture continue to describe the emitting server. Install the receiver allowlist for
 this counter before rolling out the producer. In Grafana, choose a dimension with **clientCategory**
-to see its counts in **Client app opens by category**. The daily device-type distribution
-can be queried with:
-
-```promql
-sum by (category) (increase(palmagent_client_opens_total{telemetry_source="production",category=~"device[.].+"}[1d]))
-```
+to see its counts in **Client app opens by category**. The panel estimates counts in one-minute intervals. For each counter it subtracts
+the most recent value from the preceding five minutes. It counts the first observed value
+after a gap or a decrease in full. This includes one-off reports that already have a
+positive value on their first scrape. A scrape outage longer than five minutes can cause
+an old value to be counted again. A reset that reaches or exceeds the previous value
+between scrapes can hide reports. Read these counts as estimates.
 
 ### Connection metadata
 
@@ -164,7 +164,8 @@ also use the separate legacy seven-day data source (`palmagent-prometheus-legacy
 History starts when each store first receives data; enabling longer retention does
 not create earlier observations. Narrow the component/release/time selection if a
 long-range query exceeds the collector's bounded query budget. Select one component, operation, outcome, OS, architecture, and load
-bucket. Then choose baseline/candidate components, releases and their actual implementations. The two component selectors allow the same public read to be compared across Node web and Rust application, without mixing their resource totals. Panels include
+bucket. The architecture selector lists observed values for the selected operation,
+component, OS and source in the dashboard time range. Then choose baseline/candidate components, releases and their actual implementations. The two component selectors allow the same public read to be compared across Node web and Rust application, without mixing their resource totals. Panels include
 sample counts, p50/p95/p99, observed operation rate, errors, CPU, memory, and contention.
 Quantile comparison panels require 30/100/1000 observations respectively. Empty panels mean
 insufficient or unavailable observations, not zero latency.
@@ -243,6 +244,20 @@ Older retained invocations can still use their original Node hosts.
 The loopback benchmark accepts `--scenario routines` and checks the routine
 count throughout each run. This measures the selected committed read route.
 It cannot establish provider latency or script execution speed.
+
+### Checking collection coverage
+
+Check the production source for active web, daemon and application CPU samples. Verify
+**Host starts by release** during known execution and terminal activity. The packaged
+server and both retained hosts must each embed their own clean build identity. Check
+the actual retained release before attributing a gap to the current package.
+The host-start and reply-image panels use the same sparse counter estimates as app opens.
+Do not infer lost data solely from idle terminals or a lack of image captures.
+
+Monitor sustained batch rejections and missing resource samples alongside collector
+health. Validate the receiver against every operation in the shared contract before
+rolling out a producer. Use synthetic observations to check admission independently
+of opt-in activity, and keep the dashboard provisioned from the matching generator.
 
 ### Receiver compatibility
 
