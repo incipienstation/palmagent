@@ -268,9 +268,9 @@ export class PinkyJobs {
       WHERE id=? AND state='running'`).run(outcome, summary, report ?? null, id);
   }
 
-  delivered(id: string) {
+  delivered(id: string, summary?: string) {
     this.db.prepare("DELETE FROM decisions WHERE job=? AND EXISTS(SELECT 1 FROM jobs WHERE id=? AND state='report')").run(id, id);
     this.db.prepare(`UPDATE jobs SET state='done', input=json_object('request',json_extract(input,'$.request')),
-      summary=substr(summary,1,1000) WHERE id=? AND state='report'`).run(id);
+      summary=substr(coalesce(?,summary),1,1000) WHERE id=? AND state='report'`).run(summary ?? null, id);
   }
 }

@@ -148,15 +148,15 @@ test("worker reports survive replacement and only optional paragraphs can be omi
   const url = "https://example.org/results/42";
   const warning = "قبل النشر، احتفظ بنسخة ثانية.";
   const rollback = "Une marche en arrière\n\n    restore previous";
-  const base = { pinkyReport: 1, status: "completed", result: "検査終了", choices: [], unfinished: [],
+  const base = { pinkyReport: 2, status: "completed", result: "検査終了", unfinished: [],
     warnings: [], rollback: [], links: [], details: ["A", "B"] };
   const report = (fields: object = {}) => JSON.stringify({ ...base, ...fields });
   const important = report({ warnings: [warning], rollback: [rollback], links: ["[成果](" + url + ")", "[PDF](<./result file.pdf>)"] });
   const outputs: Record<string, string> = {
-    omitted: important, reported: report({ choices: [answer] }),
+    omitted: important, reported: report({ pinkyReport: 1, choices: [answer] }),
     failed: report({ status: "failed", result: "Le feu reste rouge." }),
     partial: report({ unfinished: ["La dernière case reste blanche."] }),
-    legacy: "🍂 " + url, invalid: report({ warnings: warning }), unknown: report({ pinkyReport: 2 }),
+    legacy: "🍂 " + url, invalid: report({ warnings: warning }), unknown: report({ pinkyReport: 3 }),
     duplicate: report().replace('"warnings":[]', '"warnings":["!"],"warnings":[]'),
     truncated: report({ result: "🌕".repeat(9000) }), offline: report(), replay: report(),
     badIndex: report(), altered: important, misplaced: report({ details: [url] }),
@@ -164,12 +164,13 @@ test("worker reports survive replacement and only optional paragraphs can be omi
   };
   const replies = new Map<string, { text: string; original: string }>();
   let recorded = false;
+  const receipt = { eventId: 6, questionId: "omitted:1", question: "Code?", answer: answer + "\nNote", selected: [answer] };
   const service = {
     getTask: () => ({ origin: "pinky", status: "idle" }),
     capturePinkyWorkerOutputs() {},
     recordPinkyResponse() { recorded = true; },
     pinkyWorkerAnswers: (_room: string, job: string) => job === "omitted" && recorded
-      ? [{ question: "Code?", answer: answer + "\nNote", selected: [answer] }] : [],
+      ? [receipt, { ...receipt }, { ...receipt, questionId: "other:1", eventId: 7, selected: ["foreign"] }] : [],
     deliverPinkyWorker(_room: string, job: string, _key: number, text: string, original: string, choices: string) {
       replies.set(job, { text: choices + text, original });
     },
@@ -220,10 +221,12 @@ test("worker reports survive replacement and only optional paragraphs can be omi
   await t.waitFor(() => assert.equal(replies.size, Object.keys(outputs).length));
   const message = (id: string) => replies.get(id)!.text;
   for (const value of [answer, warning, rollback, url, "./result file.pdf"]) assert.ok(message("omitted").includes(value));
-  assert.ok(!message("omitted").includes("Note"));
+  assert.equal(message("omitted").split(answer).length - 1, 1, "replaying one receipt cannot repeat its selection");
+  assert.doesNotMatch(message("omitted"), /Note|foreign/);
   assert.ok(!message("omitted").endsWith("B"));
   assert.ok(replies.get("omitted")!.original.endsWith("A\n\nB"));
-  assert.ok(message("reported").includes(answer));
+  assert.ok(!message("reported").includes(answer), "a worker cannot invent a selection without a receipt");
+  assert.ok(!replies.get("reported")!.original.includes(answer));
   assert.equal(message("replay"), "検査終了\n\nB");
   assert.equal(message("legacy"), outputs.legacy);
   for (const id of ["failed", "partial", "offline", "badIndex", "altered", "misplaced"])
