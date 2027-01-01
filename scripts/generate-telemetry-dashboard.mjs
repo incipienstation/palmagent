@@ -16,7 +16,7 @@ const panels = [];
 function panel(title, unit, expressions, description, type = 'timeseries') {
   const id = panels.length + 1;
   panels.push({ id, title, description, type, datasource, gridPos: { x: (id - 1) % 2 * 12, y: Math.floor((id - 1) / 2) * 8, w: 12, h: 8 },
-    targets: expressions.map(([legendFormat, expr], i) => ({ refId: String.fromCharCode(65 + i), expr, legendFormat })),
+    targets: expressions.map(([legendFormat, expr], i) => ({ refId: String.fromCharCode(65 + i), expr, legendFormat, ...(type === 'stat' && { instant: true, range: false }) })),
     fieldConfig: { defaults: { unit, min: 0 }, overrides: [] },
     options: { legend: { displayMode: 'table', placement: 'bottom' }, tooltip: { mode: 'multi' } } });
 }
@@ -48,17 +48,29 @@ panel('SQLite busy retries per second', 'ops', [['{{service_version}} {{runtime_
   `sum by (service_version, runtime_implementation) (rate(palmagent_storage_busy_retries_total{${cohort}}[$__rate_interval]))`]],
   'Execution persistence retries only. No series means unavailable or no observed retries, not proof of zero contention.');
 
+// Sparse counters start above zero and can expire between reports. Count the first
+// sample, subtract a recent baseline when available, and restart at counter resets.
+// Compare before aggregating so releases and concurrency buckets reset independently.
+function observed(selector, labels) {
+  const previous = `last_over_time(${selector}[5m] offset 1m)`;
+  const delta = `(${selector} - (${previous} <= ${selector})) or ${selector}`;
+  return `sum_over_time((sum by (${labels}) (${delta}))[$__range:1m])`;
+}
 panel('Client app opens by category', 'short', [['{{category}}',
-  'sum by (category) (increase(palmagent_client_opens_total{telemetry_source="$source",category=~"${clientCategory:regex}[.].+"}[$__range]))']],
-  'Page opens during the selected time range. Reloads count again. Select one client category at a time.', 'stat');
+  observed('palmagent_client_opens_total{telemetry_source="$source",category=~"${clientCategory:regex}[.].+"}', 'category')]],
+  'Observed page opens in one-minute intervals. Reloads count again. Select one client category at a time.', 'stat');
 
 const imageAttempts = (filter = '', labels = 'service_version') =>
-  `sum by (${labels}) (increase(palmagent_operation_duration_seconds_count{telemetry_source="$source",service_name="palmagent.web",operation="image.capture"${filter}}[$__range]))`;
+  observed(`palmagent_operation_duration_seconds_count{telemetry_source="$source",service_name="palmagent.web",operation="image.capture"${filter}}`, labels);
 panel('Reply image capture success', 'percentunit', [['{{service_version}}',
   `(${imageAttempts(',outcome="success"')} or 0 * ${imageAttempts()}) / ${imageAttempts()}`]],
   'Fraction of capture attempts saved across all web hosts in the selected source. A retry is another attempt.', 'stat');
 panel('Reply image capture attempts', 'short', [['{{service_version}} {{outcome}}', imageAttempts('', 'service_version, outcome')]],
   'Unavailable includes missing files and insufficient session evidence. Rejected covers format and size limits. Errors include storage failures.', 'stat');
+
+panel('Host starts by release', 'short', [['{{service_version}} {{operation}}',
+  observed('palmagent_operation_duration_seconds_count{telemetry_source="$source",operation=~"execution[.]start|terminal[.]start"}', 'service_version, operation')]],
+  'Observed starts across all hosts. Compare with actual activity. Idle hosts and missed uploads can both leave gaps.', 'stat');
 
 export const dashboard = {
   uid: 'palmagent-migration', title: 'Palmagent migration performance', schemaVersion: 40, version: 1, editable: false,
@@ -71,7 +83,10 @@ export const dashboard = {
     custom('clientCategory', ['device', 'os', 'browser', 'browserVersion', 'viewport'], 'device'),
     custom('operation', contract.operations, 'http.tasks.read'),
     custom('outcome', contract.outcomes, 'success'),
-    custom('os', ['linux', 'darwin', 'windows'], 'linux'), custom('arch', ['amd64', 'arm64'], 'amd64'),
+    custom('os', ['linux', 'darwin', 'windows'], 'linux'),
+    { name: 'arch', label: 'arch', type: 'query', datasource,
+      query: 'label_values(palmagent_operation_duration_seconds_count{telemetry_source="$source",service_name="$service",os_type="$os",operation="$operation"}, host_arch)',
+      refresh: 2, sort: 1 },
     custom('concurrency', ['0', '1', '2-4', '5-8', '9-16', '17+'], '1'),
     custom('baselineService', contract.services, 'palmagent.web'), release('baseline'), custom('baselineImplementation', ['node', 'rust'], 'node'),
     custom('candidateService', contract.services, 'palmagent.application'), release('candidate'), custom('candidateImplementation', ['node', 'rust'], 'rust'),

@@ -121,12 +121,15 @@ async function main(): Promise<void> {
     dirty: git("status", "--porcelain", "--untracked-files=normal") !== "",
   };
   console.log("[build-pkg] bundling server / runner-daemon / cli …");
-  await build({
-    ...common,
-    entryPoints: [join(SERVER, "src/bootstrap/server.ts")],
-    define: { ...common.define, __PALMAGENT_BUILD__: JSON.stringify(buildInfo) },
-    outfile: join(OUT, "server.js"),
-  });
+  // Retained hosts can outlive the server. Each producer needs its own immutable build identity.
+  for (const entry of ["server", "execution-host", "terminal-host"]) {
+    await build({
+      ...common,
+      entryPoints: [join(SERVER, `src/bootstrap/${entry}.ts`)],
+      define: { ...common.define, __PALMAGENT_BUILD__: JSON.stringify(buildInfo) },
+      outfile: join(OUT, `${entry}.js`),
+    });
+  }
   await build({
     ...common,
     entryPoints: [join(SERVER, "src/bootstrap/runner-daemon.ts")],
@@ -139,7 +142,7 @@ async function main(): Promise<void> {
     banner: { js: "#!/usr/bin/env node" },
   });
 
-  for (const entry of ["cli", "pinky-agent", "view", "update-gateway", "execution-host", "execution-launcher", "terminal-host", "terminal-launcher", "routine-host"]) {
+  for (const entry of ["cli", "pinky-agent", "view", "update-gateway", "execution-launcher", "terminal-launcher", "routine-host"]) {
     await build({ ...common, entryPoints: [join(SERVER, `src/bootstrap/${entry}.ts`)], outfile: join(OUT, `${entry}.js`) });
   }
   // Package the ACP bridge with the supported Node runtime. It launches the
