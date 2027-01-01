@@ -31,7 +31,13 @@ export function BackExample() {
     requestAnimationFrame(() => (next ? back : entry).current?.focus());
   }
   return <Example title="Back button" usage="Scroll the list and return to Spaces. Only a floating page header gives Back a glass surface. Inside menus and sheets the chevron stays flat."
-    code={'<NavigationHeader className="flex items-center gap-2">\n  <BackButton aria-label="Back to Spaces" onClick={goBack} />\n  <HeaderTitle><h2>Website</h2></HeaderTitle>\n</NavigationHeader>\n<PageBody>{rows}</PageBody>'}
+    code={`<Page width="detail">
+  <NavigationHeader className="flex items-center gap-2">
+    <BackButton aria-label="Back to Spaces" onClick={goBack} />
+    <HeaderTitle><h2>Website</h2></HeaderTitle>
+  </NavigationHeader>
+  <PageBody>{rows}</PageBody>
+</Page>`}
     properties={{ "aria-label": "Name the destination.", showLabel: "Keep the label visible for a standalone return action." }}>
     {detail ? <div className="flex h-52 flex-col">
       <NavigationHeader className="flex items-center gap-2">
@@ -149,7 +155,12 @@ export function ViewStateExample() {
   return <Example title="View state" usage="Keep saved results available during a failed refresh. Offer a way to recover without leaving the list."
     controls={<><Choice label="State" options={states} value={state} change={value => { setBusy(false); setState(value); }} />
       <Flag label="Compact" value={compact} change={setCompact} /></>}
-    code={'<ViewState loaded={data !== undefined} pending={fetching}\n  label="Loading tasks" hasRows={!!rows.length} filtered={!!query}\n  error={error} retry={{ busy: fetching, onRetry }} empty={empty} />\n{rows}'}
+    code={`<>
+  <ViewState loaded={data !== undefined} pending={fetching}
+    label="Loading tasks" hasRows={!!rows.length} filtered={!!query}
+    error={error} retry={{ busy: fetching, onRetry }} empty={empty} />
+  {rows}
+</>`}
     properties={{ loaded: "An empty response is a valid snapshot.", pending: "Use placeholders only for the initial read.", compact: "Fit a sidebar or overlay.", retry: "Keep one recovery control beside the error while retrying.", filtered: "Offer to clear the search when no rows match." }}>
     <ViewState hasRows={hasRows} loaded={state !== "Loading" && state !== "Error"} filtered={filtered}
       pending={busy || state === "Loading" || state === "Refreshing"} label="Loading tasks" refreshLabel="Refreshing tasks" compact={compact}
@@ -178,7 +189,10 @@ export function ActionFeedbackExample() {
   }, [pending, fail]);
   return <Example title="Action feedback" usage="Save a branch, inspect the retained draft and retry. Edit the field to clear the previous result."
     controls={<Flag label="Fail next save" value={fail} change={setFail} />}
-    code={'<Button pending={saving} onClick={save}>Save</Button>\n<ActionFeedback pending={saving} error={error} success={saved && "Saved."} />'}
+    code={`<>
+  <Button pending={saving} onClick={save}>Save</Button>
+  <ActionFeedback pending={saving} error={error} success={saved && "Saved."} />
+</>`}
     properties={{ pending: "Guard the action as soon as it starts.", error: "Keep the message beside the affected control.", success: "Confirm the completed change.", retry: "Supply a callback only for a safe repeat." }}>
     <FormField variant="settings" label="Base branch" disabled={pending}
       action={<Button variant="outline" pending={pending} disabled={!value.trim()} onClick={() => setState("saving")}>Save</Button>}>

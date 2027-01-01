@@ -108,7 +108,10 @@ function IconExample() {
       <Choice label="Stroke width" options={["1.5", "2", "2.5"]} value={stroke} change={setStroke} />
       <Flag label="Standalone icon" value={named} change={setNamed} />
     </>}
-    code={`<Icon icon={CircleCheck} size="${size}" tone="${tone}" strokeWidth={${stroke}}${named ? ' aria-label="Completed"' : ""} />${named ? "" : "\n<Text>Completed</Text>"}`}
+    code={`<Inline justify="center">
+  <Icon icon={CircleCheck} size="${size}" tone="${tone}"
+    strokeWidth={${stroke}}${named ? ' aria-label="Completed"' : ""} />${named ? "" : "\n  <Text>Completed</Text>"}
+</Inline>`}
     properties={{ icon: "A Lucide glyph.", size: "Inline, row or action. Row is the default.", strokeWidth: "Stroke width of the source glyph.",
       tone: "Use the same semantic tones as Text.", "aria-label": "Supply a name or aria-labelledby for a meaningful image. Name icon-only buttons on the button itself." }}>
     <LayoutUI.Inline justify="center">
