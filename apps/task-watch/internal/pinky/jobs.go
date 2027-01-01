@@ -125,7 +125,7 @@ func (d stmt) jobs(op string, c obj) any {
  WHERE id=? AND state='running'`, c["outcome"], c["summary"], c["report"], id)
 	case "delivered":
 		if d.exec(`UPDATE jobs SET state='done',input=json_object('request',json_extract(input,'$.request')),
- summary=substr(summary,1,1000) WHERE id=? AND state='report'`, id) {
+ summary=substr(coalesce(?,summary),1,1000) WHERE id=? AND state='report'`, c["summary"], id) {
 			d.exec("DELETE FROM decisions WHERE job=?", id)
 		}
 	default:

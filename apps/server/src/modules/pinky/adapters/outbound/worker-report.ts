@@ -1,14 +1,14 @@
 import { z } from "zod";
+import { literal } from "../../domain/worker-result.js";
 
 // Interactive workers do not share a provider-specific output schema. Validate
 // their final message here, before interpreting any of it as a shorter report.
 const paragraph = z.string().refine(text => !!text.trim() && !/[\0\uD800-\uDFFF]/u.test(text));
 const sections = z.array(paragraph);
 const schema = z.strictObject({
-  pinkyReport: z.literal(1),
+  pinkyReport: z.literal(2),
   status: z.enum(["completed", "incomplete", "failed"]),
   result: paragraph,
-  choices: sections,
   unfinished: sections,
   warnings: sections,
   rollback: sections,
@@ -19,47 +19,43 @@ type Report = z.infer<typeof schema>;
 
 export const reportInstructions = [
   "Return ONLY one JSON object in your final answer, without a code fence, under 16000 characters. Use this shape, including empty arrays:",
-  JSON.stringify({ pinkyReport: 1, status: "completed", result: "...", choices: [], unfinished: [],
+  JSON.stringify({ pinkyReport: 2, status: "completed", result: "...", unfinished: [],
     warnings: [], rollback: [], links: [], details: [] } satisfies Report),
   "Set status to completed, incomplete or failed for the user's actual task. Write the concise verified result or blocker in result.",
-  "Each array holds strings. Include user choices and confirmation codes verbatim in choices, unfinished work in unfinished, deployment and other warnings in warnings, exact rollback steps in rollback, and Markdown result links and images in links.",
+  "Report the outcome only. Pinky displays confirmed answers from its own records. Do not quote, list or summarize the user's answers in any field.",
+  "Each array holds strings. Put unfinished work in unfinished, deployment and other warnings in warnings, exact rollback steps in rollback, and Markdown result links and images in links.",
   "Only details may be omitted from chat. Use it for optional, independent background paragraphs. Keep every essential fact in the other fields. Use self-contained Markdown.",
 ].join("\n");
-
-function literal(value: string) {
-  // Answers and malformed envelopes are data, never links or attachment grants.
-  const length = (value.match(/`+/g) ?? []).reduce((size, run) => Math.max(size, run.length + 1), 3);
-  const fence = "`".repeat(length);
-  return [fence, value, fence].join("\n");
-}
-
-export function confirmedChoices(selected: string[], reported: readonly string[], ko: boolean) {
-  const missing = selected.filter(value => !reported.includes(value));
-  return missing.length ? (ko ? "**선택값**" : "**Selections**") + "\n\n" + literal(missing.join("\n")) + "\n\n" : "";
-}
 
 export function readReport(raw: string, ko: boolean) {
   if (!raw.trimStart().startsWith("{")) return;
   try {
-    const data = schema.parse(JSON.parse(raw));
+    const envelope = JSON.parse(raw);
     // JSON.parse alone accepts repeated keys and silently discards earlier
     // values. This flat format contains no objects inside its arrays.
     const strings = raw.match(/"(?:[^"\\]|\\.)*"\s*:?/g);
-    if (strings?.filter(token => token.endsWith(":")).length !== Object.keys(data).length) return;
+    if (strings?.filter(token => token.endsWith(":")).length !== Object.keys(envelope).length) return;
+    // A retained worker may still use v1. Discard the retired field before
+    // building any projection, including the original report and Activity.
+    const legacy = envelope.pinkyReport === 1 || Object.hasOwn(envelope, "choices");
+    delete envelope.choices;
+    if (envelope.pinkyReport === 1) envelope.pinkyReport = 2;
+    const data = schema.parse(envelope);
     const status = data.status === "completed" && data.unfinished.length ? "incomplete" : data.status;
-    const blocks = [status === "failed" ? (ko ? "**실패**" : "**Failed**")
-      : status === "incomplete" ? (ko ? "**미완료**" : "**Incomplete**") : "", data.result];
+    const heading = status === "failed" ? (ko ? "**실패**" : "**Failed**")
+      : status === "incomplete" ? (ko ? "**미완료**" : "**Incomplete**") : "";
+    const blocks: string[] = [];
     function section(title: string, items: string[]) {
       if (items.length) blocks.push("**" + title + "**", ...items);
     }
-    section(ko ? "선택값" : "Selections", data.choices.length ? [literal(data.choices.join("\n"))] : []);
     section(ko ? "남은 작업" : "Unfinished work", data.unfinished);
     section(ko ? "주의 사항" : "Warnings", data.warnings);
     section(ko ? "롤백" : "Rollback", data.rollback);
     section(ko ? "결과 링크" : "Results", data.links);
-    const required = blocks.filter(Boolean).join("\n\n");
+    const required = [heading, data.result, ...blocks].filter(Boolean).join("\n\n");
     const original = [required, ...data.details].join("\n\n");
-    return { status, required, original, choices: data.choices, details: data.details };
+    const essentials = [heading, ...blocks].filter(Boolean).join("\n\n");
+    return { status, required, original, details: data.details, legacy, essentials };
   } catch { return; }
 }
 

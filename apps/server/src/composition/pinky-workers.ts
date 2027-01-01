@@ -4,7 +4,9 @@ import { pinkyDecisions } from "./pinky-decisions.js";
 import { join } from "node:path";
 import type { RunHandle, RunnerBackend, RawEvent } from "../modules/agents/api.js";
 import { PinkyJobs, type Job } from "../modules/pinky/adapters/outbound/sqlite-jobs.js";
-import { confirmedChoices, readReport, reportInstructions, selectDetails, unreadableReport } from "../modules/pinky/adapters/outbound/worker-report.js";
+import { readReport, reportInstructions, selectDetails, unreadableReport } from "../modules/pinky/adapters/outbound/worker-report.js";
+import { confirmedChoices, renderSelections } from "../modules/pinky/domain/worker-result.js";
+import { pinkyText } from "../modules/tasks/domain/pinky-text.js";
 import { SqliteJournal } from "../modules/pinky/adapters/outbound/sqlite-journal.js";
 import { PinkyAgent } from "../modules/pinky/application/use-cases/pinky-agent.js";
 import type { TaskService } from "../modules/tasks/application/use-cases/task-service.js";
@@ -84,23 +86,35 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
   async function report(job: Job) {
     const { brain, request } = job.input;
     const owner = isPinkyThreadId(job.room) ? service : legacy;
-    const original = job.summary ?? "";
     const ko = brain.language === "ko";
     const parsed = typeof job.input.report === "string" ? readReport(job.input.report, ko) : undefined;
+    // Old job summaries already included a worker-supplied selections section.
+    // Rebuild from the saved envelope before recovery or any fallback delivery.
+    const original = parsed?.legacy ? parsed.original : job.summary ?? "";
     const verified = parsed?.original === original && parsed.status === job.outcome ? parsed : undefined;
     if (job.outcome === "completed" || verified) captureOutputs(job, original);
-    const answers = owner.pinkyWorkerAnswers(job.room, job.id);
+    const { answers, selected } = confirmedChoices(job.id, owner.pinkyWorkerAnswers(job.room, job.id));
     // Only confirmed option values belong in the public result. Free-form
     // notes remain in the original question context, never auto-quoted.
-    const choices = confirmedChoices(answers.flatMap(pair => pair.selected), verified?.choices ?? [], ko);
+    const copy = pinkyText[ko ? "ko" : "en"];
+    const choices = renderSelections(selected, copy.selections);
+    // Older and unstructured reports can mix the explanation with a list
+    // of answers. Keep that prose intact in the report viewer.
+    const separate = selected.length > 0 && (!verified || verified.legacy);
+    let summary = original;
+    if (separate) {
+      summary = job.outcome === "completed"
+        ? [copy.finished, verified?.essentials].filter(Boolean).join("\n\n")
+        : verified?.essentials || (job.outcome === "failed" ? copy.failed : copy.unconfirmed);
+    }
     const deliver = (text: string) => {
       signal.throwIfAborted();
       owner.deliverPinkyWorker(job.room, job.id, brain.requestKey, text, original, choices);
     };
     async function compose() {
-      if (!verified || verified.status !== "completed" || !verified.details.length ||
+      if (separate || !verified || verified.status !== "completed" || !verified.details.length ||
         answers.reduce((size, pair) => size + pair.question.length + pair.answer.length, 0) > reportLimit)
-        return deliver(original);
+        return deliver(summary);
       const result = verified;
       const history = [...brain.history, { role: "user" as const, text: request }];
       for (const { question, answer } of answers) {
@@ -122,9 +136,9 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       await compose();
     } catch {
       // The work has settled even if the reasoning provider is offline.
-      deliver(original);
+      deliver(summary);
     }
-    jobs.delivered(job.id);
+    jobs.delivered(job.id, summary !== job.summary ? summary : undefined);
     workChanged?.();
   }
 

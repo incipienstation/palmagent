@@ -38,7 +38,7 @@ export function nativePinky(send: (request: object) => unknown) {
     claim: id => job("claim", { id }),
     progress: (id, summary) => job("progress", { id, summary }),
     finish: (id, outcome, summary, report) => job("finish", { id, outcome, summary, report }),
-    delivered: id => job("delivered", { id }),
+    delivered: (id, summary) => job("delivered", { id, summary }),
   };
   const key = (turn: Turn) => ({ id: turn.eventId, room: turn.roomId });
   const journal: BrainJournal = {
