@@ -296,8 +296,8 @@ Questions, approval requests, final answers and reply images stay visible.
   assistant messages so Markdown is never split at a page boundary. Compact pages
   and live SSE frames retain Activity summaries while deferring tool inputs and
   outputs; expanding a summary loads its details from REST. Reconnect gaps use
-  bounded `GET /api/tasks/:id/history/changes` pages. shadcn Message and Bubble
-  compose the chat, and MessageScroller shares the Radix viewport with React
+  bounded `GET /api/tasks/:id/history/changes` pages. The product [Message](src/design-system/product/Message.tsx)
+  lays out replies, user bubbles and galleries. MessageScroller shares the Radix viewport with React
   Virtuoso. Virtuoso owns row measurement, prepend anchors, and scroll checkpoints;
   the adapter follows output after measurement and pauses for reading or Trace
   disclosure. Trace expansion survives scrolling out of view. Streamdown renders
