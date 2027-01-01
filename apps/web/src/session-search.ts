@@ -2,7 +2,7 @@ import { setActionState } from "./action-state";
 import { navigate } from "./router";
 
 export const sessionSearchScope = "session-search";
-export const sessionQueryKey = `inbox:${sessionSearchScope}:query`;
+const sessionQueryKey = `inbox:${sessionSearchScope}:query`;
 
 // An expanded search includes archived tasks without changing the usual list's filters.
 export function openSessionSearch(query: string) {

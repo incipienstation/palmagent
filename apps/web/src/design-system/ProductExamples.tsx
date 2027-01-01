@@ -8,11 +8,11 @@ import { Ellipsis, Mic, Pin, Plus } from "lucide-react";
 import { NavigationList } from "@/design-system/patterns/Navigation";
 import { ComposerSettings, useSettingsMenu } from "@/components/ComposerSettings";
 import type { AgentKind } from "@palmagent/shared";
-import { hasDeliveryMenu, SendControl } from "@/components/SendControl";
+import { SendControl } from "@/components/SendControl";
 import { ComposerAction, SkillTrigger } from "@/components/ComposerPrimitives";
 import { ReplyMarkdown } from "./product/ReplyMarkdown";
-import { Attachment, DraftAttachment, FileAttachment } from "@/design-system/product/Attachment";
-import { MessageDelivery, MessageQueue, queueEditControls } from "@/design-system/product/MessageQueue";
+import { Attachment, DraftAttachment } from "@/design-system/product/Attachment";
+import { MessageDelivery, MessageQueue, QueueEditHeader } from "@/design-system/product/MessageQueue";
 import { PinkyMenu } from "./product/PinkyHeader";
 import { PinkyMessageSearch } from "./product/PinkyMessageSearch";
 import { PinkyReplyPreview } from "./product/PinkyReplyPreview";
@@ -128,14 +128,13 @@ export function SessionEntryExample() {
   </Example>;
 }
 
-const conversations = { Task: "task", "New task": "new", Pinky: "pinky", "Side chat": "side" } as const;
-type Mode = keyof typeof conversations;
-const modes = Object.keys(conversations) as Mode[];
+const modes = ["Task", "New task", "Pinky", "Side chat"] as const;
+type Mode = typeof modes[number];
 type Delivery = "Send" | "Queue";
 type Action = Delivery | "Send reply" | "Sending" | "Stop";
 
 function deliveryOptions(mode: Mode) {
-  if (hasDeliveryMenu(conversations[mode], "send")) return ["Send", "Queue", "Stop"] as const;
+  if (mode === "Task") return ["Send", "Queue", "Stop"] as const;
   if (mode === "New task") return ["Send", "Sending"] as const;
   return ["Send", "Sending", "Stop"] as const;
 }
@@ -167,12 +166,11 @@ export function PreviewComposer({ mode, usage, draft, change, file, setFile, sen
   const hasDraft = !!draft.trim() || attached;
   const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: !!cancelEdit || attached || configure || settingsMenu.open });
   const locked = busy || blocked;
-  const editor = cancelEdit && queueEditControls({ busy: !!locked, canSave: hasDraft,
-    finish: save => save ? send(draft.trim()) : cancelEdit() });
-  const disabled = editor?.sendDisabled ?? (!hasDraft || locked || action === "Stop");
+  const showStop = action === "Stop" || (mode === "New task" && busy);
+  const disabled = !hasDraft || locked || showStop;
   const submit = () => {
     if (disabled) return;
-    if (editor) return send(draft.trim());
+    if (cancelEdit) return send(draft.trim());
     send([draft.trim(), attached && "icon.png"].filter(Boolean).join(" · "));
     change("");
     setFile?.(false);
@@ -181,9 +179,9 @@ export function PreviewComposer({ mode, usage, draft, change, file, setFile, sen
   return <SendShortcutProvider>
     <ComposerField layout={layout} usage={usage} pending={busy} aria-label="Message composer"
       input={{ textarea, value: draft, "aria-label": "Message", placeholder: action === "Send reply" ? "Write a reply…" : placeholder[mode],
-        onChange: e => change(e.target.value), cannotSend: disabled, disabled: locked, onSend: submit, submitOnEnter: !editor }}
+        onChange: e => change(e.target.value), cannotSend: disabled, disabled: locked, onSend: submit }}
       leading={mode !== "Side chat" && <>
-        {setFile && !editor && <IconButton aria-label="Attach sample file" disabled={locked} aria-pressed={attached}
+        {setFile && !cancelEdit && <IconButton aria-label="Attach sample file" disabled={locked} aria-pressed={attached}
           onClick={() => setFile(!file)}><Plus /></IconButton>}
         {agent !== "antigravity" && <SkillTrigger aria-label="Insert sample skill" title="Insert sample skill" disabled={locked}
           onClick={() => { change([draft, "/review "].filter(Boolean).join(" ")); textarea.current?.focus(); }} />}
@@ -194,21 +192,24 @@ export function PreviewComposer({ mode, usage, draft, change, file, setFile, sen
           worktree: mode === "New task" ? { checked: isolated, onCheckedChange: isolate } : undefined,
           catalog: { source: "default", models: ["Standard", "Fast"].map(value => ({ value, label: value })),
             effortsByModel: { default: ["default", "Low", "Medium", "High", "Extra High", "Max", "Ultra"].map(value => ({ value, label: value })) } },
-        }} expanded={layout.expanded} disabled={locked} settingsReadOnly={editor ? "Settings are retained from the queued message." : undefined}
+        }} expanded={layout.expanded} disabled={locked} settingsReadOnly={cancelEdit ? "Settings are retained from the queued message." : undefined}
           configure={configure} setConfigure={setConfigure} textarea={textarea} />}
         {(mode === "Pinky" || agent) && <IconButton aria-label="Insert sample dictation" title="Insert sample dictation" disabled={locked}
           onClick={() => {
             change([draft, "Check whether a longer message wraps above the voice and send buttons."].filter(Boolean).join(" "));
             textarea.current?.focus();
           }}><Mic /></IconButton>}
-        {editor ? editor.controls : action === "Stop" ? <ComposerAction intent="stop" aria-label={mode === "Side chat" ? "Stop side response" : "Stop"} onClick={stop} /> :
-        changeDelivery && hasDeliveryMenu(conversations[mode], "send") ?
+        {cancelEdit ? <ComposerAction intent="save" aria-label="Save queued message" disabled={disabled} onClick={submit} /> :
+        showStop ? <ComposerAction intent="stop" aria-label={mode === "Side chat" ? "Stop side response" : "Stop"} onClick={stop} /> :
+        changeDelivery && mode === "Task" ?
           <SendControl mode={action === "Queue" ? "queue" : "send"} disabled={!!locked} sendDisabled={!!disabled}
             onMode={value => changeDelivery(value === "queue" ? "Queue" : "Send")} onSend={submit} /> :
           <ComposerAction aria-label={mode === "Side chat" ? "Send side question" : action}
             busy={busy} disabled={disabled} onClick={submit} />}
       </>}>
-      {editor && <InputGroupAddon align="block-start" className="px-3">{editor.header}</InputGroupAddon>}
+      {cancelEdit && <InputGroupAddon align="block-start" className="px-3">
+        <QueueEditHeader busy={locked} onCancel={cancelEdit} />
+      </InputGroupAddon>}
       {attached && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
         <div className="min-w-0 py-1">
           <DraftAttachment removeLabel="Remove attachment" disabled={locked} onRemove={() => setFile?.(false)}>
@@ -235,8 +236,8 @@ export function ComposerExample() {
     controls={<><Choice label="Conversation" options={modes} value={mode}
       change={next => { setResult(""); update({ mode: next, action: "Send" }); }} />
       <Choice label="Action" options={options} value={action} change={value => { setAction(value); setResult(""); }} /></>}
-    code={'<ComposerField\n  layout={layout}\n  input={editor}\n  usage={usage}\n  leading={attachments}\n  actions={send}\n/>'}
-    properties={{ layout: "Use useComposerLayout for focus and expansion.", input: "Pass a persistent textarea ref and a controlled draft.", usage: "Show session usage above the draft. On short screens the meter fits in the toolbar unless it needs attention.", leading: "Optional attachment controls.", actions: "Send, queue, stop or save an edit." }}>
+    code={'<ComposerField\n  layout={layout}\n  input={editor}\n  usage={usage}\n  leading={attachments}\n  actions={\n    <ComposerAction aria-label="Send"\n      disabled={editor.cannotSend} onClick={editor.onSend} />\n  }\n/>'}
+    properties={{ layout: "Use useComposerLayout for focus and expansion.", input: "Keep the textarea ref stable. Use the same onSend and cannotSend for the shortcut and the button.", usage: "Show session usage above the draft. On short screens the meter fits in the toolbar unless it needs attention.", leading: "Optional attachment controls.", actions: "Send, queue, stop or save an edit." }}>
     <div className={side ? "mx-auto w-full max-w-(--pds-page-companion)" : undefined}>
       <Page width={mode === "Pinky" ? "room" : "standard"}>
         <Dock floating={false} side={side} feedback={result && <output className="text-sm wrap-anywhere">{result}</output>}>
@@ -263,7 +264,7 @@ export function MessageExample() {
 </>`}
     properties={{ author: "Controls alignment and spacing.", attachments: "Resolved file, image or video previews.", photosOnly: "Use a gallery outside the caption bubble.", actions: "Optional actions below a response." }}>
     <div className="min-w-0">
-      <Message author="user" attachments={attachment ? [<FileAttachment key="notes" name={long ? "navigation-accessibility-review-and-release-notes.txt" : "notes.txt"} size={2304} />] : undefined}>
+      <Message author="user" attachments={attachment ? [<Attachment kind="file" key="notes" name={long ? "navigation-accessibility-review-and-release-notes.txt" : "notes.txt"} size={2304} />] : undefined}>
         How should we name the selected page?
       </Message>
       <Message author="assistant" actions={<Button className="self-start" size="sm" variant="ghost" onClick={() => setDraft(true)}>Add to draft</Button>}>

@@ -194,11 +194,6 @@ export function observeServerVersion(version?: string | null): void {
 }
 export function retryUpdate() { applying = false; clearTimeout(activationTimer); failed = false; emit(); void checkPwaUpdate(); schedule(); }
 
-/** An explicit pull-to-refresh still works, without an update confirmation step. */
-export function reloadApp(): void {
-  if (needsUpdate()) { retryUpdate(); return; }
-  window.location.reload();
-}
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export function usePwaUpdate() { return useSyncExternalStore(subscribe, needsUpdate, () => false); }
 export function usePwaApplying() { return useSyncExternalStore(subscribe, () => applying, () => false); }

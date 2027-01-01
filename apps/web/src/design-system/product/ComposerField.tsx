@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
-import { ComposerInput, ComposerSurface } from "@/components/ComposerPrimitives";
-import { InputGroupAddon } from "@/components/ui/input-group";
+import { ComposerInput } from "@/components/ComposerPrimitives";
+import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
+import { floatingField } from "../controls";
 import { ShortConversation } from "./ConversationDock";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +19,8 @@ export function useComposerLayout(textarea: RefObject<HTMLTextAreaElement | null
   return { expanded: hasDraft || focused || !!forceExpanded, focused, setFocused };
 }
 
-type FieldProps = ComponentProps<typeof ComposerSurface> & {
+type FieldProps = ComponentProps<typeof InputGroup> & {
+  pending?: boolean;
   layout: ReturnType<typeof useComposerLayout>;
   input: Omit<ComponentProps<typeof ComposerInput>, "expanded">;
   usage?: ReactNode;
@@ -28,14 +30,16 @@ type FieldProps = ComponentProps<typeof ComposerSurface> & {
 
 // Keep the native editor mounted across focus, toolbar, and voice transitions.
 // Extra content (attachments, notices, edit state) follows it in the DOM.
-export function ComposerField({ layout, input, usage, leading, actions, children, ...surface }: FieldProps) {
+export function ComposerField({ layout, input, usage, leading, actions, children, pending, className, ...surface }: FieldProps) {
   const short = useContext(ShortConversation);
   const inline = !leading || !layout.expanded;
-  return <ComposerSurface {...surface} data-expanded={layout.expanded}
+  return <InputGroup {...surface} className={cn(floatingField, "composer overflow-clip p-1", pending && "composer-pending", className)}
+    data-expanded={layout.expanded}
     data-inline={inline || undefined}
     onFocusCapture={event => {
-      // Reading usage should not expand an empty field. Exclude portalled menus too.
-      if (event.currentTarget.contains(event.target) && !event.target.closest("[data-usage]")) layout.setFocused(true);
+      // Expanding on pointer focus can move Stop before the click lands.
+      if (!event.currentTarget.contains(event.target) || event.target.closest('[data-usage], [data-composer-action="stop"]')) return;
+      layout.setFocused(true);
     }}
     onBlurCapture={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) layout.setFocused(false);
@@ -50,5 +54,5 @@ export function ComposerField({ layout, input, usage, leading, actions, children
       inline ? "ml-auto shrink-0 self-end" : "flex-1 @container/commands")}>
       {actions}
     </InputGroupAddon>
-  </ComposerSurface>;
+  </InputGroup>;
 }

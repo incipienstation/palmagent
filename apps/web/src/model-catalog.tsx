@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AgentKind, AgentModelCatalog } from "@palmagent/shared";
 import { modelCatalogQueryOptions } from "./client-queries";
-import { defaultChoice, effortChoices, modelChoices, type AgentCatalog } from "./model-choices";
-export { effortChoices, modelChoices, type AgentCatalog } from "./model-choices";
+import { defaultChoice, effortChoices, type AgentCatalog } from "./model-choices";
 
 const DEFAULT_CATALOG: AgentCatalog = {
   source: "default",
@@ -18,11 +17,11 @@ function runtimeCatalog(value: AgentModelCatalog): AgentCatalog {
   };
 }
 
-export function selectableModel(catalog: AgentCatalog, model: string): string {
+function selectableModel(catalog: AgentCatalog, model: string): string {
   return catalog.models.some((option) => option.value === model) ? model : "default";
 }
 
-export function selectableEffort(catalog: AgentCatalog, model: string, effort: string): string {
+function selectableEffort(catalog: AgentCatalog, model: string, effort: string): string {
   return effortChoices(catalog, model).some((option) => option.value === effort) ? effort : "default";
 }
 

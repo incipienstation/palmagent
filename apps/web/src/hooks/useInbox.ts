@@ -8,11 +8,16 @@ import { refreshClientReads } from "../query-client";
 import { applyTaskChanges, reconcileTasks } from "../task-snapshot";
 import { updatesChanged } from "../update-events";
 import { checkPwaUpdate, hasServerVersionMismatch, observeServerVersion } from "../pwa";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { SseFrame, TaskState } from "@palmagent/shared";
 import { connectSse, type ConnState } from "./sse";
 
 export type { ConnState };
+
+function observeTask(task: TaskState) {
+  observeTaskMutation(task);
+  observeTaskActivity(task);
+}
 
 export interface Inbox {
   tasks: TaskState[];
@@ -43,6 +48,16 @@ export function useInbox(): Inbox {
   const [refreshing, setRefreshing] = useState(false);
   const request = useRef<Promise<boolean> | null>(null);
 
+  // Only a full snapshot can finish the initial load or clear a failed refresh.
+  const acceptSnapshot = useCallback((incoming: TaskState[]) => {
+    incoming.forEach(observeTask);
+    snapshot.current = reconcileTasks(snapshot.current, incoming);
+    setTasks(snapshot.current);
+    received.current = true;
+    setLoading(false);
+    setError("");
+  }, []);
+
   useEffect(() => {
     let seenSnapshot = false;
     let recoverReads = false;
@@ -70,14 +85,7 @@ export function useInbox(): Inbox {
           // The first snapshot identifies the server after each reconnect.
           // Sending the visit at EventSource open can race a version change.
           if (!seenSnapshot || recoverReads) visitForUpdates();
-          const incoming = frame.tasks;
-          incoming.forEach(task => { observeTaskMutation(task); observeTaskActivity(task); });
-          const next = reconcileTasks(snapshot.current, incoming);
-          snapshot.current = next;
-          setTasks(next);
-          received.current = true;
-          setLoading(false);
-          setError("");
+          acceptSnapshot(frame.tasks);
           if (recoverReads) refreshReads();
           else if (!seenSnapshot) {
             refresh(clientReadKeys.routines());
@@ -88,10 +96,9 @@ export function useInbox(): Inbox {
           recoverReads = false;
         }
         if (frame.type === "task-changes") {
-          frame.tasks.forEach(task => { observeTaskMutation(task); observeTaskActivity(task); });
-          const next = applyTaskChanges(snapshot.current, frame);
-          snapshot.current = next;
-          setTasks(next);
+          frame.tasks.forEach(observeTask);
+          snapshot.current = applyTaskChanges(snapshot.current, frame);
+          setTasks(snapshot.current);
         }
         if (frame.type === "read-change") {
           if (frame.terminals) terminalsChanged();
@@ -111,7 +118,7 @@ export function useInbox(): Inbox {
       },
     );
     return () => connection.close();
-  }, []);
+  }, [acceptSnapshot]);
 
   const refresh = () => {
     if (request.current) return request.current;
@@ -120,13 +127,7 @@ export function useInbox(): Inbox {
     setRefreshing(true);
     request.current = api.listTasks().then(incoming => {
       if (generation !== cacheSession() || snapshot.current !== previous) return false;
-      incoming.forEach(task => { observeTaskMutation(task); observeTaskActivity(task); });
-      const next = reconcileTasks(snapshot.current, incoming);
-      snapshot.current = next;
-      setTasks(next);
-      received.current = true;
-      setLoading(false);
-      setError("");
+      acceptSnapshot(incoming);
       return true;
     }, () => {
       if (generation === cacheSession() && snapshot.current === previous) {

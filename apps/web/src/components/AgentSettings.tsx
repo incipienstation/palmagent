@@ -187,7 +187,7 @@ export function PermissionSetting({ agent, permission, onPermissionChange }: Age
     : <SettingSelect label={ko ? "권한" : "Permission"} value={selectablePermission(agent, permission)} choices={permissionChoices(agent, ko)} onChange={onPermissionChange} />;
 }
 
-export function AgentSettings(settings: AgentSettingsProps) {
+function AgentSettings(settings: AgentSettingsProps) {
   const { agent, onAgentChange, worktree } = settings;
   const korean = usePinkyLanguage() === "ko";
   return <SettingsCard divided>

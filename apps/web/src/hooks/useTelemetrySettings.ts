@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import { useSettingsRefresh } from "./useSettingsRefresh";
 import type { TelemetryStatus } from "@palmagent/shared/telemetry";
 import { clientDevice } from "../client-device";
 import { api } from "../api";
@@ -37,11 +38,6 @@ async function request(enabled?: boolean) {
 onCacheSessionReset(() => publish({ status: null, busy: false, error: "" }));
 export function useTelemetrySettings() {
   const state = useSyncExternalStore(subscribe, () => snapshot);
-  useEffect(() => {
-    void request();
-    const refresh = () => { if (document.visibilityState === "visible") void request(); };
-    document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
-  }, []);
+  useSettingsRefresh(request);
   return { ...state, request };
 }

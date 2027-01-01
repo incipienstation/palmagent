@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { clientReadKeys } from "../client-query-keys";
 
-export const accountQueryKey = [...clientReadKeys.agents(), "accounts"] as const;
+const accountQueryKey = [...clientReadKeys.agents(), "accounts"] as const;
 export function useTaskAccounts(enabled = true) {
   return useQuery({ queryKey: accountQueryKey, queryFn: ({ signal }) => api.accounts.list(signal), enabled, retry: false });
 }

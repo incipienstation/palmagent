@@ -924,7 +924,7 @@ interactive examples. Keep network requests, drafts and mutations in the caller.
   when the caller can safely check or retry the original request.
   In [Conversation](https://pds.palmagent.dev/?path=/story/pds-screens--conversation)
   and [ConversationDock](https://pds.palmagent.dev/?path=/story/pds-product--conversation-dock),
-  edit a copy using `queueEditControls`. Save in place or cancel, then restore
+  edit a copy with `QueueEditHeader`. Save in place or cancel, then restore
   the ordinary draft. The task owns edit leases and delivery.
 - Pass context usage, account limits and the current time to `ContextIndicator`.
   Show the remaining context at rest. In a short pane, the expanded editor

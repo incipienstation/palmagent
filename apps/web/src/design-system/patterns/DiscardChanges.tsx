@@ -4,7 +4,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import type { FocusReturn } from "./FocusReturn";
 import { FormOverlay } from "./FormOverlay";
 
-export function DiscardChanges({ open, onOpenChange, onDiscard, returnFocus }: {
+function DiscardChanges({ open, onOpenChange, onDiscard, returnFocus }: {
   open: boolean; onOpenChange(open: boolean): void; onDiscard(): void; returnFocus: FocusReturn;
 }) {
   return <ConfirmDialog open={open} onOpenChange={onOpenChange} returnFocus={returnFocus}

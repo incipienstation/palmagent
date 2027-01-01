@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { Disclosure, DisclosureContent, DisclosureTrigger } from "@/design-system/patterns/Disclosure";
 import { PinkyChatActions } from "./PinkyChatActions";
 import { Reply } from "lucide-react";
-import type { PinkyChoice, PinkyPrompt, PinkyReplyTarget, QuestionAnswer } from "@palmagent/shared";
+import type { PinkyChoice, PinkyPrompt, PinkyReplyTarget } from "@palmagent/shared";
 import { usePinkyLanguage } from "../pinky-language";
 import { DecisionActions, RequestDetails, requestedAction } from "@/design-system/product/Decision";
 import type { ActivityControls } from "./PinkyActivity";
