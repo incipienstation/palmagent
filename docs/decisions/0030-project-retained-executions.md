@@ -66,6 +66,9 @@ original execution hosts.
 This amends the bootstrap and source-development choices in [0025](0025-backend-ownership.md)
 and the session refresh and initial stream delegation in [0027](0027-go-snapshot-reads.md).
 Their remaining ownership and authorization rules continue to apply.
+[0031](0031-share-task-metadata.md) replaces the private metadata stream
+per canonical reader with one connection to the coordinator. The gateway
+still reads the initial committed snapshot and fences subsequent history.
 Retiring the installed Node runtime requires independent compatibility
 evidence for the [remaining adapters](../RUST-MIGRATION.md#installed-node-runtime).
 
