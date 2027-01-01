@@ -49,6 +49,6 @@ Move another page when its ownership is clear. Sharing a conversation UI leaves
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1239](https://github.com/incipienstation/palmagent/pull/1239)
 - Tests: [Import boundaries](../../apps/server/tests/architecture/boundaries.test.mjs), [independent drafts and reading position](../../apps/web/tests/e2e/side-chat.spec.ts), [session reset across tabs](../../apps/web/tests/e2e/session-reset.spec.ts)
 - Discussion and other evidence: [Web page ownership](../../apps/web/README.md#web-page-ownership)
