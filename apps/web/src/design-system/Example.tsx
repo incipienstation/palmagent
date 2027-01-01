@@ -6,6 +6,7 @@ import { Inline, Stack, Text } from "./primitives/layout";
 import { cn } from "../lib/utils";
 import { radius, typeStyle } from "./tokens/foundations";
 import { Preview } from "./Preview";
+import { CopyButton } from "./patterns/TransferActions";
 
 export function Choice<const T extends string>({ label, options, value, change }: {
   label: string; options: readonly T[]; value: T; change(value: NoInfer<T>): void;
@@ -29,11 +30,12 @@ export function Flag({ label, value, change }: { label: string; value: boolean; 
 }
 
 export function Reference({ code, properties }: { code: string; properties: Record<string, string> }) {
-  return <section className="grid min-w-0 gap-3">
+  return <section className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 [&>p]:col-span-full">
     <h2 className="text-sm font-semibold">Usage</h2>
-    <pre className={cn(radius.surface, typeStyle.code, "bg-card p-4 whitespace-pre-wrap wrap-anywhere")}><code>{code}</code></pre>
-    <h2 className="mt-2 text-sm font-semibold">Props</h2>
-    <dl className="divide-y text-sm">
+    <CopyButton label="Copy code" size="icon-lg" value={code} />
+    <pre className={cn(radius.surface, typeStyle.code, "col-span-full bg-card p-4 whitespace-pre-wrap wrap-anywhere select-text")}><code>{code}</code></pre>
+    <h2 className="col-span-full mt-2 text-sm font-semibold">Props</h2>
+    <dl className="col-span-full divide-y text-sm">
       {Object.entries(properties).map(([name, description]) => <div key={name}
         className="grid gap-1 py-2 wrap-anywhere sm:grid-cols-[10rem_1fr]">
         <dt className="font-mono">{name}</dt>

@@ -78,8 +78,12 @@ function ControlStates() {
 function LoadingExample() {
   const [count, setCount] = useState(2);
   return <Example title="Loading" usage="Match the indicator to the work. Reserve a row while reading, keep controls stable and use measured progress for known totals."
-    code={'<Spinner />\n<Skeleton className="h-3 w-32" />\n<Progress value={completed} max={5} aria-label="Files" />'}
-    properties={{ Spinner: "Pair with an accessible action or status.", Skeleton: "Keep the outline close to the content it replaces.", Progress: "Catalog example for measured work. Supply a value and total in the same units." }}>
+    code={`<>
+  <div role="status"><Spinner />Connecting…</div>
+  <Skeleton className="h-3 w-32" />
+  <Progress value={${count}} max={5} aria-label="Files" />
+</>`}
+    properties={{ value: "Report completed work.", max: "Supply a total in the same units.", "aria-label": "Name the progress indicator." }}>
     <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner />Connecting…</div>
     <div role="status" aria-label="Loading a task" className="flex items-center justify-between gap-4 py-3">
       <Skeleton className="h-3 w-1/2" /><Skeleton className="h-3 w-12" />
@@ -99,7 +103,7 @@ export const Button: Story = { args: { variant: "default", size: "default", shap
 export const IconButton: Story = { args: { variant: "ghost", size: "lg", shape: "pill", disabled: false, pending: false }, render: () => <ActionExample icon /> };
 export const Input: Story = { render: () => <FieldExample /> };
 export const Textarea: Story = { render: () => <FieldExample multiline /> };
-export const Select: Story = { render: () => <SelectExample /> };
+export const Select: Story = { args: { variant: "field", disabled: false }, render: () => <SelectExample /> };
 export const Switch: Story = { render: () => <SwitchExample /> };
 export const Badge: Story = { render: () => <BadgeExample /> };
 export const List: Story = { render: () => <ListExample /> };

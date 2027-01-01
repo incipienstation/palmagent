@@ -13,8 +13,18 @@ export function OverlayExample() {
   const [selected, select] = useState(sessions[0]);
   const [draft, change] = useState(selected);
   return <Example title="Overlay" usage="Choose a session and resize the window. At 768px the sheet moves to the center with your choice intact. Cancel keeps the saved session."
-    code={'<SheetContent>\n  <SheetHeader>{title}</SheetHeader>\n  <SheetBody>{choices}</SheetBody>\n  <SheetFooter>{cancel}{apply}</SheetFooter>\n</SheetContent>'}
-    properties={{ SheetBody: "Scroll the choices while the title and actions stay visible.", SheetClose: "Restore focus to the trigger.", direction: "Bottom sheets adapt to the viewport. Left and right panels stay anchored." }}>
+    code={`<Sheet>
+  <SheetTrigger>Choose session</SheetTrigger>
+  <SheetContent>
+    <SheetHeader>
+      <SheetTitle>Choose session</SheetTitle>
+      <SheetDescription>Pick a conversation to resume.</SheetDescription>
+    </SheetHeader>
+    <SheetBody><SheetClose>Review search</SheetClose></SheetBody>
+    <SheetFooter><SheetClose>Cancel</SheetClose></SheetFooter>
+  </SheetContent>
+</Sheet>`}
+    properties={{ direction: "The bottom sheet centers on wider screens. Left and right panels stay anchored.", onOpenChange: "Reset the draft on open and keep the saved value on cancellation." }}>
     <output className="text-sm">{selected}</output>
     <Sheet onOpenChange={open => { if (open) change(selected); }}>
       <SheetTrigger asChild><Button variant="outline">Choose session</Button></SheetTrigger>
@@ -87,8 +97,21 @@ export function FocusExample() {
   const [open, show] = useState(false);
   const [removed, remove] = useState(false);
   return <Example title="Focus return" usage="Open Space details and choose Remove Space. Press Escape twice. Focus returns to the inner action, then to the original button."
-    code={'<SheetContent returnFocus={trigger}>\n  <ConfirmDialog trigger={action} {...confirmation} />\n</SheetContent>'}
-    properties={{ returnFocus: "Provide a ref or a function that finds the current target.", onCloseAutoFocus: "Prevent the default to hand focus to the next overlay during a transition." }}>
+    code={`<Sheet>
+  <SheetTrigger id="space-details">Space details</SheetTrigger>
+  <SheetContent returnFocus={() => document.getElementById("space-details")}>
+    <SheetHeader>
+      <SheetTitle>Documentation</SheetTitle>
+      <SheetDescription>Connected Space</SheetDescription>
+    </SheetHeader>
+    <SheetBody>
+      <ConfirmDialog trigger={<Button>Remove Space</Button>}
+        title="Remove Documentation?" description="The folder will stay on disk."
+        cancel="Keep Space" confirm="Remove" onConfirm={() => {}} />
+    </SheetBody>
+  </SheetContent>
+</Sheet>`}
+    properties={{ returnFocus: "Provide a ref or a function that finds the current target.", onCloseAutoFocus: "Prevent the default when another overlay takes focus." }}>
     <Button variant="outline" ref={trigger} onClick={() => { remove(false); show(true); }}>Space details</Button>
     <Sheet open={open} onOpenChange={show} autoFocus>
       <SheetContent className="max-w-md" returnFocus={trigger}>

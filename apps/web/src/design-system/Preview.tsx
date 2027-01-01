@@ -53,13 +53,15 @@ export function Related() {
   if (id === "pds-foundations--overview") return null;
   const current = pages.find(page => page.id === id);
   const guide = guides.find(([, links]) => links.some(([target]) => target === id));
-  const related = guide
-    ? guide[1].map(([target]) => target)
-    : pages.filter(page => page.section === current?.section).map(page => page.id);
-  const links = related.filter(target => target !== id && target !== "pds-foundations--overview");
+  const siblings = pages.filter(page => page.section === current?.section && page.id !== "pds-foundations--overview");
+  const index = siblings.findIndex(page => page.id === id);
+  const links = new Set<StoryId>(guide?.[1].map(([target]) => target).filter(target => target !== id));
+  for (const neighbor of [siblings[index + 1], siblings[index - 1]]) {
+    if (neighbor && links.size < 3) links.add(neighbor.id);
+  }
   return <nav aria-label="Related examples" className="flex flex-wrap items-center gap-x-5 border-t pt-3">
     <StoryLink id="pds-foundations--overview" className="text-muted-foreground">All examples</StoryLink>
-    {links.slice(0, 3).map(target => <StoryLink key={target} id={target} />)}
+    {[...links].map(target => <StoryLink key={target} id={target} />)}
   </nav>;
 }
 

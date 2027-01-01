@@ -296,8 +296,8 @@ Questions, approval requests, final answers and reply images stay visible.
   assistant messages so Markdown is never split at a page boundary. Compact pages
   and live SSE frames retain Activity summaries while deferring tool inputs and
   outputs; expanding a summary loads its details from REST. Reconnect gaps use
-  bounded `GET /api/tasks/:id/history/changes` pages. shadcn Message and Bubble
-  compose the chat, and MessageScroller shares the Radix viewport with React
+  bounded `GET /api/tasks/:id/history/changes` pages. The product [Message](src/design-system/product/Message.tsx)
+  lays out replies, user bubbles and galleries. MessageScroller shares the Radix viewport with React
   Virtuoso. Virtuoso owns row measurement, prepend anchors, and scroll checkpoints;
   the adapter follows output after measurement and pauses for reading or Trace
   disclosure. Trace expansion survives scrolling out of view. Streamdown renders
@@ -418,10 +418,17 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.21 catalog
+## PDS 0.22 catalog
 
 [Overview](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
-opens first. Search by component name, or follow a guide to compare neighboring choices.
+opens first. Search by the example title or the name you import. For example,
+`ComposerField` opens Composer and `EditSheet` finds both editing and discard flows.
+Use the links below an example to compare related choices.
+
+**Copy code** copies the current Usage example. If clipboard access is blocked,
+select the text in the code block. JSX fragments assume the named components are
+imported and application values and callbacks are in scope. For a complete example
+with imports, state and focus return, open [ActionMenu](https://pds.palmagent.dev/?path=/story/pds-patterns--action-menu).
 
 | Section | What to look for |
 | --- | --- |
@@ -436,8 +443,11 @@ and [SearchPicker](https://pds.palmagent.dev/?path=/story/pds-patterns--search-p
 [SearchField](https://pds.palmagent.dev/?path=/story/pds-components--search-field) owns the input.
 [FloatingSearch](https://pds.palmagent.dev/?path=/story/pds-patterns--floating-controls) positions it above scrolling content.
 The [list example](https://pds.palmagent.dev/?path=/story/pds-components--list-item) combines a native list item with Button and Item.
-[Drawer](https://pds.palmagent.dev/?path=/story/pds-components--drawer) also exports the Sheet alias.
-Tabs and Progress are catalog examples. Review the product interaction before adopting them.
+Use [Divider](https://pds.palmagent.dev/?path=/story/pds-primitives--divider) for a new separator.
+The existing `Separator` export uses the same component. [Drawer](https://pds.palmagent.dev/?path=/story/pds-components--drawer)
+owns responsive panels. Use the `Sheet` aliases together for a supporting sheet with a header,
+scrollable body and actions. [Progress](https://pds.palmagent.dev/?path=/story/pds-components--loading)
+shows measured work and remaining context. Tabs remains a catalog example.
 
 Use [ViewState](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state) for reads and
 [ActionFeedback](https://pds.palmagent.dev/?path=/story/pds-patterns--action-feedback) for a submit or retry.
@@ -446,7 +456,9 @@ Keep a failed refresh beside the saved results and a failed save beside the draf
 
 ### Review an interaction
 
-The theme follows navigation. Share the address of a [pending button](https://pds.palmagent.dev/?path=/story/pds-components--button&args=pending:!true),
+The theme follows navigation. Share the address of a [disabled select](https://pds.palmagent.dev/?path=/story/pds-components--select&args=disabled:!true),
+a [long viewer title](https://pds.palmagent.dev/?path=/story/pds-patterns--content-viewer&args=longTitle:!true),
+a [pending button](https://pds.palmagent.dev/?path=/story/pds-components--button&args=pending:!true),
 a [failed refresh](https://pds.palmagent.dev/?path=/story/pds-patterns--view-state&args=state:Refresh+failed)
 or a [long draft above the keyboard](https://pds.palmagent.dev/?path=/story/pds-screens--conversation&args=sample:!true;keyboard:!true).
 Only predefined settings belong in story arguments. Keep typed text, attachments and accounts local.
@@ -462,7 +474,9 @@ Only predefined settings belong in story arguments. Keep typed text, attachments
   while drafting another message.
 
 Keep public IDs stable when reorganizing examples. Register each entry in the
-[catalog](src/design-system/catalog.ts) in sidebar order. The static build checks
+[catalog](src/design-system/catalog.ts) in sidebar order. List searchable implementation
+names after the display title. Include required parents and accessible titles in Usage.
+Keep the listed props specific to the example's current state. The static build checks
 the index for duplicate, unlisted, missing or misplaced entries.
 
 ### Design principles and ownership
