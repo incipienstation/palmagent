@@ -18,8 +18,18 @@ export function HeaderExample() {
   }
   return <Example title="Overlay header" usage="Open a folder to try Back, Refresh and Close. These controls share the sheet surface. The title moves below them when space is tight."
     controls={<Flag label="Long folder name" value={long} change={setLong} />}
-    code={'<SheetHeader>\n  <SheetTitle leading={back} actions={refresh}>{name}</SheetTitle>\n  <SheetDescription>{path}</SheetDescription>\n</SheetHeader>'}
-    properties={{ leading: "Back moves up one level.", title: "Keep the native dialog or sheet title.", actions: "Reserve space for a frequent action.", close: "SheetTitle supplies Close automatically. Use closeLabel to name its destination." }}>
+    code={`<Sheet>
+  <SheetTrigger>Browse folders</SheetTrigger>
+  <SheetContent>
+    <SheetHeader>
+      <SheetTitle actions={<CopyButton label="Copy path" size="icon-lg" value="Projects/Reviews" />}>
+        ${folder}
+      </SheetTitle>
+      <SheetDescription>Projects / Reviews</SheetDescription>
+    </SheetHeader>
+  </SheetContent>
+</Sheet>`}
+    properties={{ leading: "Use Back for nested content.", children: "Keep a visible title.", actions: "Reserve space for a frequent action.", closeLabel: "Name the built-in Close button." }}>
     <Sheet onOpenChange={open => { if (open) navigate(false); }}>
       <SheetTrigger asChild><Button variant="outline">Browse folders</Button></SheetTrigger>
       <SheetContent className="max-w-lg">
@@ -44,9 +54,26 @@ export function HeaderExample() {
 }
 
 export function MotionExample() {
-  return <Example title="Overlay motion" usage="Compare opening and closing both surfaces. Resize the window to see how a sheet moves on a phone and a desktop."
-    code={'<SheetContent>{children}</SheetContent>\n<DialogContent>{children}</DialogContent>'}
-    properties={{ reveal: "Dialogs, menus and centered sheets use a short fade and scale.", panel: "Edge sheets slide with the backdrop and follow a drag directly.", "Reduced motion": "The device setting removes both enter and exit animations." }}>
+  return <Example title="Overlay motion" usage="An edge sheet slides. A centered sheet or dialog fades and scales. Reduced motion removes both transitions."
+    code={`<>
+  <Sheet>
+    <SheetTrigger>Open sheet</SheetTrigger>
+    <SheetContent>
+      <SheetHeader>
+        <SheetTitle>Session details</SheetTitle>
+        <SheetDescription>Review search results</SheetDescription>
+      </SheetHeader>
+    </SheetContent>
+  </Sheet>
+  <Dialog>
+    <DialogTrigger>Open dialog</DialogTrigger>
+    <DialogContent>
+      <DialogTitle>Session details</DialogTitle>
+      <DialogDescription>Review search results</DialogDescription>
+    </DialogContent>
+  </Dialog>
+</>`}
+    properties={{ direction: "An edge sheet follows its drag direction.", open: "Use the same open state throughout a resize." }}>
     <Sheet>
       <SheetTrigger asChild><Button variant="outline">Open sheet</Button></SheetTrigger>
       <SheetContent className="max-w-lg">

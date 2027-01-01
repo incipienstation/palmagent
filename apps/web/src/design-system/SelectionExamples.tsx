@@ -130,8 +130,12 @@ export function FilterPanelExample() {
 
 export function SearchResultsExample() {
   return <Example title="Search results" usage="Clear the filter to reveal Check forms. Try a title that doesn’t exist to see when clearing the search helps."
-    code={'const result = searchCollection(items, query, matches, panel)\n<SearchResults result={result} search={field} loaded={loaded}\n  pending={pending} label="Loading tasks" noMatches="No matching tasks" />\n{result.rows.map(renderRow)}'}
-    properties={{ result: "Search the current scope before filtering or paging.", search: "Reuse the input ref and change handler to restore focus.", panel: "Give each active filter its matching rule, label and reset.", expand: "In a compact list, offer a wider search with the original text." }}>
+    code={`<>
+  <SearchResults result={result} search={field} loaded={loaded}
+    pending={pending} label="Loading tasks" noMatches="No matching tasks" />
+  {result.rows.map(renderRow)}
+</>`}
+    properties={{ result: "Call searchCollection(items, query, matches, panel) before filtering or paging.", search: "Reuse the input ref and change handler to restore focus.", compact: "Use a short status in a compact list.", expand: "With compact enabled, offer a wider search using the original text." }}>
     <FilteredList initialQuery="Check forms" initialStatus={statusLabels.running} />
   </Example>;
 }

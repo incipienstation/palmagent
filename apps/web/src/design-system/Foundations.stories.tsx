@@ -251,21 +251,30 @@ function InteractionScale() {
 }
 export const Interaction: Story = { render: () => <InteractionScale /> };
 
+const searchKey = (name: string) => name.toLowerCase().replace(/[\s-]/g, "");
+
 function OverviewPage() {
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const term = query.toLowerCase().replace(/[\s-]/g, "");
-  const results = pages.filter(page =>
-    [page.name, page.section, page.id.split("--")[1]].some(value => value.toLowerCase().replace(/[\s-]/g, "").includes(term)));
+  const term = searchKey(query);
+  const results = term ? pages.flatMap(page => {
+    const name = searchKey(page.name);
+    const alias = page.aliases.find(value => searchKey(value) === term)
+      ?? page.aliases.find(value => searchKey(value).includes(term));
+    const titleMatch = name.includes(term);
+    if (!titleMatch && !alias && !searchKey(page.section).includes(term) && !searchKey(page.id.split("--")[1]).includes(term)) return [];
+    const rank = name === term ? 0 : alias && searchKey(alias) === term ? 1 : titleMatch ? 2 : 3;
+    return [{ ...page, rank, alias: titleMatch ? undefined : alias }];
+  }).sort((a, b) => a.rank - b.rank) : [];
   return <Preview wide title={<><span className="sm:hidden">PDS</span><span className="hidden sm:inline">Palmagent Design System</span></>}>
     <SearchField inputRef={search} label="Search examples" placeholder="Find a component or example"
       clearLabel="Clear search" value={query} onChange={setQuery} />
     {term ? <section>
-      <h2 className="text-sm text-muted-foreground" role="status">{results.length ? `${results.length} results` : "No matching examples"}</h2>
+      <h2 className="text-sm text-muted-foreground" role="status">{results.length ? `${results.length} result${results.length === 1 ? "" : "s"}` : "No matching examples"}</h2>
       <ul className="divide-y">
         {results.map(page => <li key={page.id}>
           <StoryLink id={page.id} className="flex w-full flex-wrap justify-between gap-x-3 gap-y-1 py-3 text-foreground">
-            {page.name}<span className="text-xs font-normal text-muted-foreground">{page.section.replace("/", " · ")}</span>
+            {page.name}<span className="min-w-0 text-xs font-normal wrap-anywhere text-muted-foreground">{page.alias ?? page.section.replace("/", " · ")}</span>
           </StoryLink>
         </li>)}
       </ul>

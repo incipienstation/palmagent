@@ -13,9 +13,8 @@ import { SettingsCard, SettingsSelectRow } from "../components/SettingsLayout";
 import { SpaceRow as WorkspaceRow } from "@/design-system/product/SpaceRow";
 import { spaceQualifier } from "../space-context";
 import { SpaceSelectOptions } from "../components/SpaceSelectOptions";
-import { SelectItem } from "../components/ui/select";
 import { Inline, Text } from "./primitives/layout";
-import { Choice, Example, Flag } from "./Example";
+import { Example, Flag } from "./Example";
 
 const meta = { title: "PDS/Product", id: "pds-product", parameters: { layout: "fullscreen" } } satisfies Meta;
 export default meta;
@@ -60,8 +59,14 @@ function SpaceExample() {
 function PinkyExample() {
   const { menu, thread, composer, reply, failure } = usePinkyPreview();
   return <Example title="Pinky" controls={failure} usage="Answer either worker in the conversation or send a separate message. Choosing an answer keeps your draft intact."
-    code={'<PinkyMessage>\n  <Message author="assistant" actions={inlineQuestion}>\n    {question}\n  </Message>\n</PinkyMessage>'}
-    properties={{ actions: "Render the question with its message.", draft: "Keep answers by request, separate from the main draft.", busy: "Disable only the pending request." }}>
+    code={`<PinkyMessageRow>
+  <div className={pinkyBubbleStyle()}>
+    <Message author="assistant" actions={inlineQuestion}>
+      {question}
+    </Message>
+  </div>
+</PinkyMessageRow>`}
+    properties={{ actions: "Render the question inside its message. Only disable the pending request.", replies: "Keep replies in the conversation, separate from the main draft." }}>
     <PinkyHeader floating={false} as="h2" title="Pinky" trailing={menu} />
     {thread}
     {reply}

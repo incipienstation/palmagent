@@ -152,11 +152,8 @@ function DrawerDescription({
 
 export {
   Drawer,
-  DrawerPortal,
-  DrawerOverlay,
   DrawerTrigger,
   DrawerClose,
-  DrawerCloseButton,
   DrawerContent,
   DrawerHeader,
   DrawerHeaderRow,

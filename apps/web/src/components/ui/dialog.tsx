@@ -107,9 +107,7 @@ function DialogDescription({
 export {
   Dialog,
   DialogTrigger,
-  DialogPortal,
   DialogClose,
-  DialogOverlay,
   DialogContent,
   DialogBody,
   DialogHeader,

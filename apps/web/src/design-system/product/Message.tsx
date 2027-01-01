@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Message as MessageRoot, MessageContent, MessageHeader } from "@/components/ui/message";
 import { cn } from "@/lib/utils";
 import { spacing, typeStyle } from "../tokens/foundations";
@@ -29,12 +28,15 @@ export function Message(props: MessageProps) {
         : "flex w-full max-w-[min(88%,32rem)] justify-end", landscapePair && "[&>button]:aspect-video")}>
         {attachments}
       </div>}
-      {(children || skills || files) ? <Bubble align="end" variant={pinky ? "default" : "muted"} className="max-w-[min(88%,34rem)]">
-        <BubbleContent data-message-surface="" className={cn("pds-bubble leading-relaxed whitespace-pre-wrap rounded-(--pds-radius-message) py-2.5 [overflow-wrap:anywhere]", pinky && "py-2")}>
+      {(children || skills || files) ? <div data-slot="bubble" className="relative flex w-fit max-w-[min(88%,34rem)] min-w-0 flex-col self-end">
+        <div data-message-surface="" className={cn(
+          "pds-bubble w-fit max-w-full min-w-0 self-end overflow-hidden rounded-(--pds-radius-message) border border-transparent px-4 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]",
+          pinky ? "bg-primary py-2 text-primary-foreground" : "bg-muted py-2.5",
+        )}>
           {skills}{children}
           {files && <div className={cn("flex min-w-0 flex-wrap", spacing.compact)}>{attachments}</div>}
-        </BubbleContent>
-      </Bubble> : null}
+        </div>
+      </div> : null}
     </MessageContent>
   </MessageRoot>;
 }

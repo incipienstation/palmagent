@@ -1,12 +1,12 @@
-import { useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Pin } from "lucide-react";
-import { RenameDialog } from "@/components/RenameDialog";
+import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { SessionActionsExample } from "./SessionActionsExample";
+import sessionActionsSource from "./SessionActionsExample?raw";
 import { Button, IconButton } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { downloadBlob } from "@/download-blob";
+import { useChoice, useFlag } from "./Preview";
 import { Choice, Example, Flag } from "./Example";
-import { ActionMenu, OpenOverlayItem } from "./patterns/ActionMenu";
 import { ContentViewer, ViewerControls, ViewerHeader } from "./patterns/ContentViewer";
 import { Description, DescriptionList } from "./patterns/DescriptionList";
 import { CopyableValue, DetailRows, DetailSection } from "./patterns/Detail";
@@ -18,20 +18,29 @@ const text = notes.join("\n");
 const save = () => downloadBlob(new Blob([text], { type: "text/plain" }), "review.txt");
 
 export function ViewerExample({ header = false }: { header?: boolean }) {
-  const [variant, change] = useState<"page" | "media">("media");
-  const [long, toggle] = useState(header);
-  const title = long ? "Workspace · Accessibility and keyboard navigation review notes.txt" : "Review notes";
+  const [variant, change] = useChoice("layout", ["media", "page"] as const);
+  const [long, toggle] = useFlag("longTitle");
+  const title = long ? "Workspace/Reviews/Accessibility and keyboard navigation review notes.txt" : "Review notes";
   return <Example title={header ? "Viewer header" : "Content viewer"}
     usage={header ? "Keep the full file name accessible while the title yields space to the actions and Close." :
       "Open the notes, resize the window and close with Escape. Focus returns to the same preview."}
     controls={<><Choice label="Layout" options={["page", "media"]} value={variant} change={change} />
       <Flag label="Long title" value={long} change={toggle} /></>}
-    code={'<ContentViewer variant="media">\n  <ViewerHeader title={title} actions={actions} />\n  {content}\n</ContentViewer>'}
-    properties={{ variant: "Use page for reading, media for a framed desktop view or file for file details.", title: "Names the dialog.", file: "Keep the filename visible when a long path competes with controls.", actions: "Place compact controls before the built-in Close button." }}>
+    code={`<Dialog>
+  <DialogTrigger>Open notes</DialogTrigger>
+  <ContentViewer variant="${variant}">
+    ${header ? `<ViewerHeader file title="${title}"
+      actions={<CopyButton label="Copy notes" value="${notes[0]}" size="icon-lg" />} />` : `<ViewerHeader title="${title}" />`}
+    <p>${notes[0]}</p>
+  </ContentViewer>
+</Dialog>`}
+    properties={header
+      ? { title: "Names the viewer.", file: "Keep the filename visible when space is tight.", actions: "Place compact controls before Close.", closeLabel: "Name the dismiss action." }
+      : { variant: "Use page for reading, media for a framed desktop view or file for file details.", children: "Place the viewer header before the scrollable content." }}>
     <Dialog>
       <DialogTrigger asChild><Button variant="outline">Open notes</Button></DialogTrigger>
       <ContentViewer variant={variant}>
-        <ViewerHeader title={title} actions={<>
+        <ViewerHeader title={title} file={header} actions={<>
           <DownloadButton label="Download notes" size="icon-lg" download={save} />
           <CopyButton label="Copy notes" size="icon-lg" value={text} />
         </>} />
@@ -58,29 +67,10 @@ export function ControlsExample() {
 }
 
 export function MenuExample() {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [title, rename] = useState(notes[0]);
-  const [pinned, pin] = useState(false);
-  const [draft, edit] = useState<string | null>(null);
   return <Example title="Action menu" usage="Pin the session directly or rename it in an editor. Close the editor to return to the actions button."
-    code={'<ActionMenu>\n  <DropdownMenuItem onSelect={pin}>Pin</DropdownMenuItem>\n  <OpenOverlayItem onOpen={edit}>Rename</OpenOverlayItem>\n</ActionMenu>'}
-    properties={{ onOpen: "Open a sibling overlay on selection.", returnFocus: "Give the editor a ref to the persistent trigger." }}>
-    <div className="flex items-center gap-2">
-      {pinned && <Pin aria-label="Pinned" className="size-4 shrink-0" />}
-      <span className="min-w-0 flex-1 truncate">{title}</span>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild><IconButton ref={trigger} aria-label="Session actions"><MoreHorizontal /></IconButton></DropdownMenuTrigger>
-        <ActionMenu>
-          <DropdownMenuGroup>
-            <DropdownMenuItem onSelect={() => pin(!pinned)}><Pin />{pinned ? "Unpin" : "Pin"}</DropdownMenuItem>
-            <OpenOverlayItem onOpen={() => edit(title)}><Pencil />Rename</OpenOverlayItem>
-          </DropdownMenuGroup>
-        </ActionMenu>
-      </DropdownMenu>
-    </div>
-    {draft !== null && <RenameDialog entity="Session" initialTitle={title} title={draft} onChange={edit}
-      valid={!!draft.trim() && title !== draft.trim()} onSave={() => { rename(draft.trim()); edit(null); }}
-      onCancel={() => edit(null)} returnFocus={trigger} />}
+    code={sessionActionsSource.trim()}
+    properties={{ onSelect: "Run a command from DropdownMenuItem.", onOpen: "OpenOverlayItem hands focus to a sibling editor.", returnFocus: "Give the editor a ref to the persistent trigger." }}>
+    <SessionActionsExample />
   </Example>;
 }
 
@@ -112,7 +102,9 @@ export function MetadataExample() {
   const [layout, change] = useState<"rows" | "stacked" | "metrics">("rows");
   return <Example title="Description list" usage="Review names and values together. Version strings and paths wrap inside the available width."
     controls={<Choice label="Layout" value={layout} change={change} options={["rows", "stacked", "metrics"]} />}
-    code={'<DescriptionList>\n  <Description label="Branch">{branch}</Description>\n</DescriptionList>'}
+    code={`<DescriptionList layout="${layout}">
+  <Description label="Branch">{branch}</Description>
+</DescriptionList>`}
     properties={{ layout: "Align rows, stack long values or compare numeric metrics.", valueLabel: "Give an unavailable metric a meaningful name." }}>
     <DescriptionList layout={layout}>
       {layout === "metrics" ? <>
@@ -129,8 +121,11 @@ export function MetadataExample() {
 
 export function DisclosureExample() {
   return <Example title="Disclosure" usage="Expand a row to inspect its result. Each request keeps its own expansion state."
-    code={'<DetailSection title="Recent work">\n  <DetailRows>{rows}</DetailRows>\n</DetailSection>'}
-    properties={{ row: "Make the whole row a target and align its chevron at the end.", open: "Pair with onOpenChange to control expansion.", asChild: "Use an existing row button as the trigger.", animate: "Enable a short height transition for trace content." }}>
+    code={`<Disclosure>
+  <DisclosureTrigger row>Run history</DisclosureTrigger>
+  <DisclosureContent>Completed in 12 seconds</DisclosureContent>
+</Disclosure>`}
+    properties={{ row: "Make the whole trigger a target.", open: "Pair with onOpenChange to control expansion.", asChild: "Use an existing row button as the trigger.", animate: "Enable a short height transition on the content." }}>
     <DetailSection title="Recent work">
       <DetailRows>{notes.map(note => <li key={note}>
         <Disclosure>

@@ -90,8 +90,8 @@ export function FieldExample({ multiline = false }: { multiline?: boolean }) {
 
 export function SelectExample() {
   const [value, setValue] = useState("System");
-  const [disabled, setDisabled] = useState(false);
-  const [variant, setVariant] = useState<"field" | "row" | "toolbar">("field");
+  const [disabled, setDisabled] = useFlag("disabled");
+  const [variant, setVariant] = useChoice("variant", ["field", "row", "toolbar"] as const);
   const options = ["System", "Light", "Dark"].map(mode => <SelectItem key={mode} value={mode}>{mode}</SelectItem>);
   const props = { value, onValueChange: setValue, disabled };
   return <Example title="Select" usage="A check marks the saved value. Move the pointer or use arrow keys to explore choices. Escape keeps the current value."
@@ -101,7 +101,8 @@ export function SelectExample() {
     </>}
     code={variant === "row" ? `<SettingsCard>\n  <SettingsSelectRow label="Theme preference" value={value} onValueChange={setValue}${disabled ? " disabled" : ""}>{options}</SettingsSelectRow>\n</SettingsCard>` :
       `<Select value={value} onValueChange={setValue}${disabled ? " disabled" : ""}>\n  <SelectTrigger variant="${variant}" aria-label="Theme preference"><SelectValue /></SelectTrigger>\n  <SelectContent><SelectGroup>{options}</SelectGroup></SelectContent>\n</Select>`}
-    properties={{ variant: "SelectTrigger uses field by default. SettingsSelectRow composes the row with a label and a value.",
+    properties={{ ...(variant === "row" ? { label: "Names the preference in SettingsSelectRow." } :
+      { variant: "SelectTrigger uses field by default. Use toolbar for compact controls." }),
       value: "Selected item key.", onValueChange: "Receives the next key.", disabled: "Locks the trigger." }}>
     {variant === "row" ? <SettingsCard><SettingsSelectRow label="Theme preference" {...props}>{options}</SettingsSelectRow></SettingsCard> :
       <Select {...props}>

@@ -457,7 +457,7 @@ export function PinkyScreenExample() {
     requestAnimationFrame(() => viewport.current?.scrollTo(0, viewport.current.scrollHeight)));
   return <Screen title="Pinky" keyboardPreview controls={failure} summary="Answer one request while drafting another message. Search for a report in the Pinky menu. Try a different query or a failed search while the field stays in place."
     code={'<ConversationScreen room>\n  <PinkyHeader title="Pinky" trailing={menu} />\n  <ConversationBody>{messages}{dock}</ConversationBody>\n</ConversationScreen>'}
-    properties={{ room: "Use the room reading width.", messages: "Place questions and replies in the transcript.", dock: "Keep the composer available while questions are open." }}>
+    properties={{ room: "Use the room reading width.", children: "Keep the composer available below the transcript while an inline question is open." }}>
     <ConversationScreen room>
       <PinkyHeader title="Pinky" trailing={menu} />
       <ConversationBody>

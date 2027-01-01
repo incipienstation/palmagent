@@ -12,7 +12,7 @@ import { EditForm as Editor, EditField, FormActions as Actions } from "./pattern
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ConnectionFeedback as Connection, UpdateStatus } from "./product/ConnectionFeedback";
 import { HeaderTitle } from "./patterns/NavigationHeader";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Activity, Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, ShieldCheck, Sparkles } from "lucide-react";
 import { SettingsIndex } from "./product/SettingsIndex";
 import { VoiceAccountSetting } from "../components/VoiceAccountSetting";
@@ -26,7 +26,7 @@ import { Alert } from "../components/ui/alert";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Choice, Example, Flag, Reference } from "./Example";
-import { Preview, usePreview } from "./Preview";
+import { Preview, useChoice, usePreview } from "./Preview";
 import { DensityPicker } from "./DensityPicker";
 import type { Density } from "./tokens/foundations";
 
@@ -34,8 +34,8 @@ const meta = { title: "PDS/Patterns", id: "pds-patterns", parameters: { layout: 
 export default meta;
 type Story = StoryObj;
 
-export const ContentViewer: Story = { render: () => <ViewerExample /> };
-export const ViewerHeader: Story = { render: () => <ViewerExample header /> };
+export const ContentViewer: Story = { args: { layout: "media", longTitle: false }, render: () => <ViewerExample /> };
+export const ViewerHeader: Story = { args: { layout: "media", longTitle: true }, render: () => <ViewerExample header /> };
 export const ViewerControls: Story = { render: () => <ControlsExample /> };
 export const ActionMenu: Story = { render: () => <MenuExample /> };
 export const CopyButton: Story = { render: () => <CopyExample /> };
@@ -189,30 +189,37 @@ function FormExample() {
   </Example>;
 }
 
+const feedbackOptions = ["Notice", "Pending", "Success", "Error", "Progress", "Toast"] as const;
 function FeedbackExample() {
-  const [variant, setVariant] = useState<"Notice" | "Pending" | "Success" | "Error" | "Progress" | "Toast">("Notice");
+  const [variant, setVariant] = useChoice("variant", feedbackOptions);
   const [value, setValue] = useState(40);
   const [retrying, setRetrying] = useState(false);
+  const finishRetry = useEffectEvent(() => {
+    setRetrying(false);
+    setVariant("Success");
+  });
   useEffect(() => {
     if (!retrying) return;
-    const timer = window.setTimeout(() => {
-      setRetrying(false);
-      setVariant("Success");
-    }, 900);
+    const timer = window.setTimeout(finishRetry, 900);
     return () => window.clearTimeout(timer);
   }, [retrying]);
-  const code = {
-    Notice: '<Alert variant="warning" role="status">Draft saved locally.</Alert>',
-    Pending: '<Feedback state="pending">Syncing draft…</Feedback>',
-    Success: '<Feedback state="success">Draft synced.</Feedback>',
-    Error: '<Feedback state="error" retry={{ busy, onRetry }}>Sync failed.</Feedback>',
-    Progress: '<Progress value={percent} aria-label="Upload" />',
-    Toast: 'toast({ title: "Changes saved" })',
+  const reference: Record<typeof variant, { code: string; properties: Record<string, string> }> = {
+    Notice: { code: '<Alert variant="warning" role="status">Draft saved locally.</Alert>',
+      properties: { role: "Use status for routine updates and alert for urgent errors.", variant: "Choose the tone of the alert." } },
+    Pending: { code: '<Feedback state="pending">Syncing draft…</Feedback>',
+      properties: { state: "Show progress while waiting." } },
+    Success: { code: '<Feedback state="success">Draft synced.</Feedback>',
+      properties: { state: "Confirm a completed action." } },
+    Error: { code: '<Feedback state="error" retry={{ busy, onRetry }}>Sync failed.</Feedback>',
+      properties: { state: "Explain the failure.", retry: "Pass busy and onRetry to keep the action beside its explanation." } },
+    Progress: { code: `<Progress value={${value}} aria-label="Upload" />`,
+      properties: { value: "Report measured progress.", max: "Defaults to 100." } },
+    Toast: { code: '<>\n  <ToastRegion theme="system" />\n  <Button onClick={() => toast({ title: "Changes saved" })}>Save</Button>\n</>',
+      properties: { theme: "Mount one ToastRegion for the app.", onClick: "Show a brief confirmation after the action succeeds." } },
   };
   return <Example title="Feedback" usage="Keep actionable errors visible. Use a toast for a short confirmation and show progress when the amount of work is known."
-    controls={<Choice label="Variant" options={["Notice", "Pending", "Success", "Error", "Progress", "Toast"]} value={variant} change={next => { setRetrying(false); setVariant(next); }} />}
-    code={code[variant]}
-    properties={{ role: "Use status for routine updates and alert for urgent errors.", value: "Report measured progress as a percentage.", onRetry: "Keep the failed action close to its explanation." }}>
+    controls={<Choice label="Variant" options={feedbackOptions} value={variant} change={next => { setRetrying(false); setVariant(next); }} />}
+    {...reference[variant]}>
     {variant === "Notice" && <Alert variant="warning" role="status">Draft saved locally.</Alert>}
     {variant === "Pending" && <FeedbackMessage state="pending">Syncing draft…</FeedbackMessage>}
     {variant === "Success" && <FeedbackMessage state="success">Draft synced.</FeedbackMessage>}
@@ -226,15 +233,26 @@ function FeedbackExample() {
 }
 export const EmptyState: Story = { render: () => <EmptyExample /> };
 export const Form: Story = { render: () => <FormExample /> };
-export const Feedback: Story = { render: () => <FeedbackExample /> };
+export const Feedback: Story = { args: { variant: "Notice" }, render: () => <FeedbackExample /> };
 
 const connections = ["Offline", "Reconnecting", "Updating", "Paused", "Connected"] as const;
 function ConnectionExample() {
-  const [state, change] = useState<typeof connections[number]>("Offline");
+  const [state, change] = useChoice("state", connections);
+  const connection = {
+    code: `<ConnectionFeedback offline={${state === "Offline"}} />`,
+    properties: { offline: "Show a static label while offline and progress while reconnecting." },
+  };
+  const reference = {
+    Offline: connection,
+    Reconnecting: connection,
+    Updating: { code: '<UpdateStatus label="Updating Palmagent…" />', properties: { label: "Explain the update state." } },
+    Paused: { code: '<UpdateStatus label="Update paused" retry={resume} />',
+      properties: { label: "Explain the update state.", retry: "Offer a retry when paused." } },
+    Connected: { code: '<HeaderTitle>Review layout</HeaderTitle>', properties: { children: "Use the regular header when connected." } },
+  };
   return <Example title="Connection feedback" usage="Show connectivity in the header. A server restart or app update takes over until it finishes."
     controls={<Choice label="Connection" options={connections} value={state} change={change} />}
-    code={'<ConnectionFeedback offline={offline} />'}
-    properties={{ offline: "Use a static label while the device is offline.", retry: "Only offer a retry when the operation needs a decision." }}>
+    {...reference[state]}>
     <div className="@container/appbar">
       <HeaderTitle>
         <span className="text-sm font-semibold text-strong">Review layout</span>
@@ -246,4 +264,4 @@ function ConnectionExample() {
     {state === "Paused" && <UpdateStatus label="Update paused" retry={() => change("Updating")} />}
   </Example>;
 }
-export const ConnectionFeedback: Story = { render: () => <ConnectionExample /> };
+export const ConnectionFeedback: Story = { args: { state: "Offline" }, render: () => <ConnectionExample /> };

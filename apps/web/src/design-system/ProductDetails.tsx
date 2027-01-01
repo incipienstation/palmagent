@@ -102,15 +102,23 @@ export function AttachmentExample() {
   const [kind, setKind] = useState<"File" | "Image" | "Video">("Image");
   const [draft, setDraft] = useState(false);
   const [long, setLong] = useState(false);
+  const name = long ? "navigation-and-keyboard-review-notes.txt" : "notes.txt";
   const [video, setVideo] = useState<string>();
   useEffect(() => () => { if (video) URL.revokeObjectURL(video); }, [video]);
   return <Example title="Attachment" usage="Open either photo and switch images, download the sample text or preview a video locally. Files stay on this device."
     controls={<><Choice label="Type" options={["File", "Image", "Video"]} value={kind} change={setKind} />
       <Flag label="Draft" value={draft} change={setDraft} />
       {kind === "File" && <Flag label="Long filename" value={long} change={setLong} />}</>}
-    code={'<Attachment kind="image" src={url} label="Preview" layout="single" />'}
-    properties={{ kind: "File, image or video.", draft: "Use compact media in the attachment tray.", gallery: "Move through photos from the same message.", href: "Offer file download only for stored files.", onLoad: "Remeasure the transcript when media loads." }}>
-    {kind === "File" ? <Attachment kind="file" name={long ? "navigation-and-keyboard-review-notes.txt" : "notes.txt"}
+    code={kind === "File"
+      ? `<Attachment kind="file" name="${name}" size={17}${draft ? "" : " href={url}"} />`
+      : kind === "Image"
+        ? `<Attachment kind="image" src={url} label="App icon" layout="tile" gallery={photos}${draft ? " draft" : ""} />`
+        : `<Attachment kind="video" src={video} label="Local video"${draft ? " draft" : ""} />`}
+    properties={kind === "File"
+      ? { name: "Show the original filename.", size: "Size in bytes.", href: "Offer download only for stored files." }
+      : { src: "URL of the local or stored media.", draft: "Use compact media in the attachment tray.", onLoad: "Remeasure the transcript when media loads.",
+          ...(kind === "Image" && { gallery: "Move through photos from the same message." }) }}>
+    {kind === "File" ? <Attachment kind="file" name={name}
       size={17} href={draft ? undefined : "data:text/plain,Review%20navigation"} />
       : kind === "Image" ? <div className="grid max-w-xs grid-cols-2 gap-2">
         {photos.map(photo => <Attachment key={photo.label} kind="image" {...photo} layout="tile" gallery={photos} draft={draft} />)}

@@ -4,8 +4,6 @@ import * as React from "react"
 import {
   MessageScroller as MessageScrollerPrimitive,
   useMessageScroller,
-  useMessageScrollerScrollable,
-  useMessageScrollerVisibility,
 } from "@shadcn/react/message-scroller"
 import { motion } from "@/design-system/tokens/foundations"
 import { cn } from "@/lib/utils"
@@ -64,24 +62,6 @@ function MessageScrollerContent({
   )
 }
 
-function MessageScrollerItem({
-  className,
-  scrollAnchor = false,
-  ...props
-}: React.ComponentProps<typeof MessageScrollerPrimitive.Item>) {
-  return (
-    <MessageScrollerPrimitive.Item
-      data-slot="message-scroller-item"
-      scrollAnchor={scrollAnchor}
-      className={cn(
-        "min-w-0 shrink-0 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
 function MessageScrollerButton({
   direction = "end",
   className,
@@ -117,9 +97,6 @@ export {
   MessageScroller,
   MessageScrollerViewport,
   MessageScrollerContent,
-  MessageScrollerItem,
   MessageScrollerButton,
   useMessageScroller,
-  useMessageScrollerScrollable,
-  useMessageScrollerVisibility,
 }

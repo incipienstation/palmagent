@@ -381,7 +381,7 @@ export function QueueExample() {
       change={value => { setDelivery(value); edit?.cancelEdit(); setResult(""); }} />
       <Flag label="Paused" value={paused} change={pause} /></>}
     code={'<MessageQueue queue={queue} disabled={busy} resumeDisabled={blocked}\n  onResume={resume} onEdit={edit} onDelete={remove} onSend={send} />'}
-    properties={{ queue: "Only waiting messages belong in the queue.", onEdit: "Edit a copy until saved.", onResume: "Resume a paused queue.", recovery: "Pass retry and status checks to MessageDelivery when safe." }}>
+    properties={{ queue: "Only waiting messages belong in the queue.", onEdit: "Edit a copy until saved.", onResume: "Resume a paused queue.", resumeDisabled: "Keep Resume unavailable while the queue cannot accept changes." }}>
     {delivery === "Queued" ? messages.length ? queue
       : <Button variant="outline" onClick={() => { reset(); setResult(""); }}>Reset queue</Button>
       : <div>
