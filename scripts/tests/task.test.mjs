@@ -91,7 +91,11 @@ test('queue confirms the PR after success and resumes only the matching run with
       if (request.ref !== 'develop' || request.inputs.head !== process.env.HEAD_SHA) process.exit(1);
       reply({workflow_run_id: 99, html_url: 'https://example.com/runs/99'});
     } else if (args[1].endsWith('/runs/99')) {
-      reply({id: 99, head_branch: 'develop', event: 'workflow_dispatch', path: '.github/workflows/merge-develop.yml',
+      const first = process.env.TMPDIR + '/initial-read';
+      if (!fs.existsSync(first)) {
+        fs.writeFileSync(first, '');
+        reply({id: 99, status: 'queued', display_title: 'Merge into develop'});
+      } else reply({id: 99, head_branch: 'develop', event: 'workflow_dispatch', path: '.github/workflows/merge-develop.yml',
         display_title: 'Merge PR 7 at ' + process.env.HEAD_SHA, status: 'completed',
         conclusion: process.env.RESULT, html_url: 'https://example.com/runs/99'});
     } else if (args[1].endsWith('/pulls/7')) {

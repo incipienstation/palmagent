@@ -28,17 +28,31 @@ try {
     console.log(`Queued #${pr} ${result.html_url}`);
   }
   hint = `Resume with --resume ${id}.`;
+  // Dispatch can return before GitHub populates the run title. Retry only the initial
+  // read of that ID. Never repeat the POST or accept a result without matching identity.
+  const delays = resume ? [] : [250, 1000, 3000, 5000];
   for (;;) {
-    const run = api(`actions/runs/${id}`);
+    let run;
+    try { run = api(`actions/runs/${id}`); }
+    catch (error) {
+      if (!delays.length || !String(error.stderr).includes('HTTP 404')) throw error;
+      await wait(delays.shift());
+      continue;
+    }
     if (String(run.id) !== String(id) || run.event !== 'workflow_dispatch' || run.head_branch !== 'develop'
         || run.path !== '.github/workflows/merge-develop.yml' || run.display_title !== `Merge PR ${pr} at ${head}`) {
+      if (delays.length && String(run.id) === String(id) && run.status !== 'completed') {
+        await wait(delays.shift());
+        continue;
+      }
       hint = '';
       throw new Error(`Run ${id} does not match the requested queue, PR and head.`);
     }
+    delays.length = 0;
     if (run.status === 'completed') {
       if (run.conclusion !== 'success') {
         hint = '';
-        throw new Error(`Queue ${run.conclusion ?? 'inconclusive'} for #${pr} at ${run.html_url}`);
+        throw new Error(`Queue ${run.conclusion ?? 'inconclusive'} for #${pr}${resume ? ` at ${run.html_url}` : ''}`);
       }
       break;
     }
