@@ -28,15 +28,13 @@ export async function sessionStream(c: Context, { goGateway, hub, service, confi
   };
   const snapshot = (tasks: TaskState[], historyThrough?: number) => `data: ${JSON.stringify({ type: "tasks", tasks, historyThrough, version: build?.version })}\n\n`;
 
-  const observer = goGateway && c.req.header("X-Palmagent-Observe");
-  const initialTasks = taskId ? [service.getTask(taskId)] : observer === "inbox" ? [] : service.listTasks();
+  const initialTasks = taskId ? [service.getTask(taskId)] : service.listTasks();
   const gatewayHistory = owned && !initialTasks[0].origin;
-  const nativeSnapshot = gatewayHistory && observer === "detail" || !taskId && snapshotsOnly && query.taskChanges && observer === "inbox";
-  const boundary = nativeSnapshot ? 0 : service.eventCursor(taskId);
+  const boundary = service.eventCursor(taskId);
   const response = streamSSE(c, async (stream) => {
     const legacyTasks = !taskId && !query.taskChanges ? new Map(initialTasks.map(task => [task.taskId, task])) : undefined;
     let lastTaskSnapshot = taskId ? snapshot(initialTasks) : undefined;
-    const firstSnapshot = nativeSnapshot ? "" : snapshot(initialTasks, taskId ? boundary : undefined);
+    const firstSnapshot = snapshot(initialTasks, taskId ? boundary : undefined);
     let pendingBytes = 0;
     const queue: { value: string; finish?: (outcome: "success" | "error") => void }[] = [];
     let wake: (() => void) | undefined;
@@ -122,9 +120,7 @@ export async function sessionStream(c: Context, { goGateway, hub, service, confi
     if (shutdown?.aborted || c.req.raw.signal.aborted) stream.abort();
     try {
       if (closed) return;
-      // The gateway reads the initial snapshot after these observers are
-      // attached. A comment flushes the response headers even on a quiet inbox.
-      await stream.write(nativeSnapshot ? ": observing\n\n" : ": connected\n\n" + firstSnapshot);
+      await stream.write(": connected\n\n" + firstSnapshot);
       while (!closed) {
         if (!queue.length) { await new Promise<void>((resolve) => { wake = resolve; }); wake = undefined; }
         while (!closed && queue.length) {
@@ -144,7 +140,6 @@ export async function sessionStream(c: Context, { goGateway, hub, service, confi
   });
   response.headers.set("cache-control", "no-cache, no-transform");
   response.headers.set("x-accel-buffering", "no");
-  if (nativeSnapshot) response.headers.set("X-Palmagent-Snapshot", taskId ? "detail" : "inbox");
-  else if (gatewayHistory && taskId) response.headers.set("X-Palmagent-History", boundary + "/" + encodeURIComponent(taskId));
+  if (gatewayHistory && taskId) response.headers.set("X-Palmagent-History", boundary + "/" + encodeURIComponent(taskId));
   return response;
 }

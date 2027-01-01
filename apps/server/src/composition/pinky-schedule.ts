@@ -1,20 +1,33 @@
+import { applicationRequest } from "../platform/ipc/application-runtime.js";
 import type { ResourceScope } from "../kernel/resource-scope.js";
 import type { Hub } from "../platform/events/hub.js";
 import type { TaskService } from "../modules/tasks/application/use-cases/task-service.js";
 import type { createPinkyConversations } from "./pinky.js";
 
 // Use one deadline per source. A delayed review must never hold up reminders.
-export function schedulePinky(source: TaskService, hub: Hub, pinky: ReturnType<typeof createPinkyConversations>, resources: ResourceScope) {
+export function schedulePinky(source: TaskService, hub: Hub, pinky: ReturnType<typeof createPinkyConversations>, resources: ResourceScope, projectApi?: { taskApiDir: string }) {
   const { memory, service, workers } = pinky;
   let closed = false;
   const timeout = (at: number, callback: () => void) =>
     setTimeout(callback, Math.max(0, Math.min(2_147_483_647, at - Date.now()))).unref();
 
   for (const room of [source, service]) {
+    const api = room === source ? projectApi : pinky.api;
+    const delivery = new AbortController();
     let timer: NodeJS.Timeout | undefined;
+    async function waitForDeadline(owner: { taskApiDir: string }) {
+      try {
+        const result = await applicationRequest(owner, "/v1/reminders/due", "GET", undefined, {
+          signal: delivery.signal, timeoutMs: 0,
+        });
+        if (result.status !== 200) throw new Error("Reminder deadline unavailable");
+        deliver();
+      } catch { if (!closed) retry(); }
+    }
     function schedule() {
       clearTimeout(timer);
       if (closed) return;
+      if (api) { void waitForDeadline(api); return; }
       try {
         const at = room.nextPinkyReminder();
         if (at !== null) timer = timeout(at, deliver);
@@ -29,8 +42,8 @@ export function schedulePinky(source: TaskService, hub: Hub, pinky: ReturnType<t
       try { room.deliverPinkyReminders(Date.now()); schedule(); }
       catch { retry(); }
     }
-    room.remindersChanged = schedule;
-    resources.onStop(() => { room.remindersChanged = undefined; clearTimeout(timer); });
+    if (!api) room.remindersChanged = schedule;
+    resources.onStop(() => { room.remindersChanged = undefined; delivery.abort(); clearTimeout(timer); });
     schedule();
   }
 

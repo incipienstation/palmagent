@@ -68,8 +68,11 @@ An existing standalone CLI still uses the session dispatch handoff. Starting a C
 
 ## Installation and scope
 
-The public npm package remains **palmagent**. Its package dependencies supply
-node-pty and the terminal emulators. The Linux package installer provisions
+The Linux daemon starts the Rust terminal host for releases advertising
+`terminalHost: 1`. It owns the PTY, screen, scrollback and writer epoch.
+The host stays with the release that launched it until the shell exits.
+The package retains node-pty and the Node screen serializer for older
+supervisors and systemd launchers. The Linux package installer provisions
 the host services and private IPC. Normal Node/npm and host setup prerequisites
 still apply, including native-module build tools on targets without prebuilt binaries.
 

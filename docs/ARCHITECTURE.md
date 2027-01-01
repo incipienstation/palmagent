@@ -135,9 +135,9 @@ process-lifetime lock before opening the database, owns local control, and launc
 The Go owner binds the public HTTP listener and update handoff socket.
 [Selected reads](decisions/0027-go-snapshot-reads.md) authorize and read the same
 snapshot. Other feature requests and WebSocket upgrades go over `routes.sock`.
-The private `api.sock` listener remains separate. After the feature adapter
-registers live metadata observers, Go reads the canonical inbox or selected
-Task snapshot. It subscribes to committed history and rereads the head before
+The private `api.sock` listener remains separate. A [single private connection](decisions/0031-share-task-metadata.md)
+carries Task metadata changes and account observer demand. Go registers
+each browser before reading the canonical inbox or selected Task snapshot. It subscribes to committed history and rereads the head before
 sending the first frame. Static requests reach
 the private view socket. A view restart cannot instantiate another TaskService
 or stop admission. The child exits when its IPC lease ends.

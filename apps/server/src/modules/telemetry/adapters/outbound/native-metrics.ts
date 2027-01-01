@@ -30,6 +30,8 @@ const Status = z.object({
   version: z.string().regex(/^\d{1,3}\.\d{1,3}\.\d{1,3}(?:-alpha\.\d{1,6})?$/),
   instance: z.string().min(1).max(128), telemetry: Snapshot,
 });
+const TerminalBatch = Status.omit({ instance: true }).strict();
+const TerminalBatches = z.object({ terminals: z.array(z.unknown()).max(16) });
 type SnapshotValue = z.infer<typeof Snapshot>;
 const key = (point: TelemetryPoint) => JSON.stringify([point.name, point.attributes.concurrency, point.attributes.operation, point.attributes.outcome]);
 
@@ -85,6 +87,25 @@ export class NativeMetricCollector {
       const status = await this.read();
       producer.refresh();
       if (this.closed || !producer.active || readTelemetryChoice(preferencePath)?.revision !== choice.revision) { this.reader.reset(); return; }
+      if (this.service === "palmagent.application") {
+        // Host batches are drained once by the private exporter. Retained
+        // hosts may have a different build identity than the application.
+        const batches = TerminalBatches.safeParse(status);
+        if (batches.success) for (const item of batches.data.terminals) {
+          const parsed = TerminalBatch.safeParse(item);
+          if (!parsed.success) continue;
+          const { version, telemetry: sample } = parsed.data;
+          const age = Date.now() - sample.sampledAt;
+          if (sample.revision !== choice.revision || age < -2_000 || age > 30_000 ||
+            sample.startedAt > sample.sampledAt || sample.sampledAt - sample.startedAt > 600_000 ||
+            sample.points.some(p => p.attributes.concurrency !== "1" ||
+              !["palmagent.process.cpu.utilization", "palmagent.process.memory.usage", "palmagent.operation.duration"].includes(p.name) ||
+              (p.attributes.operation && p.attributes.operation !== "terminal.start"))) continue;
+          producer.enqueue({ service: "palmagent.terminal", version, implementation: "rust",
+            os: "linux", arch: process.arch === "arm64" ? "arm64" : "amd64", source: "production" },
+            sample.points, sample.startedAt, sample.sampledAt);
+        }
+      }
       const batch = this.reader.read(status, choice.revision);
       if (batch) producer.enqueue({ service: this.service, version: batch.version, implementation: "rust",
         os: "linux", arch: process.arch === "arm64" ? "arm64" : "amd64", source: "production" }, batch.points, batch.start, batch.end);

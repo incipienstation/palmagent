@@ -135,9 +135,7 @@ pub fn run_owner(
                     Action::Status => Ok(
                         json!({"protocol":1,"agentRoutines":1,"taskUsage":1,"taskActivityDetails":1,"taskTranscript":1,"taskTranscriptSteps":1,"taskReadHttp":1,"routineWriteHttp":1,"version":env!("PALMAGENT_PRODUCT_VERSION"),"sourceCommit":env!("PALMAGENT_SOURCE_COMMIT"),"instance":instance,"revision":service.revision,"activeScripts":service.active(),"stopping":service.stopping}),
                     ),
-                    Action::Telemetry => Ok(
-                        json!({"version":env!("PALMAGENT_PRODUCT_VERSION"),"instance":instance,"telemetry":measurements.snapshot()}),
-                    ),
+                    Action::Telemetry => Ok(measurements.export(&instance)),
                     action => {
                         let settle = matches!(action, Action::SettleDispatch { .. });
                         service.command(action.command(),&mut jobs).map(|mut value| {

@@ -45,6 +45,8 @@ func (o *Owner) Listen(file, directory string) (func(), error) {
 		prepared: prepareReads(reader), usage: usageCache{gate: make(chan struct{}, 1)}}
 	gateway.readTasks(mux)
 	mux.HandleFunc("/v1/gateway", gateway.control)
+	mux.HandleFunc("GET /v1/reminders/due", gateway.waitForReminder)
+	mux.HandleFunc("/v1/metadata", gateway.meta.serve)
 	ctx, stop := context.WithCancel(context.Background())
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192, BaseContext: func(net.Listener) context.Context { return ctx }}
 	go func() {
