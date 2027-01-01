@@ -1,6 +1,6 @@
 {
   "name": "palmagent",
-  "version": "0.2.0-alpha.247",
+  "version": "0.2.0-alpha.248",
   "private": true,
   "description": "Self-hosted agent dispatcher and operator tooling.",
   "packageManager": "pnpm@11.5.2",
