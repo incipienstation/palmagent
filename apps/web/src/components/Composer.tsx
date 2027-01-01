@@ -99,7 +99,7 @@ export function Composer({
     primary = <ComposerAction intent="stop" aria-label={stopLabel} title={stopping ? (ko ? "중지 중…" : "Stopping…") : stopLabel}
       disabled={stopping} onClick={onStop} />;
   } else if (delivery) {
-    primary = <SendControl {...delivery} onSend={onSend} disabled={!!busy || voice.active} sendDisabled={cannotSend} />;
+    primary = <SendControl textarea={textarea} {...delivery} onSend={onSend} disabled={!!busy || voice.active} sendDisabled={cannotSend} />;
   } else {
     primary = <ComposerAction aria-label={action} title={action} onClick={onSend} disabled={cannotSend} busy={busy} />;
   }

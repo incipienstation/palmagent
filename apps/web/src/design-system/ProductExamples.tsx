@@ -202,7 +202,7 @@ export function PreviewComposer({ mode, usage, draft, change, file, setFile, sen
         {cancelEdit ? <ComposerAction intent="save" aria-label="Save queued message" disabled={disabled} onClick={submit} /> :
         showStop ? <ComposerAction intent="stop" aria-label={mode === "Side chat" ? "Stop side response" : "Stop"} onClick={stop} /> :
         changeDelivery && mode === "Task" ?
-          <SendControl mode={action === "Queue" ? "queue" : "send"} disabled={!!locked} sendDisabled={!!disabled}
+          <SendControl textarea={textarea} mode={action === "Queue" ? "queue" : "send"} disabled={!!locked} sendDisabled={!!disabled}
             onMode={value => changeDelivery(value === "queue" ? "Queue" : "Send")} onSend={submit} /> :
           <ComposerAction aria-label={mode === "Side chat" ? "Send side question" : action}
             busy={busy} disabled={disabled} onClick={submit} />}
