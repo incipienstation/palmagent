@@ -76,6 +76,7 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
 
   assistant(request: object): unknown { return this.command({ kind: "assistant", request }); }
 
+  requestPush(request: object): unknown { return this.command({ ...request, kind: "push" }); }
   requestAuth(body: object): unknown { return this.command({ ...body, kind: "auth" }); }
 
   private command(body: object): unknown {

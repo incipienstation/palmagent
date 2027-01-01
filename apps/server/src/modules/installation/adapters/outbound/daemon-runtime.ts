@@ -15,6 +15,9 @@ import { userConfigPath } from "./user-config.js";
 export function daemonBinary(release: string, platform = process.platform, arch = process.arch, requireApplication = false): string {
   const name = `${platform}-${arch}`;
   const manifest = JSON.parse(readFileSync(join(release, "daemon", "manifest.json"), "utf8"));
+  if (manifest.terminalHost !== undefined && (manifest.terminalHost !== 1 || manifest.applicationRuntime !== 1)) {
+    throw new Error("This package has no compatible native terminal host");
+  }
   if (manifest.routineHost !== undefined && (manifest.routineHost !== 1 || manifest.applicationRuntime !== 1)) {
     throw new Error("This package has no compatible native routine host");
   }

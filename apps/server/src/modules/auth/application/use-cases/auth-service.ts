@@ -27,7 +27,9 @@ export class AuthService implements AuthUseCases {
   get enabled(): boolean { return this.settings.authEnabled; }
   get origin(): string { return this.settings.authOrigin; }
   status(credentials: AuthCredentials): AuthStatus {
-    return { authenticated: this.verifySession(credentials.sessionToken, credentials.deviceLabel), required: this.enabled, credentialCount: this.db.countCredentials(), githubEnabled: this.enabled && Boolean(this.github?.available) };
+    const session = this.db.sessionStatus?.(credentials.sessionToken, this.settings.sessionTtlMs, credentials.deviceLabel)
+      ?? { authenticated: this.verifySession(credentials.sessionToken, credentials.deviceLabel), credentialCount: this.db.countCredentials() };
+    return { ...session, required: this.enabled, githubEnabled: this.enabled && Boolean(this.github?.available) };
   }
 
   beginGitHub(setupKey: string | undefined, returnHash: string) {
@@ -105,7 +107,17 @@ export class AuthService implements AuthUseCases {
     const now = Date.now();
     return this.db.listSessions(now, now - this.settings.sessionTtlMs);
   }
+  private nativeDevices(credentials: AuthCredentials, action?: DeviceAction) {
+    const result = credentials.sessionToken && this.db.devices?.(credentials.sessionToken, this.settings.sessionTtlMs, action);
+    if (!result) throw new ApplicationError("unauthorized", "Sign in again to continue");
+    if (result.revoked.length) {
+      const removed = new Set(result.revoked);
+      for (const [id, entry] of this.challenges) if (entry.sessionToken && removed.has(entry.sessionToken)) this.challenges.delete(id);
+    }
+    return result.devices;
+  }
   listDevices(credentials: AuthCredentials): SignedInDevice[] {
+    if (this.db.devices) return this.nativeDevices(credentials);
     const token = this.requireSession(credentials);
     return this.activeSessions().map(({ id, label, token: owner, createdAt, lastActiveAt }) => ({
       id, label: label ?? "Unknown device", current: token === owner, createdAt, lastActiveAt,
@@ -114,6 +126,7 @@ export class AuthService implements AuthUseCases {
   revokeDevices(credentials: AuthCredentials, authorization: string, action: DeviceAction): SignedInDevice[] {
     return this.db.transaction(() => {
       this.takeAuthorization(credentials, authorization, action);
+      if (this.db.devices) return this.nativeDevices(credentials, action);
       for (const session of this.activeSessions()) {
         if (session.token === credentials.sessionToken) continue;
         if (action === "revoke-others" || action === `revoke-device:${session.id}`) {

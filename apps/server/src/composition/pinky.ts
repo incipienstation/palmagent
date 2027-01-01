@@ -59,5 +59,5 @@ export function createPinkyConversations(directory: string, source: TaskService,
   const state = owner && nativePinky(request => owner.assistant(request));
   workers = createPinkyWorkers(directory, service, backend, resources, select, source, state);
   const memory = createPinkyMemory(directory, service, source, resources, workers.activity, state);
-  return { service, hub, workers, memory };
+  return { service, hub, workers, memory, api };
 }

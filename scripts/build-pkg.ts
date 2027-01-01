@@ -8,7 +8,7 @@
 // prebuilt PWA), and a generated package.json.
 //
 // Native / self-contained deps (better-sqlite3, @simplewebauthn/server,
-// web-push) are kept EXTERNAL and listed as real dependencies so npm
+// node-pty) are kept EXTERNAL and listed as real dependencies so npm
 // fetches/rebuilds them on the consuming host. We never bundle the .node.
 //
 // The generated package is private by default. Candidate automation may set
@@ -54,7 +54,7 @@ const tsResolve: Plugin = {
 
 // External: native (better-sqlite3) + libs with their own runtime deps we'd
 // rather npm install than inline. These become `dependencies` of the package.
-const EXTERNAL = ["better-sqlite3", "@simplewebauthn/server", "web-push", "node-pty", "ws"];
+const EXTERNAL = ["better-sqlite3", "@simplewebauthn/server", "node-pty", "ws"];
 
 const common = {
   bundle: true,
@@ -142,7 +142,7 @@ async function main(): Promise<void> {
     banner: { js: "#!/usr/bin/env node" },
   });
 
-  for (const entry of ["cli", "pinky-agent", "view", "update-gateway", "execution-launcher", "terminal-launcher", "routine-host"]) {
+  for (const entry of ["cli", "view", "update-gateway", "execution-launcher", "terminal-launcher", "routine-host"]) {
     await build({ ...common, entryPoints: [join(SERVER, `src/bootstrap/${entry}.ts`)], outfile: join(OUT, `${entry}.js`) });
   }
   // Package the ACP bridge with the supported Node runtime. It launches the
@@ -222,7 +222,6 @@ async function main(): Promise<void> {
       "cli.js",
       "cli-launcher.js",
       "server.js",
-      "pinky-agent.js",
       "view.js",
       "update-gateway.js",
       "runner-daemon.js",
@@ -250,7 +249,6 @@ async function main(): Promise<void> {
       "node-pty": pick("node-pty"),
       "better-sqlite3": pick("better-sqlite3"),
       "@simplewebauthn/server": pick("@simplewebauthn/server"),
-      "web-push": pick("web-push"),
     },
     // Refuse every accidental local or CI publication until the publish workflow
     // and npm trusted publisher are separately approved.
