@@ -1,8 +1,8 @@
-import { Pending } from "@/components/ui/spinner";
+import { Pending } from "@/shared/ui/spinner";
 import { Pause, Play, Wrench, Shield, Crosshair, Clock3, ArrowRight } from "lucide-react";
-import { Button, IconButton } from "../../components/ui/button";
-import { ScrollArea } from "../../components/ui/scroll-area";
-import { Alert } from "../../components/ui/alert";
+import { Button, IconButton } from "@/shared/ui/button";
+import { ScrollArea } from "@/shared/ui/scroll-area";
+import { Alert } from "@/shared/ui/alert";
 import { BOSS_TIME, ELITE_TIMES, EVOLUTIONS, EVOLUTION_KEYS, UPGRADE_KEYS, UPGRADES, WEAPON_SLOTS, isWeapon, weaponCount, upgradeGain, evolutionHint, type Upgrade, type EvolvingWeapon, SECTORS, ROBOTS, RELAY_SECONDS } from "./engine";
 import { EquipmentArt, RobotArt } from "./art";
 import { MovementJoystick } from "./MovementJoystick";

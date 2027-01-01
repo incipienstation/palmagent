@@ -1,8 +1,8 @@
 import { createContext, useContext, useLayoutEffect, type ReactNode } from "react";
 import { guides, pages, type StoryId } from "./catalog";
-import { Switch } from "../components/ui/switch";
-import { cn } from "../lib/utils";
-import { spacing, typeStyle } from "./tokens/foundations";
+import { Switch } from "@/shared/ui/switch";
+import { cn } from "@/shared/lib/utils";
+import { spacing, typeStyle } from "@/shared/ui/tokens/foundations";
 
 export const PreviewContext = createContext<{
   id: string;

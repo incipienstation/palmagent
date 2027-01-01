@@ -4,7 +4,7 @@ import type { UpdateAction, UpdateSettingsChange, UpdateSettingsStatus } from "@
 import { api } from "../api";
 import { createOptimisticPreference } from "../optimistic-preference";
 import { onCacheSessionReset } from "../query-lifecycle";
-import { toast } from "../components/ui/toaster";
+import { toast } from "@/shared/ui/toaster";
 
 type Action = UpdateAction["action"] | "load" | null;
 type Preference = { autoUpdate: boolean; channel: "stable" | "preview" };

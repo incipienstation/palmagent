@@ -1,4 +1,4 @@
-import { Pending } from "@/components/ui/spinner";
+import { Pending } from "@/shared/ui/spinner";
 import { useUpdateBlocker } from "../update-state";
 import { useEffect, useRef, useState } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
@@ -6,7 +6,7 @@ import { Fingerprint } from "lucide-react";
 
 import { BRANDING, type AuthMe } from "@palmagent/shared";
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { useAuthOperations } from "../hooks/remote-operations";
 import { AuthScreen, authErrorMessage } from "./AuthScreen";
 

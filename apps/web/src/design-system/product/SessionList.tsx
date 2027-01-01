@@ -1,14 +1,14 @@
 import { type ComponentType, type ReactNode, type RefObject, useMemo } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { TaskTitleGroup } from "@/components/TaskTitle";
-import { NavigationList, NavigationSection } from "@/design-system/patterns/Navigation";
-import { SearchField } from "@/components/ui/search-field";
-import { Button } from "@/components/ui/button";
+import { NavigationList, NavigationSection } from "@/shared/ui/patterns/Navigation";
+import { SearchField } from "@/shared/ui/search-field";
+import { Button } from "@/shared/ui/button";
 import { spaceLabel, taskMatcher } from "@/space-context";
 import { compareTasks } from "@/lib/task-order";
-import { Status, type Retry } from "../patterns/Feedback";
-import { searchCollection, SearchResults } from "../patterns/SearchResults";
-import { DetailList } from "../patterns/DetailList";
+import { Status, type Retry } from "@/shared/ui/patterns/Feedback";
+import { searchCollection, SearchResults } from "@/shared/ui/patterns/SearchResults";
+import { DetailList } from "@/shared/ui/patterns/DetailList";
 import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
 import { SessionEntry } from "./SessionEntry";
 

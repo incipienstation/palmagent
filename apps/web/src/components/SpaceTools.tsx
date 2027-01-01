@@ -1,19 +1,19 @@
 import { useRef, useState } from "react";
-import { CopyableValue, DetailSection } from "@/design-system/patterns/Detail";
-import { Text } from "@/design-system/primitives/layout";
+import { CopyableValue, DetailSection } from "@/shared/ui/patterns/Detail";
+import { Text } from "@/shared/ui/primitives/layout";
 import type { Repo } from "@palmagent/shared";
 import { MoreHorizontal, Settings, Terminal, Trash2 } from "lucide-react";
 import { navigate } from "../router";
 import { navigationHash } from "../navigation";
 import { removeRepo, useRepoMutations } from "../repo-mutations";
-import { Separator } from "./ui/separator";
+import { Separator } from "@/shared/ui/separator";
 import { SettingsAction, SettingsCard } from "./SettingsLayout";
 import { SpaceSettingsEditor } from "./SpaceSettings";
 import { RemoveSpaceDialog } from "./RemoveSpaceDialog";
-import { Pending } from "./ui/spinner";
+import { Pending } from "@/shared/ui/spinner";
 import { spacePath } from "../space-context";
-import { IconButton } from "./ui/button";
-import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "./ui/drawer";
+import { IconButton } from "@/shared/ui/button";
+import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/shared/ui/drawer";
 
 export function SpaceDetails({ repo }: { repo: Repo }) {
   const [open, setOpen] = useState(false);

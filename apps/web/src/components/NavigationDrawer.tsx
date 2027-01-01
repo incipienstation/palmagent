@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Drawer } from "@base-ui/react/drawer";
-import { BackLayerScope, useBackDismiss } from "../hooks/useBackLayer";
-import { NavigationGestureProvider, useNavigationGesturesBlocked } from "../NavigationGestureProvider";
+import { BackLayerScope, useBackDismiss } from "@/shared/ui/interaction/useBackLayer";
+import { NavigationGestureProvider, useNavigationGesturesBlocked } from "@/shared/ui/interaction/NavigationGestureProvider";
 
 // The edge surface owns opening gestures; modal surfaces suspend it through the
 // input policy without depending on this drawer implementation.

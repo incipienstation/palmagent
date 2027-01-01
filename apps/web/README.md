@@ -8,8 +8,8 @@ follow each provider's quota structure.
 ## UI stack (shadcn Rhea)
 
 Tailwind CSS v4 (`@tailwindcss/vite`, [PDS colors](#palmagent-design-system-colors) in `src/design-system/`) with
-**vendored shadcn/ui components** in `src/components/ui/` (Radix primitives +
-`cva`/`tailwind-merge`, `cn()` in `src/lib/utils.ts`, `@/*` path alias,
+**vendored shadcn/ui components** in `src/shared/ui/` (Radix primitives +
+`cva`/`tailwind-merge`, `cn()` in `src/shared/lib/utils.ts`, `@/*` path alias,
 `components.json` for the shadcn CLI). The repository picker uses a responsive
 `vaul` drawer that centers on desktop. Transient feedback uses Sonner. Most icons come from
 `lucide-react`. Pinky's GitHub activity indicator uses `@primer/octicons-react`.
@@ -357,6 +357,25 @@ Questions, approval requests, final answers and reply images stay visible.
 | Update checkpoints | Existing per-tab IndexedDB handoff, consumed after reload |
 | Reading position | Existing bounded page-local navigation state |
 
+## Web page ownership
+
+The web app is adopting Feature-Sliced Design one page at a time. Start with the
+[Conversation entry](src/pages/conversation/index.ts) for new chats, Task detail,
+side chat and Pinky. The [app](src/app/App.tsx) imports that entry. Inside the page
+use direct imports between files.
+
+- Keep requests, drafts, history and session transitions in the [model](src/pages/conversation/model).
+  Put rendering, focus and scrolling in the [UI](src/pages/conversation/ui).
+- Keep a control in [shared UI](src/shared/ui) when it works with plain props and
+  browser events. Use [product components](src/design-system/product) for behavior
+  specific to Palmagent. Keep a single page's behavior on that page.
+- Start cross-tab synchronization in [main](src/main.tsx). Supply preferences to
+  controls from the app. Storybook examples provide their own values and callbacks.
+
+Run `node scripts/check-architecture.mjs` from the repository root to check import
+boundaries and cycles. [ADR 0031](../../docs/decisions/0031-web-page-ownership.md)
+explains the scope of the migration.
+
 ## Palmagent Design System colors
 
 Use the Tailwind roles in [index.css](src/index.css) for product UI. For example,
@@ -364,15 +383,15 @@ use `text-warning` for a warning and `text-status-approval` for a task awaiting 
 The two currently share a swatch and can change independently. Keep a label or distinct
 icon alongside a status color. Use [statusTone](src/lib/status.ts) for task indicators.
 
-- [palette.ts](src/design-system/tokens/palette.ts) defines eight color families
+- [palette.ts](src/shared/ui/tokens/palette.ts) defines eight color families
   with 11 steps per theme. The suffixes run from 50 (subtle) to 950 (strong).
   Lightness decreases in light mode and increases in dark mode. All families
-  share one OKLCH lightness target per step within each theme. The [Tailwind plugin](src/design-system/tokens/palette-plugin.ts)
+  share one OKLCH lightness target per step within each theme. The [Tailwind plugin](src/shared/ui/tokens/palette-plugin.ts)
   emits opaque sRGB swatches at build time. Out-of-gamut colors lose chroma
   while retaining the chosen lightness and hue before rounding to 8-bit sRGB.
   The build checks that the resulting lightness is within 0.5 percentage
   points of the target and that each family stays in order.
-- [semantic.css](src/design-system/tokens/semantic.css) maps roles to swatches in
+- [semantic.css](src/shared/ui/tokens/semantic.css) maps roles to swatches in
   each theme and exposes the existing component aliases. Define the foreground
   and fill together for each state, including hover and press.
 - [contrast.ts](src/design-system/contrast.ts) lists the pairs used by both
@@ -418,12 +437,16 @@ pnpm --filter @palmagent/web exec storybook dev --host localhost --port 6006 --n
 
 Build a static copy with `pnpm --filter @palmagent/web exec storybook build`.
 
-## PDS 0.22 catalog
+## PDS 0.24 catalog
 
 [Overview](https://pds.palmagent.dev/?path=/story/pds-foundations--overview)
 opens first. Search by the example title or the name you import. For example,
 `ComposerField` opens Composer and `EditSheet` finds both editing and discard flows.
 Use the links below an example to compare related choices.
+
+In [Conversation with side chat](https://pds.palmagent.dev/?path=/story/pds-screens--conversation&args=side:!true),
+scroll up in a long reply and use the down arrow to return to the latest message.
+Try wrapping a draft in each editor before changing the available width.
 
 **Copy code** copies the current Usage example. If clipboard access is blocked,
 select the text in the code block. JSX fragments assume the named components are
@@ -496,7 +519,7 @@ Change a preference, edit a session name and cancel a draft.
 
 | Owner | Responsibilities | Example |
 | --- | --- | --- |
-| PDS Core | Tokens, primitives, [controls](src/components/ui), [patterns](src/design-system/patterns) and shared interaction hooks | A search field handles focus, clearing and composition. A floating dock adds elevation and reserves space. |
+| PDS Core | Tokens, primitives, [controls](src/shared/ui), [patterns](src/shared/ui/patterns) and shared interaction hooks | A search field handles focus, clearing and composition. A floating dock adds elevation and reserves space. |
 | Product UI | [Product components](src/design-system/product), [screens](src/design-system/screens) and feature views | Settings chooses searchable terms and group order. The host supplies navigation, theme and session reset. |
 | Feature logic | Data, permissions, persistence and recovery | The accounts screen checks write access and commits a change. |
 
@@ -515,11 +538,11 @@ or interaction. Prefer a small local composition when an option would name a sin
 links each design decision to working examples.
 
 1. Set the type base, ratio, spacing unit, corner multiplier, timing and
-   touch minimum in [the foundation configuration](src/design-system/tokens/scales.ts).
-   The [Tailwind plugin](src/design-system/tokens/scale-plugin.ts) emits the
+   touch minimum in [the foundation configuration](src/shared/ui/tokens/scales.ts).
+   The [Tailwind plugin](src/shared/ui/tokens/scale-plugin.ts) emits the
    generated scales during both builds. Lengths use rem.
-2. Map scale steps to [layout tokens](src/design-system/tokens/layout.css).
-   The [role map](src/design-system/tokens/foundations.ts) supplies complete
+2. Map scale steps to [layout tokens](src/shared/ui/tokens/layout.css).
+   The [role map](src/shared/ui/tokens/foundations.ts) supplies complete
    utilities to primitives and components. Pass local overrides last to `cn()`.
 3. Compose product patterns from those components. Keep product data and actions
    in the calling screen. Use `BackButton` for a return action and give it a destination label.
@@ -559,7 +582,7 @@ Add a role with its use case in the corresponding Foundation story. Inspect
 the rendered sample at enlarged text sizes and in both themes.
 
 Compose [layout primitives](https://pds.palmagent.dev/?path=/story/pds-primitives--layout)
-from `src/design-system/primitives`. Try each role and inspect the example code
+from `src/shared/ui/primitives`. Try each role and inspect the example code
 in Storybook.
 
 - Give `Text` a reading role. Use `asChild` to preserve headings, times and other
@@ -582,7 +605,7 @@ in Storybook.
 
 ### Building a view
 
-Choose a [shared pattern](src/design-system/patterns) before adding page-specific layout.
+Choose a [shared pattern](src/shared/ui/patterns) before adding page-specific layout.
 
 - Use `Page` to constrain the width and `PageBody` for a scrolling detail pane.
   A transcript or refreshable list already owns its viewport. Keep editable
@@ -806,7 +829,7 @@ drafts and actions. The layout owns placement, reading width and scroll boundari
   with the first optimistic message. Place Pinky worker questions in the thread
   so the composer remains available.
 
-Use the [layout tokens](src/design-system/tokens/layout.css) for reading widths
+Use the [layout tokens](src/shared/ui/tokens/layout.css) for reading widths
 and rail sizes. Check a narrow phone with enlarged text, the desktop breakpoint
 and a desktop window with the secondary list both open and closed.
 
@@ -954,7 +977,7 @@ Views choose a role and supply layout constraints such as width.
   Put native editing props and the ref on the control. An error replaces the
   hint and is announced when it appears. Use `variant="settings"` on the field
   inside a settings card and `variant="reply"` on a growing reply textarea.
-- Use [SearchField](src/components/ui/search-field.tsx) inline in a picker or settings.
+- Use [SearchField](src/shared/ui/search-field.tsx) inline in a picker or settings.
   Its label supplies the default placeholder. `FloatingSearch` and `ComposerSurface` use
   `floatingField` for rounded controls raised above the content.
   When controls float over a list, use `useFloatingDock` on a sibling of the
@@ -982,7 +1005,7 @@ Menus, dialogs and drawers share a portal layer so a picker inside an open
 dialog can appear above it. Toasts and tooltips have higher layers.
 Try the nested picker in [Elevation](https://pds.palmagent.dev/?path=/story/pds-foundations--elevation).
 
-Shared controls live in `src/components/ui`. Product screens supply content
+Shared controls live in `src/shared/ui`. Product screens supply content
 and behavior through patterns such as `NavigationEntry` and `SettingsSwitchRow`.
 Pass the description to the row so the pattern can lay out both lines.
 Keep labels on the reading style across [Settings](https://pds.palmagent.dev/?path=/story/pds-patterns--settings)

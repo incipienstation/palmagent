@@ -1,6 +1,6 @@
 import { WifiOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Pending, Spinner } from "@/components/ui/spinner";
+import { Button } from "@/shared/ui/button";
+import { Pending, Spinner } from "@/shared/ui/spinner";
 
 export function ConnectionFeedback({ offline }: { offline: boolean }) {
   return <span role="status" className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">

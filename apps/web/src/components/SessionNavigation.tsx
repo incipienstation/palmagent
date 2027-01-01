@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { navigationEntries } from "@/design-system/patterns/Navigation";
+import { navigationEntries } from "@/shared/ui/patterns/Navigation";
 import { SessionList, type Sessions, type PinnedGroupProps } from "@/design-system/product/SessionList";
 import { navigate } from "../router";
 import { PinnedNavigation } from "./PinnedNavigation";

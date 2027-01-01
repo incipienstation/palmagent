@@ -1,9 +1,9 @@
 import { createContext, useContext, useLayoutEffect, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { ComposerInput } from "@/components/ComposerPrimitives";
-import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
-import { floatingField } from "../controls";
+import { InputGroup, InputGroupAddon } from "@/shared/ui/input-group";
+import { floatingField } from "@/shared/ui/controls";
 import { ShortConversation } from "./ConversationDock";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 
 // Keep one usage trigger mounted as the keyboard changes the available height.
 export const UsageLayout = createContext<"field" | "toolbar" | null>(null);

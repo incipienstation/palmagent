@@ -1,10 +1,10 @@
 import { PinkyHeader } from "./product/PinkyHeader";
 import { ActivityExample, AttachmentExample, DecisionExample, IndicatorExample, QuestionExample } from "./ProductDetails";
 import { RoutineRow as Row, RoutineSchedule, scheduleLabel } from "./product/RoutineRow";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { useDesktop } from "@/hooks/useDesktop";
+import { useDesktop } from "@/shared/ui/interaction/useDesktop";
 import { Folder } from "lucide-react";
 import type { Routine as RoutineModel, RoutinePreset, RoutineRun } from "@palmagent/shared";
 import { AgentTag, RepoChip, StatusBadge } from "../components/chips";
@@ -13,7 +13,7 @@ import { SettingsCard, SettingsSelectRow } from "../components/SettingsLayout";
 import { SpaceRow as WorkspaceRow } from "@/design-system/product/SpaceRow";
 import { spaceQualifier } from "../space-context";
 import { SpaceSelectOptions } from "../components/SpaceSelectOptions";
-import { Inline, Text } from "./primitives/layout";
+import { Inline, Text } from "@/shared/ui/primitives/layout";
 import { Example, Flag } from "./Example";
 
 const meta = { title: "PDS/Product", id: "pds-product", parameters: { layout: "fullscreen" } } satisfies Meta;

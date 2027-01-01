@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Archive } from "lucide-react";
-import { IconButton } from "./ui/button";
+import { IconButton } from "@/shared/ui/button";
 
 const WIDTH = 56;
 

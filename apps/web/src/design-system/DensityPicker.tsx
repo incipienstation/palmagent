@@ -1,6 +1,6 @@
-import { densities, type Density } from "./tokens/foundations";
-import { Inline, Text } from "./primitives/layout";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
+import { densities, type Density } from "@/shared/ui/tokens/foundations";
+import { Inline, Text } from "@/shared/ui/primitives/layout";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 
 export function DensityPicker({ value, onChange }: { value: Density; onChange(value: Density): void }) {
   return <Inline wrap justify="between">

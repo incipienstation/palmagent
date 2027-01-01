@@ -1,6 +1,6 @@
 import { usePinkyLanguage } from "../pinky-language";
 import type { RefObject } from "react";
-import { ConfirmDialog } from "@/design-system/patterns/ConfirmDialog";
+import { ConfirmDialog } from "@/shared/ui/patterns/ConfirmDialog";
 
 export function ArchiveTaskDialog({ triggerRef, disabled, onArchive, onClose, subject }: {
   triggerRef: RefObject<HTMLButtonElement | null>;

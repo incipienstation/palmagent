@@ -1,11 +1,11 @@
 import type { ComponentProps, ReactNode } from "react";
-import { NavigationEntry } from "@/design-system/patterns/Navigation";
+import { NavigationEntry } from "@/shared/ui/patterns/Navigation";
 import { TaskTitle } from "@/components/TaskTitle";
 import { AGENT_NAMES, taskTitle, type Repo, type TaskState } from "@palmagent/shared";
 import { Archive, Ban, Check, CircleStop, CircleAlert, Clock3, GripVertical, LoaderCircle, Pin, MessageSquare, MessageSquareDot, MessageSquareText } from "lucide-react";
 import { displayStatus, statusLabel, statusTone } from "@/lib/status";
 import { spaceLabel } from "@/space-context";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { needsResponse } from "@/lib/task-order";
 
 function sessionDescription(task: TaskState, space?: string, detail?: string[], reorderable = false) {

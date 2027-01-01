@@ -7,7 +7,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import brand from "./src/brand.json";
-import { brandStyles } from "./src/design-system/tokens/brand.ts";
+import { brandStyles } from "./src/shared/ui/tokens/brand.ts";
 
 import branding from "../../packages/shared/src/branding.json";
 const APP_NAME = branding.displayName;

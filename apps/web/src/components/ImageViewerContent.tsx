@@ -1,17 +1,18 @@
-import { Feedback } from "@/design-system/patterns/Feedback";
-import { ContentViewer, ViewerControls, ViewerHeader } from "@/design-system/patterns/ContentViewer";
-import { DownloadButton } from "@/design-system/patterns/TransferActions";
+import { Feedback } from "@/shared/ui/patterns/Feedback";
+import { ContentViewer, ViewerControls, ViewerHeader } from "@/shared/ui/patterns/ContentViewer";
+import { DownloadButton } from "@/shared/ui/patterns/TransferActions";
 import { lazy, Suspense, useState } from "react";
-import type { ImageGroup } from "./ImagePreview";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { downloadImage, isRemoteImage } from "../image-download";
-import { IconButton } from "./ui/button";
+import { IconButton } from "@/shared/ui/button";
 
 const ZoomableImage = lazy(() => import("./ZoomableImage"));
 
 type ImageViewerProps = {
   src: string; label: string; kind: "image" | "diagram"; onError?: () => void;
 };
+
+export type ImageGroup = readonly { src: string; label: string }[];
 
 export function ImageViewerContent(props: ImageViewerProps & { gallery?: ImageGroup }) {
   return <ContentViewer><ImageGallery {...props} /></ContentViewer>;

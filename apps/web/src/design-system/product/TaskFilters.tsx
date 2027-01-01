@@ -1,11 +1,11 @@
 import { useRef } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Field, FieldLabel } from "@/shared/ui/field";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { displayStatus, isTaskStatus, statusLabels, statusOrder, type DisplayStatus } from "@/lib/status";
 import { taskDirectoryFor, taskMatcher } from "@/space-context";
-import { FilterPanel } from "../patterns/FilterPanel";
-import { searchCollection, type SearchFilter } from "../patterns/SearchResults";
+import { FilterPanel } from "@/shared/ui/patterns/FilterPanel";
+import { searchCollection, type SearchFilter } from "@/shared/ui/patterns/SearchResults";
 
 export type TaskFilter = DisplayStatus | "all";
 

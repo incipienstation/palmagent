@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
-import { SearchField } from "@/components/ui/search-field";
+import { cn } from "@/shared/lib/utils";
+import { SearchField } from "@/shared/ui/search-field";
 import { SettingsCard, SettingsGroup, SettingsPanel, SettingsRow } from "@/components/SettingsLayout";
 
 const searchWidth = "mx-auto w-full max-w-(--pds-page-detail)";

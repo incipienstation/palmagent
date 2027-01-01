@@ -1,12 +1,12 @@
 import { useUpdateFeedback } from "./update-feedback-context";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner } from "@/shared/ui/spinner";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, Check } from "lucide-react";
 import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 
-import { ScrollBar } from "@/components/ui/scroll-area";
-import { cn } from "@/lib/utils";
-import { useListPosition } from "../hooks/useListPosition";
+import { ScrollBar } from "@/shared/ui/scroll-area";
+import { cn } from "@/shared/lib/utils";
+import { useListPosition } from "@/shared/ui/interaction/useListPosition";
 
 const THRESHOLD = 64; // px of pull (after damping) needed to trigger a refresh
 const MAX = 96; // max visual pull

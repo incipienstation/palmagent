@@ -1,8 +1,9 @@
-import { ImagePreview, type ImageGroup } from "@/components/ImagePreview";
+import { ImagePreview } from "@/components/ImagePreview";
+import type { ImageGroup } from "@/components/ImageViewerContent";
 import { VideoPreview } from "@/components/VideoPreview";
 import type { ReactNode } from "react";
 import { Download, FileText, X } from "lucide-react";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button, IconButton } from "@/shared/ui/button";
 
 export function formatFileSize(size: number) {
   if (size < 1024) return `${size} B`;

@@ -1,12 +1,12 @@
-import { ActionFeedback, Feedback } from "@/design-system/patterns/Feedback";
-import { Pending } from "@/components/ui/spinner";
+import { ActionFeedback, Feedback } from "@/shared/ui/patterns/Feedback";
+import { Pending } from "@/shared/ui/spinner";
 import { useId } from "react";
 import { Check } from "lucide-react";
 import type { UpdateDiscoveryFailure, UpdateReceipt, UpdateSettingsState } from "@palmagent/shared";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { SlidingToggleGroup } from "@/components/ui/toggle-group";
+import { Alert } from "@/shared/ui/alert";
+import { Button } from "@/shared/ui/button";
+import { Separator } from "@/shared/ui/separator";
+import { SlidingToggleGroup } from "@/shared/ui/toggle-group";
 import { SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsHelp, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "./SettingsLayout";
 import { useUpdateSettings } from "../hooks/useUpdateSettings";
 

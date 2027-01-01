@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { ShortConversation } from "../product/ConversationDock";
-import { Page } from "../patterns/Page";
+import { Page } from "@/shared/ui/patterns/Page";
 
 export function Workspace({ desktop, navigation, children }: {
   desktop: boolean; navigation: ReactNode; children: ReactNode;

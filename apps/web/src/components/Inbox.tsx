@@ -1,18 +1,18 @@
-import { OpenOverlayItem } from "@/design-system/patterns/ActionMenu";
+import { OpenOverlayItem } from "@/shared/ui/patterns/ActionMenu";
 import { TaskTitleGroup } from "./TaskTitle";
-import { LoadError } from "@/design-system/patterns/Feedback";
-import { SearchResults } from "@/design-system/patterns/SearchResults";
+import { LoadError } from "@/shared/ui/patterns/Feedback";
+import { SearchResults } from "@/shared/ui/patterns/SearchResults";
 import { CollectionGroup, CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { TaskRow } from "@/design-system/product/TaskRow";
-import { Pending } from "@/components/ui/spinner";
+import { Pending } from "@/shared/ui/spinner";
 import { mutateTask, useTaskMutations } from "../task-mutations";
 import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { Archive, Inbox as InboxIcon, FolderOpen, GitPullRequest, Plus } from "lucide-react";
 import { createContext, memo, useContext, useRef, useState, type Ref } from "react";
 
-import { Button, IconButton } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
+import { Button, IconButton } from "@/shared/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 import { useTaskGrouping, useTaskGroupOpen } from "../hooks/useTaskGrouping";
 import { canArchiveTask, taskSections, type TaskSection } from "@/lib/task-order";
 import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
@@ -26,13 +26,13 @@ import { SpaceDetails } from "./SpaceTools";
 import { TaskFilters, useTaskSearch, type TaskFilter } from "@/design-system/product/TaskFilters";
 import { useActionState } from "../action-state";
 import { sessionSearchScope } from "../session-search";
-import { Alert } from "./ui/alert";
+import { Alert } from "@/shared/ui/alert";
 import { EmptyState } from "./EmptyState";
 import { PrChip, PrSheet } from "./PrChip";
 import { SessionActionsMenu } from "./SessionActionsMenu";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { SwipeToArchive } from "./SwipeToArchive";
-import { DropdownMenuItem } from "./ui/dropdown-menu";
+import { DropdownMenuItem } from "@/shared/ui/dropdown-menu";
 import { newTaskPath, spaceLabel, spacePath, spaceQualifier } from "../space-context";
 
 // Resolve Space group headings from the shared repository snapshot.

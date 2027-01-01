@@ -1,7 +1,7 @@
-import { useListDetailNavigation } from "@/design-system/patterns/ListDetail";
-import { NavigationPanel } from "@/design-system/patterns/NavigationPanel";
-import { LoadError, Status, type Retry } from "@/design-system/patterns/Feedback";
-import { searchCollection, SearchResults, type SearchResult } from "@/design-system/patterns/SearchResults";
+import { useListDetailNavigation } from "@/shared/ui/patterns/ListDetail";
+import { NavigationPanel } from "@/shared/ui/patterns/NavigationPanel";
+import { LoadError, Status, type Retry } from "@/shared/ui/patterns/Feedback";
+import { searchCollection, SearchResults, type SearchResult } from "@/shared/ui/patterns/SearchResults";
 import { CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import type { Repo } from "@palmagent/shared";
@@ -10,20 +10,20 @@ import type { Inbox } from "../hooks/useInbox";
 import { useRepos } from "../hooks/useRepos";
 import { useActionState } from "../action-state";
 import { useUpdateState } from "../update-state";
-import { Divider } from "@/design-system/primitives/Divider";
-import { Stack } from "@/design-system/primitives/layout";
+import { Divider } from "@/shared/ui/primitives/Divider";
+import { Stack } from "@/shared/ui/primitives/layout";
 import { SpaceRow } from "@/design-system/product/SpaceRow";
 import { goBackTo, navigate } from "../router";
 import { spaceMatcher, selectedSpaceKey, spaceActivities, spaceActivitySummary, spaceDetail, spacePath, type SpaceActivity } from "../space-context";
 
 import { AppBar } from "./AppShell";
 import { useAppNavigation } from "./AppNavigation";
-import { NavigationEntry } from "@/design-system/patterns/Navigation";
-import { SearchField } from "@/components/ui/search-field";
+import { NavigationEntry } from "@/shared/ui/patterns/Navigation";
+import { SearchField } from "@/shared/ui/search-field";
 import { InboxView, refreshCollection } from "./Inbox";
 import { EmptyState } from "./EmptyState";
 import { RepoPicker } from "./RepoPicker";
-import { Button } from "./ui/button";
+import { Button } from "@/shared/ui/button";
 
 export function SpacesView({ inbox, repoId, all }: { inbox: Inbox; repoId?: string; all?: boolean }) {
   const { tasks, loading, conn } = inbox;

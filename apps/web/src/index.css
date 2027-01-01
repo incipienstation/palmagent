@@ -2,10 +2,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "./design-system/tokens/semantic.css";
-@import "./design-system/tokens/layout.css";
-@plugin "./design-system/tokens/palette-plugin.ts";
-@plugin "./design-system/tokens/scale-plugin.ts";
+@import "@/shared/ui/tokens/semantic.css";
+@import "@/shared/ui/tokens/layout.css";
+@plugin "./shared/ui/tokens/palette-plugin.ts";
+@plugin "./shared/ui/tokens/scale-plugin.ts";
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/cjk/dist/*.js";
 @source "../node_modules/@streamdown/math/dist/*.js";

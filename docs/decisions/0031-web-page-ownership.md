@@ -1,0 +1,54 @@
+# 0031. Keep web behavior with the page that owns it
+
+- Date: 2027-01-01
+- Status: Proposed
+- Implementation: Planned
+- Review question: Should the web app enforce a public entry for each migrated page and keep generic controls independent of the product?
+
+## Question and constraints
+
+A conversation spans the transcript, message composer, side chat and session controls.
+Grouping files by technical kind made those relationships hard to see. Controls could
+reach back into product components, and rendering an isolated example could start
+cross-tab synchronization. The app must preserve reading position, drafts and session
+boundaries while the same controls work in isolation.
+
+## Decision
+
+Adopt page ownership incrementally, starting with Conversation. The app composes
+pages through their public entries and starts browser synchronization. Keep a page's
+state, history and commands in its model and its views in its UI. The model must not
+import product views. Pages cannot import one another.
+
+Keep generic controls and their dependencies in shared code. Product compositions
+may use those controls and receive data and actions from their caller. Catalog
+examples supply sample data and stay outside the production dependency graph.
+Check these boundaries and web import cycles, including type-only imports, in CI.
+
+## Options and rationale
+
+Keeping the flat component and hook directories would avoid a move but leave ownership
+implicit. Splitting every action and data type into a separate layer up front would add
+entry points without a second consumer. Starting at the page keeps the changes to a
+conversation together and gives the app a small entry to import.
+
+## Consequences
+
+A control can be exercised without a signed-in session. Page internals can change together.
+A second page that needs the same behavior will require a decision about ownership.
+Until other pages move, the app still imports some views directly. Revisit the split
+if independent pages repeatedly need the same state transitions or recovery logic.
+
+## Follow-up
+
+Move another page when its ownership is clear. Sharing a conversation UI leaves
+[account selection](0002-select-a-provider-account-at-task-start.md),
+[separate histories](0005-separate-assistant-conversations.md),
+[Pinky turn ownership](0011-pinky-brain.md) and
+[worker decisions](0012-pinky-worker-decisions.md) unchanged.
+
+## References
+
+- Implementation PRs:
+- Tests: [Import boundaries](../../apps/server/tests/architecture/boundaries.test.mjs), [independent drafts and reading position](../../apps/web/tests/e2e/side-chat.spec.ts), [session reset across tabs](../../apps/web/tests/e2e/session-reset.spec.ts)
+- Discussion and other evidence: [Web page ownership](../../apps/web/README.md#web-page-ownership)

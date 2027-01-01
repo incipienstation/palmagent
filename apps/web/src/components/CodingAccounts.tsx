@@ -1,15 +1,15 @@
-import { ViewState } from "@/design-system/patterns/ViewState";
+import { ViewState } from "@/shared/ui/patterns/ViewState";
 import { useReadError } from "@/hooks/useReadError";
-import { ActionFeedback } from "@/design-system/patterns/Feedback";
+import { ActionFeedback } from "@/shared/ui/patterns/Feedback";
 import { useId, useRef, useState } from "react";
 import { Plus, UserRound } from "lucide-react";
 import { AGENT_KINDS, AGENT_NAMES, type AgentKind, type TaskAccount, type TaskAccountChange } from "@palmagent/shared";
 import { useChangeAccount, useTaskAccounts } from "../hooks/useTaskAccounts";
-import { EditSheet } from "@/design-system/patterns/DiscardChanges";
-import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
-import { Input } from "./ui/input";
-import { EditField } from "@/design-system/patterns/EditForm";
-import { SelectItem } from "./ui/select";
+import { EditSheet } from "@/shared/ui/patterns/DiscardChanges";
+import type { FocusReturn } from "@/shared/ui/focus-return";
+import { Input } from "@/shared/ui/input";
+import { EditField } from "@/shared/ui/patterns/EditForm";
+import { SelectItem } from "@/shared/ui/select";
 import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
 
 function AccountForm({ agent, account, close, returnFocus }: {
