@@ -5,7 +5,10 @@ application service `palmagent-runtime`. The Go binary `palmagent-api` runs the
 [Task gateway and owner](TASK_RUNTIME.md), Pinky thread owner,
 [execution journal](RUST-MIGRATION.md#execution-journal) and independent
 [routine scheduler](#independent-application-service). The API coordinator,
-provider adapters, remaining feature routes and terminal hosts use TypeScript. On capable
+provider adapters and remaining feature routes use TypeScript. The daemon
+checks the retained release's `terminalHost` capability before launching
+a [Rust terminal host](terminals.md#installation-and-scope). Older terminal
+hosts continue using their original release. On capable
 standalone installations, the [Rust update worker](RUST-MIGRATION.md#standalone-updates)
 drives release selection and activation while the CLI holds the installation lock.
 

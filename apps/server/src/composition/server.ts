@@ -100,7 +100,7 @@ try {
     id => isPinkyThreadId(id) ? runtime.pinky.service : runtime.service);
   resources.defer(() => closeServer(local));
   if (runtime.taskApi) {
-    const gateway = await openGoGateway(server, runtime.taskApi, runtime.config, admission ? handoffSocket(runtime.config.dataDir) : undefined, build?.version);
+    const gateway = await openGoGateway(server, runtime.taskApi, runtime.config, runtime, admission ? handoffSocket(runtime.config.dataDir) : undefined, build?.version);
     resources.defer(gateway.close);
   } else {
     if (admission) resources.defer(await openHandoffSocket(runtime.config.dataDir, server));

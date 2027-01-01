@@ -25,6 +25,8 @@ import (
 )
 
 type gateway struct {
+	meta metadata
+
 	owner               *Owner
 	prepared            readStatements
 	db                  *sql.DB
@@ -35,6 +37,7 @@ type gateway struct {
 	stop                func()
 }
 type ingress struct {
+	KeepAliveMs                         int
 	Host, Database, Handoff, CookieName string
 	Version, ContentPolicy              string
 	Port                                int
@@ -102,47 +105,28 @@ func (g *gateway) start(cfg ingress) (int, error) {
 		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", filepath.Join(g.dir, "routes.sock"))
 	}}
 	sessions := NewHub()
+	g.meta.mu.Lock()
+	g.meta.version = ""
+	if cfg.Version != "" {
+		g.meta.version = ",\"version\":" + encode(cfg.Version)
+	}
+	g.meta.mu.Unlock()
+
 	proxy := &httputil.ReverseProxy{Transport: transport, Rewrite: func(p *httputil.ProxyRequest) {
 		p.Out.Header.Del("X-Palmagent-Observe")
-		if observe, ok := p.In.Context().Value(observerKey{}).(string); ok {
-			p.Out.Header.Set("X-Palmagent-Observe", observe)
-		}
 		p.Out.URL.Scheme = "http"
 		p.Out.URL.Host = "localhost"
 		p.Out.Host = p.In.Host
 		p.Out.URL.RawQuery = p.In.URL.RawQuery
 	}, ModifyResponse: func(res *http.Response) error {
-		for {
-			initial := res.Header.Get("X-Palmagent-Snapshot")
-			res.Header.Del("X-Palmagent-Snapshot")
-			history := res.Header.Get("X-Palmagent-History")
-			res.Header.Del("X-Palmagent-History")
-			if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
-				return nil
-			}
-			if initial == "" {
-				return g.stream(res, cfg, sessions, history, nil)
-			}
-			if initial != res.Request.Header.Get("X-Palmagent-Observe") {
-				return errors.New("unexpected snapshot request")
-			}
-			first, fence := g.initialFrame(res.Request, cfg, initial)
-			if first != nil {
-				return g.stream(res, cfg, sessions, fence, first)
-			}
-			// The metadata feed hasn't been exposed yet. Reopen the same
-			// bodyless GET once with the full adapter for legacy records.
-			res.Body.Close()
-			retry := res.Request.Clone(res.Request.Context())
-			retry.Header.Del("X-Palmagent-Observe")
-			fallback, err := transport.RoundTrip(retry)
-			if err != nil {
-				return err
-			}
-			*res = *fallback
+		history := res.Header.Get("X-Palmagent-History")
+		res.Header.Del("X-Palmagent-History")
+		if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
+			return nil
 		}
+		return g.stream(res, cfg, sessions, history, nil, nil)
 	}}
-	server := &http.Server{Handler: directReads(cfg, g, proxy), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
+	server := &http.Server{Handler: directReads(cfg, g, sessions, proxy), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	var handoff net.Listener
 	if cfg.Handoff != "" {
 		handoff, err = openHandoff(cfg.Handoff)
@@ -224,7 +208,7 @@ func openHandoff(path string) (net.Listener, error) {
 	return ln, nil
 }
 
-// The private feed is already observing metadata. Select the initial Task
+// The shared feed is already observing metadata. Select the initial Task
 // data, authorization and history fence in a single committed snapshot.
 func (g *gateway) initialFrame(r *http.Request, cfg ingress, initial string) ([]byte, string) {
 	var task, token, fence string
@@ -245,8 +229,7 @@ func (g *gateway) initialFrame(r *http.Request, cfg ingress, initial string) ([]
 	}
 	q := url.Values{"taskId": {task}, "version": {cfg.Version}}
 	body, err := g.readSnapshot(r.Context(), "stream", q, func(o *snapshot) bool {
-		now := time.Now().UnixMilli()
-		if cfg.AuthEnabled && o.scalar("SELECT 1 FROM auth_sessions WHERE token=? AND expires_at>? AND created_at>?", token, now, now-cfg.SessionTTLms) == nil {
+		if cfg.AuthEnabled && !o.authorized(token, cfg.SessionTTLms) {
 			return false
 		}
 		if task != "" {
@@ -263,9 +246,12 @@ func (g *gateway) initialFrame(r *http.Request, cfg ingress, initial string) ([]
 // The route adapter authenticates the initial request and identifies the
 // selected project Task. Subscribe before rereading the committed head to
 // cover commits between the route's snapshot and response header delivery.
-func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history string, first []byte) error {
+func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history string, first []byte, sub *subscriber) error {
 	ctx, cancel := context.WithCancel(res.Request.Context())
 	source := res.Body
+	if source == nil {
+		source = http.NoBody
+	}
 	in, out := io.Pipe()
 	res.Body = in
 	res.ContentLength = -1
@@ -349,8 +335,23 @@ func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history
 			_, err := out.Write(data)
 			return err == nil
 		}
-		frames := make(chan []byte)
-		go readFrames(ctx, source, frames)
+		var frames chan []byte
+		var stopped <-chan struct{}
+		var keep <-chan time.Time
+		if sub != nil {
+			frames = sub.frames
+			stopped = sub.done
+			interval := cfg.KeepAliveMs
+			if interval <= 0 {
+				interval = 15000
+			}
+			ticker := time.NewTicker(time.Duration(interval) * time.Millisecond)
+			defer ticker.Stop()
+			keep = ticker.C
+		} else {
+			frames = make(chan []byte)
+			go readFrames(ctx, source, frames)
+		}
 		// The subscription and head reread above cover changes since the
 		// snapshot, including the last commit of a quiet turn.
 		sent := 0
@@ -385,7 +386,18 @@ func (g *gateway) stream(res *http.Response, cfg ingress, sessions *Hub, history
 			case current = <-ready:
 				// Read directly from the hub so a blocked write leaves only
 				// the latest pending commit in the subscriber's single slot.
+			case <-stopped:
+				return
+			case <-keep:
+				if !send([]byte(":keep-alive\n\n")) {
+					return
+				}
 			case frame, ok := <-frames:
+				if sub != nil {
+					g.meta.mu.Lock()
+					sub.bytes -= len(frame)
+					g.meta.mu.Unlock()
+				}
 				if !ok || !send(frame) {
 					return
 				}

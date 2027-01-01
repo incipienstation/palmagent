@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import webpush from "web-push";
+import { createRequire } from "node:module";
+import type webpush from "web-push";
 import type { PushPayload, PushSubscriptionJson } from "@palmagent/shared";
 import type { PushRepository } from "../../application/ports/outbound/notifications.js";
 import { ensurePrivateFile, ensurePrivateParent } from "../../../../platform/filesystem/private-files.js";
@@ -12,6 +13,7 @@ import { ensurePrivateFile, ensurePrivateParent } from "../../../../platform/fil
 
 export class PushService {
   private closed = false;
+  private legacy?: typeof webpush;
   close(): void { this.closed = true; }
 
   private publicKey: string;
@@ -21,6 +23,7 @@ export class PushService {
     private readonly db: PushRepository,
     keyPath: string,
     subject: string | undefined,
+    private readonly native?: { requestPush(request: object): unknown },
   ) {
     // PUSH_SUBJECT is optional with no default — unset means Web Push is simply
     // disabled (we never fabricate a VAPID contact address). See config.ts.
@@ -30,9 +33,16 @@ export class PushService {
       console.log("[push] disabled — set PUSH_SUBJECT (a mailto: or https URL) to enable Web Push");
       return;
     }
-    const keys = loadOrCreateVapidKeys(keyPath);
+    if (native) {
+      this.enabled = true;
+      this.publicKey = native.requestPush({ keyPath, subject }) as string;
+      return;
+    }
+    // Compatibility for source runs without a Go owner.
+    this.legacy = createRequire(import.meta.url)("web-push") as typeof webpush;
+    const keys = loadOrCreateVapidKeys(keyPath, this.legacy);
     this.publicKey = keys.publicKey;
-    webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
+    this.legacy.setVapidDetails(subject, keys.publicKey, keys.privateKey);
     this.enabled = true;
   }
 
@@ -53,12 +63,17 @@ export class PushService {
   // Broadcast to every stored subscription. Never throws.
   notify(payload: PushPayload, endpoint?: string): void {
     if (this.closed || !this.enabled) return; // push disabled (no PUSH_SUBJECT)
+    if (this.native) {
+      try { this.native.requestPush({ payload, endpoint }); }
+      catch { console.error("[push] could not submit notification"); }
+      return;
+    }
     const subs = this.db.listPushSubs();
     if (!subs.length) return;
     const body = JSON.stringify(payload);
     for (const sub of subs) {
       if (endpoint && sub.endpoint !== endpoint) continue;
-      webpush
+      this.legacy!
         .sendNotification(sub as webpush.PushSubscription, body, { TTL: 3600 })
         .catch((err: { statusCode?: number }) => {
           if (this.closed) return;
@@ -72,7 +87,7 @@ export class PushService {
   }
 }
 
-function loadOrCreateVapidKeys(path: string): { publicKey: string; privateKey: string } {
+function loadOrCreateVapidKeys(path: string, webpush: typeof import("web-push")): { publicKey: string; privateKey: string } {
   let parsed: { publicKey?: string; privateKey?: string } | undefined;
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));

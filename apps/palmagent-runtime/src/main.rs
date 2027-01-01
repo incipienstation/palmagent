@@ -93,6 +93,7 @@ async fn serve(args: &[String]) -> Result<()> {
     let transcript = transcript_http::Client::new(Box::new(TranscriptService::new(Box::new(
         SqliteTranscript::open(&db)?,
     ))));
+    let terminal_samples = measurements.clone();
     let sampler = measurements.clone();
     let (ready_send, ready_receive) = tokio::sync::oneshot::channel();
     let handle = tokio::runtime::Handle::current();
@@ -163,7 +164,15 @@ async fn serve(args: &[String]) -> Result<()> {
             .merge(task_http::router(usage))
             .merge(activity_http::router(activity))
             .merge(transcript_http::router(transcript))
-            .merge(public_reads.control()),
+            .merge(public_reads.control())
+            .route(
+                "/telemetry/terminal",
+                axum::routing::post(move |axum::Json(batch)| async move {
+                    terminal_samples.receive_terminal(batch);
+                    axum::http::StatusCode::NO_CONTENT
+                })
+                .layer(axum::extract::DefaultBodyLimit::max(8192)),
+            ),
     )
     .with_graceful_shutdown(async move {
         tokio::select! { _ = term.recv() => {}, _ = tokio::signal::ctrl_c() => {} }
@@ -206,6 +215,16 @@ fn main() -> Result<()> {
             );
         }
         _ => {}
+    }
+    if args.first().is_some_and(|arg| arg == "terminal-host") {
+        ensure!(
+            args.len() == 3,
+            "Usage: palmagent-runtime terminal-host <directory> <id>"
+        );
+        return palmagent_runtime::modules::terminals::adapters::outbound::host::run(
+            std::path::Path::new(&args[1]),
+            &args[2],
+        );
     }
     if args.first().is_some_and(|arg| arg == "routine-host") {
         ensure!(

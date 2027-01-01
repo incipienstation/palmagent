@@ -1,6 +1,4 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { pinkyToolProcess } from "../../src/modules/agents/adapters/outbound/pinky-tool.js";
+import { controlRequest } from "../../src/modules/tasks/adapters/inbound/session-control.js";
 import { PinkyJobs } from "../../src/modules/pinky/adapters/outbound/sqlite-jobs.js";
 import { startBrain } from "../../src/composition/pinky-brain.js";
 import { createPinkyConversations } from "../../src/composition/pinky.js";
@@ -811,7 +809,7 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   f.closeListener(server);
   const api = { taskApiDir: f.dir };
   const settings = { ...f.settings, dbPath: f.db.path, host: "localhost", port: 0 };
-  const gateway = await openGoGateway(server, api, settings);
+  const gateway = await openGoGateway(server, api, settings, f, undefined, "0.1.0");
   const base = "http://localhost:" + gateway.port;
   const open = () => fetch(base + path, { headers });
   assert.equal((await fetch(base + path)).status, 401);
@@ -834,6 +832,8 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   }
   const cursor = t.mock.method(f.service, "eventCursor");
   const list = t.mock.method(f.service, "listTasks");
+  const forwarded: string[] = [];
+  server.on("request", req => { if (req.url?.startsWith("/api/stream")) forwarded.push(req.url); });
   const inbox = await fetch(base + "/api/stream?snapshots=1&taskChanges=1", { headers });
   const changes = frames(inbox);
   assert.deepEqual((await changes.next()).value.tasks.map((task: TaskState) => task.taskId), ["t"]);
@@ -848,6 +848,17 @@ if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committ
   assert.equal((await reader.next()).value.historyThrough, 0);
   assert.equal(cursor.mock.callCount(), 0, "the gateway selects task and cursor together");
   cursor.mock.restore();
+  const second = frames(await open());
+  assert.equal((await second.next()).value.historyThrough, 0);
+  assert.deepEqual(forwarded, [], "canonical subscribers do not open private per-browser streams");
+  f.hub.emitTaskChanges([{ ...f.db.getTask("t")!, title: "Shared" }], []);
+  for (const subscription of [reader, second]) {
+    let next = await subscription.next();
+    while (next.value?.type === "read-change") next = await subscription.next();
+    assert.equal(next.value.tasks[0].title, "Shared");
+    assert.equal(next.value.version, "0.1.0");
+  }
+  await second.return(undefined);
   // No TS Hub publication. Only outer commits may advance the private stream.
   const append = (text: string, ts: number) => f.db.appendAgentEvents("t", [{ taskId: "t", agent: "codex",
     kind: "assistant_text", payload: { text, messageId: "answer", phase: "final" }, ts }]);
@@ -2671,42 +2682,39 @@ test("Pinky remembers a user's reply language across rooms and keeps a late tool
   const { f, pinky, room } = await pinkyToolFixture(t);
   const first = room("Please reply in English.");
   assert.equal(first.language, undefined);
-  const client = new Client({ name: "test-provider", version: "1" });
-  await client.connect(new StdioClientTransport(pinkyToolProcess(first.launch)!));
-  try {
-    const save = (evidence: string) => client.callTool({ name: "remember_reply_language",
-      arguments: { requestKey: first.key, language: "en", evidence } });
-    assert.equal((await save("from the project notes")).isError, true);
-    assert.ok(!(await save("reply in English")).isError);
-    assert.ok(!(await save("reply in English")).isError);
-    const next = room("앞으로 한국어로 답해줘");
-    assert.equal(next.language, "en");
-    const output: string[] = [];
-    await startBrain("codex", next.launch, event => {
-      if (event.kind === "assistant_text") output.push(event.payload.text);
-    }, () => ({
-      async think({ observations }) {
-        if (!observations.length) return { type: "tool_call", name: "search_messages", args: { query: "English" } };
-        return { type: "reply", message: observations[0].result };
-      },
-    })).done;
-    const recalled = JSON.parse(output[0]);
-    assert.equal(recalled[0].text, "Please reply in English.");
-    assert.ok(!("room" in recalled[0]));
-    assert.throws(() => pinky.recallPinkyMessages(next.id, first.run, { requestKey: next.key, query: "English" }));
-    assert.throws(() => pinky.rememberPinkyLanguage(next.id, first.run, { requestKey: next.key, language: "ko", evidence: "한국어로 답해줘" }));
-    pinky.rememberPinkyLanguage(next.id, next.run, { requestKey: next.key, language: "ko", evidence: "한국어로 답해줘" });
-    const restarted = new Db(join(f.dir, "pinky", "threads.sqlite"));
-    try { assert.equal(restarted.rememberedReplyLanguage(), "ko"); }
-    finally { restarted.close(); }
-    assert.equal((await save("reply in English")).isError, true);
-    const clear = room("Forget my reply language.");
-    assert.equal(clear.language, "ko");
-    pinky.rememberPinkyLanguage(clear.id, clear.run, { requestKey: clear.key, language: null, evidence: "Forget my reply language" });
-    assert.equal(room("안녕").language, undefined);
-    assert.equal((await save("reply in English")).isError, true);
-    assert.equal(f.db.rememberedReplyLanguage(), undefined);
-  } finally { await client.close(); }
+  const save = (evidence: string) => controlRequest(f.dir, "/pinky/reply-language", {
+    taskId: first.id, runId: first.run, input: { requestKey: first.key, language: "en", evidence },
+  });
+  await assert.rejects(save("from the project notes"));
+  await save("reply in English");
+  await save("reply in English");
+  const next = room("앞으로 한국어로 답해줘");
+  assert.equal(next.language, "en");
+  const output: string[] = [];
+  await startBrain("codex", next.launch, event => {
+    if (event.kind === "assistant_text") output.push(event.payload.text);
+  }, () => ({
+    async think({ observations }) {
+      if (!observations.length) return { type: "tool_call", name: "search_messages", args: { query: "English" } };
+      return { type: "reply", message: observations[0].result };
+    },
+  })).done;
+  const recalled = JSON.parse(output[0]);
+  assert.equal(recalled[0].text, "Please reply in English.");
+  assert.ok(!("room" in recalled[0]));
+  assert.throws(() => pinky.recallPinkyMessages(next.id, first.run, { requestKey: next.key, query: "English" }));
+  assert.throws(() => pinky.rememberPinkyLanguage(next.id, first.run, { requestKey: next.key, language: "ko", evidence: "한국어로 답해줘" }));
+  pinky.rememberPinkyLanguage(next.id, next.run, { requestKey: next.key, language: "ko", evidence: "한국어로 답해줘" });
+  const restarted = new Db(join(f.dir, "pinky", "threads.sqlite"));
+  try { assert.equal(restarted.rememberedReplyLanguage(), "ko"); }
+  finally { restarted.close(); }
+  await assert.rejects(save("reply in English"));
+  const clear = room("Forget my reply language.");
+  assert.equal(clear.language, "ko");
+  pinky.rememberPinkyLanguage(clear.id, clear.run, { requestKey: clear.key, language: null, evidence: "Forget my reply language" });
+  assert.equal(room("안녕").language, undefined);
+  await assert.rejects(save("reply in English"));
+  assert.equal(f.db.rememberedReplyLanguage(), undefined);
 });
 
 async function pinkyAnswers(service: TaskService, id: string) {
@@ -3052,19 +3060,18 @@ test("Pinky journals its model decision and final answer while the application i
   assert.ok(initial.backend.store.claim(run.id));
   await initial.close();
 
-  const tool = new Client({ name: "test-provider", version: "1" });
-  await tool.connect(new StdioClientTransport(pinkyToolProcess({ ...run.args, pinkyTool: { ...run.args.pinkyTool!, journalDirectory: directory, journalBinary: goPinky?.binary } })!));
   const message = "I’ll compare both drafts and send you the recommended edits.";
-  const decide = () => tool.callTool({ name: "begin_background_work", arguments: { message } });
-  const journal = new ExecutionStore(directory);
+  const journal = new ExecutionStore(directory, !!goPinky);
+  if (goPinky) journal.attachJournal(goPinky.binary, () => {}, () => assert.fail("journal disconnected"), run.id);
+  const decide = () => journal.recordPinkyBackground(room.taskId, run.id, message);
   try {
-    assert.ok(!(await decide()).isError);
-    assert.ok(!(await decide()).isError);
+    assert.deepEqual(decide(), { recorded: true });
+    assert.deepEqual(decide(), { recorded: true });
     assert.throws(() => journal.recordPinkyBackground("another-room", run.id, message));
     journal.append(run.id, { taskId: room.taskId, kind: "result", payload: { is_error: false, result: "The second draft fixes the missing date." } });
     journal.finish(run.id);
-    assert.equal((await decide()).isError, true);
-  } finally { await tool.close(); journal.close(); }
+    assert.throws(decide);
+  } finally { journal.close(); }
 
   const replacement = await open("release-two");
   try {
@@ -3156,34 +3163,30 @@ test("Pinky can clarify a reminder and save it from its next turn through the sc
   assert.equal(launch.prompt, "오후 12시에 알려줘");
   assert.ok(!launch.prompt.includes(device.endpoint));
   const requestKey = launch.pinkyTool!.brain!.requestKey;
-  const client = new Client({ name: "test-provider", version: "1" });
-  await client.connect(new StdioClientTransport(pinkyToolProcess(launch)!));
-  try {
-    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name).sort(), ["begin_background_work", "remember_reply_language", "schedule_reminder"]);
-    const day = new Date(Date.now() + 86_400_000);
-    day.setUTCDate(day.getUTCDate() + (7 - day.getUTCDay()) % 7);
-    const date = day.toISOString().slice(0, 10);
-    const input = { requestKey, when: date + "T12:00:00+09:00", topic: "책 반납할 시간이에요." };
-    const call = (args: typeof input) => client.callTool({ name: "schedule_reminder", arguments: args });
-    assert.equal((await call({ ...input, when: date + "T12:00:00Z" })).isError, true);
-    assert.equal((await call({ ...input, requestKey: requestKey + 100 })).isError, true);
-    const saved = await call(input);
-    assert.ok(!saved.isError);
-    assert.deepEqual((await call(input)).content, saved.content);
-    assert.equal(pinky.getTask(room.taskId).pinkyReminders?.length, 1);
-    const pushes: string[] = [];
-    f.push.notify = (_message, endpoint) => { pushes.push(endpoint!); };
-    pinky.deliverPinkyReminders(Date.parse(input.when));
-    assert.deepEqual(pushes, [device.endpoint]);
-    await call(input);
-    assert.equal(pinky.getTask(room.taskId).pinkyReminders, undefined);
-    const events = pinky.taskHistory(room.taskId).events.map(row => row.event);
-    assert.ok(events.some(event => event.kind === "assistant_text" && event.payload.text === input.topic && event.payload.replyTo?.key === requestKey));
-    assert.deepEqual(f.service.listTasks(), []);
-    finish("일요일 낮 12시에 알려드릴게요.");
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal((await call(input)).isError, true);
-  } finally { await client.close(); }
+  const day = new Date(Date.now() + 86_400_000);
+  day.setUTCDate(day.getUTCDate() + (7 - day.getUTCDay()) % 7);
+  const date = day.toISOString().slice(0, 10);
+  const input = { requestKey, when: date + "T12:00:00+09:00", topic: "책 반납할 시간이에요." };
+  const call = (args: typeof input) => controlRequest(launch.pinkyTool!.directory, "/pinky/reminder", {
+    taskId: room.taskId, runId: launch.pinkyTool!.runId, input: args,
+  });
+  await assert.rejects(call({ ...input, when: date + "T12:00:00Z" }));
+  await assert.rejects(call({ ...input, requestKey: requestKey + 100 }));
+  const saved = await call(input);
+  assert.deepEqual(await call(input), saved);
+  assert.equal(pinky.getTask(room.taskId).pinkyReminders?.length, 1);
+  const pushes: string[] = [];
+  f.push.notify = (_message, endpoint) => { pushes.push(endpoint!); };
+  pinky.deliverPinkyReminders(Date.parse(input.when));
+  assert.deepEqual(pushes, [device.endpoint]);
+  await call(input);
+  assert.equal(pinky.getTask(room.taskId).pinkyReminders, undefined);
+  const events = pinky.taskHistory(room.taskId).events.map(row => row.event);
+  assert.ok(events.some(event => event.kind === "assistant_text" && event.payload.text === input.topic && event.payload.replyTo?.key === requestKey));
+  assert.deepEqual(f.service.listTasks(), []);
+  finish("일요일 낮 12시에 알려드릴게요.");
+  await new Promise(resolve => setImmediate(resolve));
+  await assert.rejects(call(input));
 });
 
 test("Pinky starts without a Space and reads the current cross-project index on later turns", async t => {

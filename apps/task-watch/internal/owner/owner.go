@@ -17,6 +17,7 @@ import (
 
 	_ "modernc.org/sqlite"
 	"palmagent/task-watch/internal/execution"
+	"palmagent/task-watch/internal/notify"
 	"palmagent/task-watch/internal/pinky"
 	channel "palmagent/task-watch/internal/wire"
 )
@@ -24,20 +25,23 @@ import (
 type object = map[string]any
 type pending map[string]int64
 type Owner struct {
-	writer     sync.Mutex
-	ctx        context.Context
-	db         *sql.DB
-	conn       *sql.Conn
-	input      io.Reader
-	output     io.Writer
-	pending    []pending
-	ready      bool
-	recovery   *plan
-	turns      map[string]*turn
-	generation int
-	hub        *Hub
-	assistant  *pinky.Store
-	journal    *execution.Journal
+	sender           *notify.Sender
+	writer           sync.Mutex
+	ctx              context.Context
+	db               *sql.DB
+	conn             *sql.Conn
+	input            io.Reader
+	output           io.Writer
+	pending          []pending
+	ready            bool
+	recovery         *plan
+	turns            map[string]*turn
+	generation       int
+	reminders        *Hub
+	remindersChanged bool
+	hub              *Hub
+	assistant        *pinky.Store
+	journal          *execution.Journal
 }
 
 // commandError unwinds just the current command and its savepoint. Unexpected
@@ -113,7 +117,7 @@ func Open(file string, lease *os.File, input io.Reader, output io.Writer) (*Owne
 	if filepath.Base(file) == "threads.sqlite" {
 		state = pinky.New(filepath.Dir(file))
 	}
-	return &Owner{assistant: state, ctx: context.Background(), db: db, conn: conn, input: input, output: output, turns: map[string]*turn{}, hub: NewHub()}, nil
+	return &Owner{assistant: state, ctx: context.Background(), db: db, conn: conn, input: input, output: output, turns: map[string]*turn{}, hub: NewHub(), reminders: NewHub()}, nil
 }
 
 func database(path string, readOnly bool) (*sql.DB, error) {
@@ -137,6 +141,7 @@ func database(path string, readOnly bool) (*sql.DB, error) {
 	return db, err
 }
 func (o *Owner) Close() {
+	o.sender.Close()
 	o.assistant.Close()
 	o.journal.Close()
 	if len(o.pending) > 0 {
@@ -228,6 +233,12 @@ func (o *Owner) finish(commit bool) {
 		o.exec("RELEASE task_group")
 	}
 	o.pending = o.pending[:n-1]
+	// A savepoint may belong to a larger command. Always reread after the
+	// outer transaction ends, even if a nested write was rolled back.
+	if n == 1 && o.remindersChanged {
+		o.remindersChanged = false
+		o.reminders.Publish("deadline", 1)
+	}
 	if commit {
 		for task, seq := range batch {
 			if n > 1 {
@@ -282,6 +293,9 @@ func (o *Owner) Run() error {
 func (o *Owner) handle(c object) any {
 	k, id := str(c["kind"]), str(c["taskId"])
 	switch k {
+	case "push":
+		require(o.ready || c["keyPath"] != nil, "Push before Task recovery")
+		return o.push(c)
 	case "bootstrap":
 		return o.bootstrap()
 	case "openJournal":

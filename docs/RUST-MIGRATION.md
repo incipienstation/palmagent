@@ -11,15 +11,16 @@ tradeoffs](performance/backend-stream.md).
 
 | Behavior on daemon installations | Authority | Remaining adapters |
 | --- | --- | --- |
-| Public HTTP listener, handoff, canonical Task snapshots and history notifications, direct reads and session refresh | Go Task gateway and writer | TypeScript metadata observers, compatibility routes, WebAuthn and OAuth ceremonies |
-| Base schema, creation with dispatch, queue, run and command admission, approval and answer receipts, recovery, projections and event cursors | Go Task owner under the API lease | TypeScript provider handles, shared sessions, push delivery, file operations and historical projection repair |
+| Public HTTP listener, handoff, canonical Task snapshots, metadata and history delivery, direct reads and session activity | Go Task gateway and writer | One private coordinator feed for non-journal changes, compatibility routes, WebAuthn and OAuth ceremonies |
+| Base schema, creation with dispatch, queue, run and command admission, approval and answer receipts, recovery, projections and event cursors | Go Task owner under the API lease | TypeScript provider handles, shared sessions, file operations and historical projection repair |
 | Retained reservations, capacity, launch descriptors, ordered journal, command claims, receipts and process-exit observation | Go journal in the Task owner and the independent execution host’s Go peer | TypeScript provider SDKs, protocol decoding, file materialization and calls to the daemon launcher |
-| Pinky threads, account transitions, reminder receipts, Brain decisions, worker jobs and memory | Separate Go thread owner and compatible execution journal peers | TypeScript context assembly, provider calls, tool execution, notifications and deadline callbacks |
+| Pinky threads, account transitions, reminder deadlines and receipts, Brain decisions, worker jobs and memory | Separate Go thread owner and compatible execution journal peers | TypeScript context assembly, provider calls, tool execution, message text, memory review and notification requests |
 | Routine definitions, calendar, capacity, admission, cadence, pending Task requests, delivery receipts and history | Go scheduler sharing the application lease | Rust application HTTP and host operations, TypeScript invocation of Task creation |
 | Retained script execution, stop and result files | Rust routine host | Older retained releases may use their original Node host |
-| Space catalog writes and discovery matches, attachment index, push subscriptions, sessions, credentials and GitHub bindings | Go Task owner | TypeScript filesystem discovery, preferences, external integrations and login ceremonies |
+| Space catalog writes and discovery matches, attachment index, push subscriptions and delivery, device lists and revocation, sessions, credentials and GitHub bindings | Go Task owner | TypeScript filesystem discovery, preferences, external integrations and login ceremonies |
 | Release preparation, activation, supervision and watchdogs | Rust daemon, application and update worker | CLI installation lock, provisioning, shared wire contracts and host operations |
-| PWA, shared models, provider-specific tools, terminal sessions and remaining installation and Space operations | TypeScript | Native process supervision and the selected persistence ports |
+| Linux terminal PTY, screen, client sequencing and writer control | Rust terminal host selected by the retained release | TypeScript registry service, WebSocket authorization and legacy Node host |
+| PWA, shared models, provider-specific tools and remaining installation and Space operations | TypeScript | Native process supervision and the selected persistence ports |
 
 The API starts the release-matched binary from the integrity manifest.
 [Linux development](performance/task-stream.md#go-api-in-development)
@@ -50,6 +51,30 @@ invalidation, queue index, triggers and data marker in one transaction.
 Transcript pages retain the 30-item and 256 KiB budgets, continuation key and
 revision, tombstones and 50-step activity pages. Activity details preserve the
 full inclusive tool range.
+
+## Live metadata and delivery
+
+The [gateway](decisions/0031-share-task-metadata.md) opens its public listener
+after the coordinator establishes a private, duplex metadata connection.
+Changes to Tasks, limits, updates and other reads cross it once for all
+canonical project browsers. Each distinct open Task can request one account
+observer. The gateway registers the reader before checking the initial
+snapshot, rechecks the committed head and enforces session expiry even when
+idle. Queue overflow closes the affected stream. Losing the feed closes its
+streams so clients reconnect and recover. The coordinator reconnects with
+bounded backoff. Compatibility requests and requests during recovery can
+still use private per-client streams.
+
+The coordinator consumes a single-use reauthentication grant before a
+device change. The Go writer checks the caller again and excludes the
+current session from targeted revocation. Logout on all devices still
+invalidates the authentication epoch.
+
+The project owner loads the existing VAPID pair. An unreadable key file
+stops configuration to avoid silently orphaning clients. Notification
+requests enter a bounded queue. Delivery is best effort. Only a matching
+subscription is removed on HTTP 404 or 410. Local source mode without Go
+keeps the development sender.
 
 ## Direct public read experiment
 
@@ -201,8 +226,12 @@ The thread owner and compatible foreground hosts open the existing Brain,
 job and memory stores. The journal checks tool authority, step limits and
 decision identity before execution. Worker claims and decisions survive
 coordinator replacement. A jobs watch is installed before the first drain.
-Reminders and enabled memory reviews wake on relevant changes and eligibility
-deadlines. Disablement cancels outstanding review work and preserves the
+Each database owner arms its earliest reminder and wakes the coordinator
+at the deadline. It rereads the committed view when a reminder changes.
+Delivery reuses the original message identity and acknowledgment before
+requesting a push. The coordinator still schedules enabled memory reviews.
+New turns use the Brain tool interface. Older MCP clients finish with their
+own retained release and keep their original request identities. Disablement cancels outstanding review work and preserves the
 existing memory boundary.
 
 ## Agent routines
@@ -234,8 +263,10 @@ dependencies or documenting a narrowly reviewed boundary.
 
 ## Installed Node runtime
 
-The installed coordinator, retained provider and terminal hosts and CLI
-still need Node. Keep the runtime in the integrity manifest and retain the
+The installed coordinator, retained provider hosts and CLI still need Node.
+The [terminal host](decisions/0032-retain-native-terminals.md) runs in Rust
+on capable daemon releases. Older releases and systemd launchers still
+need the original Node host, PTY binding and screen serializer. Keep the runtime in the integrity manifest and retain the
 release that started each live host. Web development tools and provider
 executables installed outside Palmagent have independent requirements.
 
@@ -243,9 +274,9 @@ Before retiring an adapter, check its replacement against the same boundary.
 
 | Adapter | Evidence for replacement |
 | --- | --- |
-| Provider SDKs, ACP bridges and MCP servers | Compare fresh, temporary and resumed sessions, streamed text, tool results, usage, cancellations, answers and approvals across an update. Check each supported agent. |
+| Provider SDKs, ACP bridges and external tools | Compare fresh, temporary and resumed sessions, streamed text, tool results, usage, cancellations, answers and approvals across an update. Check each supported agent. |
 | Login and account management | Reuse existing passkeys, counters and account bindings. Check origin enforcement, enrollment, expiry and revocation on open streams. |
-| Terminal and screen serializer | Restore input, output, resize, scrollback and reconnect state with a running process and an older saved screen. |
+| Compatibility terminal host and screen serializer | Restore input, output, resize, scrollback and reconnect state with a running process and an older saved screen. |
 | CLI, launcher and installation | Exercise install, staged update, failure recovery and rollback with retained executions. Check command compatibility and verify the actual processes and signed package contents. |
 
 Compare total installed bytes including shared runtimes and retained releases.

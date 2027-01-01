@@ -20,7 +20,7 @@ with its own acknowledgment and continue in the same run. Palmagent owned the in
 tools, history and delivery. The run occupied the conversation until it settled.
 
 For an independent execution, the release that admitted the run started the provider and its
-[Pinky tool](../../apps/server/src/bootstrap/pinky-agent.ts). Before returning to the model,
+[Pinky tool](https://github.com/incipienstation/palmagent/blob/97ae9b9a2463bbef8a527dc52dfa1858b2ca43de/apps/server/src/bootstrap/pinky-agent.ts). Before returning to the model,
 the tool committed a receipt and a `pinky_background` event together in the
 [execution journal](../../apps/server/src/modules/agents/adapters/outbound/execution-store.ts).
 An in-process provider used the local conversation owner directly.

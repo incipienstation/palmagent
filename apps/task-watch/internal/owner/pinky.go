@@ -46,6 +46,9 @@ func (o *Owner) pinky(id string, c object) any {
  AND (? IS NULL OR json_extract(payload_json,'$.messageId')=?) ORDER BY seq DESC LIMIT 1`, id, c["message"], c["message"])
 	}
 	return o.atomic(func() any {
+		if oneOf(c["action"], "set", "ack") {
+			o.remindersChanged = true
+		}
 		switch c["action"] {
 		case "setLanguage":
 			sql := "INSERT INTO pinky_preferences (id,language) VALUES (1,?) ON CONFLICT(id) DO "

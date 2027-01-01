@@ -145,10 +145,18 @@ These load definitions differ by component: compare like components. Provider re
 not labeled as Rust execution time. If an operation moves into Rust while the web caller remains
 Node, its end-to-end web metric remains Node; add a native observation at the moved boundary.
 
-Both Rust processes retain bounded cumulative snapshots locally. The web exporter establishes a
+The Rust daemon and application retain bounded cumulative snapshots locally. The web exporter establishes a
 baseline on attachment and converts subsequent snapshots to deltas using each native owner's own
 release. A web restart never replays retained counters. Missing telemetry on an older native owner
 means unavailable native measurements, not zero use or inferred Node measurements.
+
+The Rust terminal host sends its startup and subsequent CPU and memory
+histograms through the private application socket. It drains each interval
+once and retains its own release identity. The application holds up to 16
+batches in memory until the web exporter reads them. Both check the consent
+revision. The exporter accepts only the three terminal measurements and
+drops stale batches. A restart or a short invocation can lose a sample.
+The compatibility Node host retains its independent exporter.
 
 ## Compare migration stages
 
@@ -213,7 +221,7 @@ Fixture content equality and identical resource limits remain the operator's res
 
 Collection does not wait for the network. Each Node process retains at most 128 aggregate streams
 and eight upload batches of at most 32 points / 64 KiB each. Overflow drops optional samples.
-Hosts also attempt a non-blocking upload after startup so short invocations need not wait for the periodic batch. Very short invocations can still exit before delivery; use the local benchmark to check this sampling bias.
+Node hosts also attempt a non-blocking upload after startup so short invocations need not wait for the periodic batch. Very short invocations can still exit before delivery; use the local benchmark to check this sampling bias.
 Regular uploads run about once per minute with jitter; requests time out after five seconds,
 do not follow redirects, and retry at most three times with the same UUID/body. Queued data
 expires after ten minutes. There is no disk spool and shutdown does not wait to upload.

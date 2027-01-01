@@ -239,6 +239,18 @@ impl Telemetry {
         point.count += 1;
         point.sum += value;
     }
+    /// A short-lived host hands off each interval at most once. A new
+    /// exporter must never replay measurements from a retained shell.
+    pub fn drain(&mut self) -> Option<Value> {
+        if self.points.is_empty() {
+            return None;
+        }
+        let batch = self.snapshot();
+        self.points.clear();
+        self.started = millis();
+        self.epoch += 1;
+        (!batch.is_null()).then_some(batch)
+    }
     pub fn snapshot(&self) -> Value {
         // Check again before releasing a snapshot, even inside the one-second collection poll.
         if self.revision.is_none() || self.choice() != self.revision {

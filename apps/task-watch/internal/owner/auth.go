@@ -62,6 +62,15 @@ func (o *Owner) auth(c object) any {
 		o.exec("INSERT INTO auth_sessions(token,created_at,expires_at,label,login_method) VALUES(?,?,?,?,?)", token, now, c["expiresAt"], c["label"], method)
 	case "getSession":
 		return o.one("SELECT token,created_at createdAt,expires_at expiresAt,last_active_at lastActiveAt FROM auth_sessions WHERE token=?", token)
+	case "sessionStatus":
+		return o.atomic(func() any {
+			c["op"] = "checkSession"
+			valid := str(token) != "" && o.auth(c) == true
+			if str(token) != "" && !valid {
+				o.exec("DELETE FROM auth_sessions WHERE token=?", token)
+			}
+			return object{"authenticated": valid, "credentialCount": o.scalar("SELECT COUNT(*) FROM webauthn_credentials")}
+		})
 	case "checkSession":
 		timestamp := time.Now().UnixMilli()
 		r := o.one("SELECT last_active_at FROM auth_sessions WHERE token=? AND expires_at>? AND created_at>?", token, timestamp, timestamp-num(c["ttl"]))
@@ -74,6 +83,10 @@ func (o *Owner) auth(c object) any {
 		return true
 	case "recordActivity":
 		o.exec("UPDATE auth_sessions SET last_active_at=?,device_label=? WHERE token=?", now, c["label"], token)
+	case "devices":
+		return o.atomic(func() any {
+			return o.devices(str(token), num(c["ttl"]), str(c["action"]))
+		})
 	case "listSessions":
 		rows := o.rows("SELECT token,created_at createdAt,last_active_at lastActiveAt,device_label label FROM auth_sessions WHERE expires_at>? AND created_at>? ORDER BY coalesce(last_active_at,created_at) DESC", now, c["createdAfter"])
 		for _, r := range rows {
@@ -182,4 +195,31 @@ var deviceLabels = [][]struct {
 		{regexp.MustCompile("OPR/"), "Opera"}, {regexp.MustCompile("Firefox/|FxiOS/"), "Firefox"},
 		{regexp.MustCompile("Chrome/|CriOS/"), "Chrome"}, {regexp.MustCompile("Safari/"), "Safari"},
 	},
+}
+
+// The coordinator consumes the action-bound WebAuthn grant first. Recheck
+// membership in this transaction before changing any other session. Only
+// invalidated tokens go back for disposal of outstanding challenges.
+func (o *Owner) devices(current string, ttl int64, action string) any {
+	now := time.Now().UnixMilli()
+	if current == "" || o.scalar("SELECT 1 FROM auth_sessions WHERE token=? AND expires_at>? AND created_at>?", current, now, now-ttl) == nil {
+		return nil
+	}
+	rows := o.rows("SELECT token,created_at createdAt,last_active_at lastActiveAt,coalesce(device_label,'Unknown device') label FROM auth_sessions WHERE expires_at>? AND created_at>? ORDER BY token=? DESC, coalesce(last_active_at,created_at) DESC", now, now-ttl, current)
+	devices := []object{}
+	revoked := []string{}
+	for _, r := range rows {
+		token := str(r["token"])
+		digest := sha256.Sum256([]byte(token))
+		id := hex.EncodeToString(digest[:])
+		if token != current && (action == "revoke-others" || action == "revoke-device:"+id) {
+			o.exec("DELETE FROM auth_sessions WHERE token=?", token)
+			revoked = append(revoked, token)
+			continue
+		}
+		delete(r, "token")
+		r["id"], r["current"] = id, token == current
+		devices = append(devices, r)
+	}
+	return object{"devices": devices, "revoked": revoked}
 }

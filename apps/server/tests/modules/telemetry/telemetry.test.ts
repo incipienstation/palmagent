@@ -274,9 +274,10 @@ test("application exports carry native identity and never replay on attachment, 
   aggregate.observe("palmagent.operation.duration", .002, { concurrency: "1", operation: "routine.storage.write", outcome: "error" });
   const [point] = aggregate.drain();
   let count = 1, instance = "owner-one", fail = false;
+  const terminals: unknown[] = [];
   const collector = new NativeMetricCollector("palmagent.application", async () => {
     if (fail) throw new Error("unavailable");
-    return { version: "0.1.0-alpha.2", instance, telemetry: { schemaVersion: 1, revision, epoch: 1,
+    return { version: "0.1.0-alpha.2", instance, terminals: terminals.splice(0), telemetry: { schemaVersion: 1, revision, epoch: 1,
       startedAt: now - 10000, sampledAt: now - 1000 + count,
       points: [{ ...point, count, sum: point.sum * count, buckets: point.buckets.map(n => n * count) }] } };
   }, f.path, f.producer);
@@ -295,7 +296,17 @@ test("application exports carry native identity and never replay on attachment, 
   assert.equal(JSON.parse(sent[1]).resourceMetrics[0].scopeMetrics[0].metrics[0].histogram.dataPoints[0].count, 1);
   fail = true; await collector.poll(); fail = false; count = 6; await collector.poll();
   instance = "owner-two"; count = 7; await collector.poll(); await f.producer.send(); assert.equal(sent.length, 2);
-  f.settings.change(false); count = 8; await collector.poll(); await f.producer.send(); assert.equal(sent.length, 2);
+  aggregate.observe("palmagent.operation.duration", .01, { concurrency: "1", operation: "terminal.start", outcome: "success" });
+  const terminal = { version: "0.1.0-alpha.1", telemetry: { schemaVersion: 1, revision, epoch: 1,
+    startedAt: now - 1000, sampledAt: now, points: aggregate.drain() } };
+  terminals.push({ ...terminal, id: "private" }, { ...terminal, telemetry: { ...terminal.telemetry, points: [point] } }, terminal);
+  await collector.poll(); await f.producer.send(); await f.producer.send();
+  assert.equal(sent.length, 3);
+  assert.match(sent[2], /palmagent\.terminal/);
+  assert.match(sent[2], /0\.1\.0-alpha\.1/);
+  assert(!sent[2].includes("private"));
+  terminals.push(terminal);
+  f.settings.change(false); count = 8; await collector.poll(); await f.producer.send(); assert.equal(sent.length, 3);
 });
 
 

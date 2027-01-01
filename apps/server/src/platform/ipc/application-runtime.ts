@@ -27,11 +27,11 @@ export function privateSocket(directory: string, socket: string): string {
   return socket;
 }
 
-export function applicationRequest(dataDir: string | { taskApiDir: string }, path: string, method = "GET", input?: unknown, options: { maxResponseBytes?: number } = {}): Promise<{ status: number; value: unknown }> {
+export function applicationRequest(dataDir: string | { taskApiDir: string }, path: string, method = "GET", input?: unknown, options: { maxResponseBytes?: number; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<{ status: number; value: unknown }> {
   const socketPath = typeof dataDir === "string" ? applicationSocket(dataDir)
     : privateSocket(dataDir.taskApiDir, join(dataDir.taskApiDir, "api.sock"));
   return new Promise((resolve, reject) => {
-    const req = request({ socketPath, path, method, headers: { "content-type": "application/json" }, timeout: 15_000 }, res => {
+    const req = request({ socketPath, path, method, headers: { "content-type": "application/json" }, signal: options.signal, timeout: options.timeoutMs ?? 15_000 }, res => {
       const chunks: Buffer[] = [];
       let bytes = 0;
       res.on("data", (chunk: Buffer) => {
