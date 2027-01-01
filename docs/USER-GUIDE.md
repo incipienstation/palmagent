@@ -237,8 +237,7 @@ on mobile. It uses a read-only workspace and does not continue the main task's g
 **Back to main chat** hides the panel while keeping its conversation and draft.
 Use **Resume side chat** in Task actions to return; a **New reply** indicator
 appears when a response finishes while the panel is hidden. **Stop side response**
-only stops the side response. **Add to draft** appends an answer to your main
-draft for review and manual sending.
+only stops the side response.
 
 Use **Side chat actions → End side chat** to end the temporary conversation.
 Side chats also end when the server restarts, their task closes, or they are left

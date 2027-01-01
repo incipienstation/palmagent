@@ -113,9 +113,8 @@ test("mobile side chat preserves drafts and reading position and routes actions 
   await expect(question).toHaveValue("Keep my side draft");
   await expect(panel).toContainText("The design keeps the main conversation independent.");
   if (process.env.SIDE_CHAT_REVIEW_DIR) await page.screenshot({ path: `${process.env.SIDE_CHAT_REVIEW_DIR}/side-chat-360.png` });
-  await panel.getByRole("button", { name: "Add to draft" }).click();
-  await expect(main).toHaveValue("Keep my main draft\n\nThe design keeps the main conversation independent.");
-  await expect(main).toBeFocused();
+  await panel.getByRole("button", { name: "Back to main chat" }).click();
+  await expect(main).toHaveValue("Keep my main draft");
   expect(f.ordinaryMessages()).toBe(0);
   await show(page, true);
   await panel.getByRole("button", { name: "Send side question" }).click();

@@ -217,11 +217,7 @@ export function TaskDetailView({ taskId: existingId, task: inboxTask, onCreated,
       panel={side.open ? "chat" : terminalOpen ? "terminal" : undefined}
       companion={<>
         {terminalOpen && <TerminalsView taskId={taskId} onClose={() => setTerminalOpen(false)} />}
-        {!inPinky && task?.agent === "codex" && <SideChat side={side} task={task} onClose={closeSide} draftDisabled={!!edit} onAddToDraft={text => {
-          setCompose(current => current ? `${current}\n\n${text}` : text);
-          side.hide();
-          requestAnimationFrame(() => document.getElementById(`task-compose-${taskId}`)?.focus({ preventScroll: true }));
-        }} />}
+        {!inPinky && task?.agent === "codex" && <SideChat side={side} task={task} onClose={closeSide} />}
       </>}>
       <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
         {inPinky ? <PinkyRoomHeader title={heading} nested={!isPinkyHome(taskId) || (!!task && isClosedTaskStatus(task.status))}
