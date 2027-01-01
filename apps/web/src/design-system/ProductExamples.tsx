@@ -254,25 +254,23 @@ export function MessageExample() {
   const [attachment, showAttachment] = useState(true);
   const [code, showCode] = useState(true);
   const [long, setLong] = useState(false);
-  const [draft, setDraft] = useState(false);
-  return <Example title="Message" usage="Group the author’s text with its attachments. Keep code controls and follow-up actions reachable without widening the transcript."
+  return <Example title="Message" usage="Group the author’s text with its attachments. Keep code controls reachable without widening the transcript."
     controls={<><Flag label="Attachment" value={attachment} change={showAttachment} /><Flag label="Code" value={code} change={showCode} />
       <Flag label="Long filename" value={long} change={setLong} /></>}
     code={`<>
   <Message author="user" attachments={files}>{caption}</Message>
-  <Message author="assistant" actions={actions}>{response}</Message>
+  <Message author="assistant">{response}</Message>
 </>`}
     properties={{ author: "Controls alignment and spacing.", attachments: "Resolved file, image or video previews.", photosOnly: "Use a gallery outside the caption bubble.", actions: "Optional actions below a response." }}>
     <div className="min-w-0">
       <Message author="user" attachments={attachment ? [<Attachment kind="file" key="notes" name={long ? "navigation-accessibility-review-and-release-notes.txt" : "notes.txt"} size={2304} />] : undefined}>
         How should we name the selected page?
       </Message>
-      <Message author="assistant" actions={<Button className="self-start" size="sm" variant="ghost" onClick={() => setDraft(true)}>Add to draft</Button>}>
+      <Message author="assistant">
         <ReplyMarkdown>{code
           ? 'Use the visible page title.\n\n```ts filename="page.ts"\nconst title = selectedPage.title.trim() || "Untitled page";\n```'
           : "Use the visible page title."}</ReplyMarkdown>
       </Message>
-      {draft && <Message author="user" meta="Draft">Use the visible page title.</Message>}
     </div>
   </Example>;
 }

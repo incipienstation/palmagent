@@ -1,7 +1,7 @@
 import { HeaderActions, HeaderTitle, NavigationHeader } from "@/design-system/patterns/NavigationHeader";
 import { BackButton } from "@/design-system/patterns/BackButton";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { MoreVertical, Plus } from "lucide-react";
+import { MoreVertical } from "lucide-react";
 import type { TaskState } from "@palmagent/shared";
 import type { useSideChat } from "../hooks/useSideChat";
 import { useBlockNavigationGestures } from "../NavigationGestureProvider";
@@ -17,8 +17,8 @@ import { ComposerAction } from "./ComposerPrimitives";
 import { ComposerField, useComposerLayout } from "@/design-system/product/ComposerField";
 import { WorkingLabel } from "./WorkingLabel";
 
-export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
-  side: ReturnType<typeof useSideChat>; task: TaskState; onClose(): void; onAddToDraft(text: string): void; draftDisabled?: boolean;
+export function SideChat({ side, task, onClose }: {
+  side: ReturnType<typeof useSideChat>; task: TaskState; onClose(): void;
 }) {
   const { snapshot, draft, setDraft, busy } = side;
   const input = useRef<HTMLTextAreaElement>(null), viewport = useRef<HTMLDivElement>(null);
@@ -77,13 +77,7 @@ export function SideChat({ side, task, onClose, onAddToDraft, draftDisabled }: {
       {!snapshot?.messages.length && <p className="text-sm text-muted-foreground">Ask a side question using the current conversation as context.</p>}
       <ImageTaskContext.Provider value={task.taskId}>{snapshot?.messages.map((message, index) => message.role === "user" ?
         <UserBubble key={message.id} text={message.text} /> :
-        <AssistantMessage key={message.id} text={message.text} streaming={running && index === snapshot.messages.length - 1}>
-          {message.text && !running && <div className="flex items-center">
-            <Button variant="ghost" size="sm" disabled={draftDisabled || closed}
-              title={draftDisabled ? "Finish editing the queued message first" : undefined}
-              onClick={() => onAddToDraft(message.text)}><Plus data-icon="inline-start" />Add to draft</Button>
-          </div>}
-        </AssistantMessage>)}</ImageTaskContext.Provider>
+        <AssistantMessage key={message.id} text={message.text} streaming={running && index === snapshot.messages.length - 1} />)}</ImageTaskContext.Provider>
       {running && !streamingText && !error && <WorkingLabel />}
     </ScrollArea>
     <ConversationDock side floating={!!(side.open && !ended && snapshot)} onResize={follow} feedback={<>
