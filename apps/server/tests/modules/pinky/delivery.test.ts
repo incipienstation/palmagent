@@ -9,6 +9,7 @@ import { pinkyDecisions } from "../../../src/composition/pinky-decisions.js";
 import { createPinkyWorkers } from "../../../src/composition/pinky-workers.js";
 import { ResourceScope } from "../../../src/kernel/resource-scope.js";
 import type { RunHandle, RunnerBackend } from "../../../src/modules/agents/api.js";
+import { SqliteJournal } from "../../../src/modules/pinky/adapters/outbound/sqlite-journal.js";
 import { PinkyJobs, type Assignment } from "../../../src/modules/pinky/adapters/outbound/sqlite-jobs.js";
 import type { TaskService } from "../../../src/modules/tasks/application/use-cases/task-service.js";
 
@@ -137,69 +138,100 @@ test("three definite rejections fail visibly and leave the next command delivera
   assert.deepEqual(f.responses, ["next"]);
 });
 
-test("worker delivery falls back to the report for lost decisions, warnings, steps and destinations", async t => {
+test("worker reports survive replacement and only optional paragraphs can be omitted", async t => {
   const dir = mkdtempSync(join(tmpdir(), "worker-report-"));
-  const resources = new ResourceScope();
-  t.after(async () => { await resources.close(); rmSync(dir, { recursive: true, force: true }); });
+  const resources = new ResourceScope(), initial = new ResourceScope();
+  t.after(async () => { await initial.close(); await resources.close(); rmSync(dir, { recursive: true, force: true }); });
   const jobs = new PinkyJobs(join(dir, "pinky", "jobs.sqlite"));
   resources.defer(() => jobs.close());
-  const replies = new Map<string, string | undefined>();
   const answer = "파랑 C123";
+  const url = "https://example.org/results/42";
+  const warning = "قبل النشر، احتفظ بنسخة ثانية.";
+  const rollback = "Une marche en arrière\n\n    restore previous";
+  const base = { pinkyReport: 1, status: "completed", result: "検査終了", choices: [], unfinished: [],
+    warnings: [], rollback: [], links: [], details: ["A", "B"] };
+  const report = (fields: object = {}) => JSON.stringify({ ...base, ...fields });
+  const important = report({ warnings: [warning], rollback: [rollback], links: ["[成果](" + url + ")", "[PDF](<./result file.pdf>)"] });
+  const outputs: Record<string, string> = {
+    omitted: important, reported: report({ choices: [answer] }),
+    failed: report({ status: "failed", result: "Le feu reste rouge." }),
+    partial: report({ unfinished: ["La dernière case reste blanche."] }),
+    legacy: "🍂 " + url, invalid: report({ warnings: warning }), unknown: report({ pinkyReport: 2 }),
+    duplicate: report().replace('"warnings":[]', '"warnings":["!"],"warnings":[]'),
+    truncated: report({ result: "🌕".repeat(9000) }), offline: report(), replay: report(),
+    badIndex: report(), altered: important, misplaced: report({ details: [url] }),
+    transport: important, lost: important,
+  };
+  const replies = new Map<string, { text: string; original: string }>();
   let recorded = false;
   const service = {
     getTask: () => ({ origin: "pinky", status: "idle" }),
     capturePinkyWorkerOutputs() {},
     recordPinkyResponse() { recorded = true; },
-    pinkyWorkerAnswers: (_room: string, job: string) => job === "0" && !recorded ? []
-      : [{ question: "확인 코드를 선택하세요.", answer }],
-    deliverPinkyWorker(_room: string, job: string, _key: number, text?: string) {
-      replies.set(job, text);
+    pinkyWorkerAnswers: (_room: string, job: string) => job === "omitted" && recorded
+      ? [{ question: "Code?", answer: answer + "\nNote", selected: [answer] }] : [],
+    deliverPinkyWorker(_room: string, job: string, _key: number, text: string, original: string, choices: string) {
+      replies.set(job, { text: choices + text, original });
     },
   } as unknown as TaskService;
-  const report = "결과를 확인했어요. 선택한 코드는 **" + answer + "**입니다.";
-  const url = "https://example.org/results/42";
-  const good = answer + " 확인 완료. [결과](" + url + ")";
-  const cases: { original: string; candidate: string; outcome?: "failed" | "unconfirmed"; expected?: string }[] = [
-    { original: report, candidate: "결과를 확인했어요." },
-    { original: report, candidate: "확인 완료 <!-- " + answer + " -->" },
-    { original: "배포 실패. 이전 버전을 유지하세요.", candidate: "배포 완료." },
-    { original: "운영 검증 미완료", candidate: "검증 완료" },
-    { original: "⚠️ 배포 전 백업이 필요합니다.", candidate: "배포 준비 완료" },
-    { original: "Rollback instructions\n\n    restore previous", candidate: "Rollback instructions" },
-    { original: "[Report](" + url + ")", candidate: "[Report](" + url + "0)" },
-    { original: "Results " + url, candidate: "Done" },
-    { original: "[Download](<./result file.pdf>)", candidate: "Done" },
-    { original: "Worker reported an error.", outcome: "failed", candidate: "Everything succeeded" },
-    { original: "", outcome: "unconfirmed", candidate: "Everything succeeded" },
-    { original: report + " [링크](" + url + ")", candidate: good, expected: good },
-  ];
-  const backend = { workerReceipt: () => "delivered" } as unknown as RunnerBackend;
-  const workers = createPinkyWorkers(dir, service, backend, resources, () => ({
-    async think({ event }) {
-      if (event.type !== "worker_result") throw new Error("Unexpected event");
-      return { type: "reply", message: cases[Number(event.jobId)].candidate };
-    },
-  }));
-  for (const [index, entry] of cases.entries()) {
-    const id = String(index);
+  const backend: RunnerBackend = {
+    listLive: async () => [], workerReceipt: () => "delivered",
+    agentRunner: agent => ({ agent, start({ taskId }, emit) {
+      const id = taskId.slice("pinky-worker-".length);
+      if (id !== "lost") emit({ taskId, kind: "result", payload: { is_error: id === "transport", result: outputs[id] } });
+      return { done: Promise.resolve() } as RunHandle;
+    } }),
+  };
+  for (const id of Object.keys(outputs)) {
     jobs.enqueue("room", id, {
       brain: { provider: "codex", home: dir, index: join(dir, "index.json"), requestKey: 1, history: [] },
       agent: "codex", cwd: dir, request: "Check", assignment: "Check",
     });
-    jobs.claim(id);
-    if (!index) {
-      // The worker finished while its delivered answer was still awaiting reconciliation.
-      jobs.queueDelivery(id, "0:1", "command", { action: { type: "answer", id: "0:1", answers: [] },
-        request: "async:call", response: { key: "0:1", text: answer } });
-      jobs.deliveryState("command", "sending");
-      jobs.deliveryState("command", "accepted");
-    }
-    jobs.finish(id, entry.outcome ?? "completed", entry.original);
   }
+  createPinkyWorkers(dir, service, backend, initial).drain();
+  // Completion races an answer whose receipt is still pending reconciliation.
+  jobs.queueDelivery("omitted", "omitted:1", "command", { action: { type: "answer", id: "omitted:1", answers: [] },
+    request: "async:call", response: { key: "omitted:1", text: answer } });
+  jobs.deliveryState("command", "sending");
+  jobs.deliveryState("command", "accepted");
+  await t.waitFor(() => assert.ok(jobs.pending().every(job => job.state === "report")));
+  await initial.close();
+  const outcomes = new Map(jobs.pending().map(job => [job.id, job.outcome]));
+  assert.equal(outcomes.get("failed"), "failed");
+  assert.equal(outcomes.get("partial"), "incomplete");
+  for (const id of ["invalid", "unknown", "duplicate", "truncated", "lost"]) assert.equal(outcomes.get(id), "unconfirmed");
+
+  const journal = new SqliteJournal(join(dir, "pinky", "brain.sqlite"));
+  const turn = { roomId: "room", eventId: "result:replay", event: { type: "worker_result" as const,
+    jobId: "replay", outcome: "completed" as const, summary: base.result, details: base.details } };
+  journal.admit(turn);
+  journal.decide(turn, 0, { type: "reply", message: "[1]" });
+  journal.close();
+  const workers = createPinkyWorkers(dir, service, backend, resources, () => ({
+    async think({ event }) {
+      if (event.type !== "worker_result" || event.jobId === "offline") throw new Error("Unavailable");
+      const message = event.jobId === "altered" ? "All done " + url + "0" : event.jobId === "badIndex" ? "[2]" : "[]";
+      return { type: "reply", message };
+    },
+  }));
   workers.drain();
   assert.equal(recorded, true);
   workers.drain();
-  await t.waitFor(() => assert.equal(replies.size, cases.length));
-  for (const [index, entry] of cases.entries())
-    assert.equal(replies.get(String(index)), entry.expected ?? entry.original);
+  await t.waitFor(() => assert.equal(replies.size, Object.keys(outputs).length));
+  const message = (id: string) => replies.get(id)!.text;
+  for (const value of [answer, warning, rollback, url, "./result file.pdf"]) assert.ok(message("omitted").includes(value));
+  assert.ok(!message("omitted").includes("Note"));
+  assert.ok(!message("omitted").endsWith("B"));
+  assert.ok(replies.get("omitted")!.original.endsWith("A\n\nB"));
+  assert.ok(message("reported").includes(answer));
+  assert.equal(message("replay"), "検査終了\n\nB");
+  assert.equal(message("legacy"), outputs.legacy);
+  for (const id of ["failed", "partial", "offline", "badIndex", "altered", "misplaced"])
+    assert.equal(message(id), replies.get(id)!.original);
+  assert.ok(message("partial").includes("La dernière case reste blanche."));
+  assert.ok(message("failed").includes("Le feu reste rouge."));
+  for (const id of ["invalid", "unknown", "duplicate"]) assert.ok(message(id).includes(outputs[id]));
+  assert.ok(message("truncated").includes("🌕"));
+  assert.equal(message("transport"), "Worker reported an error.");
+  assert.equal(message("lost"), "");
 });

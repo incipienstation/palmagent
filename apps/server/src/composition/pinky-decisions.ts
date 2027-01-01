@@ -68,7 +68,8 @@ export function pinkyDecisions(jobs: Jobs, active: Map<string, RunHandle>, owner
       throw conflict();
     }
     const confirm = () => {
-      if (response) service.recordPinkyResponse(room, response.key, response.text, response.replyKey, response.choice);
+      if (response) service.recordPinkyResponse(room, response.key, response.text, response.replyKey, response.choice,
+        action.type === "answer" ? action.answers.flatMap(answer => answer.selected) : undefined);
       if (request) jobs.resolve(job, request);
       jobs.deliveryState(command, "confirmed");
     };

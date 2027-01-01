@@ -428,8 +428,10 @@ hasSessionImport(id: string, source: string) {
 // by job and prompt identity, even if another question intervened or the host restarted.
 pinkyWorkerAnswers(id: string, runId: string) {
     const prefix = "pinky-response:" + runId + ":";
-    return this.db.prepare(`SELECT json_extract(q.payload_json,'$.text') AS question,
-      json_extract(a.payload_json,'$.text') AS answer
+    const rows = this.db.prepare(`SELECT json_extract(q.payload_json,'$.text') AS question,
+      json_extract(a.payload_json,'$.text') AS answer,
+      coalesce(json_extract(a.payload_json,'$.pinkySelections'),
+        json_extract(a.payload_json,'$.pinkyChoice.selected'),'[]') AS selected
       FROM session_event_sources r JOIN events a ON a.id=r.event_id AND a.task_id=r.task_id
       JOIN session_event_sources d ON d.task_id=r.task_id
         AND d.source_id='pinky-note:decision:' || substr(r.source_id,length('pinky-response:')+1)
@@ -438,7 +440,8 @@ pinkyWorkerAnswers(id: string, runId: string) {
         AND a.kind='status' AND q.kind='assistant_text'
         AND json_extract(a.payload_json,'$.subtype')='followup'
         AND coalesce(json_extract(a.payload_json,'$.pinkyChoice.kind'),'question')='question'
-      ORDER BY a.seq`).all(id, prefix, prefix + "\uffff") as { question: string; answer: string }[];
+      ORDER BY a.seq`).all(id, prefix, prefix + "\uffff") as { question: string; answer: string; selected: string }[];
+    return rows.map(row => ({ ...row, selected: JSON.parse(row.selected) as string[] }));
   }
 
 // Use the visible transcript so result-only answers and streamed replies count the same way.

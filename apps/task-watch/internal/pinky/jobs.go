@@ -121,7 +121,8 @@ func (d stmt) jobs(op string, c obj) any {
 	case "progress":
 		d.exec("UPDATE jobs SET summary=? WHERE id=? AND state='running'", c["summary"], id)
 	case "finish":
-		d.exec("UPDATE jobs SET state='report',outcome=?,summary=? WHERE id=? AND state='running'", c["outcome"], c["summary"], id)
+		d.exec(`UPDATE jobs SET state='report',outcome=?,summary=?,input=json_set(input,'$.report',?)
+ WHERE id=? AND state='running'`, c["outcome"], c["summary"], c["report"], id)
 	case "delivered":
 		if d.exec(`UPDATE jobs SET state='done',input=json_object('request',json_extract(input,'$.request')),
  summary=substr(summary,1,1000) WHERE id=? AND state='report'`, id) {

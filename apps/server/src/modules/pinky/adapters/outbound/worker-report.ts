@@ -1,58 +1,86 @@
-import { fromMarkdown } from "mdast-util-from-markdown";
-import { toHast } from "mdast-util-to-hast";
+import { z } from "zod";
 
-// Compare the content a reader can see. A choice in a URL or an HTML comment
-// cannot stand in for an answer. Preserve link destinations, including exports,
-// even when the link label changes.
-function reportContent(markdown: string) {
-  const links = new Set<string>();
-  const parts: string[] = [];
-  const tree = toHast(fromMarkdown(markdown));
-  function visit(node: typeof tree) {
-    if (node.type === "text") {
-      parts.push(node.value);
-      for (const url of node.value.match(/https?:\/\/[^\s<>"'\x60]+/gi) ?? [])
-        links.add(url.replace(/[.,;!?)\]}]+$/, ""));
-    }
-    if (node.type === "element") {
-      const { href, src } = node.properties;
-      if (node.tagName === "a" && typeof href === "string") links.add("link:" + href);
-      if (node.tagName === "img" && typeof src === "string") links.add("image:" + src);
-    }
-    if ("children" in node) node.children.forEach(visit);
-  }
-  visit(tree);
-  return { links, text: parts.join("").normalize("NFC") };
+// Interactive workers do not share a provider-specific output schema. Validate
+// their final message here, before interpreting any of it as a shorter report.
+const paragraph = z.string().refine(text => !!text.trim() && !/[\0\uD800-\uDFFF]/u.test(text));
+const sections = z.array(paragraph);
+const schema = z.strictObject({
+  pinkyReport: z.literal(1),
+  status: z.enum(["completed", "incomplete", "failed"]),
+  result: paragraph,
+  choices: sections,
+  unfinished: sections,
+  warnings: sections,
+  rollback: sections,
+  links: sections,
+  details: sections,
+});
+type Report = z.infer<typeof schema>;
+
+export const reportInstructions = [
+  "Return ONLY one JSON object in your final answer, without a code fence, under 16000 characters. Use this shape, including empty arrays:",
+  JSON.stringify({ pinkyReport: 1, status: "completed", result: "...", choices: [], unfinished: [],
+    warnings: [], rollback: [], links: [], details: [] } satisfies Report),
+  "Set status to completed, incomplete or failed for the user's actual task. Write the concise verified result or blocker in result.",
+  "Each array holds strings. Include user choices and confirmation codes verbatim in choices, unfinished work in unfinished, deployment and other warnings in warnings, exact rollback steps in rollback, and Markdown result links and images in links.",
+  "Only details may be omitted from chat. Use it for optional, independent background paragraphs. Keep every essential fact in the other fields. Use self-contained Markdown.",
+].join("\n");
+
+function literal(value: string) {
+  // Answers and malformed envelopes are data, never links or attachment grants.
+  const length = (value.match(/`+/g) ?? []).reduce((size, run) => Math.max(size, run.length + 1), 3);
+  const fence = "`".repeat(length);
+  return [fence, value, fence].join("\n");
 }
 
-const status = /실패|오류|에러|미완|미확|미검|미배포|미적용|미실행|불가|보류|중단|차단|대기 중|남아|못했|못한|못함|않[았음은]|안 됨|안 했|안 함|❌/;
-const englishStatus = /\b(?:fail(?:ed|ures?|ing)?|errors?|incomplete|unconfirmed|unverified|unfinished|pending|blocked|partial(?:ly)?|skipped|aborted|unable|cannot|not)\b|n['’]t\b/i;
-const warning = /⚠|경고|주의|위험|롤백|되돌|복구 절차|\b(?:warnings?|caution|risk|roll[ -]?back|revert)\b/i;
-
-function mentions(text: string, value: string) {
-  // Avoid matching a short choice such as B inside Build, or a code prefix.
-  const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp("(?<![A-Za-z0-9_])" + escaped + "(?![A-Za-z0-9_])").test(text);
+export function confirmedChoices(selected: string[], reported: readonly string[], ko: boolean) {
+  const missing = selected.filter(value => !reported.includes(value));
+  return missing.length ? (ko ? "**선택값**" : "**Selections**") + "\n\n" + literal(missing.join("\n")) + "\n\n" : "";
 }
 
-export function preservesReport(original: string, summary: string, answers: readonly string[]) {
-  if (original === summary) return true;
-  const source = reportContent(original);
-  const result = reportContent(summary);
-  for (const link of source.links) if (!result.links.has(link)) return false;
-  for (const answer of answers) {
-    for (const line of answer.split("\n")) {
-      const value = line.trim().normalize("NFC");
-      if (value && mentions(source.text, value) && !mentions(result.text, value)) return false;
+export function readReport(raw: string, ko: boolean) {
+  if (!raw.trimStart().startsWith("{")) return;
+  try {
+    const data = schema.parse(JSON.parse(raw));
+    // JSON.parse alone accepts repeated keys and silently discards earlier
+    // values. This flat format contains no objects inside its arrays.
+    const strings = raw.match(/"(?:[^"\\]|\\.)*"\s*:?/g);
+    if (strings?.filter(token => token.endsWith(":")).length !== Object.keys(data).length) return;
+    const status = data.status === "completed" && data.unfinished.length ? "incomplete" : data.status;
+    const blocks = [status === "failed" ? (ko ? "**실패**" : "**Failed**")
+      : status === "incomplete" ? (ko ? "**미완료**" : "**Incomplete**") : "", data.result];
+    function section(title: string, items: string[]) {
+      if (items.length) blocks.push("**" + title + "**", ...items);
     }
-  }
-  // Preserve the full line, including the subject and negation. Once a warning
-  // starts, keep the following instructions too, even across fenced commands.
-  const lines = new Set(result.text.split("\n").map(line => line.trim()));
-  let instructions = false;
-  for (const line of source.text.split("\n")) {
-    instructions ||= warning.test(line);
-    if ((instructions || status.test(line) || englishStatus.test(line)) && line.trim() && !lines.has(line.trim())) return false;
-  }
-  return true;
+    section(ko ? "선택값" : "Selections", data.choices.length ? [literal(data.choices.join("\n"))] : []);
+    section(ko ? "남은 작업" : "Unfinished work", data.unfinished);
+    section(ko ? "주의 사항" : "Warnings", data.warnings);
+    section(ko ? "롤백" : "Rollback", data.rollback);
+    section(ko ? "결과 링크" : "Results", data.links);
+    const required = blocks.filter(Boolean).join("\n\n");
+    const original = [required, ...data.details].join("\n\n");
+    return { status, required, original, choices: data.choices, details: data.details };
+  } catch { return; }
+}
+
+export function unreadableReport(raw: string, ko: boolean, truncated: boolean) {
+  const notice = truncated
+    ? (ko ? "보고 내용이 길어 일부만 수신했어요." : "The report exceeded the capture limit. Only part was retained.")
+    : (ko ? "보고 형식을 확인하지 못했어요." : "The report format could not be verified.");
+  return notice + "\n\n" + literal(raw);
+}
+
+// The Brain selects optional paragraphs. It has no slot for rewriting a fact,
+// adding a destination, or overriding the outcome, even on journal replay.
+export function selectDetails(report: NonNullable<ReturnType<typeof readReport>>, message: string) {
+  let indexes: unknown;
+  try { indexes = JSON.parse(message); }
+  catch { return report.original; }
+  if (!Array.isArray(indexes) || indexes.some(i => !Number.isSafeInteger(i) || i < 0 || i >= report.details.length))
+    return report.original;
+  const keep = new Set(indexes);
+  // Preserve Markdown links, images, references and bare URLs even if the
+  // worker placed them in optional background. Keep references together.
+  if (report.details.some(text => /\]|:\/\/|www\.|<|\bmailto:/i.test(text))) return report.original;
+  return [report.required, ...report.details.filter((_, i) => keep.has(i))].join("\n\n");
 }
