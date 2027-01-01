@@ -51,6 +51,6 @@ for new reservations. Never replace a running shell to change implementations.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1238](https://github.com/incipienstation/palmagent/pull/1238)
 - Tests: [Live daemon and shell](../../apps/server/tests/integration/native-script-runtime.test.ts), [Screen restoration](../../apps/palmagent-runtime/src/modules/terminals/adapters/outbound/screen.rs)
 - Discussion and other evidence: [Terminal installation](../terminals.md#installation-and-scope)

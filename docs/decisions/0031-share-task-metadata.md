@@ -59,6 +59,6 @@ Revisit delivery guarantees if notifications require durable retry receipts.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1238](https://github.com/incipienstation/palmagent/pull/1238)
 - Tests: [HTTP and stream recovery](../../apps/server/tests/integration/http.test.ts), [Device revocation](../../apps/server/tests/integration/native-task-owner.test.ts), [Deadline changes](../../apps/task-watch/internal/owner/hub_test.go), [Web Push](../../apps/task-watch/internal/notify/push_test.go)
 - Discussion and other evidence: [Migration inventory](../RUST-MIGRATION.md#live-metadata-and-delivery)
