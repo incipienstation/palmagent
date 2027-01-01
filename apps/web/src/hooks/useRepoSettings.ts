@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import { useSettingsRefresh } from "./useSettingsRefresh";
 import type { RepoSettingsChange, RepoSettingsStatus } from "@palmagent/shared";
 import { api } from "../api";
 import { cacheSession, onCacheSessionReset } from "../query-lifecycle";
@@ -38,11 +39,6 @@ async function request(change?: RepoSettingsChange): Promise<boolean> {
 onCacheSessionReset(() => publish({ status: null, busy: false, stale: false, error: "", notice: "", adding: [] }));
 export function useRepoSettings() {
   const state = useSyncExternalStore(subscribe, () => snapshot);
-  useEffect(() => {
-    void request();
-    const refresh = () => { if (document.visibilityState === "visible") void request(); };
-    document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
-  }, []);
+  useSettingsRefresh(request);
   return { ...state, request };
 }
