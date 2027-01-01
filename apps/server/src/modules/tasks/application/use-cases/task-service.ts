@@ -911,11 +911,11 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
-  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget): number | false {
+  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget, pinkyReport?: string): number | false {
     const messageId = "pinky-note:" + key;
     if (this.db.hasSessionImport(task.taskId, messageId)) return false;
     const rows = this.db.importSessionEvents(task, [{ kind: "assistant_text", agent: task.agent, taskId: task.taskId,
-      ts: now, payload: { text, phase: "final", messageId, ...(replyTo && { replyTo }) } }], [messageId]);
+      ts: now, payload: { text, phase: "final", messageId, ...(replyTo && { replyTo }), ...(pinkyReport && { pinkyReport }) } }], [messageId]);
     if (!rows.length) return false;
     task.lastActivityAt = now;
     this.publishReplyEvents(task, rows);
@@ -2266,24 +2266,31 @@ export class TaskService implements PrStatusSink {
     return seq || -1;
   }
 
-  recordPinkyResponse(id: string, key: string, text: string, replyKey?: number, pinkyChoice?: PinkyChoice) {
+  recordPinkyResponse(id: string, key: string, text: string, replyKey?: number, pinkyChoice?: PinkyChoice, pinkySelections?: string[]) {
     const task = this.cache.get(id);
     const messageId = "pinky-response:" + key;
     if (!task || task.origin !== "pinky" || this.db.hasSessionImport(id, messageId)) return;
     const now = this.timing.now();
     const rows = this.db.importSessionEvents(task, [{ kind: "status", taskId: id, agent: task.agent, ts: now,
-      payload: { subtype: "followup", messageId, text, authoredText: true, pinkyChoice,
+      payload: { subtype: "followup", messageId, text, authoredText: true, pinkyChoice, pinkySelections,
         replyTo: replyKey ? this.pinkyReply(id, replyKey) : undefined } }], [messageId]);
     task.lastActivityAt = now;
     this.publishReplyEvents(task, rows);
     this.broadcastTask(id);
   }
 
-  deliverPinkyWorker(id: string, runId: string, sourceKey: number, text?: string) {
+  pinkyWorkerAnswers(id: string, runId: string) {
+    const task = this.cache.get(id);
+    if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return [];
+    return this.db.pinkyWorkerAnswers(id, runId);
+  }
+
+  deliverPinkyWorker(id: string, runId: string, sourceKey: number, text: string, original: string, choices: string) {
     const task = this.cache.get(id);
     if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return;
-    const body = text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed;
-    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey)))
+    const body = choices + (text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed);
+    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey),
+      original !== body ? original : undefined))
       this.notifyPinkyOutcome(id, runId, body);
   }
 

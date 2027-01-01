@@ -26,8 +26,8 @@ export interface Job {
   room: string;
   execution: string;
   state: "review" | "queued" | "running" | "report";
-  input: Assignment;
-  outcome?: "completed" | "failed" | "unconfirmed";
+  input: Assignment & { report?: string };
+  outcome?: NonNullable<PinkyWork["outcome"]>;
   summary?: string;
 }
 
@@ -261,8 +261,11 @@ export class PinkyJobs {
     this.db.prepare("UPDATE jobs SET summary=? WHERE id=? AND state='running'").run(summary, id);
   }
 
-  finish(id: string, outcome: Job["outcome"], summary: string) {
-    this.db.prepare("UPDATE jobs SET state='report',outcome=?,summary=? WHERE id=? AND state='running'").run(outcome, summary, id);
+  finish(id: string, outcome: Job["outcome"], summary: string, report?: string) {
+    // Keep the readable fallback and its source in one transition. Delivery
+    // drops the private input, leaving only the bounded Activity preview.
+    this.db.prepare(`UPDATE jobs SET state='report',outcome=?,summary=?,input=json_set(input,'$.report',?)
+      WHERE id=? AND state='running'`).run(outcome, summary, report ?? null, id);
   }
 
   delivered(id: string) {

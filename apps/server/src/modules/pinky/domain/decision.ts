@@ -1,7 +1,7 @@
 // Identities, accounts, permissions and delivery keys come from the host.
 export type PinkyEvent =
   | { type: "message"; text: string }
-  | { type: "worker_result"; jobId: string; outcome: "completed" | "failed" | "unconfirmed"; summary: string }
+  | { type: "worker_result"; jobId: string; outcome: "completed" | "failed" | "unconfirmed"; summary: string; details?: string[] }
   | { type: "wakeup"; reason: string };
 
 export interface Turn {
