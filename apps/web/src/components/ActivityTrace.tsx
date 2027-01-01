@@ -40,7 +40,7 @@ export function ActivityTrace({ activity, running: executing, waiting, sourceLog
             onOpenChange={next => onStepOpenChange(step.key, next)}>
             {activity.details && taskId
               ? <StepDetails taskId={taskId} activityKey={activity.key} step={step} revision={revision} render={render} />
-              : <LocalStepDetails taskId={taskId} sourceLog={sourceLog} activity={activity} step={source as TraceOperation} render={render} />}
+              : <LocalStepDetails taskId={taskId} sourceLog={sourceLog} step={source as TraceOperation} render={render} />}
           </ActivityRow>;
         })}
       </Trace>
@@ -73,7 +73,7 @@ function StepDetails({ taskId, activityKey, step, revision, render }: { taskId: 
 
 // Old snapshots/raw streams still use the same disclosure UI. Fetch only the
 // selected operation's deferred members, never the entire Activity range.
-function LocalStepDetails({ taskId, sourceLog, activity, step, render }: { taskId?: string; sourceLog: LogItem[]; activity: Activity; step: TraceOperation; render: Props["render"] }) {
+function LocalStepDetails({ taskId, sourceLog, step, render }: { taskId?: string; sourceLog: LogItem[]; step: TraceOperation; render: Props["render"] }) {
   const members = sourceLog.filter(item => step.members.includes(item.key));
   const deferred = members.filter(item => item.kind !== "assistant_text" && item.detailsDeferred);
   const queries = useLegacyTraceDetails(taskId, deferred);

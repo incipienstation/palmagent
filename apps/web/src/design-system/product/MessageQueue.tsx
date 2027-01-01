@@ -1,5 +1,4 @@
 import { Alert } from "@/components/ui/alert";
-import { ComposerAction } from "@/components/ComposerPrimitives";
 import { X, ChevronDown, ChevronUp, CornerDownRight, Ellipsis, List, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { Pending } from "@/components/ui/spinner";
 import { SkillChips } from "@/components/SkillChips";
@@ -13,22 +12,13 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/compon
 import { useLongPress } from "@/hooks/useLongPress";
 import { cn } from "@/lib/utils";
 
-// The host owns the edit lease and draft. The same action closes the editor
-// from the save button and from the composer's keyboard shortcut.
-export function queueEditControls({ busy, expired, canSave, finish }: {
-  busy: boolean; expired?: boolean; canSave: boolean; finish(save: boolean): void;
+export function QueueEditHeader({ busy, expired, onCancel }: {
+  busy?: boolean; expired?: boolean; onCancel(): void;
 }) {
-  const sendDisabled = busy || expired || !canSave;
-  return {
-    sendDisabled,
-    header: <div className="flex w-full items-center gap-2">
-      <span className="text-sm" role="status">{expired ? "Edit expired — draft preserved" : "Editing queued message"}</span>
-      <IconButton className="ml-auto shrink-0"
-        aria-label="Cancel editing" disabled={busy} onClick={() => finish(false)}><X /></IconButton>
-    </div>,
-    controls: <ComposerAction intent="save" aria-label="Save queued message"
-      disabled={sendDisabled} onClick={() => finish(true)} />,
-  };
+  return <div className="flex w-full items-center gap-2">
+    <span className="text-sm" role="status">{expired ? "Edit expired — draft preserved" : "Editing queued message"}</span>
+    <IconButton className="ml-auto shrink-0" aria-label="Cancel editing" disabled={busy} onClick={onCancel}><X /></IconButton>
+  </div>;
 }
 
 const queueActionStyle = "min-h-(--pds-touch) gap-4 rounded-2xl px-4 py-1 text-left text-lg whitespace-normal wrap-anywhere";

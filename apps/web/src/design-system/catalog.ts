@@ -115,7 +115,7 @@ const sections = [
     ["pds-product--routine", "Routine", "RoutineSchedule"],
   ]],
   ["Product/Conversation", [
-    ["pds-product--composer", "Composer", "ComposerField", "useComposerLayout"],
+    ["pds-product--composer", "Composer", "ComposerField", "ComposerAction", "useComposerLayout"],
     ["pds-product--message", "Message", "Bubble", "MessageContent", "MessageHeader"],
     ["pds-product--conversation-dock", "ConversationDock"],
     ["pds-product--question", "Question", "QuestionCard"],

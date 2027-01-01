@@ -11,7 +11,7 @@ export function formatFileSize(size: number) {
   return `${(size / 1024 ** 3).toFixed(1)} GiB`;
 }
 
-export function FileAttachment({ name, size, href }: { name: string; size?: number; href?: string }) {
+function FileAttachment({ name, size, href }: { name: string; size?: number; href?: string }) {
   const content = <><FileText aria-hidden data-icon="inline-start" className="shrink-0" />
     <span className="flex min-w-0 flex-col text-left">
       <span className="truncate" title={name}>{name}</span>

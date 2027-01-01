@@ -1,6 +1,6 @@
 // The catalog and browser checks share exactly the same allowed pairs.
 // 4.5 applies to normal text, 3 to essential non-text indicators.
-export const statusRoles = ["queued", "running", "approval", "input", "idle", "failed", "cancelled", "archived"] as const;
+const statusRoles = ["queued", "running", "approval", "input", "idle", "failed", "cancelled", "archived"] as const;
 
 export type ColorPair = { ink: string; fill: string; minimum: number };
 

@@ -93,8 +93,15 @@ export function useTaskComposer(taskId: string, task: TaskState | undefined, inl
   const pendingDeliveries = queue?.messages.filter(m => !!m.replyTo || !isWaitingMessage(m)) ?? [];
   const displayedQueue = queue && { ...queue, messages: queue.messages.filter(isWaitingMessage) };
   const resumeDisabled = !!queue?.messages.some(m => m.status === "unknown" || m.status === "sending");
-  const att = edit ? editAtt : normalAtt;
-  const hasDraft = hasMessageContent(edit ? editText : compose, att.images, edit ? editSkills : skills);
+  const dismissSendError = () => setSendError(undefined);
+  const draft = edit
+    ? { value: editText, onChange: setEditText, attachments: editAtt, skills: editSkills, onSkillsChange: setEditSkills }
+    : {
+        value: compose, attachments: normalAtt, skills, onSkillsChange: setSkills,
+        onChange: sendError && !acknowledged ? (value: string) => { dismissSendError(); setCompose(value); } : setCompose,
+      };
+  const att = draft.attachments;
+  const hasDraft = hasMessageContent(draft.value, att.images, draft.skills);
   const draftReady = hasDraft && !att.preparing;
   useEffect(() => {
     if (!edit || edit.expired) return;
@@ -292,9 +299,8 @@ export function useTaskComposer(taskId: string, task: TaskState | undefined, inl
   }
 
   const sending = isSendingAction(activity.kind) || pendingDeliveries.some(m => m.status === "sending");
-  const canStop = active || sending || activity.stopping;
   // Preserve one primary action through submission and delayed Stop snapshots.
-  const primaryAction: "save" | "send" | "stop" = edit ? "save" : reply ? "send" : compacting || activity.stopping || sending || canStop && !hasDraft ? "stop" : "send";
+  const showStop = !edit && !reply && (compacting || activity.stopping || sending || (active && !hasDraft));
   const canCancel = running || status === "queued";
   const canArchive = !!task && canArchiveTask(task, confirmedQueue);
 
@@ -304,5 +310,13 @@ export function useTaskComposer(taskId: string, task: TaskState | undefined, inl
     ...request, answers: skip ? request.answers.map(a => ({ ...a, selected: [], notes: undefined })) : request.answers,
   }), inlineFeedback ? undefined : () => toast({ title: "Answer sent", variant: "success" }));
   const approve = (decision: "approve" | "deny") => act(decision === "approve" ? "approve" : "deny", () => taskOperations.approve({ decision, requestId: task?.pendingApproval?.requestId ?? null }));
-  return { sendError: acknowledged ? undefined : sendError?.message, dismissSendError: () => setSendError(undefined), reply, setReply, catalog, activity, busy, compose, setCompose, skills, setSkills, editSkills, setEditSkills, edit, editText, setEditText, att, draftReady, deliveryMode, setDeliveryMode, confirmedQueue, queue, pendingDeliveries, displayedQueue, resumeDisabled, localOwner, status, running, placeholder, awaiting, answering, composeMode, settingsReadOnly, displayedModel, displayedEffort, setModel, setEffort, permission: shared ? "managed" : permission, setPermission, primaryAction, canCancel, canArchive, startEdit, endEdit, send, choosePinkyOption, queueAction, cancel, resume, answer, approve };
+  return {
+    sendError: acknowledged ? undefined : sendError?.message, dismissSendError,
+    draft, compose, setCompose, reply, setReply, edit, startEdit, endEdit,
+    deliveryMode, setDeliveryMode, confirmedQueue, queue, pendingDeliveries, displayedQueue, resumeDisabled,
+    activity, busy, localOwner, status, running, placeholder, awaiting, answering, composeMode, showStop,
+    catalog, settingsReadOnly, displayedModel, displayedEffort, setModel, setEffort,
+    permission: shared ? "managed" : permission, setPermission,
+    canCancel, canArchive, send, choosePinkyOption, queueAction, cancel, resume, answer, approve,
+  };
 }

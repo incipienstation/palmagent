@@ -1,14 +1,16 @@
 import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
 import { PINKY_WORKSPACE_ID } from "@palmagent/shared";
-import { Pending } from "@/components/ui/spinner";
+import { Pending, Spinner } from "@/components/ui/spinner";
 import { VoiceWaveform } from "./VoiceWaveform";
 import { ComposerAction, SkillTrigger } from "./ComposerPrimitives";
+import { SendControl, type DeliveryChoice } from "./SendControl";
+import { QueueEditHeader } from "@/design-system/product/MessageQueue";
 import { ComposerField, useComposerLayout } from "@/design-system/product/ComposerField";
 import { usePinkyLanguage } from "../pinky-language";
 import { useVoiceInput } from "../use-voice-input";
 import { Alert } from "./ui/alert";
 import { useRef, useState, type ReactNode } from "react";
-import { Loader2, Mic, Square } from "lucide-react";
+import { Mic, Square } from "lucide-react";
 import { SkillChips } from "./SkillChips";
 import { SkillMenu, useSkillPicker } from "./SkillPicker";
 import { Popover, PopoverAnchor } from "./ui/popover";
@@ -22,8 +24,7 @@ import { InputGroupAddon } from "./ui/input-group";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
 import type { AgentSettingsProps } from "./AgentSettings";
 
-export function Composer({ id, keepFocus, onNavigateLeft, compact, value, onChange, placeholder, label, action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
-  attachments, settings, description, defaultModelLabel, controls, header, usage, settingsReadOnly, target, skills, onSkillsChange, commandActive, voiceScope = id }: {
+type ComposerProps = {
   id: string;
   keepFocus?: boolean;
   onNavigateLeft?: () => boolean;
@@ -33,7 +34,7 @@ export function Composer({ id, keepFocus, onNavigateLeft, compact, value, onChan
   placeholder: string;
   label: string;
   action: string;
-  onSend?: () => void;
+  onSend: () => void;
   onStop?: () => void;
   stopping?: boolean;
   stopLabel?: string;
@@ -44,8 +45,8 @@ export function Composer({ id, keepFocus, onNavigateLeft, compact, value, onChan
   settings: AgentSettingsProps;
   defaultModelLabel?: string;
   description: string;
-  controls?: ReactNode;
-  header?: ReactNode;
+  delivery?: DeliveryChoice;
+  editor?: { expired?: boolean; onCancel(): void } | null;
   usage?: ReactNode;
   settingsReadOnly?: string;
   voiceScope?: string;
@@ -54,7 +55,14 @@ export function Composer({ id, keepFocus, onNavigateLeft, compact, value, onChan
   onSkillsChange?: (skills: SkillSelection[]) => void;
   /** A built-in command owns the slash token and submission. */
   commandActive?: boolean;
-}) {
+};
+
+export function Composer({
+  id, keepFocus, onNavigateLeft, compact, value, onChange, placeholder, label,
+  action, onSend, onStop, stopping, stopLabel = "Stop", busy, disabled, sendDisabled,
+  attachments, settings, description, defaultModelLabel, delivery, editor, usage,
+  settingsReadOnly, target, skills, onSkillsChange, commandActive, voiceScope = id,
+}: ComposerProps) {
   const language = usePinkyLanguage();
   const ko = compact && language === "ko";
   const settingsMenu = useSettingsMenu();
@@ -73,27 +81,39 @@ export function Composer({ id, keepFocus, onNavigateLeft, compact, value, onChan
   }, () => !composing.current);
   const hasDraft = hasMessageContent(value, attachments.images, skills);
   const compactVoice = voice.active && !hasDraft;
-  const cannotSend = voice.active || disabled || busy || sendDisabled || attachments.preparing || !hasDraft;
-  const needsToolbar = voice.active || !!voice.error || picker.open || !!header || configure || settingsMenu.open || menuOpen || attachments.preparing;
+  const locked = disabled || busy;
+  const cannotSend = locked || voice.active || !!onStop || sendDisabled || editor?.expired || attachments.preparing || !hasDraft;
+  const needsToolbar = voice.active || !!voice.error || picker.open || !!editor || configure || settingsMenu.open || menuOpen || attachments.preparing;
   const layout = useComposerLayout(textarea, { hasDraft, forceExpanded: needsToolbar });
   // Disabling the native editor drops focus during a send or a queued first turn.
   // Keep the draft locked without reclaiming focus if the user moves elsewhere.
-  const locked = disabled || busy;
   const readOnly = keepFocus && layout.focused && locked;
   const voiceLabel = voice.active
     ? (ko ? "음성 입력 중지" : "Stop voice input")
     : (ko ? "음성 입력 시작" : "Start voice input");
 
+  let primary: ReactNode;
+  if (editor) {
+    primary = <ComposerAction intent="save" aria-label="Save queued message" onClick={onSend} disabled={cannotSend} />;
+  } else if (onStop) {
+    primary = <ComposerAction intent="stop" aria-label={stopLabel} title={stopping ? (ko ? "중지 중…" : "Stopping…") : stopLabel}
+      disabled={stopping} onClick={onStop} />;
+  } else if (delivery) {
+    primary = <SendControl {...delivery} onSend={onSend} disabled={!!busy || voice.active} sendDisabled={cannotSend} />;
+  } else {
+    primary = <ComposerAction aria-label={action} title={action} onClick={onSend} disabled={cannotSend} busy={busy} />;
+  }
+
   return <Popover open={picker.open} onOpenChange={open => { if (!open) picker.close(); }}><PopoverAnchor asChild><ComposerField
     aria-label={ko ? "메시지 입력창" : "Message composer"} layout={layout} usage={usage} pending={busy || stopping}
     onMouseDownCapture={event => {
       if (keepFocus && event.button === 0 && textarea.current === document.activeElement
-        && event.target instanceof Element && event.target.closest("[data-composer-send]")) event.preventDefault();
+        && event.target instanceof Element && event.target.closest('[data-composer-action="send"], [data-composer-action="queue"]')) event.preventDefault();
     }}
     input={{
       textarea, composing, hidden: compactVoice, id, "aria-label": label, value, placeholder,
       disabled: locked && !readOnly, readOnly, "aria-disabled": readOnly || undefined,
-      cannotSend, onSend, submitOnEnter: !controls,
+      cannotSend, onSend,
       onChange: e => { onChange(e.target.value); picker.cursor(e.target, true); }, onPaste: locked ? undefined : attachments.onPaste,
       onSelect: e => picker.cursor(e.currentTarget),
       "aria-autocomplete": skillContext ? "list" : undefined, "aria-controls": picker.open && picker.matches.length && !picker.loading ? picker.id : undefined,
@@ -124,7 +144,7 @@ export function Composer({ id, keepFocus, onNavigateLeft, compact, value, onChan
       <IconButton variant={voice.active ? "secondary" : "ghost"}
         className="shrink-0" aria-label={voiceLabel} title={voiceLabel}
         aria-pressed={voice.active} disabled={disabled || busy || !context || voice.loading || voice.state === "stopping"} onClick={() => { setMenuOpen(false); setConfigure(false); picker.close(); voice.toggle(); }}>
-        {voice.state === "stopping" ? <Loader2 className="motion-safe:animate-spin" /> : voice.active ? <Square /> : <Mic />}
+        {voice.state === "stopping" ? <Spinner /> : voice.active ? <Square /> : <Mic />}
       </IconButton>
       {voice.prompt && <Sheet open onOpenChange={open => { if (!open) voice.prompt?.close(); }}>
         <SheetContent>
@@ -142,11 +162,7 @@ export function Composer({ id, keepFocus, onNavigateLeft, compact, value, onChan
           </SheetBody>
         </SheetContent>
       </Sheet>}
-      {onStop && <ComposerAction intent="stop" aria-label={stopLabel} title={stopping ? (ko ? "중지 중…" : "Stopping…") : stopLabel}
-        disabled={stopping} onClick={onStop} />}
-      {controls ? <fieldset disabled={voice.active} className="min-w-0 shrink-0 disabled:opacity-40">{controls}</fieldset> : !onStop &&
-        <ComposerAction type={onSend ? "button" : "submit"} onClick={onSend} aria-label={action} title={action}
-          disabled={cannotSend} busy={busy} />}
+      {primary}
     </>}>
     {(voice.state === "recording" || voice.state === "stopping") && <span role="status" className="sr-only">{voice.state === "stopping" ? (ko ? "음성 변환 마무리 중…" : "Finishing transcription…") : (ko ? "녹음 중…" : "Recording…")}</span>}
     {voice.error && <InputGroupAddon align="block-start" className="px-3">
@@ -158,7 +174,9 @@ export function Composer({ id, keepFocus, onNavigateLeft, compact, value, onChan
         textarea.current?.focus();
       })} />
     </InputGroupAddon>}
-    {header && <InputGroupAddon align="block-start" className="px-3">{header}</InputGroupAddon>}
+    {editor && <InputGroupAddon align="block-start" className="px-3">
+      <QueueEditHeader {...editor} busy={busy} />
+    </InputGroupAddon>}
     {attachments.images.length > 0 && <InputGroupAddon align="block-start" className="px-3 pt-2 pb-1">
       <AttachmentTray language={compact ? language : undefined} images={attachments.images} disabled={busy} onRemove={attachments.remove} />
     </InputGroupAddon>}

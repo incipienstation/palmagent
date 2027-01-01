@@ -22,7 +22,7 @@ export function useSkillDraft(key: string): [SkillSelection[], Dispatch<SetState
 
 // Slash must begin a token; URLs and ./paths do not open the menu. A second
 // slash closes it, leaving absolute paths and literal text untouched.
-export function slashToken(value: string, caret: number) {
+function slashToken(value: string, caret: number) {
   if (caret < 0 || caret > value.length) return null;
   const match = /(?:^|\s)\/([\p{L}\p{N}_.:-]*)$/u.exec(value.slice(0, caret));
   return match ? { start: caret - match[1].length - 1, end: caret, query: match[1] } : null;

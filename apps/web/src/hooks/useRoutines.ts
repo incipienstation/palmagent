@@ -44,7 +44,7 @@ function writeRoutine(actual: Routine): void {
     : [actual]);
 }
 
-export async function reloadRoutines(): Promise<void> {
+async function reloadRoutines(): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: clientReadKeys.routines(), refetchType: "active" });
 }
 

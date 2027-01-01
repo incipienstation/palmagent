@@ -1,27 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
-import { ArrowUp, Check, ListPlus, Loader2, Square } from "lucide-react";
-import { floatingField } from "@/design-system/controls";
+import { ArrowUp, Check, ListPlus, Square } from "lucide-react";
+import { iconSize } from "@/design-system/tokens/foundations";
 import { useSendShortcut } from "../SendShortcutProvider";
 import { useFadingPlaceholder } from "../hooks/useFadingPlaceholder";
 import { cn } from "../lib/utils";
 import { IconButton } from "./ui/button";
-import { InputGroup, InputGroupTextarea } from "./ui/input-group";
+import { InputGroupTextarea } from "./ui/input-group";
+import { Spinner } from "./ui/spinner";
 import { ComposerScrollbar } from "./ComposerScrollbar";
-
-export function ComposerSurface({ className, pending, ...props }: ComponentProps<typeof InputGroup> & { pending?: boolean }) {
-  return <InputGroup className={cn(floatingField, "composer overflow-clip p-1", pending && "composer-pending", className)} {...props} />;
-}
 
 /** Shared native input behavior for task and side-chat composers. */
 export function ComposerInput({ textarea, composing: externalComposing, expanded, hidden: compactVoice = false,
-  value, placeholder = "", cannotSend, onSend, submitOnEnter, onKeyDown, ...props }: Omit<ComponentProps<"textarea">, "value" | "ref"> & {
+  value, placeholder = "", cannotSend, onSend, onKeyDown, ...props }: Omit<ComponentProps<"textarea">, "value" | "ref"> & {
   textarea: RefObject<HTMLTextAreaElement | null>;
   composing?: RefObject<boolean>;
   expanded: boolean;
   value: string;
   cannotSend?: boolean;
-  onSend?: () => void;
-  submitOnEnter?: boolean;
+  onSend: () => void;
 }) {
   const localComposing = useRef(false);
   const composing = externalComposing ?? localComposing;
@@ -124,8 +120,7 @@ export function ComposerInput({ textarea, composing: externalComposing, expanded
         if (shortcut !== "enter" && !event.metaKey && !event.ctrlKey) return;
         event.preventDefault();
         if (event.repeat || cannotSend) return;
-        if (onSend) onSend();
-        else if (submitOnEnter) event.currentTarget.form?.requestSubmit();
+        onSend();
       }}
       hidden={compactVoice} placeholder={hint.text} data-placeholder-fading={hint.fading}
       className="composer-input block w-full px-3"
@@ -145,13 +140,12 @@ const actionIcons = { send: ArrowUp, queue: ListPlus, save: Check, stop: Square 
 export function ComposerAction({ intent = "send", busy, className, ...props }: Omit<ComponentProps<typeof IconButton>, "children"> & {
   intent?: keyof typeof actionIcons; busy?: boolean;
 }) {
-  const stop = intent === "stop";
-  const Icon = busy ? Loader2 : actionIcons[intent];
-  return <IconButton data-composer-send={intent === "send" || intent === "queue" || undefined}
+  const Icon = actionIcons[intent];
+  // Stop must not inherit focus from the button that just submitted a message.
+  return <IconButton key={intent === "stop" ? "stop" : "submit"} data-composer-action={intent}
     className={cn("group shrink-0 active:bg-transparent", className)} {...props}>
-    <span data-stop-visual={stop || undefined} data-send-visual={!stop || undefined} aria-hidden="true"
-      className="pointer-events-none flex size-10 items-center justify-center rounded-full border border-action-pressed bg-primary text-primary-foreground group-active:bg-action-pressed">
-      <Icon className={cn("size-(--pds-icon-row)", busy && "motion-safe:animate-spin")} fill={stop && !busy ? "currentColor" : undefined} />
+    <span aria-hidden="true" className="composer-action-visual pointer-events-none flex size-10 items-center justify-center rounded-full border border-action-pressed bg-primary text-primary-foreground group-active:bg-action-pressed">
+      {busy ? <Spinner className={iconSize.row} /> : <Icon className={cn(iconSize.row, intent === "stop" && "fill-current")} />}
     </span>
   </IconButton>;
 }

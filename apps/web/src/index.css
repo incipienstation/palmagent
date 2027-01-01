@@ -401,7 +401,7 @@
     --pds-touch: 44px;
     --pds-control-height: 44px;
   }
-  .composer-toolbar :is([data-send-visual], [data-stop-visual]) {
+  .composer-action-visual {
     max-width: 40px;
     max-height: 40px;
   }

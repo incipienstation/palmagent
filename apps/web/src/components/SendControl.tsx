@@ -5,15 +5,16 @@ import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { haptic, useLongPress } from "../hooks/useLongPress";
 import { cn } from "../lib/utils";
 
-// Only an existing task exposes a choice. Pinky can queue internally while
-// another worker is busy without offering the user a delivery mode.
-export function hasDeliveryMenu(conversation: "task" | "pinky" | "new" | "side", action: "send" | "save" | "stop") {
-  return conversation === "task" && action === "send";
-}
+export type DeliveryChoice = {
+  mode: "send" | "queue";
+  onMode(mode: "send" | "queue"): void;
+};
 
-export function SendControl({ mode, onMode, onSend, disabled, sendDisabled }: {
-  mode: "send" | "queue"; onMode: (mode: "send" | "queue") => void;
-  onSend: () => void; disabled: boolean; sendDisabled: boolean;
+// Even with an empty draft, a hold or Arrow Down can change the delivery mode.
+export function SendControl({ mode, onMode, onSend, disabled, sendDisabled }: DeliveryChoice & {
+  onSend: () => void;
+  disabled: boolean;
+  sendDisabled: boolean;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
