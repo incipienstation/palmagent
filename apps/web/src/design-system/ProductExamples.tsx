@@ -257,7 +257,10 @@ export function MessageExample() {
   return <Example title="Message" usage="Group the author’s text with its attachments. Keep code controls and follow-up actions reachable without widening the transcript."
     controls={<><Flag label="Attachment" value={attachment} change={showAttachment} /><Flag label="Code" value={code} change={showCode} />
       <Flag label="Long filename" value={long} change={setLong} /></>}
-    code={'<Message author="user" attachments={files}>{caption}</Message>\n<Message author="assistant" actions={actions}>{response}</Message>'}
+    code={`<>
+  <Message author="user" attachments={files}>{caption}</Message>
+  <Message author="assistant" actions={actions}>{response}</Message>
+</>`}
     properties={{ author: "Controls alignment and spacing.", attachments: "Resolved file, image or video previews.", photosOnly: "Use a gallery outside the caption bubble.", actions: "Optional actions below a response." }}>
     <div className="min-w-0">
       <Message author="user" attachments={attachment ? [<FileAttachment key="notes" name={long ? "navigation-accessibility-review-and-release-notes.txt" : "notes.txt"} size={2304} />] : undefined}>

@@ -26,7 +26,10 @@ function TaskExample() {
   return <Example title="Task" usage="Show the project above the title. Pair a colored status indicator with its text label."
     controls={<><TaskStatusChoice value={status} change={setStatus} />
       <Flag label="Isolated workspace" value={isolated} change={setIsolated} /></>}
-    code={'<RepoChip repo={repo} isolated={isolated} />\n<StatusBadge status={task.status} />'}
+    code={`<>
+  <RepoChip repo={repo} isolated={isolated} />
+  <StatusBadge status={task.status} />
+</>`}
     properties={{ repo: "The task’s project.", isolated: "Show the worktree indicator.", status: "Use the task state to resolve both the label and tone." }}>
     <RepoChip repo={spaces.get("design")} isolated={isolated} />
     <Text variant="title">Review the search experience</Text>
@@ -40,7 +43,15 @@ function SpaceExample() {
   const [latest] = useState(() => Date.now() - 3 * 60_000);
   return <Example title="Space" usage="Include enough path context to distinguish two workspaces with the same name."
     controls={<Flag label="Show base branch" value={base} change={setBase} />}
-    code={'<SpaceRow repo={repo} qualifier={spaceQualifier(repo, repos)} activity={activity} onSelect={select} />\n<SpaceSelectOptions repos={repos} showBaseRef={showBaseRef} />'}
+    code={`<>
+  <SpaceRow repo={repo} qualifier={spaceQualifier(repo, repos)}
+    activity={activity} onSelect={() => setValue(repo.id)} />
+  <SettingsCard>
+    <SettingsSelectRow label="Space" value={value} onValueChange={setValue}>
+      <SpaceSelectOptions repos={repos}${base ? " showBaseRef" : ""} />
+    </SettingsSelectRow>
+  </SettingsCard>
+</>`}
     properties={{ repo: "The Space shown in the row.", qualifier: "The shortest unique path suffix.", activity: "Recent work and requests for attention.",
       onSelect: "Open the Space. This example updates the picker.", repos: "All spaces used to resolve duplicate names.", options: "Optional subset of choices.", showBaseRef: "Show the default starting point." }}>
     <ul data-pds-density="comfortable" className="divide-y" aria-label="Spaces list">

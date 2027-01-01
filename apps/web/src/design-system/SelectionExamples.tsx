@@ -17,8 +17,12 @@ export function OptionItemExample() {
   const [long, expand] = useState(false);
   return <Example title="Option item" usage="Use a short qualifier to distinguish similar names. A check marks the current choice."
     controls={<><Flag label="Disabled" value={disabled} change={disable} /><Flag label="Long label" value={long} change={expand} /></>}
-    code={'<OptionItem value="work" start={<UserRound />}\n  label="Work" description="Project team" disabled={disabled} />'}
-    properties={{ value: "Stable identifier within the list.", start: "Optional icon.", description: "Secondary information.", disabled: "Keep an unavailable choice visible." }}>
+    code={`<OptionList label="Accounts" selection={{ value: selected, onChange: select }}>
+  <OptionItem value="work" start={<UserRound />}
+    label="${long ? "Product design and accessibility research team" : "Work"}" description="Project team"${disabled ? " disabled" : ""} />
+  <OptionItem value="personal" start={<UserRound />} label="Personal" />
+</OptionList>`}
+    properties={{ selection: "OptionList shares the current value and change handler.", value: "Stable identifier within the list.", start: "Optional icon.", description: "Secondary information.", disabled: "Keep an unavailable choice visible." }}>
     <OptionList label="Accounts" selection={{ value: selected, onChange: select }}>
       <OptionItem value="work" start={<UserRound />} disabled={disabled}
         label={long ? "Product design and accessibility research team" : "Work"} description="Project team" />
@@ -122,7 +126,11 @@ function FilteredList({ initialQuery = "", initialStatus = "All" }) {
 
 export function FilterPanelExample() {
   return <Example title="Filter panel" usage="Filter the list immediately. Remove individual filters from the results or clear them together."
-    code={'<FilterPanel title="Task filters" description={summary}\n  trigger={trigger} filters={filters}>{fields}</FilterPanel>\n<FilterChips trigger={trigger} filters={filters} />'}
+    code={`<>
+  <FilterPanel title="Task filters" description={summary}
+    trigger={trigger} filters={filters}>{fields}</FilterPanel>
+  <FilterChips trigger={trigger} filters={filters} />
+</>`}
     properties={{ filters: "Each active entry supplies a name, label and reset callback.", trigger: "Share the button ref with the chips for focus restoration." }}>
     <FilteredList />
   </Example>;
