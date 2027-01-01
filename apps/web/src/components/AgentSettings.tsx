@@ -1,16 +1,16 @@
-import { BackButton } from "@/design-system/patterns/BackButton";
+import { BackButton } from "@/shared/ui/patterns/BackButton";
 import { usePinkyLanguage } from "../pinky-language";
-import { Button } from "./ui/button";
+import { Button } from "@/shared/ui/button";
 import { ChevronRight } from "lucide-react";
-import { OptionItem, OptionList } from "@/design-system/patterns/OptionList";
+import { OptionItem, OptionList } from "@/shared/ui/patterns/OptionList";
 import { useLayoutEffect, useRef, useState } from "react";
 import { DEFAULT_PERMISSION, PERMISSIONS, permissionAlias, type AgentKind, type ModelCatalogChoice, type PinkyLanguage } from "@palmagent/shared";
 import { DEFAULT_OPTION, effortChoices, modelChoices, type AgentCatalog } from "../model-choices";
-import { SheetContent } from "./ui/sheet";
-import { FormOverlay } from "@/design-system/patterns/FormOverlay";
-import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
+import { SheetContent } from "@/shared/ui/sheet";
+import { FormOverlay } from "@/shared/ui/patterns/FormOverlay";
+import type { FocusReturn } from "@/shared/ui/focus-return";
 import { SettingsCard, SettingsField, SettingsSelectRow, SettingsSwitchRow, SettingsDetail } from "./SettingsLayout";
-import { SelectItem } from "./ui/select";
+import { SelectItem } from "@/shared/ui/select";
 import { AgentPicker } from "./AgentPicker";
 
 export function selectablePermission(agent: AgentKind, value: string): string {

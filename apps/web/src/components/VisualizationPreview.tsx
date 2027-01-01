@@ -1,10 +1,10 @@
-import { ContentViewer, ViewerHeader } from "@/design-system/patterns/ContentViewer";
+import { ContentViewer, ViewerHeader } from "@/shared/ui/patterns/ContentViewer";
 import { conversationApiPath } from "@palmagent/shared";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner } from "@/shared/ui/spinner";
 import { useContext, useState } from "react";
 import { Maximize } from "lucide-react";
-import { IconButton } from "./ui/button";
-import { Dialog, DialogTrigger } from "./ui/dialog";
+import { IconButton } from "@/shared/ui/button";
+import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
 import { ImageTaskContext } from "./ImagePreview";
 
 function VisualizationFrame({ src, name, preview = false }: { src: string; name: string; preview?: boolean }) {

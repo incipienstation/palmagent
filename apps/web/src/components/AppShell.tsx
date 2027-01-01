@@ -1,9 +1,9 @@
-import { BackButton } from "@/design-system/patterns/BackButton";
-import { HeaderActions, HeaderTitle, NavigationHeader } from "@/design-system/patterns/NavigationHeader";
-import { Spinner } from "@/components/ui/spinner";
+import { BackButton } from "@/shared/ui/patterns/BackButton";
+import { HeaderActions, HeaderTitle, NavigationHeader } from "@/shared/ui/navigation-header";
+import { Spinner } from "@/shared/ui/spinner";
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { ConnectionFeedback } from "@/design-system/product/ConnectionFeedback";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import type { ConnState } from "../hooks/useInbox";
 import { goBack } from "../router";
 import { useUpdateFeedback } from "./update-feedback-context";

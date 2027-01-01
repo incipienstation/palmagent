@@ -1,14 +1,14 @@
-import { Pending } from "@/components/ui/spinner";
-import { ScrollArea } from "./ui/scroll-area";
+import { Pending } from "@/shared/ui/spinner";
+import { ScrollArea } from "@/shared/ui/scroll-area";
 import { TERMINAL_POLICY, terminalSize } from "@palmagent/shared/terminals";
 import { type TouchEvent as ReactTouchEvent, useEffect, useRef, useState } from "react";
 import type { Terminal } from "@xterm/xterm";
 import type { TerminalFrame, TerminalInput } from "@palmagent/shared/terminals";
 import { terminalInputChunks } from "@palmagent/shared/terminals";
 import { useTerminalOperations } from "../hooks/remote-operations";
-import { ButtonGroup } from "./ui/button-group";
-import { cn } from "../lib/utils";
-import { Button, IconButton } from "./ui/button";
+import { ButtonGroup } from "@/shared/ui/button-group";
+import { cn } from "@/shared/lib/utils";
+import { Button, IconButton } from "@/shared/ui/button";
 import { Minus, Plus } from "lucide-react";
 import "@xterm/xterm/css/xterm.css";
 

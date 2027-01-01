@@ -1,9 +1,9 @@
-import { ActionFeedback } from "@/design-system/patterns/Feedback";
-import { Spinner } from "@/components/ui/spinner";
+import { ActionFeedback } from "@/shared/ui/patterns/Feedback";
+import { Spinner } from "@/shared/ui/spinner";
 import { useId, useState } from "react";
 import { useTelemetrySettings } from "../hooks/useTelemetrySettings";
-import { Button } from "./ui/button";
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { SettingsCard, SettingsField, SettingsSwitchRow, SettingsHelp } from "./SettingsLayout";
 
 function SharingDetails() {

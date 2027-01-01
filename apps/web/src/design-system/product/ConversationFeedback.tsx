@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { CircleAlert, CircleHelp, X } from "lucide-react";
-import { IconButton } from "@/components/ui/button";
-import { Feedback } from "../patterns/Feedback";
-import { Pending } from "@/components/ui/spinner";
-import { cn } from "@/lib/utils";
+import { IconButton } from "@/shared/ui/button";
+import { Feedback } from "@/shared/ui/patterns/Feedback";
+import { Pending } from "@/shared/ui/spinner";
+import { cn } from "@/shared/lib/utils";
 
 export function HistoryFeedback({ initial, error, retry, paused }: {
   initial: boolean; error?: string; retry?: () => void; paused?: boolean;

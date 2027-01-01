@@ -1,7 +1,7 @@
 import type { TaskAccount } from "@palmagent/shared";
 import { Mic } from "lucide-react";
 import { SettingsSelectRow } from "./SettingsLayout";
-import { SelectItem } from "./ui/select";
+import { SelectItem } from "@/shared/ui/select";
 
 export function VoiceAccountSetting({ account, setAccount, accounts = [], isPending }: {
   account: string; setAccount(value: string): void; accounts?: TaskAccount[]; isPending?: boolean;

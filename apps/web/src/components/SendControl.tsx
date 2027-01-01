@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { ComposerAction } from "./ComposerPrimitives";
-import { Popover, PopoverAnchor, PopoverContent } from "./ui/popover";
-import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
-import { haptic, useLongPress } from "../hooks/useLongPress";
-import { cn } from "../lib/utils";
+import { Popover, PopoverAnchor, PopoverContent } from "@/shared/ui/popover";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
+import { haptic, useLongPress } from "@/shared/ui/interaction/useLongPress";
+import { cn } from "@/shared/lib/utils";
 
 export type DeliveryChoice = {
   mode: "send" | "queue";

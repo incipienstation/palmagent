@@ -3,7 +3,7 @@ import { Check, Moon, Sun } from "lucide-react";
 import { Related, usePreview } from "./Preview";
 import brand from "../brand.json";
 import { contrast } from "./contrast";
-import { palettes, tones } from "./tokens/palette";
+import { palettes, tones } from "@/shared/ui/tokens/palette";
 import "./palette.css";
 
 const primary = palettes.light.flat().find(s => s.hex === brand.light.primary)!;

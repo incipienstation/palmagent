@@ -3,12 +3,12 @@ import { Check, Pin } from "lucide-react";
 import type { TaskState } from "@palmagent/shared";
 import { StatusBadge } from "@/components/chips";
 import { TaskTitle } from "@/components/TaskTitle";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/shared/ui/badge";
 import { compactActivityTime } from "@/format";
 import { displayStatus, statusLabel } from "@/lib/status";
 import { needsResponse } from "@/lib/task-order";
-import { cn } from "@/lib/utils";
-import { controlState, motion, spacing, typeStyle } from "../tokens/foundations";
+import { cn } from "@/shared/lib/utils";
+import { controlState, motion, spacing, typeStyle } from "@/shared/ui/tokens/foundations";
 import { SessionDetail, SessionIcon } from "./SessionEntry";
 
 function TaskMeta({ task, space, detail, hideStatus }: { task: TaskState; space?: string; detail?: string[]; hideStatus?: boolean }) {

@@ -5,7 +5,7 @@ import { cacheSession, onCacheSessionReset } from "./query-lifecycle";
 import { clientReadKeys } from "./client-query-keys";
 import { reposQueryOptions } from "./client-queries";
 import { queryClient } from "./query-client";
-import { toast } from "./components/ui/toaster";
+import { toast } from "@/shared/ui/toaster";
 let snapshot = { removed: new Set<string>(), removing: new Set<string>(), registering: new Set<string>() };
 const listeners = new Set<() => void>();
 function publish() { snapshot = { removed: new Set(snapshot.removed), removing: new Set(snapshot.removing), registering: new Set(snapshot.registering) }; listeners.forEach(fn => fn()); }

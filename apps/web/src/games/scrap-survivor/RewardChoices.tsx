@@ -1,5 +1,5 @@
-import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
 import { EVOLUTIONS, UPGRADES, type Reward } from "./engine";
 import { ChestArt, EquipmentArt } from "./art";
 

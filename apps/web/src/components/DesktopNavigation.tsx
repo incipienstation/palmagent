@@ -1,11 +1,11 @@
-import { HeaderActions } from "@/design-system/patterns/NavigationHeader";
-import { Inline, Stack, Text } from "@/design-system/primitives/layout";
+import { HeaderActions } from "@/shared/ui/navigation-header";
+import { Inline, Stack, Text } from "@/shared/ui/primitives/layout";
 import type { MouseEventHandler, ReactNode, Ref } from "react";
 import { Gamepad2, PanelLeftClose, PanelLeftOpen, Settings, SquarePen, type LucideIcon } from "lucide-react";
-import { cn } from "../lib/utils";
-import { IconButton } from "./ui/button";
-import { ScrollArea } from "./ui/scroll-area";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { cn } from "@/shared/lib/utils";
+import { IconButton } from "@/shared/ui/button";
+import { ScrollArea } from "@/shared/ui/scroll-area";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 export type Destination = {
   label: string; icon: LucideIcon; active: boolean; attention?: boolean; onClick: MouseEventHandler<HTMLButtonElement>;

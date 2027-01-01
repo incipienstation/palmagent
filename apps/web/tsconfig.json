@@ -15,7 +15,7 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "types": ["vite/client", "vite-plugin-pwa/client"],
-    // shadcn-style imports: "@/components/ui/button" etc. (mirrored in vite.config.ts)
+    // shadcn-style imports: "@/shared/ui/button" etc. (mirrored in vite.config.ts)
     "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src"],

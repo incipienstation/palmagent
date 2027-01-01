@@ -1,4 +1,4 @@
-import { Pending } from "@/components/ui/spinner";
+import { Pending } from "@/shared/ui/spinner";
 import { useEffect, useId, useSyncExternalStore } from "react";
 
 import { Bell } from "lucide-react";

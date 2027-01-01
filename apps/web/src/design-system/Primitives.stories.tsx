@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { CircleCheck, ChevronRight, Folder, Inbox, MessageSquare } from "lucide-react";
-import { Switch } from "../components/ui/switch";
-import { Divider as Rule } from "./primitives/Divider";
-import { ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group";
-import * as LayoutUI from "./primitives/layout";
-import { Item as Row } from "./primitives/Item";
+import { Switch } from "@/shared/ui/switch";
+import { Divider as Rule } from "@/shared/ui/primitives/Divider";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
+import * as LayoutUI from "@/shared/ui/primitives/layout";
+import { Item as Row } from "@/shared/ui/primitives/Item";
 import { DensityPicker } from "./DensityPicker";
 import { Choice, Example, Flag } from "./Example";
 import { Preview } from "./Preview";
-import { elevation, radius, gaps, iconSize, typeStyle, type Density } from "./tokens/foundations";
+import { elevation, radius, gaps, iconSize, typeStyle, type Density } from "@/shared/ui/tokens/foundations";
 
 function Playground() {
   const [density, setDensity] = useState<Density>("default");

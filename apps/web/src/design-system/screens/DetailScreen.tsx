@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Page, PageBody } from "../patterns/Page";
+import { Page, PageBody } from "@/shared/ui/patterns/Page";
 
 // Secondary navigation is supplied by the domain. The detail has a single
 // scrolling body with a persistent header and an optional restoration ref.

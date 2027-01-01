@@ -15,7 +15,7 @@ the effect of a programming language.
 | [Earlier Go](https://github.com/incipienstation/palmagent/commit/544343a5d5cf9ab366e43e9708984de865d68e42) | Node execution journal, Go Task owner and gateway |
 | [Go journal](https://github.com/incipienstation/palmagent/commit/42915d89f898a428f7893b173440d66742d3cac0) | Ordered asynchronous journal writes, Go Task owner and authenticated snapshot reads |
 
-All three ran the same [browser client](../../apps/web/src/hooks/useTaskStream.ts)
+All three ran the same [browser client](../../apps/web/src/pages/conversation/model/useTaskStream.ts)
 from the last revision. The browser tracked one active history request at a time
 and could apply several sequences at once. On the new path the host started the first write immediately.
 It could keep accepting callbacks while a write was in flight and

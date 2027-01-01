@@ -24,19 +24,34 @@ function notifyReadsInvalidated(source: ClientReadInvalidationSource, scopes: re
   return Promise.all([...invalidationListeners].map((listener) => listener(source, scopes))).then(() => undefined);
 }
 
-// Other tabs share cookies and mutations, but never response bodies.
-const channel = typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
-  ? new BroadcastChannel("palmagent-cache") : undefined;
-channel?.addEventListener("message", ({ data }) => {
-  if (data === "session") resetClientSession();
-  else if (data === "invalidate") {
-    void notifyReadsInvalidated("remote", ["agents", "repos", "modelCatalog", "usage", "routines", "routineRuns", "skills"]).catch(() => {});
-  }
-  else if (data && typeof data === "object" && data.type === "invalidate" && Array.isArray(data.scopes)) {
-    void notifyReadsInvalidated("remote", data.scopes.filter((scope: unknown): scope is ClientReadScope =>
-      typeof scope === "string" && ["agents", "repos", "modelCatalog", "usage", "routines", "routineRuns", "skills"].includes(scope))).catch(() => {});
-  }
-});
+let channel: BroadcastChannel | undefined;
+
+// The browser entry point owns these listeners. Rendering a standalone control
+// with checkpoint state must not open the app's cross-tab channel.
+export function startClientSync() {
+  // Other tabs share cookies and mutations, but never response bodies.
+  if (typeof BroadcastChannel !== "undefined") channel = new BroadcastChannel("palmagent-cache");
+  channel?.addEventListener("message", ({ data }) => {
+    if (data === "session") resetClientSession();
+    else if (data === "invalidate") {
+      void notifyReadsInvalidated("remote", ["agents", "repos", "modelCatalog", "usage", "routines", "routineRuns", "skills"]).catch(() => {});
+    }
+    else if (data && typeof data === "object" && data.type === "invalidate" && Array.isArray(data.scopes)) {
+      void notifyReadsInvalidated("remote", data.scopes.filter((scope: unknown): scope is ClientReadScope =>
+        typeof scope === "string" && ["agents", "repos", "modelCatalog", "usage", "routines", "routineRuns", "skills"].includes(scope))).catch(() => {});
+    }
+  });
+
+  const refresh = () => {
+    // The inbox stream refreshes Spaces, usage, routines and run history after
+    // its new snapshot lands, including native EventSource reconnects.
+    void notifyReadsInvalidated("foreground", ["agents", "modelCatalog", "skills"]).catch(() => {});
+  };
+  window.addEventListener("online", refresh);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refresh();
+  });
+}
 
 export function invalidateClientReads(session = false, scopes?: readonly ClientReadScope[]): Promise<void> {
   if (session) {
@@ -50,16 +65,4 @@ export function invalidateClientReads(session = false, scopes?: readonly ClientR
     channel?.postMessage({ type: "invalidate", scopes: affected });
     return settled;
   }
-}
-
-if (typeof window !== "undefined") {
-  const refresh = () => {
-    // The inbox stream refreshes Spaces, usage, routines and run history after
-    // its new snapshot lands, including native EventSource reconnects.
-    void notifyReadsInvalidated("foreground", ["agents", "modelCatalog", "skills"]).catch(() => {});
-  };
-  window.addEventListener("online", refresh);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") refresh();
-  });
 }

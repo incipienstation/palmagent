@@ -3,7 +3,7 @@ import { QueryObserver, queryOptions } from "@tanstack/react-query";
 import { routines, routineRuns } from "../fixtures.mjs";
 import { clientReadKeys } from "../../src/client-query-keys";
 import { invalidateClientReads } from "../../src/query-lifecycle";
-import { queryClient, taskHistoryKey } from "../../src/task-history-query";
+import { queryClient, taskHistoryKey } from "../../src/pages/conversation/model/task-history-query";
 import { refreshClientReads } from "../../src/query-client";
 
 test("stream refreshes recover failed reads and keep inactive queries stale", async () => {

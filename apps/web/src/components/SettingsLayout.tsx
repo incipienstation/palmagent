@@ -1,17 +1,17 @@
-import { Disclosure, DisclosureContent, DisclosureTrigger, type DisclosureState } from "@/design-system/patterns/Disclosure";
-import { BackButton } from "@/design-system/patterns/BackButton";
-import { CenteredHeader } from "@/design-system/patterns/Page";
+import { Disclosure, DisclosureContent, DisclosureTrigger, type DisclosureState } from "@/shared/ui/disclosure";
+import { BackButton } from "@/shared/ui/patterns/BackButton";
+import { CenteredHeader } from "@/shared/ui/patterns/Page";
 import { Children, useId, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
-import { DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "./ui/select";
-import { Switch } from "./ui/switch";
-import { Item, itemLayout } from "@/design-system/primitives/Item";
-import { Icon, Stack, Surface, Text } from "@/design-system/primitives/layout";
-import { radius, spacing, typeStyle } from "@/design-system/tokens/foundations";
-import { cn } from "@/lib/utils";
+import { DialogTitle } from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/shared/ui/field";
+import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Switch } from "@/shared/ui/switch";
+import { Item, itemLayout } from "@/shared/ui/primitives/Item";
+import { Icon, Stack, Surface, Text } from "@/shared/ui/primitives/layout";
+import { radius, spacing, typeStyle } from "@/shared/ui/tokens/foundations";
+import { cn } from "@/shared/lib/utils";
 
 export function SettingsPageHeader({ title, titleRef, backLabel, onBack }: {
   title: string; titleRef: Ref<HTMLHeadingElement>; backLabel: string; onBack(): void;

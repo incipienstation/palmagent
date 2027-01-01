@@ -1,5 +1,5 @@
 import { checkCatalog, sortCatalog, catalog } from "./catalog.ts";
-import { brandStyles } from "../src/design-system/tokens/brand.ts";
+import { brandStyles } from "../src/shared/ui/tokens/brand.ts";
 import type { StorybookConfig } from "@storybook/react-vite";
 
 // Preserve bookmarked stories in both the manager and the standalone frame.

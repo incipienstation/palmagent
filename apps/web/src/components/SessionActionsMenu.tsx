@@ -1,5 +1,5 @@
 import { GitPullRequest } from "lucide-react";
-import { DropdownMenuItem } from "./ui/dropdown-menu";
+import { DropdownMenuItem } from "@/shared/ui/dropdown-menu";
 import type { ComponentProps } from "react";
 import { SessionMenu, SessionNavigationActions } from "@/design-system/product/SessionMenu";
 import { mutateTask, useTaskMutations, getRenameDraft, clearRenameDraft } from "../task-mutations";

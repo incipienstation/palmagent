@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
-import { Feedback } from "@/design-system/patterns/Feedback";
-import { IconButton } from "./ui/button";
+import { Feedback } from "@/shared/ui/patterns/Feedback";
+import { IconButton } from "@/shared/ui/button";
 
 // Only render pixels. The PDF never becomes a same-origin browser document.
 export function PdfPreview({ blob }: { blob: Blob }) {

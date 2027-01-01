@@ -1,10 +1,10 @@
 import { usePinkyLanguage } from "@/pinky-language";
-import { IconButton } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ActionMenu, OpenOverlayItem } from "../patterns/ActionMenu";
+import { IconButton } from "@/shared/ui/button";
+import { DropdownMenu, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import { ActionMenu, OpenOverlayItem } from "@/shared/ui/patterns/ActionMenu";
 import type { ReactNode, RefObject } from "react";
 import { Ellipsis, Search, Sparkles } from "lucide-react";
-import { CenteredHeader } from "../patterns/Page";
+import { CenteredHeader } from "@/shared/ui/patterns/Page";
 
 export function PinkyHeader({ title, activity, leading, trailing, status, floating, as: Heading = "h1" }: {
   title: string; activity?: ReactNode; leading?: ReactNode; trailing?: ReactNode; status?: ReactNode; floating?: boolean; as?: "h1" | "h2";

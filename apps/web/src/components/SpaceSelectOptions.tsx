@@ -1,6 +1,6 @@
 import type { Repo } from "@palmagent/shared";
 import { spaceQualifier } from "../space-context";
-import { SelectItem } from "./ui/select";
+import { SelectItem } from "@/shared/ui/select";
 
 export function spaceOption(repo: Repo, repos: Map<string, Repo>) {
   const qualifier = spaceQualifier(repo, repos);

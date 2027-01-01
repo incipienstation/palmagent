@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import { previewSource, attachmentExpired, canCheckImageExpiry } from "../image-source";
-import { ImageViewerContent } from "./ImageViewerContent";
-import { Button } from "./ui/button";
-import { Dialog, DialogTrigger } from "./ui/dialog";
+import { ImageViewerContent, type ImageGroup } from "./ImageViewerContent";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
 
 export const ImageTaskContext = createContext<string | undefined>(undefined);
 export const ImageWorkspaceContext = createContext<string | undefined>(undefined);
@@ -18,7 +18,6 @@ function rememberDimensions(src: string, width: number, height: number) {
   if (dimensionCache.size > 256) dimensionCache.delete(dimensionCache.keys().next().value!);
 }
 
-export type ImageGroup = readonly { src: string; label: string }[];
 
 type PreviewLayout = "inline" | "single" | "tile";
 

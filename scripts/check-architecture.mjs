@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { serverLocation, serverDependency, dependencyCycles, moduleReferences } from "./lib/architecture.mjs";
+import { serverLocation, serverDependency, webDependency, webView, dependencyCycles, moduleReferences } from "./lib/architecture.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 execFileSync(process.execPath, ["scripts/gateway-contract.mjs", "--check"], { cwd: root, stdio: "inherit" });
@@ -18,7 +18,7 @@ async function files(directory) {
   return found;
 }
 const isShared = name => name?.startsWith("packages/shared/src/");
-const edges = [], featureEdges = [];
+const edges = [], featureEdges = [], webEdges = [];
 let inspected = 0;
 for (const packageDir of ["apps/server", "apps/web", "packages/shared"]) {
   const configPath = join(root, packageDir, "tsconfig.json");
@@ -31,7 +31,7 @@ for (const packageDir of ["apps/server", "apps/web", "packages/shared"]) {
     const name = relative(root, path);
     const source = ts.createSourceFile(path, await readFile(path, "utf8"), ts.ScriptTarget.Latest, true);
     const report = (node, message) => failures.push(`${name}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${message}`);
-    const view = /^apps\/web\/src\/(components|auth)\//.test(name) && !name.endsWith("/useSignOut.ts");
+    const view = webView(name);
     if (serverLocation(name)?.area === "unknown") report(source, "unclassified server source");
     function inspectImport(node, specifier, typeOnly) {
       const module = specifier.text;
@@ -41,7 +41,8 @@ for (const packageDir of ["apps/server", "apps/web", "packages/shared"]) {
         report(specifier, "web HTTP types belong in the shared contract");
       }
       const shared = isShared(target);
-      const violation = serverDependency(name, target, module, typeOnly);
+      const violation = serverDependency(name, target, module, typeOnly) ?? webDependency(name, target, module);
+      if (name.startsWith("apps/web/src/") && target?.startsWith("apps/web/src/")) webEdges.push([name, target]);
       if (violation) report(node, violation + `: ${module}`);
       if (serverLocation(name) && serverLocation(target)) {
         edges.push([name, target]);
@@ -74,6 +75,7 @@ for (const packageDir of ["apps/server", "apps/web", "packages/shared"]) {
     visit(source);
   }
 }
+for (const cycle of dependencyCycles(webEdges)) failures.push(`web source cycle: ${cycle.join(" -> ")}`);
 for (const cycle of dependencyCycles(edges)) failures.push(`source cycle: ${cycle.join(" -> ")}`);
 for (const cycle of dependencyCycles(featureEdges)) failures.push(`feature cycle: ${cycle.join(" -> ")}`);
 if (failures.length) {

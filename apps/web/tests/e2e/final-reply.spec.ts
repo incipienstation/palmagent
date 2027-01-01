@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createFinalReplyObserver } from "../../src/conversation-notifications";
-import type { LogItem } from "../../src/hooks/useTaskStream";
+import type { LogItem } from "@palmagent/shared";
 
 const event = (key: number, kind: Exclude<LogItem["kind"], "assistant_text">, payload: unknown): LogItem =>
   ({ key, kind, event: { taskId: "task", agent: "claude", kind, payload, ts: key } });

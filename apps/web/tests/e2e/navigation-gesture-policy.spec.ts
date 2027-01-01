@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { createNavigationGesturePolicy } from "../../src/navigation-gesture-policy";
+import { createNavigationGesturePolicy } from "../../src/shared/ui/interaction/navigation-gesture-policy";
 
 test("nested and overlapping surfaces retain input ownership until all claims are released", () => {
   const policy = createNavigationGesturePolicy();

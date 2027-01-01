@@ -1,8 +1,8 @@
 import { useId, useRef } from "react";
-import { EditSheet } from "@/design-system/patterns/DiscardChanges";
-import type { FocusReturn } from "@/design-system/patterns/FocusReturn";
-import { EditField } from "@/design-system/patterns/EditForm";
-import { Input } from "./ui/input";
+import { EditSheet } from "@/shared/ui/patterns/DiscardChanges";
+import type { FocusReturn } from "@/shared/ui/focus-return";
+import { EditField } from "@/shared/ui/patterns/EditForm";
+import { Input } from "@/shared/ui/input";
 
 export function RenameDialog({ entity, initialTitle, title, onChange, valid, fieldError, error, busy, maxLength, onSave, onCancel, returnFocus }: {
   entity: "Session" | "Terminal";

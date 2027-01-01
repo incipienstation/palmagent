@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { TaskState } from "@palmagent/shared";
 import { api } from "./api";
 import { cacheSession, onCacheSessionReset } from "./query-lifecycle";
-import { toast } from "./components/ui/toaster";
+import { toast } from "@/shared/ui/toaster";
 
 type Change = { title?: string; pinnedAt?: number | null; hidden?: boolean; pending: boolean; acknowledgedAt?: number };
 const renameDrafts = new Map<string, string>();

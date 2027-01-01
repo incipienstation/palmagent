@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { presentTranscript, type PendingMessage } from "@palmagent/shared";
-import type { LogItem } from "../../src/hooks/useTaskStream";
-import { transcriptActivity } from "../../src/transcript-activity";
+import type { LogItem } from "@palmagent/shared";
+import { transcriptActivity } from "../../src/pages/conversation/model/transcript-activity";
 
 const event = (kind: Exclude<LogItem["kind"], "assistant_text">, payload: unknown = {}): LogItem =>
   ({ key: 1, kind, event: { taskId: "task", agent: "codex", kind, payload, ts: 1 } });
