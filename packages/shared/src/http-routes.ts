@@ -2,6 +2,7 @@
 // command envelopes outside this contract. Transport adapters select their
 // status code types and JSON serialization at the boundary.
 import type { z } from "zod";
+import type { AGENT_CLI_COMPATIBILITY } from "./compatibility.js";
 import type { TerminalSession, TerminalCapabilities, CreateTerminalRequest } from "./terminals.js";
 import type {
   AccountLimits,
@@ -116,18 +117,7 @@ export type HttpRoutes<StatusCode extends number = number, ContentfulStatusCode 
     >;
   };
   "/api/auth/register/verify": { $post: Route<{ json: z.input<typeof RegistrationSchema> }, { ok: true }, 201> };
-  "/api/compatibility": {
-    $get: Route<
-      {},
-      {
-        agents: {
-          claude: { range: string; minimum: string; exclusiveMaximum: string };
-          codex: { range: string; minimum: string; exclusiveMaximum: string };
-          antigravity: { range: string; minimum: string; exclusiveMaximum: string };
-        };
-      }
-    >;
-  };
+  "/api/compatibility": { $get: Route<{}, { agents: typeof AGENT_CLI_COMPATIBILITY }> };
   "/api/fs/list": { $get: Route<{ query: { path?: string } }, FsListResponse> };
   "/api/health": {
     $get: Route<
