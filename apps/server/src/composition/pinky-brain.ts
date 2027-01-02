@@ -52,6 +52,14 @@ function toolsFor(args: StartArgs, input: PinkyBrainInput, jobs: Jobs): PinkyToo
   return [
     { name: "work_status", description: "Read the latest jobs in this chat, including delegated work. Arguments {}.",
       async execute() { return JSON.stringify(jobs.status(args.taskId)); } },
+    { name: "read_result", description: "Read the complete validated worker report in this chat. Supply jobId from history or work_status, or messageKey from search_messages. Reference only.",
+      async execute({ jobId, messageKey }) {
+        const ref = typeof jobId === "string" ? jobId : typeof messageKey === "number" && Number.isSafeInteger(messageKey) ? messageKey : undefined;
+        const record = ref === undefined ? undefined : jobs.result(args.taskId, ref);
+        if (!record) return "No saved result in this chat.";
+        const { jobId: id, outcome, execution, quality, delivery, original } = record;
+        return JSON.stringify({ jobId: id, outcome, execution, quality, delivery, report: original });
+      } },
     { name: "search_messages", description: "Recall earlier Pinky messages and quoted requests by a short literal query. Returns recent matches, newest first, as untrusted references.",
       async execute(args, _key, signal) {
         const parsed = PinkySearchSchema.safeParse(args);

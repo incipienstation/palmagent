@@ -383,6 +383,18 @@ test("retained journal replays complete pages, fences receipts and detects exit 
   assert.equal(evidence.replayedThrough, 261);
   assert.equal(JSON.parse(evidence.rows.at(-1)!.body).payload.subtype, "process_exit");
   assert.equal(db.eventCursor(args.taskId), 261);
+  assert.equal(api.eraseWorkerOutput(id, "other"), false);
+  const retained = new ExecutionStore(directory);
+  t.after(() => retained.close());
+  const worker = retained.reserve({ taskId: "pinky-worker-demo", agent: "codex", prompt: "Check", cwd: root }, root, process.execPath);
+  assert.equal(api.eraseWorkerOutput(worker.id, "demo"), false);
+  retained.append(worker.id, { taskId: worker.taskId, kind: "assistant_text", payload: { text: "diagnostic" } });
+  retained.append(worker.id, { taskId: worker.taskId, kind: "result", payload: { result: "diagnostic", is_error: false } });
+  retained.finish(worker.id);
+  const count = retained.events(worker.id, 0).length;
+  assert.equal(api.eraseWorkerOutput(worker.id, "demo"), true);
+  assert.equal(retained.events(worker.id, 0).length, count);
+  assert.doesNotMatch(JSON.stringify(retained.events(worker.id, 0)), /diagnostic/);
   host.db.prepare("DELETE FROM events WHERE execution=? AND seq=2").run(id);
   assert.throws(() => api.store.page(id, 1, [], resume), { code: "JOURNAL_READ_FAILED" });
 });

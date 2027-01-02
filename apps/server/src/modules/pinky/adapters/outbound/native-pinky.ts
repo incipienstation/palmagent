@@ -32,13 +32,16 @@ export function nativePinky(send: (request: object) => unknown) {
     decideStart: (id, allow) => job("decideStart", { id, allow }),
     earlierDecisionRoom: room => job("earlier", { room }),
     activity: room => job("activity", { room }),
-    status: room => jobs.activity(room).jobs.slice(0, 8).map(({ request, state, outcome, summary, prompts }) =>
-      ({ request, state, outcome, summary, waitingFor: prompts.map(prompt => prompt.kind) })),
+    status: room => jobs.activity(room).jobs.slice(0, 8).map(({ id, request, state, outcome, summary, prompts }) =>
+      ({ id, request, state, outcome, summary, waitingFor: prompts.map(prompt => prompt.kind) })),
     pending: () => job("pending"),
     claim: id => job("claim", { id }),
     progress: (id, summary) => job("progress", { id, summary }),
-    finish: (id, outcome, summary, report) => job("finish", { id, outcome, summary, report }),
-    delivered: (id, summary) => job("delivered", { id, summary }),
+    settle: (record, expires, recover) => job("settle", { id: record.jobId, record, expires, recover }),
+    result: (room, ref) => job("result", typeof ref === "number" ? { room, messageKey: ref } : { room, id: ref }),
+    expired: now => job("expired", { now }),
+    erased: id => job("erased", { id }),
+    delivered: (id, summary, messageKey) => job("delivered", { id, summary, messageKey }),
   };
   const key = (turn: Turn) => ({ id: turn.eventId, room: turn.roomId });
   const journal: BrainJournal = {

@@ -200,6 +200,8 @@ export function createApi(lifecycle: ApiLifecycle, fetcher?: typeof fetch) {
       client.pinky.memory.$get({}, requestOptions(signal)), signal),
     updatePinkyMemory: (json: import("@palmagent/shared").PinkyMemoryAction) => write<import("@palmagent/shared").PinkyMemoryState>(() =>
       client.pinky.memory.$post({ json })),
+    pinkyResult: (id: string, job: string, signal?: AbortSignal) => read<{ report: string | null }>(() =>
+      client.pinky.results[":id"][":job"].$get({ param: { ...idParam(id), job: encodeURIComponent(job) } }, requestOptions(signal)), signal),
     pinkyActivity: (id: string, signal?: AbortSignal) => read<import("@palmagent/shared").PinkyActivity>(() =>
       client.pinky.activity[":id"].$get({ param: idParam(id) }, requestOptions(signal)), signal),
     pinkyAction: (id: string, json: import("@palmagent/shared").PinkyAction) => write<import("@palmagent/shared").PinkyActivity>(() =>

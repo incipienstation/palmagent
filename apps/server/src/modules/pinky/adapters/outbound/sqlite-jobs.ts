@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import { basename, dirname } from "node:path";
 import { ensurePrivateFile, ensurePrivateParent } from "../../../../platform/filesystem/private-files.js";
-import type { PinkyDelivery, PinkyChoice, AgentKind, InputAttachment, SkillSelection, PinkyAction, QuestionAnswer, PinkyActivity, PinkyPrompt, PinkyWork } from "@palmagent/shared";
+import type { PinkyResult, PinkyDelivery, PinkyChoice, AgentKind, InputAttachment, SkillSelection, PinkyAction, QuestionAnswer, PinkyActivity, PinkyPrompt, PinkyWork } from "@palmagent/shared";
 import type { PinkyBrainInput } from "@palmagent/shared/executions";
 
 export interface Assignment {
@@ -26,7 +26,7 @@ export interface Job {
   room: string;
   execution: string;
   state: "review" | "queued" | "running" | "report";
-  input: Assignment & { report?: string };
+  input: Assignment & { report?: string; reportContract?: number; declined?: boolean };
   outcome?: NonNullable<PinkyWork["outcome"]>;
   summary?: string;
 }
@@ -63,6 +63,11 @@ export class PinkyJobs {
         id TEXT PRIMARY KEY, room TEXT NOT NULL, execution TEXT NOT NULL UNIQUE,
         state TEXT NOT NULL, input TEXT NOT NULL, outcome TEXT, summary TEXT
       );
+      CREATE TABLE IF NOT EXISTS job_results (
+        job TEXT PRIMARY KEY REFERENCES jobs(id), record TEXT NOT NULL, expires INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS result_expiry ON job_results(expires) WHERE expires IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS result_message ON job_results(json_extract(record,'$.messageKey'));
       CREATE TABLE IF NOT EXISTS review_policy (room TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS decisions (
         id TEXT PRIMARY KEY, job TEXT NOT NULL, request TEXT NOT NULL, prompt TEXT, posted INTEGER NOT NULL DEFAULT 0
@@ -214,8 +219,8 @@ export class PinkyJobs {
 
   decideStart(id: string, allow: boolean) {
     return this.db.transaction(() => {
-      const changed = this.db.prepare("UPDATE jobs SET state=?,outcome=?,summary=? WHERE id=? AND state='review'")
-        .run(allow ? "queued" : "report", allow ? null : "failed", allow ? null : "The user declined. Work did not start.", id);
+      const changed = this.db.prepare("UPDATE jobs SET state=?,outcome=?,summary=?,input=json_set(input,'$.declined',?) WHERE id=? AND state='review'")
+        .run(allow ? "queued" : "report", allow ? null : "failed", allow ? null : "The user declined. Work did not start.", allow ? 0 : 1, id);
       if (changed.changes) this.resolve(id, "");
       return !!changed.changes;
     }).immediate();
@@ -230,18 +235,19 @@ export class PinkyJobs {
 
   activity(room: string): PinkyActivity {
     const rows = this.db.prepare(`SELECT id,substr(json_extract(input,'$.request'),1,1000) AS request,state,outcome,
-      substr(summary,1,1000) AS summary FROM jobs WHERE room=? AND (state!='done' OR rowid IN
+      CASE WHEN summary LIKE '%"pinkyReport"%:%' THEN NULL ELSE substr(summary,1,1000) END AS summary,
+      EXISTS(SELECT 1 FROM job_results WHERE job=jobs.id) AS hasResult FROM jobs WHERE room=? AND (state!='done' OR rowid IN
       (SELECT rowid FROM jobs WHERE room=? AND state='done' ORDER BY rowid DESC LIMIT 20))
       ORDER BY state='done',rowid DESC`).all(room, room) as PinkyWork[];
     const recent = this.db.prepare(`SELECT kind,state,attempts,reason FROM worker_outbox WHERE job=? ORDER BY seq DESC LIMIT 5`);
-    return { review: this.review(room), jobs: rows.map(row => ({ ...row,
+    return { review: this.review(room), jobs: rows.map(row => ({ ...row, hasResult: !!row.hasResult,
       deliveries: recent.all(row.id) as PinkyDelivery[],
       prompts: row.state === "done" || row.state === "report" ? [] : this.prompts(row.id).map(d => d.prompt) })) };
   }
 
   status(room: string) {
-    return this.activity(room).jobs.slice(0, 8).map(({request, state, outcome, summary, prompts}) =>
-      ({ request, state, outcome, summary, waitingFor: prompts.map(p => p.kind) }));
+    return this.activity(room).jobs.slice(0, 8).map(({id, request, state, outcome, summary, prompts}) =>
+      ({ id, request, state, outcome, summary, waitingFor: prompts.map(p => p.kind) }));
   }
 
   pending() {
@@ -253,7 +259,7 @@ export class PinkyJobs {
   claim(id: string) {
     // Only the initial launch consumes these bytes. Reattachment reads the retained
     // execution by ID and never resubmits the prompt, attachments or skills.
-    return this.db.prepare(`UPDATE jobs SET state='running',input=json_remove(input,'$.images','$.skills')
+    return this.db.prepare(`UPDATE jobs SET state='running',input=json_set(json_remove(input,'$.images','$.skills'),'$.reportContract',2)
       WHERE id=? AND state='queued'`).run(id).changes === 1;
   }
 
@@ -261,16 +267,42 @@ export class PinkyJobs {
     this.db.prepare("UPDATE jobs SET summary=? WHERE id=? AND state='running'").run(summary, id);
   }
 
-  finish(id: string, outcome: Job["outcome"], summary: string, report?: string) {
-    // Keep the readable fallback and its source in one transition. Delivery
-    // drops the private input, leaving only the bounded Activity preview.
-    this.db.prepare(`UPDATE jobs SET state='report',outcome=?,summary=?,input=json_set(input,'$.report',?)
-      WHERE id=? AND state='running'`).run(outcome, summary, report ?? null, id);
+  // The report state is the durable delivery queue. Its transition and
+  // the validated result must be visible in the same commit.
+  settle(record: PinkyResult, expires: number, recover = false) {
+    this.db.transaction(() => {
+      const changed = this.db.prepare(`UPDATE jobs SET state='report', outcome=?, summary=?, input=json_remove(input,'$.report')
+      WHERE id=? AND state=? AND NOT EXISTS(SELECT 1 FROM job_results WHERE job=jobs.id)`)
+        .run(record.outcome, record.required, record.jobId, recover ? "report" : "running");
+      if (changed.changes) this.db.prepare("INSERT INTO job_results(job,record,expires) VALUES (?,?,?)")
+        .run(record.jobId, JSON.stringify(record), expires);
+    }).immediate();
   }
 
-  delivered(id: string, summary?: string) {
-    this.db.prepare("DELETE FROM decisions WHERE job=? AND EXISTS(SELECT 1 FROM jobs WHERE id=? AND state='report')").run(id, id);
-    this.db.prepare(`UPDATE jobs SET state='done', input=json_object('request',json_extract(input,'$.request')),
-      summary=substr(coalesce(?,summary),1,1000) WHERE id=? AND state='report'`).run(summary ?? null, id);
+  result(room: string, ref: string | number): PinkyResult | undefined {
+    const match = typeof ref === "number" ? "json_extract(record,'$.messageKey')=?" : "job=?";
+    const raw = this.db.prepare("SELECT record FROM job_results JOIN jobs ON jobs.id=job WHERE room=? AND " + match).pluck().get(room, ref);
+    return typeof raw === "string" ? JSON.parse(raw) : undefined;
+  }
+
+  expired(now: number) {
+    return this.db.prepare("SELECT job,execution FROM job_results JOIN jobs ON jobs.id=job WHERE expires<=? ORDER BY expires LIMIT 32")
+      .all(now) as { job: string; execution: string }[];
+  }
+
+  erased(id: string) {
+    this.db.prepare("UPDATE job_results SET expires=NULL WHERE job=?").run(id);
+  }
+
+  delivered(id: string, summary: string, messageKey?: number) {
+    this.db.transaction(() => {
+      const done = this.db.prepare(`UPDATE jobs SET state='done',input=json_object('request',json_extract(input,'$.request')),
+        summary=substr(?,1,1000) WHERE id=? AND state='report'`).run(summary, id);
+      if (!done.changes) return;
+      const receipt = messageKey ? { delivery: "delivered", messageId: "pinky-note:worker:" + id, messageKey }
+        : { delivery: "skipped" };
+      this.db.prepare("UPDATE job_results SET record=json_patch(record,?) WHERE job=?").run(JSON.stringify(receipt), id);
+      this.db.prepare("DELETE FROM decisions WHERE job=?").run(id);
+    }).immediate();
   }
 }

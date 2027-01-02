@@ -156,6 +156,9 @@ export type HttpRoutes<StatusCode extends number = number, ContentfulStatusCode 
       }
     >;
   };
+  "/api/pinky/results/:id/:job": {
+    $get: Route<{ param: { id: string; job: string } }, { report: string | null }>;
+  };
   "/api/pinky/activity/:id": {
     $get: Route<ByID, PinkyActivity>;
     $post: Route<

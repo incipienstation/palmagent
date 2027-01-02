@@ -9,11 +9,19 @@ export interface PinkyMessageMatch extends PinkyReplyTarget {
   quote?: string;
 }
 
+// Old diagnostic replies put the rejected envelope in a fenced block.
+// Preserve the notice without quoting or rendering that block again.
+export function visibleWorkerText(messageId: string | undefined, text: string) {
+  if (!messageId?.startsWith("pinky-note:worker:") || !/"pinkyReport"\s*:/.test(text)) return text;
+  const fence = text.search(/\n`{3,}\s*\n\s*[{]/);
+  return fence > 0 ? text.slice(0, fence).trimEnd() : "Unconfirmed";
+}
+
 /** Only a visible chat message can be quoted. Never carry event or attachment payloads. */
 export function pinkyReplyTarget(item: LogItem, legacy = false): PinkyReplyTarget | undefined {
   if (item.key <= 0) return;
   if (item.kind === "assistant_text" && item.text.trim())
-    return { key: item.key, role: "assistant", text: item.text.trim().slice(0, 2000) };
+    return { key: item.key, role: "assistant", text: visibleWorkerText(item.messageId, item.text).trim().slice(0, 2000) };
   if (item.kind !== "status") return;
   const p = item.event.payload as Record<string, unknown> | null;
   if (!p) return;

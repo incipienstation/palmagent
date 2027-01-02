@@ -15,6 +15,7 @@ import type { ActivityControls } from "../../model/useActivityControls";
 import { navigate } from "@/router";
 import { usePinkyLanguage } from "@/pinky-language";
 import { useUpdateState } from "@/update-state";
+import { PinkyReport } from "./PinkyMessage";
 import { PinkyDecision } from "./PinkyDecision";
 import { Button, IconButton } from "@/shared/ui/button";
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
@@ -103,7 +104,7 @@ function CurrentWork({ job, controls, text, setText }: {
   </Surface>;
 }
 
-function WorkResult({ job }: { job: PinkyWork }) {
+function WorkResult({ job, room }: { job: PinkyWork; room: string }) {
   const ko = usePinkyLanguage() === "ko";
   const [expanded, setExpanded] = useState(false);
   const completed = job.outcome === "completed";
@@ -119,12 +120,13 @@ function WorkResult({ job }: { job: PinkyWork }) {
     </>}
     status={!completed && <Text variant="caption" tone={tone}>{status}</Text>} />;
   return <li>
-    {job.summary ? <Disclosure open={expanded} onOpenChange={setExpanded}>
+    {job.summary || job.hasResult ? <Disclosure open={expanded} onOpenChange={setExpanded}>
       <DisclosureTrigger row>
         {content}<span className="sr-only">{ko ? "결과 보기" : "View result"}</span>
       </DisclosureTrigger>
       <DisclosureContent className="pb-3">
         <Surface padding="row" className="leading-relaxed whitespace-pre-wrap">{job.summary}</Surface>
+        {job.hasResult && <PinkyReport room={room} job={job.id} />}
       </DisclosureContent>
     </Disclosure> : <div className="flex py-1.5">{content}</div>}
     {!!job.deliveries?.length && <div className="pb-3"><Deliveries job={job} /></div>}
@@ -178,7 +180,7 @@ export function PinkyActivityTitle({ title, controls, trigger, closed, onDetails
         {!closed && current.map(job => <CurrentWork key={job.id} job={job} controls={controls}
           text={guides[job.id] ?? ""} setText={text => setGuides(previous => ({ ...previous, [job.id]: text }))} />)}
         {!closed && !!history.length && <DetailSection title={ko ? "최근 작업" : "Recent work"}>
-          <DetailRows>{history.map(job => <WorkResult key={job.id} job={job} />)}</DetailRows>
+          <DetailRows>{history.map(job => <WorkResult room={controls.room} key={job.id} job={job} />)}</DetailRows>
         </DetailSection>}
         <Disclosure defaultOpen={closed}>
           {!closed && <DisclosureTrigger row>{diagnostics}</DisclosureTrigger>}

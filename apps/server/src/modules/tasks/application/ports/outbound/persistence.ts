@@ -26,6 +26,7 @@ export interface TaskRepository extends MessageStateRepository, TaskHistoryReade
     eventId: number; questionId: string; question: string; answer: string; selected: string[];
   }[];
   pinkyBackgroundReply(id: string, runId: string): { replyTo?: PinkyReplyTarget; answered: boolean } | undefined;
+  pinkyMessageKey(id: string, source: string): number | undefined;
   hasSessionImport(id: string, source: string): boolean;
   registerPinkyToolRequest(id: string, runId: string, key: number, device?: import("@palmagent/shared").PinkyDevice): void;
   pinkyRunSourceKey(id: string, runId: string): number | undefined;

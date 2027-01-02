@@ -45,6 +45,7 @@ export class ExecutionBackend implements RunnerBackend {
     }
     catch (error) { this.store.close(); throw error; }
   }
+  eraseWorkerOutput(execution: string, job: string) { return this.store.eraseWorkerOutput(execution, job); }
   workerReceipt(execution: string, id: string) { return this.store.command(execution, id)?.result; }
   saveControl(taskId: string, state: ExecutionControlState) {
     this.store.saveControl(taskId, state);

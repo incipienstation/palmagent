@@ -331,6 +331,12 @@ When Pinky promises a follow-up, you can leave the chat. Its result appears in t
 chat, and devices with notifications enabled receive an alert. On installations with independent
 executions, a compatible application update keeps the running agent and its pending follow-up.
 Results from delegated work quote the request so you can keep talking about other topics.
+Open **View original report** on the reply or expand the finished job in **Activity**
+to read the saved result, including background omitted from chat. Reply to the message
+to revisit a particular report. An unconfirmed result can include information Pinky
+could verify. Check the remaining work before deciding whether to repeat it.
+Older jobs may have only a preview and their original chat reply.
+
 Activity shows the last five worker command deliveries separately from the work result.
 A host receipt means the command was queued. Adapter confirmation covers the provider
 operation supported by that adapter, which can be a local write. It does not guarantee

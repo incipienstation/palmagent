@@ -346,6 +346,16 @@ func (j *Journal) run(r request) any {
 		result = pending
 	case "settle":
 		settle(tx, r)
+	case "eraseWorkerOutput":
+		require(strings.HasPrefix(r.TaskID, "pinky-worker-"), "Expected worker identity")
+		result = !exists(tx, "SELECT 1 FROM executions WHERE id=?", r.ID)
+		if exists(tx, "SELECT 1 FROM executions WHERE id=? AND taskId=? AND state IN ('finished','lost')", r.ID, r.TaskID) {
+			exec(tx, `UPDATE events SET body=json_set(body,'$.payload.text','')
+        WHERE execution=? AND json_extract(body,'$.kind')='assistant_text'`, r.ID)
+			exec(tx, `UPDATE events SET body=json_remove(body,'$.payload.result')
+        WHERE execution=? AND json_extract(body,'$.kind')='result'`, r.ID)
+			result = true
+		}
 	case "finish":
 		finish(tx, r.ID, r.Lost)
 	case "cancel", "lost":

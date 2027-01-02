@@ -81,6 +81,11 @@ export function usePinkyHome(settings: import("@palmagent/shared").PinkyHomeRequ
   });
 }
 
+export function usePinkyResult(room: string, job: string, open: boolean) {
+  return useQuery({ queryKey: ["pinky", "result", room, job], enabled: open && !!room && !!job, gcTime: 0, retry: false,
+    queryFn: ({ signal }) => api.pinkyResult(room, job, signal) });
+}
+
 export function usePinkyActivity(id: string, enabled: boolean, running: boolean) {
   const client = useQueryClient();
   const queryKey = ["pinky", "activity", id];

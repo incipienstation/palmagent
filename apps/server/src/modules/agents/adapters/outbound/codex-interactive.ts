@@ -1,3 +1,4 @@
+import { workerOutputSchema } from "@palmagent/shared/executions";
 import { randomUUID } from "node:crypto";
 import { codexAnswer, codexQuestion, codexRpcQuestion, messagePhase } from "../../../../platform/process/codex-message.js";
 import { codexGeneratedImage } from "../../../../platform/process/codex-generated-image.js";
@@ -128,6 +129,7 @@ export function startCodexInteractive(args: StartArgs, emit: Emit, backend: Proc
         event("status", { subtype: "thread_started", providerTitle: ev.result.thread.name }, seq);
         if (!reattach && compacting) rpc("compact", "thread/compact/start", { threadId: sessionId });
         else if (!reattach) rpc("start", "turn/start", { threadId: sessionId, input: codexInput(args.prompt, args.images, args.skills),
+          ...(taskId.startsWith("pinky-worker-") ? { outputSchema: workerOutputSchema } : {}),
           ...(args.messageId ? { clientUserMessageId: args.messageId } : {}),
           ...(args.effort ? { effort: args.effort } : {}) });
       } else if (ev.id === "start") {

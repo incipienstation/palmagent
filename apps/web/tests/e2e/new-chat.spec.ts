@@ -537,6 +537,9 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
   await page.addInitScript(() => localStorage.setItem("pref:pinky", "on"));
   const home = await mockPinkyHome(page);
   const actions: unknown[] = [];
+  await page.route("**/api/pinky/results/p_home_example/*", route => route.fulfill({ json: {
+    report: route.request().url().endsWith("/previous") ? "Source confirmed. " + "Background. ".repeat(180) + "Keep the backup." : null,
+  } }));
   const options = ["Use the first draft", "Combine both drafts", "Start over"];
   const prompts = [
     {id: "draft:1", kind: "question", questions: [{ question: "Which draft?", options: options.map(label => ({label})) }]},
@@ -548,7 +551,7 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
     await route.fulfill({ json: { review: false, jobs: [{ id: "draft", state: "running", request: "Review drafts",
       deliveries: [{ kind: "guide", state: "failed", reason: "rejected", attempts: 3 }],
       prompts: prompts.slice(actions.length, actions.length + 1) },
-      { id: "previous", state: "done", outcome: "completed", prompts: [], request: "Check source", summary: "Source confirmed" }] } });
+      { id: "previous", state: "done", outcome: "completed", prompts: [], request: "Check source", summary: "Source confirmed", hasResult: true }] } });
   });
   await page.goto("/#/pinky");
   await expect.poll(() => page.evaluate(() => (window as unknown as { hasScopedStream(id: string): boolean }).hasScopedStream("p_home_example"))).toBe(true);
@@ -614,6 +617,10 @@ test("Pinky answers in the chat bubble and keeps the main draft across worker re
   await guide.fill("Keep the short headline");
   await panel.getByRole("button", { name: /Check source/ }).press("Enter");
   await expect(panel.getByText("Source confirmed")).toBeVisible();
+  await panel.getByRole("button", { name: "View original report" }).click();
+  await expect(page.getByRole("dialog", { name: "Original report" })).toContainText("Keep the backup.");
+  await page.keyboard.press("Escape");
+  await expect(guide).toHaveValue("Keep the short headline");
   await stop.click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   await expect(stop).toBeFocused();

@@ -1,3 +1,4 @@
+import { workerOutputSchema } from "@palmagent/shared/executions";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { PassThrough } from "node:stream";
@@ -45,6 +46,7 @@ export const claudeSdkRunner: AgentRunner = {
       return query({
         prompt: input as AsyncIterable<SDKUserMessage>,
         options: {
+          ...(taskId.startsWith("pinky-worker-") ? { outputFormat: { type: "json_schema" as const, schema: workerOutputSchema } } : {}),
           additionalDirectories: args.additionalDirectories, pathToClaudeCodeExecutable: executable, cwd: args.cwd, model: args.model, resume: sessionId,
           ...(providerHome ? { env: { ...process.env, CLAUDE_CONFIG_DIR: providerHome } } : {}),
           abortController: abort, canUseTool: permissions.request, includePartialMessages: true,

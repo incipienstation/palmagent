@@ -241,6 +241,21 @@ test("Codex launch contract keeps dispatch and resume flag forms distinct", () =
   ]);
 });
 
+test("Claude worker reads the structured result separately from progress", async () => {
+  const backend = new FakeBackend();
+  const { events, emit } = captureEvents();
+  const handle = new ClaudeSocketRunner().start(startArgs({ taskId: "pinky-worker-sample" }), emit, backend);
+  assert.ok(backend.specs[0].argv.includes("--json-schema"));
+  const structured = { pinkyReport: 2, result: "Checked" };
+  backend.proc.emit({ type: "assistant", message: { content: [{ type: "tool_use", name: "StructuredOutput", input: structured }] } });
+  backend.proc.emit({ type: "result", subtype: "success", result: "progress", structured_output: structured, is_error: false });
+  backend.proc.exit(0);
+  await handle.done;
+  assert.equal(events.some(({ event }) => event.kind === "tool_call"), false);
+  const output = events.find(({ event }) => event.kind === "result")!.event;
+  assert.equal((output.payload as { result: string }).result, JSON.stringify(structured));
+});
+
 test("Claude runner owns prompt, event normalization, questions, steer, and stop", async () => {
   const backend = new FakeBackend();
   const capture = captureEvents();
@@ -870,6 +885,9 @@ test("Codex async questions register once and require a confirmed reply on the a
   const handle = new CodexRunner().start(startArgs({ taskId: "pinky-worker-test", ephemeral: true }), e => events.push(e), backend);
   const emit = (method: string, params: object) => backend.proc.emit({ method, params: { threadId: "thread", turnId: "turn", ...params } });
   backend.proc.emit({ id: "session", result: { thread: { id: "thread", ephemeral: true } } });
+  const schema = writtenJson(backend.proc).find(row => row.method === "turn/start").params.outputSchema;
+  assert.deepEqual(schema.properties.pinkyReport.enum, [2]);
+  assert.ok(schema.required.includes("warnings"));
   emit("turn/started", { turn: { id: "turn" } });
   const item = { type: "agentMessage", id: "call", delivery: "async", phase: "final_answer", text: "Choose",
     questions: [{ title: "Choose", options: ["A", "B"] }, { title: "Why?", options: null }] };

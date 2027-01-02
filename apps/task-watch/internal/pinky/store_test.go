@@ -160,3 +160,34 @@ func TestWorkerOutboxSurvivesReplacementAndAsyncInboxSuppressesReplay(t *testing
 		t.Fatal("incorrect delivery status")
 	}
 }
+
+func TestResultCommitAndDeliveryReceiptSurviveRestart(t *testing.T) {
+	dir := t.TempDir()
+	host := openTestStore(t, dir)
+	host("jobs", "enqueue", obj{"id": "j", "room": "a", "input": obj{"request": "check"}})
+	host("jobs", "claim", obj{"id": "j"})
+	record := obj{"jobId": "j", "outcome": "incomplete", "execution": "succeeded", "delivery": "pending",
+		"required": "remaining work", "original": "remaining work and detail", "quality": "repaired"}
+	host("jobs", "settle", obj{"id": "j", "record": record, "expires": 10})
+	app := openTestStore(t, dir)
+	job := app("jobs", "pending", obj{}).([]obj)[0]
+	if job["state"] != "report" || data(job["input"])["report"] != nil || app("jobs", "claim", obj{"id": "j"}) != false {
+		t.Fatal("result did not replace launch")
+	}
+	app("jobs", "delivered", obj{"id": "j", "messageKey": 9, "summary": "short"})
+	app("jobs", "delivered", obj{"id": "j", "messageKey": 10, "summary": "repeat"})
+	got := data(host("jobs", "result", obj{"room": "a", "messageKey": 9}))
+	if got["delivery"] != "delivered" || got["original"] != record["original"] || got["messageId"] != "pinky-note:worker:j" {
+		t.Fatal("lost original result or delivery receipt")
+	}
+	if host("jobs", "result", obj{"room": "b", "id": "j"}) != nil || host("jobs", "result", obj{"room": "a", "messageKey": 10}) != nil {
+		t.Fatal("result available outside original room or receipt")
+	}
+	if len(app("jobs", "expired", obj{"now": 9}).([]obj)) != 0 || len(app("jobs", "expired", obj{"now": 10}).([]obj)) != 1 {
+		t.Fatal("incorrect expiry")
+	}
+	app("jobs", "erased", obj{"id": "j"})
+	if len(host("jobs", "expired", obj{"now": 11}).([]obj)) != 0 || host("jobs", "result", obj{"room": "a", "id": "j"}) == nil {
+		t.Fatal("expiration must preserve the validated result")
+	}
+}

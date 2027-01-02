@@ -3,6 +3,7 @@ import { PinkyChatActions } from "./pinky/PinkyChatActions";
 import { PinkyClarification, PinkyDecision } from "./pinky/PinkyDecision";
 import { PinkyMessage, PinkyReport } from "./pinky/PinkyMessage";
 import {
+  visibleWorkerText,
   pinkyReplyTarget,
   readPinkyReply,
   legacyPinkyCaption,
@@ -136,7 +137,7 @@ export function ConversationRecord({ taskId, row, onImageLoad, roomMessage = fal
     const item = roomMessage && chat && row.type === "message" ? row.item : undefined;
     const target = item && pinkyReplyTarget(item, legacy);
     return <ConversationContent taskId={taskId} content={row.content}
-      preview={row.type === "message" && row.item.kind === "assistant_text" && row.item.text ? <p className="whitespace-pre-wrap">{row.item.text}</p> : undefined}
+      preview={row.type === "message" && row.item.kind === "assistant_text" && row.item.text ? <p className="whitespace-pre-wrap">{visibleWorkerText(row.item.messageId, row.item.text)}</p> : undefined}
       wrapPreview={item ? placeholder => <PinkyMessage self={target?.role === "user"} target={target}
         parent={item.kind === "assistant_text" ? item.replyTo : readPinkyReply(payload(item).replyTo)}>{placeholder}</PinkyMessage> : undefined}
       render={loaded => <ConversationRecord taskId={taskId} row={loaded} onImageLoad={onImageLoad} roomMessage={!!item} />} />;
@@ -202,9 +203,12 @@ export const EventRow = memo(function EventRow({ item, live, expanded, toggle, o
       width={img.width} height={img.height} onLoad={onImageLoad} /><figcaption className="mt-1 text-xs text-muted-foreground">Session output</figcaption></figure>;
   }
   if (item.kind === "assistant_text") {
+    const text = visibleWorkerText(item.messageId, item.text);
     const decisionId = item.messageId?.startsWith("pinky-note:decision:") ? item.messageId.slice("pinky-note:decision:".length) : undefined;
-    return <PinkyMessage target={target} messageId={item.messageId} text={item.text} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={item.text} streaming={live} generatedImages={item.generatedImages}>
-      {target && item.messageId?.startsWith("pinky-note:worker:") && item.pinkyReport && <PinkyReport text={item.pinkyReport} />}
+    return <PinkyMessage target={target} messageId={item.messageId} text={text} parent={item.replyTo}><ImageMessageContext.Provider value={item.key}><AssistantMessage text={text} streaming={live} generatedImages={item.generatedImages}>
+      {target && item.messageId?.startsWith("pinky-note:worker:") && <PinkyReport
+        room={pinky?.decisions?.room ?? pinky?.thread?.taskId ?? ""} job={item.messageId.slice("pinky-note:worker:".length)}
+        text={visibleWorkerText(item.messageId, item.pinkyReport ?? text)} />}
       {target && item.pinkyOptions && <PinkyClarification target={target} />}
       {decisionId && pinky?.decisions && <PinkyDecision key={decisionId} controls={pinky.decisions} prompt={pinky.decisions.find(decisionId)}
         choice={pinky.conversation?.choices.get(decisionId)} reply={target && pinky.reply ? () => pinky.reply?.(target) : undefined} />}

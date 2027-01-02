@@ -5,6 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 import type { PinkyAction } from "@palmagent/shared";
 import type { ExecutionCommandResult } from "@palmagent/shared/executions";
+import { readReport } from "../../../src/modules/pinky/adapters/outbound/worker-report.js";
+import { pinkyReferenceMessages } from "../../../src/modules/tasks/domain/pinky-handoff.js";
 import { pinkyDecisions } from "../../../src/composition/pinky-decisions.js";
 import { createPinkyWorkers } from "../../../src/composition/pinky-workers.js";
 import { ResourceScope } from "../../../src/kernel/resource-scope.js";
@@ -156,7 +158,10 @@ test("worker reports survive replacement and only optional paragraphs can be omi
     omitted: important, reported: report({ pinkyReport: 1, choices: [answer] }),
     failed: report({ status: "failed", result: "Le feu reste rouge." }),
     partial: report({ unfinished: ["La dernière case reste blanche."] }),
-    legacy: "🍂 " + url, invalid: report({ warnings: warning }), unknown: report({ pinkyReport: 3 }),
+    legacy: "🍂 " + url, broken: '{"pinkyReport":2,"status":',
+    repaired: report({ details: ["", " ", null, 8, { nested: 1 }, "Kept"] }),
+    long: report({ warnings: ["x".repeat(9000)], links: [url] }),
+    isolated: report({ warnings: [warning, 3, rollback] }), invalid: report({ warnings: warning }), unknown: report({ pinkyReport: 3 }),
     duplicate: report().replace('"warnings":[]', '"warnings":["!"],"warnings":[]'),
     truncated: report({ result: "🌕".repeat(9000) }), offline: report(), replay: report(),
     badIndex: report(), altered: important, misplaced: report({ details: [url] }),
@@ -171,8 +176,9 @@ test("worker reports survive replacement and only optional paragraphs can be omi
     recordPinkyResponse() { recorded = true; },
     pinkyWorkerAnswers: (_room: string, job: string) => job === "omitted" && recorded
       ? [receipt, { ...receipt }, { ...receipt, questionId: "other:1", eventId: 7, selected: ["foreign"] }] : [],
-    deliverPinkyWorker(_room: string, job: string, _key: number, text: string, original: string, choices: string) {
-      replies.set(job, { text: choices + text, original });
+    deliverPinkyWorker(_room: string, job: string, _key: number, text: string, choices: string) {
+      replies.set(job, { text: choices + text, original: jobs.result("room", job)!.original });
+      return replies.size + 10;
     },
   } as unknown as TaskService;
   const backend: RunnerBackend = {
@@ -200,7 +206,7 @@ test("worker reports survive replacement and only optional paragraphs can be omi
   const outcomes = new Map(jobs.pending().map(job => [job.id, job.outcome]));
   assert.equal(outcomes.get("failed"), "failed");
   assert.equal(outcomes.get("partial"), "incomplete");
-  for (const id of ["invalid", "unknown", "duplicate", "truncated", "lost"]) assert.equal(outcomes.get(id), "unconfirmed");
+  for (const id of ["legacy", "invalid", "unknown", "duplicate", "truncated", "lost", "isolated", "broken", "transport"]) assert.equal(outcomes.get(id), "unconfirmed");
 
   const journal = new SqliteJournal(join(dir, "pinky", "brain.sqlite"));
   const turn = { roomId: "room", eventId: "result:replay", event: { type: "worker_result" as const,
@@ -228,13 +234,44 @@ test("worker reports survive replacement and only optional paragraphs can be omi
   assert.ok(!message("reported").includes(answer), "a worker cannot invent a selection without a receipt");
   assert.ok(!replies.get("reported")!.original.includes(answer));
   assert.equal(message("replay"), "検査終了\n\nB");
-  assert.equal(message("legacy"), outputs.legacy);
+  assert.equal(readReport("retained", outputs.legacy, false, "succeeded", true).outcome, "completed");
+  assert.equal(message("repaired"), base.result);
+  assert.deepEqual(jobs.result("room", "repaired")?.details, ["Kept"]);
+  assert.equal(jobs.result("room", "repaired")?.quality, "repaired");
+  assert.equal(jobs.result("room", "isolated")?.quality, "partial");
+  assert.equal(jobs.result("room", "transport")?.execution, "failed");
+  assert.equal(jobs.result("room", "transport")?.quality, "valid");
+  assert.equal(jobs.result("room", "failed")?.execution, "succeeded");
+  assert.equal(jobs.result("room", "failed")?.outcome, "failed");
+  assert.equal(jobs.result("room", "partial")?.outcome, "incomplete");
   for (const id of ["failed", "partial", "offline", "badIndex", "altered", "misplaced"])
     assert.equal(message(id), replies.get(id)!.original);
   assert.ok(message("partial").includes("La dernière case reste blanche."));
   assert.ok(message("failed").includes("Le feu reste rouge."));
-  for (const id of ["invalid", "unknown", "duplicate"]) assert.ok(message(id).includes(outputs[id]));
-  assert.ok(message("truncated").includes("🌕"));
-  assert.equal(message("transport"), "Worker reported an error.");
-  assert.equal(message("lost"), "");
+  for (const id of ["invalid", "unknown", "duplicate", "truncated", "legacy", "broken", "transport", "lost"]) {
+    assert.doesNotMatch(message(id), /pinkyReport|🌕|🍂/);
+    assert.match(message(id), /unconfirmed/);
+  }
+  for (const value of [base.result, warning, rollback]) assert.ok(message("isolated").includes(value));
+  assert.ok(message("invalid").includes(base.result));
+  const record = jobs.result("room", "long")!;
+  assert.equal(record.version, 2);
+  assert.equal(record.delivery, "delivered");
+  assert.equal(record.messageId, "pinky-note:worker:long");
+  assert.equal(record.original.endsWith("A\n\nB"), true);
+  assert.deepEqual(jobs.result("room", record.messageKey!), record);
+  assert.equal(jobs.result("another", "long"), undefined);
+  assert.equal(jobs.result("another", record.messageKey!), undefined);
+  const [reference] = pinkyReferenceMessages([{ role: "assistant", key: record.messageKey!, text: "short", jobId: "long" }],
+    id => jobs.result("room", id));
+  assert.equal(reference.text, record.required);
+  assert.ok(reference.text.startsWith(base.result) && reference.text.endsWith(url));
+  jobs.delivered("long", "changed", 500);
+  assert.deepEqual(jobs.result("room", "long"), record);
+  const decode = (raw: string) => readReport("job", raw, false, "succeeded");
+  assert.equal(decode(report({ details: undefined })).outcome, "completed");
+  assert.equal(decode(report({ result: "   " })).outcome, "unconfirmed");
+  assert.equal(decode(report({ warnings: undefined })).outcome, "unconfirmed");
+  assert.equal(decode(report({ status: "other" })).outcome, "unconfirmed");
+  assert.deepEqual(decode(report().replace('"status":', '"stat\\u0075s":"failed","status":')).issues, ["duplicate"]);
 });

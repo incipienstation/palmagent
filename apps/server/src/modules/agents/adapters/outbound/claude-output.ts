@@ -51,7 +51,7 @@ export function claudeOutput(args: StartArgs, { acpUsage = false } = {}) {
           }
         }
         for (const block of ev.message?.content ?? []) {
-          if (block.type === "tool_use") emit({ taskId, sessionId, kind: "tool_call",
+          if (block.type === "tool_use" && !(taskId.startsWith("pinky-worker-") && block.name === "StructuredOutput")) emit({ taskId, sessionId, kind: "tool_call",
             payload: { id: block.id, name: block.name, input: block.input } });
         }
         break;
@@ -72,7 +72,8 @@ export function claudeOutput(args: StartArgs, { acpUsage = false } = {}) {
         // Claude reports process-cumulative spend. Task history sums its result rows.
         const cost = ev.total_cost_usd == null ? undefined : Math.max(0, ev.total_cost_usd - previousCost);
         previousCost = ev.total_cost_usd ?? previousCost;
-        const result = "result" in ev ? ev.result : undefined;
+        const result = taskId.startsWith("pinky-worker-") && "structured_output" in ev && ev.structured_output !== undefined
+          ? JSON.stringify(ev.structured_output) : "result" in ev ? ev.result : undefined;
         const compactFailed = compacting && (!manualBoundary || ev.is_error || ev.subtype !== "success");
         if (compactFailed) emit({ taskId, sessionId, kind: "error", payload: {
           message: /not enough messages/i.test(result ?? "") ? "Not enough messages to compact." :

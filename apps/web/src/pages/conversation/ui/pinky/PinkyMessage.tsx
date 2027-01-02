@@ -10,6 +10,7 @@ import { PinkyMessageReminderSheet, PinkyReminderMenuItem } from "./PinkyReminde
 import { useLongPress } from "@/shared/ui/interaction/useLongPress";
 import { useSwipeToReply } from "@/pages/conversation/model/useSwipeToReply";
 import { usePinkyLanguage } from "@/pinky-language";
+import { usePinkyResult } from "@/hooks/remote-operations";
 import { PinkyChatActions } from "./PinkyChatActions";
 import { Button, IconButton } from "@/shared/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
@@ -348,9 +349,12 @@ function PinkyBubble({ target, messageId, text, self, children }: {
   </Popover>;
 }
 
-export function PinkyReport({ text }: { text: string }) {
+export function PinkyReport({ room, job, text }: { room: string; job: string; text?: string }) {
   const ko = usePinkyLanguage() === "ko";
-  return <Dialog>
+  const [open, setOpen] = useState(false);
+  const query = usePinkyResult(room, job, open);
+  const report = query.data?.report ?? text;
+  return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
       <Button variant="ghost" size="sm" className="mt-1 self-start text-muted-foreground">
         {ko ? "원본 보고 보기" : "View original report"}
@@ -358,7 +362,11 @@ export function PinkyReport({ text }: { text: string }) {
     </DialogTrigger>
     <DialogContent aria-describedby={undefined}>
       <DialogHeader><DialogTitle>{ko ? "원본 보고" : "Original report"}</DialogTitle></DialogHeader>
-      <DialogBody><p className="whitespace-pre-wrap [overflow-wrap:anywhere] select-text">{text}</p></DialogBody>
+      <DialogBody>
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere] select-text">{report ??
+          (query.isFetching ? (ko ? "불러오는 중…" : "Loading…") : (ko ? "보고서를 불러오지 못했어요." : "Report unavailable."))}</p>
+        {query.isError && <Button variant="ghost" onClick={() => void query.refetch()}>{ko ? "다시 시도" : "Retry"}</Button>}
+      </DialogBody>
     </DialogContent>
   </Dialog>;
 }
