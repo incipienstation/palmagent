@@ -1,9 +1,10 @@
 # 0035. Run the execution host in Go with a private provider adapter
 
 - Date: 2027-01-02
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should a retained Go host own execution lifetime while a child handles provider APIs?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1254](https://github.com/incipienstation/palmagent/pull/1254) on [2027-01-02](https://github.com/incipienstation/palmagent/commit/605efd013cb00262f807e43fea094c7d67c7b423)
+- Implementation review: [The retained Go host batches consecutive text events and settles only the matching pending command](https://github.com/incipienstation/palmagent/blob/605efd013cb00262f807e43fea094c7d67c7b423/apps/task-watch/internal/execution/host.go#L178-L273)
 
 ## Question and constraints
 
@@ -43,5 +44,5 @@ and [process isolation](0026-runtime-boundaries.md) across upgrades.
 ## References
 
 - Implementation PRs: [#1254](https://github.com/incipienstation/palmagent/pull/1254)
-- Tests: [Execution contracts](../../apps/server/tests/integration/execution.test.ts)
-- Discussion and other evidence: [Execution journal](../RUST-MIGRATION.md#execution-journal)
+- Tests: [Execution contracts](../../apps/server/tests/integration/execution.test.ts), [daemon selection and readiness](../../apps/server/tests/integration/native-script-runtime.test.ts)
+- Discussion and other evidence: [Retained identity and claim](https://github.com/incipienstation/palmagent/blob/605efd013cb00262f807e43fea094c7d67c7b423/apps/task-watch/internal/execution/host.go#L361-L406), [Execution journal](../RUST-MIGRATION.md#execution-journal)

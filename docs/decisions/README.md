@@ -41,9 +41,9 @@ must remain compatible. A routine fix can keep its rationale in the PR.
 | [0031. Share Task metadata and schedule notifications in Go](0031-share-task-metadata.md) | Accepted | 2027-01-01 |
 | [0032. Run retained terminal hosts in Rust](0032-retain-native-terminals.md) | Accepted | 2027-01-01 |
 | [0033. Keep web behavior with the page that owns it](0033-web-page-ownership.md) | Accepted | 2027-01-01 |
-| [0034. Assign authenticated application services to Go](0034-go-application-services.md) | Proposed | 2027-01-02 |
-| [0035. Run the execution host in Go with a private provider adapter](0035-execution-host.md) | Proposed | 2027-01-02 |
-| [0036. Use Go for packaged CLI routing and installation policy](0036-installation-policy.md) | Proposed | 2027-01-02 |
+| [0034. Assign authenticated application services to Go](0034-go-application-services.md) | Accepted | 2027-01-02 |
+| [0035. Run the execution host in Go with a private provider adapter](0035-execution-host.md) | Accepted | 2027-01-02 |
+| [0036. Use Go for packaged CLI routing and installation policy](0036-installation-policy.md) | Accepted | 2027-01-02 |
 
 ## Recording a choice
 

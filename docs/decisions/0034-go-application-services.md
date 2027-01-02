@@ -1,9 +1,10 @@
 # 0034. Assign authenticated application services to Go
 
 - Date: 2027-01-02
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should the Task owner terminate terminal connections and own login, file and scheduling policy?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1254](https://github.com/incipienstation/palmagent/pull/1254) on [2027-01-02](https://github.com/incipienstation/palmagent/commit/605efd013cb00262f807e43fea094c7d67c7b423)
+- Implementation review: [The gateway matches the session and origin, consumes the attach ticket once and closes the connection on revocation](https://github.com/incipienstation/palmagent/blob/605efd013cb00262f807e43fea094c7d67c7b423/apps/task-watch/internal/owner/terminal.go#L125-L231)
 
 ## Question and constraints
 
@@ -49,5 +50,5 @@ Measure the combined binary and retained memory as capabilities grow.
 ## References
 
 - Implementation PRs: [#1254](https://github.com/incipienstation/palmagent/pull/1254)
-- Tests: [HTTP contracts](../../apps/server/tests/integration/http.test.ts), [passkeys](../../apps/server/tests/modules/auth/webauthn.test.ts), [worker recovery](../../apps/task-watch/internal/pinky/store_test.go)
+- Tests: [HTTP contracts](../../apps/server/tests/integration/http.test.ts), [passkeys](../../apps/server/tests/modules/auth/webauthn.test.ts), [worker recovery](../../apps/task-watch/internal/pinky/store_test.go), [OAuth exchange](../../apps/task-watch/internal/login/oauth_test.go), [pull request refresh](../../apps/task-watch/internal/owner/pulls_test.go)
 - Discussion and other evidence: [Runtime ownership](../RUST-MIGRATION.md), [Task runtime](../TASK_RUNTIME.md)

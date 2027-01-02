@@ -67,7 +67,13 @@ Go owner and makes the Go gateway the default for Linux source development.
 [0031](0031-share-task-metadata.md) assigns canonical Task metadata fan-out,
 device projections, Web Push and reminder deadlines to Go.
 [0032](0032-retain-native-terminals.md) assigns the retained PTY and screen
-to Rust for capable releases. The coordinator still authorizes viewers.
+to Rust for capable releases.
+[0034](0034-go-application-services.md) moves terminal viewer authorization,
+login proofs, file delivery and application scheduling to Go.
+[0035](0035-execution-host.md) puts the retained journal in the Go host
+and isolates provider calls in a private adapter.
+[0036](0036-installation-policy.md) assigns packaged command routing and
+installation sequencing to Go. Rust retains signed release preparation.
 
 Apply the [migration gates](../RUST-MIGRATION.md#gates-for-every-slice)
 before transferring another feature. Recheck the [runtime contracts](0026-runtime-boundaries.md)
