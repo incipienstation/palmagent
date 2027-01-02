@@ -186,7 +186,7 @@ func (s *Store) Handle(c obj, canWatch bool) (result any, err error) {
 	// Statements that only need one snapshot avoid the writer lock.
 	d := stmt{db}
 	switch name + "." + op {
-	case "jobs.deliveries", "jobs.target", "jobs.pending", "jobs.review", "jobs.hasWork", "jobs.prompts", "jobs.earlier":
+	case "jobs.result", "jobs.expired", "jobs.deliveries", "jobs.target", "jobs.pending", "jobs.review", "jobs.hasWork", "jobs.prompts", "jobs.earlier":
 		return d.jobs(op, c), nil
 	case "memory.settings", "memory.assistant":
 		return d.memory(op, c), nil

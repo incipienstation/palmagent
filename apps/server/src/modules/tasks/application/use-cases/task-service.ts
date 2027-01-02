@@ -54,10 +54,11 @@ function brainProvider(agent: AgentKind, device?: import("@palmagent/shared").Pi
   return { provider, useChat: selected === "chat" };
 }
 
-function pinkyReplyPrompt(message: import("@palmagent/shared").PendingMessage) {
+function pinkyReplyPrompt(message: import("@palmagent/shared").PendingMessage, record?: import("@palmagent/shared").PinkyResult) {
   if (!message.replyTo) return message.text;
   const caption = agentMessageText(message.text, message.attachments ?? message.images, message.skills);
-  return "Replying to this message in the room (quoted reference): " + JSON.stringify(message.replyTo) + "\n\n" + caption;
+  return "Replying to this message in the room (quoted reference): " + JSON.stringify(record
+    ? { ...message.replyTo, jobId: record.jobId, text: record.required, omitted: !!record.details.length } : message.replyTo) + "\n\n" + caption;
 }
 
 // The state machine + persistence + lifecycle glue. Everything agent-specific
@@ -285,6 +286,7 @@ export class TaskService implements PrStatusSink {
   }
 
   pinkyToolDirectory?: string;
+  pinkyResult?: (room: string, ref: string | number) => import("@palmagent/shared").PinkyResult | undefined;
   hasPinkyWork?: (room: string) => boolean;
   pinkyPreferences?: PinkyLanguageStore;
   pinkyLanguage(): PinkyLanguage | undefined {
@@ -513,7 +515,8 @@ export class TaskService implements PrStatusSink {
         }
         this.applySettings(task, message.settings?.model, message.settings?.effort, message.settings?.permission);
         this.emitSynthetic(task, { subtype: "followup", replyTo: message.replyTo, text: message.text, authoredText: message.authoredText, imageOnly: message.imageOnly, messageId: message.id, images: message.attachments?.length ?? message.images?.length, attachments: message.attachments, skills: message.skills });
-        void this.execution.run(task, pinkyReplyPrompt(message), task.sessionId, images, message.id, message.skills, undefined, message.pinkyDevice);
+        void this.execution.run(task, pinkyReplyPrompt(message,
+          task.origin === "pinky" && message.replyTo ? this.pinkyResult?.(id, message.replyTo.key) : undefined), task.sessionId, images, message.id, message.skills, undefined, message.pinkyDevice);
       },
       steer: async (id, message) => {
         const task = this.getTask(id), handle = this.supervisor.get(id);
@@ -552,7 +555,8 @@ export class TaskService implements PrStatusSink {
         const directory = this.pinkyToolDirectory;
         if (!directory || !before) throw conflict("Pinky Brain requires a current message.");
         this.db.registerPinkyToolRequest(task.taskId, runId, before, device);
-        const history = recentPinkyChat(this.db.conversationPage(task.taskId, before).transcript, !isPinkyThreadId(task.taskId));
+        const history = recentPinkyChat(this.db.conversationPage(task.taskId, before).transcript, !isPinkyThreadId(task.taskId),
+          job => this.pinkyResult?.(task.taskId, job));
         return { directory, directories, brain: {
           provider, index, requestKey: before, timeZone: device?.timeZone, history: history ?? [],
           language: this.pinkyPreferences?.rememberedReplyLanguage(),
@@ -911,11 +915,11 @@ export class TaskService implements PrStatusSink {
     return task;
   }
 
-  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget, pinkyReport?: string): number | false {
+  private postPinkyMessage(task: TaskState, key: string, text: string, now: number, replyTo?: PinkyReplyTarget): number | false {
     const messageId = "pinky-note:" + key;
     if (this.db.hasSessionImport(task.taskId, messageId)) return false;
     const rows = this.db.importSessionEvents(task, [{ kind: "assistant_text", agent: task.agent, taskId: task.taskId,
-      ts: now, payload: { text, phase: "final", messageId, ...(replyTo && { replyTo }), ...(pinkyReport && { pinkyReport }) } }], [messageId]);
+      ts: now, payload: { text, phase: "final", messageId, ...(replyTo && { replyTo }) } }], [messageId]);
     if (!rows.length) return false;
     task.lastActivityAt = now;
     this.publishReplyEvents(task, rows);
@@ -944,7 +948,7 @@ export class TaskService implements PrStatusSink {
   pinkyReviewContext(room: string) {
     return {
       projects: reviewProjects(this.pinkySource?.pinkyProjects() ?? [], this.db.pinkySuggestionReceipts(room)),
-      history: recentPinkyChat(this.db.conversationPage(room).transcript, false) ?? [],
+      history: recentPinkyChat(this.db.conversationPage(room).transcript, false, job => this.pinkyResult?.(room, job)) ?? [],
     };
   }
 
@@ -2285,13 +2289,15 @@ export class TaskService implements PrStatusSink {
     return this.db.pinkyWorkerAnswers(id, runId);
   }
 
-  deliverPinkyWorker(id: string, runId: string, sourceKey: number, text: string, original: string, choices: string) {
+  deliverPinkyWorker(id: string, runId: string, sourceKey: number, text: string, choices: string) {
     const task = this.cache.get(id);
     if (!task || task.origin !== "pinky" || isClosedTaskStatus(task.status)) return;
     const body = choices + (text || pinkyText[this.pinkyLanguage() ?? "en"].unconfirmed);
-    if (this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey),
-      original !== text ? original : undefined))
-      this.notifyPinkyOutcome(id, runId, body);
+    const key = this.postPinkyMessage(task, "worker:" + runId, body, this.timing.now(), this.pinkyReply(id, sourceKey));
+    if (key) this.notifyPinkyOutcome(id, runId, body);
+    const receipt = key || this.db.pinkyMessageKey(id, "pinky-note:worker:" + runId);
+    if (!receipt) throw conflict("Missing worker result receipt");
+    return receipt;
   }
 
   capturePinkyWorkerOutputs(id: string, runId: string, outputs: { image: Set<string>; file: Set<string> },

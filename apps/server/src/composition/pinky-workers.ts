@@ -4,7 +4,7 @@ import { pinkyDecisions } from "./pinky-decisions.js";
 import { join } from "node:path";
 import type { RunHandle, RunnerBackend, RawEvent } from "../modules/agents/api.js";
 import { PinkyJobs, type Job } from "../modules/pinky/adapters/outbound/sqlite-jobs.js";
-import { readReport, reportInstructions, selectDetails, unreadableReport } from "../modules/pinky/adapters/outbound/worker-report.js";
+import { looksStructured, readReport, reportInstructions, reportLimit, selectDetails } from "../modules/pinky/adapters/outbound/worker-report.js";
 import { confirmedChoices, renderSelections } from "../modules/pinky/domain/worker-result.js";
 import { pinkyText } from "../modules/tasks/domain/pinky-text.js";
 import { SqliteJournal } from "../modules/pinky/adapters/outbound/sqlite-journal.js";
@@ -14,9 +14,9 @@ import { replyOutputs } from "../modules/tasks/adapters/outbound/reply-preview-p
 import type { ResourceScope } from "../kernel/resource-scope.js";
 import { brainContext, cliBrain } from "./pinky-brain.js";
 
-const reportLimit = 16_000;
+const diagnosticLifetime = 24 * 60 * 60 * 1000;
 
-function workerOutput(ko: boolean) {
+function workerOutput(job: Job, replay: boolean) {
   const operations = pinkyOperations();
   let text = "", messageId: string | undefined, progress: string | undefined;
   let sessionId: string | undefined;
@@ -34,27 +34,27 @@ function workerOutput(ko: boolean) {
       }
       if (event.kind === "status") {
         const status = event.payload as { subtype?: string; code?: number; phase?: string; messageId?: string };
+        if (status.subtype === "turn_started") { result = undefined; text = ""; progress = messageId = undefined; }
         if (status.subtype === "assistant_message" && status.phase === "progress") progress = status.messageId;
         if (status.subtype === "reattach_failed" || status.subtype === "process_exit" && status.code !== 0) lost = true;
       }
       if (event.kind === "result") {
         const end = event.payload as { is_error?: boolean; result?: string };
         result = end.is_error === false;
-        if (typeof end.result === "string" && end.result.trim()) text = end.result.slice(0, reportLimit + 1);
+        if (typeof end.result === "string" && end.result.trim()) {
+          text = end.result.slice(0, reportLimit + 1);
+          progress = undefined;
+        }
       }
     },
     progress() {
-      return progress && messageId === progress ? text.trim().slice(0, 500) : undefined;
+      return progress && messageId === progress && !looksStructured(text) ? text.trim().slice(0, 500) : undefined;
     },
-    finish(): [Job["outcome"], string, string?] {
-      if (result === false) return ["failed", "Worker reported an error."];
-      if (lost || !result || !text.trim() || messageId && messageId === progress) return ["unconfirmed", ""];
-      if (text.length > reportLimit)
-        return ["unconfirmed", unreadableReport(text.slice(0, reportLimit), ko, true)];
-      const report = readReport(text, ko);
-      if (report) return [report.status, report.original, text];
-      if (text.includes('"pinkyReport"')) return ["unconfirmed", unreadableReport(text, ko, false)];
-      return ["completed", text];
+    finish() {
+      const execution = result === false ? "failed" : lost || !result ? "unknown" : "succeeded";
+      const final = messageId && messageId === progress ? "" : text;
+      return readReport(job.id, final, job.input.brain.language === "ko", execution,
+        replay && job.input.reportContract === undefined);
     },
   };
 }
@@ -64,6 +64,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
   const jobs = state?.jobs ?? new PinkyJobs(join(directory, "pinky", "jobs.sqlite"));
   resources.defer(() => jobs.close());
   service.hasPinkyWork = legacy.hasPinkyWork = room => jobs.hasWork(room);
+  service.pinkyResult = legacy.pinkyResult = (room, ref) => jobs.result(room, ref);
   const journal = state?.journal ?? new SqliteJournal(join(directory, "pinky", "brain.sqlite"));
   resources.defer(() => journal.close());
   const active = new Map<string, RunHandle>();
@@ -87,12 +88,20 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
     const { brain, request } = job.input;
     const owner = isPinkyThreadId(job.room) ? service : legacy;
     const ko = brain.language === "ko";
-    const parsed = typeof job.input.report === "string" ? readReport(job.input.report, ko) : undefined;
-    // Old job summaries already included a worker-supplied selections section.
-    // Rebuild from the saved envelope before recovery or any fallback delivery.
-    const original = parsed?.legacy ? parsed.original : job.summary ?? "";
-    const verified = parsed?.original === original && parsed.status === job.outcome ? parsed : undefined;
-    if (job.outcome === "completed" || verified) captureOutputs(job, original);
+    let verified = jobs.result(job.room, job.id);
+    if (!verified) {
+      // A denied review or an old outbox entry has no separate result yet.
+      // Only the old completed path admitted plain text. Never replay a
+      // rendered diagnostic, even when the old envelope is missing.
+      const raw = job.input.report;
+      const execution = raw || job.outcome === "completed" ? "succeeded"
+        : job.outcome === "failed" ? (job.input.declined ? "declined" : "failed") : "unknown";
+      verified = readReport(job.id, raw ?? job.summary ?? "", ko, execution, !raw && !job.input.reportContract);
+      if (!job.input.declined) verified.issues.push("recovered");
+      jobs.settle(verified, Date.now() + diagnosticLifetime, true);
+    }
+    const original = verified.original;
+    if (verified.execution === "succeeded" && (verified.result || verified.links.length)) captureOutputs(job, original);
     const { answers, selected } = confirmedChoices(job.id, owner.pinkyWorkerAnswers(job.room, job.id));
     // Only confirmed option values belong in the public result. Free-form
     // notes remain in the original question context, never auto-quoted.
@@ -100,22 +109,18 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
     const choices = renderSelections(selected, copy.selections);
     // Older and unstructured reports can mix the explanation with a list
     // of answers. Keep that prose intact in the report viewer.
-    const separate = selected.length > 0 && (!verified || verified.legacy);
+    const separate = selected.length > 0 && verified.legacy;
+    const result = verified;
     let summary = original;
     if (separate) {
-      summary = job.outcome === "completed"
-        ? [copy.finished, verified?.essentials].filter(Boolean).join("\n\n")
-        : verified?.essentials || (job.outcome === "failed" ? copy.failed : copy.unconfirmed);
+      summary = result.outcome === "completed"
+        ? [copy.finished, result.essentials].filter(Boolean).join("\n\n")
+        : result.essentials || (result.outcome === "failed" ? copy.failed : copy.unconfirmed);
     }
-    const deliver = (text: string) => {
-      signal.throwIfAborted();
-      owner.deliverPinkyWorker(job.room, job.id, brain.requestKey, text, original, choices);
-    };
     async function compose() {
-      if (separate || !verified || verified.status !== "completed" || !verified.details.length ||
+      if (separate || result.outcome !== "completed" || !result.details.length ||
         answers.reduce((size, pair) => size + pair.question.length + pair.answer.length, 0) > reportLimit)
-        return deliver(summary);
-      const result = verified;
+        return summary;
       const history = [...brain.history, { role: "user" as const, text: request }];
       for (const { question, answer } of answers) {
         history.push({ role: "assistant", text: question }, { role: "user", text: answer });
@@ -126,19 +131,19 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
         context: { read: () => ({ ...brainContext(brain), history }) },
         tools: () => [], workers: { enqueue: unavailable }, scheduler: { schedule: unavailable },
         // Validate selections here for both fresh decisions and journal replay.
-        messages: { async post(_turn, message) { deliver(selectDetails(result, message)); } },
+        messages: { async post() {} },
       });
-      await runtime.run({ roomId: job.room, eventId: "result:" + job.id, event: {
+      const selection = await runtime.run({ roomId: job.room, eventId: "result:" + job.id, event: {
         type: "worker_result", jobId: job.id, outcome: "completed", summary: result.required, details: result.details,
       } }, signal);
+      return selection.type === "reply" ? selectDetails(result, selection.message) : summary;
     }
-    try {
-      await compose();
-    } catch {
-      // The work has settled even if the reasoning provider is offline.
-      deliver(summary);
-    }
-    jobs.delivered(job.id, summary !== job.summary ? summary : undefined);
+    // Brain replay can return an already acknowledged selection. Always
+    // reconcile the room receipt independently, including after a crash.
+    const text = await compose().catch(() => summary);
+    signal.throwIfAborted();
+    const key = owner.deliverPinkyWorker(job.room, job.id, brain.requestKey, text, choices);
+    jobs.delivered(job.id, separate ? summary : result.required, key);
     workChanged?.();
   }
 
@@ -146,9 +151,11 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
     const taskId = "pinky-worker-" + job.id;
     const { input } = job;
     const replay = job.state === "running";
-    if (replay && !backend.independent) { jobs.finish(job.id, "unconfirmed", ""); return; }
+    const uncertain = () => jobs.settle(readReport(job.id, "", input.brain.language === "ko", "unknown"),
+      Date.now() + diagnosticLifetime);
+    if (replay && !backend.independent) { uncertain(); return; }
     if (!replay && !jobs.claim(job.id)) return;
-    const output = workerOutput(input.brain.language === "ko");
+    const output = workerOutput(job, replay);
     let sequence = 0;
     let handle: RunHandle;
     try {
@@ -174,7 +181,7 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       });
     } catch {
       // A retained execution identity is unique. Never resubmit an uncertain launch.
-      jobs.finish(job.id, "unconfirmed", "");
+      uncertain();
       return;
     }
     active.set(job.id, handle);
@@ -183,11 +190,11 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       active.delete(job.id);
       outputs.delete(job.id);
       if (signal.aborted) return;
-      if (failed) jobs.finish(job.id, "unconfirmed", "");
+      if (failed) uncertain();
       else {
         const result = output.finish();
-        if (result[0] === "completed" || result[2]) captureOutputs(job, result[1], output.sessionId());
-        jobs.finish(job.id, ...result);
+        if (result.execution === "succeeded" && (result.result || result.links.length)) captureOutputs(job, result.original, output.sessionId());
+        jobs.settle(result, Date.now() + diagnosticLifetime);
       }
       backend.release?.(taskId);
     };
@@ -256,14 +263,34 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
     try { drain(); }
     catch { console.error("Could not reconcile Pinky workers"); wake(2000); }
   }
-  return { drain, activity, act: decisions.act, wake, onChange(notify?: () => void) { workChanged = notify; }, start() {
+  // Only settled jobs can expire. Bound each pass and retry interrupted
+  // cleanup without consuming or resubmitting an execution.
+  let expiryTimer: NodeJS.Timeout | undefined;
+  function expire() {
+    if (!backend.eraseWorkerOutput || signal.aborted) return;
+    let delay = 3_600_000;
+    try {
+      const batch = jobs.expired(Date.now());
+      for (const { job, execution } of batch) {
+        if (backend.eraseWorkerOutput(execution, job)) jobs.erased(job);
+      }
+      if (batch.length === 32) delay = 60_000;
+    } catch { console.error("Pinky diagnostic cleanup pending"); }
+    expiryTimer = setTimeout(expire, delay).unref();
+  }
+  function result(room: string, id: string) {
+    decisions.requireRoom(room);
+    return jobs.result(room, id);
+  }
+  return { drain, activity, result, act: decisions.act, wake, onChange(notify?: () => void) { workChanged = notify; }, start() {
     if (started) return;
     started = true;
     // Subscribe before reading pending work. Only recovery and observed
     // progress need a deadline, idle workers have no scheduled scan.
     if (jobs instanceof PinkyJobs) resources.onStop(jobs.watch(wake));
     else state!.watch();
-    resources.onStop(() => clearTimeout(timer));
+    expire();
+    resources.onStop(() => { clearTimeout(timer); clearTimeout(expiryTimer); });
     check();
   } };
 }

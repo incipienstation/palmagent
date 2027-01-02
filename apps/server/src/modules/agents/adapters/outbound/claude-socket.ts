@@ -1,3 +1,4 @@
+import { workerOutputSchema } from "@palmagent/shared/executions";
 import { ClaudeBackgroundWork } from "./claude-background.js";
 import { claudeOutput } from "./claude-output.js";
 import { buildClaudeUserMessage, claudeSkillPrompt, claudeAnswer } from "./claude-messages.js";
@@ -51,6 +52,7 @@ export class ClaudeSocketRunner implements AgentRunner {
     if (compacting && !resumeId) throw new Error("An existing session is required to compact context.");
     const projectOutput = claudeOutput(args);
     const argv = buildClaudeArgv({ permission, model, effort, resumeId });
+    if (taskId.startsWith("pinky-worker-")) argv.push("--json-schema", JSON.stringify(workerOutputSchema));
     if (args.interactive && !compacting) argv.push("--replay-user-messages");
 
     let sessionId: string | undefined = resumeId;

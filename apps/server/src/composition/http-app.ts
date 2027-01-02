@@ -90,6 +90,11 @@ export function createApp(deps: HttpDependencies, view?: import("hono").Middlewa
       if (!(c.req.method === "GET" && c.req.path === "/api/pinky/preference") && accepted?.trim() && !preference.pinkyLanguage()) preference.setPinkyLanguage(initialPinkyLanguage(accepted), true);
       await next();
     })
+    .get("/api/pinky/results/:id/:job", c => {
+      c.header("Cache-Control", "no-store");
+      const record = deps.pinky!.workers.result(c.req.param("id"), c.req.param("job"));
+      return c.json({ report: record?.original ?? null }, 200);
+    })
     .get("/api/pinky/activity/:id", c => {
       c.header("Cache-Control", "no-store");
       return c.json(deps.pinky!.workers.activity(c.req.param("id")), 200);

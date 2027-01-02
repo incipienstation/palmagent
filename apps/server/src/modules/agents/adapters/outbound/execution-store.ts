@@ -313,6 +313,23 @@ export class ExecutionStore {
       return seq;
     }).immediate();
   }
+  // Keep sequence numbers and decision receipts intact. Only the coordinator
+  // can retire a settled worker's text after the result commit.
+  eraseWorkerOutput(id: string, job: string) {
+    const taskId = "pinky-worker-" + job;
+    if (this.native) return this.request<boolean>({ op: "eraseWorkerOutput", id, taskId });
+    return this.db.transaction(() => {
+      const row = this.db.prepare("SELECT state,taskId FROM executions WHERE id=?").get(id) as
+        { state: string; taskId: string } | undefined;
+      if (!row) return true;
+      if (row.taskId !== taskId || !["finished", "lost"].includes(row.state)) return false;
+      this.db.prepare(`UPDATE events SET body=json_set(body,'$.payload.text','')
+        WHERE execution=? AND json_extract(body,'$.kind')='assistant_text'`).run(id);
+      this.db.prepare(`UPDATE events SET body=json_remove(body,'$.payload.result')
+        WHERE execution=? AND json_extract(body,'$.kind')='result'`).run(id);
+      return true;
+    }).immediate();
+  }
   events(id: string, after: number): { seq: number; event: RawEvent }[] {
     return (this.db.prepare("SELECT seq,body FROM events WHERE execution=? AND seq>? ORDER BY seq LIMIT 256").all(id, after) as { seq: number; body: string }[])
       .map(({ seq, body }) => ({ seq, event: JSON.parse(body) as RawEvent }));

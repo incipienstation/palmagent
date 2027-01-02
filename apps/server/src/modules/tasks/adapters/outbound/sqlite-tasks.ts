@@ -11,7 +11,7 @@ import { initializeCompactHistory } from "./compact-history.js";
 import { initializeUsageRevision } from "./usage-revision.js";
 import { PrEvidence, type PrEvidenceState } from "./pr-evidence.js";
 import type { AgentEvent, AgentKind, AgentUsage, Permission, PermissionRequest, PinkyLanguage, PinkyReminder, PinkyReplyTarget, PrRef, PushSubscriptionJson, QuestionRequest, TaskState, TaskStatus } from "@palmagent/shared";
-import { isPinkyThreadId, legacyPinkyCaption, type PinkyMessageMatch, type TranscriptRow, deferActivityEventDetails, HISTORY_PAGE_EVENTS, makePrRef, readPinkyReply } from "@palmagent/shared";
+import { visibleWorkerText, isPinkyThreadId, legacyPinkyCaption, type PinkyMessageMatch, type TranscriptRow, deferActivityEventDetails, HISTORY_PAGE_EVENTS, makePrRef, readPinkyReply } from "@palmagent/shared";
 import type { AttachmentRecord, EventRow, MessageState } from "../../domain/models.js";
 
 type TaskRow = {
@@ -416,6 +416,11 @@ lastAssistantMessageId(id: string): string | undefined {
         (kind='status' AND json_extract(payload_json,'$.subtype') IN ('dispatch','followup','steer')))
       ORDER BY seq DESC LIMIT 1`).get(id) as { id: unknown } | undefined;
     return typeof row?.id === "string" ? row.id : undefined;
+  }
+
+pinkyMessageKey(id: string, source: string) {
+    return this.db.prepare(`SELECT e.seq FROM session_event_sources s JOIN events e ON e.id=s.event_id AND e.task_id=s.task_id
+      WHERE s.task_id=? AND s.source_id=? AND e.kind='assistant_text'`).pluck().get(id, source) as number | undefined;
   }
 
 hasSessionImport(id: string, source: string) {
@@ -836,7 +841,7 @@ searchPinkyMessages(room: string, query: string, before = Number.MAX_SAFE_INTEGE
       let text: string, ts: number, quote: string | undefined;
       if (item.kind === "assistant_text") {
         if (item.phase === "progress") continue;
-        text = item.text;
+        text = visibleWorkerText(item.messageId, item.text);
         ts = item.ts ?? 0;
         quote = item.replyTo?.text;
       } else if (item.kind === "status") {

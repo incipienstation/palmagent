@@ -6,6 +6,11 @@ var schemas = map[string]string{
         id TEXT PRIMARY KEY, room TEXT NOT NULL, execution TEXT NOT NULL UNIQUE,
         state TEXT NOT NULL, input TEXT NOT NULL, outcome TEXT, summary TEXT
       );
+      CREATE TABLE IF NOT EXISTS job_results (
+        job TEXT PRIMARY KEY REFERENCES jobs(id), record TEXT NOT NULL, expires INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS result_expiry ON job_results(expires) WHERE expires IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS result_message ON job_results(json_extract(record,'$.messageKey'));
       CREATE TABLE IF NOT EXISTS review_policy (room TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS decisions (
         id TEXT PRIMARY KEY, job TEXT NOT NULL, request TEXT NOT NULL, prompt TEXT, posted INTEGER NOT NULL DEFAULT 0

@@ -199,7 +199,7 @@ export function pinkyDecisions(jobs: Jobs, active: Map<string, RunHandle>, owner
     await flush(command);
   }
 
-  return { observe, deliver, act, flush, activity(room: string) {
+  return { observe, deliver, act, flush, requireRoom: roomService, activity(room: string) {
     roomService(room);
     return jobs.activity(room);
   } };

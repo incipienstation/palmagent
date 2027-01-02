@@ -34,7 +34,7 @@ export function pinkyOperation(name: string, command?: unknown): PinkyOperation 
     case "imagegeneration": case "image_gen": case "image_gen__imagegen": return "image";
     case "schedule_reminder": return "reminder";
     case "update_memory": case "remember_reply_language": return "memory";
-    case "work_status": return "status";
+    case "read_result": case "work_status": return "status";
   }
 }
 

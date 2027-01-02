@@ -3,13 +3,27 @@ import { SelectedSkillsSchema } from "./skills.js";
 import { z } from "zod";
 import { AnswerSchema, InputAttachmentSchema } from "./requests.js";
 
+// Interactive adapters constrain only the final worker response. Keep all
+// keys required for providers with closed schemas. Readers tolerate missing
+// optional background when importing older or unconstrained responses.
+const section = { type: "array", items: { type: "string" } };
+const workerFields = {
+  pinkyReport: { type: "integer", enum: [2] },
+  status: { type: "string", enum: ["completed", "incomplete", "failed"] },
+  result: { type: "string" },
+  unfinished: section, warnings: section, rollback: section, links: section, details: section,
+};
+export const workerOutputSchema = {
+  type: "object", properties: workerFields, required: Object.keys(workerFields), additionalProperties: false,
+};
+
 export const EXECUTION_PROTOCOL = 1;
 export const ExecutionIdSchema = z.string().uuid();
 const PinkyBrainInputSchema = z.object({
   provider: z.enum(["codex", "claude"]), home: z.string().min(1), model: z.string().optional(),
   requestKey: z.number().int().positive(), timeZone: z.string().optional(), language: z.string().optional(),
   index: z.string().min(1), history: z.array(z.object({
-    key: z.number().int().optional(), role: z.enum(["user", "assistant"]), text: z.string(),
+    jobId: z.string().optional(), omitted: z.boolean().optional(), key: z.number().int().optional(), role: z.enum(["user", "assistant"]), text: z.string(),
     replyTo: z.object({ key: z.number().int(), role: z.enum(["user", "assistant"]).optional(), text: z.string().optional() }).optional(),
   })),
 });

@@ -234,6 +234,35 @@ New turns use the Brain tool interface. Older MCP clients finish with their
 own retained release and keep their original request identities. Disablement cancels outstanding review work and preserves the
 existing memory boundary.
 
+### Worker results and rollback
+
+The job owner commits a validated record in `job_results` and enters the existing
+`report` delivery queue in one transaction. Input receipts settle first. A retry
+looks up the same message and acknowledges its key without relaunching work.
+Room-scoped reads use the job ID or that key. A result has its own execution,
+outcome, validation issues, version and delivery state. Activity previews remain
+bounded. Brain can select optional paragraphs and read a saved result without
+authority to submit one or approve work.
+
+Codex turn output and Claude structured output constrain the final response.
+Text-only adapters submit the same envelope through the final event. A separate
+submission tool would need its own authenticated job binding and finalization
+receipt. The current event already binds execution identity and terminal status.
+Only older retained runs without a contract marker can complete with plain text.
+
+Raw provider responses stay in the private execution journal for diagnosis.
+Only the coordinator can clear a settled worker's assistant text and result payload.
+They expire 24 hours after recording the result. Cleanup runs at startup and hourly
+in bounded batches, retaining event sequence numbers and command receipts.
+This is logical deletion. Provider-managed history, backups and earlier jobs
+without result records have separate lifetimes.
+
+Before rollback, drain worker deliveries and back up the private databases with
+SQLite's backup API. Restore the previous compatible application release and
+leave the additive table in place. Older readers use the existing jobs and
+chat projections. Reinstall the newer release to regain full result lookup and
+resume expiry. Never reconstruct completed jobs from previews or reset a claim.
+
 ## Agent routines
 
 The retained application starts the [Go scheduler](decisions/0028-go-routine-policy.md)

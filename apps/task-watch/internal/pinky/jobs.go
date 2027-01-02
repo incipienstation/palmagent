@@ -84,7 +84,7 @@ func (d stmt) jobs(op string, c obj) any {
 		if c["allow"] != true {
 			state, outcome, summary = "report", "failed", "The user declined. Work did not start."
 		}
-		changed := d.exec("UPDATE jobs SET state=?,outcome=?,summary=? WHERE id=? AND state='review'", state, outcome, summary, id)
+		changed := d.exec("UPDATE jobs SET state=?,outcome=?,summary=?,input=json_set(input,'$.declined',?) WHERE id=? AND state='review'", state, outcome, summary, c["allow"] != true, id)
 		if changed {
 			d.exec("UPDATE decisions SET prompt=NULL WHERE job=? AND request=''", id)
 		}
@@ -95,10 +95,12 @@ func (d stmt) jobs(op string, c obj) any {
  ORDER BY decisions.rowid LIMIT 1`, room)["room"]
 	case "activity":
 		jobs := d.rows(`SELECT id,substr(json_extract(input,'$.request'),1,1000) AS request,state,outcome,
- substr(summary,1,1000) AS summary FROM jobs WHERE room=? AND (state!='done' OR rowid IN
+ CASE WHEN summary LIKE '%"pinkyReport"%:%' THEN NULL ELSE substr(summary,1,1000) END AS summary,
+      EXISTS(SELECT 1 FROM job_results WHERE job=jobs.id) AS hasResult FROM jobs WHERE room=? AND (state!='done' OR rowid IN
  (SELECT rowid FROM jobs WHERE room=? AND state='done' ORDER BY rowid DESC LIMIT 20))
  ORDER BY state='done',rowid DESC`, room, room)
 		for _, j := range jobs {
+			j["hasResult"] = integer(j["hasResult"]) != 0
 			prompts := []any{}
 			if j["state"] != "done" && j["state"] != "report" {
 				for _, p := range d.prompts(text(j["id"])) {
@@ -117,15 +119,45 @@ func (d stmt) jobs(op string, c obj) any {
 		return jobs
 	case "claim":
 		// Reattachment uses the execution identity without replaying file bytes.
-		return d.exec("UPDATE jobs SET state='running',input=json_remove(input,'$.images','$.skills') WHERE id=? AND state='queued'", id)
+		return d.exec("UPDATE jobs SET state='running',input=json_set(json_remove(input,'$.images','$.skills'),'$.reportContract',2) WHERE id=? AND state='queued'", id)
 	case "progress":
 		d.exec("UPDATE jobs SET summary=? WHERE id=? AND state='running'", c["summary"], id)
+	case "result":
+		var row obj
+		if key := integer(c["messageKey"]); key > 0 {
+			row = d.one("SELECT record FROM job_results JOIN jobs ON jobs.id=job WHERE room=? AND json_extract(record,'$.messageKey')=?", room, key)
+		} else {
+			row = d.one("SELECT record FROM job_results JOIN jobs ON jobs.id=job WHERE room=? AND job=?", room, id)
+		}
+		if row != nil {
+			return parse(row["record"])
+		}
+	case "expired":
+		return d.rows("SELECT job,execution FROM job_results JOIN jobs ON jobs.id=job WHERE expires<=? ORDER BY expires LIMIT 32", c["now"])
+	case "erased":
+		d.exec("UPDATE job_results SET expires=NULL WHERE job=?", id)
+	case "settle":
+		record := data(c["record"])
+		require(record["jobId"] == id && record["delivery"] == "pending", "Invalid result identity")
+		state := "running"
+		if c["recover"] == true {
+			state = "report"
+		}
+		if d.exec(`UPDATE jobs SET state='report', outcome=?, summary=?, input=json_remove(input,'$.report')
+      WHERE id=? AND state=? AND NOT EXISTS(SELECT 1 FROM job_results WHERE job=jobs.id)`, record["outcome"], record["required"], id, state) {
+			d.exec("INSERT INTO job_results(job,record,expires) VALUES (?,?,?)", id, jsonText(record), c["expires"])
+		}
 	case "finish":
 		d.exec(`UPDATE jobs SET state='report',outcome=?,summary=?,input=json_set(input,'$.report',?)
  WHERE id=? AND state='running'`, c["outcome"], c["summary"], c["report"], id)
 	case "delivered":
 		if d.exec(`UPDATE jobs SET state='done',input=json_object('request',json_extract(input,'$.request')),
  summary=substr(coalesce(?,summary),1,1000) WHERE id=? AND state='report'`, c["summary"], id) {
+			receipt := obj{"delivery": "skipped"}
+			if key := integer(c["messageKey"]); key > 0 {
+				receipt = obj{"delivery": "delivered", "messageId": "pinky-note:worker:" + id, "messageKey": key}
+			}
+			d.exec("UPDATE job_results SET record=json_patch(record,?) WHERE job=?", jsonText(receipt), id)
 			d.exec("DELETE FROM decisions WHERE job=?", id)
 		}
 	default:

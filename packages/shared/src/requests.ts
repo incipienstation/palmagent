@@ -279,7 +279,29 @@ export interface PinkyDelivery {
   attempts: number;
   reason?: "rejected" | "inactive" | "uncertain" | "unavailable";
 }
+export interface PinkyResult {
+  jobId: string;
+  execution: "succeeded" | "failed" | "unknown" | "declined";
+  outcome: NonNullable<PinkyWork["outcome"]>;
+  quality: "valid" | "repaired" | "partial" | "invalid" | "legacy" | "missing";
+  version: number | null;
+  issues: string[];
+  delivery: "pending" | "delivered" | "skipped";
+  messageId?: string;
+  messageKey?: number;
+  result: string;
+  unfinished: string[];
+  warnings: string[];
+  rollback: string[];
+  links: string[];
+  details: string[];
+  required: string;
+  original: string;
+  legacy: boolean;
+  essentials: string;
+}
 export interface PinkyWork {
+  hasResult?: boolean;
   deliveries?: PinkyDelivery[];
   operation?: import("./pinky-operation.js").PinkyOperation;
   id: string;
