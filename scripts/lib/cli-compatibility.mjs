@@ -16,9 +16,17 @@ export function nextPatch(version) {
   if (!stableVersion(result)) throw new Error('CLI version overflow');
   return result;
 }
-export function lastSupported(lane) {
+export function lastSupported(lane, provider = 'codex') {
   if (!stableVersion(lane.exclusiveMaximum) || !stableVersion(lane.minimum)
     || lane.range !== '>=' + lane.minimum + ' <' + lane.exclusiveMaximum) throw new Error('Inconsistent compatibility metadata');
+  // Claude's historical minor-wide support is independent of stable channel checks.
+  if (provider === 'claude') {
+    const verified = lane.verifiedThrough ?? lane.minimum;
+    if (compareVersions(verified, lane.minimum) < 0 || compareVersions(verified, lane.exclusiveMaximum) >= 0) {
+      throw new Error('Invalid verified Claude version');
+    }
+    return verified;
+  }
   const parts = lane.exclusiveMaximum.split('.').map(Number);
   if (!parts[2]) throw new Error('Compatibility ceiling must follow the last verified patch');
   parts[2]--;
@@ -51,9 +59,30 @@ export function saveState(path, state) {
   renameSync(temp, path);
 }
 
+export class ContractMismatch extends Error {
+  constructor(issues) { super(issues.join(', ')); this.issues = issues; }
+}
+
+// Only two identical, positive contract observations can authorize spending.
+// A timeout, failed command, malformed response or auth refusal is never evidence.
+export async function confirmCandidate(probe) {
+  let previous;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { return { status: 'passed', receipt: await probe() }; }
+    catch (error) {
+      if (attempt && error instanceof ContractMismatch && previous instanceof ContractMismatch
+        && JSON.stringify(error.issues) === JSON.stringify(previous.issues)) {
+        return { status: 'incompatible', issues: error.issues };
+      }
+      if (attempt) throw new Error('Unconfirmed compatibility failure: ' + error.message);
+      previous = error;
+    }
+  }
+}
+
 // Only a completed compatibility failure can cross the paid boundary. Setup,
 // downloads, baseline failures and exceptions propagate without invoking repair.
-export async function gateVersion({ inspectBaseline, inspectCandidate, repair, verifyRepair, save }, state, allowRepair) {
+export async function gateVersion({ inspectBaseline, inspectCandidate, repair, verifyRepair, save, preflight }, state, allowRepair, repairedMode = 'repaired-live') {
   if (state.repairAttempts) return { status: 'held', reason: 'A repair was already attempted for this version' };
   const baseline = await inspectBaseline();
   const issues = await inspectCandidate(baseline);
@@ -62,6 +91,7 @@ export async function gateVersion({ inspectBaseline, inspectCandidate, repair, v
   state.issues = issues;
   await save();
   if (!allowRepair) return { status: 'held', reason: 'Compatibility failed; paid repair is disabled' };
+  await preflight?.();
   // Persist BEFORE spawning: a crash, timeout or service restart must not spend
   // again on the next scheduled run, even when the first result was lost.
   state.repairAttempts = 1;
@@ -69,7 +99,7 @@ export async function gateVersion({ inspectBaseline, inspectCandidate, repair, v
   await save();
   await repair(issues);
   await verifyRepair();
-  return { status: 'passed', mode: 'repaired-live' };
+  return { status: 'passed', mode: repairedMode };
 }
 
 export const metadataFiles = [
@@ -78,30 +108,48 @@ export const metadataFiles = [
   'plugins/codex/plugins/palmagent/agent-compatibility.json',
   'docs/CODEX-COMPATIBILITY.md', 'docs/codex-compatibility-runs.json',
 ];
-export function allowedChanges(paths, repaired = false) {
-  return paths.length > 0 && paths.every(path => metadataFiles.includes(path)
-    || repaired && ['apps/server/src/modules/agents/adapters/outbound/codex.ts', 'apps/server/src/modules/agents/adapters/outbound/codex-interactive.ts',
-      'apps/server/tests/contracts/adapter-contracts.test.ts', 'scripts/lib/codex-protocol-contract.mjs'].includes(path));
+const adapters = 'apps/server/src/modules/agents/adapters/outbound/';
+const contracts = 'apps/server/tests/contracts/adapter-contracts.test.ts';
+export const repairFiles = {
+  codex: [adapters + 'codex.ts', adapters + 'codex-interactive.ts', contracts, 'scripts/lib/codex-protocol-contract.mjs'],
+  antigravity: [adapters + 'antigravity-acp.ts', 'apps/server/tests/support/acp-peer.mjs', 'scripts/lib/antigravity-contract.json'],
+  claude: [adapters + 'claude-socket.ts', adapters + 'claude-sdk.ts', adapters + 'claude-acp.ts',
+    contracts, 'apps/server/tests/integration/claude-sdk.test.ts', 'scripts/lib/claude-contract.json'],
+};
+export const evidencePath = provider => 'docs/' + provider + '-compatibility-runs.json';
+export function allowedChanges(paths, repaired = false, provider = 'codex') {
+  const files = provider === 'codex' ? metadataFiles : [...metadataFiles.slice(0, 3), evidencePath(provider)];
+  return paths.length > 0 && paths.every(path => files.includes(path) || repaired && repairFiles[provider].includes(path));
 }
-export function updateCompatibility(cwd, version, receipt) {
+export function allowedRepair(paths, provider) {
+  return paths.some(path => path.startsWith(adapters)) && paths.every(path => repairFiles[provider].includes(path));
+}
+export function updateCompatibility(cwd, version, receipt, provider = 'codex') {
   const path = join(cwd, metadataFiles[0]);
   const metadata = JSON.parse(readFileSync(path, 'utf8'));
-  const baseline = lastSupported(metadata.codex);
+  const lane = metadata[provider];
+  const baseline = lastSupported(lane, provider);
   if (compareVersions(version, baseline) <= 0) throw new Error('Refusing non-increasing support update');
-  metadata.codex.exclusiveMaximum = nextPatch(version);
-  metadata.codex.range = '>=' + metadata.codex.minimum + ' <' + metadata.codex.exclusiveMaximum;
+  if (provider === 'claude') lane.verifiedThrough = version;
+  if (compareVersions(version, lane.exclusiveMaximum) >= 0) {
+    lane.exclusiveMaximum = nextPatch(version);
+    lane.range = '>=' + lane.minimum + ' <' + lane.exclusiveMaximum;
+  }
   writeFileSync(path, JSON.stringify(metadata, null, 2) + '\n');
+  if (provider === 'codex') updateCodexDocument(cwd, lane.range);
+  const records = join(cwd, evidencePath(provider));
+  let entries;
+  try { entries = JSON.parse(readFileSync(records, 'utf8')); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; entries = []; }
+  entries.push({ version, baseline, ...receipt });
+  writeFileSync(records, JSON.stringify(entries, null, 2) + '\n');
+}
+function updateCodexDocument(cwd, range) {
   const document = join(cwd, 'docs/CODEX-COMPATIBILITY.md');
   const original = readFileSync(document, 'utf8');
   const start = original.indexOf('The declared Codex range is ');
   const end = original.indexOf('The shared metadata', start);
   if (start < 0 || end < 0) throw new Error('Compatibility document header was not recognized');
   writeFileSync(document, original.slice(0, start) + 'The declared Codex range is ' +
-    String.fromCharCode(96) + metadata.codex.range + String.fromCharCode(96) + '.\n' + original.slice(end));
-  const records = join(cwd, 'docs/codex-compatibility-runs.json');
-  let entries;
-  try { entries = JSON.parse(readFileSync(records, 'utf8')); }
-  catch (error) { if (error.code !== 'ENOENT') throw error; entries = []; }
-  entries.push({ version, baseline, ...receipt });
-  writeFileSync(records, JSON.stringify(entries, null, 2) + '\n');
+    String.fromCharCode(96) + range + String.fromCharCode(96) + '.\n' + original.slice(end));
 }

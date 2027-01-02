@@ -1,0 +1,4 @@
+{
+  "flags": ["--add-dir", "--dangerously-skip-permissions"],
+  "protocolVersion": 1
+}
