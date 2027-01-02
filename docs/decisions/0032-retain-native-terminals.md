@@ -46,6 +46,10 @@ private application socket. Preserve the actual host release identity.
 
 ## Follow-up
 
+[0034](0034-go-application-services.md) changes the public WebSocket owner
+to the Go gateway. The coordinator checks registry state when issuing a ticket.
+PTY lifetime, screen state and writer arbitration stay with the retained host.
+
 Keep the compatibility launcher and its dependencies while older supervisors
 or systemd installations can select them. Rollback changes the host selected
 for new reservations. Never replace a running shell to change implementations.

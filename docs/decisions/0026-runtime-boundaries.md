@@ -59,6 +59,11 @@ retry. Never repeat an uncertain provider invocation.
 
 ## Follow-up
 
+For capable releases, [0035](0035-execution-host.md) puts the journal and
+the execution host in one Go process. The private adapter pipe carries
+provider events and claimed command identities. Earlier releases retain
+the separate journal protocol.
+
 Exercise writer contention, partial delivery, controller replacement and
 rollback together. Revisit the protocol if peers must upgrade independently
 without a stable journal, or if profiling shows that waiting for synchronous

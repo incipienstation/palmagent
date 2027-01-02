@@ -1,9 +1,10 @@
 # 0036. Use Go for packaged CLI routing and installation policy
 
 - Date: 2027-01-02
-- Status: Proposed
-- Implementation: Planned
-- Review question: Should packaged commands and installation state transitions run under the release's Go binary?
+- Status: Accepted
+- Implementation: Implemented
+- Adopted via: [#1254](https://github.com/incipienstation/palmagent/pull/1254) on [2027-01-02](https://github.com/incipienstation/palmagent/commit/605efd013cb00262f807e43fea094c7d67c7b423)
+- Implementation review: [The Go driver checks admission before switching, verifies before commit and restores only when the staged pair supports rollback](https://github.com/incipienstation/palmagent/blob/605efd013cb00262f807e43fea094c7d67c7b423/apps/task-watch/internal/installation/update.go#L51-L132)
 
 ## Question and constraints
 
@@ -44,5 +45,5 @@ Retain Node until package, recovery and retained release tests pass without it.
 ## References
 
 - Implementation PRs: [#1254](https://github.com/incipienstation/palmagent/pull/1254)
-- Tests: [Installation contracts](../../apps/server/tests/modules/installation/installation-service.test.ts), [package smoke](../../scripts/pkg-smoke.mjs)
+- Tests: [Installation contracts](../../apps/server/tests/modules/installation/installation-service.test.ts), [package smoke](../../scripts/pkg-smoke.mjs), [native view control](../../scripts/lib/pkg-smoke-view.mjs), [incomplete policy requests](../../apps/task-watch/internal/installation/flow_test.go)
 - Discussion and other evidence: [Standalone updates](../RUST-MIGRATION.md#standalone-updates)
