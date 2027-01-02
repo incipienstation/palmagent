@@ -48,6 +48,6 @@ Measure the combined binary and retained memory as capabilities grow.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1254](https://github.com/incipienstation/palmagent/pull/1254)
 - Tests: [HTTP contracts](../../apps/server/tests/integration/http.test.ts), [passkeys](../../apps/server/tests/modules/auth/webauthn.test.ts), [worker recovery](../../apps/task-watch/internal/pinky/store_test.go)
 - Discussion and other evidence: [Runtime ownership](../RUST-MIGRATION.md), [Task runtime](../TASK_RUNTIME.md)

@@ -43,6 +43,6 @@ Retain Node until package, recovery and retained release tests pass without it.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1254](https://github.com/incipienstation/palmagent/pull/1254)
 - Tests: [Installation contracts](../../apps/server/tests/modules/installation/installation-service.test.ts), [package smoke](../../scripts/pkg-smoke.mjs)
 - Discussion and other evidence: [Standalone updates](../RUST-MIGRATION.md#standalone-updates)

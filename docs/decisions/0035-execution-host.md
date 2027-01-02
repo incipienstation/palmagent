@@ -42,6 +42,6 @@ and [process isolation](0026-runtime-boundaries.md) across upgrades.
 
 ## References
 
-- Implementation PRs:
+- Implementation PRs: [#1254](https://github.com/incipienstation/palmagent/pull/1254)
 - Tests: [Execution contracts](../../apps/server/tests/integration/execution.test.ts)
 - Discussion and other evidence: [Execution journal](../RUST-MIGRATION.md#execution-journal)
