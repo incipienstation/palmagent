@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, readdirSync, writeFileSync, readFileSync, exist
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { ExecutionStore } from "../../src/modules/agents/adapters/outbound/execution-store.js";
 import { admitExecutions } from "../../src/modules/agents/adapters/outbound/execution-launch.js";
 import { ExecutionBackend } from "../../src/modules/agents/adapters/outbound/execution-client.js";
@@ -193,13 +193,18 @@ for (const agent of ["claude", "codex"] as const) {
     const release = binary ? join(root, "release") : "/opt/releases/one";
     if (binary) {
       const apiArtifacts = installScheduler(root, release);
+      const source = new URL("../../src/bootstrap/provider.ts", import.meta.url).href;
+      writeFileSync(join(release, "provider.js"), "import(" + JSON.stringify(import.meta.resolve("tsx/esm/api")) +
+        ").then(({tsImport}) => tsImport(" + JSON.stringify(source) + ", " + JSON.stringify(import.meta.url) + "));");
       writeFileSync(join(release, "daemon", "manifest.json"), JSON.stringify({ apiArtifacts }));
     }
     const cli = fileURLToPath(new URL("../support/lifecycle-cli.cjs", import.meta.url));
     writeFileSync(join(root, "bin", agent), `#!${process.execPath}\nprocess.argv.splice(2,0,${JSON.stringify(agent)}); require(${JSON.stringify(cli)});\n`, { mode: 0o700 });
     const launch = (record: ReturnType<ExecutionStore["get"]>) => {
-      const child = spawn(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../../src/bootstrap/execution-host.ts", import.meta.url)), store.directory, record.id], {
-        detached: true, stdio: "pipe", env: { PALMAGENT_DAEMON_DATA: binary ? root : undefined,
+      const args = binary ? ["execution-host"] : ["--import", "tsx", fileURLToPath(new URL("../../src/bootstrap/execution-host.ts", import.meta.url))];
+      const child = spawn(binary ?? process.execPath, [...args, store.directory, record.id], {
+        cwd: binary ? release : undefined,
+        detached: true, stdio: "pipe", env: { PALMAGENT_DAEMON_DATA: binary ? root : undefined, PALMAGENT_HOST_READY: binary ? join(root, "host.ready") : undefined,
           PATH: `${join(root, "bin")}:/usr/bin:/bin`, HOME: join(root, "home"), PROBE_CONTROL: join(root, "control") },
       });
       children.push(child); child.stdout?.on("data", (data) => { logs += data; }); child.stderr?.on("data", (data) => { logs += data; });
@@ -218,6 +223,11 @@ for (const agent of ["claude", "codex"] as const) {
     await until(() => existsSync(marker(".ready")), `provider starts ${logs}`);
     const original = JSON.parse(readFileSync(marker(".ready"), "utf8"));
     const execution = store.latest("task")!;
+    if (binary) {
+      assert.equal(execution.pid, children[0].pid, "the Go host owns the reservation");
+      await until(() => existsSync(join(root, "host.ready")), "host readiness");
+      assert.equal(JSON.parse(readFileSync(join(root, "host.ready"), "utf8")).pid, execution.pid);
+    }
     await until(() => events.some((event) => JSON.stringify(event).includes(`${agent}:before`)), "first event projection");
     first.close(); clients.splice(clients.indexOf(first), 1);
     writeFileSync(marker(".ping"), "");
@@ -278,6 +288,19 @@ test("fresh sessions may share a directory, but an established provider session 
   assert.throws(() => store.reserve({ ...request("duplicate"), resumeId: "provider-session" }, "/opt/releases/two", process.execPath));
   store.finish(first.id);
   assert(store.reserve({ ...request("later"), resumeId: "provider-session" }, "/opt/releases/two", process.execPath));
+});
+
+if (process.env.PALMAGENT_TEST_TASK_API) test("native ACP preserves the last reply on EOF and rejects malformed frames", () => {
+  const relay = (input: string) => spawnSync(process.env.PALMAGENT_TEST_TASK_API!, ["acp", "/bin/cat"],
+    { input, encoding: "utf8", timeout: 10_000 });
+  const message = JSON.stringify({ jsonrpc: "2.0", id: 1, result: "text\n".repeat(8192) });
+  const valid = relay(message);
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.equal(valid.stdout, message + "\n");
+  const invalid = relay("not JSON\n");
+  assert.equal(invalid.status, 1);
+  assert.equal(invalid.stdout, "");
+  assert.match(invalid.stderr, /invalid ACP message/);
 });
 
 test("provider completion waits for final pipe data after process exit", () => {

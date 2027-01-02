@@ -50,6 +50,11 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
   creation(id: string, repo: string, agent: string, prompt: string) {
     return this.command({kind: "creation", id, repo, agent, prompt}) as boolean | null;
   }
+  editTask(taskId: string, edit: Parameters<RetainedTurns["editTask"]>[1]) {
+    const result = this.command({ kind: "editTask", taskId, ...edit, now: Date.now() }) as ReturnType<RetainedTurns["editTask"]> & { conflict?: string };
+    if (result.conflict) throw new ApplicationError("conflict", result.conflict);
+    return result;
+  }
   taskAction(id: string, request: ActionRequest) {
     const reply = this.command({kind: "taskAction", id, request}) as {effect: ActionEffect; conflict?: string};
     if (reply.conflict) throw new ApplicationError("conflict", reply.conflict);
@@ -76,6 +81,9 @@ export class NativeRetainedTurns implements RetainedTurns, TaskEventBatches {
 
   assistant(request: object): unknown { return this.command({ kind: "assistant", request }); }
 
+  terminalTicket(token: string, id: string, directory: string) {
+    return this.command({ kind: "terminalTicket", token, id, directory }) as { ticket: string; protocol: 1 };
+  }
   requestPush(request: object): unknown { return this.command({ ...request, kind: "push" }); }
   requestAuth(body: object): unknown { return this.command({ ...body, kind: "auth" }); }
 

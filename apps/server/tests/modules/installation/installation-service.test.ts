@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { installFlow, updateFlow } from "../../../src/modules/installation/adapters/outbound/native-update.js";
 import { createInstallationService } from "../../../src/modules/installation/application/use-cases/installation-service.js";
 import type { InstallationOptions } from "../../../src/modules/installation/application/ports/inbound/installation-use-cases.js";
 import type { InstallationDependencies } from "../../../src/modules/installation/application/ports/outbound/installation.js";
@@ -35,6 +36,7 @@ function fixture() {
   const candidate = { ...current, pkgDir: "/releases/candidate", workingDir: "/releases/candidate" };
   const remember = (name: string) => { calls.push(name); };
   const deps: InstallationDependencies = {
+    installFlow: installFlow(process.env.PALMAGENT_TEST_TASK_API),
     configuration: {
       exists: () => false,
       load: () => ({ ...current }), resolve: async () => ({ ...current }),
@@ -300,6 +302,7 @@ test("uninstall preserves data when the separate purge confirmation is declined"
 
 for (const legacyBusy of [false, true]) test(`standalone migration stages pinned bytes and preserves legacy work (busy=${legacyBusy})`, async () => {
   const f = fixture();
+  if (process.env.PALMAGENT_TEST_TASK_API) f.deps.releases.standaloneExecutor = () => updateFlow(process.env.PALMAGENT_TEST_TASK_API!);
   f.current.executionNode = undefined; f.current.supervisor = undefined; f.current.daemonScope = undefined;
   f.current.distribution = "npm";
   const selection = { distribution: "standalone" as const, version: "0.1.0-alpha.1", manifestUrl: "https://example.invalid/standalone.json", manifestSha256: "a".repeat(64),
@@ -326,6 +329,7 @@ test("a stale standalone plan stops before any side effects", async () => {
 
 test("interrupted handoff resumes the recorded release without resolving or staging a different build", async () => {
   const f = fixture();
+  if (process.env.PALMAGENT_TEST_TASK_API) f.deps.releases.standaloneExecutor = () => updateFlow(process.env.PALMAGENT_TEST_TASK_API!);
   f.deps.runtime.handoffCompatibility = () => ({ live: true, rollback: true });
   f.deps.runtime.retainedCandidate = (config, pkgDir, executionNode) => ({ ...config, pkgDir, workingDir: pkgDir, executionNode });
   f.deps.state.writeActivation(f.current, { previous: f.current, target: f.candidate, status: "applying",
@@ -346,6 +350,7 @@ test("interrupted handoff resumes the recorded release without resolving or stag
 
 test("a failed candidate with incompatible Task storage keeps its recovery evidence", async () => {
   const f = fixture();
+  if (process.env.PALMAGENT_TEST_TASK_API) f.deps.releases.standaloneExecutor = () => updateFlow(process.env.PALMAGENT_TEST_TASK_API!);
   f.deps.runtime.handoffCompatibility = () => ({ live: false, rollback: false });
   f.deps.releases.verifyApplication = async () => fail("served build mismatch");
   assert.equal(await f.service.update(options), false);

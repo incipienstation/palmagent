@@ -81,7 +81,7 @@ export async function buildStandalone({ target = `linux-${process.arch}-glibc`, 
       target, nodeVersion, nodeAbi: process.versions.modules, minGlibc: '2.35' });
     writeFileSync(join(bundle, 'bundle.json'), JSON.stringify(identity, null, 2) + '\n');
     for (const [name, entry] of [['palmagent', 'cli-launcher.js'], ['palmagent-release', 'cli.js']]) {
-      const wrapper = `#!/bin/sh\nset -eu\nself=$(readlink -f -- "$0")\nroot=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd -P)\nexec "$root/runtime/bin/node" "$root/app/${entry}" "$@"\n`;
+      const wrapper = `#!/bin/sh\nset -eu\nself=$(readlink -f -- "$0")\nroot=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd -P)\nexec "$root/app/daemon/${nativePlatform}/palmagent-api" cli ${entry === "cli.js" ? "release" : "auto"} "$root/runtime/bin/node" "$@"\n`;
       writeFileSync(join(bundle, 'bin', name), wrapper, { mode: 0o755 });
     }
     chmodSync(join(bundle, 'runtime/bin/node'), 0o755);

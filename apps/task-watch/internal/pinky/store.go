@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	_ "modernc.org/sqlite"
 	"palmagent/task-watch/internal/change"
@@ -54,6 +55,7 @@ func integer(v any) int64 {
 // Store is used by a single serialized command loop. A foreground host opens
 // it only when running a Brain. It has no job notification descriptor.
 type Store struct {
+	deadline       *time.Timer
 	dir            string
 	db             map[string]*sql.DB
 	stop           context.CancelFunc
@@ -64,6 +66,9 @@ func New(dir string) *Store { return &Store{dir: dir, db: map[string]*sql.DB{}} 
 func (s *Store) Close() {
 	if s == nil {
 		return
+	}
+	if s.deadline != nil {
+		s.deadline.Stop()
 	}
 	if s.stop != nil {
 		s.stop()
@@ -199,7 +204,12 @@ func (s *Store) Handle(c obj, canWatch bool) (result any, err error) {
 	d = stmt{tx}
 	switch name {
 	case "jobs":
-		result = d.jobs(op, c)
+		if op == "drain" {
+			require(canWatch, "Only the application can drain jobs")
+			result = s.drain(d, c)
+		} else {
+			result = d.jobs(op, c)
+		}
 	case "memory":
 		result = d.memory(op, c)
 	case "brain":

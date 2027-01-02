@@ -468,6 +468,16 @@ test("application artifacts are verified before selecting a native configuration
   writeFileSync(manifestPath, JSON.stringify(manifest));
   assert.throws(() => daemonBinary(f.release), /compatible native terminal host/);
   delete manifest.terminalHost;
+  for (const [capability, file] of [["cli", "cli-contract.json"], ["executionHost", "provider.js"], ["installationPolicy", "cli.js"]]) {
+    manifest[capability] = 1;
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.throws(() => daemonBinary(f.release), /incompatible or incomplete/);
+    writeFileSync(join(f.release, file), "fixture");
+    manifest[capability] = 2;
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.throws(() => daemonBinary(f.release), /incompatible or incomplete/);
+    delete manifest[capability];
+  }
   writeFileSync(manifestPath, JSON.stringify(manifest));
   writeFileSync(application, "corrupt application");
   assert.throws(() => daemonBinary(f.release), /Application runtime artifact integrity mismatch/);

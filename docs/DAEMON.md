@@ -9,8 +9,8 @@ provider adapters and remaining feature routes use TypeScript. The daemon
 checks the retained release's `terminalHost` capability before launching
 a [Rust terminal host](terminals.md#installation-and-scope). Older terminal
 hosts continue using their original release. On capable
-standalone installations, the [Rust update worker](RUST-MIGRATION.md#standalone-updates)
-drives release selection and activation while the CLI holds the installation lock.
+standalone installations, the [Go update driver](RUST-MIGRATION.md#standalone-updates)
+sequences Rust release preparation and activation while the CLI holds the installation lock.
 
 The daemon's historical `web` host runs the API coordinator and starts a separate
 PWA file-serving child.

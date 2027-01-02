@@ -9,7 +9,7 @@ export function createAttachmentStorage(index: AttachmentIndex, policy: Attachme
   now: () => number = () => Date.now()): AttachmentStorage {
   const files = new LocalAttachmentFiles(index, policy);
   const retention = createAttachmentMaintenance(index, files, policy, now);
-  const maintenance = new AttachmentMaintenanceDriver({ prune() { retention.prune(); pruneImageDeliveries(now()); } }, () => index.isOpen);
+  const maintenance = new AttachmentMaintenanceDriver({ prune() { if (index.pruneFiles) index.pruneFiles(policy, now()); else retention.prune(); pruneImageDeliveries(now()); } }, () => index.isOpen);
   return {
     save: (taskId, input) => files.save(taskId, input), read: (taskId, id) => files.read(taskId, id),
     saveReplyFile: (taskId, key, bytes) => files.saveReplyFile(taskId, key, bytes),

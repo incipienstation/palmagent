@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"palmagent/task-watch/internal/login"
 	"regexp"
 	"strings"
 	"time"
@@ -16,6 +17,16 @@ func (o *Owner) auth(c object) any {
 	const credentials = "SELECT credential_id credentialId,public_key publicKey,counter,transports,label,created_at createdAt,last_used_at lastUsedAt FROM webauthn_credentials"
 	token, now := c["token"], c["now"]
 	switch c["op"] {
+	case "passkey":
+		value, err := login.Passkey([]byte(encode(c)))
+		if err != nil {
+			return nil
+		}
+		return value
+	case "authorize":
+		return login.Authorize(str(c["clientId"]), str(c["callback"]), str(c["state"]), str(c["verifier"]))
+	case "ceremony":
+		return o.ceremony(c)
 	case "authEpoch":
 		return o.scalar("SELECT epoch FROM auth_policy WHERE id=1")
 	case "countCredentials":
@@ -222,4 +233,66 @@ func (o *Owner) devices(current string, ttl int64, action string) any {
 		devices = append(devices, r)
 	}
 	return object{"devices": devices, "revoked": revoked}
+}
+
+// In-memory grants are generation-bound and single-use even on a rolled-back
+// SQLite transaction. Loss of the owner deliberately discards every attempt.
+func (o *Owner) ceremony(c object) any {
+	if o.challenges == nil {
+		o.challenges = make(map[string]object)
+		o.attempts = make(map[string]object)
+	}
+	table := o.challenges
+	oauth := c["scope"] == "github"
+	if oauth {
+		table = o.attempts
+	}
+	key := str(c["key"])
+	now := time.Now().UnixMilli()
+	switch c["action"] {
+	case "put":
+		oldest := ""
+		for k, v := range table {
+			if num(v["expiresAt"]) <= now {
+				delete(table, k)
+				continue
+			}
+			if oldest == "" || num(v["expiresAt"]) < num(table[oldest]["expiresAt"]) {
+				oldest = k
+			}
+		}
+		if len(table) >= 2000 {
+			if oauth {
+				return false
+			}
+			delete(table, oldest)
+		}
+		table[key] = obj(c["entry"])
+		return true
+	case "take":
+		entry := table[key]
+		if oauth && entry["state"] != c["state"] {
+			return nil
+		}
+		delete(table, key)
+		if entry == nil || num(entry["expiresAt"]) <= now || num(entry["epoch"]) != num(o.scalar("SELECT epoch FROM auth_policy WHERE id=1")) {
+			return nil
+		}
+		return entry
+	case "clear":
+		if c["tokens"] == nil {
+			clear(table)
+			return nil
+		}
+		revoke := map[string]bool{}
+		for _, token := range list(c["tokens"]) {
+			revoke[str(token)] = true
+		}
+		for k, v := range table {
+			if revoke[str(v["sessionToken"])] {
+				delete(table, k)
+			}
+		}
+	}
+	return nil
 }

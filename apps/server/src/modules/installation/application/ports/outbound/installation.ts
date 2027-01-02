@@ -115,7 +115,12 @@ export interface InstallationDiagnostics {
   doctor(config: InstallConfig): Check[] | Promise<Check[]>;
   application(config: InstallConfig): Promise<Check[]>;
 }
+export type InstallEffect = "identity" | "installed" | "setup" | "preflight" | "blocked" | "resolve" | "bootstrapSupported" |
+  "describe" | "confirm" | "prepareUser" | "preview" | "retain" | "isolation" | "save" | "configure" | "bootstrap" |
+  "start" | "health" | "retireTimer" | "automatic" | "enableTimer" | "signIn" | "complete";
+
 export interface InstallationDependencies {
+  installFlow?(facts: Pick<InstallationOptions, "dryRun" | "force" | "interactive">, effect: (op: InstallEffect) => Promise<unknown>): Promise<boolean>;
   configuration: InstallationConfiguration;
   state: InstallationState;
   runtime: InstallationRuntime;

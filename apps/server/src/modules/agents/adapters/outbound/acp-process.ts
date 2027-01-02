@@ -11,9 +11,12 @@ export function acpPromptContent(text: string, images?: InputAttachment[]): Cont
 
 export interface AcpBridge { command: string; argv: string[] }
 
+let host: string | undefined;
+export function useAcpHost(binary: string) { host = binary; }
+
 /** Each retained turn owns a process group containing its bridge and provider CLI. */
 export function startAcpProcess(bridge: AcpBridge, cwd: string, env: NodeJS.ProcessEnv) {
-  const child = spawn(bridge.command, bridge.argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"],
+  const child = spawn(host ?? bridge.command, host ? ["acp", bridge.command, ...bridge.argv] : bridge.argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"],
     detached: process.platform !== "win32" });
   child.stderr.resume();
   const exited = new Promise<void>(resolve => child.once("close", () => resolve()));

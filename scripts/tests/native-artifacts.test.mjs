@@ -14,7 +14,7 @@ function fixture(t) {
   for (const platform of ['linux-x64', 'linux-arm64']) {
     const directory = join(input, `native-${platform}`);
     mkdirSync(join(directory, platform), { recursive: true });
-    const manifest = { protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, terminalHost: 1, ...identity, artifacts: {}, applicationArtifacts: {}, apiArtifacts: {} };
+    const manifest = { protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, terminalHost: 1, executionHost: 1, installationPolicy: 1, cli: 1, ...identity, artifacts: {}, applicationArtifacts: {}, apiArtifacts: {} };
     for (const [name, field] of [['palmagentd', 'artifacts'], ['palmagent-runtime', 'applicationArtifacts'], ['palmagent-api', 'apiArtifacts']]) {
       const content = `${platform}:${name}`;
       writeFileSync(join(directory, platform, name), content, { mode: 0o644 });

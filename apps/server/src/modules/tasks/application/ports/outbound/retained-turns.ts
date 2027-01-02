@@ -56,7 +56,15 @@ export interface CreationFacts {
 }
 export type InputReceipt = { action: "answer"; requestId: string; now: number }
   | { action: "approve"; requestId?: string; decision: string; body: string | null; now: number };
+export type TaskEdit = { action: "pin"; pinned: boolean } | { action: "rename"; title: string } |
+  { action: "order"; targetId: string; placement: "before" | "after" } |
+  { action: "pulls"; patches: Record<string, Partial<NonNullable<TaskState["prs"]>[number]>> };
+
 export interface RetainedTurns {
+  editTask(taskId: string, edit: TaskEdit): {
+    updatedAt?: number; pinnedAt?: number | null; title?: string; prs?: TaskState["prs"];
+    order?: string[]; changes?: { taskId: string; pinnedAt: number; updatedAt: number }[];
+  };
   replyCaptures(): { taskId: string; revision: number; sessionId: string | null }[];
   captured(taskId: string, revision: number): void;
   planCreation(facts: CreationFacts): { account: Account; isolate: boolean } | null;

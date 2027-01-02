@@ -29,6 +29,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cliHelp } from "../apps/server/src/bootstrap/cli-help.js";
 import { AGENT_CLI_COMPATIBILITY } from "../packages/shared/src/compatibility.js";
 import { BRANDING } from "../packages/shared/src/branding.js";
 import { DISTRIBUTION } from "../packages/shared/src/distribution.js";
@@ -122,7 +123,7 @@ async function main(): Promise<void> {
   };
   console.log("[build-pkg] bundling server / runner-daemon / cli …");
   // Retained hosts can outlive the server. Each producer needs its own immutable build identity.
-  for (const entry of ["server", "execution-host", "terminal-host"]) {
+  for (const entry of ["server", "execution-host", "provider", "terminal-host"]) {
     await build({
       ...common,
       entryPoints: [join(SERVER, `src/bootstrap/${entry}.ts`)],
@@ -199,6 +200,8 @@ async function main(): Promise<void> {
     );
   }
   const publishable = process.env.PKG_PUBLISHABLE === "1";
+  writeFileSync(join(OUT, "cli-contract.json"), JSON.stringify({ version, stateDirName: BRANDING.stateDirName,
+    help: cliHelp(version), agents: AGENT_CLI_COMPATIBILITY }) + "\n");
   writeFileSync(join(OUT, "build-info.json"), JSON.stringify(buildInfo, null, 2) + "\n");
 
   const pkg = {
@@ -221,6 +224,7 @@ async function main(): Promise<void> {
     files: [
       "cli.js",
       "cli-launcher.js",
+      "cli-contract.json",
       "server.js",
       "view.js",
       "update-gateway.js",
@@ -229,6 +233,7 @@ async function main(): Promise<void> {
       "routine-host.js",
       "terminal-launcher.js",
       "execution-host.js",
+      "provider.js",
       "codex-acp.mjs",
       "codex-acp.LICENSE.txt",
       "claude-agent-acp.mjs",

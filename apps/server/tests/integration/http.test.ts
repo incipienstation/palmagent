@@ -1,3 +1,8 @@
+import { WebSocket } from "ws";
+import { once } from "node:events";
+import { Hono } from "hono";
+import { unixTransport } from "../../src/modules/terminals/adapters/outbound/linux.js";
+import { ViewHost } from "../../src/modules/installation/adapters/outbound/view-host.js";
 import { controlRequest } from "../../src/modules/tasks/adapters/inbound/session-control.js";
 import { readReport } from "../../src/modules/pinky/adapters/outbound/worker-report.js";
 import { PinkyJobs } from "../../src/modules/pinky/adapters/outbound/sqlite-jobs.js";
@@ -795,6 +800,98 @@ test("REST history pages and bounded catch-up keep persisted events out of SSE",
   assert.equal(page.events[0].seq, 1003);
   assert.equal(page.events.length, 501);
   assert.equal(page.before, 1003);
+});
+
+if (process.env.PALMAGENT_TEST_TASK_API) test("native metadata edits preserve pin slots and cannot reopen a merged pull request", async t => {
+  const f = fixture(t, true, { withHistory: true });
+  f.db.insertRepo({ id: "r", name: "fixture", path: f.dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
+  const url = "https://github.com/example/repo/pull/1";
+  for (const taskId of ["a", "b"]) f.db.insertTask({ taskId, repoId: "r", agent: "codex", prompt: "Question",
+    permission: "read-only", status: "idle", interrupted: false, createdAt: 1, updatedAt: 1, lastActivityAt: 1,
+    prs: [{ url, number: 1, repo: "example/repo", status: "open", checks: "unknown" }] });
+  f.db.selectTaskOwner(f.native!);
+  await f.service.init();
+  const first = f.service.pin("a", true).pinnedAt;
+  const second = f.service.pin("b", true).pinnedAt;
+  assert.deepEqual(f.service.movePin("b", "a", "before").map(task => [task.taskId, task.pinnedAt]), [["b", first], ["a", second]]);
+  f.service.pin("a", false);
+  assert.throws(() => f.service.movePin("b", "a", "after"), /both chats must still be pinned/i);
+  f.service.rename("a", "changed");
+  f.service.applyPrStatuses("a", new Map([[url, { status: "merged" }]]));
+  f.service.applyPrStatuses("a", new Map([[url, { status: "open" }]]));
+  assert.equal(f.service.getTask("a").prs?.[0].status, "merged");
+  assert.equal(f.db.getTask("a")?.prs?.[0].status, "merged");
+  assert.equal(f.db.getTask("a")?.title, "changed");
+});
+
+if (process.env.PALMAGENT_TEST_TASK_API) test("native view restarts independently and the authenticated gateway serves private files and terminal frames", { timeout: 20_000 }, async t => {
+  const f = fixture(t, true, { withHistory: true });
+  const { staticDir, authOrigin: origin, cookieName } = f.settings;
+  mkdirSync(staticDir);
+  writeFileSync(join(staticDir, "index.html"), "shell");
+  const view = new ViewHost({ binary: process.env.PALMAGENT_TEST_TASK_API, entry: "unused", execArgv: [], staticDir });
+  t.after(() => view.close());
+  const app = new Hono().use(view.proxy());
+  const first = await view.restart();
+  assert.equal(await (await app.request("/inbox")).text(), "shell");
+  assert.equal((await app.request("/api/private")).status, 404);
+  assert.notEqual((await view.restart()).pid, first.pid);
+  f.db.createSession("owner", Date.now(), Date.now() + 60_000);
+  const headers = { cookie: cookieName + "=owner", origin };
+  f.db.insertRepo({ id: "r", name: "fixture", path: f.dir, vcs: "none", defaultBaseRef: "", createdAt: 1 });
+  f.db.insertTask({ taskId: "t", repoId: "r", agent: "codex", prompt: "Question", permission: "read-only", status: "idle", interrupted: false, createdAt: 1, updatedAt: 1, lastActivityAt: 1 });
+  const native = f.native!;
+  f.db.selectTaskOwner(native);
+  await f.service.init();
+  const server = createServer(getRequestListener(f.app.fetch));
+  f.closeListener(server);
+  const gateway = await openGoGateway(server, { taskApiDir: f.dir }, { ...f.settings, dbPath: f.db.path, host: "localhost", port: 0 }, f);
+  f.cleanup.push(() => gateway.close());
+  const base = "http://localhost:" + gateway.port;
+  const storage = createAttachmentStorage(native.attachments);
+  storage.saveReplyFile("t", "download", Buffer.from("sample"));
+  storage.saveReplyFile("t", "copy", Buffer.from("sample"));
+  const file = native.attachments.deliveredImageId("t", "download")!;
+  assert.equal(file, native.attachments.deliveredImageId("t", "copy"));
+  assert.throws(() => createAttachmentStorage(native.attachments, { maxBytes: 6, minFreeBytes: 0, retentionMs: 0, unusedGraceMs: 0 })
+    .saveReplyFile("t", "other", Buffer.from("another")), /storage is full/);
+  storage.prune();
+  const url = base + "/api/tasks/t/attachments/" + file;
+  const forwarded = t.mock.method(f.service, "readAttachment");
+  const response = await fetch(url, { headers: { ...headers, range: "bytes=-3" } });
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get("content-range"), "bytes 3-5/6");
+  assert.equal(await response.text(), "ple");
+  assert.equal((await fetch(url, { headers: { ...headers, range: "bytes=6-" } })).status, 416);
+  assert.equal((await fetch(url, { headers: { ...headers, range: "bytes=0-0,3-4" } })).status, 416);
+  const path = join(f.dir, "state/attachments/palmagent.db", file);
+  writeFileSync(path, "tamper");
+  assert.equal((await fetch(url, { headers })).status, 404, "a matching byte count cannot override the digest");
+  native.attachments.transaction(() => native.attachments.setAttachmentLifecycle(file, null, Date.now()));
+  storage.prune();
+  assert.equal(existsSync(path), false);
+  assert.equal((await fetch(url, { headers })).status, 410);
+  storage.saveReplyFile("t", "restored", Buffer.from("sample"));
+  assert.equal(await (await fetch(url, { headers })).text(), "sample");
+  assert.equal(forwarded.mock.callCount(), 0);
+  const id = crypto.randomUUID();
+  const stop = await unixTransport.listen(f.dir, id, channel => channel.onMessage(value => channel.send(value)));
+  t.after(stop);
+  const stream = base.replace("http:", "ws:") + "/api/terminals/" + id + "/stream";
+  const ticket = native.terminalTicket("owner", id, f.dir);
+  await assert.rejects(once(new WebSocket(stream, { headers: { ...headers, origin: "https://invalid.example" } }), "open"), /403/);
+  const socket = new WebSocket(stream, { headers });
+  t.after(() => socket.terminate());
+  await once(socket, "open");
+  socket.send(JSON.stringify({ type: "attach", ...ticket }));
+  const input = { type: "input", epoch: 0, data: "one\ntwo" };
+  socket.send(JSON.stringify(input, null, 2));
+  assert.deepEqual(JSON.parse((await once(socket, "message"))[0].toString()), input);
+  await assert.rejects(once(new WebSocket(stream, { headers }), "open"), /403/);
+  const closed = once(socket, "close");
+  await fetch(base + "/api/auth/logout", { method: "POST", headers });
+  await closed;
+  assert.equal((await fetch(url, { headers })).status, 401);
 });
 
 if (process.env.PALMAGENT_TEST_TASK_API) test("Go history stream follows committed Tasks across the private API", { timeout: 20_000 }, async t => {

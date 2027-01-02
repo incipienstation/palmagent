@@ -61,10 +61,14 @@ export function pinkyDecisions(jobs: Jobs, active: Map<string, RunHandle>, owner
     const attempt = row.attempts + (resumed ? 0 : 1);
     const id = command + ":" + attempt;
     const prior = resumed ? backend.workerReceipt?.(execution, id) : undefined;
+    const reconcile = (roomActive: boolean, receipt: string | undefined, settled: boolean) => jobs.reconcile?.({
+      command, attempt, receipt, roomActive, active: !!handle, durable: !!(backend.workerReceipt && handle?.workerCommand), settled, now: Date.now(),
+    });
     let service: TaskService;
     try { service = roomService(room); }
     catch {
-      jobs.deliveryState(command, resumed ? "unconfirmed" : "failed", resumed ? "uncertain" : "inactive");
+      if (jobs.reconcile) reconcile(false, prior, false);
+      else jobs.deliveryState(command, resumed ? "unconfirmed" : "failed", resumed ? "uncertain" : "inactive");
       throw conflict();
     }
     const confirm = () => {
@@ -73,23 +77,30 @@ export function pinkyDecisions(jobs: Jobs, active: Map<string, RunHandle>, owner
       if (request) jobs.resolve(job, request);
       jobs.deliveryState(command, "confirmed");
     };
-    if (prior === "delivered") { confirm(); return; }
-    // Once accepted, only inspect the retained receipt. Re-enqueueing here
-    // could repeat a provider write if the execution journal was replaced.
-    if (prior === "accepted" && handle) {
-      jobs.deliveryState(command, "accepted", undefined, Date.now() + 1000);
-      return;
+    if (jobs.reconcile) {
+      const plan = reconcile(true, prior, false);
+      if (plan === "confirm") { confirm(); return; }
+      if (plan === "wait") return;
+      if (plan !== "send" || !handle) throw conflict();
+    } else {
+      if (prior === "delivered") { confirm(); return; }
+      // Once accepted, only inspect the retained receipt. Re-enqueueing here
+      // could repeat a provider write if the execution journal was replaced.
+      if (prior === "accepted" && handle) {
+        jobs.deliveryState(command, "accepted", undefined, Date.now() + 1000);
+        return;
+      }
+      if (prior === "unknown" || prior === "accepted" || (resumed && !prior &&
+          (row.state === "accepted" || !backend.workerReceipt || !handle?.workerCommand))) {
+        jobs.deliveryState(command, "unconfirmed", "uncertain");
+        throw conflict();
+      }
+      if (!handle || (!prior && !jobs.target(room, action))) {
+        jobs.deliveryState(command, "failed", "inactive");
+        throw conflict();
+      }
+      if (!resumed && !jobs.deliveryState(command, "sending")) throw conflict();
     }
-    if (prior === "unknown" || prior === "accepted" || (resumed && !prior &&
-        (row.state === "accepted" || !backend.workerReceipt || !handle?.workerCommand))) {
-      jobs.deliveryState(command, "unconfirmed", "uncertain");
-      throw conflict();
-    }
-    if (!handle || (!prior && !jobs.target(room, action))) {
-      jobs.deliveryState(command, "failed", "inactive");
-      throw conflict();
-    }
-    if (!resumed && !jobs.deliveryState(command, "sending")) throw conflict();
     let result: "delivered" | "rejected" | "unknown" = "unknown";
     try {
       let input: ExecutionCommand;
@@ -110,6 +121,13 @@ export function pinkyDecisions(jobs: Jobs, active: Map<string, RunHandle>, owner
       } else result = await handle.answer({ requestId: request!, answers: action.answers }) ? "delivered" : "rejected";
     } catch { /* An interrupted write must be reconciled against the Inbox. */ }
     if (signal.aborted) return;
+    if (jobs.reconcile) {
+      const receipt = result === "unknown" ? backend.workerReceipt?.(execution, id) ?? result : result;
+      const plan = reconcile(true, receipt, true);
+      if (plan === "confirm") { confirm(); return; }
+      if (plan === "wait") return;
+      throw conflict();
+    }
     if (result === "unknown") {
       const receipt = backend.workerReceipt?.(execution, id);
       if (receipt === "accepted") { jobs.deliveryState(command, "accepted", undefined, Date.now() + 1000); return; }
@@ -130,9 +148,9 @@ export function pinkyDecisions(jobs: Jobs, active: Map<string, RunHandle>, owner
     throw conflict();
   }
 
-  function flush(selected?: string) {
+  function flush(selected?: string, ready?: Delivery[]) {
     const seen = new Set<string>();
-    for (const row of jobs.deliveries()) {
+    for (const row of ready ?? jobs.deliveries()) {
       if (seen.has(row.job)) continue;
       seen.add(row.job);
       if ((selected && row.command !== selected) || sending.has(row.job)) continue;

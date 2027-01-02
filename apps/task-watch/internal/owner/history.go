@@ -116,6 +116,12 @@ func (g *gateway) readSnapshot(ctx context.Context, path string, q url.Values, a
 	id := q.Get("taskId")
 	var result object
 	switch path {
+	case "attachment":
+		rows := o.rows("SELECT media_type mediaType,size,digest,expired_at expiredAt FROM attachments WHERE task_id=? AND id=?", id, q.Get("file"))
+		if len(rows) == 0 {
+			return encodeSnapshot(object{}), nil
+		}
+		return encodeSnapshot(rows[0]), nil
 	case "stream":
 		tasks := o.projectTasks(id, "")
 		frame := tasksFrame{Type: "tasks", Tasks: tasks, Version: q.Get("version")}

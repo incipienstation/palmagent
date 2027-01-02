@@ -75,6 +75,10 @@ func publicRead(r *http.Request) (string, url.Values) {
 		return "", nil
 	}
 	q := url.Values{"taskId": {id}}
+	if file, ok := strings.CutPrefix(tail, "attachments/"); ok && validFileID(file) {
+		q.Set("file", file)
+		return "attachment", q
+	}
 	if !nested {
 		return "task", q
 	}
@@ -179,6 +183,10 @@ func directReads(cfg ingress, g *gateway, sessions *Hub, next http.Handler) http
 			return
 		}
 		headers(w, cfg)
+		if path == "attachment" && !missing {
+			g.sendFile(w, r, q.Get("file"), body)
+			return
+		}
 		if missing {
 			body = encodeSnapshot(object{"error": "no such task: " + q.Get("taskId"), "code": "not_found"})
 			w.WriteHeader(http.StatusNotFound)

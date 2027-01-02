@@ -107,6 +107,15 @@ jobs:
           echo "PALMAGENT_TEST_TASK_API=$RUNNER_TEMP/palmagent-api" >> "$GITHUB_ENV"
       - name: Verify server contracts and runtime
         run: node scripts/verify-candidate.mjs . server-lane '${{ matrix.lane }}'
+      - name: Exercise the Go variants of server contracts
+        if: matrix.lane == 'native'
+        working-directory: apps/server
+        run: |
+          node --import tsx --test --test-concurrency=1 \
+            --test-name-pattern='^go$|^native metadata edits|^native view restarts|^native ACP preserves|application replacement retains' \
+            --test-name-pattern='^preflight and declined|^install preview|^fresh installation|^install on an existing|^standalone migration stages|^interrupted handoff resumes|^a failed candidate with incompatible' \
+            tests/integration/execution.test.ts tests/integration/http.test.ts \
+            tests/modules/auth/webauthn.test.ts tests/modules/installation/installation-service.test.ts
 
   pwa:
     permissions:

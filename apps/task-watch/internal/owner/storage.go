@@ -16,6 +16,9 @@ func values(row object, fields string) []any {
 func (o *Owner) create(row object) {
 	const columns = "id,repo_id,agent,title,provider_title,pinned_at,prompt,status,interrupted,session_id,branch,worktree_path,permission,model,effort,pr_url,pr_urls,pending_input,pending_approval,session_control,skills_json,created_at,updated_at,last_activity_at,origin"
 	o.exec("INSERT INTO tasks("+columns+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", values(row, columns)...)
+	if row["pr_url"] != nil {
+		o.pullsChanged = true
+	}
 	if row["status"] == "queued" {
 		o.exec(`INSERT INTO task_message_state(task_id,state) VALUES (?, '{"revision":0,"paused":false,"runId":null,"messages":[],"creationReserved":true}')`, row["id"])
 	}
@@ -48,6 +51,7 @@ func (o *Owner) lifecycle(changes []any) any {
    WHERE task_id=?1 AND context_usage_json IS NOT NULL AND EXISTS(SELECT 1 FROM tasks WHERE id=?1 AND model IS NOT ?2)`, id, m["model"])
 			o.update("UPDATE tasks SET model=?,effort=?,permission=?,updated_at=? WHERE id=?", m["model"], m["effort"], m["permission"], now, id)
 		case "pullRequests":
+			o.pullsChanged = true
 			o.update("UPDATE tasks SET pr_urls=?,pr_url=?,updated_at=? WHERE id=?", m["body"], m["first"], now, id)
 		case "pendingInput":
 			o.update("UPDATE tasks SET pending_input=?,updated_at=? WHERE id=?", m["body"], now, id)
@@ -125,6 +129,12 @@ func (o *Owner) files(m object) any {
 		return o.one("SELECT "+columns+" FROM attachments a WHERE task_id=? AND id=?", task, id)
 	case "digest":
 		return o.one("SELECT "+columns+" FROM attachments a WHERE task_id=? AND digest=?", task, m["digest"])
+	case "publish":
+		require(len(o.pending) > 0, "Attachment change requires a transaction")
+		return o.publishFile(m)
+	case "prune":
+		o.pruneFiles(obj(m["policy"]), num(m["now"]))
+		return nil
 	case "inventory":
 		return o.rows("SELECT " + columns + ",t.status,t.updated_at updatedAt FROM attachments a JOIN tasks t ON t.id=a.task_id")
 	case "deliveredImage":

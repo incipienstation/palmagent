@@ -71,6 +71,8 @@ An existing standalone CLI still uses the session dispatch handoff. Starting a C
 The Linux daemon starts the Rust terminal host for releases advertising
 `terminalHost: 1`. It owns the PTY, screen, scrollback and writer epoch.
 The host stays with the release that launched it until the shell exits.
+The Go gateway checks origin, session and a one-use ticket before relaying viewer
+traffic to the private host. Revoking the session closes its connection.
 The package retains node-pty and the Node screen serializer for older
 supervisors and systemd launchers. The Linux package installer provisions
 the host services and private IPC. Normal Node/npm and host setup prerequisites

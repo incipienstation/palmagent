@@ -1,3 +1,4 @@
+import { ApplicationError } from "../kernel/errors.js";
 import type { NativeRetainedTurns } from "../modules/tasks/adapters/outbound/native-retained-turns.js";
 import { schedulePinky } from "./pinky-schedule.js";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -22,6 +23,7 @@ import { TerminalService } from "../modules/terminals/application/use-cases/term
 import { terminalPlatform } from "../modules/terminals/adapters/outbound/terminal-platform.js";
 import { TerminalTickets } from "../modules/terminals/adapters/inbound/gateway.js";
 import { dirname, join } from "node:path";
+import { nativeGitHubOAuth, nativePasskeys } from "../modules/auth/adapters/outbound/native-login.js";
 import { gitHubOAuth } from "../modules/auth/adapters/outbound/github-oauth.js";
 import { GitHubLogin } from "../modules/auth/application/use-cases/github-login.js";
 import { AuthService } from "../modules/auth/application/use-cases/auth-service.js";
@@ -181,16 +183,22 @@ export async function createRuntime(runtimeLease: number) {
     const routines = nativeRoutines ? new IndependentRoutines(localRoutines, nativeRoutines, hub, service) : localRoutines;
     if (routines instanceof IndependentRoutines) await routines.initialize();
     resources.defer(() => routines.stop());
-    github = new GithubService(service, config.githubToken);
+    github = new GithubService(service, config.githubToken, taskApi);
     resources.onStop(() => github?.stop());
     const authStore = retainedTurns ? goAuth(body => retainedTurns.requestAuth(body), work => retainedTurns.transaction(work)) : undefined;
     if (authStore) authStore.observeSessions = change => db.auth.observeSessions(change);
-    const auth = new AuthService(authStore ?? db.auth, config, webauthn,
-      new GitHubLogin(authStore ?? db.auth, authStore ?? db.gitHubBindings, gitHubOAuth(), webauthn.token, config.authOrigin));
+    const passkeys = retainedTurns ? nativePasskeys(body => retainedTurns.requestAuth(body)) : webauthn;
+    const oauth = retainedTurns && taskApi ? nativeGitHubOAuth(body => retainedTurns.requestAuth(body), taskApi) : gitHubOAuth();
+    const auth = new AuthService(authStore ?? db.auth, config, passkeys,
+      new GitHubLogin(authStore ?? db.auth, authStore ?? db.gitHubBindings, oauth, passkeys.token, config.authOrigin));
     const modelCatalog = new ModelCatalogService();
     return {
-      db, hub, service, pinky, auth, push, routines, modelCatalog, config, terminals, terminalTickets: new TerminalTickets(),
-      taskApi, goGateway: Boolean(taskApi),
+      db, hub, service, pinky, auth, push, routines, modelCatalog, config, terminals, terminalTickets: new TerminalTickets(retainedTurns && ((token, id) => {
+        const record = terminals.get(id);
+        if (!terminals.capabilities().available || record.state !== "running") throw new ApplicationError("conflict", "Terminal is not running");
+        return retainedTurns.terminalTicket(token, id, record.directory);
+      })),
+      taskApi, apiBinary: binary, goGateway: Boolean(taskApi),
       spaceCatalog: { getRepoByPath: db.getRepoByPath, discoveredRepoIds: retainedTurns?.spaces.discoveredRepoIds ?? db.discoveredRepoIds },
       start() {
         routines.start(); github?.start(); terminals.start(); pinky.workers.start();

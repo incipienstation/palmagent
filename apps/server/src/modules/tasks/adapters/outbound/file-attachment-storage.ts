@@ -1,6 +1,6 @@
 import { FILE_MEDIA_TYPE, INPUT_FILE_POLICY, INPUT_VIDEO_POLICY, isVideoMediaType } from "@palmagent/shared";
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, constants, existsSync, fstatSync, lstatSync, statfsSync, openSync, readFileSync, readdirSync, unlinkSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, lstatSync, statfsSync, openSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Attachment, InputAttachment } from "@palmagent/shared";
 import type { AttachmentRecord } from "../../domain/models.js";
@@ -70,6 +70,19 @@ export class LocalAttachmentFiles implements AttachmentContentStorage, Attachmen
         // Charge actual directory bytes, including orphan files and failed deletions.
         // A single transaction serializes admission across processes using this DB.
         const records = files.map(image => {
+          if (this.db.publish) {
+            // Stage bytes beside the final inode while holding the owner transaction.
+            // Large multipart uploads never enter the JSON command channel.
+            const name = randomUUID() + "." + randomUUID() + ".tmp";
+            const path = join(this.directory, name);
+            const fd = openSync(path, "wx", 0o600);
+            try {
+              try { writeFileSync(fd, image.bytes); } finally { closeSync(fd); }
+              const record = this.db.publish(taskId, name, image.mediaType, image.bytes.length, this.policy);
+              if (record.created) created.push(join(this.directory, record.id));
+              return record;
+            } finally { this.remove(path); }
+          }
           const hash = digest(image.bytes);
           const existing = this.db.attachmentByDigest(taskId, hash);
           if (existing && existing.mediaType !== image.mediaType) throw new ApplicationError("bad_request", "This content was already attached with a different media type");
@@ -95,6 +108,10 @@ export class LocalAttachmentFiles implements AttachmentContentStorage, Attachmen
       });
     } catch (error) {
       for (const path of created) this.remove(path);
+      if (error instanceof Error && /^(Attachment storage is full|Not enough disk space)/.test(error.message))
+        throw new ApplicationError("insufficient_storage", error.message);
+      if (error instanceof Error && /^(Invalid stored attachment|This content was already)/.test(error.message))
+        throw new ApplicationError("bad_request", error.message);
       if (["ENOSPC", "EDQUOT"].includes((error as NodeJS.ErrnoException).code ?? "")) {
         throw new ApplicationError("insufficient_storage", "Not enough disk space for attachments. Free disk space, then retry.");
       }

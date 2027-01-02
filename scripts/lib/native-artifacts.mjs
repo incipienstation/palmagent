@@ -4,7 +4,7 @@ import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } 
 import { join } from 'node:path';
 
 const supported = ['linux-x64', 'linux-arm64'];
-const contracts = { protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, terminalHost: 1 };
+const contracts = { protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, terminalHost: 1, executionHost: 1, installationPolicy: 1, cli: 1 };
 const regularFile = path => {
   assert(lstatSync(path).isFile(), 'Native artifact must be a regular file');
   return readFileSync(path);

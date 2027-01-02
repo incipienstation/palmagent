@@ -1,7 +1,7 @@
 import { goApiBinary } from "../../../../platform/process/go-api.js";
 export { goApiBinary };
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync, lstatSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, lstatSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { userInfo } from "node:os";
 import { DAEMON_PROTOCOL, DaemonConfigurationSchema, DaemonStatusSchema } from "@palmagent/shared/daemon";
@@ -29,6 +29,12 @@ export function daemonBinary(release: string, platform = process.platform, arch 
     if (manifest.applicationRuntime !== 1 || typeof manifest.applicationArtifacts?.[name] !== "string") throw new Error("This package has no compatible application runtime for the host");
     const application = join(release, "daemon", name, "palmagent-runtime");
     if (createHash("sha256").update(readFileSync(application)).digest("hex") !== manifest.applicationArtifacts[name]) throw new Error("Application runtime artifact integrity mismatch");
+  }
+  for (const [capability, file] of [["cli", "cli-contract.json"], ["executionHost", "provider.js"], ["installationPolicy", "cli.js"]] as const) {
+    if (manifest[capability] !== undefined && (manifest[capability] !== 1 ||
+      !manifest.apiArtifacts?.[name] || !existsSync(join(release, file)))) {
+      throw new Error("Candidate " + capability + " contract is incompatible or incomplete");
+    }
   }
   if (manifest.apiArtifacts !== undefined) goApiBinary(release, name);
   return binary;

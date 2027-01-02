@@ -38,7 +38,7 @@ export class ExecutionBackend implements RunnerBackend {
     private readonly onJournalFailure?: () => void) {
     this.store = new ExecutionStore(directory, !!openJournal);
     try {
-      if (openJournal) this.store.connect(() => openJournal(directory, () => this.schedule()));
+      if (openJournal) this.store.connect(() => openJournal(directory, () => { this.schedule(); for (const wake of this.workerObservers) wake(); }));
       this.store.setCapacity(concurrency);
       this.store.sweepFiles();
       if (!openJournal) this.dispose = watchExecutions(directory, () => this.reconcile());
@@ -46,6 +46,11 @@ export class ExecutionBackend implements RunnerBackend {
     catch (error) { this.store.close(); throw error; }
   }
   eraseWorkerOutput(execution: string, job: string) { return this.store.eraseWorkerOutput(execution, job); }
+  private workerObservers = new Set<() => void>();
+  observeWorkerReceipts(callback: () => void) {
+    this.workerObservers.add(callback);
+    return () => { this.workerObservers.delete(callback); };
+  }
   workerReceipt(execution: string, id: string) { return this.store.command(execution, id)?.result; }
   saveControl(taskId: string, state: ExecutionControlState) {
     this.store.saveControl(taskId, state);

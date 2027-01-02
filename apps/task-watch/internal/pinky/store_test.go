@@ -161,6 +161,41 @@ func TestWorkerOutboxSurvivesReplacementAndAsyncInboxSuppressesReplay(t *testing
 	}
 }
 
+func TestWorkerReconciliationObservesReceiptsAndRetryDeadlines(t *testing.T) {
+	dir := t.TempDir()
+	app := openTestStore(t, dir)
+	app("jobs", "enqueue", obj{"id": "job", "room": "a", "input": obj{"request": "test"}})
+	app("jobs", "claim", obj{"id": "job"})
+	for _, id := range []string{"one", "two"} {
+		app("jobs", "queueDelivery", obj{"id": "job", "key": id, "command": id, "body": obj{"action": obj{"id": "job", "type": "guide", "text": "test"}}})
+	}
+	step := func(command string, attempt, now int, receipt, want string) {
+		t.Helper()
+		got := app("jobs", "reconcile", obj{"command": command, "attempt": attempt, "now": now, "receipt": receipt, "roomActive": true, "active": true, "durable": true})
+		if got != want {
+			t.Fatalf("%s %d %s: got %v, want %s", command, attempt, receipt, got, want)
+		}
+	}
+	step("two", 1, 1000, "", "conflict")
+	step("one", 1, 1000, "", "send")
+	step("one", 1, 1000, "rejected", "wait")
+	step("one", 2, 1499, "", "conflict")
+	step("one", 2, 1500, "", "send")
+	step("one", 2, 1500, "accepted", "wait")
+	app = openTestStore(t, dir)
+	step("one", 2, 3000, "accepted", "wait")
+	step("one", 2, 3000, "", "conflict")
+	step("two", 1, 3000, "", "send")
+	step("two", 1, 3000, "rejected", "wait")
+	step("two", 2, 3500, "", "send")
+	step("two", 2, 3500, "rejected", "wait")
+	step("two", 3, 4500, "", "send")
+	step("two", 3, 4500, "rejected", "conflict")
+	if rows := app("jobs", "deliveries", obj{}).([]obj); len(rows) != 0 {
+		t.Fatal("terminal attempts remained actionable")
+	}
+}
+
 func TestResultCommitAndDeliveryReceiptSurviveRestart(t *testing.T) {
 	dir := t.TempDir()
 	host := openTestStore(t, dir)

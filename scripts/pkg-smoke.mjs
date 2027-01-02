@@ -48,7 +48,7 @@ try {
   execFileSync("npm", ["init", "-y"], { ...options, stdio: "ignore" });
   execFileSync("npm", ["install", tarball], options);
   const installed = join(scratch, "node_modules", pkg.name);
-  for (const entry of ["server", "execution-host", "terminal-host"]) {
+  for (const entry of ["server", "execution-host", "provider", "terminal-host"]) {
     const bundle = readFileSync(join(installed, entry + ".js"), "utf8");
     assert(bundle.includes(buildInfo.sourceCommit) && !bundle.includes("__PALMAGENT_BUILD__"),
       entry + " must carry the packaged build identity for telemetry");
@@ -56,6 +56,7 @@ try {
   const daemonManifest = JSON.parse(readFileSync(join(installed, "daemon/manifest.json"), "utf8"));
   assert.equal(daemonManifest.protocol, 1);
   assert.equal(daemonManifest.applicationRuntime, 1);
+  for (const key of ["executionHost", "installationPolicy", "cli"]) assert.equal(daemonManifest[key], 1);
   assert.equal(daemonManifest.sourceCommit, buildInfo.sourceCommit);
   for (const platform of ["linux-x64", "linux-arm64"]) {
     const bytes = readFileSync(join(installed, "daemon", platform, "palmagentd"));
@@ -71,6 +72,15 @@ try {
   const application = join(installed, "daemon", `${process.platform}-${process.arch}`, "palmagent-runtime");
   assert.deepEqual(JSON.parse(execFileSync(application, ["version"], { env, encoding: "utf8" })),
     { version: pkg.version, sourceCommit: buildInfo.sourceCommit, protocol: 1 });
+  const api = join(dirname(application), "palmagent-api");
+  const nativeCli = (...args) => execFileSync(api, ["cli", "release", join(scratch, "absent-node"), ...args],
+    { env: { ...env, PATH: "" }, encoding: "utf8" });
+  assert.equal(nativeCli("--version").trim(), pkg.version);
+  assert.match(nativeCli("--help"), /--plan-file/);
+  assert.equal(JSON.parse(nativeCli("compatibility")).version, pkg.version);
+  assert.match(nativeCli("compatibility", "--plugin-version", pkg.version), /: compatible/);
+  assert.deepEqual(JSON.parse(nativeCli("compatibility")), JSON.parse(execFileSync(process.execPath,
+    [join(installed, "cli.js"), "compatibility"], { env, encoding: "utf8" })));
   const bin = join(scratch, "node_modules/.bin", binName);
   assert.equal(execFileSync(bin, ["--version"], { env, encoding: "utf8" }).trim(), pkg.version);
   // An old daemon may still supply its recursion guard to an interactive shell.

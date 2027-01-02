@@ -54,4 +54,4 @@ for (const [platform, target] of Object.entries(targets)) {
   applicationArtifacts[platform] = createHash('sha256').update(readFileSync(application)).digest('hex');
 }
 } finally { toolchain.close(); }
-writeFileSync(join(output, 'manifest.json'), JSON.stringify({ protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, terminalHost: 1, version, sourceCommit, artifacts, applicationArtifacts, apiArtifacts }, null, 2) + '\n');
+writeFileSync(join(output, 'manifest.json'), JSON.stringify({ protocol: 1, hostReadiness: 1, applicationRuntime: 1, routineHost: 1, terminalHost: 1, executionHost: 1, installationPolicy: 1, cli: 1, version, sourceCommit, artifacts, applicationArtifacts, apiArtifacts }, null, 2) + '\n');

@@ -18,6 +18,8 @@ func (d stmt) review(room string) bool {
 func (d stmt) jobs(op string, c obj) any {
 	id, room := text(c["id"]), text(c["room"])
 	switch op {
+	case "reconcile":
+		return d.reconcile(c)
 	case "target":
 		return d.target(room, id, c)
 	case "enqueue":

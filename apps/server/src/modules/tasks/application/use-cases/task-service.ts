@@ -986,6 +986,14 @@ export class TaskService implements PrStatusSink {
 
   pin(id: string, pinned: boolean): TaskState {
     const task = this.getTask(id);
+    if (this.retainedTurns) {
+      const result = this.retainedTurns.editTask(id, { action: "pin", pinned });
+      if (result.updatedAt !== undefined) {
+        Object.assign(task, { pinnedAt: result.pinnedAt ?? undefined, updatedAt: result.updatedAt });
+        this.broadcastTask(id);
+      }
+      return task;
+    }
     if (pinned && task.status === "archived") throw conflict("Archived tasks cannot be pinned");
     if ((task.pinnedAt !== undefined) === pinned) return task;
     const now = Date.now();
@@ -998,6 +1006,12 @@ export class TaskService implements PrStatusSink {
   movePin(id: string, targetId: string, placement: "before" | "after"): TaskState[] {
     const task = this.getTask(id);
     const target = this.getTask(targetId);
+    if (this.retainedTurns) {
+      const result = this.retainedTurns.editTask(id, { action: "order", targetId, placement });
+      const changed = result.changes!.map(patch => Object.assign(this.getTask(patch.taskId), patch));
+      if (changed.length) this.hub.emitTaskChanges(changed, []);
+      return result.order!.map(key => this.getTask(key));
+    }
     if ([task, target].some(t => t.status === "archived" || t.pinnedAt === undefined)) {
       throw conflict("Both chats must still be pinned. Refresh and try again.");
     }
@@ -1058,6 +1072,11 @@ export class TaskService implements PrStatusSink {
 
   rename(id: string, title: string): TaskState {
     const task = this.getTask(id);
+    if (this.retainedTurns) {
+      const result = this.retainedTurns.editTask(id, { action: "rename", title });
+      if (result.updatedAt !== undefined) { Object.assign(task, result); this.broadcastTask(id); }
+      return task;
+    }
     if (task.title === title) return task;
     const now = Date.now();
     // Display metadata only: no agent event, activity bump, or ownership handoff.
@@ -1527,6 +1546,14 @@ export class TaskService implements PrStatusSink {
   applyPrStatuses(taskId: string, patches: Map<string, Partial<PrRef>>): void {
     const task = this.cache.get(taskId);
     if (!task?.prs?.length) return;
+    if (this.retainedTurns) {
+      const result = this.retainedTurns.editTask(taskId, { action: "pulls", patches: Object.fromEntries(patches) });
+      if (result.prs) {
+        Object.assign(task, result, { prUrl: result.prs[0]?.url });
+        this.broadcastTask(taskId);
+      }
+      return;
+    }
     let changed = false;
     const prs = task.prs.map((pr) => {
       const patch = patches.get(pr.url);
