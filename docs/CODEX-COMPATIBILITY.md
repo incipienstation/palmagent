@@ -55,6 +55,9 @@ Full source verification and packed-install smoke are separate gates.
 
 ## Scheduled compatibility maintenance
 
+See [scheduled CLI compatibility](CLI-COMPATIBILITY.md) for shared delivery,
+native release channels and repair limits.
+
 Maintainers can run the committed maintenance script from a Palmagent **script**
 routine. The routine scheduler itself does not invoke an agent. The script checks
 npm for every pending stable Codex release through the current `latest` tag. It
@@ -99,7 +102,8 @@ unknown phases preserve visible answer text and cannot complete a turn. Lifecycl
 and approval enums retain strict checks. The handshake never starts an inference turn.
 
 Registry, installation, dependency setup, and baseline failures stop before
-repair. Candidate execution failures are retried once before escalation.
+repair. Candidate failures are retried once. Only matching explicit contract discrepancies
+can authorize repair. Process, authentication and transport failures remain held.
 Passing checks update compatibility metadata, synchronize both plugins, and
 record sanitized evidence in `docs/codex-compatibility-runs.json`. A
 `schema-contract` record does **not** establish authenticated model behavior,

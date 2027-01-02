@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { allowedChanges, gateVersion, lastSupported, metadataFiles, pendingVersions, promotionCheckStatus, nextPatch, saveState, updateCompatibility } from '../lib/codex-compatibility.mjs';
+import { allowedChanges, gateVersion, lastSupported, metadataFiles, pendingVersions, promotionCheckStatus, nextPatch, saveState, updateCompatibility } from '../lib/cli-compatibility.mjs';
 import { compareProtocolContracts, projectSchema, protocolContracts, schemaDifferences } from '../lib/codex-schema-contract.mjs';
 import { classifyChanges } from '../lib/ci-scope.mjs';
 

@@ -1,0 +1,7 @@
+{
+  "flags": [
+    "--print", "--input-format", "--output-format", "--verbose", "--include-partial-messages",
+    "--permission-mode", "--allow-dangerously-skip-permissions", "--replay-user-messages",
+    "--resume", "--model", "--effort", "--json-schema"
+  ]
+}

@@ -89,7 +89,7 @@ test("CLI compatibility ranges reject unknown, prerelease and out-of-lane versio
   for (const version of ["0.153.0", lane.exclusiveMaximum, [major + 1, 0, 0].join("."), "0.154.0-beta.1", "0.160.0-beta.1", "unknown", "1.0"]) assert.equal(compatibleAgentCli("codex", version), false);
   assert.equal(compatibleAgentCli("claude", "2.1.268"), true);
   assert.equal(compatibleAgentCli("claude", "2.1.267"), false);
-  assert.equal(compatibleAgentCli("claude", "2.2.0"), false);
+  assert.equal(compatibleAgentCli("claude", AGENT_CLI_COMPATIBILITY.claude.exclusiveMaximum), false);
 });
 
 for (const agent of ["claude", "codex"] as const) test(`${agent} transcript sync checks identity, cursor, partial records and duplicate replay`, (t) => {

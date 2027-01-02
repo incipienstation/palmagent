@@ -293,3 +293,58 @@ test('a successful repair rereads the updated consumed schema and runs exactly o
   const receipts=JSON.parse(readFileSync(join(f.states()[0].worktree,'docs/codex-compatibility-runs.json'),'utf8'));
   assert.match(receipts[0].candidateSchemaSha256,/^[a-f0-9]{64}$/);
 });
+
+test('Claude stable advances inside existing support, resuming one failed PR even when the channel moves', async t => {
+  const f = fixture(t);
+  const metadata = 'packages/shared/src/agent-compatibility.json';
+  const lane = { minimum: '2.1.1', exclusiveMaximum: '2.2.0', range: '>=2.1.1 <2.2.0' };
+  writeFileSync(join(f.repo, metadata), JSON.stringify({ claude: lane }));
+  writeFileSync(join(f.repo, 'scripts/lib/claude-contract.json'), JSON.stringify({ flags: ['--print'] }));
+  f.git('add', '.'); f.git('commit', '-m', 'Claude baseline'); f.git('push', 'origin', 'develop');
+  const bin = join(f.root, 'bin');
+  const cli = `#!${process.execPath}
+const args = process.argv.slice(2);
+if (process.env.ANTHROPIC_API_KEY) process.exit(88);
+if (args[0] === '--version') console.log('2.1.2 (Claude Code)');
+else if (args.includes('--help')) console.log('--help\\n--print\\n--verbose\\n--model');
+else {
+  const req = JSON.parse(require('node:fs').readFileSync(0));
+  if (req.request.subtype !== 'initialize') process.exit(89);
+  console.log(JSON.stringify({type:'control_response',response:{request_id:req.request_id,subtype:'success',response:{commands:[],models:[]}}}));
+}`;
+  writeFileSync(join(bin, 'curl'), `#!${process.execPath}
+const argv = process.argv.slice(2), version = process.env.TEST_STABLE || '2.1.2', cli = ${JSON.stringify(cli)};
+const checksum = require('node:crypto').createHash('sha256').update(cli).digest('hex');
+if (argv.at(-1).endsWith('/stable')) console.log(version);
+else if (argv.at(-1).endsWith('/manifest.json')) console.log(JSON.stringify({version,platforms:{['linux-'+process.arch]:{binary:'claude',checksum}}}));
+else require('node:fs').writeFileSync(argv[argv.indexOf('-o')+1],cli);
+`, { mode: 0o700 });
+  writeFileSync(join(bin, 'pnpm'), '#!/bin/sh\necho "# pass 1"\n');
+  const args = ['--provider=claude', '--apply', '--allow-codex-repair'];
+  const result = await f.run(args, { TEST_CI_FAIL: '1', ANTHROPIC_API_KEY: 'fixture' });
+  assert.match(result.output, /Required CI failed/);
+  const retry = await f.run(args, { TEST_STABLE: '2.1.3' });
+  assert.equal(retry.code, 0, retry.output);
+  assert.match(retry.output, /resume pending 2.1.2/);
+  assert.deepEqual(JSON.parse(f.git('show', 'feature/claude-support-2.1.2:' + metadata)).claude,
+    { ...lane, verifiedThrough: '2.1.2' });
+  assert.equal(f.calls().filter(call => call[0] === 'gh' && call[1].includes('POST') && call[1][1].endsWith('/pulls')).length, 1);
+  assert.equal(paid(f.calls()).length, 0);
+});
+
+test('the legacy command and explicit Codex selection share one repository lock', async t => {
+  const f = fixture(t);
+  await f.run(['--check-only'], { TEST_NO_NEW: '1' });
+  const base = join(f.env.XDG_STATE_HOME, 'palmagent/codex-compatibility');
+  const lock = join(base, readdirSync(base)[0], 'run.lock');
+  const holder = spawn('flock', [lock, 'sh', '-c', 'echo ready && read done'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  await new Promise((resolve, reject) => {
+    holder.stdout.once('data', resolve);
+    holder.once('error', reject);
+    holder.once('exit', () => reject(new Error('lock holder exited early')));
+  });
+  try {
+    const result = await f.run(['--provider=codex', '--apply', '--allow-codex-repair'], { TEST_NO_NEW: '1' });
+    assert.equal(result.code, 75, result.output);
+  } finally { holder.stdin.end('done\n'); }
+});
