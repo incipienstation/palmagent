@@ -1,0 +1,13 @@
+[
+  {
+    "version": "1.6.7",
+    "baseline": "1.5.20",
+    "source": "0c836e81b66e27a9245e784d7316b643441b48a1",
+    "mode": "initialize-contract",
+    "checkedAt": "2027-01-02T11:17:22.585Z",
+    "platform": "linux",
+    "arch": "arm64",
+    "node": "v24.21.0",
+    "checksum": "07912ba513449f8804faf28dccf258482a104121f1c661f517f61dba1518533abcccef3451ef7b0463648a7260745ef2f088964a1c2de82d9727aacbab57eddd"
+  }
+]
