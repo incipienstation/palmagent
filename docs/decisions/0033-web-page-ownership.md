@@ -43,15 +43,21 @@ if independent pages repeatedly need the same state transitions or recovery logi
 ## Follow-up
 
 The [Conversation entry](../../apps/web/src/pages/conversation/index.ts) covers Task
-detail, new chats, side chat and Pinky. Other routes can move independently.
+detail, new chats, side chat and Pinky.
 Sharing a conversation UI leaves
 [account selection](0002-select-a-provider-account-at-task-start.md),
 [separate histories](0005-separate-assistant-conversations.md),
 [Pinky turn ownership](0011-pinky-brain.md) and
 [worker decisions](0012-pinky-worker-decisions.md) unchanged.
 
+[Inbox](../../apps/web/src/pages/inbox/index.ts), [Settings](../../apps/web/src/pages/settings/index.ts)
+and [Spaces](../../apps/web/src/pages/spaces/index.ts) use the same boundary.
+Inbox and Spaces provide their own headers to a shared task collection.
+The app owns the live task stream and composes the navigation shell.
+
 ## References
 
-- Implementation PRs: [#1239](https://github.com/incipienstation/palmagent/pull/1239)
+- Implementation PRs: [#1239](https://github.com/incipienstation/palmagent/pull/1239), [#1248](https://github.com/incipienstation/palmagent/pull/1248)
 - Tests: [Import boundaries](../../apps/server/tests/architecture/boundaries.test.mjs), [independent drafts and reading position](../../apps/web/tests/e2e/side-chat.spec.ts), [session reset across tabs](../../apps/web/tests/e2e/session-reset.spec.ts)
+- Page integration tests cover [navigation](../../apps/web/tests/e2e/navigation.spec.ts), [Settings](../../apps/web/tests/e2e/settings.spec.ts) and [Space scope](../../apps/web/tests/e2e/spaces.spec.ts).
 - Discussion and other evidence: [Web page ownership](../../apps/web/README.md#web-page-ownership)
