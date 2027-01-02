@@ -14,7 +14,7 @@ consent, bounded metric storage and the distinction between server and client me
 ## Decision
 
 After the owner accepts device reporting, let each signed-in page attempt one report.
-The [client](../../apps/web/src/hooks/useTelemetrySettings.ts) checks that sharing is
+The [client](../../apps/web/src/pages/settings/model/useTelemetrySettings.ts) checks that sharing is
 available and enabled. It defers reporting while it detects a server version mismatch.
 Once it attempts a report, navigation and returning to the tab cannot repeat it.
 

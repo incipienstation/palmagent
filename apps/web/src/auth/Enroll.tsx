@@ -8,7 +8,8 @@ import { BRANDING } from "@palmagent/shared";
 
 import { Button } from "@/shared/ui/button";
 import { useAuthOperations } from "../hooks/remote-operations";
-import { AuthScreen, authErrorMessage } from "./AuthScreen";
+import { AuthScreen } from "./AuthScreen";
+import { authErrorMessage } from "./error";
 
 // A coarse, human label for the passkey (shown by the host `--list` command).
 function deviceLabel(): string {

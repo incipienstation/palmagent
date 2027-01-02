@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 // remain real. These tests use no page, browser context, or fixture server.
 const toaster = "@/shared/ui/toaster";
 const source = buildSync({
-  entryPoints: [fileURLToPath(new URL("../../src/push-preference.ts", import.meta.url))],
+  entryPoints: [fileURLToPath(new URL("../../src/pages/settings/model/push-preference.ts", import.meta.url))],
   bundle: true, platform: "node", format: "cjs", write: false,
-  external: ["./api", toaster, "./update-state"],
+  external: ["./api", toaster, "@/update-state"],
 }).outputFiles[0].text;
 const turn = () => new Promise<void>(resolve => setImmediate(resolve));
 
@@ -49,7 +49,7 @@ export function pushModel(permission: NotificationPermission = "granted", subscr
       unsubscribe: async () => { await request("unsubscribe"); },
     } } },
     [toaster]: { toast: (value: { title: string }) => probe.toasts.push(value) },
-    "./update-state": { beginBrowserWork: () => { work++; return () => { work--; }; } },
+    "@/update-state": { beginBrowserWork: () => { work++; return () => { work--; }; } },
   };
   const notification = {
     get permission() { return probe.permission; },
@@ -78,7 +78,7 @@ export function pushModel(permission: NotificationPermission = "granted", subscr
     },
     clearTimeout: (id: number) => timers.delete(id),
   });
-  const preference = module.exports as typeof import("../../src/push-preference");
+  const preference = module.exports as typeof import("../../src/pages/settings/model/push-preference");
   return {
     ...preference, probe, work: () => work, turn,
     resolvePermission: async (value: NotificationPermission) => { permissionResult.resolve(value); await turn(); },

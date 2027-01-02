@@ -5,7 +5,7 @@ import { NavigationList, NavigationSection } from "@/shared/ui/patterns/Navigati
 import { SearchField } from "@/shared/ui/search-field";
 import { Button } from "@/shared/ui/button";
 import { spaceLabel, taskMatcher } from "@/space-context";
-import { compareTasks } from "@/lib/task-order";
+import { orderedPins } from "@/lib/task-order";
 import { Status, type Retry } from "@/shared/ui/patterns/Feedback";
 import { searchCollection, SearchResults } from "@/shared/ui/patterns/SearchResults";
 import { DetailList } from "@/shared/ui/patterns/DetailList";
@@ -37,8 +37,7 @@ export function SessionRows({ PinnedGroup, actions, attention, pinned, recent, a
     ? repos.get(matches[0].repoId) : undefined;
   const details = useMemo(() => sessionQualifiers(needle ? result.rows : groups, repos, !commonSpace),
     [groups, repos, result.rows, needle, commonSpace]);
-  // Manual ordering includes pins temporarily displayed in Needs you.
-  const allPins = useMemo(() => pinned.concat(attention.filter(task => task.pinnedAt !== undefined)).sort(compareTasks), [pinned, attention]);
+  const allPins = useMemo(() => orderedPins(pinned, attention), [pinned, attention]);
   const visible = matches.slice(0, limit);
   const selected = activeId && !needle ? recent.find(task => task.taskId === activeId) : undefined;
   const entries = (tasks: TaskState[]) => tasks.map(task => (

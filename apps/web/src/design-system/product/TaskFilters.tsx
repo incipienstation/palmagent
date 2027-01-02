@@ -1,13 +1,22 @@
 import { useRef } from "react";
 import type { Repo, TaskState } from "@palmagent/shared";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 import { Field, FieldLabel } from "@/shared/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
-import { displayStatus, isTaskStatus, statusLabels, statusOrder, type DisplayStatus } from "@/lib/status";
+import { displayStatus, isTaskStatus, statusLabels, statusOrder, type TaskFilter } from "@/lib/status";
 import { taskDirectoryFor, taskMatcher } from "@/space-context";
 import { FilterPanel } from "@/shared/ui/patterns/FilterPanel";
 import { searchCollection, type SearchFilter } from "@/shared/ui/patterns/SearchResults";
 
-export type TaskFilter = DisplayStatus | "all";
+export function TaskGroupingControl({ value, onChange, variant }: {
+  value: "status" | "space"; onChange(value: "status" | "space"): void; variant?: "inline" | "segmented";
+}) {
+  return <ToggleGroup type="single" variant={variant} aria-label="Group tasks by" value={value}
+    onValueChange={next => { if (next === "status" || next === "space") onChange(next); }}>
+    <ToggleGroupItem value="status">Status</ToggleGroupItem>
+    <ToggleGroupItem value="space">Space</ToggleGroupItem>
+  </ToggleGroup>;
+}
 
 type Controls = {
   status: TaskFilter;

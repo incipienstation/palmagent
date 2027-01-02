@@ -4,7 +4,7 @@ import { Status, Feedback } from "@/shared/ui/patterns/Feedback";
 import { ViewState } from "@/shared/ui/patterns/ViewState";
 import { ItemContent } from "@/shared/ui/primitives/Item";
 import { NavigationEntry } from "@/shared/ui/patterns/Navigation";
-import { useAppNavigation } from "./AppNavigation";
+import { useAppNavigation } from "@/navigation-context";
 import { duplicateLabels } from "../lib/duplicate-labels";
 import { spaceLabel } from "../space-context";
 import { compactActivityTime } from "../format";

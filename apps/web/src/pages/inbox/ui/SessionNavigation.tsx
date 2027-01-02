@@ -1,9 +1,9 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { navigationEntries } from "@/shared/ui/patterns/Navigation";
 import { SessionList, type Sessions, type PinnedGroupProps } from "@/design-system/product/SessionList";
-import { navigate } from "../router";
-import { PinnedNavigation } from "./PinnedNavigation";
-import { moveTaskPin, useTaskMutations } from "../task-mutations";
+import { navigate } from "@/router";
+import { PinnedNavigation } from "@/components/PinnedNavigation";
+import { moveTaskPin, useTaskMutations } from "@/task-mutations";
 
 function PinnedSessions(props: PinnedGroupProps) {
   const mutations = useTaskMutations();

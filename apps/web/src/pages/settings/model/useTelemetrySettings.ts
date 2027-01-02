@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { useSettingsRefresh } from "./useSettingsRefresh";
 import type { TelemetryStatus } from "@palmagent/shared/telemetry";
-import { clientDevice } from "../client-device";
-import { api } from "../api";
-import { hasServerVersionMismatch } from "../pwa";
-import { cacheSession, onCacheSessionReset } from "../query-lifecycle";
+import { clientDevice } from "@/client-device";
+import { api } from "@/api";
+import { hasServerVersionMismatch } from "@/pwa";
+import { cacheSession, onCacheSessionReset } from "@/query-lifecycle";
 
 let reportedThisPage = false;
 let snapshot = { status: null as TelemetryStatus | null, busy: false, error: "" };

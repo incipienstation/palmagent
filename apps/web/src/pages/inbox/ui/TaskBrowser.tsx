@@ -7,22 +7,22 @@ import { LoadError, Status } from "@/shared/ui/patterns/Feedback";
 import { SearchResults } from "@/shared/ui/patterns/SearchResults";
 import { SessionEntry } from "@/design-system/product/SessionEntry";
 import type { Sessions } from "@/design-system/product/SessionList";
-import { TaskFilters, useTaskSearch, type TaskFilter } from "@/design-system/product/TaskFilters";
-import { useActionState } from "../action-state";
-import { useTaskGrouping, useTaskGroupOpen } from "../hooks/useTaskGrouping";
-import { useTaskSpaces } from "../hooks/useTaskSpaces";
-import { compareTasks, taskSections, type TaskSection } from "../lib/task-order";
-import { sessionLabel, sessionQualifiers } from "../lib/task-title";
-import { navigate } from "../router";
-import { sessionSearchScope } from "../session-search";
-import { newTaskPath, spaceLabel, spacePath } from "../space-context";
-import { moveTaskPin, useTaskMutations } from "../task-mutations";
-import { PinnedRows } from "./PinnedNavigation";
+import { TaskFilters, TaskGroupingControl, useTaskSearch } from "@/design-system/product/TaskFilters";
+import { useActionState } from "@/action-state";
+import { useTaskGroupOpen } from "@/hooks/useTaskGroupOpen";
+import { useTaskGrouping } from "../model/useTaskGrouping";
+import { useTaskSpaces } from "@/hooks/useTaskSpaces";
+import { orderedPins, taskSections, type TaskSection } from "@/lib/task-order";
+import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
+import { navigate } from "@/router";
+import { sessionSearchScope, useTaskSearchState } from "@/session-search";
+import { newTaskPath, spaceLabel, spacePath } from "@/space-context";
+import { moveTaskPin, useTaskMutations } from "@/task-mutations";
+import { PinnedRows } from "@/components/PinnedNavigation";
 import type { useSessionSwitching } from "./SessionNavigation";
-import { TaskTitleGroup } from "./TaskTitle";
+import { TaskTitleGroup } from "@/components/TaskTitle";
 import { Button, IconButton } from "@/shared/ui/button";
 import { SearchField } from "@/shared/ui/search-field";
-import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 
 const pageSize = 40;
 function BrowserGroup({ section, name, connected, activeId, searching, children }: {
@@ -63,16 +63,14 @@ function BrowserGroup({ section, name, connected, activeId, searching, children 
   </Disclosure>;
 }
 
-type Props = Pick<Sessions, "activeId" | "actions" | "loading" | "error" | "retry"> & {
+type Props = Pick<Sessions, "pinned" | "attention" | "activeId" | "actions" | "loading" | "error" | "retry"> & {
   tasks: TaskState[]; switching: ReturnType<typeof useSessionSwitching>; sessionSearch?: boolean;
 };
 
-export function TaskBrowser({ switching, tasks, activeId, actions, loading, error, retry, sessionSearch }: Props) {
+export function TaskBrowser({ switching, tasks, pinned, attention, activeId, actions, loading, error, retry, sessionSearch }: Props) {
   const { repos, refresh, refreshing, reposError, spaceOrder } = useTaskSpaces(tasks, loading);
   const [grouping, setGrouping] = useTaskGrouping("desktop");
-  const scope = sessionSearch ? sessionSearchScope : "all";
-  const [query, setQuery] = useActionState(`inbox:${scope}:query`, "");
-  const [status, setStatus] = useActionState<TaskFilter>(`inbox:${scope}:status`, "all");
+  const { query, setQuery, status, setStatus } = useTaskSearchState(sessionSearch ? sessionSearchScope : "all");
   const [expanded, setExpanded] = useActionState("navigation:search-all", false);
   const searchAll = !!query.trim() && (expanded || !!sessionSearch);
   const includeArchived = status === "archived" || searchAll;
@@ -84,7 +82,7 @@ export function TaskBrowser({ switching, tasks, activeId, actions, loading, erro
     ? repos.get(rows[0].repoId) : undefined;
   const details = sessionQualifiers(rows, repos, !commonSpace);
   const mutations = useTaskMutations();
-  const allPins = tasks.filter(task => task.pinnedAt !== undefined && task.status !== "archived").sort(compareTasks);
+  const allPins = useMemo(() => orderedPins(pinned, attention), [pinned, attention]);
   const changeQuery = (value: string) => {
     setQuery(value);
     if (!value.trim()) setExpanded(false);
@@ -95,11 +93,7 @@ export function TaskBrowser({ switching, tasks, activeId, actions, loading, erro
         clearLabel="Clear session search" className="min-w-0 flex-1" value={query} onChange={changeQuery} />
       <TaskFilters {...panel} unarchived={!searchAll} />
     </div>
-    <ToggleGroup type="single" aria-label="Group tasks by" value={grouping}
-      onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
-      <ToggleGroupItem value="status">Status</ToggleGroupItem>
-      <ToggleGroupItem value="space">Space</ToggleGroupItem>
-    </ToggleGroup>
+    <TaskGroupingControl value={grouping} onChange={setGrouping} />
   </div>;
   return <DetailList ref={switching.list} grouped stickyGroups openOnRight wrapDown header={header}
     scrollKey={loading ? undefined : JSON.stringify(["tasks", grouping, status, includeArchived, needle])}

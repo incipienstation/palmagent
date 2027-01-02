@@ -7,8 +7,8 @@ import { Alert } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Separator } from "@/shared/ui/separator";
 import { SlidingToggleGroup } from "@/shared/ui/toggle-group";
-import { SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsHelp, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "./SettingsLayout";
-import { useUpdateSettings } from "../hooks/useUpdateSettings";
+import { SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsHelp, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/SettingsLayout";
+import { useUpdateSettings } from "../model/useUpdateSettings";
 
 const unavailable: Record<Exclude<UpdateSettingsState["availability"], "available">, string> = {
   "not-installed": "Update settings become available after Palmagent installation is complete.",

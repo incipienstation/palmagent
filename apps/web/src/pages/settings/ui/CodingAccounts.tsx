@@ -1,16 +1,13 @@
-import { ViewState } from "@/shared/ui/patterns/ViewState";
-import { useReadError } from "@/hooks/useReadError";
-import { ActionFeedback } from "@/shared/ui/patterns/Feedback";
+import { AccountState } from "@/components/AccountState";
 import { useId, useRef, useState } from "react";
 import { Plus, UserRound } from "lucide-react";
 import { AGENT_KINDS, AGENT_NAMES, type AgentKind, type TaskAccount, type TaskAccountChange } from "@palmagent/shared";
-import { useChangeAccount, useTaskAccounts } from "../hooks/useTaskAccounts";
+import { useChangeAccount, useTaskAccounts } from "@/hooks/useTaskAccounts";
 import { EditSheet } from "@/shared/ui/patterns/DiscardChanges";
 import type { FocusReturn } from "@/shared/ui/focus-return";
 import { Input } from "@/shared/ui/input";
 import { EditField } from "@/shared/ui/patterns/EditForm";
-import { SelectItem } from "@/shared/ui/select";
-import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel, SettingsSelectRow, SettingsSwitchRow } from "./SettingsLayout";
+import { SettingsAction, SettingsCard, SettingsDetail, SettingsField, SettingsGroup, SettingsPanel, SettingsSwitchRow } from "@/components/SettingsLayout";
 
 function AccountForm({ agent, account, close, returnFocus }: {
   agent: AgentKind; account?: TaskAccount; close(): void; returnFocus: FocusReturn;
@@ -64,12 +61,6 @@ function AccountRow({ agent, account, writable, editing, onEdit }: {
   </>;
 }
 
-function AccountState({ query }: { query: ReturnType<typeof useTaskAccounts> }) {
-  const error = useReadError(query);
-  return <ViewState compact label="Loading accounts" pending={query.isFetching} hasRows={!!query.data} loaded={!!query.data}
-    error={error} retry={{ busy: query.isFetching, onRetry: () => void query.refetch() }} />;
-}
-
 export function CodingAccounts() {
   const query = useTaskAccounts();
   const [editing, setEditing] = useState<string>();
@@ -85,20 +76,4 @@ export function CodingAccounts() {
         <AccountRow agent={agent} writable editing={editing === agent} onEdit={open => setEditing(open ? agent : undefined)} />}
     </SettingsCard></SettingsGroup>;
   })}{!writable && <p className="text-sm text-muted-foreground">Enable sign-in to manage coding accounts.</p>}</SettingsPanel>;
-}
-
-export function SpaceAccounts({ repoId }: { repoId: string }) {
-  const query = useTaskAccounts();
-  const save = useChangeAccount();
-  if (!query.data) return <AccountState query={query} />;
-  const { accounts, defaults, writable } = query.data;
-  return <SettingsGroup label="Default accounts"><AccountState query={query} /><SettingsCard divided>{AGENT_KINDS.map(agent => {
-    const selected = defaults[repoId]?.[agent];
-    return <SettingsSelectRow key={agent} label={AGENT_NAMES[agent] + " default account"} labelContent={AGENT_NAMES[agent]}
-      disabled={!writable || save.isPending} value={selected ?? "unset"} onValueChange={id => save.mutate({ action: "default", repoId, agent, id: id === "unset" ? null : id })}>
-      <SelectItem value="unset">Not set</SelectItem>
-      {accounts.filter(a => a.agent === agent && (a.enabled && a.available || a.id === selected)).map(a =>
-        <SelectItem className="wrap-anywhere" key={a.id} value={a.id} disabled={!a.enabled || !a.available}>{a.name}{!a.enabled || !a.available ? " · Unavailable" : ""}</SelectItem>)}
-    </SettingsSelectRow>;
-  })}</SettingsCard><ActionFeedback pending={save.isPending} error={save.error?.message} /></SettingsGroup>;
 }

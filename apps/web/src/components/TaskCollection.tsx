@@ -5,27 +5,24 @@ import { SearchResults } from "@/shared/ui/patterns/SearchResults";
 import { CollectionGroup, CollectionScreen } from "@/design-system/screens/CollectionScreen";
 import { TaskRow } from "@/design-system/product/TaskRow";
 import { Pending } from "@/shared/ui/spinner";
-import { mutateTask, useTaskMutations } from "../task-mutations";
-import { useTaskRowMotion } from "../hooks/useTaskRowMotion";
+import { mutateTask, useTaskMutations } from "@/task-mutations";
+import { useTaskRowMotion } from "@/hooks/useTaskRowMotion";
 import type { Repo, TaskState } from "@palmagent/shared";
 import { Archive, Inbox as InboxIcon, FolderOpen, GitPullRequest, Plus } from "lucide-react";
-import { createContext, memo, useContext, useRef, useState, type Ref } from "react";
+import { createContext, memo, useContext, useRef, useState, type ReactNode } from "react";
 
 import { Button, IconButton } from "@/shared/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
-import { useTaskGrouping, useTaskGroupOpen } from "../hooks/useTaskGrouping";
+import { useTaskGroupOpen } from "@/hooks/useTaskGroupOpen";
 import { canArchiveTask, taskSections, type TaskSection } from "@/lib/task-order";
 import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
-import type { Inbox } from "../hooks/useInbox";
-import { useTaskSpaces } from "../hooks/useTaskSpaces";
+import { refreshCollection, type Inbox } from "@/hooks/useInbox";
+import { useTaskSpaces } from "@/hooks/useTaskSpaces";
 
-import { goBackTo, navigate } from "../router";
-import { useAppNavigation } from "./AppNavigation";
-import { AppBar } from "./AppShell";
-import { SpaceDetails } from "./SpaceTools";
-import { TaskFilters, useTaskSearch, type TaskFilter } from "@/design-system/product/TaskFilters";
-import { useActionState } from "../action-state";
-import { sessionSearchScope } from "../session-search";
+import { navigate } from "@/router";
+import { useAppNavigation } from "@/navigation-context";
+import { TaskFilters, useTaskSearch } from "@/design-system/product/TaskFilters";
+import { useActionState } from "@/action-state";
+import { useTaskSearchState } from "@/session-search";
 import { Alert } from "@/shared/ui/alert";
 import { EmptyState } from "./EmptyState";
 import { PrChip, PrSheet } from "./PrChip";
@@ -33,12 +30,12 @@ import { SessionActionsMenu } from "./SessionActionsMenu";
 import { ArchiveTaskDialog } from "./ArchiveTaskDialog";
 import { SwipeToArchive } from "./SwipeToArchive";
 import { DropdownMenuItem } from "@/shared/ui/dropdown-menu";
-import { newTaskPath, spaceLabel, spacePath, spaceQualifier } from "../space-context";
+import { newTaskPath, spaceLabel, spacePath, spaceQualifier } from "@/space-context";
 
 // Resolve Space group headings from the shared repository snapshot.
 const ReposContext = createContext<Map<string, Repo>>(new Map());
 
-const InboxRow = memo(function InboxRow({ task, showSpace, compact, hideStatus, detail }: {
+const CollectionRow = memo(function CollectionRow({ task, showSpace, compact, hideStatus, detail }: {
   task: TaskState; showSpace: boolean; compact: boolean; hideStatus: boolean; detail?: string[];
 }) {
   const repos = useContext(ReposContext);
@@ -92,20 +89,19 @@ function TaskGroup({ section, details, preferenceKey, compact }: {
       <IconButton aria-label={`New task in ${name}`} title={`New task in ${name}`}
         onClick={() => navigate(newTaskPath(repo.id))}><Plus /></IconButton>
     </>}>
-    {rows.map(task => <InboxRow key={task.taskId} task={task} detail={details.get(task.taskId)} showSpace={showSpace}
+    {rows.map(task => <CollectionRow key={task.taskId} task={task} detail={details.get(task.taskId)} showSpace={showSpace}
       hideStatus={hideStatus} compact={compact} />)}
   </CollectionGroup>;
 }
 
-export async function refreshCollection(inbox: Inbox, refreshSpaces: () => Promise<Repo[]>) {
-  const [tasks, spaces] = await Promise.all([inbox.refresh(), refreshSpaces().then(() => true, () => false)]);
-  return tasks && spaces;
-}
-
-export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId, backRef }: {
-  inbox: Inbox; sessionSearch?: boolean; repoId?: string; backRef?: Ref<HTMLButtonElement>;
+export function TaskCollection({ inbox, repoId, scopeKey = repoId ?? "all", grouping = "status", header }: {
+  inbox: Inbox;
+  repoId?: string;
+  scopeKey?: string;
+  grouping?: "status" | "space";
+  header(filters: ReactNode, notice: ReactNode): ReactNode;
 }) {
-  const { tasks, conn, loading } = inbox;
+  const { tasks, loading } = inbox;
   const mutations = useTaskMutations();
   const archiving = [...mutations.values()].some(change => change.hidden && change.pending);
   const navigation = useAppNavigation();
@@ -113,73 +109,58 @@ export const InboxView = memo(function InboxView({ inbox, sessionSearch, repoId,
   const openSpaces = () => navigate(navigation?.spacesPath ?? "/spaces");
   const { repos, refresh, refreshing, reposLoading, reposError, reposLoaded, spaceOrder } = useTaskSpaces(tasks, loading, repoId);
   const space = repoId ? repos.get(repoId) : undefined;
-  const scopeKey = sessionSearch ? sessionSearchScope : repoId ?? "all";
-  const [grouping, setGrouping] = useTaskGrouping("mobile");
-  const mobileHome = !repoId && !desktop;
-  const mode = repoId ? "status" : grouping;
-  const [query, setQuery] = useActionState(`inbox:${scopeKey}:query`, "");
+  const { query, setQuery, status, setStatus } = useTaskSearchState(scopeKey);
   const [directory, setDirectory] = useActionState(`inbox:${scopeKey}:directory`, "all");
-  const [statusFilter, setStatusFilter] = useActionState<TaskFilter>(`inbox:${scopeKey}:status`, "all");
   const searchInput = useRef<HTMLInputElement>(null);
   const field = { inputRef: searchInput, value: query, onChange: setQuery };
   const scoped = repoId ? tasks.filter(task => task.repoId === repoId) : tasks;
   const { result, panel } = useTaskSearch(scoped, repos, query, {
-    status: statusFilter, onStatusChange: setStatusFilter,
+    status, onStatusChange: setStatus,
     worktree: space && { repo: space, directory, onDirectoryChange: setDirectory },
   });
   const { rows: filtered, needle: search } = result;
   // A confirmation loses the group heading. Resolve names across the entire result.
   const details = sessionQualifiers(filtered, repos, !repoId);
-  const sections = taskSections(filtered, repos, mode, spaceOrder, { filtered: statusFilter !== "all", scoped: !!repoId });
+  const sections = taskSections(filtered, repos, grouping, spaceOrder, { filtered: status !== "all", scoped: !!repoId });
   // Search results start open and never overwrite browsing preferences.
   const groupPreference = (group: string) => search ? undefined : `pref:task-group:${JSON.stringify([repoId, group])}`;
-  const selectedName = space?.name ?? "Space";
   const missingSpace = !!repoId && reposLoaded && !space;
   const newTask = () => navigate(newTaskPath(repoId));
 
   return (
     <ReposContext.Provider value={repos}>
-      <CollectionScreen grouped header={
-        <AppBar backRef={backRef} title={repoId ? selectedName : sessionSearch ? "All tasks" : "Tasks"} back={!!repoId || sessionSearch}
-          subtitle={space && spaceQualifier(space, repos)}
-          onBack={() => goBackTo(repoId ? (desktop ? "/all-spaces" : "/spaces") : "/")}
-          conn={conn} notice={archiving && <p role="status"><Pending>Archiving task…</Pending></p>}>
-          {mobileHome && !sessionSearch && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={grouping}
-            onValueChange={value => { if (value === "status" || value === "space") setGrouping(value); }}>
-            <ToggleGroupItem value="status">Status</ToggleGroupItem>
-            <ToggleGroupItem value="space">Space</ToggleGroupItem>
-          </ToggleGroup>}
-          {!loading && <TaskFilters {...panel} />}
-          {space ? <SpaceDetails key={space.id} repo={space} /> : null}
-        </AppBar>}
+      <CollectionScreen grouped header={header(
+        !loading && <TaskFilters {...panel} />,
+        archiving && <p role="status"><Pending>Archiving task…</Pending></p>,
+      )}
         desktop={!!desktop} {...field} label="Search tasks" clearLabel="Clear task search"
-          placeholder="Search tasks" action={
-            <IconButton variant="default" className="size-12 shrink-0 rounded-full"
-              aria-label="Dispatch new task" title="New task" onClick={newTask}
-              disabled={!!repoId && (!space || reposLoading)}><Plus /></IconButton>
-          }
-        scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${mode}:${directory}:${statusFilter}:${query}` : undefined}
+        placeholder="Search tasks" action={
+          <IconButton variant="default" className="size-12 shrink-0 rounded-full"
+            aria-label="Dispatch new task" title="New task" onClick={newTask}
+            disabled={!!repoId && (!space || reposLoading)}><Plus /></IconButton>
+        }
+        scrollKey={!loading && repos.size ? `inbox:${scopeKey}:${grouping}:${directory}:${status}:${query}` : undefined}
         onRefresh={() => refreshCollection(inbox, refresh)}>
-            <div data-testid="inbox-content" className="pb-4">
-              {reposError && !(repoId && navigation?.desktopSidebar) && <LoadError busy={refreshing} className="mx-4 mt-3 w-auto" onRetry={() => void refresh().catch(() => {})}>{reposError}</LoadError>}
-              {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
-              <SearchResults result={result} search={field}
-                summary={count => `${count} ${count === 1 ? "task" : "tasks"} found`}
-                noMatches="No matching tasks" filterMiss="No tasks match these filters"
-                pending={loading || inbox.refreshing} loaded={!loading} label="Loading tasks" error={inbox.error} className="mx-2 mt-2"
-                retry={{ busy: inbox.refreshing, onRetry: () => void inbox.refresh() }}
-                suppressEmpty={missingSpace || !!reposError}
-                empty={<EmptyState icon={InboxIcon} title="No tasks yet" subtitle="Start a task and track it here." />} />
-              {!!filtered.length && (
-                <TaskTitleGroup tasks={filtered}>
-                  <div key={JSON.stringify([repoId, mode, search])} className="mt-3 flex flex-col gap-1 max-md:first:mt-0 md:gap-3">
-                    {sections.map(section => <TaskGroup key={section.key} section={section} details={details}
-                      preferenceKey={groupPreference(section.key)} compact={!desktop} />)}
-                  </div>
-                </TaskTitleGroup>
-              )}
-            </div>
+        <div data-testid="inbox-content" className="pb-4">
+          {reposError && !(repoId && navigation?.desktopSidebar) && <LoadError busy={refreshing} className="mx-4 mt-3 w-auto" onRetry={() => void refresh().catch(() => {})}>{reposError}</LoadError>}
+          {missingSpace && <Alert className="mx-4 mt-3 w-auto">This Space is no longer connected. Choose another Space to start a task.<Button variant="outline" onClick={openSpaces}>Open Spaces</Button></Alert>}
+          <SearchResults result={result} search={field}
+            summary={count => `${count} ${count === 1 ? "task" : "tasks"} found`}
+            noMatches="No matching tasks" filterMiss="No tasks match these filters"
+            pending={loading || inbox.refreshing} loaded={!loading} label="Loading tasks" error={inbox.error} className="mx-2 mt-2"
+            retry={{ busy: inbox.refreshing, onRetry: () => void inbox.refresh() }}
+            suppressEmpty={missingSpace || !!reposError}
+            empty={<EmptyState icon={InboxIcon} title="No tasks yet" subtitle="Start a task and track it here." />} />
+          {!!filtered.length && (
+            <TaskTitleGroup tasks={filtered}>
+              <div key={JSON.stringify([repoId, grouping, search])} className="mt-3 flex flex-col gap-1 max-md:first:mt-0 md:gap-3">
+                {sections.map(section => <TaskGroup key={section.key} section={section} details={details}
+                  preferenceKey={groupPreference(section.key)} compact={!desktop} />)}
+              </div>
+            </TaskTitleGroup>
+          )}
+        </div>
       </CollectionScreen>
     </ReposContext.Provider>
   );
-});
+}
