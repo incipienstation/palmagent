@@ -35,7 +35,7 @@ import {
 } from "@palmagent/shared";
 import { notifyConversation } from "@/conversation-notifications";
 import { Folder, Gamepad2, SquarePen } from "lucide-react";
-import { useAppNavigation } from "@/components/AppNavigation";
+import { useAppNavigation } from "@/navigation-context";
 import { ConfirmDialog } from "@/shared/ui/patterns/ConfirmDialog";
 import { Dialog, DialogContent } from "@/shared/ui/dialog";
 import { IconButton } from "@/shared/ui/button";

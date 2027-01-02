@@ -31,6 +31,7 @@ export const statusLabels = {
 } satisfies Record<TaskStatus, string> & Record<string, string>;
 
 export type DisplayStatus = keyof typeof statusLabels;
+export type TaskFilter = DisplayStatus | "all";
 export const statusOrder = Object.keys(statusLabels) as DisplayStatus[];
 
 export function isTaskStatus(key: DisplayStatus) {

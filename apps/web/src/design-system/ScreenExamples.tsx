@@ -13,7 +13,6 @@ import { SettingsCard, SettingsSwitchRow } from "@/components/SettingsLayout";
 import { Button, IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { TaskTitleGroup } from "@/components/TaskTitle";
-import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { taskSections, taskSpaceOrder } from "@/lib/task-order";
 import { spaceMatcher, spaceDetail, spaceLabel, spaceQualifier } from "@/space-context";
@@ -21,7 +20,8 @@ import { spaceOption } from "@/components/SpaceSelectOptions";
 import { sessionLabel, sessionQualifiers } from "@/lib/task-title";
 import { TaskRow } from "./product/TaskRow";
 import { searchCollection, SearchResults } from "@/shared/ui/patterns/SearchResults";
-import { TaskFilters, useTaskSearch, type TaskFilter } from "./product/TaskFilters";
+import { TaskFilters, TaskGroupingControl, useTaskSearch } from "./product/TaskFilters";
+import type { TaskFilter } from "@/lib/status";
 import { ContextExample } from "./ProductDetails";
 import { QuestionCard } from "./product/Question";
 import { Textarea } from "@/shared/ui/textarea";
@@ -175,11 +175,7 @@ export function CollectionExample() {
     properties={{ header: "Reserve the measured height of the floating controls.", desktop: "Move the same search input above the list.", scrollKey: "Restore the reading position for each filter.", grouped: "Reserve space for the sticky heading when moving focus." }}>
     <div className="h-full" hidden={!!current}>
       <CollectionScreen grouped={grouped} header={<AppBar title={list}>
-        {grouped && <ToggleGroup type="single" variant="inline" aria-label="Group tasks by" value={group}
-          onValueChange={value => { if (value === "status" || value === "space") groupBy(value); }}>
-          <ToggleGroupItem value="status">Status</ToggleGroupItem>
-          <ToggleGroupItem value="space">Space</ToggleGroupItem>
-        </ToggleGroup>}
+        {grouped && <TaskGroupingControl variant="inline" value={group} onChange={groupBy} />}
         {grouped && <TaskFilters {...panel} />}
       </AppBar>} desktop={desktop} {...field} label={label} clearLabel={grouped ? "Clear task search" : "Clear Space search"} placeholder={label}
         onRefresh={async () => retry()} scrollKey={JSON.stringify(["preview", list, group, query, status])}>

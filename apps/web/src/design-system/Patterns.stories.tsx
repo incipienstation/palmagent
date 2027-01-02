@@ -15,7 +15,7 @@ import { HeaderTitle } from "@/shared/ui/navigation-header";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Activity, Bell, CircleAlert, CornerDownLeft, Gamepad2, MessageSquare, Moon, Pin, ShieldCheck, Sparkles } from "lucide-react";
 import { SettingsIndex } from "./product/SettingsIndex";
-import { VoiceAccountSetting } from "../components/VoiceAccountSetting";
+import { VoiceAccountSetting } from "@/design-system/product/VoiceAccountSetting";
 import { SettingsAction, SettingsSelectRow, SettingsSwitchRow } from "../components/SettingsLayout";
 import { SelectItem } from "@/shared/ui/select";
 import { NavigationEntry as Entry, NavigationList, NavigationSection } from "@/shared/ui/patterns/Navigation";

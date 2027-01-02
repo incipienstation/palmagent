@@ -28,6 +28,11 @@ export interface Inbox {
   refresh: () => Promise<boolean>;
 }
 
+export async function refreshCollection(inbox: Inbox, refreshSpaces: () => Promise<unknown>) {
+  const [tasks, spaces] = await Promise.all([inbox.refresh(), refreshSpaces().then(() => true, () => false)]);
+  return tasks && spaces;
+}
+
 let visiting: Promise<unknown> | undefined;
 function visitForUpdates() {
   if (document.visibilityState === "hidden" || hasServerVersionMismatch()) return;

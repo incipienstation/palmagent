@@ -8,7 +8,8 @@ import { BRANDING, type AuthMe } from "@palmagent/shared";
 
 import { Button } from "@/shared/ui/button";
 import { useAuthOperations } from "../hooks/remote-operations";
-import { AuthScreen, authErrorMessage } from "./AuthScreen";
+import { AuthScreen } from "./AuthScreen";
+import { authErrorMessage } from "./error";
 
 // Passkey sign-in. The browser offers any discoverable passkey for this RP, so a
 // single tap (+ biometric) authenticates — no username, no password.
