@@ -359,10 +359,21 @@ Questions, approval requests, final answers and reply images stay visible.
 
 ## Web page ownership
 
-The web app is adopting Feature-Sliced Design one page at a time. Start with the
-[Conversation entry](src/pages/conversation/index.ts) for new chats, Task detail,
-side chat and Pinky. The [app](src/app/App.tsx) imports that entry. Inside the page
-use direct imports between files.
+The web app adopts Feature-Sliced Design one page at a time. The [app](src/app/App.tsx)
+and [navigation shell](src/app/AppNavigation.tsx) compose pages through their public entries.
+Use direct imports inside a page.
+
+| Entry | Owns |
+| --- | --- |
+| [Conversation](src/pages/conversation/index.ts) | New chats, Task detail, side chat and Pinky |
+| [Inbox](src/pages/inbox/index.ts) | Mobile tasks, the desktop task browser and session switching |
+| [Settings](src/pages/settings/index.ts) | Settings sections, security actions, updates and telemetry disclosure |
+| [Spaces](src/pages/spaces/index.ts) | Space selection, stable list order and Space tools |
+
+Inbox and Spaces share the [task collection](src/components/TaskCollection.tsx).
+Each supplies its own header. The app keeps a single live task stream across route
+changes. Pages access [navigation controls](src/navigation-context.ts) without
+importing the shell or another page.
 
 - Keep requests, drafts, history and session transitions in the [model](src/pages/conversation/model).
   Put rendering, focus and scrolling in the [UI](src/pages/conversation/ui).

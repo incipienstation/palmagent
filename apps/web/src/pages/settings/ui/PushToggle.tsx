@@ -2,8 +2,8 @@ import { Pending } from "@/shared/ui/spinner";
 import { useEffect, useId, useSyncExternalStore } from "react";
 
 import { Bell } from "lucide-react";
-import { SettingsSwitchRow } from "./SettingsLayout";
-import { getPushPreference, refreshPushPreference, setPushPreference, subscribePushPreference } from "../push-preference";
+import { SettingsSwitchRow } from "@/components/SettingsLayout";
+import { getPushPreference, refreshPushPreference, setPushPreference, subscribePushPreference } from "../model/push-preference";
 
 // Device notification preference; unsupported platforms do not show this row.
 export function PushToggle() {

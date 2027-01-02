@@ -10,9 +10,9 @@ import { Button, IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Separator } from "@/shared/ui/separator";
-import { SettingsCard, SettingsField, SettingsHelp, SettingsPanel } from "./SettingsLayout";
-import { useRepoSettings } from "../hooks/useRepoSettings";
-import { useActionState } from "../action-state";
+import { SettingsCard, SettingsField, SettingsHelp, SettingsPanel } from "@/components/SettingsLayout";
+import { useRepoSettings } from "../model/useRepoSettings";
+import { useActionState } from "@/action-state";
 
 export function RepoSettings() {
   const id = useId();

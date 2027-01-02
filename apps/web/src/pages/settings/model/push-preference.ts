@@ -1,6 +1,6 @@
 import { toast } from "@/shared/ui/toaster";
-import { disablePush, enablePush, getPushStatus, type PushStatus } from "./push";
-import { beginBrowserWork } from "./update-state";
+import { disablePush, enablePush, getPushStatus, type PushStatus } from "@/push";
+import { beginBrowserWork } from "@/update-state";
 
 // This device's pending preference survives closing and reopening Settings.
 // Only one subscription operation runs at a time; newer clicks replace its target.

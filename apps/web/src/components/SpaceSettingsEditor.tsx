@@ -1,24 +1,21 @@
-import { Feedback, Status } from "@/shared/ui/patterns/Feedback";
-import { ViewState } from "@/shared/ui/patterns/ViewState";
+import { ActionFeedback, Feedback } from "@/shared/ui/patterns/Feedback";
 import { PageBody } from "@/shared/ui/patterns/Page";
 import { FormField } from "@/shared/ui/field";
-import { SpaceAccounts } from "./CodingAccounts";
-import { Fragment, useId, useRef, useState, type ReactElement } from "react";
-import { Folder, GitBranch } from "lucide-react";
+import { useChangeAccount, useTaskAccounts } from "@/hooks/useTaskAccounts";
+import { AccountState } from "./AccountState";
+import { SelectItem } from "@/shared/ui/select";
+import { useId, useRef, useState, type ReactElement } from "react";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
-import { useActionState } from "../action-state";
-import { spaceQualifier } from "../space-context";
+import { useActionState } from "@/action-state";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
-import type { Repo } from "@palmagent/shared";
-import { useSpaceOperations } from "../hooks/remote-operations";
-import { useRepos } from "../hooks/useRepos";
-import { cacheSession } from "../query-lifecycle";
-import { queryClient } from "../query-client";
-import { clientReadKeys } from "../client-query-keys";
+import { AGENT_KINDS, AGENT_NAMES, type Repo } from "@palmagent/shared";
+import { useSpaceOperations } from "@/hooks/remote-operations";
+import { cacheSession } from "@/query-lifecycle";
+import { queryClient } from "@/query-client";
+import { clientReadKeys } from "@/client-query-keys";
 import { EditForm, FormActions } from "@/shared/ui/patterns/EditForm";
 import { Input } from "@/shared/ui/input";
-import { Separator } from "@/shared/ui/separator";
-import { SettingsAction, SettingsCard, SettingsHelp, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
+import { SettingsCard, SettingsGroup, SettingsSelectRow, SettingsHelp, SettingsPageHeader, SettingsPanel } from "./SettingsLayout";
 
 function BaseBranchForm({ repo }: { repo: Repo }) {
   const id = useId();
@@ -49,6 +46,22 @@ function BaseBranchForm({ repo }: { repo: Repo }) {
   </EditForm>;
 }
 
+function SpaceAccounts({ repoId }: { repoId: string }) {
+  const query = useTaskAccounts();
+  const save = useChangeAccount();
+  if (!query.data) return <AccountState query={query} />;
+  const { accounts, defaults, writable } = query.data;
+  return <SettingsGroup label="Default accounts"><AccountState query={query} /><SettingsCard divided>{AGENT_KINDS.map(agent => {
+    const selected = defaults[repoId]?.[agent];
+    return <SettingsSelectRow key={agent} label={AGENT_NAMES[agent] + " default account"} labelContent={AGENT_NAMES[agent]}
+      disabled={!writable || save.isPending} value={selected ?? "unset"} onValueChange={id => save.mutate({ action: "default", repoId, agent, id: id === "unset" ? null : id })}>
+      <SelectItem value="unset">Not set</SelectItem>
+      {accounts.filter(a => a.agent === agent && (a.enabled && a.available || a.id === selected)).map(a =>
+        <SelectItem className="wrap-anywhere" key={a.id} value={a.id} disabled={!a.enabled || !a.available}>{a.name}{!a.enabled || !a.available ? " · Unavailable" : ""}</SelectItem>)}
+    </SettingsSelectRow>;
+  })}</SettingsCard><ActionFeedback pending={save.isPending} error={save.error?.message} /></SettingsGroup>;
+}
+
 export function SpaceSettingsEditor({ repo, children }: { repo: Repo; children: ReactElement }) {
   const [open, setOpen] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
@@ -70,26 +83,4 @@ export function SpaceSettingsEditor({ repo, children }: { repo: Repo; children: 
       </PageBody>
     </DialogContent>
   </Dialog>;
-}
-
-export function SpaceSettings() {
-  const { repos, loaded, error, refresh, refreshing } = useRepos();
-  const spaces = [...repos.values()];
-  return <SettingsPanel aria-label="Registered Spaces">
-    <ViewState hasRows={!!spaces.length} loaded={loaded} pending={refreshing} label="Loading Spaces"
-      error={error} retry={{ busy: refreshing, onRetry: () => void refresh().catch(() => {}) }}
-      empty={<Status>No Spaces registered.</Status>} />
-    {spaces.length > 0 && <SettingsCard>{spaces.map((repo, index) => {
-      const qualifier = spaceQualifier(repo, repos);
-      return <Fragment key={repo.id}>
-        {index > 0 && <Separator />}
-        <SpaceSettingsEditor repo={repo}>
-          <SettingsAction icon={repo.vcs === "none" ? Folder : GitBranch} detail={repo.defaultBaseRef}>
-            {repo.name}
-            {qualifier && <span className="block text-xs text-muted-foreground">{qualifier}</span>}
-          </SettingsAction>
-        </SpaceSettingsEditor>
-      </Fragment>;
-    })}</SettingsCard>}
-  </SettingsPanel>;
 }

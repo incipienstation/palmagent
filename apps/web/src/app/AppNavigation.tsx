@@ -1,33 +1,33 @@
 import { Workspace } from "@/design-system/screens/Workspace";
 import { useDesktop } from "@/shared/ui/interaction/useDesktop";
-import { MobileNavigation } from "./MobileNavigation";
-import { usePinkyPreference } from "../pinky-preference";
-import { onConversationNotification } from "../conversation-notifications";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MobileNavigation } from "@/components/MobileNavigation";
+import { usePinkyPreference } from "@/pinky-preference";
+import { onConversationNotification } from "@/conversation-notifications";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TaskState } from "@palmagent/shared";
 import { BarChart3, Check, Clock3, Folder, Gamepad2, ListTodo, PanelLeftClose, Settings, Sparkles, SquarePen, Terminal } from "lucide-react";
-import type { Inbox } from "../hooks/useInbox";
-import { useStoredPreference } from "../hooks/useStoredPreference";
-import { useActionState } from "../action-state";
-import { useUpdateState } from "../update-state";
-import { navigate, type Route } from "../router";
-import { compareTasks, groupTasks } from "../lib/task-order";
+import type { Inbox } from "@/hooks/useInbox";
+import { useStoredPreference } from "@/hooks/useStoredPreference";
+import { useActionState } from "@/action-state";
+import { useUpdateState } from "@/update-state";
+import { navigate, type Route } from "@/router";
+import { compareTasks, groupTasks } from "@/lib/task-order";
 import { NavigationTarget } from "@/shared/ui/patterns/NavigationPanel";
-import { DesktopNavigation, type Destination } from "./DesktopNavigation";
-import { NavigationActions } from "./SessionActionsMenu";
-import { openSessionSearch } from "../session-search";
-import { TaskBrowser } from "./TaskBrowser";
-import { DrawerSessions, useSessionSwitching } from "./SessionNavigation";
-import { useRepos } from "../hooks/useRepos";
-import { newTaskPath, selectedSpaceKey, spacePath } from "../space-context";
+import { DesktopNavigation, type Destination } from "@/components/DesktopNavigation";
+import { NavigationActions } from "@/components/SessionActionsMenu";
+import { openSessionSearch } from "@/session-search";
+import { NavigationContext } from "@/navigation-context";
+import { DrawerSessions, TaskBrowser, useSessionSwitching } from "@/pages/inbox";
+import { useRepos } from "@/hooks/useRepos";
+import { newTaskPath, selectedSpaceKey, spacePath } from "@/space-context";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { Button, IconButton } from "@/shared/ui/button";
 import { HeaderActions } from "@/shared/ui/navigation-header";
 import { NavigationDrawer, NavigationDrawerDescription, NavigationDrawerTitle } from "./NavigationDrawer";
-import { SettingsPage } from "./SettingsPage";
-import { useArcadeMode } from "../ArcadeModeProvider";
-import { SurvivorSheet } from "../games/SurvivorSheet";
-import { onGameDelivery, warmSurvivor, type GameDelivery } from "../games/play-events";
+import { SettingsPage } from "@/pages/settings";
+import { useArcadeMode } from "@/ArcadeModeProvider";
+import { SurvivorSheet } from "@/games/SurvivorSheet";
+import { onGameDelivery, warmSurvivor, type GameDelivery } from "@/games/play-events";
 
 const sidebarPreference = "pref:desktop-navigation";
 function readSidebarPreference(): "open" | "closed" {
@@ -39,16 +39,6 @@ function visibleNavigationTrigger() {
   return [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="Open navigation"]')]
     .find(button => button.getClientRects().length > 0) ?? null;
 }
-
-const NavigationContext = createContext<{
-  openGame?: (trigger: HTMLButtonElement) => void;
-  desktop: boolean;
-  desktopSidebar: boolean;
-  focusSessions?: () => boolean;
-  spacesPath: string;
-} | null>(null);
-
-export const useAppNavigation = () => useContext(NavigationContext);
 
 // Keep navigation outside route views so closing a drawer never loses its
 // animation, focus restoration, or the app's single shared inbox stream.

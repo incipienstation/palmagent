@@ -29,7 +29,7 @@ import { routineRunsQueryOptions } from "../client-queries";
 import { modelSelection, useAgentCatalog } from "../model-catalog";
 import { useDraft, clearDraft, usePersistedMapEntry } from "../hooks/useDraft";
 import { navigate } from "../router";
-import { useAppNavigation } from "./AppNavigation";
+import { useAppNavigation } from "@/navigation-context";
 import { AppBar } from "./AppShell";
 import { SpaceSelectOptions } from "./SpaceSelectOptions";
 import { EmptyState } from "./EmptyState";

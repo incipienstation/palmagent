@@ -10,7 +10,7 @@ import { useNewChat } from "../useNewChat";
 import { usePinkyMessageSearch, usePinkyHome, useCurrentPinkyHome } from "@/hooks/remote-operations";
 import { goBackTo, navigate } from "@/router";
 import { ReconnectStatus } from "@/components/AppShell";
-import { useAppNavigation } from "@/components/AppNavigation";
+import { useAppNavigation } from "@/navigation-context";
 import type { ConnState } from "@/hooks/useInbox";
 import type { AgentSettingsProps } from "@/components/AgentSettings";
 import { usePinkyLanguage } from "@/pinky-language";

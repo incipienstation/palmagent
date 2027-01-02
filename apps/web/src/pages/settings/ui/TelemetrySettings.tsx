@@ -1,10 +1,10 @@
 import { ActionFeedback } from "@/shared/ui/patterns/Feedback";
 import { Spinner } from "@/shared/ui/spinner";
 import { useId, useState } from "react";
-import { useTelemetrySettings } from "../hooks/useTelemetrySettings";
+import { useTelemetrySettings } from "../model/useTelemetrySettings";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
-import { SettingsCard, SettingsField, SettingsSwitchRow, SettingsHelp } from "./SettingsLayout";
+import { SettingsCard, SettingsField, SettingsSwitchRow, SettingsHelp } from "@/components/SettingsLayout";
 
 function SharingDetails() {
   return <SettingsHelp title="What is shared?">

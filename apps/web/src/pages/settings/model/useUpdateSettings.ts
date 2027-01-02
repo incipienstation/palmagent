@@ -1,9 +1,9 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { onUpdatesChanged } from "../update-events";
+import { onUpdatesChanged } from "@/update-events";
 import type { UpdateAction, UpdateSettingsChange, UpdateSettingsStatus } from "@palmagent/shared";
-import { api } from "../api";
-import { createOptimisticPreference } from "../optimistic-preference";
-import { onCacheSessionReset } from "../query-lifecycle";
+import { api } from "@/api";
+import { createOptimisticPreference } from "@/optimistic-preference";
+import { onCacheSessionReset } from "@/query-lifecycle";
 import { toast } from "@/shared/ui/toaster";
 
 type Action = UpdateAction["action"] | "load" | null;

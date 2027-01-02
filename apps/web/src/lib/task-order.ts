@@ -38,6 +38,11 @@ export function groupTasks(tasks: TaskState[], prioritizeResponses: boolean) {
   return { attention, pinned, recent };
 }
 
+// Reordering must include pins temporarily displayed in Needs you.
+export function orderedPins(pinned: TaskState[], attention: TaskState[]) {
+  return pinned.concat(attention.filter(task => task.pinnedAt !== undefined)).sort(compareTasks);
+}
+
 function byStatus(a: TaskState, b: TaskState) {
   return statusOrder.indexOf(displayStatus(a)) - statusOrder.indexOf(displayStatus(b)) || compareTasks(a, b);
 }
