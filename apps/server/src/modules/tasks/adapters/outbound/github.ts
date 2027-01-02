@@ -1,13 +1,10 @@
+import { applicationRequest } from "../../../../platform/ipc/application-runtime.js";
 import { execFile } from "node:child_process";
 import { BRANDING } from "@palmagent/shared";
 import type { PrChecks, PrLifecycle, PrRef } from "@palmagent/shared";
 import type { PrStatusSink } from "../../application/ports/outbound/task-runtime.js";
 
-// GitHub PR status, fetched out of band and merged back onto tasks. This is the
-// ONLY outbound network the web server makes; it is entirely fail-soft — with no
-// token or an unreachable API the PRs simply stay plain links at their pre-fetch
-// defaults (open/unknown). Nothing here can throw into the task loop.
-//
+// Local development without a native owner keeps the original GitHub client.
 const REFRESH_MS = 60_000; // how often non-terminal PRs are re-polled
 const REQUEST_TIMEOUT_MS = 8_000;
 const FAILED_CONCLUSIONS = new Set(["failure", "timed_out", "cancelled", "action_required", "stale"]);
@@ -25,23 +22,50 @@ export class GithubService {
 
   // `explicitToken` is GITHUB_TOKEN (config). When absent we fall back to the
   // host's `gh auth token` once, lazily, on first need.
-  constructor(private readonly sink: PrStatusSink, private readonly explicitToken?: string) {}
+  private native?: AbortController;
+  constructor(private readonly sink: PrStatusSink, private readonly explicitToken?: string, private readonly api?: { taskApiDir: string }) {}
+
+  private async consume(api: { taskApiDir: string }, signal: AbortSignal) {
+    // Go selects and schedules active URLs. Only the coordinator has access
+    // to the user's gh credential helper. Resolve it on first demand.
+    while (!signal.aborted) {
+      try {
+        const { status, value } = await applicationRequest(api, "/v1/pulls", "POST", { token: this.token }, { signal, timeoutMs: 0 });
+        if (status !== 200) throw new Error("Pull request watcher unavailable");
+        const { needsToken, patches } = value as { needsToken?: boolean; patches?: Record<string, Record<string, Partial<PrRef>>> };
+        if (needsToken && !await this.resolveToken()) return;
+        if (!signal.aborted) for (const [taskId, changes] of Object.entries(patches ?? {}))
+          this.sink.applyPrStatuses(taskId, new Map(Object.entries(changes)));
+      } catch {
+        if (!signal.aborted) {
+          console.warn("[github] status watcher disconnected");
+          await new Promise<void>(resolve => setTimeout(resolve, 5_000).unref());
+        }
+      }
+    }
+  }
 
   start(): void {
     this.stopped = false;
+    if (this.api) {
+      this.native = new AbortController();
+      void this.consume(this.api, this.native.signal);
+      return;
+    }
     this.timer = setInterval(() => void this.refreshAll(), REFRESH_MS);
     this.timer.unref(); // never hold the process open for a poll
   }
 
   stop(): void {
     this.stopped = true;
+    this.native?.abort();
     if (this.timer) clearInterval(this.timer);
   }
 
   // A task just gained new PRs — fetch their status promptly (don't wait for the
   // next tick). Fire-and-forget; failures are swallowed inside refreshTask.
   onNewPrs(taskId: string): void {
-    void this.refreshTask(taskId);
+    if (!this.api) void this.refreshTask(taskId);
   }
 
   private async refreshAll(): Promise<void> {

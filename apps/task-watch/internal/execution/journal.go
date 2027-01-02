@@ -190,8 +190,17 @@ func Run(directory, host string) error {
 	return wire.Serve(os.Stdin, os.Stdout, j.Reply)
 }
 
-func (j *Journal) Reply(line []byte) (r wire.Reply) {
+func (j *Journal) Reply(line []byte) wire.Reply {
 	var req request
+	if err := json.Unmarshal(line, &req); err != nil {
+		return wire.Reply{Error: err.Error()}
+	}
+	return j.execute(req)
+}
+
+// The retained host uses the same validation and transaction code without
+// serializing each provider event into a second wire frame.
+func (j *Journal) execute(req request) (r wire.Reply) {
 	defer func() {
 		if p := recover(); p != nil {
 			f, ok := p.(failed)
@@ -213,7 +222,6 @@ func (j *Journal) Reply(line []byte) (r wire.Reply) {
 			}
 		}
 	}()
-	check(json.Unmarshal(line, &req))
 	return wire.Reply{OK: true, Value: j.run(req)}
 }
 

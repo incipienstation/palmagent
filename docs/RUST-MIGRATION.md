@@ -11,15 +11,15 @@ tradeoffs](performance/backend-stream.md).
 
 | Behavior on daemon installations | Authority | Remaining adapters |
 | --- | --- | --- |
-| Public HTTP listener, handoff, canonical Task snapshots, metadata and history delivery, direct reads and session activity | Go Task gateway and writer | One private coordinator feed for non-journal changes, compatibility routes, WebAuthn and OAuth ceremonies |
-| Base schema, creation with dispatch, queue, run and command admission, approval and answer receipts, recovery, projections and event cursors | Go Task owner under the API lease | TypeScript provider handles, shared sessions, file operations and historical projection repair |
-| Retained reservations, capacity, launch descriptors, ordered journal, command claims, receipts and process-exit observation | Go journal in the Task owner and the independent execution host’s Go peer | TypeScript provider SDKs, protocol decoding, file materialization and calls to the daemon launcher |
-| Pinky threads, account transitions, reminder deadlines and receipts, Brain decisions, worker jobs and memory | Separate Go thread owner and compatible execution journal peers | TypeScript context assembly, provider calls, tool execution, message text, memory review and notification requests |
+| Public HTTP listener, handoff, canonical Task snapshots, metadata and history delivery, direct reads, login proofs, terminal WebSockets and session activity | Go Task gateway and writer | One private coordinator feed for non-journal changes, compatibility routes and browser login endpoints |
+| Base schema, metadata edits, pull request refresh, creation with dispatch, queue, run and command admission, approval and answer receipts, recovery, projections and event cursors | Go Task owner under the API lease | TypeScript provider handles, shared sessions, credential discovery and historical projection repair |
+| Retained reservations, capacity, launch descriptors, ordered journal, command claims, receipts and process-exit observation | Go journal in the Task owner and the independent Go execution host | TypeScript provider SDKs, protocol decoding, file materialization and calls to the daemon launcher |
+| Pinky threads, account transitions, reminder deadlines and receipts, Brain decisions, worker jobs, report deadlines and memory | Separate Go thread owner and compatible execution journal peers | TypeScript context assembly, provider calls, tool execution, message text, memory review and notification requests |
 | Routine definitions, calendar, capacity, admission, cadence, pending Task requests, delivery receipts and history | Go scheduler sharing the application lease | Rust application HTTP and host operations, TypeScript invocation of Task creation |
 | Retained script execution, stop and result files | Rust routine host | Older retained releases may use their original Node host |
-| Space catalog writes and discovery matches, attachment index, push subscriptions and delivery, device lists and revocation, sessions, credentials and GitHub bindings | Go Task owner | TypeScript filesystem discovery, preferences, external integrations and login ceremonies |
-| Release preparation, activation, supervision and watchdogs | Rust daemon, application and update worker | CLI installation lock, provisioning, shared wire contracts and host operations |
-| Linux terminal PTY, screen, client sequencing and writer control | Rust terminal host selected by the retained release | TypeScript registry service, WebSocket authorization and legacy Node host |
+| Space catalog writes and discovery matches, attachment storage, expiry and downloads, push subscriptions and delivery, device lists and revocation, sessions, credentials and GitHub bindings | Go Task owner | TypeScript filesystem discovery, preferences, external integrations and login orchestration |
+| Release preparation, activation, supervision and watchdogs | Go installation policy, Rust signed package preparation, daemon and application | CLI installation lock, provisioning, shared wire contracts, host operations and retained update drivers |
+| Linux terminal PTY, screen, client sequencing and writer control | Rust terminal host selected by the retained release | Go WebSocket authorization, TypeScript registry service and legacy Node host |
 | PWA, shared models, provider-specific tools and remaining installation and Space operations | TypeScript | Native process supervision and the selected persistence ports |
 
 The API starts the release-matched binary from the integrity manifest.
@@ -44,7 +44,9 @@ or accepts a private reader command. Project lists exclude Pinky rooms.
 Read the queue and metadata together. Expose only pending public entries
 and omit delivery fingerprints, edit tokens and device details.
 
-Mediated reads use the private Go socket. TypeScript opens private files,
+Canonical project attachment requests check the session and Task in one snapshot. The
+Go gateway verifies the file before streaming the requested byte range.
+Mediated reads use the private Go socket. TypeScript handles compatible file paths,
 repairs historical dirty projections and validates shared response shapes.
 The Go owner initializes the shared schema, additive columns, grant
 invalidation, queue index, triggers and data marker in one transaction.
@@ -178,8 +180,10 @@ execution identities against a compatible SQLite schema. Agent routines deliver 
 ## Execution journal
 
 The coordinator opens the private v1 execution database through its existing
-Task owner. Each independently retained host verifies the API artifact in its
-own release and starts a journal peer. A web restart cannot close provider
+Task owner. For `executionHost: 1` the daemon verifies the retained API artifact and runs
+the [Go execution host](decisions/0035-execution-host.md) with an in-process journal.
+A private Node adapter receives claimed command IDs and emits provider events.
+Older hosts can start a separate journal peer. A web restart cannot close provider
 stdin. The Go coordinator initializes v1 and publishes durable launch descriptors.
 The adapter stages file-backed inputs and writes
 a private control file if the journal is busy. Replay restores the newest
@@ -292,7 +296,11 @@ dependencies or documenting a narrowly reviewed boundary.
 
 ## Installed Node runtime
 
-The installed coordinator, retained provider hosts and CLI still need Node.
+The installed coordinator, provider SDK adapters, npm launcher and delegated CLI commands
+still need Node. A standalone `cli: 1` release uses Go for version, help, compatibility and
+supported local controls. Keep Node for installation effects and retained entrypoints.
+Before removing it, verify a clean install, login, Task and provider execution, upgrades,
+interrupted recovery and rollback with Node unavailable, including retained hosts.
 The [terminal host](decisions/0032-retain-native-terminals.md) runs in Rust
 on capable daemon releases. Older releases and systemd launchers still
 need the original Node host, PTY binding and screen serializer. Keep the runtime in the integrity manifest and retain the
@@ -315,9 +323,10 @@ any of these savings.
 
 ## Standalone updates
 
-An installed package advertising `standaloneUpdate: 1` uses its release-matched runtime
-to select the signed release, prepare its files and drive the update through activation
-and recovery. The CLI holds the installation lock and serves host operations to the
+On packages with `installationPolicy: 1`, the [Go driver](decisions/0036-installation-policy.md)
+sequences fresh installation and drives standalone activation and recovery. Rust selects
+and verifies the signed release and prepares its files. Earlier `standaloneUpdate: 1`
+packages retain their Rust driver. The CLI holds the installation lock and serves host operations to the
 worker, including plugin management, provisioning, gateway lifetime and receipt writes.
 The daemon retains the update host independently of the web process. Interrupted handoffs
 keep the pinned release pair and request identity in the existing activation receipt.

@@ -8,6 +8,12 @@ export class NativeAttachmentIndex implements AttachmentIndex {
     readonly transaction: AttachmentIndex["transaction"]) {}
 
   private files(command: object) { return this.command({ kind: "files", command }); }
+  publish(...[taskId, name, mediaType, size, policy]: Parameters<NonNullable<AttachmentIndex["publish"]>>) {
+    return this.files({ kind: "publish", taskId, name, mediaType, size, policy }) as AttachmentRecord & { created: boolean };
+  }
+  pruneFiles(...[policy, now]: Parameters<NonNullable<AttachmentIndex["pruneFiles"]>>) {
+    this.files({ kind: "prune", policy, now });
+  }
   attachment(taskId: string, id: string) {
     return this.files({ kind: "get", taskId, id }) as AttachmentRecord | null ?? undefined;
   }

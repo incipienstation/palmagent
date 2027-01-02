@@ -1,10 +1,14 @@
 import type { Journal } from "../../application/ports/outbound/runtime.js";
 import type { Turn } from "../../domain/decision.js";
-import type { PinkyJobs } from "./sqlite-jobs.js";
+import type { PinkyJobs, Job, Delivery } from "./sqlite-jobs.js";
 import type { SqliteJournal } from "./sqlite-journal.js";
 import type { SqliteMemory } from "./sqlite-memory.js";
 
-export type Jobs = Omit<PinkyJobs, "watch">;
+export type Jobs = Omit<PinkyJobs, "watch"> & {
+  reconcile?(facts: { command: string; attempt: number; receipt?: string; roomActive: boolean; active: boolean;
+    durable: boolean; settled: boolean; now: number }): "wait" | "send" | "confirm" | "conflict";
+  drain?(now: number, cleanup: boolean): { pending: Job[]; deliveries: Delivery[]; expired: ReturnType<PinkyJobs["expired"]> };
+};
 type BrainJournal = Journal & Pick<SqliteJournal, "currentTool" | "close">;
 type Memory = Pick<SqliteMemory, keyof SqliteMemory>;
 
@@ -17,6 +21,8 @@ export function nativePinky(send: (request: object) => unknown) {
   function job<T>(op: string, params?: object): T { return request("jobs", op, params); }
   const jobs: Jobs = {
     close() {},
+    reconcile: facts => job("reconcile", facts),
+    drain: (now, cleanup) => job("drain", { now, cleanup }),
     enqueue: (room, id, input) => job("enqueue", { room, id, input }),
     hasWork: room => job("hasWork", { room }),
     review: room => job("review", { room }),

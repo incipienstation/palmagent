@@ -131,10 +131,11 @@ rather than resetting a task or resending a message. Recovery timestamps and que
 the clock supplied by composition.
 
 The daemon's historical `web` host now retains the API and Task owner. `server.js` holds a
-process-lifetime lock before opening the database, owns local control, and launches `view.js` for PWA files only.
+process-lifetime lock before opening the database, owns local control, and launches a dedicated PWA file server.
 The Go owner binds the public HTTP listener and update handoff socket.
 [Selected reads](decisions/0027-go-snapshot-reads.md) authorize and read the same
-snapshot. Other feature requests and WebSocket upgrades go over `routes.sock`.
+snapshot. The [Go gateway](decisions/0034-go-application-services.md) authorizes terminal
+upgrades and relays frames to the retained host. Other feature requests go over `routes.sock`.
 The private `api.sock` listener remains separate. A [single private connection](decisions/0031-share-task-metadata.md)
 carries Task metadata changes and account observer demand. Go registers
 each browser before reading the canonical inbox or selected Task snapshot. It subscribes to committed history and rereads the head before
@@ -163,14 +164,16 @@ for the original measurements.
 The installed Go binary lives under `apps/task-watch/cmd/palmagent-api`.
 Its private packages separate the Task writer and gateway (`owner`), execution
 journal and process monitor (`execution`), Brain and job stores (`pinky`) and
-routine policy and persistence (`schedule`). Shared change notifications and
+routine policy and persistence (`schedule`). Login (`login`), static files (`view`),
+packaged commands (`cli`) and installation policy (`installation`) use separate packages.
+Shared change notifications and
 command framing live in `change` and `wire`. The separate diagnostic command
 at the module root uses the gRPC event contract.
 
 The API coordinator passes its lock to the project owner. A second owner uses
 a separate lock for Pinky threads. The project owner connects to the execution
-journal before recovery. Each retained provider host uses its own release's
-journal peer. Never couple provider lifetime to a web connection.
+journal before recovery. The retained Go execution host opens its own journal in process.
+Older hosts can still use a separate journal peer. Never couple provider lifetime to a web connection.
 
 `apps/palmagent-runtime` supervises the [retained Go scheduler](decisions/0028-go-routine-policy.md)
 through `platform/scheduler.rs`. The child verifies the shared application lease

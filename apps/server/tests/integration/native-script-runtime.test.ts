@@ -1,3 +1,5 @@
+import { ExecutionStore } from "../../src/modules/agents/adapters/outbound/execution-store.js";
+import { prepareLaunch } from "../../src/modules/agents/adapters/outbound/execution-launch.js";
 import { TerminalStore } from "../../src/modules/terminals/adapters/outbound/sqlite-terminal-store.js";
 import { terminalFiles } from "../../src/modules/terminals/adapters/outbound/terminal-files.js";
 import { unixTransport } from "../../src/modules/terminals/adapters/outbound/linux.js";
@@ -7,7 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,7 +39,7 @@ test("native scripts schedule and persist without web, recover without replay, a
   copyFileSync(binary, join(root, "daemon/launcher"));
   const node = join(root, "runtimes/node"); copyFileSync(process.execPath, node);
   const version = JSON.parse(execFileSync(join(artifact, "palmagent-runtime"), ["version"], { encoding: "utf8" }));
-  writeFileSync(join(release, "daemon/manifest.json"), JSON.stringify({ ...version, apiArtifacts: installScheduler(root, release), applicationRuntime: 1, hostReadiness: 1, routineHost: 1, terminalHost: 1 }));
+  writeFileSync(join(release, "daemon/manifest.json"), JSON.stringify({ ...version, apiArtifacts: installScheduler(root, release), applicationRuntime: 1, hostReadiness: 1, routineHost: 1, terminalHost: 1, executionHost: 1 }));
   writeFileSync(join(release, "package.json"), '{"type":"module"}');
   buildSync({ stdin: { contents: `
     import { NativeRoutineRuntime } from ${JSON.stringify(join(repository, "apps/server/src/modules/routines/adapters/outbound/native-routine-runtime.ts"))};
@@ -72,6 +74,33 @@ test("native scripts schedule and persist without web, recover without replay, a
     for (const name of readdirSync(join(root, "daemon/logs"))) console.error(name, readFileSync(join(root, "daemon/logs", name), "utf8"));
     throw error;
   }
+  await t.test("the daemon launches the retained Go execution host and accepts its readiness", async t => {
+    const store = new ExecutionStore(join(root, "executions"));
+    t.after(() => store.close());
+    writeFileSync(join(release, "provider.js"), `
+      import { writeSync } from "node:fs";
+      writeSync(3, JSON.stringify({kind:"ready"}) + "\\n");
+      process.stdin.once("data", message => {
+        writeSync(3, JSON.stringify({kind:"receipt", command: JSON.parse(message), result:"delivered"}) + "\\n");
+        writeSync(3, JSON.stringify({kind:"exit", lost:false}) + "\\n");
+        process.exit(0);
+      });
+    `);
+    const record = store.reserve({ taskId: "example", agent: "codex", cwd: join(root, "repo"), prompt: "fixture" }, release, node);
+    store.admit(1);
+    prepareLaunch(store, record);
+    const id = record.id;
+    await daemonRequest(root, { action: "launch", kind: "execution", id });
+    await until(async () => {
+      const host = await daemonRequest(root, { action: "inspect", kind: "execution", id }) as { child?: { pid: number }; lifecycle: { readiness: string } };
+      return host.lifecycle.readiness === "ready" && host.child?.pid === store.get(id).pid;
+    }, "execution readiness");
+    assert.equal(realpathSync(join("/proc", String(store.get(id).pid), "exe")), join(artifact, "palmagent-api"));
+    const receipt = crypto.randomUUID();
+    assert.equal(store.enqueue(id, receipt, { kind: "cancel" }), "accepted");
+    await until(() => store.get(id).state === "finished", "provider completion");
+    assert.equal(store.command(id, receipt)?.result, "delivered");
+  });
   await t.test("retained native shell preserves its writer, dimensions and output across viewer replacement", async t => {
     const directory = join(root, "terminals");
     const registry = new TerminalStore(directory);

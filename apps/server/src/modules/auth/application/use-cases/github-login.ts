@@ -29,14 +29,19 @@ export class GitHubLogin {
     for (const [id, attempt] of this.attempts) if (attempt.expiresAt <= now) this.attempts.delete(id);
     if (this.attempts.size >= 2000) throw new ApplicationError("too_many_requests", "Too many pending sign-ins.");
     const cookie = this.random(32), state = this.random(32), verifier = this.random(32);
-    this.attempts.set(cookie, { state, verifier, bindingKey: binding.bindingKey, setup,
-      epoch: this.repository.authEpoch(), expiresAt: now + ttl, returnHash });
+    const entry = { state, verifier, bindingKey: binding.bindingKey, setup, epoch: this.repository.authEpoch(), expiresAt: now + ttl, returnHash };
+    if (this.repository.ceremony) {
+      if (!this.repository.ceremony({ action: "put", scope: "github", key: cookie, entry }))
+        throw new ApplicationError("too_many_requests", "Too many pending sign-ins.");
+    } else this.attempts.set(cookie, entry);
     return { cookie: { value: cookie, maxAge: ttl / 1000 },
       url: this.oauth.authorize(binding.clientId, this.origin + githubCallbackPath, state, verifier) };
   }
 
   async finish(cookie: string, state: string, code: string, issue: () => IssuedToken) {
-    const attempt = this.attempts.get(cookie);
+    const attempt = this.repository.ceremony
+      ? this.repository.ceremony({ action: "take", scope: "github", key: cookie, state }) as Attempt | undefined
+      : this.attempts.get(cookie);
     if (!attempt || attempt.state !== state) throw new ApplicationError("forbidden", "Restart GitHub sign-in.");
     this.attempts.delete(cookie);
     const slot = attempt.setup ? "pending" : "active";

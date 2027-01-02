@@ -7,7 +7,7 @@ shares that lock and owns the loopback listener, update handoff, durable Task st
 transcript rendering, history notifications, message receipts, queue advancement and recovery.
 The gateway authorizes selected GETs and reads canonical initial Task
 stream frames from committed snapshots.
-It sends remaining feature requests and terminal upgrades to a private Unix socket.
+It authorizes terminal upgrades, connects to the retained host and sends remaining feature requests to a private Unix socket.
 The same owner handles [execution journal](RUST-MIGRATION.md#execution-journal)
 commands. Pinky has a separate thread lock and owner.
 The source compatibility command and legacy configurations can use the
@@ -23,7 +23,7 @@ messages advancing and new authenticated messages admissible through the same st
 - Before database construction or recovery, the API acquires `runtime.lock` beside the database.
   The Linux `flock` lease lasts until resources close, or is released by process exit. It is
   separate from the installation's update lock. A duplicate owner cannot reset running Tasks.
-- `view.js` receives its private socket path and the eligible static directories, a minimal environment,
+- `palmagent-api view` (or `view.js` for the local adapter) receives its private socket path and the eligible static directories, a minimal environment,
   and an IPC parent lease. It imports no Task/runtime/database composition and receives no
   provider credentials or daemon-readiness capability. Its Unix socket lives in a private
   temporary directory. It accepts file GETs only; it has no API or local control surface.
@@ -54,7 +54,7 @@ The daemon recovers an API-owner failure through the existing durable Task/execu
 ## Compatibility and update boundary
 
 The additive release capability is `viewControl: 1` in `runtime-contract.json`; such releases
-must contain `view.js`. Older releases without the capability remain valid. The CLI reports
+retain `view.js` for compatibility. Current native deployments start the Go view worker. Older releases without the capability remain valid. The CLI reports
 unsupported runtimes instead of silently performing a full restart. Operator plugins check
 CLI command availability before using the new control. Product and plugin versions continue
 following the existing coordinated release policy; daemon and message protocols are unchanged.

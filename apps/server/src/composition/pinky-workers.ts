@@ -206,8 +206,12 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
   function drain() {
     if (signal.aborted) return;
     if (service.updating) { wake(2000); return; }
+    const plan = state?.jobs.drain?.(Date.now(), !!backend.eraseWorkerOutput);
+    if (plan) for (const { job, execution } of plan.expired) {
+      if (backend.eraseWorkerOutput?.(execution, job)) jobs.erased(job);
+    }
     let unsettled: Set<string> | undefined;
-    for (const job of jobs.pending()) {
+    for (const job of plan?.pending ?? jobs.pending()) {
       if (job.state === "review" || active.has(job.id)) {
         const progress = outputs.get(job.id)?.progress();
         if (progress && progress !== job.summary) jobs.progress(job.id, progress);
@@ -218,15 +222,17 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
       if (job.state === "report") {
         // A fast worker can finish before the adapter receipt reaches chat.
         // Let flush reconcile the outbox before taking the result snapshot.
-        unsettled ??= new Set(jobs.deliveries().map(row => row.job));
-        if (unsettled.has(job.id)) continue;
+        if (!plan) {
+          unsettled ??= new Set(jobs.deliveries().map(row => row.job));
+          if (unsettled.has(job.id)) continue;
+        }
         const pending = report(job).catch(() => {
           if (!signal.aborted) { console.error("Pinky worker delivery pending"); wake(2000); }
         }).finally(() => reporting.delete(job.id));
         reporting.set(job.id, pending);
       } else launch(job);
     }
-    decisions.flush();
+    decisions.flush(undefined, plan?.deliveries);
   }
 
   resources.onStop(async () => {
@@ -288,8 +294,11 @@ export function createPinkyWorkers(directory: string, service: TaskService, back
     // Subscribe before reading pending work. Only recovery and observed
     // progress need a deadline, idle workers have no scheduled scan.
     if (jobs instanceof PinkyJobs) resources.onStop(jobs.watch(wake));
-    else state!.watch();
-    expire();
+    else {
+      state!.watch();
+      if (backend.observeWorkerReceipts) resources.onStop(backend.observeWorkerReceipts(wake));
+    }
+    if (!state?.jobs.drain) expire();
     resources.onStop(() => { clearTimeout(timer); clearTimeout(expiryTimer); });
     check();
   } };

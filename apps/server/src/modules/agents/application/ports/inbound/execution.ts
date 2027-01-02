@@ -10,6 +10,7 @@ export interface ExecutionRunner {
 export interface RunnerBackend {
   readonly independent?: boolean;
   eraseWorkerOutput?(execution: string, job: string): boolean;
+  observeWorkerReceipts?(callback: () => void): () => void;
   workerReceipt?(execution: string, id: string): import("@palmagent/shared/executions").ExecutionCommandResult | undefined;
   saveControl?(taskId: string, state: ExecutionControlState): void;
   loadControl?(taskId: string): ExecutionControlState | undefined;

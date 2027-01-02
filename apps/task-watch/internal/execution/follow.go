@@ -19,6 +19,7 @@ import (
 // independent and retained v1 hosts, even if a client dies after committing
 // and before it can publish a hint. No idle reads are scheduled.
 type signals struct {
+	stopped chan struct{}
 	file    *os.File
 	out     *os.File
 	pending chan struct{}
@@ -40,26 +41,32 @@ func watch(ctx context.Context, db *sql.DB, path, host string, fd uintptr) (*sig
 	if err != nil {
 		return nil, err
 	}
-	s := &signals{file: file, out: os.NewFile(fd, "journal-changes"), pending: make(chan struct{}, 1), pids: map[int]string{}}
+	s := &signals{file: file, stopped: make(chan struct{}), pending: make(chan struct{}, 1), pids: map[int]string{}}
 	if host == "" {
 		events = s.withProgress(ctx, events)
 	}
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-s.pending:
-				if _, err := s.out.Write([]byte{1}); err != nil {
+	if fd != localNotifications {
+		s.out = os.NewFile(fd, "journal-changes")
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
 					return
+				case <-s.pending:
+					if _, err := s.out.Write([]byte{1}); err != nil {
+						return
+					}
 				}
 			}
-		}
-	}()
+		}()
+	}
 	go func() {
+		defer close(s.stopped)
 		// EOF makes the parent retire this channel. Closing stdin from a
 		// second goroutine cannot reliably interrupt a blocking FIFO read.
-		defer s.out.Close()
+		if s.out != nil {
+			defer s.out.Close()
+		}
 		for change.Committed(ctx, db, events) {
 			if host != "" {
 				var ready bool
@@ -108,7 +115,12 @@ func (s *signals) withProgress(ctx context.Context, events <-chan struct{}) <-ch
 	return pending
 }
 
-func (s *signals) close() { s.file.Close(); s.out.Close() }
+func (s *signals) close() {
+	s.file.Close()
+	if s.out != nil {
+		s.out.Close()
+	}
+}
 func (s *signals) notify() {
 	select {
 	case s.pending <- struct{}{}:

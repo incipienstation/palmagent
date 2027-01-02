@@ -2,7 +2,11 @@ import type { AgentKind, DispatchSessionRequest, InputAttachment } from "@palmag
 import type { Attachment } from "@palmagent/shared";
 import type { AttachmentRecord } from "../../../domain/models.js";
 
+import type { AttachmentPolicy } from "../../../domain/attachment-policy.js";
+
 export interface AttachmentIndex {
+  publish?(taskId: string, name: string, mediaType: string, size: number, policy: AttachmentPolicy): AttachmentRecord & { created: boolean };
+  pruneFiles?(policy: AttachmentPolicy, now: number): void;
   readonly path: string;
   readonly isOpen: boolean;
   transaction<T>(work: () => T): T;

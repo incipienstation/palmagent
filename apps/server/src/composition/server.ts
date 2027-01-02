@@ -70,7 +70,7 @@ try {
   runtime.service.imageMeasurements = runtime.pinky.service.imageMeasurements = telemetry.producer;
   resources.defer(() => telemetry.producer.close());
   if (process.env.PALMAGENT_DAEMON_DATA) resources.defer(collectNativeMetrics(runtime.config.dataDir, telemetry.preferencePath, telemetry.producer));
-  const view = options.view ? new ViewHost({ ...options.view, staticDir: runtime.config.staticDir,
+  const view = options.view ? new ViewHost({ ...options.view, binary: runtime.apiBinary, staticDir: runtime.config.staticDir,
     previousWeb: options.packageDir && retainedWebDirectory(runtime.config.dataDir, options.packageDir) }) : undefined;
   if (view) { resources.defer(() => view.close()); await view.restart(); }
   const viewControl = view ? {
@@ -90,7 +90,7 @@ try {
     telemetry: telemetry.settings, measurements: telemetry.producer, requestLoad, view: viewControl }, view?.proxy());
   const server = createServer(getRequestListener(app.fetch));
   resources.defer(() => closeServer(server));
-  const closeTerminals = installTerminalGateway(server, { service: runtime.terminals, auth: runtime.auth, tickets: runtime.terminalTickets,
+  const closeTerminals = runtime.taskApi ? () => {} : installTerminalGateway(server, { service: runtime.terminals, auth: runtime.auth, tickets: runtime.terminalTickets,
     transport: terminalPlatform(true).transport, origin: runtime.config.authOrigin, cookieName: runtime.config.cookieName });
 
   resources.onStop(closeTerminals);

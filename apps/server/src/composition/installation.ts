@@ -1,3 +1,5 @@
+import { installFlow, policyBinary } from "../modules/installation/adapters/outbound/native-update.js";
+import { callerPkgDir } from "../modules/installation/adapters/outbound/config.js";
 import { updateAccess } from "./update-settings.js";
 import { TerminalStore } from "../modules/terminals/adapters/outbound/sqlite-terminal-store.js";
 import { ExecutionStore } from "../modules/agents/adapters/outbound/execution-store.js";
@@ -34,7 +36,7 @@ export const loadInstalledConfig = (flags: Flags) => installationConfiguration.l
 
 export function createInstaller(retained: RetainedReleaseOperations & Pick<InstallationDiagnostics, "doctor">) {
   const service = createInstallationService({
-    configuration: installationConfiguration, state: { ...installationState, validRequest: updateAccess.valid, clearRequest: updateAccess.clear },
+    installFlow: installFlow(policyBinary(callerPkgDir())), configuration: installationConfiguration, state: { ...installationState, validRequest: updateAccess.valid, clearRequest: updateAccess.clear },
     runtime: createInstallationRuntime(retained), releases: createInstallationReleases(retained),
     feedback: installationFeedback, diagnostics: { doctor: retained.doctor, application: applicationChecks },
   });

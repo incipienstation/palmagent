@@ -25,23 +25,28 @@ import (
 type object = map[string]any
 type pending map[string]int64
 type Owner struct {
-	sender           *notify.Sender
-	writer           sync.Mutex
-	ctx              context.Context
-	db               *sql.DB
-	conn             *sql.Conn
-	input            io.Reader
-	output           io.Writer
-	pending          []pending
-	ready            bool
-	recovery         *plan
-	turns            map[string]*turn
-	generation       int
-	reminders        *Hub
-	remindersChanged bool
-	hub              *Hub
-	assistant        *pinky.Store
-	journal          *execution.Journal
+	challenges, attempts map[string]object
+	file                 string
+	terminals            terminalGate
+	sender               *notify.Sender
+	writer               sync.Mutex
+	ctx                  context.Context
+	db                   *sql.DB
+	conn                 *sql.Conn
+	input                io.Reader
+	output               io.Writer
+	pending              []pending
+	ready                bool
+	recovery             *plan
+	turns                map[string]*turn
+	generation           int
+	reminders            *Hub
+	remindersChanged     bool
+	pullsChanged         bool
+	pulls                *Hub
+	hub                  *Hub
+	assistant            *pinky.Store
+	journal              *execution.Journal
 }
 
 // commandError unwinds just the current command and its savepoint. Unexpected
@@ -117,7 +122,7 @@ func Open(file string, lease *os.File, input io.Reader, output io.Writer) (*Owne
 	if filepath.Base(file) == "threads.sqlite" {
 		state = pinky.New(filepath.Dir(file))
 	}
-	return &Owner{assistant: state, ctx: context.Background(), db: db, conn: conn, input: input, output: output, turns: map[string]*turn{}, hub: NewHub(), reminders: NewHub()}, nil
+	return &Owner{file: file, assistant: state, ctx: context.Background(), db: db, conn: conn, input: input, output: output, turns: map[string]*turn{}, hub: NewHub(), pulls: NewHub(), reminders: NewHub()}, nil
 }
 
 func database(path string, readOnly bool) (*sql.DB, error) {
@@ -235,6 +240,12 @@ func (o *Owner) finish(commit bool) {
 	o.pending = o.pending[:n-1]
 	// A savepoint may belong to a larger command. Always reread after the
 	// outer transaction ends, even if a nested write was rolled back.
+	if n == 1 && o.pullsChanged {
+		o.pullsChanged = false
+		if o.pulls != nil {
+			o.pulls.Publish("pulls", 1)
+		}
+	}
 	if n == 1 && o.remindersChanged {
 		o.remindersChanged = false
 		o.reminders.Publish("deadline", 1)
@@ -274,7 +285,7 @@ func (o *Owner) reply(line string) (reply object) {
 				return
 			}
 			if conflict, ok := failure.(conflict); ok {
-				if oneOf(command["kind"], "queue", "taskAction", "settleInput", "pinky") {
+				if oneOf(command["kind"], "queue", "taskAction", "editTask", "settleInput", "pinky") {
 					reply = object{"ok": true, "value": object{"conflict": string(conflict)}}
 				} else {
 					reply = object{"ok": false, "error": string(conflict)}
@@ -293,6 +304,9 @@ func (o *Owner) Run() error {
 func (o *Owner) handle(c object) any {
 	k, id := str(c["kind"]), str(c["taskId"])
 	switch k {
+	case "terminalTicket":
+		require(o.ready, "Terminal before Task recovery")
+		return o.terminals.issue(c)
 	case "push":
 		require(o.ready || c["keyPath"] != nil, "Push before Task recovery")
 		return o.push(c)
@@ -403,6 +417,8 @@ func (o *Owner) handle(c object) any {
 					"events": []any{object{"kind": "status", "payload": payload, "ts": now}},
 				}, false)[0]
 			}
+		case "editTask":
+			return o.editTask(id, c)
 		case "lifecycle":
 			return o.lifecycle(list(c["changes"]))
 		case "spaceCatalog":

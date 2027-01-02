@@ -2,81 +2,93 @@ import { BRANDING } from "@palmagent/shared";
 import type { InstallConfig } from "../../domain/installation.js";
 import { channelTag } from "../../domain/release-policy.js";
 import type { InstallationOptions } from "../ports/inbound/installation-use-cases.js";
-import type { InstallationDependencies } from "../ports/outbound/installation.js";
+import type { InstallEffect, InstallationDependencies } from "../ports/outbound/installation.js";
 import { verifyIndependentActivation } from "./installation-activation.js";
 
 export function createInstallationLifecycle(dependencies: InstallationDependencies) {
   const { configuration, state, runtime, releases, feedback, diagnostics } = dependencies;
   async function install(options: InstallationOptions): Promise<boolean> {
     feedback.step(`${BRANDING.productName} install`);
-    if (!options.dryRun) runtime.assertIdentity();
-    if (configuration.exists(options.dataDir)) return setup(options);
-    const pf = runtime.preflight();
-    feedback.checks("Preflight", pf);
-    const failed = pf.some(check => check.level === "fail");
-    if (failed && !options.force) {
-      feedback.err(
-        "preflight failed — fix the above or re-run with --force. Aborting.",
-      );
+    // Both drivers use the same effects. Only facts required for the next
+    // decision cross the private pipe. Configuration stays in this process.
+    let cfg: InstallConfig;
+    async function effect(op: InstallEffect): Promise<unknown> {
+      switch (op) {
+        case "identity": return runtime.assertIdentity();
+        case "installed": return configuration.exists(options.dataDir);
+        case "setup": return setup(options);
+        case "preflight": {
+          const checks = runtime.preflight();
+          feedback.checks("Preflight", checks);
+          return !checks.some(check => check.level === "fail");
+        }
+        case "blocked": return feedback.err("preflight failed — fix the above or re-run with --force. Aborting.");
+        case "resolve":
+          cfg = await configuration.resolve(options);
+          return { user: cfg.daemonScope === "user", daemon: cfg.supervisor === "palmagentd" };
+        case "bootstrapSupported": return runtime.assertBootstrapSupported();
+        case "describe":
+          if (cfg.daemonScope !== "user" && !options.dryRun && !runtime.canManageServices()) feedback.warn("sudo will prompt for legacy system service registration.");
+          feedback.step("Configuration");
+          return feedback.info("mode=" + cfg.mode + "  domain=" + cfg.domain + "  port=" + cfg.port + "  user=" + cfg.user + "  data=" + cfg.dataDir);
+        case "confirm": return feedback.confirm("Proceed with this configuration?");
+        case "prepareUser": return runtime.prepareUserService(cfg, options.dryRun);
+        case "preview":
+          if (cfg.daemonScope === "user") feedback.info("[dry-run] would enable user lingering if needed, verify delegated isolation, and register a user service without sudo");
+          return feedback.info("[dry-run] would write install.env");
+        case "retain": runtime.retainRelease(cfg); return;
+        case "isolation": return runtime.verifyUserIsolation(cfg);
+        case "save": configuration.persistChannel(cfg, options.channel !== undefined); return feedback.ok("wrote " + configuration.save(cfg));
+        case "configure": feedback.step(cfg.supervisor ? "daemon runtime and bootstrap" : "systemd units"); runtime.configure(cfg, options.dryRun); return;
+        case "bootstrap": return runtime.installBootstrap(cfg);
+        case "start": feedback.step("starting services"); return runtime.start(cfg);
+        case "health": {
+          const ok = await runtime.waitHealthy(cfg);
+          if (ok) feedback.ok("host-local health check passed; public origin is https://" + cfg.domain);
+          else feedback.err(runtime.healthFailureHint(cfg));
+          return ok;
+        }
+        case "retireTimer": return runtime.retireAutoUpdateTimer();
+        case "automatic": return !!configuration.preferences(cfg.dataDir).autoUpdate;
+        case "enableTimer": return runtime.configureAutoUpdate(cfg);
+        case "signIn": return feedback.info("After the operator plugin verifies public HTTPS, configure sign-in with " + BRANDING.cliName + " passkey or " + BRANDING.cliName + " auth.");
+        case "complete":
+          feedback.step("done");
+          return feedback.ok(BRANDING.productName + " runtime installed. Public HTTPS must be configured and verified by the operator plugin.");
+        default: throw new Error("Unknown installation operation");
+      }
+    }
+    const { dryRun, interactive, force } = options;
+    if (dependencies.installFlow) return dependencies.installFlow({ dryRun, interactive, force }, effect);
+
+    // Source and previous releases have no packaged policy driver.
+    if (!dryRun) await effect("identity");
+    if (await effect("installed")) return setup(options);
+    if (!await effect("preflight") && !force) {
+      await effect("blocked");
       return false;
     }
-    const cfg = await configuration.resolve(options);
-    if (cfg.supervisor) runtime.assertBootstrapSupported();
-    if (cfg.daemonScope !== "user" && !options.dryRun && !runtime.canManageServices()) {
-      feedback.warn("sudo will prompt for legacy system service registration.");
+    const { user, daemon } = await effect("resolve") as { user: boolean; daemon: boolean };
+    if (daemon) await effect("bootstrapSupported");
+    await effect("describe");
+    if (!dryRun && interactive && !await effect("confirm")) return false;
+    if (user) await effect("prepareUser");
+    if (dryRun) await effect("preview");
+    else {
+      await effect("retain");
+      if (user) await effect("isolation");
+      await effect("save");
     }
-    feedback.step("Configuration");
-    feedback.info(
-      `mode=${cfg.mode}  domain=${cfg.domain}  port=${cfg.port}  user=${cfg.user}  data=${cfg.dataDir}`,
-    );
-    if (
-      !options.dryRun &&
-      options.interactive &&
-      !(await feedback.confirm("Proceed with this configuration?"))
-    )
-      return false;
-
-    if (!options.dryRun) {
-      if (cfg.daemonScope === "user") runtime.prepareUserService(cfg);
-      runtime.retainRelease(cfg);
-      if (cfg.daemonScope === "user") runtime.verifyUserIsolation(cfg);
-      configuration.persistChannel(cfg, options.channel !== undefined);
-      const saved = configuration.save(cfg);
-      feedback.ok(`wrote ${saved}`);
-    } else {
-      if (cfg.daemonScope === "user") {
-        runtime.prepareUserService(cfg, true);
-        feedback.info("[dry-run] would enable user lingering if needed, verify delegated isolation, and register a user service without sudo");
-      }
-      feedback.info("[dry-run] would write install.env");
+    await effect("configure");
+    if (!dryRun) {
+      if (daemon) await effect("bootstrap");
+      await effect("start");
+      if (!await effect("health")) return false;
+      if (!daemon) await effect("retireTimer");
+      if (await effect("automatic")) await effect("enableTimer");
+      await effect("signIn");
     }
-
-    feedback.step(cfg.supervisor ? "daemon runtime and bootstrap" : "systemd units");
-    runtime.configure(cfg, options.dryRun);
-    if (!options.dryRun && cfg.supervisor === "palmagentd") runtime.installBootstrap(cfg);
-
-    if (!options.dryRun) {
-      feedback.step("starting services");
-      await runtime.start(cfg);
-      const ok = await runtime.waitHealthy(cfg);
-      if (!ok) {
-        feedback.err(
-          runtime.healthFailureHint(cfg),
-        );
-        return false;
-      }
-      feedback.ok(
-        `host-local health check passed; public origin is https://${cfg.domain}`,
-      );
-      if (!cfg.supervisor) runtime.retireAutoUpdateTimer();
-      if (configuration.preferences(cfg.dataDir).autoUpdate) await runtime.configureAutoUpdate(cfg);
-      feedback.info(`After the operator plugin verifies public HTTPS, configure sign-in with ${BRANDING.cliName} passkey or ${BRANDING.cliName} auth.`);
-    }
-
-    feedback.step("done");
-    feedback.ok(
-      `${BRANDING.productName} runtime installed. Public HTTPS must be configured and verified by the operator plugin.`,
-    );
+    await effect("complete");
     return true;
   }
 

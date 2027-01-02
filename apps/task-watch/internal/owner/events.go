@@ -105,6 +105,7 @@ func (o *Owner) importSession(id string, session object) {
 func (o *Owner) metadata(id string, p object) {
 	if pr := obj(p["prs"]); pr != nil {
 		o.exec("INSERT INTO task_pr_evidence VALUES (?,?) ON CONFLICT(task_id) DO UPDATE SET state_json=excluded.state_json", id, pr["evidence"])
+		o.pullsChanged = true
 		o.update("UPDATE tasks SET pr_urls=?,pr_url=?,updated_at=coalesce(?,updated_at) WHERE id=?", pr["body"], pr["first"], pr["updatedAt"], id)
 	}
 	if usage := obj(p["context"]); usage != nil {

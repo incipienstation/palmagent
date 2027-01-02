@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, realpathSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { freePort, smokeEnv } from "./pkg-smoke-runtime.mjs";
@@ -92,6 +92,13 @@ export async function smokeRetainedView(pkgDir, scratch, parent, inspect) {
     `, session], { cwd: release, env });
     const before = view("status");
     assert.equal(before.state, "ready");
+    const apiBinary = join(dirname(daemon), "palmagent-api");
+    const status = JSON.parse(execFileSync(apiBinary,
+      ["cli", "release", join(root, "absent-node"), "view", "status", "--data-dir", data],
+      { cwd: root, env: { ...env, PATH: "" }, encoding: "utf8", timeout: 25000 }));
+    assert.equal(status.ownerPid, before.ownerPid);
+    assert.equal(status.pid, before.pid);
+    assert.equal(realpathSync(join("/proc", String(status.pid), "exe")), apiBinary);
     assert.equal(command({ action: "status" }).web.child.pid, before.ownerPid);
     const shell = await (await fetch(base)).text();
     assert(shell.includes('<div id="root"'));

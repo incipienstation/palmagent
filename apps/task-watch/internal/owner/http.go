@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"palmagent/task-watch/internal/login"
 	"path/filepath"
 	"syscall"
 	"time"
@@ -44,7 +45,10 @@ func (o *Owner) Listen(file, directory string) (func(), error) {
 	gateway := &gateway{owner: o, hub: o.hub, db: reader, file: file, dir: directory, identity: identity,
 		prepared: prepareReads(reader), usage: usageCache{gate: make(chan struct{}, 1)}}
 	gateway.readTasks(mux)
+	mux.HandleFunc("POST /v1/github/identify", login.Identify)
 	mux.HandleFunc("/v1/gateway", gateway.control)
+	pulls := &pullMonitor{g: gateway, client: &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, due: map[string]time.Time{}}
+	mux.Handle("POST /v1/pulls", pulls)
 	mux.HandleFunc("GET /v1/reminders/due", gateway.waitForReminder)
 	mux.HandleFunc("/v1/metadata", gateway.meta.serve)
 	ctx, stop := context.WithCancel(context.Background())

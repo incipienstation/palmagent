@@ -325,19 +325,34 @@ fn run_child(data: &Path, record: &mut HostRecord, stopped: Arc<AtomicBool>) -> 
         record.kind == Kind::Routine && native_host(&record.release, "routineHost")?;
     let native_terminal =
         record.kind == Kind::Terminal && native_host(&record.release, "terminalHost")?;
-    let mut command = if record.kind == Kind::Application || native_routine || native_terminal {
+    let native_execution =
+        record.kind == Kind::Execution && native_host(&record.release, "executionHost")?;
+    let mut command = if record.kind == Kind::Application
+        || native_routine
+        || native_terminal
+        || native_execution
+    {
         let platform = if cfg!(target_arch = "aarch64") {
             "linux-arm64"
         } else {
             "linux-x64"
         };
-        Command::new(
-            record
-                .release
-                .join("daemon")
-                .join(platform)
-                .join("palmagent-runtime"),
-        )
+        let directory = record.release.join("daemon");
+        let artifact = directory.join(platform);
+        if native_execution {
+            use sha2::{Digest, Sha256};
+            let binary = artifact.join("palmagent-api");
+            let manifest: Value =
+                serde_json::from_slice(&std::fs::read(directory.join("manifest.json"))?)?;
+            let digest = format!("{:x}", Sha256::digest(std::fs::read(&binary)?));
+            ensure!(
+                manifest["apiArtifacts"][platform] == digest,
+                "Invalid execution host artifact"
+            );
+            Command::new(binary)
+        } else {
+            Command::new(artifact.join("palmagent-runtime"))
+        }
     } else {
         Command::new(&record.node)
     };
@@ -358,6 +373,8 @@ fn run_child(data: &Path, record: &mut HostRecord, stopped: Arc<AtomicBool>) -> 
             .arg(&record.release)
             .arg("--node")
             .arg(&record.node);
+    } else if native_execution {
+        command.arg("execution-host");
     } else if native_terminal {
         command.arg("terminal-host");
     } else if native_routine {

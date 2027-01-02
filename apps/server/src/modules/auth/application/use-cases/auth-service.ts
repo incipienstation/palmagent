@@ -97,10 +97,12 @@ export class AuthService implements AuthUseCases {
   logout(credentials: AuthCredentials): void {
     if (!credentials.sessionToken) return;
     this.db.deleteSession(credentials.sessionToken);
+    this.db.ceremony?.({ action: "clear", scope: "passkey", tokens: [credentials.sessionToken] });
     for (const [id, entry] of this.challenges) if (entry.sessionToken === credentials.sessionToken) this.challenges.delete(id);
   }
   private revokeSessions(): void {
     this.db.revokeSessions();
+    this.db.ceremony?.({ action: "clear", scope: "passkey" });
     this.challenges.clear();
   }
   private activeSessions() {
@@ -111,6 +113,7 @@ export class AuthService implements AuthUseCases {
     const result = credentials.sessionToken && this.db.devices?.(credentials.sessionToken, this.settings.sessionTtlMs, action);
     if (!result) throw new ApplicationError("unauthorized", "Sign in again to continue");
     if (result.revoked.length) {
+      this.db.ceremony?.({ action: "clear", scope: "passkey", tokens: result.revoked });
       const removed = new Set(result.revoked);
       for (const [id, entry] of this.challenges) if (entry.sessionToken && removed.has(entry.sessionToken)) this.challenges.delete(id);
     }
@@ -160,11 +163,16 @@ export class AuthService implements AuthUseCases {
     for (const [id, value] of this.challenges) if (value.expiresAt <= now) this.challenges.delete(id);
     while (this.challenges.size >= MAX_CHALLENGES) this.challenges.delete(this.challenges.keys().next().value!);
     const id = this.passkeys.token(18);
-    this.challenges.set(id, { ...entry, epoch: entry.epoch ?? this.generation });
+    const issued = { ...entry, epoch: entry.epoch ?? this.generation };
+    if (this.db.ceremony) this.db.ceremony({ action: "put", scope: "passkey", key: id, entry: issued });
+    else this.challenges.set(id, issued);
     return id;
   }
   private takeChallenge(credentials: AuthCredentials, kind: ChallengeEntry["kind"]): ChallengeEntry {
-    const id = credentials.challengeId, entry = id ? this.challenges.get(id) : undefined;
+    const id = credentials.challengeId;
+    const entry = !id ? undefined : this.db.ceremony
+      ? this.db.ceremony({ action: "take", scope: "passkey", key: id }) as ChallengeEntry | undefined
+      : this.challenges.get(id);
     if (id) this.challenges.delete(id);
     if (!entry || entry.kind !== kind || entry.epoch !== this.generation || entry.expiresAt <= Date.now()) throw new ApplicationError("bad_request", "challenge expired — restart the passkey flow");
     return entry;

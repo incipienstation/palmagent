@@ -3,27 +3,17 @@ package local
 
 import (
 	"context"
-	"errors"
 	"net"
 	"os"
+	"palmagent/task-watch/internal/control"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-func Check(name string, kind os.FileMode) error {
-	info, err := os.Lstat(name)
-	if err != nil {
-		return err
-	}
-	if info.Mode().Type() != kind || info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
-		return errors.New("expected private, owner-only Task socket and directory")
-	}
-	return nil
-}
+var Check = control.Check
 
 func Connect(directory string) (*grpc.ClientConn, error) {
 	path := filepath.Join(directory, "tasks.sock")

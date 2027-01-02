@@ -7,8 +7,10 @@ import type { TerminalUseCases } from "../../application/ports/inbound/terminal-
 import type { LocalTransport, LocalChannel } from "../../application/ports/outbound/terminal-platform.js";
 
 export class TerminalTickets {
+  constructor(private readonly issueNative?: (token: string, id: string) => { ticket: string; protocol: 1 }) {}
   private tickets = new Map<string, { token: string; id: string; expires: number }>();
   issue(token: string, id: string) {
+    if (this.issueNative) return this.issueNative(token, id);
     for (const [key, entry] of this.tickets) if (entry.expires < Date.now()) this.tickets.delete(key);
     if (this.tickets.size >= 128) throw new Error("Too many terminal connection requests");
     const ticket = randomBytes(32).toString("base64url");

@@ -3,19 +3,59 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"strconv"
 
+	"palmagent/task-watch/internal/cli"
 	"palmagent/task-watch/internal/execution"
+	"palmagent/task-watch/internal/installation"
 	"palmagent/task-watch/internal/owner"
 	"palmagent/task-watch/internal/schedule"
+	"palmagent/task-watch/internal/view"
 )
 
 // Release builds set these through the linker.
 var version, sourceCommit string
 
 func main() {
+	if len(os.Args) >= 4 && os.Args[1] == "cli" {
+		code, err := cli.Run(os.Args[2], os.Args[3], os.Args[4:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(code)
+	}
+	if len(os.Args) == 2 && (os.Args[1] == "standalone-update" || os.Args[1] == "install") {
+		if err := installation.Run(os.Args[1] == "install", os.Stdin, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if len(os.Args) >= 3 && os.Args[1] == "acp" {
+		if err := execution.ACP(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if len(os.Args) == 4 && os.Args[1] == "execution-host" {
+		if err := execution.Host(os.Args[2], os.Args[3]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if (len(os.Args) == 4 || len(os.Args) == 5) && os.Args[1] == "view" {
+		var previous string
+		if len(os.Args) == 5 {
+			previous = os.Args[4]
+		}
+		if err := view.Run(os.Args[2], os.Args[3], previous); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) == 4 && os.Args[1] == "execution-journal" {
 		if err := execution.Run(os.Args[2], os.Args[3]); err != nil {
 			log.Fatal(err)

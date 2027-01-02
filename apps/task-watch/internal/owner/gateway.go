@@ -37,12 +37,12 @@ type gateway struct {
 	stop                func()
 }
 type ingress struct {
-	KeepAliveMs                         int
-	Host, Database, Handoff, CookieName string
-	Version, ContentPolicy              string
-	Port                                int
-	AuthEnabled, ReusePort              bool
-	SessionTTLms                        int64
+	KeepAliveMs                                     int
+	Host, Database, Handoff, CookieName, AuthOrigin string
+	Version, ContentPolicy                          string
+	Port                                            int
+	AuthEnabled, ReusePort                          bool
+	SessionTTLms                                    int64
 }
 
 func (g *gateway) close() {
@@ -126,7 +126,7 @@ func (g *gateway) start(cfg ingress) (int, error) {
 		}
 		return g.stream(res, cfg, sessions, history, nil, nil)
 	}}
-	server := &http.Server{Handler: directReads(cfg, g, sessions, proxy), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
+	server := &http.Server{Handler: g.terminalHandler(cfg, sessions, directReads(cfg, g, sessions, proxy)), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	var handoff net.Listener
 	if cfg.Handoff != "" {
 		handoff, err = openHandoff(cfg.Handoff)

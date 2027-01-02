@@ -7,6 +7,7 @@ export function goAuth(request: (command: object) => unknown, transaction: AuthR
     (request({op, ...fields}) ?? undefined) as T;
   return {
     transaction,
+    ceremony: command => call("ceremony", command),
     authEpoch: () => call("authEpoch"),
     countCredentials: () => call("countCredentials"),
     getSession: token => call("getSession", {token}),

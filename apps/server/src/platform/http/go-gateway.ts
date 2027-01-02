@@ -20,7 +20,7 @@ export async function openGoGateway(server: Server, api: { taskApiDir: string },
   try {
     const { status, value } = await applicationRequest(api, "/v1/gateway", "POST", {
       host, port: config.port, handoff, version, contentPolicy: contentPolicy(config.authOrigin ?? ""), reusePort: Boolean(handoff), database: `${db.dev}:${db.ino}`,
-      keepAliveMs: config.keepAliveMs, authEnabled: config.authEnabled, cookieName: config.cookieName, sessionTtlMs: config.sessionTtlMs,
+      authOrigin: config.authOrigin, keepAliveMs: config.keepAliveMs, authEnabled: config.authEnabled, cookieName: config.cookieName, sessionTtlMs: config.sessionTtlMs,
     });
     if (status !== 200) throw new Error("Unable to bind Go HTTP gateway");
     return {
