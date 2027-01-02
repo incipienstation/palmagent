@@ -2,7 +2,8 @@
   "claude": {
     "range": ">=2.1.268 <2.2.0",
     "minimum": "2.1.268",
-    "exclusiveMaximum": "2.2.0"
+    "exclusiveMaximum": "2.2.0",
+    "verifiedThrough": "2.1.352"
   },
   "codex": {
     "range": ">=0.154.0 <0.180.1",
